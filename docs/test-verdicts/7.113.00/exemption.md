@@ -2,9 +2,9 @@
 item: 7.113.00
 change: exemption all no-behaviour a17af2106f4d
 proposed_by: voc-lead-3h/spec-repair
-reviewer: voc-eval/5
-sha: ecce2e15e
-tree: 2e2b44f292fb29116236b070d9512d22cffce962
+reviewer: voc-eval/9
+sha: 5d6e3d252
+tree: b176040737620a333117c01143079fa01e4e5e8a
 ---
 
 ## Reasons
@@ -20,6 +20,9 @@ diff for a loosened check and found none:
   counts, so a stale or foreign id there is still caught. The calls this leaves unchecked are named in the spec's
   comment and the CHANGELOG's "what it is not".
 
-On the dev mock (3418/5418) the whole spec ran 11 passed on this tree. 7.110.00's step 11, which lives in this file,
+Reviewed again (voc-eval/9) at 5d6e3d252, 7.113.00 as it landed on 7.112.00: its spec is byte-identical to the one
+reviewed at ecce2e15e (tree 2e2b44f2).
+
+On the dev mock (3418/5418) the whole spec ran 11 passed on the tree first reviewed. 7.110.00's step 11, which lives in this file,
 was evaluated again on it (ACCEPT, playwright-9ecf82deb291.md): red with the web app's reserved check reverted, green
 3/3 after the restore.

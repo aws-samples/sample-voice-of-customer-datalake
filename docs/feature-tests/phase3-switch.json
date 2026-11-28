@@ -1292,9 +1292,107 @@
         "kind": "no-behaviour",
         "reason": "Tests only: no product behaviour changes; the repaired spec is itself the evidence, all 11 of its steps passing on the dev mock, and 7.110.00 e2e step in it is evaluated again.",
         "proposed_by": "voc-lead-3h/spec-repair",
-        "reviewed_by": "voc-eval/5",
-        "reviewed_at": "ecce2e15e"
+        "reviewed_by": "voc-eval/9",
+        "reviewed_at": "5d6e3d252"
       }
+    },
+    {
+      "id": "7.116.00",
+      "aliases": [
+        "7.116.0",
+        "3h-S3c"
+      ],
+      "title": "A project's decisions take their workspace through 7.103.00's seam (the first part of slice 3h-S3c of docs/multi-workspace.md's project plan; no production behaviour change): with the seam's RESOLVE…",
+      "source": {
+        "changelog": "7.116.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_another_workspaces_header_gets_the_404_of_no_workspace_before_any_read[create]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/7",
+          "accepted_at": "ecce2e15e525cb9a9979b95196802600d775a0a2",
+          "digest": "dd4d84d0854cbac63a27a33b48b2c5d2acc48b5ac42c767ecc27ebe97a7f38dd",
+          "verdict": "docs/test-verdicts/7.116.00/pytest-e22312ec3c40.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_a_non_member_gets_the_404_of_no_workspace_before_any_read[create]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/7",
+          "accepted_at": "ecce2e15e525cb9a9979b95196802600d775a0a2",
+          "digest": "dd4d84d0854cbac63a27a33b48b2c5d2acc48b5ac42c767ecc27ebe97a7f38dd",
+          "verdict": "docs/test-verdicts/7.116.00/pytest-5523e6edfa04.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_another_workspaces_member_gets_a_missing_projects_404_for_a_decision[create]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8699b630e55d9dc9dea74d2f9a071c1c7c0b0896c525fb81837206f0fee9fd02",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_a_members_decision_lands_in_their_workspaces_project_and_is_edited_there",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/7",
+          "accepted_at": "ecce2e15e525cb9a9979b95196802600d775a0a2",
+          "digest": "dd4d84d0854cbac63a27a33b48b2c5d2acc48b5ac42c767ecc27ebe97a7f38dd",
+          "verdict": "docs/test-verdicts/7.116.00/pytest-bafba21f083d.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_a_decision_cites_its_own_workspaces_documents_only[dep1]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/7",
+          "accepted_at": "ecce2e15e525cb9a9979b95196802600d775a0a2",
+          "digest": "dd4d84d0854cbac63a27a33b48b2c5d2acc48b5ac42c767ecc27ebe97a7f38dd",
+          "verdict": "docs/test-verdicts/7.116.00/pytest-acd718828712.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_a_decision_of_another_scope_is_not_found_in_the_workspace",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8699b630e55d9dc9dea74d2f9a071c1c7c0b0896c525fb81837206f0fee9fd02",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_with_the_seam_off_a_decision_is_created_in_the_deployments_project_whatever_the_header",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/7",
+          "accepted_at": "ecce2e15e525cb9a9979b95196802600d775a0a2",
+          "digest": "dd4d84d0854cbac63a27a33b48b2c5d2acc48b5ac42c767ecc27ebe97a7f38dd",
+          "verdict": "docs/test-verdicts/7.116.00/pytest-9721d934eab0.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_pursue_is_refused_in_a_workspace_by_its_jobs_slice_and_reads_nothing",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/7",
+          "accepted_at": "ecce2e15e525cb9a9979b95196802600d775a0a2",
+          "digest": "dd4d84d0854cbac63a27a33b48b2c5d2acc48b5ac42c767ecc27ebe97a7f38dd",
+          "verdict": "docs/test-verdicts/7.116.00/pytest-58c8c038389b.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

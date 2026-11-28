@@ -272,8 +272,14 @@ PRODUCT_ROUTES: Final = frozenset({
     ('POST', f'{_P}/product-proposals/<proposal_id>/dismiss'),
 })
 
-#: The routes that act in the request's workspace (3h-S3a; the product routes since 3h-S3b), as ``(method, Powertools
-#: route template)``: each passes the request's scope to every store and gate call it makes.
+#: A project's decisions (3h-S3c, 7.116.00): the create and the edit pass the request's scope to
+#: shared/decision_records.py, which reads and writes the project's partition in it. Pursue is not among them: it
+#: starts the PR/FAQ generation, a job of 3h-S8's.
+DECISION_ROUTES: Final = frozenset({('POST', f'{_P}/decisions'), ('PUT', f'{_P}/decisions/<document_id>')})
+
+#: The routes that act in the request's workspace (3h-S3a; the product routes since 3h-S3b, the decisions since
+#: 3h-S3c), as ``(method, Powertools route template)``: each passes the request's scope to every store and gate call it
+#: makes.
 THREADED_ROUTES: Final = frozenset({
     ('GET', '/projects'), ('POST', '/projects'), ('GET', _P), ('PUT', _P), ('POST', f'{_P}/chat-context'),
     ('PUT', f'{_P}/visibility'), ('POST', f'{_P}/owner'),
@@ -282,7 +288,7 @@ THREADED_ROUTES: Final = frozenset({
     ('POST', f'{_P}/documents'), ('PUT', _DOC), ('GET', f'{_DOC}/versions'),
     ('POST', f'{_DOC}/versions/<version_id>/restore'), ('POST', f'{_DOC}/duplicate'),
     ('PUT', _PERSONA), ('PUT', f'{_PERSONA}/protection'), ('POST', f'{_PERSONA}/notes'),
-}) | PRODUCT_ROUTES
+}) | PRODUCT_ROUTES | DECISION_ROUTES
 
 
 def _family(slice_id: str, *routes: tuple[str, str]) -> dict[tuple[str, str], str]:
@@ -294,7 +300,7 @@ def _family(slice_id: str, *routes: tuple[str, str]) -> dict[tuple[str, str], st
 #: deployment's rows; the flip (3h-S12) needs this map empty. The reviewer routes (``/review/…``) are here too, and
 #: never resolve a workspace (a reviewer is outside it: ``_resolves_its_own_scope``).
 NOT_YET: Final[dict[tuple[str, str], str]] = {
-    # The company persona library, the board, the persona copy and grounding, the decisions, the validation and voice.
+    # The company persona library, the board, the persona copy and grounding, the validation and voice.
     **_family('3h-S3c', ('GET', '/company-personas'), ('POST', '/company-personas/generate'),
               ('POST', '/company-personas/import'), ('GET', '/company-personas/jobs'),
               ('GET', '/company-personas/jobs/<job_id>'), ('PUT', '/company-personas/<persona_id>'),
@@ -309,8 +315,6 @@ NOT_YET: Final[dict[tuple[str, str], str]] = {
               ('POST', f'{_PERSONA}/promote'), ('GET', f'{_P}/personas/copy-sources'), ('POST', f'{_P}/personas/copy'),
               ('POST', f'{_P}/personas/evidence-pack'), ('GET', f'{_PERSONA}/evidence-freshness'),
               ('POST', f'{_PERSONA}/evidence/refresh'),
-              ('POST', f'{_P}/decisions'), ('PUT', f'{_P}/decisions/<document_id>'),
-              ('POST', f'{_P}/decisions/<document_id>/pursue'),
               ('GET', f'{_P}/validation'), ('POST', f'{_P}/validation/criteria'),
               ('PUT', f'{_P}/validation/criteria'), ('POST', f'{_P}/validation/plan'),
               ('POST', f'{_P}/validation/synthetic'), ('PUT', f'{_P}/validation/form'),
@@ -348,8 +352,9 @@ NOT_YET: Final[dict[tuple[str, str], str]] = {
               ('POST', f'{_PROTO}/walkthrough/draft'), ('POST', f'{_P}/build-prototype')),
     # The jobs and the assists. The Product tab's extract (7.104.00) is one since 3h-S3b threaded its sources and
     # proposals: its route passes the request's scope to its own stores, which refuse a workspace until its
-    # document-generator job (the job row and its work) moves here.
-    **_family('3h-S8', ('POST', f'{_P}/product-extract'),
+    # document-generator job (the job row and its work) moves here. A decision's Pursue (since 3h-S3c threaded the
+    # decisions' create and edit) starts the PR/FAQ generation, the same job.
+    **_family('3h-S8', ('POST', f'{_P}/product-extract'), ('POST', f'{_P}/decisions/<document_id>/pursue'),
               ('POST', f'{_P}/personas/import'), ('POST', f'{_P}/feedback-preview'),
               ('POST', f'{_P}/personas/generate'), ('POST', f'{_P}/research'), ('POST', f'{_P}/document'),
               ('POST', f'{_P}/documents/merge'), ('GET', f'{_P}/jobs/<job_id>'), ('GET', f'{_P}/jobs'),
@@ -1242,25 +1247,28 @@ def _start_document_generation(project_id: str, doc_config: dict) -> tuple[str, 
 @app.post("/projects/<project_id>/decisions")
 @tracer.capture_method
 def api_create_decision(project_id: str):
-    """Create a decision document (edit access, enforced by the project middleware)."""
+    """Create a decision document (edit access, enforced by the project middleware), in the request's scope."""
+    workspace = _request_scope().workspace
     return decision_records.create_decision(get_projects_table(), project_id, json_object_body(app), _request_caller(),
-                                            workspace=None)
+                                            workspace=workspace)
 
 
 @app.put("/projects/<project_id>/decisions/<document_id>")
 @tracer.capture_method
 def api_update_decision(project_id: str, document_id: str):
-    """Edit a decision in place; ``expected_revision`` guards a stale editor (409)."""
+    """Edit a decision in place, in the request's scope; ``expected_revision`` guards a stale editor (409)."""
+    workspace = _request_scope().workspace
     return decision_records.update_decision(
-        get_projects_table(), project_id, document_id, json_object_body(app), _request_caller(), workspace=None)
+        get_projects_table(), project_id, document_id, json_object_body(app), _request_caller(), workspace=workspace)
 
 
 @app.post("/projects/<project_id>/decisions/<document_id>/pursue")
 @tracer.capture_method
 def api_pursue_decision(project_id: str, document_id: str):
     """Seed the PR/FAQ chain from a Pursue decision: the ordinary PR/FAQ generation,
-    with the decision as its first reference document. A user action, never automatic."""
-    _require_ai_writing(project_id, 'prfaq', None)  # an assist or a decision: the deployment's (3h-S3c, S8)
+    with the decision as its first reference document. A user action, never automatic. The deployment's: refused in
+    a workspace by the middleware until the jobs move (3h-S8)."""
+    _require_ai_writing(project_id, 'prfaq', None)  # a job: the deployment's (3h-S8)
     table = get_projects_table()
     decision = decision_records.stored_decision(table, project_id, document_id, workspace=None)
     doc_config = {
@@ -4852,7 +4860,7 @@ def api_autofill_prfaq_questions(project_id: str):
     Body: ``{title?, feature_idea?, answers?: [≤5 texts], filters?, response_language?}``;
     typed text is kept as the author's intent (shared/draft_intent.py, caps → 400).
     """
-    _require_ai_writing(project_id, 'prfaq', None)  # an assist or a decision: the deployment's (3h-S3c, S8)
+    _require_ai_writing(project_id, 'prfaq', None)  # an assist: the deployment's (3h-S8)
     return _started_feedback_assist(project_id, ASSIST_PRFAQ_AUTOFILL, draft_intent.validate_autofill_body)
 
 

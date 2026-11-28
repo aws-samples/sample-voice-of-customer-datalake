@@ -17,6 +17,69 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.116.00] - 2026-11-28
+
+A project's decisions take their workspace through 7.103.00's seam (the first part of slice 3h-S3c of
+docs/multi-workspace.md's project plan; no production behaviour change): with the seam's `RESOLVE` off, as in every
+deployment until the flip (3h-S12), the projects API keeps ignoring `X-Workspace-Id` and a decision is created and
+edited in the deployment's project exactly as before. Tests turn the seam on to prove the routes are ready.
+
+### Changed
+
+- **The routes threaded** (`api/projects_handler.py` `DECISION_ROUTES`, 2, now in `THREADED_ROUTES`): a decision's
+  create (`POST /projects/{id}/decisions`) and edit (`PUT /projects/{id}/decisions/{document_id}`) pass the request's
+  scope to `shared/decision_records.py`, whose reads and writes already take it (since 7.99.00): the `DOC#{id}` row
+  and the project's `document_count` in the workspace's project partition (`WS#{ws}#PROJECT#{id}`), the evidence check
+  against that partition's documents only, and the edit's read of the decision there (a decision of another scope is
+  its 404, "Decision not found").
+- **Pursue stays refused in a workspace**, by name, now under 3h-S8 (it was 3h-S3c's): it starts the PR/FAQ
+  generation, a document-generator job of the deployment's until the jobs move. `NOT_YET` keeps naming 3h-S3c for
+  the company persona library, the board, the persona copy and promote, the personas' grounding, the Validate step and
+  the voice sessions.
+- **docs/multi-workspace.md's open point on `_require_ai_writing` is closed, no change**, as 7.106.00 already said:
+  a person's AI-writing mode is their own `USERFLAGS#{sub}` row, not a workspace's.
+
+### Upgrade notes
+
+- Nothing to do: no workspace reaches these routes until the flip. A deployment's decisions keep their keys.
+
+### Tests
+
+- `lambda/api/test/test_decision_routes_workspace.py` (new, 18 cases, each route its own case): with the seam on, in
+  moto, two workspaces and a deployment project, each with its own evidence document: A's editor naming B's
+  workspace, and a non-member who is on A's project's members map, each get the one 404 of a workspace id that names
+  no workspace, before the gate or the decision store is reached; B's member gets, for A's project, the 404 of a
+  project id that exists nowhere, with nothing written; the deployment's `admins` get A's 404; a member's decision is
+  written and edited in A's partition only (its `document_count` there, the deployment's untouched); its evidence may
+  cite A's documents only (the deployment's and B's ids are a 400); a decision of the deployment's with the same id is
+  A's 404; A's viewer writes nothing (403); Pursue is refused by its slice, 3h-S8, before any read; and with the seam
+  off a decision is created and edited in the deployment's project whatever the header names, the create's row equal
+  to one made with no header. Seen red on 7.111.00's handler: 10 of the 18 (every decision route refused in a
+  workspace, Pursue named under 3h-S3c, `DECISION_ROUTES` missing); the other 8 are pins that held before and hold
+  after (the non-member's, the other header's and the deployment admins' 404 on each route, the seam off).
+- `test_project_routes_workspace.py`: the core routes' isolation list leaves the decisions to their own file.
+- The keyword guard (`test_project_workspace_keyword.py`): the ratchet (`LITERAL_NONE`) goes down from 223 to 221
+  (`api/projects_handler.py` 33 to 31: the create and the edit).
+
+### Tenet check
+
+Tenets touched: D8, D4, 4, 6, 7 (TENETS.md).
+
+- **D8, each workspace is its own boundary** (advanced): a workspace's decisions, and the evidence they cite, are read
+  and written in that workspace's project only, proved on both routes before any workspace can reach them; another
+  workspace's member and a non-member get the one 404 before any read. A person's AI-writing mode stays theirs, not a
+  workspace's, by design.
+- **D4, full audit and lineage** (held): a decision keeps its history, its decider and its evidence ids (lineage) in
+  its workspace's row, as in the deployment's.
+- **4, headless by design** (held): the change is in the API; the web app is unchanged.
+- **6, build it as if it is already a service** (held): no new grant or route; the routes are the ones the web app
+  and the assistant already call.
+- **7, fully serverless** (held): no new resource, no fixed cost, no whole-partition read added (the evidence check
+  reads one project's partition, as before).
+
+What it is not: no workspace reaches these routes yet (the flip, 3h-S12); Pursue and its PR/FAQ job are 3h-S8's; the
+rest of 3h-S3c is still refused in a workspace by name.
+
 ## [7.113.00] - 2026-11-28
 
 Tooling only: the dev mock's `workspace-admin.spec.ts` runs to its end again. Tests only; no product change.

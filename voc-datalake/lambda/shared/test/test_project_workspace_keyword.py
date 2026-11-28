@@ -125,6 +125,8 @@ BUILTIN_METHODS: Final = frozenset(name for kind in (dict, list, set, str, bytes
 # 7.106.00 (3h-S3b) lowered it from 252 in 38 modules to 223 in 36: the Product tab's source and proposal routes
 # (shared/product_source_routes.py, 10, and shared/product_proposal_routes.py, 11, both gone from the list) and
 # api/product_context.py's routes (-8; it joined GUARDED) take the request's scope.
+#
+# 7.116.00 (3h-S3c, the decisions) lowered it by 2: api/projects_handler.py's decision create and edit.
 LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/agents/artifacts.py': 1,
     # +10 (3h-S1b): the ballots' row, project and session checks (`_existing_row`, `_project_gone`, the
@@ -160,7 +162,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # (`_gate_meta_batch_chunk`, `_viewable_project_ids`) pass the request's scope; the company library's four persona
     # ops, handed on as values before, now call `update_persona`, `add_persona_note`, `require_persona` and
     # `with_signed_avatars` naming the deployment (the library is refused in a workspace by the middleware).
-    'lambda/api/projects_handler.py': 33,
+    # -2 (3h-S3c, 7.116.00): a decision's create and edit pass the request's scope; Pursue's two (the decision's read
+    # and the seeded job's note) stay the deployment's with its job (3h-S8).
+    'lambda/api/projects_handler.py': 31,
     # +3 each (3h-S1b): the caller's own assists outside any project (`start_owned`, `owner_pk`, `get`).
     'lambda/api/scrapers_handler.py': 3,
     'lambda/api/settings_handler.py': 3,
