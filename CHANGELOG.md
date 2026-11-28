@@ -17,6 +17,43 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.113.00] - 2026-11-28
+
+Tooling only: the dev mock's `workspace-admin.spec.ts` runs to its end again. Tests only; no product change.
+
+### Fixed
+
+- **`voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts`** had been red from its first step since the 7.59.00
+  Settings layout, and as the spec runs in order, its other ten steps never ran. Three causes, each in the spec:
+  - Steps 1 and 2 waited on the page's one `status` element, but the Administration page also holds the settings
+    search's screen-reader announcer (`SettingsSearch.tsx`, an empty `role="status"`), so the locator matched two
+    elements. Each now takes the status that holds its own text.
+  - Step 4 checked that every call a workspace page sends names the workspace, but the agents calls go in the
+    deployment's scope on purpose until a workspace's Agents page ships (`src/api/agentsApi.ts`), and the sidebar's
+    run count sends them on every page. The step now leaves out only an agents call that sends no workspace at all;
+    one that does send a header (the plans, the engineering runs) still counts, so a stale or foreign id there is
+    still caught.
+  - Step 6 looked for the deployment's default brand on All workspaces; since 7.59.00 it is the console's own
+    Deployment brand tab (`/workspace/<slug>/admin/workspaces/deployment-brand`).
+
+  On the dev mock all 11 steps pass. Each step waits on the same text or value as before; the one narrowing is step 4's, which leaves
+  out an agents call that sends no workspace header, as said above.
+
+### Tests
+
+- 7.110.00's accepted e2e step lives in this file, so its acceptance is evaluated again on the repaired file by the
+  independent evaluator. This release also carries that evaluator's acceptance of 7.110.00's two web app tests
+  (`defaultSlug.test.tsx`), which 7.111.00's command fix made possible; their digests are recomputed by `accept`
+  from the files as they are now.
+- The three stack template hashes in `lib/test-support/baseline.json` move only with the version, as in 7.110.00.
+
+### Tenet check
+
+- No product tenet is touched: tests only, no route, store or stack change. It restores the dev mock's evidence
+  for the platform console, members, brand, rename, delete and the S3 import's workspace boundary (D8). What it is
+  not: no product code; the deployment-scope agents calls (no workspace header) stay unchecked by this spec until a
+  workspace's Agents page ships.
+
 ## [7.112.00] - 2026-11-28
 
 A patch for the review findings deferred from the 7.104.00, 7.105.01 and 7.109.01 gates: a product source reaches a

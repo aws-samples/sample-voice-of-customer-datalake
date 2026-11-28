@@ -89,8 +89,11 @@ const DEPLOYMENT_IMPORT_FILE = 'june_reviews.csv'
 const NAME_MAX = 80
 
 /** The console's address inside acme (the gate shows the picker for an address without a workspace): Administration →
- * Platform (7.54.00; Privacy & access → Workspaces before), its Workspaces card and the Deployment brand card. */
+ * Platform (7.54.00; Privacy & access → Workspaces before), its All workspaces tab (the Deployment brand is its own
+ * tab since 7.59.00, `DEPLOYMENT_BRAND`). */
 const CONSOLE = '/workspace/acme/admin/workspaces/all'
+/** The platform console's Deployment brand tab (since 7.59.00 a tab of its own beside All workspaces). */
+const DEPLOYMENT_BRAND = '/workspace/acme/admin/workspaces/deployment-brand'
 
 /** admin-demo as the app stores a signed-in user (`voc-auth`, store/authStore.ts): the mock caller's sub. */
 async function signInAsMockCaller(page: Page): Promise<void> {
@@ -141,13 +144,22 @@ function s3ImportRequests(page: Page, method: string, route: string): Request[] 
 const workspaceMenuButton = (page: Page, name: string) =>
   page.getByRole('button', { name: new RegExp(`^Workspace: ${escapeRegExp(name)}, Admin\\.`) })
 
-/** The distinct X-Workspace-Id values of the API requests a document under `documentPath` sends from now on. */
+/**
+ * The distinct X-Workspace-Id values of the API requests a document under `documentPath` sends from now on. Left out:
+ * the caller's own workspace list, the platform routes and the agents calls, which the web app sends in the
+ * deployment's scope on purpose, inside a workspace too, until a workspace's Agents page ships (src/api/agentsApi.ts,
+ * docs/multi-workspace.md 3g3-ui-agents); the sidebar's run count reads them on every page.
+ */
 function workspaceIdsSent(page: Page, documentPath: string): () => string[] {
   const seen: Request[] = []
   const origin = new URL(apiUrl()).origin
   page.on('request', (request) => {
     const url = new URL(request.url())
     if (url.origin !== origin || url.pathname === '/me/workspaces' || url.pathname.startsWith('/platform/')) return
+    // Only an agents call that names no workspace is left out (agentsApi.ts's deployment scope); one that sends a
+    // header (the plans, the engineering runs) still counts, so a stale or foreign workspace id there stays caught.
+    const agents = url.pathname === '/agents' || url.pathname.startsWith('/agents/')
+    if (agents && request.headers()['x-workspace-id'] === undefined) return
     if (new URL(request.frame().url()).pathname.startsWith(documentPath)) seen.push(request)
   })
   return () => [...new Set(seen.map((request) => request.headers()['x-workspace-id'] ?? '(none)'))]
@@ -178,7 +190,7 @@ test.describe('workspace administration', () => {
       await page.getByLabel('Name', { exact: true }).fill(TEXT.field)
       await page.getByLabel('Address (slug)').fill('acme-field')
       await page.getByRole('button', { name: 'Create workspace' }).click()
-      await expect(page.getByRole('status')).toContainText(`Created ${TEXT.field}. You are its admin.`)
+      await expect(page.getByRole('status').filter({ hasText: 'You are its admin.' })).toContainText(`Created ${TEXT.field}. You are its admin.`)
       await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: `Enter ${TEXT.field}` }).first().click()])
       await page.waitForURL(/\/workspace\/acme-field\/$/)
       await expect(page.getByRole('button', { name: `Workspace: ${TEXT.field}, Admin. Switch workspace` })).toBeVisible()
@@ -193,9 +205,9 @@ test.describe('workspace administration', () => {
       await page.getByLabel('Role', { exact: true }).selectOption('editor')
       await page.getByRole('button', { name: 'Add member' }).click()
       // The mock answers `notified: true` on this person's first add to acme, as a deployment with -c emailFrom does.
-      await expect(page.getByRole('status')).toContainText('editor@example.com is now a member (Editor). We emailed them a link to the workspace.')
+      await expect(page.getByRole('status').filter({ hasText: 'is now a member' })).toContainText('editor@example.com is now a member (Editor). We emailed them a link to the workspace.')
       await page.getByRole('combobox', { name: 'Role of Eddie Editor' }).selectOption('viewer')
-      await expect(page.getByRole('status')).toContainText("Eddie Editor's role is now Viewer.")
+      await expect(page.getByRole('status').filter({ hasText: 'role is now' })).toContainText("Eddie Editor's role is now Viewer.")
       await page.getByRole('combobox', { name: 'Role of Ada Admin' }).selectOption('viewer')
       // Lowering your own role is confirmed first.
       await page.getByRole('dialog', { name: 'Lower your own role?' }).getByRole('button', { name: 'Make me Viewer' }).click()
@@ -260,7 +272,7 @@ test.describe('workspace administration', () => {
     await assertStep(page, roleOf(testInfo), 'workspace-admin-06-deployment-brand', async () => {
       const before = await storedBrand(page, null)
       try {
-        await page.goto(site(CONSOLE), { waitUntil: 'domcontentloaded' })
+        await page.goto(site(DEPLOYMENT_BRAND), { waitUntil: 'domcontentloaded' })
         const card = page.getByRole('region', { name: 'Deployment default brand' })
         await expect(card.getByLabel('Brand Name')).toHaveValue(String(before['brand_name']))
         await card.getByLabel('Brand Name').fill(TEXT.deploymentBrand)

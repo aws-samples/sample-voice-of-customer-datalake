@@ -1110,10 +1110,10 @@
           "file": "voc-datalake/frontend/src/workspace/defaultSlug.test.tsx",
           "name": "the slug default, reserved for new workspaces > is a slug problem in the create check",
           "written_by": "voc-lead-3h/m0b",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "eccd821f7daf717a52a21bbae71b9014bd749399cad0d343f97150d0805fb831",
-          "verdict": null,
+          "accepted_by": "voc-eval/4",
+          "accepted_at": "ecce2e15e",
+          "digest": "443f78fcae26b465950c0284d3ab338dc5bee4c19cd67f65f4b4f6b4e4a3e1c8",
+          "verdict": "docs/test-verdicts/7.110.00/vitest-1690933484dc.md",
           "rejections": []
         },
         {
@@ -1122,10 +1122,10 @@
           "file": "voc-datalake/frontend/src/workspace/defaultSlug.test.tsx",
           "name": "the slug default, reserved for new workspaces > is refused by the create form with the reserved slugs' words, and nothing is sent",
           "written_by": "voc-lead-3h/m0b",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "eccd821f7daf717a52a21bbae71b9014bd749399cad0d343f97150d0805fb831",
-          "verdict": null,
+          "accepted_by": "voc-eval/4",
+          "accepted_at": "ecce2e15e",
+          "digest": "443f78fcae26b465950c0284d3ab338dc5bee4c19cd67f65f4b4f6b4e4a3e1c8",
+          "verdict": "docs/test-verdicts/7.110.00/vitest-5d008bb1ad65.md",
           "rejections": []
         },
         {
@@ -1154,9 +1154,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts",
           "title": "workspace administration > a platform admin cannot create a workspace with the reserved slug default",
           "written_by": "voc-lead-3h/m0b",
-          "accepted_by": "voc-eval/1",
-          "accepted_at": "a7be22d5c6c5269039f3ce2455c872845e186c19",
-          "digest": "3578cbc502f3255ba9f51627cb4b58db86c85407f21c4193a5aca9c85510bd68",
+          "accepted_by": "voc-eval/5",
+          "accepted_at": "ecce2e15e",
+          "digest": "45fc3ee47903ceeca8fbaca932141af6fbcab0f07bac1329b1cb91a95baff2fc",
           "verdict": "docs/test-verdicts/7.110.00/playwright-9ecf82deb291.md",
           "rejections": []
         }
@@ -1272,6 +1272,29 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.113.00",
+      "aliases": [
+        "7.113.0"
+      ],
+      "title": "Tooling only: the dev mock's workspace-admin.spec.ts runs to its end again.",
+      "source": {
+        "changelog": "7.113.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tests only: no product behaviour changes; the repaired spec is itself the evidence, all 11 of its steps passing on the dev mock, and 7.110.00 e2e step in it is evaluated again.",
+        "proposed_by": "voc-lead-3h/spec-repair",
+        "reviewed_by": "voc-eval/5",
+        "reviewed_at": "ecce2e15e"
+      }
     }
   ]
 }
