@@ -32,6 +32,14 @@ function serve(proposal: ProductProposal) {
   productTabMocks.getLatestProductProposal.mockResolvedValue(latestOf(proposal))
 }
 
+/** The tab rendered and its Accept selected clicked, the accept refused because the proposal had closed meanwhile. */
+async function acceptRefusedAsClosed() {
+  accept.mockRejectedValue(new ApiError(409, 'This proposal is closed: extract again for a new one', 'proposal_closed'))
+  const user = userEvent.setup()
+  renderWithQueryClient(<ProductTab canEdit projectId="proj-1" />)
+  await user.click(await screen.findByRole('button', { name: 'Accept selected' }))
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   productTabMocks.getProductContext.mockResolvedValue({ context: emptyProductContext() })
@@ -109,10 +117,7 @@ describe('ProductTab with a proposal', () => {
     productTabMocks.getLatestProductProposal
       .mockResolvedValueOnce(latestOf(proposalOf({ product_name: NAME })))
       .mockResolvedValue(after())
-    accept.mockRejectedValue(new ApiError(409, 'This proposal is closed: extract again for a new one', 'proposal_closed'))
-    const user = userEvent.setup()
-    renderWithQueryClient(<ProductTab canEdit projectId="proj-1" />)
-    await user.click(await screen.findByRole('button', { name: 'Accept selected' }))
+    await acceptRefusedAsClosed()
     expect(await screen.findByRole('alert')).toHaveTextContent(line)
     expect(screen.getAllByRole('alert')).toHaveLength(1)
     expect(screen.queryByRole('region', { name: /proposed product description/i }) !== null).toBe(reviewed)
@@ -132,6 +137,18 @@ describe('ProductTab with a proposal', () => {
       latestOf(proposalOf({ product_name: NAME }, { proposal_id: 'pp-3', job_id: 'job-3' })))
     await act(() => client.invalidateQueries({ queryKey: productProposalKey('proj-1') }))
     await waitFor(() => expect(screen.queryByText(REPLACED)).not.toBeInTheDocument())
+  })
+
+  // Review F2 (7.105.01 gate, first principles) would drop the proposal a refused call was made on (`madeOn`), since
+  // `isReviewable` decides the rest. Not when the read after the refusal fails: the refused proposal stays as it was
+  // read, open, and only `madeOn` tells it from a newer one under review.
+  it('says the proposal closed, not that a newer one replaced it, when the read after the refusal fails', async () => {
+    productTabMocks.getLatestProductProposal
+      .mockResolvedValueOnce(latestOf(proposalOf({ product_name: NAME })))
+      .mockRejectedValue(new ApiError(503, 'Service unavailable'))
+    await acceptRefusedAsClosed()
+    expect(await screen.findByText(CLOSED)).toBeInTheDocument()
+    expect(screen.queryByText(REPLACED)).not.toBeInTheDocument()
   })
 
   it('says a failed read of the proposal, with Try again, instead of showing none', async () => {

@@ -14,9 +14,9 @@ The request (``build_blocks_request``, so the scoped invocation id and no ``temp
 * ``output_config.format`` (``json_schema``, the proposal's schema). Whether Converse passes it to Claude is not
   documented (botocore's model has Converse's own ``outputConfig.textFormat`` and ``outputConfig.effort``, which the
   Lambda runtime's boto3 may not know yet): a ValidationException at the stream's start that names it, or (7.109.01)
-  the grammar Bedrock compiles it into (``_FORMAT_WORDS``), before any token is billed, is answered by the same
-  request without it once (``structured`` False); the prompt describes the same JSON either way and
-  shared/product_extract.py validates every answer.
+  the grammar Bedrock compiles it into (``_FORMAT_WORDS``: since 7.112.00 only wordings that name the field that
+  carries the schema, its type or its grammar), before any token is billed, is answered by the same request without it once (``structured``
+  False); the prompt describes the same JSON either way and shared/product_extract.py validates every answer.
 
 ``additionalModelResponseFieldPaths`` asks for ``/stop_details``, so a refusal's category and explanation arrive in
 ``messageStop.additionalModelResponseFields`` where Bedrock forwards them. A refusal is a stop reason of
@@ -66,10 +66,15 @@ REFUSAL_STOP_REASONS: Final = frozenset({'refusal', 'content_filtered'})
 #: Claude's refusal details (category, explanation), asked for from the model's own response.
 STOP_DETAILS_PATH: Final = '/stop_details'
 _THINKING: Final = {'type': 'adaptive', 'display': 'summarized'}
-#: A ValidationException that names one of these refused the request's ``output_config.format``: the field itself,
-#: or (7.109.01) the grammar Bedrock compiles a schema into, "The compiled grammar is too large, which would cause
-#: performance issues. Simplify your tool schemas or reduce the number of strict tools.", which names neither.
-_FORMAT_WORDS: Final = ('output_config', 'json_schema', 'format', 'grammar', 'tool schema')
+#: A ValidationException that names one of these refused the request's ``output_config.format``: the field that
+#: carries it, however the refusal spells it (``output_config.format: Extra inputs are not permitted``, ``extraneous
+#: key [output_config] is not permitted``), the format's type, or (7.109.01) the grammar Bedrock compiles a schema
+#: into, "The compiled grammar is too large, which would cause performance issues. Simplify your tool schemas or reduce
+#: the number of strict tools.". Never a bare ``format`` or ``tool schema`` (7.112.00): Bedrock's "Malformed input
+#: request: …, please reformat your input and try again" and a refused document's or image's format name the one, and
+#: neither is about the schema. A refusal of ``output_config``'s effort is asked once more, without the schema, and
+#: raised as that second answer.
+_FORMAT_WORDS: Final = ('output_config', 'json_schema', 'compiled grammar')
 
 
 class ModelTimedOut(Exception):

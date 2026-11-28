@@ -157,9 +157,13 @@ on the projects API's assist twin (`lambda/shared/product_source_links.py`). The
   HTML, PDF or plain text is read; a text page is decoded in the charset it declares only when that is a plain
   character set (UTF-16 or 32, ASCII, the ISO 8859 and Windows code pages, Shift JIS and the like), else as UTF-8:
   never by a codec such as `punycode` (whose decode of 5 MB would outlast the twin), `idna`, `utf-7` or
-  `unicode_escape` (`_text_codec`). The charset it declares is its Content-Type's, else (since 7.109.01) an HTML
-  page's own `<meta charset>` or `http-equiv` Content-Type in its first 1,024 bytes, as a browser reads it: none after
-  a UTF-8 byte order mark, and UTF-16 or 32 named there read as UTF-8 (`_meta_charset`);
+  `unicode_escape` (`_text_codec`); ISO-8859-1 and ASCII are read as windows-1252, as a browser reads those labels,
+  but for five bytes Python leaves undefined (0x81, 0x8D, 0x8F, 0x90 and 0x9D read as U+FFFD, where a browser reads
+  the C1 controls; since 7.112.00: a right quote, 0x92, was read as U+0092 under ISO-8859-1, and every byte past 0x7F
+  as U+FFFD under ASCII). The charset it declares is its Content-Type's, else (since 7.109.01) an HTML page's own `<meta charset>` or
+  `http-equiv` Content-Type in its first 1,024 bytes, as a browser reads it: none after a UTF-8 byte order mark, and a
+  charset that does not write ASCII as ASCII named there (UTF-16 or 32, and since 7.112.00 EBCDIC, such as cp037 or
+  cp500: the declaration was read from ASCII bytes) read as UTF-8 (`_meta_charset`);
 - **one page**: nothing the page links to is fetched, and its `<title>` is kept for display only (a prompt names the
   link by its address).
 
@@ -260,8 +264,16 @@ How it works:
   admin passes them on; the panel shows the keys only, never the files).
 - The job row (`pk=JOB#erasure`) stores `value_hash`, the SHA-256 of the value. **The value
   itself is never stored or logged.** Each run also writes an audit row (`pk=AUDIT#retention`, no `ttl`).
-- Whole-file upload archives (`raw/csv_upload/…`, `raw/json_upload/…`): deleted by a whole-source
-  erasure only, otherwise kept and listed for review (see the limitation above).
+- Whole-file archives, below the raw root of an item's own scope (`raw/`, or a workspace's `ws/<ws>/raw/`; since
+  7.109.00 in either scope, where until then only the deployment's `raw/csv_upload/…` and `raw/json_upload/…` were
+  told apart): a CSV or JSON upload (`csv_upload/…`, `json_upload/…`), a form import's original
+  (`feedback_form/import/<form_id>/<run>.<ext>`) and a paste's whole file (`manual_import/<y>/<m>/<d>/<job_id>.json`),
+  each linked from its items by their `s3_raw_uri` (`lambda/shared/retention.py` `whole_upload_key`). A run that
+  deletes one of their items keeps the file and lists it for review (see the limitation above). Only a whole-source
+  erasure, the deployment's, removes one: its source's CSV and JSON uploads (`delete_whole_upload`), and, with
+  everything else left under `raw/<source>/` (`_sweep_raw`), the deployment's paste files (`manual_import`) or form
+  import originals (`feedback_form`); a whole file that sweep cannot reach is listed, and a workspace's whole files
+  are listed only. A key outside the item's own root is listed as an unknown copy and kept.
 - A per-item archive is named after the item's id when that id is filename-safe (letters,
   digits, `-`, `_`) and at most 64 characters, else `h.<sha256 of the id>`
   (`lambda/shared/archive_keys.py`); the worker deletes an item's object only under that

@@ -49,12 +49,9 @@ from shared.product_sources import (
     MAX_SOURCE_FILE_BYTES,
     SOURCE_CONTENT_TYPES,
     TWIN_STALL_SECONDS,
-    UNTRUSTED_DOC_BEGIN,
-    UNTRUSTED_DOC_END,
     UNTRUSTED_DOC_NOTICE,
     checksum_header,
     doc_view,
-    fenced,
     heading_name,
     list_sources,
     new_doc_id,
@@ -63,6 +60,8 @@ from shared.product_sources import (
     product_doc_source_key,
     put_source,
     read_on_twin,
+    source_block,
+    source_fence,
 )
 from shared.project_keys import PRODUCT_DOC_SK_PREFIX as DOC_SK_PREFIX
 from shared.project_keys import document_keys, project_pk
@@ -219,10 +218,10 @@ WORKSPACE_IMAGE_MESSAGE = "Images can't be described in a workspace yet. Upload 
 # untrusted-input boundary, and the one place in this path where "validate at the
 # boundary" applies to prose rather than to bytes.
 #
-# The fence (UNTRUSTED_DOC_BEGIN / UNTRUSTED_DOC_END / UNTRUSTED_DOC_NOTICE, the body
-# through `fenced`, a source's name through `heading_name`) is spelled in
-# shared/product_sources.py since 7.104.00, so an extract's prompt fences a source the
-# same way this block does.
+# The fence (`source_block` with one `source_fence` per block, its markers carrying that
+# random code since 7.112.00, under UNTRUSTED_DOC_NOTICE; a source's name through
+# `heading_name`) is spelled in shared/product_sources.py since 7.104.00, so an
+# extract's prompt fences a source the same way this block does.
 
 def _validate_patch(patch: object) -> dict:
     """
@@ -878,7 +877,8 @@ def build_product_context_block(project_id: str, docs: list[dict] | None = None)
 
     Two things the extracted half is NOT: unfiltered (images are excluded until
     rung 3 selects them deliberately — see _injectable_docs) and undelimited
-    (each body is fenced as untrusted quoted content — see UNTRUSTED_DOC_BEGIN).
+    (each body is fenced as untrusted quoted content, in the block's own fence —
+    see shared/product_sources.py `source_block`).
 
     `docs` is an ALREADY-READ document list, for a caller that has one and must
     build the block from the same list it inspected rather than from a second
@@ -921,6 +921,7 @@ def build_product_context_block(project_id: str, docs: list[dict] | None = None)
         )
         ready.sort(key=lambda d: d.get('created_at', ''))
         budget = MAX_EXTRACTED_INJECTION_CHARS
+        fence = source_fence()
         doc_blocks: list[str] = []
         skipped: list[str] = []
         for d in ready:
@@ -939,10 +940,7 @@ def build_product_context_block(project_id: str, docs: list[dict] | None = None)
             # The budget counts document CHARACTERS. The fence and the filename
             # heading are ours, so they are not charged to it — the point of the
             # budget is bounding how much user content reaches the prompt.
-            doc_blocks.append(
-                f"#### {heading_name(d.get('filename'))}\n"
-                f'{UNTRUSTED_DOC_BEGIN}\n{fenced(chunk)}\n{UNTRUSTED_DOC_END}'
-            )
+            doc_blocks.append(f"#### {heading_name(d.get('filename'))}\n{source_block(chunk, fence)}")
         if doc_blocks:
             sections.append(
                 "### Internal documents\n" + UNTRUSTED_DOC_NOTICE + '\n\n'
@@ -1016,6 +1014,7 @@ def build_visual_brief_block(
     }
 
     budget = MAX_VISUAL_BRIEF_TOTAL_CHARS
+    fence = source_fence()
     blocks: list[str] = []
     used: list[str] = []
     for doc_id in requested:
@@ -1048,13 +1047,10 @@ def build_visual_brief_block(
         budget -= len(chunk)
         # The budget counts the DOCUMENT's characters; the heading and the fence are
         # ours, so they are not charged to it — same accounting as
-        # build_product_context_block. `fenced` only ever shrinks the body (the
-        # marker is longer than its replacement), so sanitising after the slice
-        # cannot push a visual back over its cap.
-        blocks.append(
-            f"#### {heading_name(doc.get('filename'))}\n"
-            f'{UNTRUSTED_DOC_BEGIN}\n{fenced(chunk)}\n{UNTRUSTED_DOC_END}'
-        )
+        # build_product_context_block. `source_block` only ever shrinks the body (a
+        # marker, and the fence's code, are longer than their replacement), so
+        # sanitising after the slice cannot push a visual back over its cap.
+        blocks.append(f"#### {heading_name(doc.get('filename'))}\n{source_block(chunk, fence)}")
         used.append(doc_id)
 
     if not blocks:

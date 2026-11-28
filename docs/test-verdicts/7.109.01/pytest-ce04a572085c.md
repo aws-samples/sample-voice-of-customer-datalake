@@ -1,12 +1,12 @@
 ---
 item: 7.109.01
 test: voc-datalake/lambda/shared/test/test_product_extract.py::TestThePrompt::test_the_schema_stays_small_enough_for_bedrock_to_compile
-digest: 27b5a1286bffb449cec6ec3d80b786b8c3980feac85fe97cb0f159d827b037b8
+digest: 4d46f3fcd9db0bec00043ea87f2562815c853e0d3c296a889b59aded0833ed6e
 verdict: ACCEPT
-evaluator: voc-e7109-01/evaluator
+evaluator: voc-eval/6
 author: voc-p7109-01/author
-sha: b9208710c8f5cc70349503d564c7db398d5b2b77
-tree: d8e9012ed0d371596f8044961a2a14a13ed737e3
+sha: ecce2e15e525cb9a9979b95196802600d775a0a2
+tree: a3bbc5b2335459ff601460b268423f6663e88b18
 checks:
   tests_item: true
   real_path: true
@@ -18,11 +18,10 @@ checks:
 
 ## Item
 
-The product extract failed on Bedrock before any token, on every model, with "The compiled grammar is too large":
-7.104.00's answer schema named the 12 field objects with their citations, about 8.5k characters. In 7.109.01 the
-answer's `fields` is an array of entries, each naming its field (`shared/product_extract.py` `proposal_schema`, about
-1.4k characters), which Bedrock compiles. This test keeps the schema under a size bound so the refused shape cannot
-come back.
+The product extract's answer schema is small enough for the model service to compile: `fields` is an array of
+entries, each naming its field, in place of 7.104.00's 12 named field objects, whose compiled grammar the service
+refused on every model. This is a re-acceptance. The test's body is unchanged, but its file's fixtures changed with
+7.112.00's fence, so its digest did.
 
 ## Command
 
@@ -30,20 +29,22 @@ come back.
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_product_extract.py::TestThePrompt::test_the_schema_stays_small_enough_for_bedrock_to_compile
 ```
 
-Every run below is this command, run from the root of a scratch copy of the staged tree (`git archive
-d8e9012ed0d371596f8044961a2a14a13ed737e3` into `<scratch>`, its `voc-datalake/.venv` a link to the worktree's
-`<venv>`), prefixed with `nice -n 10`. The shared worktree was not edited.
+Every run below is this command, run from the root of a scratch tree: a clone with 7.112.00's staged
+files (tree a3bbc5b2, on ecce2e15e) written into it from the staged blobs (`git show :PATH`), the tree this test's file now has. The author's tree
+was not edited.
+
+Re-evaluated (voc-eval/6) on the release as moved onto ecce2e15e and renumbered 7.112.00, after its review round 1 (the second-layer matcher takes a marker with any short code; the test files' comments and fixtures renumbered): the same break, red at the same line with the same failure, restored byte for byte, green 3/3.
 
 ## Break
 
-In the scratch copy, `proposal_schema` gets back 7.104.00's body: `fields` is an object of 12 named field entries,
-with `current_state`'s lifecycle states as an enum, the form HEAD (7.109.00) holds.
+`proposal_schema` gets back 7.104.00's body: `fields` is an object of 12 named field entries, with `current_state`'s
+lifecycle states as an enum.
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/product_extract.py b/voc-datalake/lambda/shared/product_extract.py
 --- a/voc-datalake/lambda/shared/product_extract.py
 +++ b/voc-datalake/lambda/shared/product_extract.py
-@@ -366,15 +366,20 @@
+@@ -372,15 +372,20 @@
      citation = {'type': 'object', 'additionalProperties': False, 'required': ['source_id', 'quote', 'page'],
                  'properties': {'source_id': _string(), 'quote': _string(),
                                 'page': {'anyOf': [{'type': 'integer'}, {'type': 'null'}]}}}
@@ -74,70 +75,50 @@ diff --git a/voc-datalake/lambda/shared/product_extract.py b/voc-datalake/lambda
 
 ## Red
 
-The schema measures 8,506 characters, the 8.5k the CHANGELOG names for the refused shape:
-
 ```
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_product_extract.py F                [100%]
-
-=================================== FAILURES ===================================
 ___ TestThePrompt.test_the_schema_stays_small_enough_for_bedrock_to_compile ____
-voc-datalake/lambda/shared/test/test_product_extract.py:240: in test_the_schema_stays_small_enough_for_bedrock_to_compile
-    assert len(json.dumps(extract.proposal_schema())) < 2500
+voc-datalake/lambda/shared/test/test_product_extract.py:259: in test_the_schema_stays_small_enough_for_bedrock_to_compile
 E   assert 8506 < 2500
-E    +  where 8506 = len('{"type": "object", "additionalProperties": false, "required": ["fields", "questions"], "properties": {"fields": {"typ...iators", "known_limitations", "non_goals", "success_metrics", "free_form_notes"]}, "question": {"type": "string"}}}}}}')
-E    +    where '{"type": "object", "additionalProperties": false, "required": ["fields", "questions"], "properties": {"fields": {"typ...iators", "known_limitations", "non_goals", "success_metrics", "free_form_notes"]}, "question": {"type": "string"}}}}}}' = <function dumps at 0x1063a1010>({'type': 'object', 'additionalProperties': False, 'required': ['fields', 'questions'], 'properties': {'fields': {'type...: ['field', 'question'], 'properties': {'field': {'type': 'string', 'enum': [...]}, 'question': {'type': 'string'}}}}}})
-E    +      where <function dumps at 0x1063a1010> = json.dumps
-E    +      and   {'type': 'object', 'additionalProperties': False, 'required': ['fields', 'questions'], 'properties': {'fields': {'type...: ['field', 'question'], 'properties': {'field': {'type': 'string', 'enum': [...]}, 'question': {'type': 'string'}}}}}} = <function proposal_schema at 0x108b18eb0>()
-E    +        where <function proposal_schema at 0x108b18eb0> = extract.proposal_schema
-=========================== short test summary info ============================
+E    +  where 8506 = len('{"type": "object", "additionalProperties": false, "required": ["fields", "questions"], "properties": {"fields": {"typ...')
 FAILED voc-datalake/lambda/shared/test/test_product_extract.py::TestThePrompt::test_the_schema_stays_small_enough_for_bedrock_to_compile
-============================== 1 failed in 4.37s ===============================
 ```
 
 ## Green
 
-After `product_extract.py` was copied back and `cmp` showed it byte-identical to the staged blob:
+After `product_extract.py` was copied back and `cmp` showed it byte-identical to 7.112.00's staged blob:
 
 ```
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_product_extract.py .                [100%]
-
-============================== 1 passed in 4.44s ===============================
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ```
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_product_extract.py .                [100%]
-
-============================== 1 passed in 4.30s ===============================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
 collected 1 item
-
 voc-datalake/lambda/shared/test/test_product_extract.py .                [100%]
-
-============================== 1 passed in 3.23s ===============================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
+
+(The one warning is the hypothesis plugin's note about `norecursedirs`, the same on every test of the suite.)
 
 ## Reasons
 
-- **Tests the item.** Bedrock refused the schema because of its size, and the fix is a smaller schema. The test
-  serialises the real `proposal_schema()` and requires it to stay under 2,500 characters. The staged schema measures
-  1,433; 7.104.00's measures 8,506. The bound sits between the shape Bedrock accepted (about 1.4k) and the smallest
-  refused variant the test's comment records (7.2k). The grammar compiler can only be exercised live, so a size
-  bound is a proxy: a schema under 2,500 characters that Bedrock still refused would pass it. As an offline
-  regression guard for this refusal it is the right pin. Its neighbour
-  (`test_the_schema_is_an_array_of_entries_each_naming_its_field_and_allowing_nothing_else`) checks that the request
-  carries exactly this schema and pins its array shape. The live acceptance (Sonnet 5.5, effort max) is the author's
-  recorded measurement, not something this test runs.
-- **Real path.** The product's own `proposal_schema` runs. Nothing is faked: it is a pure function.
-- **Not a tautology.** 2,500 is a literal. The length is measured from the product's output, not computed by it.
-- **Fails on the break.** `assert 8506 < 2500` fails at line 240 once the 7.104.00 shape is back.
-- **Stable.** Green 3/3 after the restore. No clock, sleep or I/O.
-- **Runs in the gate.** `brief` resolved the node, its file holds no skip or xfail mark, and `check` (run after
-  `accept`) reports no problem for this test.
+- **Tests the item.** It bounds the JSON size of the schema the product sends (under 2,500 characters), the
+  measured line between the refused 8.5k schema and the accepted 1.4k one. The break, 7.104.00's schema, measures
+  8,506 and is refused.
+- **Real path.** The product's own `proposal_schema` runs; there is no I/O.
+- **Not a tautology.** The bound is a literal from a measurement against the service, recorded in the test; it is
+  not computed by the code under test.
+- **Fails on the break.** Line 259: `8506 < 2500`.
+- **Stable.** Green 3/3 after the restore; a pure function.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark. Its body is the one the
+  earlier ACCEPT judged; only the file's fixtures moved, which is why the digest changed and this verdict replaces
+  the earlier one.

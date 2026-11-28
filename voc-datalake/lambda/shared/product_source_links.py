@@ -13,8 +13,11 @@ projects API's assist twin (shared/product_source_worker.py).
    styles), a text page in its declared charset when that is a plain character set, else as UTF-8 (``_text_codec``:
    never a codec such as ``punycode``, whose decode of 5 MB would outlast the twin). The declared charset is the
    Content-Type's, else (7.109.01) an HTML page's own ``<meta charset>`` or ``http-equiv`` Content-Type in its first
-   ``META_PRESCAN_BYTES`` (``_meta_charset``, the HTML standard's prescan: none after a UTF-8 byte order mark, and
-   UTF-16 or UTF-32 named there read as UTF-8, since bytes a ``<meta>`` was read from as ASCII are neither). A page
+   ``META_PRESCAN_BYTES`` (``_meta_charset``, the HTML standard's prescan: none after a UTF-8 byte order mark, and a
+   charset that does not spell ASCII as ASCII, UTF-16, UTF-32 or EBCDIC, named there read as UTF-8, since bytes a
+   ``<meta>`` was read from as ASCII are none of them). ISO-8859-1 and ASCII, from either, are read as windows-1252,
+   as the Encoding Standard reads those labels (7.112.00), but for five bytes Python's cp1252 leaves undefined
+   (``_WINDOWS_1252_LABELS``). A page
    with under ``MIN_PAGE_CHARS`` characters of text fails as rendered by scripts: a browser read of such pages is for
    later (the owner's decision of 2026-11-26).
 6. Its ``<title>``, kept for display only (a prompt never gets it, and gets the link's own address as its name).
@@ -65,9 +68,18 @@ _CHARSET: Final = re.compile(rf'charset\s*=\s*["\']?({_CHARSET_NAME.pattern})', 
 #: ``unicode-escape``, ``raw-unicode-escape`` and ``utf-7`` transform text rather than spell it, and ``undefined``
 #: refuses every byte. By ``codecs.lookup``'s name, with ``-`` for ``_``.
 _NOT_A_CHARSET: Final = frozenset({'punycode', 'idna', 'unicode-escape', 'raw-unicode-escape', 'utf-7', 'undefined'})
+#: The codecs whose labels the Encoding Standard reads as windows-1252, by ``codecs.lookup``'s name with ``-`` for
+#: ``_``: ``iso8859-1`` (ISO-8859-1, latin1, l1, ...) and ``ascii`` (US-ASCII, ...). A page naming one is read as cp1252,
+#: as a browser reads it but for five bytes (7.112.00): Python's latin-1 reads 0x80..0x9F as C1 controls (a right
+#: quote, 0x92, as U+0092) and its ascii every byte past 0x7F as U+FFFD, so a quote a source holds would not be found
+#: in its text. Python's cp1252 leaves 0x81, 0x8D, 0x8F, 0x90 and 0x9D undefined (U+FFFD, read with errors='replace'),
+#: where a browser reads them as the C1 controls of the same number; no word of a page is spelled with them.
+_WINDOWS_1252_LABELS: Final = frozenset({'iso8859-1', 'ascii'})
 #: How far into an HTML page its own ``<meta>`` charset is looked for, when the Content-Type names none: the HTML
 #: standard's prescan reads the first 1,024 bytes.
 META_PRESCAN_BYTES: Final = 1024
+#: The characters a ``<meta>`` declaration is written in, both forms (``_ascii_compatible``).
+_DECLARATION: Final = '<meta charset="utf-8"> <meta http-equiv=\'Content-Type\' content="text/html; charset=a_b.c:1">'
 
 NEEDS_SIGN_IN: Final = ('This page needs a sign-in, and only public pages can be read. Save the page as PDF and '
                         'upload it instead.')
@@ -142,7 +154,8 @@ def _content_type(header: object) -> tuple[str | None, str | None]:
 def _text_codec(charset: str | None) -> str | None:
     """The Python codec of a page's declared charset when it is a plain character set, else None (read as UTF-8): a
     text encoding (``codecs.lookup``'s ``_is_text_encoding``: not a bytes-to-bytes codec such as base64 or zlib) that
-    is not one of ``_NOT_A_CHARSET``. UTF-8 itself is None too: library_extract decodes UTF-8."""
+    is not one of ``_NOT_A_CHARSET``. UTF-8 itself is None too: library_extract decodes UTF-8. ISO-8859-1 and ASCII
+    are cp1252 (``_WINDOWS_1252_LABELS``)."""
     if not charset:
         return None
     try:
@@ -152,7 +165,17 @@ def _text_codec(charset: str | None) -> str | None:
     name = info.name.replace('_', '-')
     if not getattr(info, '_is_text_encoding', True) or name in _NOT_A_CHARSET or name == 'utf-8':
         return None
-    return info.name
+    return 'cp1252' if name in _WINDOWS_1252_LABELS else info.name
+
+
+def _ascii_compatible(codec: str) -> bool:
+    """Whether ``codec`` writes a ``<meta>`` declaration's characters as their ASCII bytes, as the prescan read them:
+    never UTF-16 or UTF-32 (two or four bytes a character), EBCDIC (cp037, cp500, cp1140 ...: ``<`` is 0x4C) or a code
+    page that moves ASCII's punctuation (mac-arabic)."""
+    try:
+        return _DECLARATION.encode(codec) == _DECLARATION.encode('ascii')
+    except UnicodeError:
+        return False
 
 
 class _MetaCharset(HTMLParser):
@@ -178,13 +201,14 @@ class _MetaCharset(HTMLParser):
 def _meta_charset(data: bytes) -> str | None:
     """An HTML page's own declared charset, for a Content-Type that names none (the module docstring, step 5): the
     first ``<meta>`` declaration in its first ``META_PRESCAN_BYTES``, read as the ASCII it must be written in; None
-    after a UTF-8 byte order mark (it wins, as in a browser) and for UTF-16 or UTF-32, which those bytes are not."""
+    after a UTF-8 byte order mark (it wins, as in a browser) and for a charset those bytes are not in, one that does not
+    write ASCII as ASCII (``_ascii_compatible``: UTF-16, UTF-32, EBCDIC)."""
     if data.startswith(codecs.BOM_UTF8):
         return None
     parser = _MetaCharset()
     parser.feed(data[:META_PRESCAN_BYTES].decode('latin-1'))
     codec = _text_codec(parser.charset)
-    return None if codec is None or codec.startswith(('utf-16', 'utf-32')) else parser.charset
+    return parser.charset if codec is not None and _ascii_compatible(codec) else None
 
 
 def _as_utf8(data: bytes, charset: str | None) -> bytes:

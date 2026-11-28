@@ -17,6 +17,100 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.112.00] - 2026-11-28
+
+A patch for the review findings deferred from the 7.104.00, 7.105.01 and 7.109.01 gates: a product source reaches a
+prompt inside a fence drawn as that prompt is built, a random code no source can spell; the product extract asks again
+without its schema only when Bedrock refused the schema, and reads a schema-less answer keyed by field and a lifecycle
+state in any case; a product link declared ISO-8859-1 or ASCII is read as windows-1252, and one whose `<meta>` names
+an EBCDIC code page as UTF-8. With corrections to 7.109.01's notes.
+
+### Changed
+
+- Docs: [source-policies.md → Retention and erasure](docs/source-policies.md#retention-and-erasure) lists every
+  whole-file archive 7.109.00 tells apart, below the raw root of either scope (`raw/` or `ws/<ws>/raw/`): a CSV or
+  JSON upload, a form import's original and a paste's whole file, each linked from its items by their `s3_raw_uri`
+  (`shared/retention.py` `whole_upload_key`), kept and listed for review by a run that deletes one of their items;
+  only the deployment's whole-source erasure of their source removes the deployment's, and a workspace's are listed
+  only. It named only `raw/csv_upload/` and `raw/json_upload/`.
+- Tests: a property test over generated Unicode text holds the fence's marker matcher (`shared/product_sources.py`
+  `fenced`) to its claims: it never makes a text longer, nothing it returns holds a marker it reads, and a marker in
+  any of its spellings is taken out wherever it is (`lambda/shared/test/test_product_source_fence_properties.py`);
+  until now only chosen inputs held the first. A test holds the extract's rules to its schema
+  (`lambda/shared/test/test_product_extract.py` `test_the_rules_name_every_key_and_choice_the_schema_holds`): the
+  rules, which a schema-less request relies on alone, name every key and every choice the schema holds. The Product
+  tab's tests pin why a refused accept keeps the proposal it was made on: when the read after the refusal
+  fails, the refused proposal stays as it was read, still open, and the tab says it closed, never that a newer one
+  replaced it.
+- Internal: the matcher keeps no cache of its fold (F4 of the 7.105.01 gate): the cache held up to 65,536 single
+  characters and their folds across requests, which nothing could read; folding without it costs time rather than
+  saving it: about 0.25 s for an extract's 240,000 characters and about 1 s for the 1.45 million of the adversarial
+  test, against a model call of minutes.
+
+### Fixed
+
+- **The product extract asks again without its schema only when Bedrock refused the schema**: a ValidationException
+  that names `output_config`, `json_schema` or the compiled grammar (`shared/product_extract_model.py`
+  `_FORMAT_WORDS`). A message holding `format` anywhere (since 7.104.00), or `grammar` or `tool schema` (since
+  7.109.01), was taken for that refusal too, so an unrelated ValidationException (Bedrock's "Malformed input request:
+  …, please reformat your input and try again", a refused document's or image's format) sent the request once more
+  without the schema before the job failed; it now fails the job at once, as any other refused request does.
+- **An answer the schema did not hold may key its fields by field.** When Bedrock refuses the schema, the extract asks
+  for the same JSON in the prompt alone, and the model may answer 7.104.00's shape, the current form's: `fields` an
+  object keyed by field. Every field of it was read as a gap, so the proposal said no source supported any. Such an
+  answer is now read as the array is (`shared/product_extract.py` `validated`, `structured`); an answer the schema
+  held is still read as the schema's array only.
+- **An extract's `current_state` in another case or with spaces is the state it names** ("GA", " Beta "): the schema
+  leaves it a string since 7.109.01, and such a value was a gap, so the Questions card asked the team for a state a
+  source gave. The rules' description of the answer, which the schema-less request relies on alone, now names its
+  states (`idea`, `mvp`, `beta`, `ga`, `mature`), as the fields' definitions do. A proposal records `prompt_version`
+  `product-extract@3`.
+- **A product link declared ISO-8859-1 or ASCII is read as windows-1252**, in its Content-Type or its `<meta>`, as a
+  browser reads those labels, but for five bytes Python's windows-1252 leaves undefined (0x81, 0x8D, 0x8F, 0x90 and
+  0x9D: U+FFFD, where a browser reads the C1 controls): a right quote (0x92) was read as the control U+0092 and, under
+  ASCII, every byte past 0x7F as U+FFFD, so a quote of the page's words was never verified. **A `<meta>` naming an
+  EBCDIC code page** (cp037, cp500, cp1140 and the like) now leaves the page in UTF-8, as UTF-16 and 32 named there did: the declaration
+  was read from ASCII bytes, and the page was decoded as EBCDIC, garbled; a Content-Type that names one is read in it
+  as before ([source-policies.md → Product source links](docs/source-policies.md#product-source-links)).
+- **Corrections to 7.109.01's notes** (its section stays as released):
+  - "So it stayed until 7.106.00 (3h-S3b)." (Fixed, the corrections to 7.104.00's notes) means until 7.106.00
+    (3h-S3b) threaded those routes behind the projects seam: with the seam off, as in production until the flip
+    (3h-S12), nothing reaches a workspace's rows after 7.106.00 either.
+  - Its summary's "a fence marker in a product source is found however it is written" said more than its Security
+    bullet: a look-alike letter of another script and a combining mark were kept as written, and so, until this
+    release, was a control character between a marker's letters. That bullet's letter case and whitespace were
+    7.104.00's (its round 2: a marker matched in any case and split by whitespace); 7.109.01 added the compatibility
+    forms, every format character and the other default-ignorable code points. Its "whitespace" was Python's
+    `str.isspace`, which also takes U+001C..U+001F and U+0085.
+
+### Security
+
+- **Each block of a prompt fences its product sources with a code of its own**: before a source reaches a PRD, PR/FAQ,
+  prototype or extract prompt, both markers of its block carry a random code of 32 hex digits drawn as the prompt is
+  built, one for the extract's sources, one for the PRD / PR-FAQ block's documents and one for a prototype's visual
+  brief (a prototype prompt carries two: its product-context block's and its visual brief's)
+  (`shared/product_sources.py` `source_fence`, `source_block`), the engineering prompts' shape
+  (`lambda/engineering/quality_gate/text.py` `nonce()` and `data_block`), and the notice says that only the END line
+  with the same code closes a block, a marker with another code or none included. The markers were fixed strings
+  anyone can read, so a source that spelled the END marker in a form the matcher does not fold (a look-alike letter of
+  another script, a control character) could put the rest of its text outside the quoted region.
+- **The marker matcher stays, as a second layer** (`fenced`): a marker spelled in a source, with a code or without
+  one, is still taken out, and so is the prompt's code itself should a source hold it, so a body is never longer than
+  its text. A code there is any run of up to 64 characters but `<`, `>`, `[` and `]`, not only hex digits: the
+  notice's own `code` placeholder, `g00d` or `00-11` are taken out too, while one of 65 or more, or one holding a
+  delimiter, is kept as written (the prompt's own code still decides where a block ends). It now also reads past a
+  control character between a marker's letters (category Cc: NUL, ESC, DEL, the C1 controls) besides a space
+  separator, a line break, a format character and the other default-ignorable code points: the platform's one set of
+  characters that disguise text (`shared/unicode_categories.py` `DISGUISING_CATEGORIES`) and the space separators,
+  where it took `str.isspace` and category Cf. Look-alike letters of other scripts and combining marks in a marker's
+  words are still kept as written: the code, not the matcher, is the fence.
+
+### Upgrade notes
+
+- **Deploy as usual** (`npm run deploy:all`). The functions that bundle `lambda/shared/` get new code (VocApiStack,
+  VocCoreStack, VocProcessingStack): an in-place update, no replacement. No new AWS resource, permission, flag or fixed
+  cost (tenet 7). A proposal extracted before this release keeps its `prompt_version`.
+
 ## [7.111.00] - 2026-11-28
 
 Tooling only: the roadmap gate's pinned vitest command selects the test it names. A fix of the gate program

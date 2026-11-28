@@ -3,6 +3,7 @@ proposals' tests (7.104.00, shared/product_extract.py, shared/product_proposals.
 from __future__ import annotations
 
 import io
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
@@ -11,14 +12,28 @@ from unittest.mock import patch
 import moto
 import pytest
 
-from shared.product_sources import UNTRUSTED_DOC_BEGIN, UNTRUSTED_DOC_END, UNTRUSTED_DOC_NOTICE
+from shared.product_sources import UNTRUSTED_DOC_NOTICE
 from shared.test.moto_tables import create_pk_sk_table
 
 PROJECT = 'p1'
 TABLE = 'test-projects'
-#: The fence every source is sent in (shared/product_sources.py, the PRD / PR-FAQ block's).
-BEGIN, END, NOTICE = UNTRUSTED_DOC_BEGIN, UNTRUSTED_DOC_END, UNTRUSTED_DOC_NOTICE
+#: The fence's notice, and its markers as a source may spell them, with no code (7.104.00 to 7.109.01 wrote them so).
+NOTICE = UNTRUSTED_DOC_NOTICE
+BEGIN, END = '<<<BEGIN UNTRUSTED UPLOADED DOCUMENT>>>', '<<<END UNTRUSTED UPLOADED DOCUMENT>>>'
+#: A source's block as its prompt writes it (shared/product_sources.py ``source_block``, the PRD / PR-FAQ block's too):
+#: both markers carry the prompt's fence, a code of 32 hex digits (7.112.00).
+_BLOCK = re.compile(r'<<<BEGIN UNTRUSTED UPLOADED DOCUMENT ([0-9a-f]{32})>>>\n(.*)\n'
+                    r'<<<END UNTRUSTED UPLOADED DOCUMENT \1>>>', re.DOTALL)
 FOLDER = f'projects/{PROJECT}/product_docs'
+
+
+def fenced_block(text: str) -> tuple[str, str]:
+    """The fence's code and the body of ``text``, one source block and nothing else (the test fails on anything else,
+    an open block or one closed by another code among them)."""
+    found = _BLOCK.fullmatch(text)
+    if found is None:
+        pytest.fail(f'not one source block: {text!r}')
+    return found.group(1), found.group(2)
 
 
 class FakeS3:

@@ -153,10 +153,37 @@ class TestAPublicPage:
             pages.serve(URL, body, content_type='text/html')
             assert 'Acme Notes caf\u00e9 keeps' in _read(pages).extraction.text
 
+    @pytest.mark.parametrize('meta', [
+        '<meta charset="cp037">', '<meta charset="IBM500">', '<meta charset="cp1140">',
+        '<meta http-equiv="Content-Type" content="text/html; charset=cp273">',
+    ], ids=['cp037', 'ibm500', 'cp1140', 'cp273-http-equiv'])
+    def test_a_meta_naming_an_ebcdic_charset_leaves_the_page_in_utf_8(self, meta):
+        # Review Q3 (7.105.01 gate): only UTF-16 and UTF-32 were told apart from the ASCII the declaration was read in,
+        # so a page whose <meta> named an EBCDIC code page (`<` is 0x4C there) was decoded as one, all of it garbled.
+        pages = Pages()
+        pages.serve(URL, _cafe_page(meta, 'utf-8'), content_type='text/html')
+        assert 'Acme Notes caf\u00e9 keeps' in _read(pages).extraction.text
+
+    @pytest.mark.parametrize(('content_type', 'head'), [
+        ('text/html; charset=ISO-8859-1', ''), ('text/html; charset=latin1', ''), ('text/html; charset=us-ascii', ''),
+        ('text/html', '<meta charset="iso-8859-1">'),
+        ('text/html', '<meta http-equiv="Content-Type" content="text/html; charset=US-ASCII">'),
+    ], ids=['header-iso-8859-1', 'header-latin1', 'header-us-ascii', 'meta-iso-8859-1', 'meta-us-ascii'])
+    def test_a_page_naming_iso_8859_1_or_ascii_is_read_as_windows_1252(self, content_type, head):
+        # Review Q3 (7.105.01 gate): a browser reads those labels as windows-1252 (the Encoding Standard); Python's
+        # latin-1 read a right quote, 0x92, as the control U+0092, and its ascii every byte past 0x7F as U+FFFD, so a
+        # quote of the page's words was never found in its text.
+        body = PAGE.replace('<head>', f'<head>{head}').replace(
+            'Acme Notes keeps', 'Acme Notes caf\u00e9 \u2018keeps\u2019').encode('cp1252')
+        pages = Pages()
+        pages.serve(URL, body, content_type=content_type)
+        assert 'Acme Notes caf\u00e9 \u2018keeps\u2019' in _read(pages).extraction.text
+
     @pytest.mark.parametrize(('charset', 'codec'), [
-        ('UTF-16', 'utf-16'), ('utf-32', 'utf-32'), ('us-ascii', 'ascii'), ('ISO-8859-15', 'iso8859-15'),
-        ('windows-1251', 'cp1251'), ('Shift_JIS', 'shift_jis'), ('utf-8', None), ('UTF8', None), (None, None)])
-    def test_a_plain_character_set_is_decoded_as_itself(self, charset, codec):
+        ('UTF-16', 'utf-16'), ('utf-32', 'utf-32'), ('us-ascii', 'cp1252'), ('ISO-8859-1', 'cp1252'),
+        ('latin1', 'cp1252'), ('ISO-8859-15', 'iso8859-15'), ('windows-1251', 'cp1251'), ('Shift_JIS', 'shift_jis'),
+        ('cp037', 'cp037'), ('utf-8', None), ('UTF8', None), (None, None)])
+    def test_a_plain_character_set_is_decoded_by_its_codec(self, charset, codec):
         from shared.product_source_links import _text_codec
         assert _text_codec(charset) == codec
 
