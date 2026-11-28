@@ -17,6 +17,30 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.111.00] - 2026-11-28
+
+Tooling only: the roadmap gate's pinned vitest command selects the test it names. A fix of the gate program
+(scripts/feature_gate/), no product change.
+
+### Fixed
+
+- **`scripts/feature_gate/resolve.py` `command`** gave an evaluator a vitest command whose `-t` pattern joined the
+  describe titles and the test's with a space. vitest 5 (all three suites: the web app, the stream Lambda and the
+  CDK app pin 5.1.0) matches `-t` against the names joined by ` > `, so every pinned vitest command selected no
+  test ("Tests 5 skipped"), and since `accept` takes only that exact command, no vitest entry could be accepted. The pattern now keeps the ` > ` the registry's ids already use
+  (`^<describe> > <test>$`, escaped); Playwright's `-g` form, which matches titles joined by spaces, is unchanged.
+  Checked on a real file: the command for 7.110.00's `defaultSlug.test.tsx` entry "the slug default, reserved for new
+  workspaces > is a slug problem in the create check" now runs it (1 passed, the file's 4 others skipped). Test:
+  `scripts/feature_gate/test/test_resolve.py::test_a_vitest_command_matches_the_name_vitest_reports` (red before:
+  `'^Widget counts$'`), and a title with regex and shell characters stays escaped and quoted
+  (`test_a_vitest_title_with_regex_and_shell_characters_is_escaped_and_quoted`).
+
+### Tenet check
+
+- No product tenet is touched: a fix of the gate's own tooling, with no route, store, data path or stack change. It
+  strengthens the gate's evidence: a web app test can now be proven by an independent evaluator like any other.
+  What it is not: no test registered, accepted or changed for any release but this one's own.
+
 ## [7.110.00] - 2026-11-28
 
 The workspace slug `default` is reserved (slice 3h-M0b of docs/multi-workspace.md's migration into `default`): no

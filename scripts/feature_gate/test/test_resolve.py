@@ -420,13 +420,28 @@ def test_the_pinned_command_runs_only_that_test():
     assert resolve.command(entry_for(planted.PYTEST_ID)) == (
         'bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider '
         '--no-cov -q ' + planted.PYTEST_ID)
-    assert resolve.command(entry_for(planted.VITEST_ID)) == (
-        'bash scripts/pinned.sh npx --prefix voc-datalake/frontend vitest run --root voc-datalake/frontend '
-        "src/widget.test.ts -t '^Widget counts$'")
     assert resolve.command(entry_for(planted.SPEC_ID)) == (
         'bash scripts/pinned.sh env E2E_MOCK=1 npx --prefix voc-datalake/frontend/e2e playwright test '
         '-c voc-datalake/frontend/e2e/playwright.config.ts voc-datalake/frontend/e2e/tests/widget.spec.ts '
         "-g '(^| )Widget page shows the count$'")
+
+
+def test_a_vitest_command_matches_the_name_vitest_reports():
+    """vitest (5.x, voc-datalake/frontend) matches -t against the describe and test titles joined by ' > ', so a
+    pinned command that joins them with a space selects no test at all ('Tests 5 skipped')."""
+    assert resolve.command(entry_for(planted.VITEST_ID)) == (
+        'bash scripts/pinned.sh npx --prefix voc-datalake/frontend vitest run --root voc-datalake/frontend '
+        "src/widget.test.ts -t '^Widget > counts$'")
+
+
+def test_a_vitest_title_with_regex_and_shell_characters_is_escaped_and_quoted():
+    """Every regex syntax character in a title is matched literally and the whole pattern is one shell word, so a title
+    such as "refuses csv_upload (whole-file) > it's $1." selects exactly its own test."""
+    entry = {'runner': 'vitest', 'file': 'voc-datalake/frontend/src/widget.test.ts',
+             'name': "refuses csv_upload (whole-file) > it's $1."}
+    assert resolve.command(entry) == (
+        'bash scripts/pinned.sh npx --prefix voc-datalake/frontend vitest run --root voc-datalake/frontend '
+        "src/widget.test.ts -t '^refuses csv_upload \\(whole-file\\) > it'\"'\"'s \\$1\\.$'")
 
 
 def test_the_red_run_names_the_test():

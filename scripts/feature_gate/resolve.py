@@ -356,9 +356,10 @@ def _js_regex(text: str) -> str:
 def command(entry: dict[str, Any]) -> str:
     """The exact command an evaluator runs, from the repository root (scripts/pinned.sh: pinned and capped).
 
-    vitest's -t and Playwright's -g match the describe titles and the test's joined by spaces, both anchored at the
-    end (Playwright's full title starts with the project and the file). An ``it.each`` title with ``%s``
-    placeholders matches no expanded name: run its file and read that test's lines.
+    vitest's -t matches the describe titles and the test's joined by ``' > '`` (vitest 5), anchored at both ends;
+    Playwright's -g matches them joined by spaces, anchored at the end (its full title starts with the project and
+    the file). An ``it.each`` title with ``%s`` placeholders matches no expanded name: run its file and read that
+    test's lines.
     """
     runner = entry['runner']
     if runner == 'pytest':
@@ -368,7 +369,7 @@ def command(entry: dict[str, Any]) -> str:
         suite = _vitest_suite(str(entry['file']))
         package = suite[1] if suite else 'voc-datalake'
         rel = str(entry['file']).removeprefix(package + '/')
-        full = ' '.join(str(entry['name']).split(SEP))
+        full = str(entry['name'])
         return (f'bash scripts/pinned.sh npx --prefix {package} vitest run --root {package} {shlex.quote(rel)} '
                 f'-t {shlex.quote("^" + _js_regex(full) + "$")}')
     full = ' '.join(str(entry['title']).split(SEP))

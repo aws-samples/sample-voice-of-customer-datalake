@@ -1162,6 +1162,29 @@
         }
       ],
       "exemption": null
+    },
+    {
+      "id": "7.111.00",
+      "aliases": [
+        "7.111.0"
+      ],
+      "title": "Tooling only: the roadmap gate's pinned vitest command selects the test it names.",
+      "source": {
+        "changelog": "7.111.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "The gate program own fix: no product behaviour to test; its regression test, scripts/feature_gate/test/test_resolve.py::test_a_vitest_command_matches_the_name_vitest_reports (red before the fix), runs in the features step, outside the product suites the registry names.",
+        "proposed_by": "voc-lead-3h/gate-vitest",
+        "reviewed_by": "voc-eval/2",
+        "reviewed_at": "e5f7803d6f617ab2729079477e34791569380bed"
+      }
     }
   ]
 }

@@ -2,7 +2,7 @@
   "description": "Fingerprint of the no-prefix synth. Regenerate with npx ts-node scripts/generate-baseline.ts ONLY for a change intended to alter the default templates — see the script header.",
   "stacks": {
     "VocApiStack": {
-      "templateSha256": "6a29f723efafa81e548f3e7549acb0d9582fd5dea9fd5cfa1b097c1ff211524b",
+      "templateSha256": "51c4b1187f7d797a9ae006b6ca11809e141deae55514d53ea0483a72143fb1f1",
       "names": {
         "physicalNames": [
           "AWS::ApiGateway::Authorizer Name = voc-board-authorizer",
@@ -188,7 +188,7 @@
       }
     },
     "VocCoreStack": {
-      "templateSha256": "50b5ccb04cf9e48af22033c5b82a6932f8ca03f5d70d5330f22942228339b7e7",
+      "templateSha256": "9e665c644bdff6d0860f3b6e94c78a999d9e5888835635ec0acf9766c0a97ac1",
       "names": {
         "physicalNames": [
           "AWS::AppSync::Api Name = voc-events-<AWS::AccountId>-<AWS::Region>",
@@ -359,7 +359,7 @@
       }
     },
     "VocProcessingStack": {
-      "templateSha256": "4644e8f85afe73223aca3ae66a1ad7ac0fed76169db9dc4c908137668ff3d609",
+      "templateSha256": "8bde398c480b259bf52af688e18d622917b8f674222e94885a04ef233370ec8a",
       "names": {
         "physicalNames": [
           "AWS::Events::Rule Name = voc-adoption-rollup-schedule-<AWS::AccountId>-<AWS::Region>",
