@@ -1393,6 +1393,29 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.119.00",
+      "aliases": [
+        "7.119.0"
+      ],
+      "title": "Tooling only: the roadmap gate checks a change staged on top of HEAD against HEAD itself.",
+      "source": {
+        "changelog": "7.119.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "A fix of the gate program: no product behaviour to test. Its regression test, scripts/feature_gate/test/test_cli.py::test_a_change_on_top_of_a_base_ref_at_head_is_compared_against_head (red before the fix), runs in the features step, outside the product suites the registry names.",
+        "proposed_by": "voc-lead-3h/gate-base",
+        "reviewed_by": "voc-eval/11",
+        "reviewed_at": "31cd8ce0d"
+      }
     }
   ]
 }

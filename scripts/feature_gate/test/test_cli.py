@@ -589,14 +589,50 @@ def test_a_decision_is_not_reused_after_the_base_moved(repo: Path, capsys: pytes
 def test_a_base_ref_at_head_compares_against_heads_parent(repo: Path, capsys: pytest.CaptureFixture[str]):
     run(repo, 'baseline', '--init')
     parent = planted.SHA
-    git = planted.FakeGit(base={}, chain=(planted.BASE_SHA, parent, planted.HEAD), ref=planted.HEAD,
-                          files={parent: planted.base_from(repo)})
+    before = planted.base_from(repo)
     set_item(repo, '7.75.01', kind='no-behaviour', status='done')
     set_item(repo, '7.76.00', kind='fix')
+    # HEAD holds the tree as it is (the change committed, nothing on top), so the check goes through HEAD's parent.
+    git = planted.FakeGit(base={}, chain=(planted.BASE_SHA, parent, planted.HEAD), ref=planted.HEAD,
+                          files={parent: before, planted.HEAD: planted.base_from(repo)})
     out = check_with(repo, git, capsys)[1]
     assert f"the base ref {REF} is HEAD: comparing against HEAD's first parent {parent}" in out
     assert '7.76.00: kind feature -> fix needs a reviewed decision record' in out
     assert ['show', f'{parent}:docs/feature-tests/phase3-switch.json'] in git.calls
+
+
+def _base_ref_at_head(repo: Path) -> tuple[planted.FakeGit, str]:
+    """The base ref at HEAD, and HEAD holding the registry as it is on disk now (before the change the test makes)."""
+    run(repo, 'baseline', '--init')
+    at_head = planted.base_from(repo)
+    git = planted.FakeGit(base={}, chain=(planted.BASE_SHA, planted.SHA, planted.HEAD), ref=planted.HEAD,
+                          files={planted.SHA: at_head, planted.HEAD: at_head})
+    return git, planted.SHA
+
+
+def test_a_change_on_top_of_a_base_ref_at_head_is_compared_against_head(repo: Path,
+                                                                        capsys: pytest.CaptureFixture[str]):
+    """Locally, with the base ref at HEAD and a change staged on top (the registry differs from HEAD's), the change is
+    what is checked: the base is HEAD itself, not its parent, so a release already in HEAD is not read as new."""
+    git, parent = _base_ref_at_head(repo)
+    set_item(repo, '7.76.00', kind='fix')   # the change on top of HEAD
+    out = check_with(repo, git, capsys)[1]
+    assert f"the base ref {REF} is HEAD: comparing against HEAD's first parent" not in out
+    assert ['show', f'{planted.HEAD}:docs/feature-tests/phase3-switch.json'] in git.calls
+    assert '7.76.00: kind feature -> fix needs a reviewed decision record' in out
+
+
+def test_in_ci_a_base_ref_at_head_always_compares_through_heads_parent(repo: Path,
+                                                                       capsys: pytest.CaptureFixture[str],
+                                                                       monkeypatch: pytest.MonkeyPatch):
+    """CI checks out a commit, so nothing is ever on top of HEAD there: even if the files on disk read differently
+    from HEAD's (an encoding, a checkout filter), the check goes through HEAD's parent and never compares HEAD with
+    itself (which would let every change through)."""
+    git, parent = _base_ref_at_head(repo)
+    set_item(repo, '7.76.00', kind='fix')   # disk now differs from HEAD's files
+    monkeypatch.setenv('GITHUB_ACTIONS', 'true')
+    out = check_with(repo, git, capsys)[1]
+    assert f"the base ref {REF} is HEAD: comparing against HEAD's first parent {parent}" in out
 
 
 def test_base_takes_a_sha_for_the_batch_gate(repo: Path, capsys: pytest.CaptureFixture[str]):
@@ -1125,7 +1161,9 @@ def test_a_record_descends_from_where_the_branch_left_the_base_not_its_newest_co
 
 def test_a_base_at_head_without_a_parent_is_loud_and_fails_strict(repo: Path, capsys: pytest.CaptureFixture[str]):
     run(repo, 'baseline', '--init')
-    lonely = planted.FakeGit(base={}, chain=(planted.HEAD,), ref=planted.HEAD)
+    # The tree is HEAD itself (a shallow clone's checkout: nothing on top), so the check looks for HEAD's parent.
+    lonely = planted.FakeGit(base={}, chain=(planted.HEAD,), ref=planted.HEAD,
+                             files={planted.HEAD: planted.base_from(repo)})
     code, out = check_with(repo, lonely, capsys)
     assert code == 0
     assert f'WARNING: the base ref {REF} is HEAD and HEAD has no parent here (a shallow clone?)' in out

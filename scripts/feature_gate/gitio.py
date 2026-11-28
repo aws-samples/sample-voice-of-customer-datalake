@@ -175,15 +175,20 @@ def _pre_gate_problems(git: Git, commit: str, ref: str) -> list[str]:
     return []
 
 
-def read_base(git: Git, ref: str, pull_request: bool | None = None) -> Base:
+def read_base(git: Git, ref: str, pull_request: bool | None = None, *,
+              worktree: dict[str, str | None] | None = None) -> Base:
     """The base branch's registry and allowed gaps (each None where the file is absent there). A base ref that is
     HEAD itself (the branch's own check after a merge) is compared through HEAD's first parent: comparing a tree with
-    itself would let every change through."""
+    itself would let every change through. Unless ``worktree`` (the gate's own files as they are on disk: the registry
+    slices, the allowed list, package.json) differs from HEAD's: then a change sits on top of HEAD (a staged release,
+    checked before its commit), and that change is what is checked, against HEAD itself."""
     commit = commit_of(git, ref)
     if commit is None:
         return Base(ref, exists=False)
     base = Base(ref, exists=True, commit=commit)
-    if commit == commit_of(git, 'HEAD'):
+    at_head = commit == commit_of(git, 'HEAD')
+    on_top = at_head and worktree is not None and any(show(git, 'HEAD', p) != text for p, text in worktree.items())
+    if at_head and not on_top:
         parent = commit_of(git, 'HEAD^1', ours=True)
         if parent is None:
             base.commit = None

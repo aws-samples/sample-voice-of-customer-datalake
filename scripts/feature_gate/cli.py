@@ -63,6 +63,21 @@ def _session(args: argparse.Namespace) -> str:
     return value
 
 
+def _gate_files(root: Path) -> dict[str, str | None] | None:
+    """The gate's own files as they are on disk (None: absent): the registry slices, the allowed list, package.json.
+    gitio.read_base compares them with HEAD's to tell a change on top of HEAD from HEAD itself. None in CI, which
+    checks out a commit, so nothing is ever on top there: a false difference (an encoding, a checkout filter) must
+    never turn a CI check into HEAD compared with itself, which would let every change through."""
+    if os.environ.get('GITHUB_ACTIONS'):
+        return None
+    paths = [sl.file for sl in registry.SLICES] + [ratchet.ALLOWED, 'package.json']
+    return {p: (root / p).read_text(encoding='utf-8') if (root / p).is_file() else None for p in paths}
+
+
+def _read_base(ctx: Ctx) -> gitio.Base:
+    return gitio.read_base(ctx.git, ctx.base_ref, worktree=_gate_files(ctx.root))
+
+
 def _strict(args: argparse.Namespace) -> bool:
     return bool(getattr(args, 'strict_base', False) or os.environ.get('GITHUB_ACTIONS'))
 
@@ -82,7 +97,7 @@ def _base(ctx: Ctx, args: argparse.Namespace, problems: list[str]) -> gitio.Base
         else:
             ctx.say('WARNING: the base ref is all zeros outside a push: nothing to compare against')
         return gitio.Base(ctx.base_ref, exists=True)
-    base = gitio.read_base(ctx.git, ctx.base_ref)
+    base = _read_base(ctx)
     if base.note:
         ctx.say(base.note)
     if base.no_parent:
@@ -321,7 +336,7 @@ def cmd_review_exemption(ctx: Ctx, args: argparse.Namespace) -> int:
         problems, front = records.problems(ctx.root, expected, item_id=args.item, change=records.exemption_change(ex),
                                            proposer=ex['proposed_by'], reviewer=session)
         if not problems:
-            base = gitio.read_base(ctx.git, ctx.base_ref)
+            base = _read_base(ctx)
             ex_reviewed = dict(ex, reviewed_by=session)
             problems = checks.exemption_problems(ctx, args.item, ex_reviewed, front['sha'], base.fork)
         if problems:
@@ -375,7 +390,7 @@ def cmd_review_change(ctx: Ctx, args: argparse.Namespace) -> int:
     records.write(ctx.root, rel, front, record.sections.get('Reasons', ''))
     problems, _ = records.problems(ctx.root, rel, item_id=args.item, change=front.get('change', ''), reviewer=session)
     problems = problems or gitio.sha_problems(ctx.git, args.sha)
-    base = gitio.read_base(ctx.git, ctx.base_ref)
+    base = _read_base(ctx)
     if not problems and base.fork and not gitio.descends(ctx.git, base.fork, args.sha):
         problems = [f"the sha {args.sha} does not descend from the base branch's commit {base.fork}"]
     if problems:

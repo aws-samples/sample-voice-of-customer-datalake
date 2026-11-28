@@ -162,7 +162,10 @@ no base only on a CI push (a new
 branch's first push); anywhere else it is a WARNING, and a problem under CI or `--strict-base`. A base that is HEAD
 itself (the branch's own check after its push) is compared through HEAD's first parent, since a tree compared with
 itself lets every change through; with no parent here (a shallow clone) that is a WARNING, and a problem under CI or
-`--strict-base`. A base with no registry yet while HEAD's first parent has one is compared through that parent (so a
+`--strict-base`. Since 7.119.00 there is one exception, locally only: when the gate's own files on disk (the registry
+slices, the allowed list, package.json) differ from HEAD's, a change is staged on top of HEAD, and that change is
+checked against HEAD itself. This relies on HEAD having passed the gate before its own push, as every push to this
+line does; in CI the files on disk are never read as a change on top. A base with no registry yet while HEAD's first parent has one is compared through that parent (so a
 second commit cannot undo the first's registry unseen). In a `pull_request` run (`GITHUB_EVENT_NAME`), HEAD is the
 PR's merge ref and the fork is taken against its second parent, the PR's own head; anywhere else, a local merge commit
 too, against HEAD. For every item the base branch holds, it refuses, unless a

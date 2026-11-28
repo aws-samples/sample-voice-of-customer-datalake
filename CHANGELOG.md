@@ -17,6 +17,35 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.119.00] - 2026-11-28
+
+Tooling only: the roadmap gate checks a change staged on top of HEAD against HEAD itself. A fix of the gate program
+(scripts/feature_gate/), no product change.
+
+### Fixed
+
+- **`scripts/feature_gate/gitio.py` `read_base`.** A base ref at HEAD has always been compared through HEAD's first
+  parent, because comparing a tree with itself would let every change through. That holds for the branch's own check
+  after a commit or a merge. Locally, though, with the base ref at HEAD (origin's tip after a pull) and a release staged
+  on top, the change on top is what has to be checked. Comparing through HEAD's parent read the release already in
+  HEAD as new, and refused its decision records as older than the fork point. `read_base` now compares the gate's own
+  files on disk (the registry slices, the allowed list, package.json) with HEAD's: when they differ, a change sits on
+  top of HEAD and the base is HEAD itself; when they don't, the base is HEAD's parent, as before. `check` (and
+  `baseline` and `stats`), `review-change` and `review-exemption` read the base the same way. It fails closed: in CI, which checks out a commit,
+  the files on disk are never read as a change on top, so a false difference (an encoding, a checkout filter) can
+  never turn a CI check into HEAD compared with itself (`test_in_ci_a_base_ref_at_head_always_compares_through_heads_parent`).
+  Tests: `scripts/feature_gate/test/test_cli.py::test_a_change_on_top_of_a_base_ref_at_head_is_compared_against_head`
+  (red before the fix: the check compared through HEAD's parent). The two tests of the base ref at HEAD now give HEAD
+  the tree's files, which is the "nothing on top" case they always meant.
+
+### Tenet check
+
+- No product tenet is touched: a fix of the gate's own tooling, with no route, store, data path or stack change. It
+  stops a false refusal of a release's records when the release is checked before its commit. What it is not: no
+  record, test or registry entry of any release but this one's own is changed. With a change on top, HEAD's own
+  commit is not checked again: that relies on HEAD having passed the gate before its push, as every push to this
+  line does (a follow-up: run the allowed-gaps ratchet against HEAD's parent too).
+
 ## [7.116.00] - 2026-11-28
 
 A project's decisions take their workspace through 7.103.00's seam (the first part of slice 3h-S3c of
