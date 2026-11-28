@@ -225,7 +225,7 @@
       "slug": "地址（slug）",
       "slugHint": "工作区在 /workspace/<slug>/ 打开，之后无法更改。",
       "nameInvalid": "请输入 1 到 {{max, number}} 个字符的名称。",
-      "slugInvalid": "请使用 3 到 40 个小写字母、数字和连字符，不能以连字符开头或结尾，也不能是 admin、api、app、platform 或 www。",
+      "slugInvalid": "请使用 3 到 40 个小写字母、数字和连字符，不能以连字符开头或结尾，也不能是 admin、api、app、default、platform 或 www。",
       "create": "创建工作区",
       "created": "已创建 {{name}}。你是其管理员。",
       "enter": "进入",

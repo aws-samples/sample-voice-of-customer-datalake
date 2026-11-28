@@ -33,6 +33,9 @@
  *    every listing carries acme's `X-Workspace-Id` and its root holds only acme's own raw/ (the mock's one fictional
  *    review, keyed relative to acme's root); neither the deployment's listing nor step 9's workspace has it; the
  *    deployment's root lists no `ws/` and a `ws`-first prefix or key is a 400; in acme a write outside raw/ is a 400.
+ * 11. The slug `default` is reserved (7.110.00, kept for the workspace a migrated deployment's data moves into): the
+ *    console's create refuses it before sending, with the reserved slugs' words under the field, which keeps focus
+ *    and the draft; no `POST /platform/workspaces` is sent and the platform list holds no `default`.
  *
  * MOCK ONLY: on a deployment these would create a workspace and change real memberships (the deployment-side
  * lifecycle, which deletes what it made, is workspace-lifecycle.spec.ts). The mock's state lives in its process: the
@@ -67,6 +70,8 @@ const TEXT = {
   deleteReason: 'Pop-up season over, ticket #2207',
   depot: 'Acme Outfitters Depot',
   noImportFiles: 'No files found',
+  defaultName: 'Default',
+  slugRule: 'Use 3 to 40 lowercase letters, digits and hyphens, not starting or ending with a hyphen, and not admin, api, app, default, platform or www.',
 } as const
 
 /** The workspace step 8 creates and deletes (mock-workspaces.js: platform admins create one). */
@@ -457,6 +462,25 @@ test.describe('workspace administration', () => {
         { workspace: acmeId, expect: [400] })
       expect(outsideRaw.status).toBe(400)
       expect(JSON.stringify(outsideRaw.body)).toContain('creates files under raw/ only')
+    })
+  })
+
+  test('a platform admin cannot create a workspace with the reserved slug default', async ({ page }, testInfo) => {
+    await assertStep(page, roleOf(testInfo), 'workspace-admin-11-default-reserved', async () => {
+      const creates = apiRequestsTo(page, 'POST', '/platform/workspaces')
+      await page.goto(site(CONSOLE), { waitUntil: 'domcontentloaded' })
+      await expect(page.getByRole('heading', { name: 'Workspaces', level: 2 })).toBeVisible()
+      await page.getByLabel('Name', { exact: true }).fill(TEXT.defaultName)
+      await page.getByLabel('Address (slug)').fill('default')
+      await page.getByRole('button', { name: 'Create workspace' }).click()
+      // Refused before sending, in the reserved slugs' own words, and the field keeps the draft to correct.
+      const slug = page.getByLabel('Address (slug)')
+      await expect(slug).toHaveAttribute('aria-invalid', 'true')
+      await expect(slug).toHaveAccessibleDescription(new RegExp(`^${escapeRegExp(TEXT.slugRule)}`))
+      await expect(slug).toBeFocused()
+      await expect(slug).toHaveValue('default')
+      expect(creates).toHaveLength(0)
+      expect(await platformRow('default')).toStrictEqual({})
     })
   })
 })

@@ -87,6 +87,7 @@ and files named here are the planned ones unless the table lists them.
 | 7.107.00 | Nothing built (docs and tenets only): phase 3's switch re-planned for the maintainers' default-workspace model (approved 2026-11-28), and slice 3h-M0 of [the project plan](#the-project-plan-phase-3), the design of [the migration into `default`](#the-migration-into-default-3h-m0-to-m4). A new deployment is born on workspaces (3h-S12a); an existing one moves every row and object of its own scope under `WS#{default}#` and `ws/{default}/` through the operator's script (M1 the dry run, M2 the copy, M3 the cut-over, M4 a rollback only before writes open, then forward-only, the reviewed cleanup and the discard of an abandoned copy; 3h-S12b), its people becoming default's first members (admin, editor, viewer), then by invitation, with no admin bypass into any workspace and no access across workspaces unless explicitly granted (TENETS.md D8, tenet 6). Settled: decision 23 (the deployment's `public` is dropped: after the migration `public` means default's members), the read-only "Projects from before workspaces" list and the claim-or-deployment dual lookup (dropped, decision 24), and the model with its four points and three additions (decision 25). [The slices of 3h, re-planned](#the-slices-of-3h-re-planned-2026-11-28): S0 becomes the migration's precondition, S1c its prerequisite, S9, S11 and S12 change. Running M2 or M3 on a real deployment, and the cleanup's deletes, wait for the maintainers. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.107.00. |
 | 7.108.00 | A fix: **a workspace's manual import keeps raw copies by the deployment's retention window**. `shared/ingest_archive.py` `upload_profile` (the paste confirm, the CSV and the JSON upload) gave a workspace's source the workspace's own profile, which carries no window, so a source with a deployment window, uploaded in a workspace whose own profile allows PII, was archived there as one whole file, which per-item retention never deletes. It now takes the deployment's window through the same merge as `cached_source_profile_strict` (`shared/source_profiles.py` `with_deployment_window`), so it archives per item; the deployment's own uploads are unchanged. Whole files written before stay until an operator reviews them (the [CHANGELOG](../CHANGELOG.md)'s 7.108.00; TENETS.md's D5 gaps row, with the 7.109.00 fix that lets the review list find them). |
 | 7.109.00 | A fix: **an erasure and a window's run list for review the whole file an erased item came from, in either scope**. `shared/retention.py` `whole_upload_key` knew only the deployment's `raw/csv_upload/` and `raw/json_upload/`; it now reads a whole file below the raw root of the item's own scope (`raw/` or `ws/{ws}/raw/`): a CSV or JSON upload, a form import's original (`feedback_form/import/{form_id}/{run}.{ext}`) and the paste confirm's `manual_import/{y}/{m}/{d}/{job_id}.json`. The link is the item's own `s3_raw_uri`, which every item of a whole-file upload carries (`stamp_file_archive`), so items stored before this release are covered too; under `manual_import/` a key that is not the item's own per-item archive is listed (a paste's file, or one the run cannot place), and so is a key outside the item's own root (fail closed). Nothing is deleted that was not before: such a file is kept and listed (keys only, on the job and audit rows; a workspace erasure's audit row is the deployment-wide `AUDIT#retention`, as for `files_not_checked`), the deployment's CSV and JSON uploads are unchanged, and the per-item delete never takes a whole file for an item's own archive (in a workspace, a versioned per-item copy in a whole-file folder, `{stem}/{sha16}.{ext}`, still goes with its item). A new source profile or web scraper can no longer take the id `csv_upload` or `json_upload` (a stored one still loads and saves). Not covered: a whole file no item points at (an upload whose rows were all stored already; the earlier file of a corrected CSV dataset row), the files past a review list's 200 keys, and, older than this release, a per-item copy outside `manual_import/` not named after its item (a follow-up). M2 must rewrite `s3_raw_uri` (its follow-up line). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.109.00. |
+| 7.110.00 | Slice 3h-M0b of [the migration into `default`](#the-migration-into-default-3h-m0-to-m4): **the slug `default` is reserved**. `RESERVED_WORKSPACE_SLUGS` (`shared/workspace_ids.py`) is now `admin`, `api`, `app`, `default`, `platform` and `www`, so `POST /platform/workspaces`, the one create route (a workspace or a trial; the platform console's, the picker's and the trial dialog's create all send it), answers `slug "default" is reserved: choose another` (400, nothing written), and the web app refuses it first in the same words (`isNewWorkspaceSlug`; the slug rule's text names `default`). A slug a workspace may hold, so an address (`is_workspace_slug`, `isWorkspaceSlug`), refuses only the five platform words (`PLATFORM_SLUGS`): a workspace that took `default` before this release keeps `/workspace/default/…`, its place in the lists, its member notice's link and its GitHub App flow, and the migration's dry run (M1) will name it and refuse. No bypass: the migration's own slice gives `default` to the workspace it makes. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.110.00. |
 
 **"Nothing is migrated" in the rows above (a 7.107.00 note; the rows stay as they shipped).** The 6.15.00 row's
 browser-saved state stays as it says: the migration moves no browser state, and a person's first visit to default
@@ -1587,22 +1588,24 @@ no admin bypass into a workspace; `NOT_YET` and its test stay, and turning the s
 | S11, the web app | the picker, and a read-only "Projects from before workspaces" list | **Changed**: the list is dropped (decision 24); a migrated deployment lands its people in default (the picker lists only the workspaces they are members of), and a new deployment's first run creates its first workspace, whose first admin is the deploying operator's bootstrapped administrator (every other member by invitation). The assistant's "Conversations from before workspaces" (7.15.00) has nothing left to show once a deployment's conversations are in default, and goes with S11 on a migrated deployment |
 | S12, the flip | turn the switch on | **Changed into two**: S12a, a new deployment is born on workspaces (the seam on, no deployment branch, from its first deploy, with the platform's retention defaults present and empty: M0c first); S12b, an existing deployment turns on only through the migration's cut-over (M3) |
 | The dual lookup, "switch safety" | after the switch | **Dropped** (decision 24): no deployment `PROJECT#` row survives the migration, so an id is looked up in one place |
-| M0 to M4 | (none) | **New**: [the migration into `default`](#the-migration-into-default-3h-m0-to-m4). M0, this design, is 7.107.00 |
+| M0 to M4 | (none) | **New**: [the migration into `default`](#the-migration-into-default-3h-m0-to-m4). M0, this design, is 7.107.00; M0b, `default` reserved, is done in 7.110.00 |
 
 S3b, S3c, S4, S5's routes and S8's jobs thread the workspace behind the seam exactly as planned before, so they go on
 unchanged whichever way the migration lands.
 
 #### The migration into `default` (3h-M0 to M4)
 
-**Status: design (3h-M0, 7.107.00); nothing in it is built.** It describes a plan: the names of rows, flags and
-messages below are the planned ones and may change in the slice that builds them, which says so.
+**Status: design (3h-M0, 7.107.00); built: M0b (7.110.00), the slug `default` reserved.** The rest describes a
+plan: the names of rows, flags and messages below are the planned ones and may change in the slice that builds them,
+which says so.
 
 **The model.**
 
 - `default` is a normal workspace: an id of the one form (`ws_` and 26 characters, `shared/workspace_ids.py`) named
-  "Default", with the slug `default`, so `/workspace/default` works. `default` is not reserved today
-  (`RESERVED_WORKSPACE_SLUGS` holds `admin`, `api`, `app`, `platform` and `www`): a release before M1 is offered
-  adds it (the slice list's M0b), so no create can take it from then on and only the migration gives it. A
+  "Default", with the slug `default`, so `/workspace/default` works. `default` is reserved since 7.110.00 (M0b, done:
+  `RESERVED_WORKSPACE_SLUGS` holds `admin`, `api`, `app`, `default`, `platform` and `www`), so no create can take it
+  from then on and only the migration gives it (its own slice adds that one way; none exists today). It stays an
+  address a workspace may hold (`is_workspace_slug` refuses only the five platform words, `PLATFORM_SLUGS`). A
   deployment where a workspace already took the slug before that release cannot rename it (a slug is fixed when its
   workspace is created, decision 15): M1 refuses and names that workspace, and whether default then takes a second
   reserved slug (its address no longer `/workspace/default`) is the maintainers' call. Its keys are every
@@ -1628,8 +1631,11 @@ messages below are the planned ones and may change in the slice that builds them
 **The slices.**
 
 - **M0, this design** (7.107.00, docs and tenets only).
-- **M0b, `default` reserved**: a release before M1 is offered adds `default` to `RESERVED_WORKSPACE_SLUGS`
-  (`shared/workspace_ids.py`), so no workspace created from then on can take it.
+- **M0b, `default` reserved** (done in 7.110.00): `default` is in `RESERVED_WORKSPACE_SLUGS`
+  (`shared/workspace_ids.py`), so no workspace created from then on can take it: `POST /platform/workspaces` (a
+  workspace or a trial) refuses it with the reserved slugs' 400, and the web app's create form and trial dialog
+  first. A workspace that took it before keeps its address (`/workspace/default/…`), its lists and its links; M1
+  names it and refuses.
 - **M0c, the retention windows' platform home**, a release before M2 and S12a ([the retention
   windows](#the-retention-windows-platform-home)).
 - **M1, the dry run.** Changes nothing. Counts, per family, the rows and objects to move and the personal-data rows
@@ -1684,7 +1690,7 @@ messages below are the planned ones and may change in the slice that builds them
    passes a workspace; every store of the family is in `GUARDED` or its phase's guard (S1c).
 3. The release in place has S3 to S10 threaded (`NOT_YET` empty) and S12a's code, so that once the mark is set no
    request has a deployment branch to fall back to.
-4. `default` is reserved (M0b), and no workspace other than default holds the slug `default`.
+4. `default` is reserved (M0b, done in 7.110.00), and no workspace other than default holds the slug `default`.
 5. No `PROJECT_ID#{id}` claim exists for a deployment project's id, other than default's own. At M1 there is none
    at all (none can exist while no route passes a workspace, but M1 checks); at M2's resume and under M3's freeze,
    the claims M2 wrote name default and nothing else does.

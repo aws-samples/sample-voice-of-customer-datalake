@@ -1059,6 +1059,109 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.110.00",
+      "aliases": [
+        "7.110.0",
+        "3h-M0b"
+      ],
+      "title": "The workspace slug default is reserved (slice 3h-M0b of docs/multi-workspace.md's migration into default): no workspace created from this release on can take it, so it stays free for the workspace a…",
+      "source": {
+        "changelog": "7.110.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_default_slug_reserved.py::test_a_create_with_the_slug_default_is_refused_as_reserved",
+          "written_by": "voc-lead-3h/m0b",
+          "accepted_by": "voc-eval/1",
+          "accepted_at": "a7be22d5c6c5269039f3ce2455c872845e186c19",
+          "digest": "32915ef4f6e3ec2cf6d14c632b25b41e87b48512d4ad50a04053d7a161071287",
+          "verdict": "docs/test-verdicts/7.110.00/pytest-9118175bf87e.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_workspaces_default_slug.py::test_the_platform_create_refuses_the_slug_default_and_writes_nothing",
+          "written_by": "voc-lead-3h/m0b",
+          "accepted_by": "voc-eval/1",
+          "accepted_at": "a7be22d5c6c5269039f3ce2455c872845e186c19",
+          "digest": "255bfd6067e5e8f621e394819a456a8c512f0456c5b81d549863ddd044698958",
+          "verdict": "docs/test-verdicts/7.110.00/pytest-5ceba0288660.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_workspaces_default_slug.py::test_a_trial_create_refuses_the_slug_default_and_writes_nothing",
+          "written_by": "voc-lead-3h/m0b",
+          "accepted_by": "voc-eval/1",
+          "accepted_at": "a7be22d5c6c5269039f3ce2455c872845e186c19",
+          "digest": "255bfd6067e5e8f621e394819a456a8c512f0456c5b81d549863ddd044698958",
+          "verdict": "docs/test-verdicts/7.110.00/pytest-2c9d3ac49bc4.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/defaultSlug.test.tsx",
+          "name": "the slug default, reserved for new workspaces > is a slug problem in the create check",
+          "written_by": "voc-lead-3h/m0b",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "eccd821f7daf717a52a21bbae71b9014bd749399cad0d343f97150d0805fb831",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/defaultSlug.test.tsx",
+          "name": "the slug default, reserved for new workspaces > is refused by the create form with the reserved slugs' words, and nothing is sent",
+          "written_by": "voc-lead-3h/m0b",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "eccd821f7daf717a52a21bbae71b9014bd749399cad0d343f97150d0805fb831",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/defaultSlug.test.tsx",
+          "name": "the slug default, reserved for new workspaces > is refused by the trial dialog before anything is sent",
+          "written_by": "voc-lead-3h/m0b",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "eccd821f7daf717a52a21bbae71b9014bd749399cad0d343f97150d0805fb831",
+          "verdict": null,
+          "rejections": [
+            {
+              "by": "voc-eval/1",
+              "at": "a7be22d5c6c5269039f3ce2455c872845e186c19",
+              "digest": "443f78fcae26b465950c0284d3ab338dc5bee4c19cd67f65f4b4f6b4e4a3e1c8",
+              "reasons": "1. **The \"nothing is sent\" half can never fail.** The trial dialog sends only when `ready` is true\n   (`CreateTrialDialog.tsx`: `problems.length === 0 && drafts.every((draft) => isInviteEmail(draft.email)) &&\n   copy.ready`). The test leaves the dialog's one invite row empty, so the dialog would never send, whatever the slug\n   check does. I saw this on the break: with `isNewWorkspaceSlug` reverted to `isWorkspaceSlug`, the assertion read\n   `['false', false]`. The slug was no longer marked invalid, and `sentCreate()` was still `false`. Only the\n   `aria-invalid` half proves anything, so the test does not show the title's claim (\"before anything is sent\"). A\n   dialog that marked the field and sent anyway would pass it.\n   **Fix:** fill the invite row with a valid address (and anything else `ready` needs), so the slug is the only thing\n   that stops the send. Then check that, with the slug check reverted, the test fails on `sentCreate()` too.\n2. **The brief's pinned command selects no test on this frontend's vitest (5.1.0).** It joins the describe and test\n   titles with a space. Vitest 5.1 matches `-t` against the names joined by ` > `, so the command reports `Tests 5\n   skipped (5)` and runs nothing. With the titles joined by ` > ` the same test runs (`1 passed | 4 skipped`). This is\n   the gate program's fault, not the author's (`scripts/feature_gate/resolve.py` `command`, every vitest entry). It\n   is reported to the maintainers. It is why stable_3x and runs_in_gate are false here: no green run through the\n   pinned command is possible.\n\nThe break (in a scratch tree, product code only) went red at the test's own assertion, line 50:\n`AssertionError: expected [ 'false', false ] to strictly equal [ 'true', false ]`."
+            }
+          ]
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts",
+          "title": "workspace administration > a platform admin cannot create a workspace with the reserved slug default",
+          "written_by": "voc-lead-3h/m0b",
+          "accepted_by": "voc-eval/1",
+          "accepted_at": "a7be22d5c6c5269039f3ce2455c872845e186c19",
+          "digest": "3578cbc502f3255ba9f51627cb4b58db86c85407f21c4193a5aca9c85510bd68",
+          "verdict": "docs/test-verdicts/7.110.00/playwright-9ecf82deb291.md",
+          "rejections": []
+        }
+      ],
+      "exemption": null
     }
   ]
 }

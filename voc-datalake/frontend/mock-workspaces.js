@@ -49,9 +49,9 @@ const PLAYBOOKS = ['product', 'scrum_master', 'qa', 'engineering'];
 const PLATFORM_ADMIN_GROUP = 'platform-admins';
 /** Default page size of the list routes (parse_limit); ?limit= takes 1 to 100. */
 const DEFAULT_LIMIT = 25;
-/** platform_workspaces.py `_SLUG` and RESERVED_SLUGS. */
+/** workspace_ids.py `WORKSPACE_SLUG` and RESERVED_WORKSPACE_SLUGS (`default` since 7.110.00). */
 const SLUG = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
-const RESERVED_SLUGS = new Set(['admin', 'api', 'app', 'platform', 'www']);
+const RESERVED_SLUGS = new Set(['admin', 'api', 'app', 'default', 'platform', 'www']);
 const NAME_MAX = 80;
 
 // The refusals' texts: workspace_members.py, workspace.py, platform_workspaces.py.

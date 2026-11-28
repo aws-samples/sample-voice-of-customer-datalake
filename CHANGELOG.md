@@ -17,6 +17,72 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.110.00] - 2026-11-28
+
+The workspace slug `default` is reserved (slice 3h-M0b of docs/multi-workspace.md's migration into `default`): no
+workspace created from this release on can take it, so it stays free for the workspace a migrated deployment's data
+moves into. A workspace that already holds it keeps working as before. No new route, table or stored-data change; the
+stack templates whose hashes move (`lib/test-support/baseline.json`) change only by their Lambda code assets and the
+version.
+
+### Changed
+
+- **Creating a workspace with the slug `default` is refused, as the other reserved slugs are.** `default` joins
+  `RESERVED_WORKSPACE_SLUGS` (`shared/workspace_ids.py`, now `admin`, `api`, `app`, `default`, `platform` and
+  `www`), which `shared/platform_workspaces.py` `parse_new_workspace` checks on the one create route,
+  `POST /platform/workspaces`, for a workspace and for a trial alike (the platform console's create, the workspace
+  picker's create and the trial dialog all send it): a 400 `slug "default" is reserved: choose another`, nothing
+  written. The web app refuses it before sending, in the same words as the other reserved slugs (the create form's
+  slug rule now names `default`, in every language), in the create form (the platform console's and the picker's) and
+  in the trial dialog (`workspace/workspacePath.ts` `isNewWorkspaceSlug`, `pages/Settings/workspaceDraft.ts`). The
+  dev mock (`frontend/mock-workspaces.js`) refuses it too. A slug is fixed when its workspace is created (decision
+  15), so this touches creation only. No bypass is added: the migration's own slice (M2) will add the one way to
+  give `default` to the workspace it makes.
+- **A workspace that already holds the slug `default` keeps its address.** A slug a workspace may hold
+  (`is_workspace_slug`, and in the web app `isWorkspaceSlug`) now refuses only the five platform words
+  (`PLATFORM_SLUGS`), so `default` is still an address: `/workspace/default/…` is still the router's base path, the
+  caller's workspace list and the platform console still list such a workspace (the client's schema keeps it), the
+  member notice still links to it (`shared/member_notice.py` `workspace_link`) and a GitHub App manifest flow started
+  in it still returns into it (`engineering/connectors/github_apps.py` `parse_workspace`). Resolving a workspace
+  (`GET /me/workspaces`, `GET /me/workspaces/current`) never read the slug list and is unchanged. The site serves
+  every path its app does, so `/workspace/default` needed no change there.
+- **docs/multi-workspace.md**: M0b marked done in this release, in the slice list and the migration's section, and
+  a status row.
+
+### Tests
+
+- `lambda/shared/test/test_default_slug_reserved.py` and `lambda/api/test/test_workspaces_default_slug.py`: the
+  refusal in `parse_new_workspace`, on the create route and on a trial's create (each red before this release), a
+  slug that only starts with `default` still created, and a workspace stored with `default` still an address,
+  linked from its member notice, kept by the GitHub App flow, listed and entered.
+- `frontend/src/workspace/defaultSlug.test.tsx`: the create check, the create form (its words, nothing sent) and the
+  trial dialog refuse `default` (each red before this release); `/workspace/default` still a base path and such a
+  workspace still in the caller's list.
+- `frontend/e2e/tests/workspace-admin.spec.ts`, step 11 (dev mock): the platform console refuses `default` before
+  sending, with the reserved slugs' words.
+
+### Upgrade notes
+
+- **A deployment where a workspace already took the slug `default`** keeps it, and it works as before: the slug is
+  fixed and nothing renames it. The migration's dry run (M1, not built) will name that workspace and refuse, and
+  whether default then takes another reserved slug is the maintainers' call (docs/multi-workspace.md, "The migration
+  into `default`"). To find one: `SLUG#default` / `META` in the workspaces table names its `workspace_id`.
+
+### Tenet check
+
+Tenets touched: D8, 6 (TENETS.md).
+
+- **D8, each workspace is its own boundary** (advanced, as a precondition): default's address can no longer be taken
+  by a workspace created by anyone, so the workspace the migration makes for a deployment's own data is the only one
+  that can be given `default` from now on, and nobody reaches that data by creating a look-alike workspace first. A
+  workspace that already took the slug is untouched and keeps its own members and data; the migration refuses
+  rather than merging into it.
+- **6, build it as if it is already a service** (held): the server refuses the slug on its one create route, the
+  app's check only saves a round trip, and no bypass or admin route is added for it.
+
+What it is not: no migration, no new route, no rename of an existing workspace, no way yet to create the default
+workspace (the migration's own slice adds it).
+
 ## [7.109.01] - 2026-11-28
 
 The product extract works on Bedrock (7.104.00's schema was refused on every model), and 7.104.00's deferred review

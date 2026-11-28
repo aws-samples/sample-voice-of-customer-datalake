@@ -2,7 +2,8 @@
  * @fileoverview Create a workspace (`POST /platform/workspaces`, platform admins only), the one form of the platform
  * console (Administration → Workspaces → All workspaces) and of the workspace gate's picker and no-workspace page
  * (workspace/WorkspaceChoice.tsx): a name and a slug, checked here by the server's own rules before sending
- * (`isWorkspaceSlug`: 3 to 40 of a-z, 0-9 and "-", not starting or ending with "-", not a reserved word; a name of 1
+ * (`isNewWorkspaceSlug`: 3 to 40 of a-z, 0-9 and "-", not starting or ending with "-", not a reserved word, `default`
+ * included since 7.110.00; a name of 1
  * to 80 characters). The slug is the workspace's address, `/workspace/{slug}/`, fixed once made; the server answers
  * 409 when another workspace has it, said in words under the form (`PLATFORM_REFUSALS`). The caller becomes the new
  * workspace's admin; what follows is the caller's (`onCreated`): the console offers Enter, the gate enters it.

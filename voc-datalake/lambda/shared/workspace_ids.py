@@ -5,9 +5,11 @@ workers that only need to check an id or build a name (the plugin ingestors, the
 shared/ingest_schemas.py, the repository layer shared/ws_repo.py) carry none of the request path's imports.
 
 * ``is_workspace_id``: ``ws_`` + a ULID, 26 Crockford base32 characters (no I, L, O, U), the first one 0-7.
-* ``is_workspace_slug``: a slug a workspace may have (``WORKSPACE_SLUG``, not one of ``RESERVED_WORKSPACE_SLUGS``),
-  the ``<slug>`` of its pages' ``/workspace/<slug>`` (shared/platform_workspaces.py makes them; the engineering
-  GitHub App's manifest returns into one, engineering/connectors/github_apps.py).
+* ``is_workspace_slug``: a slug a workspace may have (``WORKSPACE_SLUG``, not one of ``PLATFORM_SLUGS``), the
+  ``<slug>`` of its pages' ``/workspace/<slug>`` (shared/platform_workspaces.py makes them; the engineering GitHub
+  App's manifest returns into one, engineering/connectors/github_apps.py). A create also refuses the rest of
+  ``RESERVED_WORKSPACE_SLUGS``, ``DEFAULT_WORKSPACE_SLUG`` (7.110.00): a workspace made before that release may
+  hold ``default``, and its address keeps working.
 * ``ws_key``: ``WS#{ws}#a#b``, a key inside the workspace.
 * ``credentials_parameter_name``: where one plugin's credentials of one workspace live in SSM Parameter Store
   (decision 19): ``{prefix}/{ws}/credentials/{plugin}``, its keys as one JSON object (the webhook secret among them);
@@ -48,8 +50,16 @@ _WORKSPACE_ID: Final = re.compile(WORKSPACE_ID_TEXT)
 _PREFIX: Final = re.compile(r'(?:/[A-Za-z0-9_-]+)+')
 #: A workspace's slug: 3 to 40 of a-z, 0-9 and '-', neither first nor last a '-'.
 WORKSPACE_SLUG: Final = re.compile(r'[a-z0-9][a-z0-9-]{1,38}[a-z0-9]')
-#: Slugs that would read as a part of the platform in a ``/workspace/{slug}`` address or a mail address.
-RESERVED_WORKSPACE_SLUGS: Final = frozenset({'admin', 'api', 'app', 'platform', 'www'})
+#: Slugs that would read as a part of the platform in a ``/workspace/{slug}`` address or a mail address: no workspace
+#: holds one, so none is ever an address.
+PLATFORM_SLUGS: Final = frozenset({'admin', 'api', 'app', 'platform', 'www'})
+#: The slug of the workspace a migrated deployment's data moves into (docs/multi-workspace.md decision 25, "The
+#: migration into `default`"; reserved since 7.110.00). Unlike ``PLATFORM_SLUGS`` it is an address a workspace may
+#: hold: default's own, once the migration makes it, or a workspace that took it before 7.110.00, which keeps it (a
+#: slug is fixed at creation, decision 15).
+DEFAULT_WORKSPACE_SLUG: Final = 'default'
+#: Slugs no create may take (shared/platform_workspaces.py ``parse_new_workspace``: every create route, trials too).
+RESERVED_WORKSPACE_SLUGS: Final = PLATFORM_SLUGS | {DEFAULT_WORKSPACE_SLUG}
 
 
 def is_workspace_id(value: object) -> bool:
@@ -57,10 +67,11 @@ def is_workspace_id(value: object) -> bool:
     return isinstance(value, str) and _WORKSPACE_ID.fullmatch(value) is not None
 
 
-
 def is_workspace_slug(value: object) -> bool:
-    """A slug a workspace may have: ``WORKSPACE_SLUG``'s shape and not one of ``RESERVED_WORKSPACE_SLUGS``."""
-    return isinstance(value, str) and WORKSPACE_SLUG.fullmatch(value) is not None and value not in RESERVED_WORKSPACE_SLUGS
+    """A slug a workspace may have, so an address: ``WORKSPACE_SLUG``'s shape and not one of ``PLATFORM_SLUGS``.
+    ``default`` is one: it is reserved for new workspaces only (``RESERVED_WORKSPACE_SLUGS``)."""
+    return isinstance(value, str) and WORKSPACE_SLUG.fullmatch(value) is not None and value not in PLATFORM_SLUGS
+
 
 def ws_key(ws: str, *parts: str) -> str:
     """``WS#{ws}#a#b``: a key inside the workspace. Refuses (ValueError) an id that is not well formed."""

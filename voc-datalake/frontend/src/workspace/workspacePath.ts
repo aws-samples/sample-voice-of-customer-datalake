@@ -7,7 +7,8 @@
  * answer of the one being left.
  *
  * Only a slug the platform could have made becomes a base path: the rule of `lambda/shared/workspace_ids.py`
- * (3 to 40 of `a-z`, `0-9` and `-`, not starting or ending with `-`, not a reserved word). Any other `/workspace/…`
+ * (3 to 40 of `a-z`, `0-9` and `-`, not starting or ending with `-`, not a platform word; `default`, reserved for new
+ * workspaces since 7.110.00, is still an address, as a workspace may already hold it). Any other `/workspace/…`
  * address is a workspace the caller cannot be in, and the gate says so.
  *
  * @module workspace/workspacePath
@@ -19,8 +20,15 @@ export const SLUG_MAX_LENGTH = 40
 /** `WORKSPACE_SLUG` in lambda/shared/workspace_ids.py, anchored. */
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/
 
-/** `RESERVED_WORKSPACE_SLUGS` in lambda/shared/workspace_ids.py. */
-const RESERVED_SLUGS: ReadonlySet<string> = new Set(['admin', 'api', 'app', 'platform', 'www'])
+/** `PLATFORM_SLUGS` in lambda/shared/workspace_ids.py: no workspace holds one, so none is an address. */
+const PLATFORM_SLUGS: ReadonlySet<string> = new Set(['admin', 'api', 'app', 'platform', 'www'])
+
+/**
+ * `DEFAULT_WORKSPACE_SLUG` in lambda/shared/workspace_ids.py (7.110.00): kept for the workspace a migrated
+ * deployment's data moves into, so no create takes it, but a workspace may hold it (one made before 7.110.00 keeps
+ * its address).
+ */
+const DEFAULT_WORKSPACE_SLUG = 'default'
 
 /** The leading `/workspace/{segment}` of a path, whatever the segment. */
 const WORKSPACE_PREFIX = /^\/workspace\/([^/]*)(?=\/|$)/
@@ -31,9 +39,14 @@ export type PathWorkspace =
   | { readonly kind: 'slug'; readonly slug: string }
   | { readonly kind: 'invalid' }
 
-/** Whether `slug` is one the platform can create. */
+/** Whether a workspace may have `slug`, so whether it is an address (`is_workspace_slug`). */
 export function isWorkspaceSlug(slug: string): boolean {
-  return SLUG_PATTERN.test(slug) && !RESERVED_SLUGS.has(slug)
+  return SLUG_PATTERN.test(slug) && !PLATFORM_SLUGS.has(slug)
+}
+
+/** Whether a new workspace may take `slug` (`RESERVED_WORKSPACE_SLUGS`: `default` too). */
+export function isNewWorkspaceSlug(slug: string): boolean {
+  return isWorkspaceSlug(slug) && slug !== DEFAULT_WORKSPACE_SLUG
 }
 
 /** Read the workspace from a pathname (`/workspace/acme/dashboard` → acme). */

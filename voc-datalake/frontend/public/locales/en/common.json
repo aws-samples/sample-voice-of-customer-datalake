@@ -225,7 +225,7 @@
       "slug": "Address (slug)",
       "slugHint": "The workspace opens at /workspace/<slug>/, which cannot be changed later.",
       "nameInvalid": "Enter a name of 1 to {{max, number}} characters.",
-      "slugInvalid": "Use 3 to 40 lowercase letters, digits and hyphens, not starting or ending with a hyphen, and not admin, api, app, platform or www.",
+      "slugInvalid": "Use 3 to 40 lowercase letters, digits and hyphens, not starting or ending with a hyphen, and not admin, api, app, default, platform or www.",
       "create": "Create workspace",
       "created": "Created {{name}}. You are its admin.",
       "enter": "Enter",

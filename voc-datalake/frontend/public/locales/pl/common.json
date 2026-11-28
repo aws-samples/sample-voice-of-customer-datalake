@@ -218,7 +218,7 @@
       "slug": "Adres (slug)",
       "slugHint": "Obszar roboczy otwiera się pod /workspace/<slug>/ i nie można tego później zmienić.",
       "nameInvalid": "Wpisz nazwę o długości od 1 do {{max, number}} znaków.",
-      "slugInvalid": "Użyj od 3 do 40 małych liter, cyfr i łączników, bez łącznika na początku ani na końcu, i nie admin, api, app, platform ani www.",
+      "slugInvalid": "Użyj od 3 do 40 małych liter, cyfr i łączników, bez łącznika na początku ani na końcu, i nie admin, api, app, default, platform ani www.",
       "create": "Utwórz obszar roboczy",
       "created": "Utworzono {{name}}. Masz w nim rolę administratora.",
       "enter": "Wejdź",
