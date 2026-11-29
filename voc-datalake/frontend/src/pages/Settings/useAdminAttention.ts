@@ -3,7 +3,11 @@
  * from the reads the sections make anyway (same query keys), each only where its route lets this viewer:
  *
  * - the sources a breaker paused (`GET /sources/status`) → Sources → Source settings;
- * - the enabled people with no way of working saved (`GET /users`) → Privacy & access → Users;
+ * - the enabled people with no way of working saved (`GET /users`) → Privacy & access → Users, only on a deployment
+ *   that runs the engineering agents (`isEngineeringAvailable`, the deployment's own feature, whether or not the
+ *   Agents menu is shown: their runs can be asked for over MCP too). A way of working that is not set changes only the
+ *   engineering agents' dial (they push nothing for that person; documents, the assistant and plans work AI-driven
+ *   either way, lambda/shared/ai_mode.py), so elsewhere it would ask for something that changes nothing;
  * - the AI models this account cannot call (`GET /settings/model/capacity`) → AI models;
  * - (7.60.00) the fine-grained tokens to replace, expiring within 14 days, expired, not set or of an unknown expiry
  *   (`GET /agents/engineering/connections`, while the Engineering agents tab is shown) → Agents → Connections, which
@@ -20,6 +24,7 @@ import { api } from '../../api/client'
 import { engineeringConnectionsApi, engineeringConnectionsKeys } from '../../api/engineeringConnectionsApi'
 import { sourcesStatusKey, usersKey } from '../../api/queryKeys'
 import { readStoredAiMode } from '../../api/aiModeApi'
+import { isEngineeringAvailable } from '../../runtimeConfig'
 import { getEnabledPlugins } from '../../plugins'
 import { usePluginCopy } from '../../plugins/pluginCopy'
 import { agentsPath } from '../Agents/agentsPaths'
@@ -57,18 +62,20 @@ function pausedSources(status: Awaited<ReturnType<typeof api.getSourcesStatus>> 
   return status === undefined ? [] : getEnabledPlugins().filter((plugin) => status.sources[plugin.id]?.circuit.tripped === true)
 }
 
-/** The reads. `isAdmin` gates the admin-only ones (users, model capacity), and `agentsShown` the connections' (the
- *  Engineering agents tab's). */
+/** The reads. `isAdmin` gates the admin-only ones (model capacity; the users too, on a deployment that runs the
+ *  engineering agents, the one place a way of working not set changes anything), and `agentsShown` the connections'
+ *  (the Engineering agents tab's). */
 function useAttentionFacts(viewer: Pick<AdminViewer, 'isAdmin' | 'agentsShown'>, ready: boolean): AttentionFacts {
   const admin = ready && viewer.isAdmin
   const agents = admin && viewer.agentsShown
-  const users = useQuery({ queryKey: usersKey(), queryFn: () => api.getUsers(), enabled: admin })
+  const ways = admin && isEngineeringAvailable()
+  const users = useQuery({ queryKey: usersKey(), queryFn: () => api.getUsers(), enabled: ways })
   const sources = useQuery({ queryKey: sourcesStatusKey(), queryFn: () => api.getSourcesStatus(), enabled: ready })
   const capacity = useModelCapacity(admin)
   const connections = useQuery({ queryKey: engineeringConnectionsKeys.list(), queryFn: engineeringConnectionsApi.list, enabled: agents })
   return {
     paused: pausedSources(sources.data),
-    waysUnset: (users.data?.users ?? []).filter((user) => user.enabled && !readStoredAiMode(user).saved).length,
+    waysUnset: ways ? (users.data?.users ?? []).filter((user) => user.enabled && !readStoredAiMode(user).saved).length : 0,
     modelsBlocked: (capacity.data?.models ?? []).filter((row) => isBlockedAccess(row.access?.status ?? 'unknown')).length,
     tokens: agents ? tokensToReplace(connections.data?.connections ?? []).length : 0,
   }

@@ -22,7 +22,8 @@ There is no deploy flag.
 AI-assisted or AI-driven was **saved**. So People shows a person with nothing saved as **Not set** (the editor:
 "Documents use AI-driven · automations won't push until you choose", with no option selected; one click on any mode,
 AI-driven included, saves it), and the Administration home's **Needs attention** counts the enabled people with
-nothing saved ("N people have no way of working set", with **Open People**). The `ai_mode` block of `GET /users`,
+nothing saved ("N people have no way of working set", with **Open People**), since 7.168.00 only on a deployment that
+runs the engineering agents (`-c engineeringAgents=true`): elsewhere nothing reads it. The `ai_mode` block of `GET /users`,
 `PUT /users/{username}/flags` and `GET /users/me/ai-mode` carries `saved` (false: nothing stored). Readiness's `dial` check says "Not set yet: choose AI-assisted or AI-driven
 for <name>" for it, and "Human-driven" only when Human-driven was saved; the engineering agent's Set up dialog offers
 **Set my way of working to AI-driven**, which saves the caller's own (`PUT /users/<their username>/flags`, an

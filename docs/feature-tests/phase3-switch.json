@@ -2644,6 +2644,47 @@
         "reviewed_by": "voc-eval/61",
         "reviewed_at": "1f5d189d8"
       }
+    },
+    {
+      "id": "7.168.00",
+      "aliases": [
+        "7.168.0"
+      ],
+      "title": "A fix: Administration's \"Needs attention\" no longer asks an administrator to set a person's way of working with AI on a deployment where that setting changes nothing.",
+      "source": {
+        "changelog": "7.168.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Settings/Settings.test.tsx",
+          "name": "needs attention > counts no way of working on a deployment without the engineering agents, where it changes nothing",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/31",
+          "accepted_at": "73c55ea39",
+          "digest": "0405d3dda57fc072538441cacf94342673b6a74532a5821cb8a1d3430b7696a7",
+          "verdict": "docs/test-verdicts/7.168.00/vitest-d9d709793f5f.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Settings/Settings.test.tsx",
+          "name": "needs attention > counts none from users already read elsewhere either, without the engineering agents",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/31",
+          "accepted_at": "73c55ea39",
+          "digest": "0405d3dda57fc072538441cacf94342673b6a74532a5821cb8a1d3430b7696a7",
+          "verdict": "docs/test-verdicts/7.168.00/vitest-502ada3a31b9.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

@@ -8,13 +8,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
-import { renderWithQueryClient } from '../../test/query-client'
+import { createTestQueryClient, renderWithQueryClient } from '../../test/query-client'
+import { usersKey } from '../../api/queryKeys'
 import { tokenConnection } from '../../test/tokenConnectionFixtures'
 import { ACME } from '../../test/workspaceFixtures'
 import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
 import { useConfigStore } from '../../store/configStore'
 
-const auth = { isAdmin: true, isPlatformAdmin: false, agents: false }
+const auth = { isAdmin: true, isPlatformAdmin: false, agents: false, engineering: true }
 vi.mock('../../store/authStore', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../store/authStore')>(),
   useIsAdmin: () => auth.isAdmin,
@@ -26,7 +27,7 @@ vi.mock('../../config/menuConfig', async (importOriginal) => ({
 }))
 vi.mock('../../runtimeConfig', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../runtimeConfig')>(),
-  isEngineeringAvailable: () => true,
+  isEngineeringAvailable: () => auth.engineering,
 }))
 
 const api = {
@@ -78,10 +79,10 @@ const { default: Settings } = await import('./Settings')
 const CLOSED = { tripped: false, tripped_at: null, failure_count: 0, last_error: null }
 const TRIPPED = { tripped: true, tripped_at: '2026-11-16T09:00:00Z', failure_count: 5, last_error: null }
 
-function mount(path: string) {
+function mount(path: string, client = createTestQueryClient()) {
   const router = createMemoryRouter([{ path: '/admin/*', element: <Settings /> }, { path: '*', element: <p>Elsewhere</p> }],
     { initialEntries: [path] })
-  renderWithQueryClient(<RouterProvider router={router} />)
+  renderWithQueryClient(<RouterProvider router={router} />, client)
   return { router, user: userEvent.setup(), at: () => `${router.state.location.pathname}${router.state.location.hash}` }
 }
 
@@ -90,7 +91,7 @@ const tabNames = () => within(tabRow()).getAllByRole('tab').map((tab) => tab.tex
 
 beforeEach(() => {
   useConfigStore.setState((state) => ({ config: { ...state.config, apiEndpoint: 'https://api.example.com' } }))
-  Object.assign(auth, { isAdmin: true, isPlatformAdmin: false, agents: false })
+  Object.assign(auth, { isAdmin: true, isPlatformAdmin: false, agents: false, engineering: true })
   api.getBrandSettings.mockResolvedValue({ brand_name: 'Acme' })
   api.getUsers.mockResolvedValue({ success: true, users: [
     { username: 'u-1', email: 'ada@example.com', enabled: true, groups: ['admins'], ai_mode: { mode: 'ai_driven', saved: true } },
@@ -209,6 +210,35 @@ describe('needs attention', () => {
     expect(await screen.findByRole('tab', { name: 'Sources, 1 needs attention' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Privacy & access, 1 needs attention' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Needs attention' }), 'the strip is General\'s').not.toBeInTheDocument()
+  })
+
+  it('counts no way of working on a deployment without the engineering agents, where it changes nothing', async () => {
+    // A person with none saved (u-2) works AI-driven on documents either way; only the engineering agents' dial reads
+    // it, so without them there is nothing to set: no item, no badge on Privacy & access, and no users read for it.
+    auth.engineering = false
+    api.getUsers.mockClear()
+    mount('/admin/taxonomy/categories')
+    expect(await screen.findByRole('tab', { name: 'Sources, 1 needs attention' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Privacy & access' })).toBeInTheDocument()
+    expect(api.getUsers).not.toHaveBeenCalled()
+  })
+
+  it('counts none from users already read elsewhere either, without the engineering agents', async () => {
+    // (the users list another page read, Users or a category editor, shares the cache: it must not count either)
+    auth.engineering = false
+    const client = createTestQueryClient({ gcTime: Infinity })
+    client.setQueryData(usersKey(), await api.getUsers())
+    mount('/admin/general', client)
+    const strip = (await screen.findByRole('heading', { name: 'Needs attention' })).closest('[role="status"]')
+    expect([strip?.textContent.includes('1 source paused after errors: Web Scraper'),
+      strip?.textContent.includes('no way of working set')]).toStrictEqual([true, false])
+    expect(screen.queryByRole('link', { name: 'Open Users' })).not.toBeInTheDocument()
+  })
+
+  it('still counts it when only the Agents menu is hidden: the engineering agents run over MCP too', async () => {
+    // (auth.agents false: the menu, and the Engineering agents tab, hidden; the deployment's feature on)
+    mount('/admin/taxonomy/categories')
+    expect(await screen.findByRole('tab', { name: 'Privacy & access, 1 needs attention' })).toBeInTheDocument()
   })
 
   it('shows nothing when nothing needs it, and counts the AI models this account cannot call', async () => {

@@ -21,7 +21,8 @@ line, the workspace the app is in, and the **search**: `/` focuses it), a row of
 sections the **section switch** under it (`SectionSwitch.tsx`), one section at a time. From `md` up the tabs are a
 WAI-ARIA tablist (arrow keys, Home and End move and select; it scrolls sideways when it does not fit); below `md` they
 are a select. A tab's panel starts with its one line; on **General**, the first tab, a compact **Needs attention**
-strip (the sources a circuit breaker paused, the people with no way of working saved, the AI models this account
+strip (the sources a circuit breaker paused, the people with no way of working saved on a deployment that runs the
+engineering agents (since 7.168.00: elsewhere nothing reads it), the AI models this account
 cannot call, and since 7.60.00 the fine-grained tokens to replace while the Engineering agents tab is shown, which
 leads to Agents → Connections, where each is replaced; nothing
 while nothing does), and the tabs concerned carry a count badge. There is **no page-level

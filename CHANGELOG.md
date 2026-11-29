@@ -17,6 +17,52 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.168.00] - 2026-11-29
+
+A fix: Administration's "Needs attention" no longer asks an administrator to set a person's way of working with AI
+on a deployment where that setting changes nothing. The count is unchanged on every deployment that runs the
+engineering agents.
+
+### Fixed
+
+- **The "no way of working set" item, and its badge on Privacy & access, count only on a deployment that runs the
+  engineering agents** (`frontend/src/pages/Settings/useAdminAttention.ts`: `isEngineeringAvailable()`, the
+  deployment's own `features.engineering`). A way of working that is not set changes only those agents' dial: they
+  push nothing for that person. Documents, the assistant and plans work AI-driven either way
+  (`lambda/shared/ai_mode.py`, `lambda/shared/ai_writing.py`). So on a deployment without them the badge asked for
+  something that changes nothing: a false alert (one deployment showed "Privacy & access: 1 needs attention" for one
+  person with none saved). It follows the feature, not the Agents menu: a deployment that hides the menu but runs the
+  agents (their runs can be asked for over MCP too) still sees it. The users are read for this item only, so they
+  are not read where it cannot count, and a list another page already read is not counted either. The 7.50.02 count
+  (every enabled person with no saved way of working) is unchanged wherever the agents run, and the Users page still
+  shows such a person as "Not set".
+- **Docs**: [ways-of-working.md](docs/ways-of-working.md) and [account-vs-admin.md](docs/account-vs-admin.md) say the item
+  counts only where the engineering agents run.
+
+### Tests
+
+- `frontend/src/pages/Settings/Settings.test.tsx`:
+  - `counts no way of working on a deployment without the engineering agents, where it changes nothing` (no badge on
+    Privacy & access and no users read, while the paused source is still badged);
+  - `counts none from users already read elsewhere either, without the engineering agents` (the users already in the
+    cache, as another page leaves them: no item);
+  - both failed before the fix. `still counts it when only the Agents menu is hidden: the engineering agents run over
+    MCP too` pins the alert where the agents run.
+- The stack template hashes in `lib/test-support/baseline.json` move only with the version.
+
+### Tenet check
+
+Tenets touched: 3, 4, 6 (TENETS.md).
+
+- **6, build it as if it is already a service** (advanced): the page asks an administrator only for what changes
+  something on this deployment, and reads no user list it does not need.
+- **3, AI behind every operation** (held): the engineering agents' dial is unchanged and still enforced by the server;
+  only the reminder to set it moves.
+- **4, headless by design** (held): the alert follows what the server runs, not what the web app's menu shows, so a
+  deployment that drives the agents over MCP keeps it.
+
+What it is not: no change to how a way of working is stored, read or enforced, nor to the Users page.
+
 ## [7.162.01] - 2026-11-29
 
 Tooling only: the roadmap gate can record an acceptance whose break edits a file the release adds, and the CDK
