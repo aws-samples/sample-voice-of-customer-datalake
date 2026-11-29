@@ -2276,6 +2276,29 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.136.00",
+      "aliases": [
+        "7.136.0"
+      ],
+      "title": "Tooling only: the roadmap gate's register refuses a case id on a pytest test that is not parametrized, and register --replace records who replaced an entry and what (7.134.00's follow-ups from the la…",
+      "source": {
+        "changelog": "7.136.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "The gate's own program, outside the pytest rootdir (voc-datalake), so its tests can't be registered as product tests. scripts/feature_gate/test/test_replace.py::test_register_refuses_a_case_id_on_a_test_that_is_not_parametrized and its neighbours pin the change; each new refusal was red on 3a1f2ad44's program. The same exemption as 7.111.00, 7.119.00 and 7.134.00 (landing as 7.130.00).",
+        "proposed_by": "voc-mp-b/author",
+        "reviewed_by": "voc-eval2/1",
+        "reviewed_at": "15c51a36e"
+      }
     }
   ]
 }

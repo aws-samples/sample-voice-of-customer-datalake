@@ -235,10 +235,13 @@ def _same_test(item: dict[str, Any], fields: dict[str, Any], old: dict[str, Any]
                       f'item: swap the case with --replace {other})')
 
 
-def _replace(item: dict[str, Any], old: dict[str, Any], entry: dict[str, Any]) -> None:
+def _replace(item: dict[str, Any], old: dict[str, Any], entry: dict[str, Any], session: str) -> None:
     """``register --replace``: the new entry takes the old one's place in its layer (the end of its own layer when the
-    runner's layer differs), and the old entry's author: the test is still theirs, so its evaluator may not be them."""
+    runner's layer differs), and the old entry's author: the test is still theirs, so its evaluator may not be them.
+    Who replaced it (``replaced_by``, the session) and what (``replaces``, the old test's id) are recorded beside."""
     entry['written_by'] = old['written_by']
+    entry['replaced_by'] = session
+    entry['replaces'] = resolve.test_id(old)
     old_layer = item[resolve.layer_of(old)]
     place = next(k for k, e in enumerate(old_layer) if e is old)
     del old_layer[place]
@@ -270,7 +273,7 @@ def cmd_register(ctx: Ctx, args: argparse.Namespace) -> int:
         if old is None:
             item[resolve.layer_of(entry)].append(entry)
         else:
-            _replace(item, old, entry)
+            _replace(item, old, entry, session)
         registry.save(ctx.root, reg)
     done = (f'replaced {args.replace} (unaccepted, never rejected) with {args.test}, written by {entry["written_by"]}, '
             f'as {session}' if old is not None else f'registered {args.test}')

@@ -319,12 +319,7 @@ def _chain(tree: ast.Module, parts: list[str]) -> list[ast.stmt] | None:
 
 def _has_parametrize(scope: list[ast.stmt], decorators: list[ast.expr], marks: Marks) -> bool:
     """A scope's decorators or its ``pytestmark`` (a list or one mark) hold a parametrize mark."""
-    found = list(decorators)
-    for stmt in _flat(scope):
-        pair = _assigned(stmt)
-        if pair and pair[0] == 'pytestmark' and pair[1] is not None:
-            found += list(pair[1].elts) if isinstance(pair[1], ast.List | ast.Tuple) else [pair[1]]
-    return any(_mark_name(d, marks) == 'parametrize' for d in found)
+    return any(_mark_name(d, marks) == 'parametrize' for d in _scope_marks(scope, decorators))
 
 
 def parametrized(source: str, rest: str) -> bool:
@@ -343,6 +338,122 @@ def parametrized(source: str, rest: str) -> bool:
     return _has_parametrize(tree.body, [], marks) or any(
         _has_parametrize(node.body if isinstance(node, ast.ClassDef) else [], node.decorator_list, marks)
         for node in chain if isinstance(node, ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef))
+
+
+def generates_cases(source: str) -> bool:
+    """The module may give any test cases that ``parametrized`` does not see: it defines a ``pytest_generate_tests``
+    hook (a file that cannot be parsed counts too: nothing is known of it)."""
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return True
+    return any(isinstance(node, FunctionNode) and node.name == 'pytest_generate_tests' for node in ast.walk(tree))
+
+
+@dataclass(frozen=True)
+class Fixture:
+    """A fixture the module defines: whether it has ``params`` (it gives every test that takes it cases), whether it
+    may be ``autouse`` (a value that is not the constant False counts) and the fixtures it takes in turn."""
+    params: bool
+    autouse: bool
+    takes: frozenset[str]
+
+
+def _args(node: FunctionNode) -> frozenset[str]:
+    a = node.args
+    return frozenset(x.arg for x in [*a.posonlyargs, *a.args, *a.kwonlyargs])
+
+
+def fixtures(*sources: str) -> dict[str, Fixture] | None:
+    """The fixtures the modules define (``@pytest.fixture``, called or bare, at any depth), by the name a test takes
+    them under (``name=`` when it is a constant); None when a file cannot be parsed."""
+    try:
+        trees = [ast.parse(source) for source in sources]
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return None
+    out: dict[str, Fixture] = {}
+    for node in (n for tree in trees for n in ast.walk(tree)):
+        if not isinstance(node, FunctionNode):
+            continue
+        for dec in node.decorator_list:
+            if _dotted(dec).split('.')[-1] not in ('fixture', 'yield_fixture'):
+                continue
+            kw = {k.arg: k.value for k in dec.keywords} if isinstance(dec, ast.Call) else {}
+            name = kw.get('name')
+            key = name.value if isinstance(name, ast.Constant) and isinstance(name.value, str) else node.name
+            auto = kw.get('autouse')
+            new = Fixture('params' in kw, auto is not None and not (isinstance(auto, ast.Constant) and not auto.value),
+                          _args(node))
+            old = out.get(key)
+            # A name defined twice (in a file, or a conftest's overridden by a nearer one, which may take it in turn):
+            # never wrongly refused, so the name gives cases when either definition does.
+            out[key] = new if old is None else Fixture(old.params or new.params, old.autouse or new.autouse,
+                                                       old.takes | new.takes)
+    return out
+
+
+def _scope_marks(scope: list[ast.stmt], decorators: list[ast.expr]) -> list[ast.expr]:
+    """A scope's decorators and every mark of its ``pytestmark`` assignments (a list or one mark, under an ``if`` too)."""
+    found = list(decorators)
+    for stmt in _flat(scope):
+        pair = _assigned(stmt)
+        if pair and pair[0] == 'pytestmark' and pair[1] is not None:
+            found += list(pair[1].elts) if isinstance(pair[1], ast.List | ast.Tuple) else [pair[1]]
+    return found
+
+
+def _usefixtures(tree: ast.Module, chain: list[ast.stmt]) -> list[str]:
+    """The fixture names ``pytest.mark.usefixtures(...)`` gives the test, as pytest applies the mark: on the function,
+    on a class around it (its decorators or its ``pytestmark``) or in the module's ``pytestmark``; a mark bound to a
+    module-level name first (``uses = pytest.mark.usefixtures("db")``; ``@uses``) too. Only constant names are seen."""
+    marks = _module_marks(tree)
+    named = {pair[0]: pair[1] for stmt in tree.body if (pair := _assigned(stmt)) and pair[1] is not None}
+    found = _scope_marks(tree.body, [])
+    for node in chain:
+        if isinstance(node, ast.ClassDef):
+            found += _scope_marks(node.body, node.decorator_list)
+        elif isinstance(node, FunctionNode):
+            found += node.decorator_list
+    out: list[str] = []
+    for found_expr in found:
+        expr = named[found_expr.id] if isinstance(found_expr, ast.Name) and found_expr.id in named else found_expr
+        if isinstance(expr, ast.Call) and _mark_name(expr, marks) == 'usefixtures':
+            out += [a.value for a in expr.args if isinstance(a, ast.Constant) and isinstance(a.value, str)]
+    return out
+
+
+def takes_params(source: str, rest: str, known: dict[str, Fixture]) -> bool:
+    """The test ``rest`` names takes (by argument name, by a ``usefixtures`` mark of its own, its classes' or its
+    module's, or through the fixtures those take, or by an autouse fixture) a fixture of ``known`` that has ``params``:
+    the cases it may have that ``parametrized`` does not see. A test that is not found counts (nothing is known of
+    it)."""
+    try:
+        tree = ast.parse(source)
+        chain = _chain(tree, node_parts(rest))
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return True
+    if not chain or not isinstance(chain[-1], FunctionNode):
+        return True
+    todo = [*_args(chain[-1]), *_usefixtures(tree, chain), *(name for name, f in known.items() if f.autouse)]
+    seen: set[str] = set()
+    while todo:   # bounded: each fixture name is expanded once
+        name = todo.pop()
+        if name in seen or name not in known:
+            continue
+        seen.add(name)
+        if known[name].params:
+            return True
+        todo += known[name].takes
+    return False
+
+
+def inherits(source: str, rest: str) -> bool:
+    """A class around the test has a base (a parametrize it inherits is not seen), or the test is not found."""
+    try:
+        chain = _chain(ast.parse(source), node_parts(rest))
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return True
+    return chain is None or any(isinstance(n, ast.ClassDef) and bool(n.bases) for n in chain)
 
 
 def find(source: str, path: str, rest: str, cfg: Config, problems: list[str]) -> str:

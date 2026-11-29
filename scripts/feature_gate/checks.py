@@ -12,6 +12,7 @@ from typing import Any, TextIO
 from . import gitio, items, ratchet, records, registry, resolve, verdict
 
 ENTRY_KEYS = ('written_by', 'accepted_by', 'accepted_at', 'digest', 'verdict', 'rejections')
+REPLACE_KEYS = ('replaced_by', 'replaces')   # optional: `register --replace` writes them (who replaced it, and what)
 RUNNER_KEYS = {'pytest': ('node',), 'vitest': ('suite', 'file', 'name'), 'playwright': ('spec', 'title')}
 LAYER_RUNNERS = {'unit': resolve.UNIT_RUNNERS, 'e2e': resolve.E2E_RUNNERS}
 
@@ -124,7 +125,7 @@ def _entry_shape(layer: str, entry: dict[str, Any]) -> list[str]:
     runner = entry.get('runner')
     if runner not in LAYER_RUNNERS[layer]:
         return [f'{layer}: runner must be one of {", ".join(LAYER_RUNNERS[layer])} (got {runner!r})']
-    allowed = {'runner', *RUNNER_KEYS[str(runner)], *ENTRY_KEYS, 'needs_rewrite'}
+    allowed = {'runner', *RUNNER_KEYS[str(runner)], *ENTRY_KEYS, 'needs_rewrite', *REPLACE_KEYS}
     out = [f'missing {key!r}' for key in (*RUNNER_KEYS[str(runner)], *ENTRY_KEYS) if key not in entry]
     out += [f'unknown key {key!r}' for key in entry if key not in allowed]
     if out:
@@ -135,6 +136,10 @@ def _entry_shape(layer: str, entry: dict[str, Any]) -> list[str]:
         out.append(f'suite {entry["suite"]!r} is not the suite of {entry["file"]}')
     if not registry.is_session(entry['written_by']):
         out.append('written_by must be a session id')
+    if 'replaced_by' in entry and not registry.is_session(entry['replaced_by']):
+        out.append('replaced_by must be a session id')
+    if 'replaces' in entry and not (isinstance(entry['replaces'], str) and entry['replaces']):
+        out.append('replaces must be the id of the test it replaced')
     return out
 
 

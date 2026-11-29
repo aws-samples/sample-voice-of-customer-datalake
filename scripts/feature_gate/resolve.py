@@ -350,16 +350,40 @@ def collect_command(node: str) -> str:
 
 
 def case_problems(root: Path, entry: dict[str, Any]) -> list[str]:
-    """``register`` refuses a bare name for a parametrized pytest test (an evaluator judges one case): read
-    statically (pytest_static.parametrized), never by collecting. The ids are pytest's: the refusal gives the command
-    that lists them, and a named case is taken as written (the run per build proves it exists)."""
+    """``register`` refuses a bare name for a parametrized pytest test (an evaluator judges one case), and a case id
+    on a test that is not parametrized (pytest collects no such node): both read statically
+    (pytest_static.parametrized), never by collecting; a case id is refused only when nothing it does not see could
+    give the test cases (pytest_static.takes_params, generates_cases, inherits). The ids are pytest's: the refusal gives
+    the command that lists them, and a named case of a parametrized test is taken as written (the run per build proves it exists)."""
     if entry.get('runner') != 'pytest':
         return []
     node = str(entry['node'])
     path, _, rest = node.partition('::')   # a path holds no '::': the rest is the name and its case, whole
-    if '[' in rest or not (root / path).is_file():
+    if not (root / path).is_file():
         return []
-    if not pytest_static.parametrized((root / path).read_text(encoding='utf-8'), rest):
+    source = (root / path).read_text(encoding='utf-8')
+    parametrized = pytest_static.parametrized(source, rest)
+    if '[' in rest:
+        # Cases the parametrize marks do not give are never wrongly refused when the static read can see where they
+        # may come from: a fixture with params the test takes (defined in its file or a conftest.py above), a
+        # pytest_generate_tests hook there, or a parametrize a base class gives. A plugin's or an imported fixture's
+        # params are not seen: such a case id is refused (register the bare name; the run per build collects it).
+        sources = [source]
+        for conftest in _conftests(root, path):
+            try:
+                sources.append((root / conftest).read_text(encoding='utf-8'))
+            except UnicodeDecodeError:
+                return [(f'{conftest} is not valid UTF-8: the gate cannot read whether it gives '
+                         f'{node.partition("[")[0]} cases')]
+        if parametrized or pytest_static.inherits(source, rest) or any(map(pytest_static.generates_cases, sources)):
+            return []
+        known = pytest_static.fixtures(*sources)
+        if known is None or pytest_static.takes_params(source, rest, known):
+            return []
+        bare = f'{path}::{"::".join(pytest_static.node_parts(rest))}'
+        return [(f"{node} names a case, but {bare} is not parametrized (no parametrize mark of its own, its classes' "
+                 f"or its module's): register {bare}")]
+    if not parametrized:
         return []
     return [(f'{node} is parametrized: register one case, {node}[<case>] (list its cases with '
              f'`{collect_command(node)}`)')]

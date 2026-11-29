@@ -17,6 +17,76 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.136.00] - 2026-11-29
+
+Tooling only: the roadmap gate's `register` refuses a case id on a pytest test that is not parametrized, and
+`register --replace` records who replaced an entry and what (7.130.00's follow-ups from the landing review). No
+product code changes.
+
+### Fixed
+
+- **`register <item> <file>::test_plain[1]` was accepted for a test with no parametrize mark**, storing a node id
+  pytest cannot collect: `resolve.case_problems` returned no problem as soon as the name held a `[`. It now reads
+  the test with the same static resolver that decides "parametrized" (`pytest_static.parametrized`) and refuses a
+  case id on a test with no mark of its own, its classes' or its module's ("<node> names a case, but <test> is not
+  parametrized ...: register <test>"), unless the static read sees where other cases may come from. A case id is
+  taken as written when the test takes a fixture with `params` defined in its file or a `conftest.py` above it (by
+  argument name, by a `@pytest.mark.usefixtures(...)` on the function, on a class around it or in a module- or
+  class-level `pytestmark` (one mark or a list), through a fixture any of these takes, or as an `autouse` fixture;
+  `pytest_static.fixtures`, `pytest_static.takes_params`), when the file or such a conftest defines a `pytest_generate_tests` hook
+  (`pytest_static.generates_cases`), or when a class around the test has a base (`pytest_static.inherits`); three
+  of the repository's test files use fixture `params`. A `params` fixture the test does not take no longer lets
+  any test of its folder take a case id. What the static read does not see: a fixture from a plugin
+  (`pytest_plugins`, `-p`, an installed one) or imported into the test file or a conftest, and its `params`; a case
+  id that only such a fixture gives is refused. Register the bare name then: it is accepted (the read sees no
+  parametrize mark), and the run per build collects and runs every case pytest gives it. A `conftest.py` above the
+  test that is not valid UTF-8 is refused ("<conftest> is not valid UTF-8: the gate cannot read whether it gives
+  <test> cases") instead of stopping `register` on the codec error. A case id on a parametrized
+  test passes as before.
+
+### Changed
+
+- **`register --replace` records who replaced the entry and what** (`cli._replace`): the new entry holds
+  `replaced_by` (the `--session`) and `replaces` (the old test's id); `written_by` stays the old entry's author.
+  `check` accepts the two optional keys (`checks.REPLACE_KEYS`) and refuses a `replaced_by` that is not a session id
+  or an empty `replaces`. `REJECTION_KEYS` and the rejection checks are unchanged.
+
+### Tests
+
+- `scripts/feature_gate/test/test_replace.py`, one case per function:
+  `test_register_refuses_a_case_id_on_a_test_that_is_not_parametrized` and
+  `test_register_replace_records_who_replaced_the_entry_and_what` (both red before the fix: exit 0, and no
+  `replaced_by`); `test_register_accepts_a_case_id_given_by_a_fixtures_params`,
+  `test_register_accepts_a_case_id_a_conftest_hook_may_give` and `test_register_accepts_a_case_id_under_a_class_with_a_base`
+  (red under a fix that trusts the parametrize marks alone); `test_register_refuses_a_case_id_on_a_test_that_takes_no_params_fixture`
+  (red before the narrowing: any `params` fixture in the file or a conftest let it through) and
+  `test_register_accepts_a_case_id_given_by_a_conftests_params_fixture_the_test_takes` (red under a narrowing that
+  reads only the test's own file); `test_register_accepts_a_case_id_given_by_a_params_fixture_a_fixture_takes` and
+  `test_register_accepts_a_case_id_given_by_an_autouse_params_fixture`;
+  `test_register_accepts_a_case_id_given_by_a_params_fixture_in_the_functions_usefixtures`,
+  `..._in_the_classs_usefixtures` and `..._in_a_module_pytestmark_usefixtures` (red before the fix: the final go's
+  false refusal, exit 2) and `test_register_refuses_a_case_id_when_usefixtures_names_a_fixture_without_params`;
+  `test_register_accepts_a_case_id_under_a_module_pytestmark_parametrize`
+  (red, with the existing literal, computed and `::` case-id tests, under a fix that refuses every case id);
+  `test_check_refuses_a_replacement_record_that_names_no_session` and
+  `test_check_refuses_a_replacement_record_that_names_no_test`;
+  `test_register_refuses_a_case_id_when_a_conftest_above_is_not_utf8` (red before the fix: register stopped on the
+  codec error); and
+  `test_register_replace_puts_another_layers_test_at_the_end_of_its_own_layer`, the cross-layer branch of `_replace`
+  (a vitest entry replaced by a Playwright test goes to the end of `e2e`, its author kept; red with the insert at the
+  old place in the new layer). All 494 of the gate's tests pass; ruff and pyright clean on the changed files.
+- The three stack template hashes in `lib/test-support/baseline.json` move only with the version.
+
+### Tenet check
+
+Tenets touched: D4 (TENETS.md).
+
+- **D4, full audit and lineage** (advanced): a replaced registry entry now says who replaced it and which test it
+  replaced, beside its unchanged author, and a registered pytest node is one pytest can collect.
+
+What it is not: no product code, route, stack or stored data changes; the versions move to 7.136.0 and the 7.136.00
+item is in `docs/feature-tests/phase3-switch.json`; `REJECTION_KEYS` and the rejection checks are untouched.
+
 ## [7.135.00] - 2026-11-29
 
 A fix: the product extract's "at most 1 a minute" per project is a rolling 60 s, so two extracts either side of a

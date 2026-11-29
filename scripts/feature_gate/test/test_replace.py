@@ -8,7 +8,7 @@ from typing import Any
 
 import planted
 import pytest
-from feature_gate import registry, resolve
+from feature_gate import checks, registry, resolve
 
 PARAM_FILE = 'voc-datalake/lambda/api/test/test_cases.py'
 PARAM_SOURCE = '''import pytest
@@ -208,3 +208,155 @@ def test_register_accepts_a_case_id_that_holds_double_colons(repo: Path):
     node = f'{PARAM_FILE}::test_every_route[GET a::b]'
     assert register(repo, node) == 0
     assert resolve.test_key(units(repo)[0]) == (PARAM_FILE, 'test_every_route')
+
+
+def test_register_refuses_a_case_id_on_a_test_that_is_not_parametrized(repo: Path, capsys: pytest.CaptureFixture[str]):
+    node = f'{planted.PYTEST_ID}[1]'
+    assert register(repo, node) == 2
+    assert (f'{node} names a case, but {planted.PYTEST_ID} is not parametrized (no parametrize mark of its own, its '
+            f"classes' or its module's): register {planted.PYTEST_ID}") in planted.out_of(capsys)
+    assert units(repo) == []
+
+
+FIXTURE_FILE = 'voc-datalake/lambda/api/test/test_fixture_cases.py'
+FIXTURE_SOURCE = '''import pytest
+
+
+@pytest.fixture(params=['a', 'b'])
+def letter(request):
+    return request.param
+
+
+def test_letter(letter):
+    assert letter
+'''
+
+
+def test_register_accepts_a_case_id_given_by_a_fixtures_params(repo: Path):
+    planted.write(repo, FIXTURE_FILE, FIXTURE_SOURCE)
+    assert register(repo, f'{FIXTURE_FILE}::test_letter[a]') == 0
+    assert [e['node'] for e in units(repo)] == [f'{FIXTURE_FILE}::test_letter[a]']
+
+
+def test_register_refuses_a_case_id_on_a_test_that_takes_no_params_fixture(repo: Path,
+                                                                           capsys: pytest.CaptureFixture[str]):
+    planted.write(repo, FIXTURE_FILE, FIXTURE_SOURCE + '\n\ndef test_plain():\n    assert True\n')
+    planted.write(repo, 'voc-datalake/lambda/api/test/conftest.py',
+                  'import pytest\n\n\n@pytest.fixture(params=[1, 2])\ndef number(request):\n    return request.param\n')
+    node, bare = f'{FIXTURE_FILE}::test_plain[a]', f'{FIXTURE_FILE}::test_plain'
+    assert register(repo, node) == 2
+    assert f'{node} names a case, but {bare} is not parametrized' in planted.out_of(capsys)
+    assert units(repo) == []
+
+
+def test_register_accepts_a_case_id_given_by_a_conftests_params_fixture_the_test_takes(repo: Path):
+    planted.write(repo, 'voc-datalake/lambda/api/conftest.py',
+                  'import pytest\n\n\n@pytest.fixture(params=[1, 2])\ndef number(request):\n    return request.param\n')
+    planted.write(repo, FIXTURE_FILE, 'def test_number(number):\n    assert number\n')
+    assert register(repo, f'{FIXTURE_FILE}::test_number[1]') == 0
+    assert [e['node'] for e in units(repo)] == [f'{FIXTURE_FILE}::test_number[1]']
+
+
+def test_register_accepts_a_case_id_given_by_a_params_fixture_a_fixture_takes(repo: Path):
+    planted.write(repo, FIXTURE_FILE, FIXTURE_SOURCE + '\n\n@pytest.fixture\ndef word(letter):\n    return letter * 2\n'
+                                                       '\n\ndef test_word(word):\n    assert word\n')
+    assert register(repo, f'{FIXTURE_FILE}::test_word[a]') == 0
+
+
+def test_register_accepts_a_case_id_given_by_an_autouse_params_fixture(repo: Path):
+    planted.write(repo, FIXTURE_FILE, 'import pytest\n\n\n@pytest.fixture(autouse=True, params=[1])\n'
+                                      'def each(request):\n    return request.param\n\n\ndef test_x():\n    assert True\n')
+    assert register(repo, f'{FIXTURE_FILE}::test_x[1]') == 0
+
+
+def test_register_accepts_a_case_id_given_by_a_params_fixture_in_the_functions_usefixtures(repo: Path):
+    planted.write(repo, FIXTURE_FILE, FIXTURE_SOURCE + '\n\n@pytest.mark.usefixtures("letter")\n'
+                                                       'def test_used():\n    assert True\n')
+    assert register(repo, f'{FIXTURE_FILE}::test_used[a]') == 0
+    assert [e['node'] for e in units(repo)] == [f'{FIXTURE_FILE}::test_used[a]']
+
+
+def test_register_accepts_a_case_id_given_by_a_params_fixture_in_the_classs_usefixtures(repo: Path):
+    planted.write(repo, FIXTURE_FILE, FIXTURE_SOURCE + '\n\n@pytest.mark.usefixtures("letter")\nclass TestUsed:\n'
+                                                       '    def test_x(self):\n        assert True\n')
+    assert register(repo, f'{FIXTURE_FILE}::TestUsed::test_x[b]') == 0
+    assert [e['node'] for e in units(repo)] == [f'{FIXTURE_FILE}::TestUsed::test_x[b]']
+
+
+def test_register_accepts_a_case_id_given_by_a_params_fixture_in_a_module_pytestmark_usefixtures(repo: Path):
+    planted.write(repo, FIXTURE_FILE, FIXTURE_SOURCE + '\n\npytestmark = [pytest.mark.usefixtures("letter")]\n\n\n'
+                                                       'def test_used():\n    assert True\n')
+    assert register(repo, f'{FIXTURE_FILE}::test_used[a]') == 0
+    assert [e['node'] for e in units(repo)] == [f'{FIXTURE_FILE}::test_used[a]']
+
+
+def test_register_refuses_a_case_id_when_usefixtures_names_a_fixture_without_params(repo: Path,
+                                                                                    capsys: pytest.CaptureFixture[str]):
+    planted.write(repo, FIXTURE_FILE, FIXTURE_SOURCE + '\n\n@pytest.fixture\ndef plain():\n    return 1\n\n\n'
+                                                       '@pytest.mark.usefixtures("plain")\ndef test_used():\n'
+                                                       '    assert True\n')
+    node, bare = f'{FIXTURE_FILE}::test_used[a]', f'{FIXTURE_FILE}::test_used'
+    assert register(repo, node) == 2
+    assert f'{node} names a case, but {bare} is not parametrized' in planted.out_of(capsys)
+    assert units(repo) == []
+
+
+def test_register_accepts_a_case_id_a_conftest_hook_may_give(repo: Path):
+    planted.write(repo, 'voc-datalake/lambda/api/test/conftest.py',
+                  'def pytest_generate_tests(metafunc):\n    metafunc.parametrize("n", [1])\n')
+    assert register(repo, f'{MODULE_ID}[1]') == 0
+    assert [e['node'] for e in units(repo)] == [f'{MODULE_ID}[1]']
+
+
+def test_register_refuses_a_case_id_when_a_conftest_above_is_not_utf8(repo: Path,
+                                                                        capsys: pytest.CaptureFixture[str]):
+    conftest = repo / 'voc-datalake/lambda/api/test/conftest.py'
+    conftest.parent.mkdir(parents=True, exist_ok=True)
+    conftest.write_bytes(b'# \xff\xfe not utf-8\n')
+    assert register(repo, f'{MODULE_ID}[1]') != 0
+    assert ('voc-datalake/lambda/api/test/conftest.py is not valid UTF-8: the gate cannot read whether it gives '
+            f'{MODULE_ID} cases') in planted.out_of(capsys)
+
+
+def test_register_accepts_a_case_id_under_a_class_with_a_base(repo: Path):
+    planted.write(repo, FIXTURE_FILE, 'class Base:\n    pass\n\n\nclass TestKid(Base):\n    def test_x(self):\n'
+                                      '        assert True\n')
+    assert register(repo, f'{FIXTURE_FILE}::TestKid::test_x[1]') == 0
+
+
+def test_register_accepts_a_case_id_under_a_module_pytestmark_parametrize(repo: Path):
+    planted.write(repo, MODULE_MARK_FILE, MODULE_MARK_SOURCE)
+    assert register(repo, f'{MODULE_MARK_FILE}::test_positive[2]') == 0
+    assert [e['node'] for e in units(repo)] == [f'{MODULE_MARK_FILE}::test_positive[2]']
+
+
+def test_register_replace_records_who_replaced_the_entry_and_what(repo: Path):
+    assert register(repo, planted.PYTEST_ID, session='h2/a') == 0
+    assert register(repo, MODULE_ID, '--replace', planted.PYTEST_ID, session='h2/sub-agent') == 0
+    entry = units(repo)[0]
+    assert (entry['written_by'], entry.get('replaced_by'), entry.get('replaces')) == (
+        'h2/a', 'h2/sub-agent', planted.PYTEST_ID)
+    assert checks._entry_shape('unit', entry) == []
+
+
+def test_check_refuses_a_replacement_record_that_names_no_session(repo: Path):
+    assert register(repo, planted.PYTEST_ID) == 0
+    entry = {**units(repo)[0], 'replaced_by': None, 'replaces': planted.VITEST_ID}
+    assert checks._entry_shape('unit', entry) == ['replaced_by must be a session id']
+
+
+def test_check_refuses_a_replacement_record_that_names_no_test(repo: Path):
+    assert register(repo, planted.PYTEST_ID) == 0
+    entry = {**units(repo)[0], 'replaced_by': 'h2/b', 'replaces': ''}
+    assert checks._entry_shape('unit', entry) == ['replaces must be the id of the test it replaced']
+
+
+def test_register_replace_puts_another_layers_test_at_the_end_of_its_own_layer(repo: Path):
+    mock_only = 'voc-datalake/frontend/e2e/tests/widget.spec.ts::Widget page > mock only'
+    for test in (planted.VITEST_ID, planted.PYTEST_ID, planted.SPEC_ID):
+        assert register(repo, test) == 0
+    assert register(repo, mock_only, '--replace', planted.VITEST_ID, session='h2/b') == 0
+    item = registry.load(repo).by_id['7.76.00']
+    assert [e['node'] for e in item['unit']] == [planted.PYTEST_ID]
+    assert [(e['title'], e['written_by']) for e in item['e2e']] == [
+        ('Widget page > shows the count', 'h2/a'), ('Widget page > mock only', 'h2/a')]
