@@ -2997,6 +2997,43 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.181.00",
+      "aliases": [
+        "7.181.0"
+      ],
+      "title": "A follow-up to 7.154.00: the pin for \"a stored link outside the item's scope is listed, never deleted\", and the removal of the branch 7.154.00's final go added for it.",
+      "source": {
+        "changelog": "7.181.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_foreign_link_never_deleted.py::test_a_whole_source_erasure_lists_a_foreign_link_and_never_deletes_it",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/80",
+          "accepted_at": "847fb881c",
+          "digest": "c2170009c811fc1e7383cbf19de0a6f1fc46d7e6a73ebcd3bd8ea3df01ebf995",
+          "verdict": "docs/test-verdicts/7.181.00/pytest-82bbcb68c4b8.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_foreign_link_never_deleted.py::test_a_link_under_the_sources_own_folder_is_swept_and_not_listed",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/80",
+          "accepted_at": "847fb881c",
+          "digest": "c2170009c811fc1e7383cbf19de0a6f1fc46d7e6a73ebcd3bd8ea3df01ebf995",
+          "verdict": "docs/test-verdicts/7.181.00/pytest-0de821d79ab8.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

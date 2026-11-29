@@ -17,6 +17,49 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.181.00] - 2026-11-29
+
+A follow-up to 7.179.00: the pin for "a stored link outside the item's scope is listed, never deleted", and the removal
+of the branch 7.179.00's final go added for it. What is deleted does not change; one listing does (below).
+
+### Fixed
+
+- **One rule for every whole file an erased item names** (`jobs/retention/copies.py` `_whole_upload`). 7.179.00 sent a
+  linked key that is no upload file of the item's own scope (`retention.is_upload_file`) to the review list directly,
+  and every other key through `_one_upload`. The branch is removed, so every key goes through `_one_upload`. What is
+  deleted does not change:
+  1. A whole-source erasure is the deployment's only (refused in a workspace), so the items it erases are deployment
+     items, whose raw root is `raw/`.
+  2. The only keys it deletes are the ones `retention.is_deletable_upload` accepts: `raw/csv_upload/` and
+     `raw/json_upload/`. Each of those is, for a deployment item, an upload file of its own scope.
+  3. Every other key is never deletable, so `_one_upload` lists it, or leaves it to the sweep of the erased source's
+     own folder; and every other run lists every key.
+  So `_one_upload` alone never deletes a link outside the item's scope.
+- **The one listing that changes** (voc-eval2's finding): a stored link under the erased source's own folder
+  (`raw/{source}/`), met during that source's whole-source erasure, was listed for review by 7.179.00 although the
+  erasure's raw sweep deletes it. It is now left to the sweep and not listed: a file the run deletes is never listed as
+  kept.
+
+### Tests
+
+- `jobs/retention/test/test_foreign_link_never_deleted.py` (the erasure job, on moto): a deployment item whose
+  `also_in_files` holds a workspace's upload file keeps that file through the whole-source erasure of its source, which
+  deletes the source's own upload, and the file is on the review list. It pins the property itself: red when the rule
+  that deletes is loosened (`is_deletable_upload` accepting a workspace's upload folder: the run then fails rather than
+  delete it).
+- The same file: a link under the source's own folder is gone after its whole-source erasure and is not on the review
+  list (red with 7.179.00's branch back: listed).
+
+### Tenet check
+
+- **D5, customer data is never removed** (held): the property is now pinned by a test, not by a branch; and the review
+  list no longer names a file the run itself deleted.
+- **D8, each workspace is its own boundary** (held): a workspace's file named by a deployment item is never deleted for
+  it.
+- No route, stack or stored-data change. The CDK baseline moves only with the version.
+
+What it is not: no change to what is deleted.
+
 ## [7.180.00] - 2026-11-29
 
 A fix to 7.149.00 (its final review's deferred should-fix): the run control's read before a decision point can no

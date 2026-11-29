@@ -150,17 +150,15 @@ class ItemDeleter:
         kept and listed for review, except that the whole-source erasure of the item's source deletes the
         deployment's CSV / JSON upload and leaves a file under ``raw/{source}/`` (a paste's, a form import's
         original) to its own sweep of that folder (``handler._sweep_raw``); a file no sweep reaches is listed."""
+        # Every key through the one rule (7.181.00): a stored link outside the item's own scope is never deleted by it
+        # either, since the only run that deletes (the deployment's whole-source erasure) deletes only the
+        # deployment's own CSV / JSON uploads (``retention.is_deletable_upload``) and lists every other key, except
+        # one under the erased source's own folder, which its sweep deletes and so is not listed as kept.
         first = retention.whole_upload_key(item, self._bucket)
-        if first is not None:
-            self._one_upload(item, first)
-        for key in raw_file_links.linked_keys(item, self._bucket):
-            if key == first:
-                continue
-            if retention.is_upload_file(item, key):
-                self._one_upload(item, key)
-            else:
-                # (a stored link that is no upload file of the item's own scope: listed, never deleted for it)
-                note_review_file(self._run, key)
+        keys: list[str] = [] if first is None else [first]
+        keys += [key for key in raw_file_links.linked_keys(item, self._bucket) if key not in keys]
+        for key in keys:
+            self._one_upload(item, key)
         if item.get(raw_file_links.LINKED_FILES_MORE) is True:
             # (more files than the item records: its scope's upload folders are listed for review instead)
             for prefix in raw_file_links.upload_folders(item):
