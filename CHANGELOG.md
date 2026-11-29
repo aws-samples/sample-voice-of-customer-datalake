@@ -17,6 +17,49 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.135.00] - 2026-11-29
+
+A fix: the product extract's "at most 1 a minute" per project is a rolling 60 s, so two extracts either side of a
+UTC minute boundary no longer both pass (7.128.00's follow-up).
+
+### Fixed
+
+- **Two extracts 0.2 s apart across a minute boundary both started** (12:00:59.9 and 12:01:00.1: 202 and 202). The
+  per-minute limit counted in a voc-aggregates row named by the UTC calendar minute
+  (`PRODUCTX#PROJECT#<project>#<YYYYMMDDHHMM>`, `shared/product_proposals.py` `extract_counter_keys`), so each call
+  counted in its own minute's row. The row is now one per project, `PRODUCTX#PROJECT#<project>#LAST` / `LAST`, holding
+  the last extract's time (`last_ms`), written under the condition that none is stored or it is 60 s or more before
+  now (`EXTRACT_WINDOW`; `shared/aws.py` `Counter.window`, a rolling-window counter of `count_once`). It stays in the
+  one TransactWriteItems with the two daily counts, so a refused extract still counts against no limit, and keeps the
+  2-day TTL. The 429's code (`rate_limited`) and message, the daily caps (10 per project, 20 per person), the lock,
+  the route and the IAM (the projects role's UpdateItem on voc-aggregates, unscoped by key) are unchanged; the key
+  keeps its workspace scope (`scoped_pk`, `WS#{ws}#…`). Calendar-minute rows written before this release expire by
+  their TTL.
+
+### Tests
+
+- `lambda/api/test/test_product_extract_rolling_minute.py`, through the projects handler on moto at a stopped clock
+  (`time_machine`, `move_to`), one case per function:
+  `test_a_second_extract_0_2_seconds_later_across_a_minute_boundary_is_a_429` (red before the fix: a 202),
+  `test_a_second_extract_61_seconds_later_passes`,
+  `test_the_daily_cap_still_stops_the_eleventh_extract_of_the_day` (ten 61 s apart pass, the eleventh is a 429), and
+  the window's edge: `test_a_second_extract_exactly_60_seconds_later_passes` (red with `<=` as `<`) and
+  `test_a_second_extract_59_999_seconds_later_is_a_429` (red with the window widened). The
+  two keys' tests (`shared/test/test_product_proposals.py`, `api/test/test_product_routes_workspace.py`) name the new
+  row.
+
+### Tenet check
+
+Tenets touched: 6, 7, D8 (TENETS.md).
+
+- **6, build it as if it is already a service** (advanced): the limit does what it says at every instant, not only
+  inside one calendar minute.
+- **7, fully serverless, cost-optimised by default** (held): still one conditional write per counter in the existing
+  pay-per-request table, no new table, index, read or always-on part; the model job runs at most once in any 60 s.
+- **D8, each workspace is its own boundary** (held): the new row's key is scoped as before (`WS#{ws}#PRODUCTX#…`).
+
+What it is not: no change to the daily caps, the lock, the 429's body, the route or the IAM.
+
 ## [7.134.00] - 2026-11-29
 
 A fix: the daily cost rollup no longer fails a day because a log group was created after it. Insights refuses a

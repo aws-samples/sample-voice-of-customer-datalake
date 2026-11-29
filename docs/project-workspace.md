@@ -153,7 +153,7 @@ xhigh**, a lower reasoning effort that finishes sooner, which runs only when you
 their start is under way. An extract that reports no progress for 10 minutes (the Background Jobs panel's threshold)
 reads as stopped, with Try again; the project's extract lock still holds it until about 16 minutes after it started,
 and a Try again before then says so and when to try again. A second Extract while one runs, or more than 1 a minute
-and 10 a day per project (20 a day per person), is refused with its reason.
+(any 60 s, not the clock's minute) and 10 a day per project (20 a day per person), is refused with its reason.
 
 When the extract finishes, its proposal is reviewed full width above the form, and each field it proposes shows a
 **Proposed** badge that scrolls to its row. The rows are grouped as Proposed, Conflicts (a value someone typed that a

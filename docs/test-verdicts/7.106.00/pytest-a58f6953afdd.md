@@ -1,12 +1,12 @@
 ---
 item: 7.106.00
 test: voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_every_key_and_counter_takes_the_workspace_and_none_is_exactly_the_deployments
-digest: 2eee53cf8c901b40b97a1158ac3fbd0128c50ac20ec48ca15d51b4874603f611
+digest: 28abe39af28c5bbddbd3c758a305520f931c744794b89c2929ebd7a5b3a7d99e
 verdict: ACCEPT
-evaluator: eval-s3b/1
+evaluator: voc-eval2/1
 author: voc-lead-3h/s3b
-sha: b311b18116206eb88fc34197a9cbc8a96ea78ad0
-tree: 26f051bba50d83b594ef6874d173fded5d21bd40
+sha: 431b352de
+tree: 449212805cd82954d39ea16c43ef780d9d677533
 checks:
   tests_item: true
   real_path: true
@@ -18,10 +18,8 @@ checks:
 
 ## Item
 
-In a workspace, a project's product sources, proposals, context and lock are rows of the workspace's project partition
-(`WS#{ws}#PROJECT#{id}`). Its uploads, the twin's files and every source's text live under
-`ws/{ws}/projects/{id}/product_docs/`, and the read and extract counters in voc-aggregates live under `WS#{ws}#`. With no
-workspace, every key is exactly the deployment's as before (3h-S3b, no production behaviour change while the seam is off).
+Every product-context row key and rate-limit counter takes the workspace (`WS#{ws}#…`), and with no workspace each
+is exactly the deployment's key, so one workspace's counts and rows never meet another's.
 
 ## Command
 
@@ -29,67 +27,71 @@ workspace, every key is exactly the deployment's as before (3h-S3b, no productio
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_every_key_and_counter_takes_the_workspace_and_none_is_exactly_the_deployments
 ```
 
+A re-evaluation: 7.137.00 changed this test's expected extract counter key from the UTC minute's to `#LAST` (the
+rolling window's row), which moved its digest. The command was run on a scratch tree at 74efdaecb plus 7.137.00's
+staged lambda files, each checked byte-equal with `cmp`. `-c`, `--rootdir` and the node id point into that tree
+(`<scratch>`). Interpreter: CPython 3.15.2.
+
 ## Break
 
-The person's daily file-read counter no longer takes the workspace: it is always the deployment's key, so a person's
-file reads in a workspace would count against the deployment's counter. This is the release's "counters scoped under
-`WS#{ws}#`" removed for `PRODUCTFILE#`. It was applied to the evaluated tree's product code, run, and restored byte for
-byte (`git diff` empty again).
+The extract's rolling-window row (the key this release changed) loses its workspace, in the scratch tree:
 
 ```diff
---- a/voc-datalake/lambda/shared/product_sources.py
-+++ b/voc-datalake/lambda/shared/product_sources.py
-@@ -224,7 +224,7 @@ def link_read_counters(project_id: str, subject: str, now: datetime, *,
- def file_read_counters(subject: str, now: datetime, *, workspace: WorkspaceScope | None) -> tuple[Counter]:
-     """One read of a PDF, DOCX or PPTX on the twin: the person's counter of ``now``'s UTC day in ``workspace`` (429
-     ``rate_limited``)."""
--    return (Counter({'pk': scoped_pk(workspace, f'{_PERSON_FILE_READS_PREFIX}{subject}#{now:%Y-%m-%d}'),
-+    return (Counter({'pk': scoped_pk(None, f'{_PERSON_FILE_READS_PREFIX}{subject}#{now:%Y-%m-%d}'),
-                      'sk': 'COUNT'},
-                     MAX_PERSON_FILE_READS_PER_DAY, 'rate_limited',
-                     f'You can have at most {MAX_PERSON_FILE_READS_PER_DAY} files read a day. Try again tomorrow.'),)
+--- a/voc-datalake/lambda/shared/product_proposals.py
++++ b/voc-datalake/lambda/shared/product_proposals.py
+@@ -719,7 +719,7 @@
+     ``EXTRACT_WINDOW``, 7.137.00: the UTC calendar minute let 12:00:59.9 and 12:01:00.1 both pass) and its count of
+     ``now``'s UTC day, and the person's of that day, in ``workspace`` (``WS#{ws}#…``; None: the deployment's)."""
+     day = f'{now:%Y-%m-%d}'
+-    return (({'pk': scoped_pk(workspace, f'PRODUCTX#PROJECT#{project_id}#LAST'), 'sk': 'LAST'},
++    return (({'pk': scoped_pk(None, f'PRODUCTX#PROJECT#{project_id}#LAST'), 'sk': 'LAST'},
+              EXTRACTS_PER_MINUTE),
+             ({'pk': scoped_pk(workspace, f'PRODUCTX#PROJECT#{project_id}#{day}'), 'sk': 'COUNT'},
+              PROJECT_EXTRACTS_PER_DAY),
 ```
 
 ## Red
 
 ```
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
 collected 1 item
-
-voc-datalake/lambda/api/test/test_product_routes_workspace.py F          [100%]
-
-=================================== FAILURES ===================================
 _ test_every_key_and_counter_takes_the_workspace_and_none_is_exactly_the_deployments _
-voc-datalake/lambda/api/test/test_product_routes_workspace.py:525: in test_every_key_and_counter_takes_the_workspace_and_none_is_exactly_the_deployments
-    assert [c.key['pk'] for c in product_sources.file_read_counters('sub-ed', now, workspace=workspace)] == [
-E   AssertionError: assert ['PRODUCTFILE...d#2026-11-28'] == ['WS#ws_01JC3...d#2026-11-28']
+<scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py:527: in test_every_key_and_counter_takes_the_workspace_and_none_is_exactly_the_deployments
+E   AssertionError: assert ['PRODUCTX#PR...d#2026-11-28'] == ['WS#ws_01JC3...d#2026-11-28']
 E     
-E     At index 0 diff: 'PRODUCTFILE#USER#sub-ed#2026-11-28' != 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PRODUCTFILE#USER#sub-ed#2026-11-28'
+E     At index 0 diff: 'PRODUCTX#PROJECT#proj_20261128090000_aaaa0000#LAST' != 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PRODUCTX#PROJECT#proj_20261128090000_aaaa0000#LAST'
 E     Use -v to get more diff
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_every_key_and_counter_takes_the_workspace_and_none_is_exactly_the_deployments
-========================= 1 failed, 1 warning in 0.67s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_every_key_and_counter_takes_the_workspace_and_none_is_exactly_the_deployments
+============================== 1 failed in 0.53s ===============================
 ```
 
 ## Green
 
+Restored from a byte copy (`cmp` equal to the staged file), then three runs:
+
 ```
-========================= 1 passed, 1 warning in 0.61s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_every_key_and_counter_takes_the_workspace_and_none_is_exactly_the_deployments
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
-========================= 1 passed, 1 warning in 0.58s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_every_key_and_counter_takes_the_workspace_and_none_is_exactly_the_deployments
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
-========================= 1 passed, 1 warning in 0.59s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_every_key_and_counter_takes_the_workspace_and_none_is_exactly_the_deployments
+============================== 1 passed in 0.47s ===============================
 ```
 
 ## Reasons
 
-The test calls the product's own key builders (`shared/product_sources.py`, `shared/product_proposals.py`) for the
-deployment and for workspace A, and compares each key with a literal string written in the test: the `PRODUCTURL#`,
-`PRODUCTFILE#` and `PRODUCTX#` counters, the source row's and the proposal's partition, and the raw, source and
-extracted object keys. No value comes from the code under test. The `None` case pins the deployment's keys exactly,
-which is the release's "no production behaviour change". Nothing is faked: these are pure functions. Dropping the
-workspace from one counter turned it red at its own assertion (line 525). It is a unit test of the keys only. That the
-routes use these builders is the job of the route-level tests in the same file.
+- **tests_item**: it lists every product key and counter for a workspace and for none, and asserts each exactly:
+  the workspace's prefix, or the deployment's bare key. That is the item's boundary.
+- **real_path**: it calls the real key builders (`extract_counter_keys`, `source_row_key` and the rest); there are no
+  fakes.
+- **fails_on_break**: with the rolling-window row unscoped, the workspace's first key is the deployment's. That is
+  red at its own assertion.
+- **not_tautology**: the expected keys are the test's literal strings, never built by the code under test.
+- **stable_3x**: three green runs, 1 passed each. The time is a fixed `now`.
+- **runs_in_gate**: a module-level `test_` function in `api/test/` under the testpaths, with no skip mark.

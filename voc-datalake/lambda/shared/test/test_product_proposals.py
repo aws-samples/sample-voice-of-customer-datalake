@@ -404,7 +404,7 @@ class TestTheLimits:
         proposals.count_extract(aggregates, PROJECT, 'editor-sub', NOW, workspace=None)
         rows = aggregates.scan()['Items']
         assert {row['pk'] for row in rows} == {
-            'PRODUCTX#PROJECT#p1#202611261200', 'PRODUCTX#PROJECT#p1#2026-11-26', 'PRODUCTX#USER#editor-sub#2026-11-26'}
+            'PRODUCTX#PROJECT#p1#LAST', 'PRODUCTX#PROJECT#p1#2026-11-26', 'PRODUCTX#USER#editor-sub#2026-11-26'}
         assert {int(row['ttl']) for row in rows} == {int(NOW.timestamp()) + 2 * 86_400}
 
 

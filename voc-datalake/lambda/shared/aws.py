@@ -168,25 +168,48 @@ def update_unless_condition_fails(table: Any, **update_item: Any) -> bool:
 #: and the product sources' reads).
 COUNTER_TTL: Final = timedelta(days=2)
 
+#: How many a rolling-window ``Counter`` allows in its ``window``: always one (its row holds the last one's time, not a
+#: count), whatever its ``limit``. A refusal that names the number prints this, never the caller's ``limit``.
+ONE_PER_WINDOW: Final = 1
+
 
 @dataclass(frozen=True)
 class Counter:
     """One rate limit's counter: its row's key, the most it counts (``limit``) and its refusal (429 ``code`` with
-    ``message``)."""
+    ``message``). With a ``window``, a rolling one (7.135.00): it allows ``ONE_PER_WINDOW`` in any ``window`` and
+    ignores ``limit``, its row holding the last one's time in milliseconds (``last_ms``) instead of a count."""
 
     key: Mapping[str, str]
     limit: int
     code: str
     message: str
+    window: timedelta | None = None
 
 
 #: ``count_once``'s answer when another request was counting on the same rows at that moment (``TRANSACTION_CONFLICT``).
 COUNTING_BUSY_MESSAGE: Final = 'Another request is being counted against the same limit. Try again.'
 
 
+def _counter_update(counter: Counter, now: datetime, ttl: int) -> dict[str, Any]:
+    """``counter``'s conditional update: ``count`` + 1 below its limit, or (a rolling window) ``last_ms`` set to
+    ``now`` unless the last one is less than ``window`` before it."""
+    if counter.window is None:
+        return {'Key': dict(counter.key), 'UpdateExpression': 'ADD #count :one SET #ttl = :ttl',
+                'ConditionExpression': 'attribute_not_exists(#count) OR #count < :limit',
+                'ExpressionAttributeNames': {'#count': 'count', '#ttl': 'ttl'},
+                'ExpressionAttributeValues': {':one': 1, ':limit': counter.limit, ':ttl': ttl}}
+    now_ms = int(now.timestamp() * 1000)
+    return {'Key': dict(counter.key), 'UpdateExpression': 'SET #last = :now, #ttl = :ttl',
+            'ConditionExpression': 'attribute_not_exists(#last) OR #last <= :cutoff',
+            'ExpressionAttributeNames': {'#last': 'last_ms', '#ttl': 'ttl'},
+            'ExpressionAttributeValues': {':now': now_ms, ':ttl': ttl,
+                                          ':cutoff': now_ms - int(counter.window.total_seconds() * 1000)}}
+
+
 def count_once(table: Any, counters: Counter | Sequence[Counter], now: datetime) -> None:
     """One more on every counter of ``counters``, all or none: each row's ``count`` + 1 unless it is already at its
-    ``limit``, its ``ttl`` ``COUNTER_TTL`` after ``now``. A counter at its limit refuses them all: 429 with that
+    ``limit`` (a rolling window's: its last time set to ``now`` unless one is less than ``window`` before it), its ``ttl``
+    ``COUNTER_TTL`` after ``now``. A counter at its limit refuses them all: 429 with that
     counter's code and message (the first such counter's, in their order). One counter is one conditional UpdateItem;
     several are one TransactWriteItems (on the resource's client, which takes native values), whose refused entry is
     read through ``cancelled_by_condition``. Contention (another request counting on the same rows at once,
@@ -194,10 +217,7 @@ def count_once(table: Any, counters: Counter | Sequence[Counter], now: datetime)
     answers it; every other cancellation propagates as it came."""
     listed = (counters,) if isinstance(counters, Counter) else tuple(counters)
     ttl = int((now + COUNTER_TTL).timestamp())
-    updates = [{'Key': dict(counter.key), 'UpdateExpression': 'ADD #count :one SET #ttl = :ttl',
-                'ConditionExpression': 'attribute_not_exists(#count) OR #count < :limit',
-                'ExpressionAttributeNames': {'#count': 'count', '#ttl': 'ttl'},
-                'ExpressionAttributeValues': {':one': 1, ':limit': counter.limit, ':ttl': ttl}} for counter in listed]
+    updates = [_counter_update(counter, now, ttl) for counter in listed]
     if len(updates) == 1:
         if not update_unless_condition_fails(table, **updates[0]):
             raise TooManyRequestsError(listed[0].message, code=listed[0].code)

@@ -1,12 +1,12 @@
 ---
 item: 7.106.00
 test: voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_the_twin_reads_only_the_workspace_its_event_names
-digest: 2eee53cf8c901b40b97a1158ac3fbd0128c50ac20ec48ca15d51b4874603f611
+digest: 28abe39af28c5bbddbd3c758a305520f931c744794b89c2929ebd7a5b3a7d99e
 verdict: ACCEPT
-evaluator: eval-s3b/1
+evaluator: voc-eval2/1
 author: voc-lead-3h/s3b
-sha: b311b18116206eb88fc34197a9cbc8a96ea78ad0
-tree: 26f051bba50d83b594ef6874d173fded5d21bd40
+sha: 431b352de
+tree: 449212805cd82954d39ea16c43ef780d9d677533
 checks:
   tests_item: true
   real_path: true
@@ -18,10 +18,8 @@ checks:
 
 ## Item
 
-The Product tab's reading twin (`shared/product_source_worker.py`) reads and writes only the row and objects of the
-workspace its event names. An event naming no workspace, or another workspace, finds no claimed source there and writes
-nothing. An event whose workspace field is not a workspace id is refused. The release lifts the twin's earlier refusal
-of every workspace (3h-S3b).
+A project's product-context extractors work per workspace: the source twin, which reads a document's text for the
+extract, reads only the workspace its event names, never another workspace's or the deployment's rows.
 
 ## Command
 
@@ -29,16 +27,19 @@ of every workspace (3h-S3b).
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_the_twin_reads_only_the_workspace_its_event_names
 ```
 
+A re-evaluation: the test's file changed in 7.137.00 (one assertion of another test names the counter key `#LAST`),
+which moved this test's digest. The command was run on a scratch tree at 74efdaecb plus 7.137.00's staged lambda
+files, each checked byte-equal with `cmp`. `-c`, `--rootdir` and the node id point into that tree (`<scratch>`).
+Interpreter: CPython 3.15.2.
+
 ## Break
 
-The worker drops the event's scope and always reads the deployment's row, as if the workspace had never been threaded
-into the twin. It was applied to the evaluated tree's product code, run, and restored byte for byte (`git diff` empty
-again).
+The twin's claim drops the workspace its event names, in the scratch tree:
 
 ```diff
 --- a/voc-datalake/lambda/shared/product_source_worker.py
 +++ b/voc-datalake/lambda/shared/product_source_worker.py
-@@ -191,7 +191,7 @@ def _claim_of(event: Mapping[str, Any]) -> _Claim | None:
+@@ -191,7 +191,7 @@
      if refused or len(texts) != len(ids):
          logger.error('Product source extraction event refused')
          return None
@@ -52,43 +53,44 @@ again).
 ## Red
 
 ```
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
 collected 1 item
-
-voc-datalake/lambda/api/test/test_product_routes_workspace.py F          [100%]
-
-=================================== FAILURES ===================================
 ____________ test_the_twin_reads_only_the_workspace_its_event_names ____________
-voc-datalake/lambda/api/test/test_product_routes_workspace.py:479: in test_the_twin_reads_only_the_workspace_its_event_names
-    assert product_source_worker.run({**event, 'workspace_id': WS_A}) == {'status': 'done'}
+<scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py:479: in test_the_twin_reads_only_the_workspace_its_event_names
 E   AssertionError: assert {'status': 'skipped'} == {'status': 'done'}
 E     
 E     Differing items:
 E     {'status': 'skipped'} != {'status': 'done'}
 E     Use -v to get more diff
-=========================== short test summary info ============================
-FAILED voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_the_twin_reads_only_the_workspace_its_event_names
-========================= 1 failed, 1 warning in 0.89s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_the_twin_reads_only_the_workspace_its_event_names
 ```
 
 ## Green
 
+Restored from a byte copy (no diff against the tree's HEAD for that file), then three runs:
+
 ```
-========================= 1 passed, 1 warning in 2.21s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_the_twin_reads_only_the_workspace_its_event_names
+============================== 1 passed in 0.77s ===============================
 ```
 
 ```
-========================= 1 passed, 1 warning in 1.75s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_the_twin_reads_only_the_workspace_its_event_names
+============================== 1 passed in 0.78s ===============================
 ```
 
 ```
-========================= 1 passed, 1 warning in 1.76s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_the_twin_reads_only_the_workspace_its_event_names
+============================== 1 passed in 0.77s ===============================
 ```
 
 ## Reasons
 
-The test seeds a claimed source in workspace A's partition and its PDF under `ws/{A}/` in moto (the store, the true
-edge), then runs the product's own worker. With no workspace named, or B named, it is skipped and A's row stays
-`extracting`. With a malformed workspace id it is refused (`ignored`). With A named it is `done`: A's row is `ready` and
-the text is written under A's `ws/` key. The expected statuses and keys are literals in the test, not values computed
-by the code. With the scope dropped, the worker never reaches A's row, and the test went red at its own assertion
-(line 479).
+- **tests_item**: the twin, run on its workspace's event, answers `done` and reads that workspace's rows only, which
+  is the item's per-workspace read.
+- **real_path**: the real worker runs over the test world's moto tables; the store is the only fake, at the AWS edge.
+- **fails_on_break**: with the claim's scope dropped, the twin skips the workspace's document (`skipped`, not
+  `done`). That is red at its own assertion.
+- **not_tautology**: the expected outcomes are the test's literals.
+- **stable_3x**: three green runs, 1 passed each, with no clock or sleep.
+- **runs_in_gate**: a module-level `test_` function in `api/test/` under the testpaths, with no skip mark.

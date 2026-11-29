@@ -526,7 +526,7 @@ def test_every_key_and_counter_takes_the_workspace_and_none_is_exactly_the_deplo
             f'{prefix}PRODUCTFILE#USER#sub-ed#2026-11-28']
         assert [key['pk'] for key, _ in product_proposals.extract_counter_keys(P_A, 'sub-ed', now,
                                                                                  workspace=workspace)] == [
-            f'{prefix}PRODUCTX#PROJECT#{P_A}#202611280930', f'{prefix}PRODUCTX#PROJECT#{P_A}#2026-11-28',
+            f'{prefix}PRODUCTX#PROJECT#{P_A}#LAST', f'{prefix}PRODUCTX#PROJECT#{P_A}#2026-11-28',
             f'{prefix}PRODUCTX#USER#sub-ed#2026-11-28']
         pk = f'{prefix}PROJECT#{P_A}'
         assert product_sources.source_row_key(P_A, 'd1', workspace=workspace) == {'pk': pk, 'sk': 'PRODUCT_DOC#d1'}

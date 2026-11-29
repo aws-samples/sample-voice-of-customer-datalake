@@ -49,7 +49,7 @@ import re
 import secrets
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Final
 
@@ -57,6 +57,7 @@ from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared.aws import (
+    ONE_PER_WINDOW,
     TRANSACTION_CONFLICT,
     Counter,
     cancellation_codes,
@@ -121,7 +122,9 @@ PERSON_VALUE_MESSAGE: Final = ('A person typed every one of these fields: an MCP
 AUDIT_PK: Final = 'AUDIT#product_context'
 AUDIT_KIND: Final = 'product_proposal_accepted'
 LOCK_STALE_SECONDS: Final = 16 * 60
-EXTRACTS_PER_MINUTE: Final = 1
+#: The project's rolling window (7.135.00): one extract in any 60 s, not the UTC calendar minute. The one is the
+#: window's own (shared/aws.py ``ONE_PER_WINDOW``), not a setting of the extract's.
+EXTRACT_WINDOW: Final = timedelta(seconds=60)
 PROJECT_EXTRACTS_PER_DAY: Final = 10
 PERSON_EXTRACTS_PER_DAY: Final = 20
 PROPOSAL_CLOSED_MESSAGE: Final = 'This proposal is closed: extract again for a new one'
@@ -713,11 +716,12 @@ def release_lock(table: Any, project_id: str, lock_id: str, *, workspace: Worksp
 
 def extract_counter_keys(project_id: str, subject: str, now: datetime, *,
                          workspace: WorkspaceScope | None) -> tuple[tuple[dict[str, str], int], ...]:
-    """The extract limits' counters and their limits in voc-aggregates: the project's of ``now``'s UTC minute and day
-    and the person's of its day, in ``workspace`` (``WS#{ws}#…``; None: the deployment's)."""
+    """The extract limits' rows and their limits in voc-aggregates: the project's last extract (one in any rolling
+    ``EXTRACT_WINDOW``, 7.135.00: the UTC calendar minute let 12:00:59.9 and 12:01:00.1 both pass) and its count of
+    ``now``'s UTC day, and the person's of that day, in ``workspace`` (``WS#{ws}#…``; None: the deployment's)."""
     day = f'{now:%Y-%m-%d}'
-    return (({'pk': scoped_pk(workspace, f'PRODUCTX#PROJECT#{project_id}#{now:%Y%m%d%H%M}'), 'sk': 'COUNT'},
-             EXTRACTS_PER_MINUTE),
+    return (({'pk': scoped_pk(workspace, f'PRODUCTX#PROJECT#{project_id}#LAST'), 'sk': 'LAST'},
+             ONE_PER_WINDOW),
             ({'pk': scoped_pk(workspace, f'PRODUCTX#PROJECT#{project_id}#{day}'), 'sk': 'COUNT'},
              PROJECT_EXTRACTS_PER_DAY),
             ({'pk': scoped_pk(workspace, f'PRODUCTX#USER#{subject}#{day}'), 'sk': 'COUNT'}, PERSON_EXTRACTS_PER_DAY))
@@ -726,11 +730,15 @@ def extract_counter_keys(project_id: str, subject: str, now: datetime, *,
 def count_extract(aggregates: Any, project_id: str, subject: str, now: datetime, *,
                   workspace: WorkspaceScope | None) -> None:
     """Count one extract against each limit, all three at once or none (shared/aws.py ``count_once``), or 429
-    ``rate_limited`` when one is reached (nothing counted). Refused in a workspace until the extract's job moves
-    (3h-S8), before anything is counted."""
+    ``rate_limited`` when one is reached (nothing counted): the first a rolling window (none in the 60 s before
+    ``now``), the day's two counts. Refused in a workspace until the extract's job moves (3h-S8), before anything is
+    counted."""
     require_deployment(workspace, PRODUCT_EXTRACT_STORE)
-    message = (f'Too many extracts: at most {EXTRACTS_PER_MINUTE} a minute and {PROJECT_EXTRACTS_PER_DAY} a day per '
+    message = (f'Too many extracts: at most {ONE_PER_WINDOW} a minute and {PROJECT_EXTRACTS_PER_DAY} a day per '
                f'project, {PERSON_EXTRACTS_PER_DAY} a day per person. Try again later.')
-    count_once(aggregates, [Counter(key, limit, 'rate_limited', message)
-                            for key, limit in extract_counter_keys(project_id, subject, now, workspace=workspace)],
+    windows = (EXTRACT_WINDOW, None, None)
+    count_once(aggregates, [Counter(key, limit, 'rate_limited', message, window)
+                            for (key, limit), window in zip(
+                                extract_counter_keys(project_id, subject, now, workspace=workspace), windows,
+                                strict=True)],
                now)

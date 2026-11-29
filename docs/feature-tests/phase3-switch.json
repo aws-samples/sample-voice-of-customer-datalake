@@ -510,9 +510,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_the_twin_reads_only_the_workspace_its_event_names",
           "written_by": "voc-lead-3h/s3b",
-          "accepted_by": "eval-s3b/1",
-          "accepted_at": "b311b18116206eb88fc34197a9cbc8a96ea78ad0",
-          "digest": "2eee53cf8c901b40b97a1158ac3fbd0128c50ac20ec48ca15d51b4874603f611",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "431b352de",
+          "digest": "28abe39af28c5bbddbd3c758a305520f931c744794b89c2929ebd7a5b3a7d99e",
           "verdict": "docs/test-verdicts/7.106.00/pytest-9fdea5415d92.md",
           "rejections": []
         },
@@ -520,9 +520,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_every_key_and_counter_takes_the_workspace_and_none_is_exactly_the_deployments",
           "written_by": "voc-lead-3h/s3b",
-          "accepted_by": "eval-s3b/1",
-          "accepted_at": "b311b18116206eb88fc34197a9cbc8a96ea78ad0",
-          "digest": "2eee53cf8c901b40b97a1158ac3fbd0128c50ac20ec48ca15d51b4874603f611",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "431b352de",
+          "digest": "28abe39af28c5bbddbd3c758a305520f931c744794b89c2929ebd7a5b3a7d99e",
           "verdict": "docs/test-verdicts/7.106.00/pytest-a58f6953afdd.md",
           "rejections": []
         },
@@ -540,9 +540,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_the_upload_refuses_an_image_in_a_workspace_with_the_extractors_message_and_writes_nothing",
           "written_by": "voc-lead-3h/s3b",
-          "accepted_by": "eval-s3b/1",
-          "accepted_at": "b311b18116206eb88fc34197a9cbc8a96ea78ad0",
-          "digest": "2eee53cf8c901b40b97a1158ac3fbd0128c50ac20ec48ca15d51b4874603f611",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "431b352de",
+          "digest": "28abe39af28c5bbddbd3c758a305520f931c744794b89c2929ebd7a5b3a7d99e",
           "verdict": "docs/test-verdicts/7.106.00/pytest-3b659fc316c6.md",
           "rejections": []
         }
@@ -2244,6 +2244,33 @@
           "accepted_at": "73c55ea39",
           "digest": "5b2a47bb85960a94a5843b0e9dba730770e3099125280cef159285c4806752e2",
           "verdict": "docs/test-verdicts/7.134.00/pytest-b87e4271a0b8.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.135.00",
+      "aliases": [
+        "7.135.0"
+      ],
+      "title": "A fix: the product extract's \"at most 1 a minute\" per project is a rolling 60 s, so two extracts either side of a UTC minute boundary no longer both pass (7.128.00's follow-up).",
+      "source": {
+        "changelog": "7.135.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_product_extract_rolling_minute.py::TestTheExtract::test_a_second_extract_0_2_seconds_later_across_a_minute_boundary_is_a_429",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "fc9db36c6",
+          "digest": "e9878dff1a360f0dbe33cd485820e1e94d45a0f0db42b894e902a56ff3fb0da6",
+          "verdict": "docs/test-verdicts/7.135.00/pytest-df1c6cf2f693.md",
           "rejections": []
         }
       ],
