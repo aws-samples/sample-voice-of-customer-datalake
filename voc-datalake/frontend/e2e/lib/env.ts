@@ -75,6 +75,8 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   'source-default-pii',
   // 7.133.00: the retention windows' platform row (changes a window, which deletes data on a deployment; mock only).
   'retention-windows',
+  // 7.170.00: an erasure by email's prioritization ballots outcome in the panel (starts erasure jobs; mock only).
+  'erasure-board-ballots',
 ]
 
 /** Matches a path of one of `MOCK_SPEC_NAMES` (Playwright `testMatch`). */

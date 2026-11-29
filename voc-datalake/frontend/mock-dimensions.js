@@ -13,7 +13,8 @@
 //   GET|POST /settings/erasure          {jobs, sources} / 202 {job}  (only the value's sha256 is kept;
 //                                       field 'source' = a whole source, with `confirm` repeating it;
 //                                       `legal_basis` required, mock-legal-basis.js; X-Workspace-Id: that
-//                                       workspace's jobs only, and no whole-source erasure)
+//                                       workspace's jobs only, and no whole-source erasure; an erasure by email
+//                                       without a source walks the ballots phase, 7.170.00: BALLOT_ACCOUNTS)
 //   GET /metrics/dimensions?key=…       {key, period_days, is_partial, values, unassigned}
 //   PUT /feedback/{id}/dimensions       {success, feedback_id, dimensions, tags}
 //
@@ -396,7 +397,37 @@ function putSources(body) {
 function erasurePhases(job) {
   const touched = job.deleted_items + job.deleted_radar_items + (job.board_items_deidentified ?? 0) > 0;
   const boards = job.field === 'email' && (job.source === undefined || job.source === 'feature_requests');
-  return ['items', 'radar', ...(boards ? ['boards'] : []), ...(job.field === 'source' ? ['raw'] : []), ...(touched ? ['lineage'] : [])];
+  // 7.170.00: an erasure by email without a source, the deployment's or a workspace's, walks the prioritization
+  // boards' ballots (jobs/retention/board_ballots.py).
+  const ballots = job.field === 'email' && job.source === undefined;
+  return ['items', 'radar', ...(boards ? ['boards'] : []), ...(ballots ? ['board_ballots'] : []),
+    ...(job.field === 'source' ? ['raw'] : []), ...(touched ? ['lineage'] : [])];
+}
+
+/**
+ * The mock's user directory for the ballots phase (7.170.00), by the sha256 of the address as typed: a verified
+ * account whose two ballots the erasure erases, and an account that holds its address unverified (nothing is erased;
+ * the deployment's job counts it). Any other address names nobody: the phase walks and finds nothing.
+ */
+const BALLOT_ACCOUNTS = new Map([
+  ['avery.reviewer@example.com', { verified: true, ballots: 2 }],
+  ['unverified.reviewer@example.com', { verified: false, ballots: 1 }],
+].map(([address, account]) => [createHash('sha256').update(address).digest('hex'), account]));
+
+/** The ballots phase's counts: on the job row only once above 0, as the worker writes its optional counters. */
+function runBallotsPhase(job) {
+  const account = BALLOT_ACCOUNTS.get(job.value_hash);
+  if (account === undefined) return;
+  if (account.verified) job.board_ballots_erased = account.ballots;
+  // A workspace's own job reads a deployment account held unverified as no account (no count, complete).
+  else if (!job.workspace_id) job.board_ballots_accounts_not_erased = 1;
+}
+
+/** Whether the ballots phase left an account holding the address unverified (the worker's `board_ballots_complete`):
+ *  the deployment's job only. */
+function ballotsHeld(job) {
+  const account = BALLOT_ACCOUNTS.get(job.value_hash);
+  return !job.workspace_id && account !== undefined && !account.verified;
 }
 
 function erasedIds(job, shared) {
@@ -424,6 +455,8 @@ function runErasurePhase(job, phase, shared) {
   } else if (phase === 'boards') {
     // The boards' fixtures live in mock-feature-requests.js, outside `shared`: the mock de-identifies none, and,
     // like the worker (jobs/retention/runs.py), writes `board_items_deidentified` only once it is above 0.
+  } else if (phase === 'board_ballots') {
+    runBallotsPhase(job);
   } else if (phase === 'raw') {
     job.deleted_objects = ids.size;
   } else {
@@ -439,8 +472,11 @@ function runErasurePhase(job, phase, shared) {
 function outcomeFields(job) {
   const fields = job.workspace_id ? {} : { review_registries: 'complete' };
   if (job.field !== 'email' || job.source) return fields;
+  // 7.170.00: the ballots phase walked; complete unless an account held the address unverified (runs.py
+  // `board_ballots_fields`).
   return { ...fields, participants_walked: true, participants_complete: true,
-    ...(job.workspace_id ? {} : { deployment_projects_walked: true }) };
+    ...(job.workspace_id ? {} : { deployment_projects_walked: true, pins_walked: true }),
+    board_ballots_walked: true, board_ballots_complete: !ballotsHeld(job) };
 }
 
 /** A poll moves a live job one phase: queued → running (items) → … → completed. */

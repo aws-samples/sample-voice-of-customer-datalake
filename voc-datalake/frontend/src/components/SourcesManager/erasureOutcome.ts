@@ -15,6 +15,12 @@
  *   condition that the deployment has its own request for the address;
  * - an agents' memory account holding the address unverified (`agent_memory_accounts_not_erased`) is not a rerun: the
  *   admin erases by that account's current, verified address;
+ * - (7.170.00) the prioritization ballots by the same two rules, the deployment's erasure and a workspace's own alike:
+ *   submit again when `board_ballots_complete` is false and the ballots were not walked, and erase by the verified
+ *   address when an account held this one unverified (`board_ballots_accounts_not_erased`); a row without the field
+ *   (no user pool, or a job from before 7.170.00) asks nothing. One account unverified for both the agents' memory and
+ *   the ballots is one step (`unverifiedAccounts`). A workspace's own erasure is told nothing of a deployment account
+ *   (the worker reads one held unverified as no account there), so the same rule reads it;
  * - files left to review (either list's keys or `more`, or a product document not checked), then owed lineage a later
  *   run makes.
  * What a later job resolves (`jobReport`'s `resolved`), only on positive proof from a completed job of the same scope started
@@ -24,7 +30,8 @@
  *   job replayed what was owed or read complete registries owing nothing; the view gives older rows their code;
  * - each rerun on its own, by a later run of the same erasure (value hash, field, source, workspace): the participants
  *   and their malformed or kept rows by `participants_complete` true with none malformed or kept, the deployment's
- *   projects by `deployment_projects_walked` true, the agents' memory (either step) by `agent_memory_complete` true.
+ *   projects by `deployment_projects_walked` true, the agents' memory (either step) by `agent_memory_complete` true,
+ *   the prioritization ballots (either step) by `board_ballots_complete` true.
  *   A missing field is never proof. Malformed project ids are never resolved: their counter is on the row only once
  *   above 0, so a later run's row without it proves nothing (docs/multi-workspace.md, 3g-ui).
  *
@@ -68,6 +75,9 @@ export type FollowUp =
   | { kind: 'deploymentProjects' }
   | { kind: 'agentMemory' }
   | { kind: 'agentMemoryAccounts'; accounts: number }
+  | { kind: 'boardBallots' }
+  | { kind: 'boardBallotsAccounts'; accounts: number }
+  | { kind: 'unverifiedAccounts'; accounts: number }
   | { kind: 'lineageOwed'; code: ErasureJob['lineage_owed_reason']; reason: string }
   | { kind: 'filesToReview' }
 
@@ -75,10 +85,13 @@ type Kind = FollowUp['kind']
 /** The steps a later run of the same erasure can resolve, each by its own proof (`PROOF`); `Resolved` adds owed
  *  lineage, which a later run of any erasure of the scope can make. */
 type ResolvableKind = 'malformedRows' | 'indexRowsKeptAgain' | 'participants' | 'deploymentProjects' | 'agentMemory'
-  | 'agentMemoryAccounts'
+  | 'agentMemoryAccounts' | 'boardBallots' | 'boardBallotsAccounts' | 'unverifiedAccounts'
 type Resolved = 'lineage' | ResolvableKind
 
-const RERUN_KINDS: ReadonlySet<Kind> = new Set<Kind>(['participants', 'deploymentProjects', 'agentMemory'])
+const RERUN_KINDS: ReadonlySet<Kind> = new Set<Kind>(['participants', 'deploymentProjects', 'agentMemory', 'boardBallots'])
+/** The steps an erasure by the account's verified address finishes (an account held the address unverified). */
+const VERIFIED_ADDRESS_KINDS: ReadonlySet<Kind> = new Set<Kind>(['agentMemoryAccounts', 'boardBallotsAccounts',
+  'unverifiedAccounts'])
 const OPERATOR_KINDS: ReadonlySet<Kind> = new Set<Kind>(['malformedRows', 'indexRowsKeptAgain', 'malformedProjectIds'])
 
 /** What a later run of the same erasure must read to prove a step done (a missing field is no proof). */
@@ -89,6 +102,9 @@ const PROOF: Record<ResolvableKind, (later: ErasureJob) => boolean> = {
   deploymentProjects: (later) => later.deployment_projects_walked === true && later.pins_walked === true,
   agentMemory: (later) => later.agent_memory_complete === true,
   agentMemoryAccounts: (later) => later.agent_memory_complete === true,
+  boardBallots: (later) => later.board_ballots_complete === true,
+  boardBallotsAccounts: (later) => later.board_ballots_complete === true,
+  unverifiedAccounts: (later) => later.agent_memory_complete === true && later.board_ballots_complete === true,
 }
 
 function participantsDone(later: ErasureJob): boolean {
@@ -133,11 +149,35 @@ function participantSteps(job: ErasureJob, jobs: readonly ErasureJob[]): FollowU
   return job.participants_complete === true ? [] : [{ kind: 'participants', kept: job.participant_index_rows_kept }]
 }
 
-function agentMemorySteps(job: ErasureJob): FollowUp[] {
-  if (job.agent_memory_complete !== false) return []
-  const accounts = job.agent_memory_accounts_not_erased
-  if (job.agent_memory_walked === true && accounts > 0) return [{ kind: 'agentMemoryAccounts', accounts }]
-  return [{ kind: 'agentMemory' }]
+/** A store an erasure by email resolves its person for in the user directory: its row's flags and unverified count. */
+interface DirectoryStore {
+  walked: boolean | undefined
+  complete: boolean | undefined
+  accounts: number
+  rerun: 'agentMemory' | 'boardBallots'
+  verified: 'agentMemoryAccounts' | 'boardBallotsAccounts'
+}
+
+/** One such store's step: none when its row does not say `complete: false`; the verified-address step when it was
+ *  walked and an account held the address unverified; else a rerun. */
+function directoryStep(store: DirectoryStore): FollowUp | null {
+  if (store.complete !== false) return null
+  if (store.walked === true && store.accounts > 0) return { kind: store.verified, accounts: store.accounts }
+  return { kind: store.rerun }
+}
+
+/** The agents' memory (the deployment's erasure) and (7.170.00) the prioritization ballots, by one rule. One account
+ *  that held the address unverified for both is one step (`unverifiedAccounts`), not two. A workspace's own erasure is
+ *  told nothing of a deployment account (the worker reads one held unverified as no account there). */
+function directorySteps(job: ErasureJob): FollowUp[] {
+  const memory = directoryStep({ walked: job.agent_memory_walked, complete: job.agent_memory_complete,
+    accounts: job.agent_memory_accounts_not_erased, rerun: 'agentMemory', verified: 'agentMemoryAccounts' })
+  const ballots = directoryStep({ walked: job.board_ballots_walked, complete: job.board_ballots_complete,
+    accounts: job.board_ballots_accounts_not_erased, rerun: 'boardBallots', verified: 'boardBallotsAccounts' })
+  if (memory?.kind === 'agentMemoryAccounts' && ballots?.kind === 'boardBallotsAccounts') {
+    return [{ kind: 'unverifiedAccounts', accounts: Math.max(memory.accounts, ballots.accounts) }]
+  }
+  return [memory, ballots].filter((step): step is FollowUp => step !== null)
 }
 
 function emailSteps(job: ErasureJob, jobs: readonly ErasureJob[]): FollowUp[] {
@@ -146,7 +186,7 @@ function emailSteps(job: ErasureJob, jobs: readonly ErasureJob[]): FollowUp[] {
   const projects: FollowUp[] = job.workspace_id === undefined
     && (job.deployment_projects_walked !== true || job.pins_walked !== true)
     ? [{ kind: 'deploymentProjects' }] : []
-  return [...participantSteps(job, jobs), ...projects, ...agentMemorySteps(job)]
+  return [...participantSteps(job, jobs), ...projects, ...directorySteps(job)]
 }
 
 function hasFilesToReview(job: ErasureJob): boolean {
@@ -209,7 +249,7 @@ function erasureOutcomeOf(job: ErasureJob, steps: readonly FollowUp[]): JobOutco
   const has = (set: ReadonlySet<Kind>) => [...kinds].some((kind) => set.has(kind))
   if (has(OPERATOR_KINDS) || (kinds.has('lineageOwed') && owedToOperator(job))) return 'operator'
   if (has(RERUN_KINDS)) return 'rerun'
-  if (kinds.has('agentMemoryAccounts')) return 'verifiedAddress'
+  if (has(VERIFIED_ADDRESS_KINDS)) return 'verifiedAddress'
   if (kinds.has('filesToReview')) return 'filesToReview'
   return kinds.has('lineageOwed') ? 'lineageOwed' : 'completed'
 }

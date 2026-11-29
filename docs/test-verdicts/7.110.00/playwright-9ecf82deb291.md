@@ -1,12 +1,12 @@
 ---
 item: 7.110.00
 test: voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts::workspace administration > a platform admin cannot create a workspace with the reserved slug default
-digest: 2c27a72a86e3b1413ce07bcac15539ce072eb240610f9146fa7ab88f25f5295f
+digest: 606efad60225cd4f3011ca17f894fd9641d0fa227263cabc635cb1ccc57efb34
 verdict: ACCEPT
-evaluator: voc-eval/53
+evaluator: voc-eval/67
 author: voc-lead-3h/m0b
-sha: 9254e55a0
-tree: f7237da34fae5c816fdb50bf65aa82e2ae34cc0c
+sha: 521b43e37
+tree: 804db9ffa2660b9e906d4d265d2e03e53062077b
 checks:
   tests_item: true
   real_path: true
@@ -15,7 +15,6 @@ checks:
   stable_3x: true
   runs_in_gate: true
 ---
-
 ## Item
 
 From release 7.110.00 no new workspace can take the slug `default`. The web app refuses it before sending, in the
@@ -41,22 +40,21 @@ staged blob after the restore. It went green once before the break.
 
 ## Break
 
-The web app's create check lets `default` through again (`isNewWorkspaceSlug` is `isWorkspaceSlug`, as before
-7.110.00), the mock as staged:
+The web app's create check lets `default` through again: the new-workspace rule refuses only the platform slugs, as `isWorkspaceSlug` does (the rule is written with `RESERVED_WORKSPACE_SLUGS` since the 7.162.00 carry, so the earlier break's text no longer exists), in the scratch tree:
 
 ```diff
 diff --git a/voc-datalake/frontend/src/workspace/workspacePath.ts b/voc-datalake/frontend/src/workspace/workspacePath.ts
 --- a/voc-datalake/frontend/src/workspace/workspacePath.ts
 +++ b/voc-datalake/frontend/src/workspace/workspacePath.ts
-@@ -46,7 +46,7 @@
+@@ -49,7 +49,7 @@
  
  /** Whether a new workspace may take `slug` (`RESERVED_WORKSPACE_SLUGS`: `default` too). */
  export function isNewWorkspaceSlug(slug: string): boolean {
--  return isWorkspaceSlug(slug) && slug !== DEFAULT_WORKSPACE_SLUG
-+  return isWorkspaceSlug(slug)
+-  return SLUG_PATTERN.test(slug) && !RESERVED_WORKSPACE_SLUGS.has(slug)
++  return SLUG_PATTERN.test(slug) && !PLATFORM_SLUGS.has(slug)
  }
  
- /** Read the workspace from a pathname (`/workspace/acme/dashboard` → acme). */
+ /** Letters NFKD keeps whole, spelled in ASCII before it (so `Straße` → `strasse`, `Zespół` → `zespol`). */
 ```
 
 ## Red
@@ -103,3 +101,4 @@ After `workspacePath.ts` was copied back and `cmp` showed it byte-identical to t
 - **Runs in the gate.** `brief` resolved the title; the spec is in the mock list; its mock-only guard did not skip.
 - **Judged again** by voc-eval/28 on 7.133.00's committed tree (494f2e2d; its digest moved with e2e/lib/env.ts, where retention-windows joined MOCK_SPEC_NAMES): the same break, the web app's check, red at the slug field's aria-invalid, then green 3/3 (3.1, 2.2, 2.1 s) on the dev mock 3418/5418.
 - **Judged again** by voc-eval/53 on voc-lead's carry of 7.162.00 (tree f7237da3, recorded at 9254e55a0): the spec and workspacePath.ts both changed with 7.162.00, so the digest moved. The rule is the same, written now as `SLUG_PATTERN.test(slug) && !RESERVED_WORKSPACE_SLUGS.has(slug)`, and the break was the same rule in that form (the reserved check dropped: `return SLUG_PATTERN.test(slug)`). It was red at the slug field's attribute check, then green 3/3 (2.2, 2.0, 2.1 s; totals 2.7, 2.5, 2.6 s), with the brief's exact mock commands and a fresh mock each run.
+- **Judged again** by voc-eval/67 on voc-lead's carry of 7.170.00 (tree 804db9ff, at 521b43e37; the spec or a file it imports moved, so its digest did): the same break, red at toHaveAttribute (17.3s), then green 3/3 (2.2 s, 1.9 s, 2.0 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks. The Break above is that run's.

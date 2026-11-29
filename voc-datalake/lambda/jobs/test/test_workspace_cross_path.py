@@ -28,7 +28,7 @@ from moto import mock_aws
 
 from jobs.category_reprocess import handler as reprocess
 from jobs.retention import handler as retention
-from jobs.retention.test.conftest import BUCKET, erasure_job
+from jobs.retention.test.conftest import BUCKET, NobodyDirectory, erasure_job
 from processor import handler as processor
 from processor.test import test_source_updates as issues
 from shared import reprocess_jobs
@@ -112,8 +112,10 @@ def lake() -> Iterator[dict[str, Any]]:
                                  return_value={'label': 'negative', 'score': -0.4})}),
                 (reprocess, {'get_dynamodb_resource': MagicMock(return_value=resource),
                              'invoke_lambda_async': MagicMock()}),
+                # The user pool names nobody (7.170.00: an erasure by email walks the ballots phase in every build).
                 (retention, {'get_dynamodb_resource': MagicMock(return_value=resource),
-                             'get_s3_client': MagicMock(return_value=s3), 'RAW_DATA_BUCKET': BUCKET})):
+                             'get_s3_client': MagicMock(return_value=s3), 'RAW_DATA_BUCKET': BUCKET,
+                             'get_cognito_idp_client': MagicMock(return_value=NobodyDirectory())})):
             for name, replacement in value.items():
                 stack.enter_context(patch.object(target, name, replacement))
         for name, replacement in (('shared.raw_copy.get_s3_client', MagicMock(return_value=s3)),

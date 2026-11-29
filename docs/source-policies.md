@@ -330,7 +330,8 @@ How it works:
 - The worker walks its phases in order (`items`, `form_tests` when the run reaches the `feedback_form` source,
   `radar`, `boards` for an email erasure, `members`,
   `workspace_projects` and (since 7.72.00) `participants` for an email erasure without a source, (since 7.84.00, with
-  `-c engineeringAgents=true`) `agent_memory` for the deployment's email erasure without a source, `raw` for a whole
+  `-c engineeringAgents=true`) `agent_memory` for the deployment's email erasure without a source, (since 7.170.00)
+  `board_ballots` for every email erasure without a source, the deployment's and a workspace's own, `raw` for a whole
   source, `exports` for an erasure that reached a workspace, `lineage`, (since 7.84.00, with the engineering agents)
   `engineering_lineage` for every erasure of the deployment (and a retention window that deleted a deployment item), `workspace_lineage` for a run that deleted a
   workspace's item) and
@@ -691,6 +692,47 @@ How it works:
   since, or whose email is unverified (also erase by the account's current, verified address); on a pool made before
   #105 an address stored in a spelling other than the typed or lower-cased one (erase with the stored spelling); a
   workspace's own erasure (the engineering agents are the deployment's).
+- **The prioritization ballots** (since 7.170.00; [prioritization.md](prioritization.md#storage)). An erasure by email
+  without a source (`board_ballots`) resolves the address in the user pool as the agents' memory does (`AdminGetUser`,
+  at most two calls: as typed, then lower-cased; a verified email only). The account's `sub` is saved first in the
+  job's own scope (`BOARD_BALLOTS#<sha256>` in its job partition), so a job cut short is finished by the next erasure of
+  the address in the same scope (a workspace's job: that workspace's next erasure), even once the account is gone. The
+  deployment's erasure walks the deployment's board (`PRIORITIZATION`) and every listed workspace's
+  (`WS#<ws>#PRIORITIZATION`): every one, not only the person's current memberships, because a former member's ballots
+  stay on a board they left. A workspace's own erasure walks that workspace's board only. **Each ballot of the person
+  (`BALLOT#<row>#user:<sub>`) is deleted**: one DeleteItem, conditioned only on the ballot still existing (one saved
+  since its read goes all the same; one gone meanwhile is left uncounted). **The team's scores and a row's
+  `reviewer_count` change accordingly**: the board's read counts without the person's vote, and a row left with no vote
+  reads as the read defines (its legacy pre-ballot value counts again if it has one, else it reads as never scored). A
+  row's `first_ballot_at` and `ballot_writes` are untouched. A row's `lineage_ack.acknowledged_by` naming the sub is
+  removed (a missing `acknowledged_by` marks an erased acknowledger; the mark, which is about the set, stays), and the
+  scoring setup's `updated_by` equal to the person's username or name becomes "Team member"; in the same conditioned
+  update their `acknowledged_at` and `updated_at` are cut to the day. Labels are compared as the setup stores them
+  (stripped and cut to 128 characters): anyone of the same name is matched too (the deployment's erasure can rewrite a
+  same-named colleague's label in another workspace's setup), and a name changed since is missed. **The erasure is
+  recorded**: one record pair per job in `AUDIT#tombstone#prioritization`, `ballots#<job>` (a workspace's own job:
+  `<ws>#ballots#<job>`) before its first change and `ballots#<job>#done` at the phase's end, both put only if new,
+  naming nothing but the job and its legal basis (no board, row, person or count: the trail does not say which boards
+  the person voted on). What still links, outside the trail: the job's total (whoever holds the address learns how many
+  ballots the person had), a comparison of the boards before and after (point-in-time recovery, an export: which rows'
+  `reviewer_count` dropped), and on a board the marks of an erased person's labels (a lineage acknowledgement without
+  its acknowledger, a setup reading "Team member", each with a day-only time). The job row keeps the totals:
+  `board_ballots_erased` (a lower bound if a listing re-walk reaches a board twice, which then finds nothing more)
+  and, on the deployment's job, `board_ballots_accounts_not_erased` (an
+  account holding the address unverified, not taken for the person); it says `board_ballots_walked` and
+  `board_ballots_complete`. A workspace's own job treats such an account exactly as no account (no count, complete):
+  the directory is the deployment's, and any signal would tell the workspace's admins about a deployment account; the
+  deployment's own erasure owns that case. What a workspace's own erasure does show its admins, on their own board only: whether the address's verified account voted, acknowledged a row's lineage or edited the setup there (a `reviewer_count` that drops, an acknowledgement cut to the day, a setup label that becomes "Team member", also a same-named colleague's). Run again every erasure whose row says `board_ballots_complete: false`. The
+  table's point-in-time recovery keeps the deleted rows for up to 35 days, as for every erasure. **An erasure by email
+  finished before 7.170.00 never reached the ballots**: run it again. If the person's user was deleted, or their email
+  changed, before any erasure reached the ballots (a user delete removes none), the erasure finds no account and no
+  saved sub: it reads `board_ballots_complete: true`, yet their `user:<sub>` ballots stay. An
+  operator finds them by hand (on each board, the ballots whose sub names no account: `aws cognito-idp list-users
+  --user-pool-id <pool> --filter 'sub = "<sub>"'` answers none) and deletes them. Without a user pool (`USER_POOL_ID`
+  empty) the phase does not apply; since 7.170.00 every build hands the worker the pool. Erasures by author, source id,
+  CSV row or of a whole source never reach a ballot. Cost: every page of every listed workspace's board is read once per
+  deployment erasure that names a person. Not reached: room votes (below), and the setup's `updated_by` after the
+  account is deleted (the name travels with the job, it is not saved).
 - **S3 import originals.** The `s3_import` plugin keeps each imported file as uploaded under
   `raw/s3_import/…` (`ws/{ws}/raw/s3_import/…` for a run in a workspace) when its profile keeps whole files,
   and no row links an item to the file it came from. An erasure (by email, author, …) that deletes an S3 import's
@@ -828,6 +870,7 @@ workspace artifacts. Copies derived from a review before it was erased stay wher
 | A form response's contact name, for an erasure by name | `metadata.submitter_name` of the `feedback_form` item in `voc-feedback` (a workspace's too) | An `author` erasure matches `author`, and a form's response carries none: its contact name is `metadata.submitter_name`. Erase the person by email (it matches `metadata.submitter_email`), or by the item's `source_id`. The form's test responses, kept apart, are matched by the contact name as well |
 | A workspace export holding items a daily retention window deleted (an erasure deletes the workspace's exports at once) | `ws/<ws>/exports/…` | It expires by its tag 10 days after it was written; to remove it sooner, delete every version under that export's folder with an admin role |
 | The person's account in the user pool (email, name) | Cognito, the deployment's directory (not the lake) | Delete the user (`DELETE /users/{username}`, Administration → Privacy & access → Users → the person's editor → Delete), which also removes their workspace memberships; while the account exists, a workspace's members list shows its email from Cognito |
+| A room vote on the prioritization board (since 7.170.00 a signed-in reviewer's ballot is deleted, above, and the board's totals change without it) | `voc-aggregates`, `PRIORITIZATION` / `BALLOT#<row>#anon:<ballot id>` (api/ballots_handler.py) | No erasure reaches it: a room vote holds no person key (no sub, no email), and its optional `display_name` is the voter's own free text (up to 60 characters, never read back), no identity an erasure can match on. Its `notes` stay too. The voter's device already keeps the vote's `ballot_id` (the key's last part), so a fix needs an erasure path that accepts that id from the voter (or an admin acting on their request) and erases the vote as above, not a new token; until then, an admin who knows a room vote is the person's deletes its row (the row delete removes its ballots) or edits it out by hand (TENETS.md D5's gaps) |
 | An old value kept only in a Silver version (an `author` or email a CSV correction or an edit replaced) | `silver/<source>/<feedback_id>/` | A field erasure matches items as they are stored now, so it reaches every kept version of an item that still holds the value, but not a version whose item has moved on. Erase by the item's current value as well, or delete every version under that item's folder with an admin role |
 
 **The corpus ids on generated artefacts.** A persona, research report, PRD, PR/FAQ or
@@ -859,7 +902,8 @@ inline policy):
 | Feature requests table | `Scan`, `GetItem`, `Query`, `UpdateItem` (de-identifies board rows, recounts totals; the table only, no index, since 7.84.00); `PutItem` / `DeleteItem` under `FR#*` only (re-keys an erased +1) |
 | Workspaces table | `Scan` (finds the membership rows that hold an erased email); `Query` of the `WORKSPACES` listing only (since 7.43.00: the workspaces an erasure by email walks); `GetItem` of a `META`'s status, and (since 7.96.00, in `RetentionReadsPolicy`) of its `created_at` only (`pk`, `sk`, `created_at`, a projection required: where a workspace erasure's day walk starts); `UpdateItem` pinned to `WS#*` and the attributes `email` and `name` (de-identifies a `MEMBER#` row). No put, no delete; the audit-row guard denies it any `AUDIT#` row |
 | Raw bucket | `GetObject` of a workspace's `ws/ws_<26 ?>/projects/*/product_docs/raw/*.md`, `…/raw/*.txt` and `…/extracted/*` (since 7.43.00: an erasure by email reads its text documents for the address) and of the deployment's `projects/*/product_docs/extracted/*` (since 7.48.00) only; `DeleteObject` and `DeleteObjectVersion` on `raw/*`, `silver/*` and each workspace's `ws/ws_<26 ?>/raw/*` and `ws/ws_<26 ?>/silver/*` (one workspace id per pattern: IAM's `*` also matches `/`), plus `ListBucketVersions` with those prefixes. The whole-file uploads are under `raw/`: the code deletes one only for a whole-source erasure of its own source. The workspace prefixes are reached by an erasure by email and a retention window (D5, legal obligations), never by any other erasure (in code). An explicit Deny refuses deletes under `ws/ws_<26 ?>/raw/s3_import/*`: a workspace's S3 import originals are listed for review, never deleted |
-| Aggregates table | `GetItem`, `PutItem` (also each tombstone), `UpdateItem`, `Query`, `BatchGetItem` (the lineage pass's tombstone lookups); since 7.98.00 (3g-pin) the same `Query` reads the pin forms (`FEEDBACK_FORM`, keys only) and each form's pins (`PINS#*`, a workspace's `WS#<ws>#…` copies), and the same `UpdateItem` rewrites a pin's `replies`: no new grant, and no Scan or delete of a pin (`retention-policy-evaluation.test.ts`); `DeleteItem` in the test responses' partitions only (`dynamodb:LeadingKeys` `FEEDBACK_FORM_TEST` and one workspace id's `WS#<ws>#FEEDBACK_FORM_TEST`: the forms' test responses, which those partitions hold alone), no other delete: never a form's definition, revision or funnel row (`FEEDBACK_FORM`) |
-| Agents and engineering tables, user pool (since 7.84.00, with `-c engineeringAgents=true` only; the reads and updates in the managed policy `RetentionEngineeringPolicy`, attached to this role alone, the puts and the delete in its inline policy) | voc-agents: `Query` and `UpdateItem` of `ISSUE_RUN#default`, of `pk`, `sk`, `feedback_id`, `engineering_run_id`, `erased_evidence` only. voc-engineering: `Query` of `WS#default#RUNLIST#*` and `WS#default#RUN#*`, `UpdateItem` of `WS#default#RUN#*`, of `pk`, `sk`, `feedback`, `erased_evidence` only; `Query`, `UpdateItem` (of the attributes that name a person), `PutItem` (of a confirmation row's attributes) and `DeleteItem` in `WS#default#AMEM#*`; `PutItem` of `AUDIT#tombstone#agent_memory_person` and `AUDIT#delete` (voc-engineering under the audit-row guard). `cognito-idp:AdminGetUser` on the user pool |
+| Aggregates table | `GetItem`, `PutItem` (also each tombstone), `UpdateItem`, `Query`, `BatchGetItem` (the lineage pass's tombstone lookups); since 7.98.00 (3g-pin) the same `Query` reads the pin forms (`FEEDBACK_FORM`, keys only) and each form's pins (`PINS#*`, a workspace's `WS#<ws>#…` copies), and the same `UpdateItem` rewrites a pin's `replies`: no new grant, and no Scan or delete of a pin (`retention-policy-evaluation.test.ts`); `DeleteItem` in the test responses' partitions only (`dynamodb:LeadingKeys` `FEEDBACK_FORM_TEST` and one workspace id's `WS#<ws>#FEEDBACK_FORM_TEST`: the forms' test responses, which those partitions hold alone) and (since 7.170.00) in the prioritization boards' partitions (`PRIORITIZATION` and one workspace id's `WS#<ws>#PRIORITIZATION`: the erased person's ballots; the `lineage_ack` and `updated_by` updates and the job's `AUDIT#tombstone#prioritization` records are the table's `UpdateItem` and `PutItem` above; IAM cannot pin the sort key, so the delete reaches any row of a board: the code deletes the erased person's ballots only, each conditioned only on still existing), no other delete: never a form's definition, revision or funnel row (`FEEDBACK_FORM`) |
+| User pool (since 7.170.00 in every build, in `RetentionReadsPolicy`; before it, with the engineering agents only) | `cognito-idp:AdminGetUser`: one account by the erased address, at most two calls (as typed, then lower-cased; the prioritization ballots' person, and the agents' memory's), never a listing. IAM cannot hold it to the erased address: only the code does |
+| Agents and engineering tables (since 7.84.00, with `-c engineeringAgents=true` only; the reads and updates in the managed policy `RetentionEngineeringPolicy`, attached to this role alone, the puts and the delete in its inline policy) | voc-agents: `Query` and `UpdateItem` of `ISSUE_RUN#default`, of `pk`, `sk`, `feedback_id`, `engineering_run_id`, `erased_evidence` only. voc-engineering: `Query` of `WS#default#RUNLIST#*` and `WS#default#RUN#*`, `UpdateItem` of `WS#default#RUN#*`, of `pk`, `sk`, `feedback`, `erased_evidence` only; `Query`, `UpdateItem` (of the attributes that name a person), `PutItem` (of a confirmation row's attributes) and `DeleteItem` in `WS#default#AMEM#*`; `PutItem` of `AUDIT#tombstone#agent_memory_person` and `AUDIT#delete` (voc-engineering under the audit-row guard) |
 | KMS | Encrypt/decrypt |
 | Lambda | Invoke itself |

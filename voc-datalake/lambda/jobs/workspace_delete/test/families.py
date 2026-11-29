@@ -23,8 +23,9 @@ FAMILIES: Final = {
     # What the workspace's web_reviews runs learned of each site (WS#{ws}#WEB_REVIEWS#METHODS, 7.44.00).
     'WEB_REVIEWS': 'web_review_methods',
     # The workspace's prioritization board (3h-S3c, WS#{ws}#PRIORITIZATION): its partition's builder in the projects API
-    # and the scoring setup's reader and writer (shared/prioritization_axes.py).
-    '_board_pk': 'board', 'read_config': 'board', 'write_config': 'board',
+    # and the scoring setup's reader and writer (shared/prioritization_axes.py); voc-retention's walk of it for an
+    # erasure's ballots (jobs/retention/board_ballots.py, 7.170.00).
+    '_board_pk': 'board', 'read_config': 'board', 'write_config': 'board', '_board_page': 'board',
     'memory_company_pk': 'memory', 'memory_status_pk': 'memory', 'memory_cursor_pk': 'memory',
     'memory_import_pk': 'memory', 'memory_event_pk': 'memory',
     # shared/memory_store.py's own spellings of the same partitions (through scoped_pk).

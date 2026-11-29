@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, patch
 import boto3
 import pytest
 from boto3.dynamodb.conditions import Key
+from botocore.exceptions import ClientError
 from moto import mock_aws
 
 from jobs.retention import handler, runs
@@ -25,6 +26,18 @@ RADAR_TABLE = handler.RADAR_TABLE or 'test-radar'
 PROJECTS_TABLE = handler.PROJECTS_TABLE or 'test-projects'
 FEATURE_REQUESTS_TABLE = handler.FEATURE_REQUESTS_TABLE or 'test-feature-requests'
 WORKSPACES_TABLE = handler.WORKSPACES_TABLE or 'test-workspaces'
+
+
+NOBODY_POOL = 'us-east-1_NoAccounts'
+
+
+class NobodyDirectory:
+    """A user pool in which no address names an account: ``AdminGetUser`` answers as Cognito does for one."""
+
+    def admin_get_user(self, *, UserPoolId: str, Username: str) -> dict[str, Any]:
+        del UserPoolId, Username
+        raise ClientError({'Error': {'Code': 'UserNotFoundException', 'Message': 'User does not exist.'}},
+                          'AdminGetUser')
 
 
 def days_ago(days: int) -> str:
@@ -84,7 +97,13 @@ def aws():
                 patch.object(handler, 'RADAR_TABLE', RADAR_TABLE), \
                 patch.object(handler, 'PROJECTS_TABLE', PROJECTS_TABLE), \
                 patch.object(handler, 'FEATURE_REQUESTS_TABLE', FEATURE_REQUESTS_TABLE), \
-                patch.object(handler, 'WORKSPACES_TABLE', WORKSPACES_TABLE):
+                patch.object(handler, 'WORKSPACES_TABLE', WORKSPACES_TABLE), \
+                patch.object(handler, 'USER_POOL_ID', NOBODY_POOL), \
+                patch.object(handler, 'get_cognito_idp_client', return_value=NobodyDirectory()):
+            # A user pool that names nobody (7.170.00): every erasure by email walks the prioritization boards'
+            # ballots phase (walked, complete, nothing changed). A test that needs accounts names its own pool
+            # (test_board_ballots.py's ``pool``, the engineering tests' ``engineering``); one with no pool patches
+            # ``USER_POOL_ID`` empty.
             yield {'feedback': feedback, 'aggregates': aggregates, 'radar': radar, 'projects': projects, 's3': s3,
                    'feature_requests': feature_requests, 'workspaces': workspaces}
 

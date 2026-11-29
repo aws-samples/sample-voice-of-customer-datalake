@@ -679,9 +679,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/jobs/retention/test/test_whole_file_review.py::test_an_erasure_by_email_lists_a_workspace_csv_upload_for_review",
           "written_by": "voc-lead-3h/bf-whole",
-          "accepted_by": "voc-eval/28",
-          "accepted_at": "a7c576ec6",
-          "digest": "97b163b799fc31f8c3c38e8dec2ff745b17f76754cd7bc71868c68b61850ab6e",
+          "accepted_by": "voc-eval/67",
+          "accepted_at": "521b43e37",
+          "digest": "a660dc5580a79a443ad7250b53db196998c34ee8961878b1f04263be4c9da434",
           "verdict": "docs/test-verdicts/7.109.00/pytest-84e4c2ef61ad.md",
           "rejections": []
         },
@@ -719,9 +719,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/jobs/retention/test/test_whole_file_review.py::test_an_erasure_by_email_lists_a_workspace_paste_file_for_review",
           "written_by": "voc-lead-3h/bf-whole",
-          "accepted_by": "voc-eval/28",
-          "accepted_at": "a7c576ec6",
-          "digest": "97b163b799fc31f8c3c38e8dec2ff745b17f76754cd7bc71868c68b61850ab6e",
+          "accepted_by": "voc-eval/67",
+          "accepted_at": "521b43e37",
+          "digest": "a660dc5580a79a443ad7250b53db196998c34ee8961878b1f04263be4c9da434",
           "verdict": "docs/test-verdicts/7.109.00/pytest-1f17d19e86f3.md",
           "rejections": []
         },
@@ -1050,9 +1050,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/jobs/retention/test/test_project_erasure.py::TestAnErasureByEmailReachesTheWorkspacesProjects::test_a_workspaces_product_context_and_a_proposals_left_out_source_are_judged_by_their_routes",
           "written_by": "voc-p7109-01/author",
-          "accepted_by": "voc-eval/32",
-          "accepted_at": "d8e375dab",
-          "digest": "bd86f70fdc47de1a3af750498d228d6c4b3fb69189e16c765901331bef6eb44c",
+          "accepted_by": "voc-eval/67",
+          "accepted_at": "521b43e37",
+          "digest": "e1972998ea69113a310216000adf4c1b553c37179de5ba8aa13b83249e462c57",
           "verdict": "docs/test-verdicts/7.109.01/pytest-abbbb2b0af6e.md",
           "rejections": []
         }
@@ -1142,9 +1142,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts",
           "title": "workspace administration > a platform admin cannot create a workspace with the reserved slug default",
           "written_by": "voc-lead-3h/m0b",
-          "accepted_by": "voc-eval/53",
-          "accepted_at": "9254e55a0",
-          "digest": "2c27a72a86e3b1413ce07bcac15539ce072eb240610f9146fa7ab88f25f5295f",
+          "accepted_by": "voc-eval/67",
+          "accepted_at": "521b43e37",
+          "digest": "606efad60225cd4f3011ca17f894fd9641d0fa227263cabc635cb1ccc57efb34",
           "verdict": "docs/test-verdicts/7.110.00/playwright-9ecf82deb291.md",
           "rejections": []
         }
@@ -1552,9 +1552,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/source-default-pii.spec.ts",
           "title": "sources without a profile: redact by default > mock: the legacy hint, Add at Redact, switch the default, save, reload; the contact notice",
           "written_by": "voc-p7110-00/author",
-          "accepted_by": "voc-eval/28",
-          "accepted_at": "a7c576ec6",
-          "digest": "2ebb7f1dc19ada47f4011d317ac3869b36490cf07a2ae03052b54f46f1695d60",
+          "accepted_by": "voc-eval/67",
+          "accepted_at": "521b43e37",
+          "digest": "4c6bbf2bb768eb70a77475bc6b6872b0755f68d0a011b897a93ae777ad46257e",
           "verdict": "docs/test-verdicts/7.122.00/playwright-3ad9fa37269f.md",
           "rejections": []
         }
@@ -2159,9 +2159,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/jobs/retention/test/test_retention_platform_windows.py::test_an_absent_row_fails_the_run_by_name_without_deleting",
           "written_by": "voc-m0c/author",
-          "accepted_by": "voc-eval/32",
-          "accepted_at": "d8e375dab",
-          "digest": "3f272a7d64d44c2f39dc7577f1b239c3a28faf4c4c5ef384f667832f648db0b8",
+          "accepted_by": "voc-eval/67",
+          "accepted_at": "521b43e37",
+          "digest": "e68221c4d9d0f15631f1763b4fb2c8498bc2e844ffd59d1495ca4fe1902be2ab",
           "verdict": "docs/test-verdicts/7.133.00/pytest-ca3369c575ba.md",
           "rejections": []
         },
@@ -2192,9 +2192,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/retention-windows.spec.ts",
           "title": "retention windows: the platform row > saving a window writes the platform row first, then profiles without windows",
           "written_by": "voc-m0c/author",
-          "accepted_by": "voc-eval/32",
-          "accepted_at": "d8e375dab",
-          "digest": "7892385fc3979e772e4a557f7877b524ded2bcddedf03302d4f18ba21dae571f",
+          "accepted_by": "voc-eval/67",
+          "accepted_at": "521b43e37",
+          "digest": "aabe6589f2a5b64ea477d00b50f109b11928eb9e1bae45498ad72b35ace36dca",
           "verdict": "docs/test-verdicts/7.133.00/playwright-c44bb215d057.md",
           "rejections": []
         }
@@ -2613,9 +2613,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts",
           "title": "workspace administration > a platform admin creates a workspace at the address suggested from its name",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/53",
-          "accepted_at": "9254e55a0",
-          "digest": "2c27a72a86e3b1413ce07bcac15539ce072eb240610f9146fa7ab88f25f5295f",
+          "accepted_by": "voc-eval/67",
+          "accepted_at": "521b43e37",
+          "digest": "606efad60225cd4f3011ca17f894fd9641d0fa227263cabc635cb1ccc57efb34",
           "verdict": "docs/test-verdicts/7.162.00/playwright-a47709b01526.md",
           "rejections": []
         }
@@ -2719,6 +2719,45 @@
         "reviewed_by": "voc-eval/66",
         "reviewed_at": "38d1567e9"
       }
+    },
+    {
+      "id": "7.170.00",
+      "aliases": [
+        "7.170.0"
+      ],
+      "title": "An erasure by email reaches the prioritization board's ballots: the person's ballots are deleted, on the deployment's board and every workspace's (a workspace's own erasure: its board only).",
+      "source": {
+        "changelog": "7.170.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_board_ballots.py::TestAnErasureByEmailErasesTheBallots::test_the_person_s_ballots_on_every_board_are_erased",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/67",
+          "accepted_at": "521b43e37",
+          "digest": "244d2d5ea1a4d1ce199fbcc26467f6bc9cc2433e34ae87f1f681957ea58d16f1",
+          "verdict": "docs/test-verdicts/7.170.00/pytest-78b10103a1f0.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/erasure-board-ballots.spec.ts",
+          "title": "erasure by email: the prioritization ballots > the verified account's ballots are erased and the row says how many",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/67",
+          "accepted_at": "521b43e37",
+          "digest": "e18e0747c4099279a6cfad4255b8fc382507253e89fafb7320d12a7fd092c3fa",
+          "verdict": "docs/test-verdicts/7.170.00/playwright-766062cdfb0c.md",
+          "rejections": []
+        }
+      ],
+      "exemption": null
     }
   ]
 }

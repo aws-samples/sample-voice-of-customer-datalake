@@ -29,8 +29,8 @@ A run walks its PHASES in order, each paged and time-budgeted:
    (``WS#{ws}#SOURCE#…``, with their objects under ``ws/{ws}/``; counted in ``deleted_workspace_items`` as
    well); an erasure by author (a display name), source id or CSV row (ids unique only within one account or
    upload) and a whole-source erasure leave them (``shared/retention.reaches_workspaces``); a job that names a
-   workspace reaches that workspace's items only, and walks no other phase but its projects and its participants (by
-   email), its exports and its projects' lineage marks. Since 7.96.00 such a job reads no Scan except in two
+   workspace reaches that workspace's items only, and walks no other phase but its projects, its participants and its
+   board's ballots (by email), its exports and its projects' lineage marks. Since 7.96.00 such a job reads no Scan except in two
    fallbacks: its items are found on the workspace's own index partitions, filtered there by the Scan's own filter,
    keys only, each hit read again from the table (strongly consistent) and erased only if that row still matches
    (``item_walk.py``: by source id one Query of gsi4-by-feedback-id, else the gsi1-by-date day walk from the
@@ -61,7 +61,10 @@ A run walks its PHASES in order, each paged and time-budgeted:
    person found is erased in voc-participants, their ids saved first (``participants.py``); then ``agent_memory`` —
    the deployment's erasure by email without a source, with ``ENGINEERING_TABLE`` and ``USER_POOL_ID`` set (-c
    engineeringAgents=true, since 7.84.00): the address's verified account in the user pool, its ``sub`` saved first,
-   erased from the engineering agents' memory (``agent_memory.py``);
+   erased from the engineering agents' memory (``agent_memory.py``); then ``board_ballots`` — every erasure by email
+   without a source, the deployment's and a workspace's own, with ``USER_POOL_ID`` set (since 7.170.00): the address's
+   verified account in the user pool, its ``sub`` saved first, and its prioritization ballots deleted on the
+   deployment's board and every listed workspace's, or a workspace job's own board only (``board_ballots.py``);
 3. ``raw`` — whole-source erasure only: every object version left under
    ``raw/{source}/`` and ``silver/{source}/`` (``shared/retention.delete_raw_prefix_page``);
 4. ``lineage`` — when the run deleted anything of the deployment's and ``PROJECTS_TABLE`` is set:
@@ -98,8 +101,8 @@ A deployment-wide run (an erasure that names no workspace, the retention window)
 takes inside one workspace is attributed to that workspace for its log lines (``workspaces.inside``, since 7.84.00).
 
 Env: ``FEEDBACK_TABLE``, ``AGGREGATES_TABLE``, ``RAW_DATA_BUCKET``, ``RADAR_TABLE``, ``PROJECTS_TABLE``,
-``FEATURE_REQUESTS_TABLE``, ``WORKSPACES_TABLE``, ``PARTICIPANTS_TABLE``; with -c engineeringAgents=true also
-``ENGINEERING_TABLE``, ``AGENTS_TABLE`` and ``USER_POOL_ID``.
+``FEATURE_REQUESTS_TABLE``, ``WORKSPACES_TABLE``, ``PARTICIPANTS_TABLE``, ``USER_POOL_ID`` (every build since
+7.170.00); with -c engineeringAgents=true also ``ENGINEERING_TABLE`` and ``AGENTS_TABLE``.
 """
 
 from __future__ import annotations
@@ -116,6 +119,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from jobs.retention import (
     agent_memory,
+    board_ballots,
     boards,
     engineering_lineage,
     exports,
@@ -128,9 +132,11 @@ from jobs.retention import (
     registries,
     workspaces,
 )
+from jobs.retention import directory as directory_lookup
 from jobs.retention.copies import ItemDeleter, write_tombstones
 from jobs.retention.runs import (
     AGENT_MEMORY_DUE,
+    BOARD_BALLOTS_DUE,
     MODE_ERASE,
     MODE_RETENTION,
     carried_state,
@@ -196,6 +202,7 @@ PHASE_WORKSPACE_PROJECTS: Final = project_people.STORE_PROJECTS
 PHASE_WORKSPACE_LINEAGE: Final = 'workspace_lineage'
 PHASE_PARTICIPANTS: Final = participants.STORE_PARTICIPANTS
 PHASE_AGENT_MEMORY: Final = 'agent_memory'
+PHASE_BOARD_BALLOTS: Final = 'board_ballots'
 PHASE_ENGINEERING_LINEAGE: Final = 'engineering_lineage'
 _PHASE_STORES: Final = {PHASE_ITEMS: STORE_FEEDBACK, PHASE_RADAR: STORE_RADAR}
 
@@ -804,10 +811,19 @@ def _erase_participants(walk: Walk, cursor: dict | None) -> dict | None:
 
 def _erase_agent_memory(walk: Walk, cursor: dict | None) -> dict | None:
     """Erase, from the engineering agents' memory, the person the address's account names (``agent_memory.py``)."""
-    directory = agent_memory.cognito_directory(get_cognito_idp_client(), USER_POOL_ID)
+    directory = directory_lookup.cognito_directory(get_cognito_idp_client(), USER_POOL_ID)
     eraser = agent_memory.AgentMemoryEraser(walk.run, walk.tables, str(walk.event.get('value') or ''), directory,
                                             client=get_dynamodb_client(), clock=walk.clock)
     return _step_walk(walk, PHASE_AGENT_MEMORY, cursor, eraser.step)
+
+
+def _erase_board_ballots(walk: Walk, cursor: dict | None) -> dict | None:
+    """Erase, on the prioritization boards, the ballots of the person the address's account names
+    (``board_ballots.py``: deleted), step by step."""
+    directory = directory_lookup.cognito_directory(get_cognito_idp_client(), USER_POOL_ID)
+    eraser = board_ballots.BoardBallotEraser(walk.run, walk.tables, str(walk.event.get('value') or ''), directory,
+                                             clock=walk.clock)
+    return _step_walk(walk, PHASE_BOARD_BALLOTS, cursor, eraser.step)
 
 
 def _mark_engineering_lineage(walk: Walk, cursor: dict | None) -> dict | None:
@@ -821,8 +837,11 @@ def _phases(walk: Walk) -> list[str]:
     """The phases this run walks, in order (the lineage ones are decided when they are reached).
 
     A retention window that retains nothing and replays owed lineage (``owed_only``) walks the registries and the
-    lineage pass only. A job that names a workspace walks the item scan, (an erasure by email) that workspace's projects and its
-    participants, its exports and its projects' lineage marks only: Radar, the feedback boards and the workspace
+    lineage pass only. A job that names a workspace walks the item scan, (an erasure by email) that workspace's projects,
+    its participants and (7.170.00, with the user pool) its prioritization board's ballots, its exports and its
+    projects' lineage marks only; the deployment's erasure by email walks ``board_ballots`` after the memberships, the
+    projects, the participants and the agents' memory, before the exports and the lineage passes. Radar, the feedback
+    boards and the workspace
     memberships are the deployment's (not keyed by workspace), and there is no whole-source sweep. A form's test
     responses follow the items in every run (their phase ends at once for a run that reaches none of them; a
     workspace's job walks its own test partition only)."""
@@ -842,10 +861,13 @@ def _phases(walk: Walk) -> list[str]:
     # still reaches them.
     if participants.applies(walk.run, walk.tables):
         projects_phase.append(PHASE_PARTICIPANTS)
+    # Then (7.170.00) the prioritization boards' ballots of the address's person, after the people phases and before
+    # the exports and the lineage passes: the deployment's board and every listed workspace's, or a workspace job's own.
+    ballots_phase = [PHASE_BOARD_BALLOTS] if board_ballots.applies(walk.run, bool(USER_POOL_ID)) else []
     # The workspaces' lineage marks (decided when reached: only once the run deleted a workspace's item).
     workspace_lineage = [PHASE_WORKSPACE_LINEAGE] if 'projects' in walk.tables else []
     if walk.run.get('workspace_id'):
-        return [*phases, *projects_phase, *exports_phase, *workspace_lineage]
+        return [*phases, *projects_phase, *ballots_phase, *exports_phase, *workspace_lineage]
     if STORE_RADAR in walk.tables:
         phases.append(PHASE_RADAR)
     if boards.STORE_BOARDS in walk.tables and boards.applies(walk.run):
@@ -856,6 +878,7 @@ def _phases(walk: Walk) -> list[str]:
     # With -c engineeringAgents=true (7.84.00): the agents' memory of the address's person, the deployment's job only.
     if agent_memory.applies(walk.run, walk.tables, bool(USER_POOL_ID)):
         phases.append(PHASE_AGENT_MEMORY)
+    phases.extend(ballots_phase)
     if walk.run.get('field') == SOURCE_FIELD:
         phases.append(PHASE_RAW)
     phases.extend(exports_phase)
@@ -886,6 +909,9 @@ def _walk_phases(walk: Walk) -> dict | None:
     if PHASE_AGENT_MEMORY in phases:
         # Its job and audit rows say whether the memory was walked (runs.py ``agent_memory_fields``), failed or not.
         walk.run[AGENT_MEMORY_DUE] = True
+    if PHASE_BOARD_BALLOTS in phases:
+        # Its job and audit rows say whether the boards' ballots were walked (runs.py ``board_ballots_fields``).
+        walk.run[BOARD_BALLOTS_DUE] = True
     # A hand-over without a phase but with a cursor (from before 6.00.00) was in the item scan.
     resumed = walk.event.get('phase') or (PHASE_ITEMS if walk.event.get('cursor') else phases[0])
     remaining = phases[phases.index(resumed):] if resumed in phases else phases
@@ -924,6 +950,7 @@ _PHASE_RUNNERS: Final[dict[str, Callable[[Walk, dict | None], dict | None]]] = {
     PHASE_WORKSPACE_LINEAGE: _mark_workspace_lineage,
     PHASE_PARTICIPANTS: _erase_participants,
     PHASE_AGENT_MEMORY: _erase_agent_memory,
+    PHASE_BOARD_BALLOTS: _erase_board_ballots,
     PHASE_ENGINEERING_LINEAGE: _mark_engineering_lineage,
 }
 

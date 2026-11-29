@@ -27,6 +27,7 @@ from shared.ingest_tables import table_view
 from shared.logging import logger
 from shared.retention import (
     AGENT_MEMORY_NOT_ERASED_COUNTER,
+    BOARD_BALLOTS_NOT_ERASED_COUNTER,
     ERASURE_JOB_COUNTERS,
     ERASURE_OPTIONAL_COUNTERS,
     GUARD_MALFORMED_COUNTER,
@@ -97,8 +98,15 @@ PARTICIPANTS_COMPLETE: Final = 'participants_complete'
 AGENT_MEMORY_DUE: Final = 'agent_memory_due'
 AGENT_MEMORY_WALKED: Final = 'agent_memory_walked'
 AGENT_MEMORY_COMPLETE: Final = 'agent_memory_complete'
+#: (7.170.00) The run walks the prioritization boards' ballots (``BOARD_BALLOTS_DUE``, set by the handler when the
+#: phase is in its list), whether that phase ended (``BOARD_BALLOTS_WALKED``), and whether it then left no account
+#: holding the address unverified (``BOARD_BALLOTS_COMPLETE``, ``board_ballots_accounts_not_erased`` 0): on the job and
+#: audit rows of such a run only (``board_ballots_fields``). The rerun rule reads ``board_ballots_complete``.
+BOARD_BALLOTS_DUE: Final = 'board_ballots_due'
+BOARD_BALLOTS_WALKED: Final = 'board_ballots_walked'
+BOARD_BALLOTS_COMPLETE: Final = 'board_ballots_complete'
 _CARRIED_FLAGS: Final = (LINEAGE_ALL, _UNCHECKED_MORE, DEPLOYMENT_WALKED, PINS_WALKED, PARTICIPANTS_WALKED,
-                         AGENT_MEMORY_DUE, AGENT_MEMORY_WALKED)
+                         AGENT_MEMORY_DUE, AGENT_MEMORY_WALKED, BOARD_BALLOTS_DUE, BOARD_BALLOTS_WALKED)
 #: The field of an erasure by email (boards.py ``ERASE_FIELD``; that module imports this one).
 _EMAIL_FIELD: Final = 'email'
 # ``workspace_id``: the one workspace a job named (its row's, checked by the handler's ``_named_workspace``).
@@ -214,11 +222,21 @@ def agent_memory_fields(run: Mapping[str, Any]) -> dict[str, Any]:
             AGENT_MEMORY_COMPLETE: walked and not int(run.get(AGENT_MEMORY_NOT_ERASED_COUNTER) or 0)}
 
 
+def board_ballots_fields(run: Mapping[str, Any]) -> dict[str, Any]:
+    """What a run that walks the prioritization boards' ballots (7.170.00) says of them on its job and audit rows:
+    ``BOARD_BALLOTS_WALKED`` and ``BOARD_BALLOTS_COMPLETE``; nothing for any other run."""
+    if run.get(BOARD_BALLOTS_DUE) is not True:
+        return {}
+    walked = run.get(BOARD_BALLOTS_WALKED) is True
+    return {BOARD_BALLOTS_WALKED: walked,
+            BOARD_BALLOTS_COMPLETE: walked and not int(run.get(BOARD_BALLOTS_NOT_ERASED_COUNTER) or 0)}
+
+
 def _job_fields(run: Mapping[str, Any]) -> dict[str, Any]:
     """The fields of the job and audit rows that say what an erasure by email walked (``deployment_fields``,
-    ``participant_fields``, ``agent_memory_fields``)."""
+    ``participant_fields``, ``agent_memory_fields``, ``board_ballots_fields``)."""
     return {**deployment_fields(run), **participant_fields(run), **agent_memory_fields(run),
-            **registries.fields(run)}
+            **board_ballots_fields(run), **registries.fields(run)}
 
 
 def optional_counts(run: Mapping[str, Any]) -> dict[str, int]:

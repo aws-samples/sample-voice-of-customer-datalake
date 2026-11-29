@@ -49,31 +49,21 @@ The cursor: ``{resolved: true, pending: [sub, …]}``; one of the wrong shape fa
 """
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Final
 
-from botocore.exceptions import ClientError
-
 from engineering.agent_memory.erasure import erase_person_rows
 from jobs.retention import workspaces
+from jobs.retention.directory import Directory, PersonPhase, resolve
 from jobs.retention.engineering_lineage import ENGINEERING_SCOPE, STORE_ENGINEERING
-from jobs.retention.participants import (
-    SAVED_PEOPLE,
-    add_saved,
-    erasure_actor,
-    expire_saved,
-    guard_address,
-    take_off_saved,
-    ttl_ahead,
-)
+from jobs.retention.participants import erasure_actor
 from jobs.retention.runs import AGENT_MEMORY_WALKED, email_without_source, job_scope
-from shared.digests import sha256_hex
-from shared.erasure_jobs import job_partition
-from shared.ingest_tables import table_view
 from shared.retention import AGENT_MEMORY_COUNTER, AGENT_MEMORY_NOT_ERASED_COUNTER, AGENT_MEMORY_REFUSED_COUNTER
+
+# The user directory's lookup and the saved row are directory.py's (7.170.00: shared with board_ballots.py); this
+# module exports only its phase.
+__all__ = ['AgentMemoryEraser', 'applies']
 
 #: The saved row's sort key in the deployment's job partition (its string set is ``SAVED_PEOPLE``, as the
 #: participants' row's).
@@ -82,49 +72,7 @@ SAVED_PREFIX: Final = 'AGENT_MEMORY#'
 MAX_SAVED: Final = 50
 SAVED_FOR: Final = timedelta(days=30)
 EMPTIED_FOR: Final = timedelta(days=1)
-#: Cognito's answer for a username or alias that names no account.
-_NO_SUCH_USER: Final = 'UserNotFoundException'
-#: A Cognito ``sub`` (a UUID): the person id the memory keys a signed-in user by.
-_SUB: Final = re.compile(r'\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z')
 _BAD_STATE: Final = 'a carried agent memory person is not one'
-
-
-@dataclass(frozen=True)
-class Account:
-    """One account of the user directory: its ``sub``, its email as stored, and whether that email is verified."""
-
-    sub: str
-    email: str
-    verified: bool
-
-
-#: The directory's lookup of an address (as the erasure got it, trimmed): every account whose email it may be.
-Directory = Callable[[str], list[Account]]
-
-
-def cognito_directory(client: Any, pool_id: str) -> Directory:
-    """The user pool's lookup (the module docstring): ``AdminGetUser`` with the address as typed, then (only when that
-    names nobody, a pool made before #105) lower-cased; the first account found, or none. Any error but "no such user"
-    is raised (the job fails)."""
-    def lookup(address: str) -> list[Account]:
-        for spelled in dict.fromkeys((address, address.lower())):
-            account = _account(client, pool_id, spelled)
-            if account is not None:
-                return [account]
-        return []
-    return lookup
-
-
-def _account(client: Any, pool_id: str, username: str) -> Account | None:
-    try:
-        user = client.admin_get_user(UserPoolId=pool_id, Username=username)
-    except ClientError as error:
-        if error.response.get('Error', {}).get('Code') == _NO_SUCH_USER:
-            return None
-        raise
-    attributes = {a.get('Name'): a.get('Value') for a in user.get('UserAttributes') or []}
-    return Account(str(attributes.get('sub') or ''), str(attributes.get('email') or ''),
-                   attributes.get('email_verified') == 'true')
 
 
 def applies(run: Mapping[str, Any], tables: Mapping[str, Any], directory_configured: bool) -> bool:
@@ -134,25 +82,17 @@ def applies(run: Mapping[str, Any], tables: Mapping[str, Any], directory_configu
             and directory_configured)
 
 
-def _checked(carried: object) -> list[str]:
-    """A carried or saved list of subs (at most ``MAX_SAVED``, each a sub); ValueError otherwise."""
-    return workspaces.checked_strings(carried, cap=MAX_SAVED, pattern=_SUB, error=_BAD_STATE)
-
-
-class AgentMemoryEraser:
+class AgentMemoryEraser(PersonPhase):
     """One erasure's walk of the agents' memory (the module docstring), one step at a time."""
 
     def __init__(self, run: dict[str, Any], tables: Mapping[str, Any], value: str, directory: Directory, *,
                  client: Any, clock: Callable[[], datetime] = workspaces.utc_now) -> None:
         """``client``: a low-level DynamoDB client (the store's erasure writes typed values; a resource's client
         would serialize them again)."""
-        self._run = run
-        self._aggregates = tables['aggregates']
+        # The phase's saved row of the address (directory.py), its cap read as the module holds it at each use.
+        super().__init__(run, tables, value, directory, clock, prefix=SAVED_PREFIX, cap=lambda: MAX_SAVED,
+                         error=_BAD_STATE)
         self._client, self._table = client, tables[STORE_ENGINEERING].name
-        self._typed = value.strip()
-        self._address = guard_address(value)
-        self._directory = directory
-        self._clock = clock
 
     def step(self, cursor: Mapping[str, Any] | None) -> dict[str, Any] | None:
         """One step from ``cursor`` (None: the start): resolve and save the people; then erase the next one; None
@@ -164,11 +104,12 @@ class AgentMemoryEraser:
             return {'resolved': True, 'pending': self._resolve()}
         if cursor.get('resolved') is not True:
             raise ValueError(_BAD_STATE)
-        pending = _checked(cursor.get('pending'))
+        pending = self._saved.checked(cursor.get('pending'))
         if pending:
             self._erase(pending[0])
             return {'resolved': True, 'pending': pending[1:]}
-        self._expire()
+        # The emptied saved row's ``ttl`` ``EMPTIED_FOR`` ahead (a row naming someone again keeps its own).
+        self._saved.expire(EMPTIED_FOR)
         self._run[AGENT_MEMORY_WALKED] = True
         return None
 
@@ -178,30 +119,11 @@ class AgentMemoryEraser:
         """The verified account the address names (one at most: the alias rule; more than one verified, which the
         rule rules out, is taken for none and counted), and whom an earlier job of the address left saved; all saved
         before any is erased."""
-        address = str(self._address)
-        matching = [account for account in self._directory(self._typed)
-                    if account.email.strip().lower() == address and _SUB.fullmatch(account.sub)]
-        verified = [account.sub for account in matching if account.verified]
-        taken = verified if len(verified) == 1 else []
-        workspaces.count(self._run, AGENT_MEMORY_NOT_ERASED_COUNTER, len(matching) - len(taken))
-        people = sorted({*taken, *self._saved()})
-        if len(people) > MAX_SAVED:
-            raise RuntimeError('More people were saved for one address than an erasure carries')
-        if people:
-            add_saved(self._view(), self._key(), people, ttl_ahead(self._clock, SAVED_FOR))
+        found = resolve(self._directory, self._typed, str(self._address))
+        workspaces.count(self._run, AGENT_MEMORY_NOT_ERASED_COUNTER, found.held)
+        people = self._saved.with_saved([account.sub for account in found.taken])
+        self._saved.add(people, SAVED_FOR)
         return people
-
-    def _view(self) -> Any:
-        """voc-aggregates in the job's scope (the deployment's: ``applies`` takes no workspace's job)."""
-        return table_view(job_scope(self._run), self._aggregates)
-
-    def _key(self) -> dict[str, str]:
-        return {'pk': job_partition(job_scope(self._run)), 'sk': f'{SAVED_PREFIX}{sha256_hex(str(self._address))}'}
-
-    def _saved(self) -> list[str]:
-        item = self._view().get_item(self._key(), ConsistentRead=True).get('Item')
-        people = (item or {}).get(SAVED_PEOPLE)
-        return [] if people is None else _checked(people)
 
     # ── Erase ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -211,8 +133,4 @@ class AgentMemoryEraser:
         done = erase_person_rows(self._client, self._table, ENGINEERING_SCOPE, sub, actor=erasure_actor(self._run),
                                  legal_basis=str(self._run.get('legal_basis') or ''), now=self._clock())
         workspaces.count(self._run, AGENT_MEMORY_COUNTER if done.deleted else AGENT_MEMORY_REFUSED_COUNTER)
-        take_off_saved(self._view(), self._key(), sub)
-
-    def _expire(self) -> None:
-        """The emptied saved row's ``ttl`` ``EMPTIED_FOR`` ahead (a row naming someone again keeps its own)."""
-        expire_saved(self._view(), self._key(), ttl_ahead(self._clock, EMPTIED_FOR))
+        self._saved.take_off(sub)

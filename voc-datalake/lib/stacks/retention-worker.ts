@@ -48,7 +48,10 @@
  *     retention window or an erasure reaches (lambda/jobs/retention/form_tests.py). They have those partitions to
  *     themselves so this delete reaches nothing else: never a form's definition, revision or funnel row (the forms
  *     partitions, `FEEDBACK_FORM` / `WS#{ws}#FEEDBACK_FORM`, which the `_TEST` suffix keeps out of the pattern), a
- *     job, lock, setting or audit row;
+ *     job, lock, setting or audit row; and (7.170.00) DeleteItem in the prioritization boards' partitions
+ *     (`BOARD_PARTITIONS`: `PRIORITIZATION` and one workspace id's `WS#{ws}#PRIORITIZATION`), where an erasure by
+ *     email deletes the person's ballots (lambda/jobs/retention/board_ballots.py: one conditioned DeleteItem per
+ *     ballot); the job's records are `AUDIT#tombstone#prioritization`;
  *   - radar: Scan / DeleteItem (a review and its dedupe marker) and the cache-version
  *     bump (UpdateItem on `SETTINGS#radar` only) — no Put, no Query;
  *   - projects: no Scan (7.93.00, projects 3g-d2: the deployment's walks require the review registries' backfill
@@ -101,7 +104,10 @@
  *     erasure's own rows only by the code's keys and conditions (TENETS.md tenet 6's gaps);
  *   - (7.84.00, projects 3g3-b) with -c engineeringAgents=true only: the engineering runs' and issue claims' review ids
  *     and the agents' memory, in a customer-managed policy of their own, `RetentionEngineeringPolicy` (each grant at
- *     `grantEngineeringAccess` below); without the flag no engineering table, user pool or grant is handed over;
+ *     `grantEngineeringAccess` below); without the flag no engineering table or grant is handed over;
+ *   - (7.170.00) the user pool, in every build: AdminGetUser, one account by the erased address, at most two calls (as
+ *     typed, then lower-cased; the prioritization ballots' person, and with the engineering agents their memory's), in
+ *     the reads policy, and `USER_POOL_ID`;
  *   - lambda:InvokeFunction on its own unqualified name (time-budget hand-over).
  */
 import * as cdk from 'aws-cdk-lib';
@@ -138,8 +144,19 @@ const WORKSPACE_PARTITIONS = 'WS#*';
 /** What an erasure by email removes from a membership row, and the key the update names. */
 const MEMBER_PERSON_ATTRIBUTES = ['email', 'name', 'pk', 'sk'];
 /** The test responses' partitions of voc-aggregates (lambda/shared/form_test_responses.py TEST_RESPONSES_PK): the
- *  deployment's and one workspace id's, the only aggregates rows the worker deletes (form_tests.py). */
+ *  deployment's and one workspace id's, aggregates rows the worker deletes (form_tests.py). */
 const FORM_TEST_RESPONSES_PARTITIONS = ['FEEDBACK_FORM_TEST', `WS#${WORKSPACE_ID_PATTERN}#FEEDBACK_FORM_TEST`];
+/**
+ * (7.170.00) The prioritization boards' partitions of voc-aggregates (lambda/shared/prioritization_keys.py
+ * `PRIORITIZATION_PK`, a workspace's `WS#{ws}#PRIORITIZATION`, one workspace id per pattern): an erasure by email
+ * deletes the person's ballots there (lambda/jobs/retention/board_ballots.py: one conditioned DeleteItem of
+ * `BALLOT#{row}#user:{sub}`). The delete is the only grant this needs: the Query, the updates (a row's `lineage_ack`,
+ * the setup's `updated_by`) and the job's records' puts (`AUDIT#tombstone#prioritization`, the role is
+ * voc-aggregates' audit writer) are the table's already.
+ * IAM cannot pin the sort key: the delete reaches any row of a board (its rows, its setup, a room vote); the code
+ * deletes a ballot of the erased person only (TENETS.md tenet 6's gaps).
+ */
+const BOARD_PARTITIONS = ['PRIORITIZATION', `WS#${WORKSPACE_ID_PATTERN}#PRIORITIZATION`];
 /**
  * One workspace's project partitions in voc-projects the worker Queries (7.43.00, projects 3g-b:
  * lambda/jobs/retention/project_people.py and lineage.py): its registry of project ids, each project's own partition
@@ -338,7 +355,8 @@ const PARTICIPANT_PEOPLE_INDEX_ATTRIBUTES = ['pk', 'gsi1pk', 'gsi1sk'];
  *   cannot pin the sort key: the put and the delete reach any memory row; the code holds them to the person's rows.
  *   voc-engineering is under the audit-row guard (lib/utils/audit-row-guard.ts): voc-retention puts only those two
  *   audit partitions, and no role changes or removes an `AUDIT#` row there.
- * - the user pool: AdminGetUser, one account by the erased address (the pool's email alias), never a listing.
+ * - the user pool: AdminGetUser, one account by the erased address (the pool's email alias), never a listing (since
+ *   7.170.00 in the reads policy of every build, `createRetentionWorker`).
  */
 const ISSUE_CLAIM_PARTITIONS = ['ISSUE_RUN#default'];
 const ISSUE_CLAIM_ATTRIBUTES = ['pk', 'sk', 'feedback_id', 'engineering_run_id', 'erased_evidence'];
@@ -389,16 +407,20 @@ export interface RetentionWorkerProps {
   /** voc-participants: an erasure by email erases the participants its address names (7.72.00). */
   participantsTable: dynamodb.ITable;
   rawDataBucket: s3.IBucket;
-  /** With -c engineeringAgents=true only (7.84.00): the engineering tables and the user pool an erasure reaches. */
+  /** The user pool an erasure by email resolves its address in (AdminGetUser, at most two calls: as typed, then
+   *  lower-cased): since 7.170.00 in every build, for
+   *  the prioritization ballots (lambda/jobs/retention/board_ballots.py); with the engineering agents, for their memory
+   *  too (7.84.00). */
+  userPool: cognito.IUserPool;
+  /** With -c engineeringAgents=true only (7.84.00): the engineering tables an erasure reaches. */
   engineering?: RetentionEngineering;
 }
 
 /** What an erasure reaches of the engineering agents (projects 3g3-b): their runs' and claims' review ids, and the
- *  agents' memory of the erased address's person (resolved in the user pool). */
+ *  agents' memory of the erased address's person (resolved in the user pool, `userPool`). */
 interface RetentionEngineering {
   engineeringTable: dynamodb.ITable;
   agentsTable: dynamodb.ITable;
-  userPool: cognito.IUserPool;
 }
 
 /**
@@ -435,7 +457,7 @@ function retentionCode(): lambda.Code {
  * and the delete in the role's own inline policy, as every other delete and audit put of the worker.
  */
 function grantEngineeringAccess(worker: Construct, role: iam.Role, engineering: RetentionEngineering): iam.ManagedPolicy {
-  const { engineeringTable, agentsTable, userPool } = engineering;
+  const { engineeringTable, agentsTable } = engineering;
   const walks = new iam.ManagedPolicy(worker, 'RetentionEngineeringPolicy', {
     description: 'The retention worker\'s erasure of the engineering agents\' review ids and memory',
     roles: [role],
@@ -467,12 +489,7 @@ function grantEngineeringAccess(worker: Construct, role: iam.Role, engineering: 
   }));
   walks.addStatements(keyScopedWriteStatement(engineeringTable, ['UpdateItem'], AGENT_MEMORY_PARTITIONS,
     AGENT_MEMORY_UPDATE_ATTRIBUTES, { noReturnValues: true }));
-  // One account, by the erased address as its username (the pool resolves an email alias there): never a listing.
-  walks.addStatements(new iam.PolicyStatement({
-    sid: 'GetUserForErasure',
-    actions: ['cognito-idp:AdminGetUser'],
-    resources: [userPool.userPoolArn],
-  }));
+  // (The directory's AdminGetUser is in the reads policy since 7.170.00, in every build: createRetentionWorker.)
   // The role's own policy: the erasure's tombstone and delete record, a re-keyed confirmation row (its attributes
   // only) and the person's rows' deletes.
   grantKeyScopedWrites(engineeringTable, role, ['PutItem'], AGENT_MEMORY_AUDIT_PARTITIONS);
@@ -647,7 +664,9 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   // {form_id}#…), and retention and erasure reach them too: the delete is pinned to their own partitions, which hold
   // nothing else (IAM pins a partition, never a sort-key prefix: in the forms partition it would reach every form's
   // definition). The Query above reads them.
-  grantKeyScopedWrites(aggregatesTable, role, ['DeleteItem'], FORM_TEST_RESPONSES_PARTITIONS);
+  // 7.170.00: and the prioritization boards' partitions, where an erasure by email deletes the person's ballots
+  // (`BOARD_PARTITIONS`), in the same statement (the inline policy's size).
+  grantKeyScopedWrites(aggregatesTable, role, ['DeleteItem'], [...FORM_TEST_RESPONSES_PARTITIONS, ...BOARD_PARTITIONS]);
   radarTable.grant(role, 'dynamodb:Scan', 'dynamodb:DeleteItem');
   grantCacheVersionBump(radarTable, role, RADAR_VERSION_PARTITION);
   // The erasure walks' reads and updates (voc-projects, the product documents, the participants' reads), none a delete
@@ -700,6 +719,13 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
   grantWorkspaceStatusRead(role, workspacesTable);
   // 7.72.00 (projects 3g2): an erasure by email erases the participants its address names (participants.py).
   grantParticipantsAccess(role, walks, reads, participantsTable);
+  // 7.170.00: an erasure by email resolves its address to one account of the user pool (the prioritization ballots'
+  // person, board_ballots.py; with the engineering agents, their memory's too, agent_memory.py): AdminGetUser by the
+  // address as its username (the pool resolves an email alias there), at most two calls (as typed, then lower-cased),
+  // never a listing. In every build since
+  // 7.170.00 (before it, only with the engineering agents, in their policy), in the reads policy.
+  reads.addStatements(new iam.PolicyStatement({ sid: 'GetUserForErasure', actions: ['cognito-idp:AdminGetUser'],
+    resources: [props.userPool.userPoolArn] }));
   // 7.84.00 (projects 3g3-b), with -c engineeringAgents=true only: the engineering runs' and claims' review ids and the
   // agents' memory (grantEngineeringAccess).
   const engineeringPolicy = props.engineering ? grantEngineeringAccess(worker, role, props.engineering) : undefined;
@@ -775,10 +801,11 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
       FEATURE_REQUESTS_TABLE: featureRequestsTable.tableName,
       WORKSPACES_TABLE: workspacesTable.tableName,
       PARTICIPANTS_TABLE: participantsTable.tableName,
+      // 7.170.00: in every build (the prioritization ballots' person; before it, with the engineering agents only).
+      USER_POOL_ID: props.userPool.userPoolId,
       ...(props.engineering ? {
         ENGINEERING_TABLE: props.engineering.engineeringTable.tableName,
         AGENTS_TABLE: props.engineering.agentsTable.tableName,
-        USER_POOL_ID: props.engineering.userPool.userPoolId,
       } : {}),
       // No RETENTION_FUNCTION: the worker re-invokes itself via context.function_name.
       POWERTOOLS_SERVICE_NAME: RETENTION_FUNCTION_BASE_NAME,

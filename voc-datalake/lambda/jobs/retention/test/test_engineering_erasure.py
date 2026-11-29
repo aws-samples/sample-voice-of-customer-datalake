@@ -40,6 +40,8 @@ from engineering.connectors.identity import WORKSPACE as ENGINEERING_WORKSPACE
 from engineering.knowledge.store import Actor
 from engineering.runtime import runs as engineering_runs
 from jobs.retention import agent_memory, engineering_lineage, handler, runs
+from jobs.retention.directory import cognito_directory
+from jobs.retention.participants import SAVED_PEOPLE
 from jobs.retention.test.conftest import erasure_job, erasure_rows, put_feedback
 from jobs.retention.test.test_participant_erasure import _erase as erase_by_email
 from jobs.retention.test.test_participant_erasure import _matches, _no_filter, recorded_calls
@@ -487,7 +489,7 @@ class TestAnErasureByEmailReachesTheAgentsMemory:
 
         saved = _saved(aws)
         assert saved is not None
-        assert agent_memory.SAVED_PEOPLE not in saved
+        assert SAVED_PEOPLE not in saved
         now = int(datetime.now(UTC).timestamp())
         assert now < int(saved['ttl']) <= now + int(agent_memory.EMPTIED_FOR.total_seconds()) + 60
         assert ADDRESS not in json.dumps(saved, default=str)
@@ -498,7 +500,7 @@ class TestAnErasureByEmailReachesTheAgentsMemory:
         run = {**runs.new_run({}, 'erase'), 'field': 'email', 'job_id': JOB_ID, 'legal_basis': BASIS,
                'started_by_sub': 'sub-admin'}
         tables = {'aggregates': aws['aggregates'], 'engineering': engineering['engineering']}
-        directory = agent_memory.cognito_directory(engineering['cognito'], engineering['pool'])
+        directory = cognito_directory(engineering['cognito'], engineering['pool'])
         cursor = agent_memory.AgentMemoryEraser(run, tables, ADDRESS, directory,
                                                 client=engineering['client']).step(None)
         assert cursor is not None
@@ -525,7 +527,7 @@ class TestAnErasureByEmailReachesTheAgentsMemory:
             assert _erase(aws, worker_context)['status'] == 'failed'
         saved = _saved(aws)
         assert saved is not None
-        assert saved[agent_memory.SAVED_PEOPLE] == {dana}
+        assert saved[SAVED_PEOPLE] == {dana}
         engineering['cognito'].admin_delete_user(UserPoolId=engineering['pool'], Username='dana.reviewer')
 
         assert _erase(aws, worker_context, job_id=SECOND_JOB)['status'] == 'completed'
@@ -533,7 +535,7 @@ class TestAnErasureByEmailReachesTheAgentsMemory:
         assert _rows(engineering, memory_erasure.person_partition(ENGINEERING_WORKSPACE, dana)) == []
         emptied = _saved(aws)
         assert emptied is not None
-        assert agent_memory.SAVED_PEOPLE not in emptied
+        assert SAVED_PEOPLE not in emptied
 
     def test_a_rerun_after_a_completed_erasure_keeps_the_first_tombstone(self, aws, engineering, worker_context):
         _seed_memories(engineering)
@@ -583,7 +585,7 @@ class TestAnErasureByEmailReachesTheAgentsMemory:
         pool = _UserPool(case_sensitive=True)
         engineering_with_old_pool = {**engineering, 'cognito': pool}
         _account(engineering_with_old_pool, 'Dana.Reviewer@Example.com')
-        directory = agent_memory.cognito_directory(pool, _UserPool.POOL)
+        directory = cognito_directory(pool, _UserPool.POOL)
 
         assert directory('Dana.Reviewer@Example.com') != []
         assert directory('dana.reviewer@example.com') == []
@@ -640,12 +642,12 @@ class TestAnErasureByEmailReachesTheAgentsMemory:
                 raise ClientError({'Error': {'Code': 'TooManyRequestsException', 'Message': 'slow'}}, 'AdminGetUser')
 
         with pytest.raises(ClientError):
-            agent_memory.cognito_directory(Down(), engineering['pool'])(ADDRESS)
+            cognito_directory(Down(), engineering['pool'])(ADDRESS)
 
     @pytest.mark.parametrize('value', ['not an address', '', '   '])
     def test_an_address_no_account_can_hold_reads_nothing(self, aws, engineering, value):
         calls: list[Any] = []
-        directory = agent_memory.cognito_directory(_Spy(engineering['cognito'], calls), engineering['pool'])
+        directory = cognito_directory(_Spy(engineering['cognito'], calls), engineering['pool'])
         run = {**runs.new_run({}, 'erase'), 'field': 'email', 'job_id': JOB_ID, 'legal_basis': BASIS}
         eraser = agent_memory.AgentMemoryEraser(run, {'aggregates': aws['aggregates'],
                                                       'engineering': engineering['engineering']}, value, directory,
@@ -698,7 +700,7 @@ class TestTheDirectoryLookup:
         dana = _account(engineering, 'Dana.Reviewer@Example.com')
         _account(engineering, OTHER_ADDRESS)
         calls: list[Any] = []
-        directory = agent_memory.cognito_directory(_Spy(engineering['cognito'], calls), engineering['pool'])
+        directory = cognito_directory(_Spy(engineering['cognito'], calls), engineering['pool'])
 
         found = directory('dana.reviewer@EXAMPLE.com')
 
@@ -708,7 +710,7 @@ class TestTheDirectoryLookup:
 
     def test_an_address_no_account_holds_asks_twice_at_most_and_finds_none(self, engineering):
         calls: list[Any] = []
-        directory = agent_memory.cognito_directory(_Spy(engineering['cognito'], calls), engineering['pool'])
+        directory = cognito_directory(_Spy(engineering['cognito'], calls), engineering['pool'])
 
         assert directory('Nobody@example.com') == []
         assert [call['Username'] for call in calls] == ['Nobody@example.com', 'nobody@example.com']
@@ -793,12 +795,12 @@ class TestTheBounds:
     def test_more_people_saved_for_an_address_than_an_erasure_carries_fails_the_job(self, aws, engineering):
         saved = {str(uuid.uuid4()) for _n in range(2)}
         aws['aggregates'].put_item(Item={'pk': ERASURE_JOB_PK, 'sk': f'AGENT_MEMORY#{sha256_hex(ADDRESS)}',
-                                         agent_memory.SAVED_PEOPLE: saved})
+                                         SAVED_PEOPLE: saved})
         _account(engineering, ADDRESS)
         run = {**runs.new_run({}, 'erase'), 'field': 'email', 'job_id': JOB_ID, 'legal_basis': BASIS}
         eraser = agent_memory.AgentMemoryEraser(
             run, {'aggregates': aws['aggregates'], 'engineering': engineering['engineering']}, ADDRESS,
-            agent_memory.cognito_directory(engineering['cognito'], engineering['pool']), client=engineering['client'])
+            cognito_directory(engineering['cognito'], engineering['pool']), client=engineering['client'])
         with patch.object(agent_memory, 'MAX_SAVED', 2), pytest.raises(RuntimeError, match='More people were saved'):
             eraser.step(None)
         with patch.object(agent_memory, 'MAX_SAVED', 3):

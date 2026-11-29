@@ -165,9 +165,12 @@ def test_a_run_walks_the_documented_phases(mode, field, source, workspace, store
     # projects table may mark a workspace's artifacts (decided when reached). 7.48.00: the deployment's job walks the
     # deployment's own projects first, so the phase runs without voc-workspaces too.
     walks_projects = by_email and not source and projects
+    # 7.170.00: an erasure by email without a source, with the user pool (every build's), walks the boards' ballots
+    # after the people phases, before the exports.
+    ballots = ['board_ballots'] if by_email and not source else []
     # A form's test responses follow the items in every run (their phase decides what it reaches: form_tests.py).
     if workspace:
-        expected = ['items', 'form_tests', *(['workspace_projects'] if walks_projects else []),
+        expected = ['items', 'form_tests', *(['workspace_projects'] if walks_projects else []), *ballots,
                     *(['exports'] if erase else []), *(['workspace_lineage'] if projects else [])]
     else:
         # 7.93.00 (3g-d2): a run naming no workspace first checks the deployment's review registries.
@@ -176,10 +179,11 @@ def test_a_run_walks_the_documented_phases(mode, field, source, workspace, store
                     *(['boards'] if STORE_BOARDS in stores and by_email and source in (None, BOARDS_SOURCE)
                       else []),
                     *(['members'] if STORE_MEMBERS in stores and by_email and not source else []),
-                    *(['workspace_projects'] if walks_projects else []),
+                    *(['workspace_projects'] if walks_projects else []), *ballots,
                     *(['raw'] if field == 'source' else []), *(['exports'] if erase else []),
                     *(['lineage', 'workspace_lineage'] if projects else [])]
-    assert handler._phases(walk) == expected
+    with patch.object(handler, 'USER_POOL_ID', 'us-east-1_TestPool1'):
+        assert handler._phases(walk) == expected
 
 
 # A job row names a workspace only for an erasure that may run in one: no workspace field runs deployment-wide; a

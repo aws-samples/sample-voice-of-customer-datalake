@@ -1,12 +1,12 @@
 ---
 item: 7.133.00
 test: voc-datalake/lambda/jobs/retention/test/test_retention_platform_windows.py::test_an_absent_row_fails_the_run_by_name_without_deleting
-digest: 3f272a7d64d44c2f39dc7577f1b239c3a28faf4c4c5ef384f667832f648db0b8
+digest: e68221c4d9d0f15631f1763b4fb2c8498bc2e844ffd59d1495ca4fe1902be2ab
 verdict: ACCEPT
-evaluator: voc-eval/32
+evaluator: voc-eval/67
 author: voc-m0c/author
-sha: d8e375dab
-tree: 1884a77011541ad6a04b6b33010d5d6cbd048947
+sha: 521b43e37
+tree: 804db9ffa2660b9e906d4d265d2e03e53062077b
 checks:
   tests_item: true
   real_path: true
@@ -94,3 +94,4 @@ voc-datalake/lambda/jobs/retention/test/test_retention_platform_windows.py . [10
 - **Stable.** Green 3/3 after the restore (and its files, 21 passed, before the breaks); no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval/32 on the carried tree (1884a770, recorded at d8e375dab, so the sha and tree name the same tree): the Break, Red and Green above are that run's, the same break as the first run.
+- **Judged again** (voc-eval/67, tree 804db9ff: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/jobs/retention/handler.py) red at line 43, green 3/3 (0.33, 0.33, 0.33 s).

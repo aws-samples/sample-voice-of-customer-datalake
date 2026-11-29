@@ -778,6 +778,24 @@ requests an admin starts. It is the only role with a delete permission on custom
 are kept forever. See
 [source-policies.md](source-policies.md) and [dimensions.md](dimensions.md).
 
+**The prioritization ballots (since 7.170.00).** An erasure by email deletes the person's prioritization ballots
+([source-policies.md](source-policies.md#retention-and-erasure)), which gives the worker's role two grants in a
+default build (one with `-c engineeringAgents=true`, which already had the first):
+- `cognito-idp:AdminGetUser` on the user pool, in its `RetentionReadsPolicy`, in **every** build (before, only with the
+  engineering agents): an erasure by email resolves its address to the person's account, one account by the address,
+  at most two calls (as typed, then lower-cased), never a listing. IAM cannot hold it to the erased address; the code
+  asks only for that one. Its environment gains `USER_POOL_ID`.
+- `dynamodb:DeleteItem` in voc-aggregates' `PRIORITIZATION` and `WS#ws_<26 ?>#PRIORITIZATION` partitions: the erased
+  person's ballots. IAM cannot pin the sort key, so it reaches every row of a board; the code deletes the erased
+  person's ballots only.
+
+The user pool's id and ARN are a new **export of VocCoreStack imported by VocProcessingStack** in every build (a build
+with the engineering agents already had it). A normal `npx cdk deploy --all` deploys VocCoreStack first, as it already
+must; deploying VocProcessingStack alone with `--exclusively` before VocCoreStack fails on the missing export, so
+deploy VocCoreStack first. Going back to a release before 7.170.00 without the engineering agents means deploying
+VocProcessingStack first (it drops the import), then VocCoreStack (it drops the export): the other order fails with
+"Export ... cannot be deleted as it is in use".
+
 **The default PII policy (since 7.122.00).** A source without a profile gets its scope's default PII policy
 ([source-policies.md → Sources without a profile](source-policies.md#sources-without-a-profile)). A **new
 deployment** redacts by default: on its first deploy only, VocCoreStack's seed (`Custom::SourcePolicyDefaultSeed`,

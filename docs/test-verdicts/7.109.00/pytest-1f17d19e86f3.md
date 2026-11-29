@@ -1,12 +1,12 @@
 ---
 item: 7.109.00
 test: voc-datalake/lambda/jobs/retention/test/test_whole_file_review.py::test_an_erasure_by_email_lists_a_workspace_paste_file_for_review
-digest: 97b163b799fc31f8c3c38e8dec2ff745b17f76754cd7bc71868c68b61850ab6e
+digest: a660dc5580a79a443ad7250b53db196998c34ee8961878b1f04263be4c9da434
 verdict: ACCEPT
-evaluator: voc-eval/28
+evaluator: voc-eval/67
 author: voc-lead-3h/bf-whole
-sha: a7c576ec6
-tree: 494f2e2d9e177662c6fa071d17f95638178eb611
+sha: 521b43e37
+tree: 804db9ffa2660b9e906d4d265d2e03e53062077b
 checks:
   tests_item: true
   real_path: true
@@ -104,3 +104,4 @@ voc-datalake/lambda/jobs/retention/test/test_whole_file_review.py .      [100%]
 - **Stable.** Green 3/3 after the restore, with no sleeps or wall-clock waits.
 - **Runs in the gate.** The brief resolved the test, and `validate.sh --only features` checks it.
 - **Judged again** by voc-eval/28 on tree 494f2e2d (the test file or a suite it imports changed, so its digest moved): the Break, Red and Green above are that run's, made in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** (voc-eval/67, tree 804db9ff: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/shared/retention.py) red at line 205, green 3/3 (0.42, 0.42, 0.41 s).

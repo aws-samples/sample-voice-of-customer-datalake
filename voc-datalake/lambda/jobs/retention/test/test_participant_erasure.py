@@ -382,8 +382,9 @@ class TestTheWalkHandsOver:
         assert phases.index('participants') > phases.index('boards')
         assert phases.index('participants') == phases.index('workspace_projects') + 1
         named = handler.Walk(handler._tables(), None, {}, _run(workspace_id=WS), _no_filter, None, lambda: True)
-        assert handler._phases(named) == ['items', 'form_tests', 'workspace_projects', 'participants', 'exports',
-                                          'workspace_lineage']
+        # 7.170.00: with the user pool (the conftest's, which names nobody), the board's ballots after the people.
+        assert handler._phases(named) == ['items', 'form_tests', 'workspace_projects', 'participants',
+                                          'board_ballots', 'exports', 'workspace_lineage']
 
 
 class TestTheBoards:

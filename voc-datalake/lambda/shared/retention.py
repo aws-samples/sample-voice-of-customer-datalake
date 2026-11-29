@@ -182,13 +182,19 @@ WORKSPACE_SCAN_COUNTER: Final = 'workspace_item_scans'
 # (7.98.00, projects 3g-pin) The prototype pins whose replies an erasure by email de-identified: a reply's name that was
 # the address, written before 7.48.00, now "Team member" (jobs/retention/pins.py).
 PIN_COUNTER: Final = 'pin_replies_deidentified'
+# (7.170.00) The prioritization ballots an erasure by email deleted (jobs/retention/board_ballots.py), and the
+# accounts holding the address it did not take for that
+# person (an unverified address; the deployment's job only), as the agents' memory counts its own.
+BOARD_BALLOTS_COUNTER: Final = 'board_ballots_erased'
+BOARD_BALLOTS_NOT_ERASED_COUNTER: Final = 'board_ballots_accounts_not_erased'
 # The counters on the job and audit rows only once above 0 (a run that touched none reads as before).
 ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITEM_COUNTER, UNSCOPED_ROW_COUNTER,
                                     EXPORT_OBJECT_COUNTER, PROJECT_COUNTER, PIN_COUNTER, MALFORMED_ID_COUNTER,
                                     DOCS_NOT_CHECKED_COUNTER, FORM_TEST_COUNTER, PARTICIPANT_COUNTER,
                                     NOT_ERASED_COUNTER, GUARD_MALFORMED_COUNTER, INDEX_KEPT_COUNTER,
                                     ENGINEERING_MARK_COUNTER, AGENT_MEMORY_COUNTER, AGENT_MEMORY_REFUSED_COUNTER,
-                                    AGENT_MEMORY_NOT_ERASED_COUNTER, WORKSPACE_SCAN_COUNTER)
+                                    AGENT_MEMORY_NOT_ERASED_COUNTER, WORKSPACE_SCAN_COUNTER, BOARD_BALLOTS_COUNTER,
+                                    BOARD_BALLOTS_NOT_ERASED_COUNTER)
 # Where a matched item lives: voc-feedback, or voc-radar (another brand's review, docs/radar.md).
 STORE_FEEDBACK: Final = 'feedback'
 STORE_RADAR: Final = 'radar'

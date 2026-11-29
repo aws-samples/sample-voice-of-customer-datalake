@@ -331,8 +331,9 @@ export class VocProcessingStack extends VocStack {
       projectsTable,
       featureRequestsTable: props.featureRequestsTable,
       workspacesTable: props.workspacesTable, participantsTable: props.participantsTable, // engineering: 3g3-b, 7.84.00
-      rawDataBucket, engineering: engineeringAgentsEnabled(this) && props.engineeringTable ? {
-        engineeringTable: props.engineeringTable, agentsTable: props.agentsTable, userPool: props.userPool } : undefined,
+      // The user pool in every build (7.170.00: an erasure by email resolves the prioritization ballots' person there).
+      rawDataBucket, userPool: props.userPool, engineering: engineeringAgentsEnabled(this) && props.engineeringTable ? {
+        engineeringTable: props.engineeringTable, agentsTable: props.agentsTable } : undefined,
     });
     // An erasure job's end reaches the admin who started it (jobs/retention/runs.py, docs/realtime.md): a publish
     // grant (the `jobs` managed policy) and the host only; nothing else on the only customer-data delete role changes (D5).

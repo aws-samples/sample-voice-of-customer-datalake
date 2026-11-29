@@ -17,6 +17,191 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.170.00] - 2026-11-29
+
+An erasure by email reaches the prioritization board's ballots: **the person's ballots are deleted**, on the
+deployment's board and every workspace's (a workspace's own erasure: its board only). The team's scores and each row's
+`reviewer_count` change accordingly, and the erasure is recorded. Closes 7.123.00's "Not yet" item "an erasure reaching
+a ballot's reviewer" (docs/multi-workspace.md, 3h-S3c). Deleting, not de-identifying, is the owner's choice
+(2026-11-29): an erasure removes the data, and a de-identified ballot could not be made unlinkable.
+
+### Added
+
+- **The `board_ballots` phase of voc-retention** (`lambda/jobs/retention/board_ballots.py`; `handler.py`
+  `PHASE_BOARD_BALLOTS`). It applies to every erasure by email without a source, the deployment's and a workspace's
+  own, when the user pool is configured (`USER_POOL_ID`); an erasure by author, source id, CSV row or of a whole source
+  does not reach a ballot. Its place: in the deployment's job after the memberships, the projects, the participants and
+  the agents' memory; in a workspace's job (which has no memberships phase) after its projects and its participants;
+  in both before the exports and the lineage passes.
+  - **Who**: the address is resolved in the user directory (`AdminGetUser`, at most two calls: as typed, then
+    lower-cased; a verified email only; `guard_address`), now one shared helper with the agents' memory
+    (`lambda/jobs/retention/directory.py`: the lookup, the verified-account rule and the saved row; each phase picks
+    what it does with the accounts). The account's `sub` is saved before anything is erased (`BOARD_BALLOTS#<sha256 of
+    the address>` in the job's own scope's partition) and taken off once every board is walked, so a job cut short is
+    finished by the next erasure of the address in the same scope (a workspace's job: that workspace's next erasure),
+    even once the account is gone. An account holding the address unverified is not taken: the deployment's job counts
+    it; a workspace's own job treats it exactly as no account (no count, complete), so an unverified account tells it nothing; the deployment's own erasure owns that case.
+  - **Where**: the deployment's erasure walks the deployment's board (`PRIORITIZATION`) and then every workspace the
+    platform lists (`WS#<ws>#PRIORITIZATION`, the retention job's resumable listing, `workspaces.py` `listing_page`,
+    as `workspace_projects` walks it): every one, not only the person's current memberships, because a former member's
+    ballots stay on a board they left. A workspace's own erasure walks that workspace's board only. One strongly
+    consistent Query page of one board a step, bounded and handed over like every phase.
+  - **What**: **each ballot `BALLOT#<row>#user:<sub>` is deleted**, one DeleteItem conditioned only on the ballot
+    still existing (one saved since its read goes all the same; one gone meanwhile is left gone, uncounted). **The team's scores and a row's `reviewer_count` change accordingly**: the board's read counts
+    without the person's vote, and a row left with no vote reads as the read already defines (its legacy pre-ballot
+    value counts again if it has one, else it reads as never scored). A row's `first_ballot_at` and `ballot_writes`
+    are untouched. The table's point-in-time recovery keeps the deleted rows for up to 35 days, as for every erasure.
+  - **The erasure is recorded**, one record pair per job in `AUDIT#tombstone#prioritization`: `ballots#<job>` (a
+    workspace's own job: `<ws>#ballots#<job>`) before the job's first change and `ballots#<job>#done` at the phase's
+    end, both put only if new, naming nothing but the job and its legal basis: no board, row, person or count, so the
+    trail does not say which boards the person voted on. What still links, outside the trail: the job's total (whoever
+    holds the address learns how many ballots the person had), a comparison of the boards before and after
+    (point-in-time recovery, an export: which rows' `reviewer_count` dropped), and on a board the marks of an erased
+    person's labels (a lineage acknowledgement without its acknowledger, a setup reading "Team member", each with a
+    day-only time). The job row keeps the totals. A job that finds no ballot or mark of the person writes neither (one
+    whose only ballot goes between its read and its delete writes both, having erased nothing); a rerun finds nothing
+    and writes nothing; a hand-over keeps the first.
+  - Also on each board: a row's `lineage_ack.acknowledged_by` that names the sub is removed (a missing
+    `acknowledged_by` marks an erased acknowledger), and the scoring setup's `CONFIG.updated_by` equal to the person's
+    username or directory name becomes "Team member"; in the same conditioned update their `acknowledged_at` and
+    `updated_at` are cut to the day. Labels are compared as the setup stores them (`value.strip()[:128].rstrip()`, both
+    sides): anyone of the same name is matched too, and a name changed since is missed. A value that is not a string
+    is left alone.
+  - **The totals are not stored, so nothing is recomputed in place**: the board's read (`api/projects_handler.py`)
+    computes each row's means, `reviewer_count` and composite from its ballots at every read, so the next read says
+    the scores without the person's. A delete refused for any reason but its condition is raised.
+  - Counters `board_ballots_erased` (a lower bound if a listing re-walk reaches a board twice, which then finds
+    nothing more) and `board_ballots_accounts_not_erased` (`shared/retention.py`), and the job's flags
+    `board_ballots_walked` and `board_ballots_complete` (walked, and no account left unverified; `runs.py`
+    `board_ballots_fields`), carried across hand-overs and written to the job and audit rows; in the job view
+    (`settings_handler.py` `ERASURE_VIEW_FIELDS`).
+- **The erasure panel** (Administration → Privacy & access → Source policies, and a workspace's own panel) reads them
+  (`frontend/src/components/SourcesManager/erasureOutcome.ts`): "Prioritization ballots erased: N" on the job's row;
+  "Completed: run again" with its reason when the ballots were not walked; when an account held the address
+  unverified, "Completed: check the account in Users" with what to do, one step for the agents' memory and the ballots
+  together when the same account held both. A later run of the same erasure that says `board_ballots_complete: true`
+  resolves each. All nine languages. The erasure job's schema
+  (`frontend/src/api/sourceProfilesApi.ts`) takes the two flags, the two counters and the `board_ballots` phase; the
+  dev mock (`mock-dimensions.js`) walks the phase, with a verified and an unverified fictional account, and since this
+  release says `pins_walked: true` on a finished deployment erasure by email, as the worker does (without it every
+  such mock job read "Completed: run again").
+
+### Changed
+
+- **The retention worker's grants: two new in a default build, one with the engineering agents**
+  (`lib/stacks/retention-worker.ts`; docs/deployment.md and docs/source-policies.md list them):
+  - `cognito-idp:AdminGetUser` on the user pool, in its `RetentionReadsPolicy`, **in every build**, with
+    `USER_POOL_ID` in its environment. Before, only a build with `-c engineeringAgents=true` had them (in
+    `RetentionEngineeringPolicy`), so without this the phase would apply nowhere else: an erasure by email must find
+    the person's account to reach rows keyed by their sub. One account by the erased address, at most two calls,
+    never a listing; IAM cannot hold it to that address, only the code does.
+  - `dynamodb:DeleteItem` in voc-aggregates' `PRIORITIZATION` and `WS#ws_<26 ?>#PRIORITIZATION` partitions
+    (`BOARD_PARTITIONS`, in the same statement as the test responses' delete): the erased person's ballots. IAM cannot
+    pin the sort key, so in IAM it reaches every row of a board; the code deletes the erased person's ballots only.
+  The Query of a board, the two updates and the job's records' puts use the role's existing `PutItem`, `Query` and
+  `UpdateItem` on the table; the role was already voc-aggregates' audit writer of every `AUDIT#` partition (`lib/utils/audit-row-guard.ts`,
+  comment updated). A workspace's board is written through the workspace layer (`ws_table`).
+- **A new VocCoreStack export imported by VocProcessingStack** in every build: the user pool's id and ARN (a build with
+  the engineering agents already had it).
+- `lambda/jobs/retention/directory.py`: the user directory's lookup (`cognito_directory`, `Account`, with the
+  account's username and name, both empty when absent), the verified-account rule (`resolve`) and the saved row
+  (`SavedPeople`), moved out of `agent_memory.py`, which keeps its behaviour and tests and imports them; and what
+  both phases start from (`PersonPhase`: the address as typed and guarded, the directory, the saved row). The handler
+  builds both phases' directory from `directory.py`.
+- `shared/prioritization_keys.py` `parse_ballot_sk`: the one parser of a ballot's sort key, which the board's read
+  (`api/projects_handler.py` `_parse_ballot_sk`, unchanged in behaviour) and the erasure both use.
+- The retention tests' `aws` fixture hands the handler a user pool that names nobody (`NobodyDirectory`), so every
+  retention suite's erasure by email walks the phase (walked, complete, nothing changed); a test that needs accounts
+  names its own pool, and the no-pool test patches `USER_POOL_ID` empty. Two tests that pin the exact phase list
+  (`test_named_workspace_erasure.py`, `test_retention_properties.py`) and one that pins the participants' order
+  (`test_participant_erasure.py`) now name `board_ballots`. The module makes no raw table call
+  (`shared/test/test_ws_raw_access.py` unchanged): a board is written through `table_view`.
+
+### Upgrade notes
+
+- **Stack order**: VocProcessingStack now imports the user pool's id and ARN from VocCoreStack in every build. `npx
+  cdk deploy --all` deploys VocCoreStack first, as it must; do not deploy VocProcessingStack alone first. Going back
+  to an earlier release (without the engineering agents) means deploying VocProcessingStack first, then VocCoreStack
+  (docs/deployment.md).
+- The deploy changes the retention worker's role and environment (`USER_POOL_ID`, the reads policy's `AdminGetUser`,
+  the boards' delete) and VocCoreStack's exports: those are VocCoreStack's and VocProcessingStack's changes. The
+  baseline (`lib/test-support/baseline.json`) also moves every stack's hash with the version stamp.
+- **The team's scores move** on an erasure: a row's means and `reviewer_count` no longer count the erased person's
+  ballots, and a row left with no vote reads as never scored, or its legacy pre-ballot value counts again.
+- An erasure by email that finished before 7.170.00 did not reach the ballots, and its row has no
+  `board_ballots_complete`, so the panel does not ask for it: submit such an erasure again (the job kept only the
+  address's hash). A rerun is a no-op for ballots already erased. **If the person's user was deleted, or their email
+  changed, before any erasure reached the ballots** (a user delete removes none, in this release too), the erasure
+  finds no account and no saved sub: it reads `board_ballots_complete: true`, yet their `user:<sub>` ballots stay. An
+  operator finds them by hand (on each board, the ballots whose sub names no account: `aws cognito-idp list-users
+  --user-pool-id <pool> --filter 'sub = "<sub>"'` answers none) and deletes them.
+- Point-in-time recovery (on for voc-aggregates) keeps the deleted ballot rows for up to 35 days, as for every
+  erasure.
+
+### Tests
+
+- `lambda/jobs/retention/test/test_board_ballots.py` (moto), written before the code it tests. It covers: a person's
+  ballots on the deployment's board and two workspaces' deleted, nothing put in their place; other reviewers' ballots,
+  room votes and a row's `first_ballot_at` and `ballot_writes` untouched; one record pair per job naming no board,
+  row, person or key, and a rerun adding none; `lineage_ack` and `CONFIG.updated_by` erased with their times cut to
+  the day; a workspace's own erasure reaching its board only, its records in its form; a cut-short job finished from
+  the saved subs once the account is gone; a hand-over after every page (a page of one row); a ballot saved between
+  the read and the delete deleted all the same and counted, one gone before its delete left uncounted (the job's
+  records written), a delete refused for another reason raised; after the erasure, the board read's own aggregate
+  (`api/projects_handler.py` `_aggregate_scores`, with `_legacy_scores_by_row`) on every board: `reviewer_count`, the
+  means and the composite moved, the same again after a second erasure, and a row left with no vote reading its legacy
+  value again; the setup's editor matched on stripped, cut labels and odd values left alone; an unverified address
+  counted on the deployment's job and read as no account on a workspace's; a board answering its start key
+  (`StuckQuery`); a malformed carried cursor or walk; the phase's place in both scopes' lists; the phase walked
+  against the conftest's empty directory, and not applying without the user pool, for an erasure by another field or
+  of one source, or for an address no account can hold; and the grant's partitions held to `retention-worker.ts`.
+- CDK: `lib/stacks/processing-stack-retention.test.ts` (the delete in the boards' partitions; in both builds one
+  statement naming any cognito-idp action, an Allow of `AdminGetUser` alone on the pool's own ARN, imported from its
+  `Arn` attribute, never ListUsers or another action; the role's put on `AUDIT#tombstone#prioritization` not denied and every audit change still denied; the delete and user-pool tests
+  failed on the code before the change), and `lib/customer-data-deletes.test.ts` (the retention role's delete scope).
+  `lib/test-support/baseline.json` moves with the version stamp (every stack) and with VocCoreStack's and
+  VocProcessingStack's templates.
+- Web app: `erasureOutcome.test.ts` (the ballots rerun and verified-address steps, one step when one account is
+  unverified for both stores, a workspace's job read by the same rule, their outcomes, their proof by a later run, the
+  workspace's rerun text) and `ErasurePanel.test.tsx` (the counter on the row, the follow-ups, the workspace's texts,
+  naming no account there); each failed before its change.
+- E2E: `frontend/e2e/tests/erasure-board-ballots.spec.ts`, for the dev mock only (in `MOCK_SPEC_NAMES`: it starts
+  erasure jobs, so it never runs on a deployment; it reads the newest row of each address). What ran: its type check
+  (`tsc -p e2e/tsconfig.json`), and both its tests on the dev mock, green; the independent evaluator ran the first, red
+  with the counter not shown and green three times.
+
+### Tenet check
+
+Tenets touched: 1, 6, 7, D4, D5, D8 (TENETS.md).
+
+- **D5, customer data is never removed, a legal obligation the only exception** (advanced): an erasure by email now
+  reaches a person's prioritization ballots and deletes them, with what names them elsewhere on the board (a lineage
+  mark's acknowledger, the setup's editor, their times cut to the day); point-in-time recovery keeps the deleted rows
+  for up to 35 days, as for every erasure. **The privacy trade, said plainly: a directory read in a worker that had
+  none, to make the right to erasure complete** (`AdminGetUser` by the erased address, at most two calls). Gaps written
+  in D5: room votes (no person key; their `ballot_id` on the voter's device is the path a fix needs); a pre-7.170.00
+  erasure followed by a user delete leaves those ballots, and its rerun reads complete (an operator's path by hand); a
+  same-named colleague's setup label is replaced too, and a name changed since is missed.
+- **D4, full audit and lineage** (held, with a cost said plainly): the erasure is recorded, one record pair per job
+  naming no board, row or person, the job row keeping the count; the board's decision record loses the erased
+  person's scores, so a row's priority can move on an erasure (the owner's choice: the data goes, not a copy).
+- **D8, each workspace is its own boundary** (held): a workspace's own erasure reaches that workspace's board only,
+  through the workspace layer, and its directory read (the deployment's user pool) tells it nothing of an unverified deployment account: a held, unverified account reads exactly as no account there (no count, no "not complete", no Users page). What a workspace's own erasure does show its admins, on their own board only: whether the address's verified account voted, acknowledged a row's lineage or edited the setup there (a `reviewer_count` that drops, an acknowledgement cut to the day, a setup label that becomes "Team member", also a same-named colleague's).
+  The deployment's erasure reaches every workspace as its other people phases do.
+- **1, data first** (held): the other reviewers' scores and every row stay; only the erased person's votes go.
+- **6, build it as if it is already a service** (held, with written gaps): bounded steps, a saved person list that
+  finishes a job cut short, and two new grants in a default build, each a gap written in tenet 6's row: the boards'
+  `DeleteItem`, which in IAM reaches every row of a board (only the code keeps it to the erased person's ballots), and
+  `cognito-idp:AdminGetUser` in every build, which IAM cannot hold to the erased address (only the code does).
+- **7, fully serverless, cost-optimised by default** (held; the scale note): a whole-board read, every page, per listed
+  workspace, per deployment erasure by email that names a person (none when the address names nobody), on the board's
+  own partition, beside the reads the projects and participants phases already make per workspace; no new hot key, no
+  Scan.
+
+What it is not: no erasure of room votes; no change to a user delete (`DELETE /users/{username}` still removes only
+memberships and the sign-in: run the erasure by email first, then delete the user); no change to the board's read,
+its routes or the workspace delete's sweep; no de-identified copy of a ballot.
+
 ## [7.169.00] - 2026-11-29
 
 A small API addition for live checks: the latest product proposal names the prompt its extract ran with, so a check

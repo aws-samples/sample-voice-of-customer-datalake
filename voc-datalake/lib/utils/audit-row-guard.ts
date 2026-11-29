@@ -105,7 +105,10 @@ export interface AuditGuardOptions {
  *  the whole app by audit-row-guard.test.ts. */
 const AUDIT_WRITERS: readonly { readonly table: keyof AuditRowTables; readonly rolePathSuffix: string;
   readonly partitionKey?: string | readonly string[] }[] = [
-  // voc-retention: AUDIT#retention (run rows) and AUDIT#tombstone#<source> (one per deleted item, batched).
+  // voc-retention: AUDIT#retention (run rows) and AUDIT#tombstone#<source> (one per deleted item, batched), which
+  // since 7.170.00 includes AUDIT#tombstone#prioritization (one record and one outcome per erasure job by email, naming
+  // no board, row or person: lambda/jobs/retention/board_ballots.py, put only if new).
+  // Every AUDIT# partition of voc-aggregates (no partitionKey): its tombstones' partitions are one per source.
   { table: 'aggregatesTable', rolePathSuffix: '/RetentionWorker/RetentionRole' },
   // The settings API (and its assist twin, same role): the AUDIT#delete row of an archived design reference's copies;
   // since 7.122.00 a change of a scope's default PII policy (PUT /settings/sources, in the row's transaction): the

@@ -215,7 +215,7 @@ export type ErasureJobField = typeof JOB_FIELDS[number]
 /** The worker's phases in order (lambda/jobs/retention/handler.py). */
 const ERASURE_PHASES = [
   'registries', 'items', 'form_tests', 'exports', 'radar', 'boards', 'members', 'raw', 'lineage', 'workspace_projects',
-  'workspace_lineage', 'participants', 'agent_memory', 'engineering_lineage',
+  'workspace_lineage', 'participants', 'agent_memory', 'board_ballots', 'engineering_lineage',
 ] as const
 
 const ERASURE_STATUSES = ['queued', 'running', 'completed', 'failed'] as const
@@ -257,6 +257,10 @@ const OutcomeCountersSchema = z.object({
   agent_memory_people_erased: count,
   agent_memory_people_refused: count,
   agent_memory_accounts_not_erased: count,
+  /** 7.170.00: the prioritization ballots an erasure by email deleted (lambda/jobs/retention/board_ballots.py), and
+   *  the accounts that held the address unverified (a follow-up, not a count). */
+  board_ballots_erased: count,
+  board_ballots_accounts_not_erased: count,
   engineering_rows_marked: count,
   project_ids_malformed: count,
   unscoped_rows_skipped: count,
@@ -304,6 +308,11 @@ const ErasureJobSchema = z.object({
   /** With the engineering agents (7.84.00): whether the run walked their memory and left no account unverified. */
   agent_memory_walked: optionalFlag,
   agent_memory_complete: optionalFlag,
+  /** 7.170.00: whether an erasure by email without a source walked the prioritization boards' ballots and left no
+   *  account unverified (`board_ballots_complete`, the field its rerun rule reads); absent when the phase did not
+   *  apply (no user pool, an older job). */
+  board_ballots_walked: optionalFlag,
+  board_ballots_complete: optionalFlag,
   /** 7.93.00: the run's review registries check, whether it owes its lineage marks (with why and what happens next,
    *  the server's text) and whether it replayed what an earlier run owed. */
   review_registries: z.enum(REVIEW_REGISTRIES).optional().catch(undefined),
@@ -320,8 +329,8 @@ const ErasureJobSchema = z.object({
   finished_at: optionalText,
   error: optionalText,
   /** The worker's phase (lambda/jobs/retention/handler.py `_phases`): the registries check, reviews, a form's test
-   * responses, exports, Radar reviews, (by email) board requests, memberships, projects, participants and the agents'
-   * memory, (whole source) the raw folder, then the lineage marks. */
+   * responses, exports, Radar reviews, (by email) board requests, memberships, projects, participants, the agents'
+   * memory and the prioritization ballots, (whole source) the raw folder, then the lineage marks. */
   phase: z.enum(ERASURE_PHASES).optional().catch(undefined),
 })
 

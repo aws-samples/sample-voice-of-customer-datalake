@@ -1,12 +1,12 @@
 ---
 item: 7.133.00
 test: voc-datalake/frontend/e2e/tests/retention-windows.spec.ts::retention windows: the platform row > saving a window writes the platform row first, then profiles without windows
-digest: 7892385fc3979e772e4a557f7877b524ded2bcddedf03302d4f18ba21dae571f
+digest: aabe6589f2a5b64ea477d00b50f109b11928eb9e1bae45498ad72b35ace36dca
 verdict: ACCEPT
-evaluator: voc-eval/32
+evaluator: voc-eval/67
 author: voc-m0c/author
-sha: d8e375dab
-tree: 1884a77011541ad6a04b6b33010d5d6cbd048947
+sha: 521b43e37
+tree: 804db9ffa2660b9e906d4d265d2e03e53062077b
 checks:
   tests_item: true
   real_path: true
@@ -15,7 +15,6 @@ checks:
   stable_3x: true
   runs_in_gate: true
 ---
-
 ## Item
 
 The retention windows' platform home (3h-M0c): on the Sources page the deployment's editor shows each source's window
@@ -105,3 +104,4 @@ run):
 - **Stable.** Green 3/3, each on a fresh mock; Playwright's web-first expectations, no sleep.
 - **Runs in the gate.** `brief` resolved the title; the spec is in the mock list (`e2e/lib/env.ts`).
 - **Moved at M0c's carry** by voc-eval/32: recorded at d8e375dab on the carried tree 1884a770 (voc-mp-work), not rerun. Everything this test runs is byte-identical to the tree judged above: voc-datalake/frontend/src, frontend/e2e/tests and the frontend's top-level files (the dev mock among them) compared with cmp against d0d5f4874's tree, 0 differ. The break's file, SourcesManager.tsx, exists at d8e375dab.
+- **Judged again** by voc-eval/67 on voc-lead's carry of 7.170.00 (tree 804db9ff, at 521b43e37; the spec or a file it imports moved, so its digest did): the same break, red at the step's own order check ("the windows first, then the profiles") (4.1s), then green 3/3 (5.9 s, 5.9 s, 5.9 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.

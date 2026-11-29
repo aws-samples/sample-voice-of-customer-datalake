@@ -154,10 +154,13 @@ class TestAnErasureInOneWorkspace:
                             lambda store: retention.erase_filter('email', 'x', None, store), None,
                             handler._lambda_clock(worker_context))
         # 7.43.00: by email, the addresses in its own projects too, and its projects' lineage marks; 7.55.00's AI
-        # review: its own forms' test responses (form_tests.py).
-        assert handler._phases(walk) == [handler.PHASE_ITEMS, handler.PHASE_FORM_TESTS,
-                                         handler.PHASE_WORKSPACE_PROJECTS, handler.PHASE_EXPORTS,
-                                         handler.PHASE_WORKSPACE_LINEAGE]
+        # review: its own forms' test responses (form_tests.py); 7.170.00, with the user pool: its own board's ballots.
+        with patch.object(handler, 'USER_POOL_ID', 'us-east-1_TestPool1'):
+            assert handler._phases(walk) == [handler.PHASE_ITEMS, handler.PHASE_FORM_TESTS,
+                                             handler.PHASE_WORKSPACE_PROJECTS, handler.PHASE_BOARD_BALLOTS,
+                                             handler.PHASE_EXPORTS, handler.PHASE_WORKSPACE_LINEAGE]
+        with patch.object(handler, 'USER_POOL_ID', ''):
+            assert handler.PHASE_BOARD_BALLOTS not in handler._phases(walk)
 
     def test_its_workspaces_exports_close_at_the_start_before_any_item_is_read(self, aws, worker_context):
         """A job of one workspace marks its exports erased (and holds the export lock) before the item scan: no

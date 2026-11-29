@@ -2308,6 +2308,10 @@ ERASURE_VIEW_FIELDS = (
     # the engineering agents' memory (jobs/retention/runs.py `agent_memory_fields`) and left no account holding the
     # address unverified (`agent_memory_accounts_not_erased` 0): `agent_memory_complete`, the field its rerun rule reads.
     'agent_memory_walked', 'agent_memory_complete',
+    # 7.170.00: whether an erasure by email without a source (the deployment's or a workspace's own) walked the
+    # prioritization boards' ballots (jobs/retention/runs.py `board_ballots_fields`) and left no account holding the
+    # address unverified (`board_ballots_accounts_not_erased` 0): `board_ballots_complete`, the field its rerun rule reads.
+    'board_ballots_walked', 'board_ballots_complete',
     # 7.93.00 (3g-d2): the run's review registries check (`complete`, `not_backfilled`, `incomplete`), and whether it
     # owed its deployment lineage marks (with why, and what happens next) or replayed what an earlier run owed
     # (jobs/retention/registries.py `fields`).

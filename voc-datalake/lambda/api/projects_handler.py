@@ -167,6 +167,7 @@ from shared.prioritization_keys import (
     ROW_BALLOT_WRITES_FIELD,
     ROW_FROZEN_AT_FIELD,
     ROW_SK_PREFIX,
+    parse_ballot_sk,
 )
 from shared.prioritization_row_batch import batch_project_ids, ensure_rows_batch
 from shared.project_access import Caller, ProjectAccess
@@ -1984,15 +1985,10 @@ def _parse_ballot_sk(sk: str) -> tuple[str, str] | None:
     partition (a row record, the legacy SCORES map, or a future sibling) is
     skipped rather than misread as a ballot. The `rpartition` is safe because
     neither half contains '#' — an invariant the write path ENFORCES on both
-    halves rather than assuming (see the module comment above).
+    halves rather than assuming (see the module comment above). One parser for the
+    partition's two readers (shared/prioritization_keys.py ``parse_ballot_sk``).
     """
-    if not sk.startswith(BALLOT_SK_PREFIX):
-        return None
-    remainder = sk[len(BALLOT_SK_PREFIX):]
-    row_id, _, reviewer = remainder.rpartition('#')
-    if not row_id or not reviewer:
-        return None
-    return row_id, reviewer
+    return parse_ballot_sk(sk)
 
 
 def _validated_ballot_entry(entry: Any, axes: Iterable[dict] = axes_mod.DEFAULT_AXES) -> dict:

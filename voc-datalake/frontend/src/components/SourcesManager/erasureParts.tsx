@@ -108,6 +108,8 @@ const COUNTER_KEYS: Record<ErasureOutcomeCounter, string | null> = {
   agent_memory_people_erased: 'counters.agentMemoryErased',
   agent_memory_people_refused: 'counters.agentMemoryRefused',
   agent_memory_accounts_not_erased: null,
+  board_ballots_erased: 'counters.boardBallots',
+  board_ballots_accounts_not_erased: null,
   engineering_rows_marked: 'counters.engineeringRows',
   project_ids_malformed: null,
   unscoped_rows_skipped: 'counters.unscopedRows',
@@ -125,6 +127,7 @@ function OutcomeCounters({ job }: Readonly<{ job: ErasureJob }>) {
 const RERUN_KEYS = {
   deploymentProjects: 'followUp.deploymentProjects',
   agentMemory: 'followUp.agentMemory',
+  boardBallots: 'followUp.boardBallots',
 } as const
 const ADVICE_KEYS = {
   workspace: 'followUp.rerunWorkspace',
@@ -161,6 +164,8 @@ function useFollowUpText(job: ErasureJob): (step: FollowUp) => string {
       case 'indexRowsKeptAgain': return t('followUp.indexRowsKeptAgain', { count: step.kept })
       case 'malformedProjectIds': return t('followUp.malformedProjectIds', { count: step.ids })
       case 'agentMemoryAccounts': return t('followUp.agentMemoryAccounts', { count: step.accounts })
+      case 'boardBallotsAccounts': return t('followUp.boardBallotsAccounts', { count: step.accounts })
+      case 'unverifiedAccounts': return t('followUp.unverifiedAccounts', { count: step.accounts })
       case 'lineageOwed': return lineage(step)
       case 'filesToReview': return t('followUp.filesToReview')
       case 'participants': {

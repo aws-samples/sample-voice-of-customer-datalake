@@ -97,10 +97,59 @@ describe('ErasurePanel', () => {
     expect(within(region).queryByText('Completed: run again')).not.toBeInTheDocument()
   })
 
+  // 7.170.00: an erasure by email erases the person's prioritization ballots (lambda/jobs/retention/board_ballots.py).
+  it("shows how many prioritization ballots a job erased, and nothing more when it reached them all", async () => {
+    const ballots = { ...done, board_ballots_walked: true, board_ballots_complete: true, board_ballots_erased: 4 }
+    routeFetchApi({ 'GET /settings/erasure': () => ({ jobs: [ballots], sources: [] }) })
+    renderWithQueryClient(<ErasurePanel profiles={PROFILES} />)
+    const region = await panel()
+    await within(region).findByText('Prioritization ballots erased: 4')
+    const row = within(region).getByRole('listitem')
+    expect(within(row).getByText('Prioritization ballots erased: 4')).toBeInTheDocument()
+    expect(within(row).getByText('Completed')).toBeInTheDocument()
+    expect(within(row).queryByText('This erasure needs a follow-up')).not.toBeInTheDocument()
+  })
+
+  it('asks for an erasure by the verified address when an account held it unverified, and a rerun when the ballots were not walked', async () => {
+    const unverified = { ...done, job_id: 'er_00000000b0a1', value_hash: 'd'.repeat(64), board_ballots_walked: true,
+      board_ballots_complete: false, board_ballots_accounts_not_erased: 1 }
+    const notWalked = { ...done, job_id: 'er_00000000b0a2', value_hash: 'e'.repeat(64), board_ballots_walked: false,
+      board_ballots_complete: false }
+    routeFetchApi({ 'GET /settings/erasure': () => ({ jobs: [unverified, notWalked], sources: [] }) })
+    renderWithQueryClient(<ErasurePanel profiles={PROFILES} />)
+    const region = await panel()
+    expect(await within(region).findByText('Completed: check the account in Users')).toBeInTheDocument()
+    expect(within(region).getByText(/^1 account holds this address unverified, so its prioritization ballots were not erased/))
+      .toHaveTextContent('In Users, confirm the account is the person\'s and verify its email')
+    expect(within(region).getByText('Completed: run again')).toBeInTheDocument()
+    expect(within(region).getByText(/^The prioritization ballots were not fully erased/))
+      .toHaveTextContent("Submit this erasure again with the person's address and legal basis")
+  })
+
   describe('inside a workspace', () => {
     // The request names the workspace there (X-Workspace-Id), and the server erases its reviews only (7.09.00).
     beforeEach(() => setCurrentWorkspace(ACME))
     afterEach(() => setCurrentWorkspace(null))
+
+    it("says a ballots rerun is the workspace's own (7.170.00)", async () => {
+      const ballots = { ...inAcme, participants_complete: true, board_ballots_walked: false, board_ballots_complete: false }
+      routeFetchApi({ 'GET /settings/erasure': () => ({ jobs: [ballots], sources: [] }) })
+      renderWithQueryClient(<ErasurePanel profiles={PROFILES} />)
+      const region = await panel()
+      expect(await within(region).findByText(/^The prioritization ballots were not fully erased/))
+        .toHaveTextContent('Submit this erasure again from this workspace')
+    })
+
+    it('says nothing of a deployment account in a workspace job that erased its ballots (7.170.00)', async () => {
+      const ballots = { ...inAcme, participants_complete: true, board_ballots_walked: true, board_ballots_complete: true,
+        board_ballots_erased: 2 }
+      routeFetchApi({ 'GET /settings/erasure': () => ({ jobs: [ballots], sources: [] }) })
+      renderWithQueryClient(<ErasurePanel profiles={PROFILES} />)
+      const region = await panel()
+      expect(await within(region).findByText('Prioritization ballots erased: 2')).toBeInTheDocument()
+      expect(within(region).queryByText(/account/)).not.toBeInTheDocument()
+      expect(within(region).queryByText(/Users/)).not.toBeInTheDocument()
+    })
 
     it("lists that workspace's jobs only, and says a rerun is the workspace's own (3g-ui)", async () => {
       routeFetchApi({ 'GET /settings/erasure': () => ({ jobs: [rerun, inAcme, inJuniper], sources: [] }) })

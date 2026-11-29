@@ -112,6 +112,43 @@ describe('followUps', () => {
     expect(jobOutcome(job)).toBe('verifiedAddress')
   })
 
+  // 7.170.00: the prioritization ballots, by the agents' memory's rule, the deployment's erasure and a workspace's.
+  it('asks for a rerun when the prioritization ballots were not walked, and nothing when not due or complete', () => {
+    expect(kinds(jobWith({ board_ballots_walked: false, board_ballots_complete: false }))).toStrictEqual(['boardBallots'])
+    expect(jobOutcome(jobWith({ board_ballots_walked: false, board_ballots_complete: false }))).toBe('rerun')
+    expect(kinds(jobWith({ board_ballots_walked: true, board_ballots_complete: true, board_ballots_erased: 3 })))
+      .toStrictEqual([])
+    expect(kinds(jobWith({ workspace_id: WS, board_ballots_walked: false, board_ballots_complete: false })))
+      .toStrictEqual(['boardBallots'])
+  })
+
+  it("asks for an erasure by the account's verified address when an account held this one unverified (ballots)", () => {
+    const job = jobWith({ board_ballots_walked: true, board_ballots_complete: false, board_ballots_accounts_not_erased: 1 })
+    expect(followUps(job)).toStrictEqual([{ kind: 'boardBallotsAccounts', accounts: 1 }])
+    expect(jobOutcome(job)).toBe('verifiedAddress')
+    // Both stores met the same unverified account: one step, not two, still the verified-address outcome.
+    const both = jobWith({ agent_memory_walked: true, agent_memory_complete: false, agent_memory_accounts_not_erased: 1,
+      board_ballots_walked: true, board_ballots_complete: false, board_ballots_accounts_not_erased: 1 })
+    expect(followUps(both)).toStrictEqual([{ kind: 'unverifiedAccounts', accounts: 1 }])
+    expect(jobOutcome(both)).toBe('verifiedAddress')
+  })
+
+  it("reads a workspace's own erasure by the same rule: the worker tells it nothing of a deployment account", () => {
+    // A workspace's job reads an unverified deployment account as no account (complete, no count), so its row never
+    // says walked-but-not-complete; a row that did (an older build) is a plain rerun from the workspace, no outcome of
+    // its own.
+    expect(kinds(jobWith({ workspace_id: WS, board_ballots_walked: true, board_ballots_complete: true }))).toStrictEqual([])
+    const odd = jobWith({ workspace_id: WS, board_ballots_walked: true, board_ballots_complete: false })
+    expect(followUps(odd)).toStrictEqual([{ kind: 'boardBallots' }])
+    expect([jobOutcome(odd), rerunAdvice({ kind: 'boardBallots' }, odd)]).toStrictEqual(['rerun', 'workspace'])
+  })
+
+  it('applies the ballots rule to an erasure by email without a source only', () => {
+    const open = { board_ballots_walked: false, board_ballots_complete: false }
+    expect(kinds(jobWith({ field: 'author', ...open }))).toStrictEqual([])
+    expect(kinds(jobWith({ source: 'tickets', ...open }))).toStrictEqual([])
+  })
+
   it('applies the rerun rules to an erasure by email without a source only', () => {
     expect(kinds(jobWith({ field: 'author', participants_complete: undefined, deployment_projects_walked: undefined })))
       .toStrictEqual([])
@@ -248,10 +285,12 @@ describe('rerunAdvice', () => {
     expect(rerunAdvice({ kind: 'participants' }, deployment)).toBe('ownRequest')
     expect(rerunAdvice({ kind: 'deploymentProjects' }, deployment)).toBe('plain')
     expect(rerunAdvice({ kind: 'agentMemory' }, deployment)).toBe('plain')
+    expect(rerunAdvice({ kind: 'boardBallots' }, deployment)).toBe('plain')
   })
 
   it("asks a workspace's admins to submit it again from that workspace", () => {
     expect(rerunAdvice({ kind: 'participants' }, jobWith({ workspace_id: WS }))).toBe('workspace')
+    expect(rerunAdvice({ kind: 'boardBallots' }, jobWith({ workspace_id: WS }))).toBe('workspace')
   })
 })
 
@@ -317,6 +356,29 @@ describe('resolvedLater', () => {
     const old = jobWith({ agent_memory_walked: true, agent_memory_complete: false, agent_memory_accounts_not_erased: 2 })
     expect(kinds(old, [again({}), old])).toStrictEqual(['agentMemoryAccounts'])
     expect(kinds(old, [again({ agent_memory_walked: true, agent_memory_complete: true }), old])).toStrictEqual([])
+  })
+
+  it('resolves the ballots rerun and the ballots verified-address step only by a later run that says complete', () => {
+    const rerun = jobWith({ board_ballots_walked: false, board_ballots_complete: false })
+    expect(kinds(rerun, [again({}), rerun])).toStrictEqual(['boardBallots'])
+    const done = again({ board_ballots_walked: true, board_ballots_complete: true })
+    expect([resolvedLater(rerun, [done, rerun]), jobReport(rerun, [done, rerun]).rerunDone])
+      .toStrictEqual([['boardBallots'], true])
+    const accounts = jobWith({ board_ballots_walked: true, board_ballots_complete: false, board_ballots_accounts_not_erased: 2 })
+    expect([resolvedLater(accounts, [done, accounts]), jobReport(accounts, [done, accounts]).rerunDone])
+      .toStrictEqual([['boardBallotsAccounts'], false])
+    expect(kinds(accounts, [again({ board_ballots_walked: true, board_ballots_complete: false,
+      board_ballots_accounts_not_erased: 2 }), accounts])).toStrictEqual(['boardBallotsAccounts'])
+  })
+
+  it('resolves the one unverified-accounts step only when a later run completes both stores', () => {
+    const both = jobWith({ agent_memory_walked: true, agent_memory_complete: false, agent_memory_accounts_not_erased: 1,
+      board_ballots_walked: true, board_ballots_complete: false, board_ballots_accounts_not_erased: 1 })
+    const half = again({ agent_memory_walked: true, agent_memory_complete: true })
+    expect(kinds(both, [half, both])).toStrictEqual(['unverifiedAccounts'])
+    const done = again({ agent_memory_walked: true, agent_memory_complete: true, board_ballots_walked: true,
+      board_ballots_complete: true })
+    expect(resolvedLater(both, [done, both])).toStrictEqual(['unverifiedAccounts'])
   })
 
   it('keeps the rerun when the later erasure is of another value, field, source or scope', () => {

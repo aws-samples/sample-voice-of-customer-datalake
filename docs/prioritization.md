@@ -102,6 +102,24 @@ voc-aggregates, partition `PRIORITIZATION`:
   top-level number named by its id. An archived metric's values stay on the ballot.
 - A row (`sk=ROW#{row}`) may carry `lineage_ack = {document_ids (sorted), acknowledged_at,
   acknowledged_by}`: "Keep both versions", below. `acknowledged_by` is never published.
+- A workspace's board is the same rows under `WS#{ws}#PRIORITIZATION`.
+
+**What an erasure does to a ballot** (since 7.170.00; [source-policies.md](source-policies.md#retention-and-erasure)):
+an erasure by email without a source resolves the address to the person's account (a verified email only) and
+**deletes each of their ballots** (`sk=BALLOT#{row}#user:{sub}`), one conditioned delete each. **The team's scores
+change accordingly**: the read counts without the person's vote, so a row's means, `reviewer_count`, spread and
+composite move, and a row left with no vote reads as the read already defines (its legacy pre-ballot value counts
+again if it has one, else it reads as never scored). A row's `first_ballot_at` and `ballot_writes` are untouched. The
+erasure is recorded: one record pair per job in `AUDIT#tombstone#prioritization` (`ballots#{job}` and
+`ballots#{job}#done`), naming no board, row or person; the job row keeps the count. The table's point-in-time recovery
+keeps the deleted rows for up to 35 days, as for every erasure. The same erasure removes `lineage_ack.acknowledged_by`
+where it names them (a missing `acknowledged_by` marks an erased acknowledger) and turns `CONFIG.updated_by` into "Team
+member" where it is their username or name (compared as stored: stripped, cut to 128 characters; so anyone of the
+same name too, and not a name they changed since), cutting `acknowledged_at` and `updated_at` to the day. The deployment's
+erasure walks the deployment's board and every workspace's (a former member's ballots stay on a board they left); a
+workspace's own erasure, that workspace's board only. A room vote (`anon:`) is not reached: it holds no person key, and
+its optional `display_name` is the voter's own words; the device keeps the vote's `ballot_id`, so a fix needs an
+erasure path that accepts it (a gap, TENETS.md D5).
 
 ## Routes
 

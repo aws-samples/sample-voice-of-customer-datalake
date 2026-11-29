@@ -52,6 +52,35 @@ const resolvedSize = (document: unknown): number => JSON.stringify(document, (_k
 const overflowPolicies = (synthesized: Template) => Object.keys(synthesized.findResources('AWS::IAM::ManagedPolicy'))
   .filter((id) => id.startsWith('RetentionWorkerRetentionRoleOverflow'));
 
+/** Every statement of the policies attached to `role`, its inline and its managed ones, the audit-row guard's too. */
+function everyStatementOf(synthesized: Template, role: string) {
+  return [...Object.values(synthesized.findResources('AWS::IAM::Policy')),
+    ...Object.values(synthesized.findResources('AWS::IAM::ManagedPolicy'))]
+    .map((resource) => IamPolicySchema.parse(resource).Properties)
+    .filter((policy) => isAttachedToRole(policy, role))
+    .flatMap((policy) => policy.PolicyDocument.Statement);
+}
+
+/** The pool's ARN as the processing stack names it: an import of the user pool's own `Arn` attribute (a GetAtt of the
+ *  pool in its stack), never a pattern or a hand-written ARN. */
+const POOL_ARN = /^\{"Fn::ImportValue":"[^"]*:ExportsOutputFnGetAttUserPool[0-9A-F]{8}Arn[0-9A-F]+"\}$/;
+
+/**
+ * The lead's condition 1 (7.170.00): every statement of the role, its inline and managed policies, the audit-row guard's
+ * too, that names a cognito-idp action is ONE Allow of `cognito-idp:AdminGetUser` alone, on that pool's ARN exactly:
+ * no ListUsers or any other directory action, in every build.
+ */
+function expectOneAdminGetUserOnThePool(synthesized: Template, role: string): void {
+  const directory = everyStatementOf(synthesized, role)
+    .filter((statement) => statementActions(statement).some((action) => action.startsWith('cognito-idp:')));
+  expect(directory.map((statement) => [statement.Effect ?? 'Allow', statementActions(statement)]))
+    .toStrictEqual([['Allow', ['cognito-idp:AdminGetUser']]]);
+  const [only] = directory;
+  expect([only?.Resource].flat().map((resource) => JSON.stringify(resource))).toStrictEqual([
+    expect.stringMatching(POOL_ARN)]);
+  expect(only?.Condition).toBeUndefined();
+}
+
 const worker = () => findWorkerFunction(template, 'voc-retention-');
 
 const statements = () => roleStatements(template, worker().Role['Fn::GetAtt'][0]);
@@ -94,26 +123,42 @@ describe('voc-retention worker', () => {
     ]);
   });
 
-  /** Every Allow of the role (its inline AND managed policies) that can delete on aggregates. */
-  const aggregatesDeletes = () => {
-    const role = worker().Role['Fn::GetAtt'][0];
-    return [...Object.values(template.findResources('AWS::IAM::Policy')),
-      ...Object.values(template.findResources('AWS::IAM::ManagedPolicy'))]
-      .map((resource) => IamPolicySchema.parse(resource).Properties)
-      .filter((policy) => isAttachedToRole(policy, role))
-      .flatMap((policy) => policy.PolicyDocument.Statement)
-      .filter((statement) => (statement.Effect ?? 'Allow') === 'Allow' && !isAuditRowGuardStatement(statement)
-        && JSON.stringify(statement.Resource).includes('Aggregates')
-        && statementActions(statement).some((a) => ['dynamodb:DeleteItem', 'dynamodb:BatchWriteItem', 'dynamodb:*'].includes(a)));
-  };
+  /** Every Allow of the role (its inline AND managed policies, the audit-row guard's aside) on aggregates that names
+   *  one of `actions`. */
+  const aggregatesAllows = (actions: readonly string[]) => everyStatementOf(template, worker().Role['Fn::GetAtt'][0])
+    .filter((statement) => (statement.Effect ?? 'Allow') === 'Allow' && !isAuditRowGuardStatement(statement)
+      && JSON.stringify(statement.Resource).includes('Aggregates')
+      && statementActions(statement).some((a) => actions.includes(a)));
+  /** Every Allow of the role that can delete on aggregates. */
+  const aggregatesDeletes = () => aggregatesAllows(['dynamodb:DeleteItem', 'dynamodb:BatchWriteItem', 'dynamodb:*']);
 
-  it('deletes on aggregates only in the test responses\' own partitions, FEEDBACK_FORM_TEST (form_tests.py)', () => {
+  it('deletes on aggregates only in the test responses\' partitions and the prioritization boards\' (form_tests.py, board_ballots.py)', () => {
     // One statement, DeleteItem alone (never a batch), pinned to the deployment's test partition and one workspace
-    // id's (`?`: one character each, so the pattern names exactly one workspace id's shape).
+    // id's (`?`: one character each, so the pattern names exactly one workspace id's shape), and (7.170.00) the
+    // deployment's board and one workspace id's, where an erasure by email deletes the person's ballots.
     expect(aggregatesDeletes().map((statement) => [statementActions(statement), statement.Condition])).toStrictEqual([
       [['dynamodb:DeleteItem'], { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [
-        'FEEDBACK_FORM_TEST', `WS#ws_${'?'.repeat(26)}#FEEDBACK_FORM_TEST`] } }],
+        'FEEDBACK_FORM_TEST', `WS#ws_${'?'.repeat(26)}#FEEDBACK_FORM_TEST`,
+        'PRIORITIZATION', `WS#ws_${'?'.repeat(26)}#PRIORITIZATION`] } }],
     ]);
+  });
+
+  it('erases a ballot with the boards\' delete, and puts its job\'s records as the aggregates\' audit writer (7.170.00)', () => {
+    // A ballot's delete is the statement above; the Query of the board and the updates of a row's lineage_ack and the
+    // setup's updated_by are the table's Query and UpdateItem. The job's records, AUDIT#tombstone#prioritization, are
+    // the role's to put: no audit-row Deny of the role refuses a put there (the guard only denies it any change of
+    // one).
+    const unconditioned = statements().filter((s) => s.effect === 'Allow' && s.resource.includes('Aggregates'));
+    for (const action of ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:Query']) {
+      expect(unconditioned.some((s) => s.actions.includes(action)), action).toBe(true);
+    }
+    // The audit-row guard's own statements on aggregates, in every policy of the role.
+    const guard = everyStatementOf(template, worker().Role['Fn::GetAtt'][0])
+      .filter((statement) => statement.Effect === 'Deny' && JSON.stringify(statement.Resource).includes('Aggregates'));
+    expect(guard.filter((statement) => statementActions(statement).includes('dynamodb:PutItem'))).toStrictEqual([]);
+    // Every change of an audit row stays denied to it, the new tombstone partition's included (AUDIT#*).
+    expect(guard.map((statement) => [statementActions(statement).includes('dynamodb:DeleteItem'),
+      JSON.stringify(statement.Condition).includes('"AUDIT#*"')])).toStrictEqual([[true, true]]);
   });
 
   it('cannot delete a form\'s definition, revision or funnel row, nor any other aggregates row', () => {
@@ -302,16 +347,18 @@ describe('voc-retention worker', () => {
     expect(managed.map(([id]) => id.replace(/[0-9A-F]{8}$/, '')).sort(byCodeUnit)).toStrictEqual([
       'RetentionWorkerRetentionReadsPolicy', 'RetentionWorkerRetentionWalksPolicy']);
     const allowed = managed.flatMap(([, resource]) => allowedIn(resource));
-    expect([...new Set(allowed)].sort(byCodeUnit)).toStrictEqual(['dynamodb:BatchGetItem', 'dynamodb:ConditionCheckItem',
-      'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem', 's3:GetObject']);
+    expect([...new Set(allowed)].sort(byCodeUnit)).toStrictEqual(['cognito-idp:AdminGetUser', 'dynamodb:BatchGetItem',
+      'dynamodb:ConditionCheckItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem',
+      's3:GetObject']);
     expect(overflowPolicies(template)).toStrictEqual([]);
   });
 
   it('holds the boards\' and memberships\' reads and updates in a reads policy of its own, attached to the role alone (7.84.00)', () => {
     const [, reads] = retentionManaged(template).find(([id]) => id.startsWith('RetentionWorkerRetentionReadsPolicy')) ?? [];
-    // Reads and the de-identifying updates only (the audit-row guard's own Deny aside).
-    expect([...new Set(allowedIn(reads))].sort(byCodeUnit)).toStrictEqual(['dynamodb:GetItem', 'dynamodb:Query',
-      'dynamodb:Scan', 'dynamodb:UpdateItem']);
+    // Reads and the de-identifying updates only (the audit-row guard's own Deny aside), and (7.170.00) the directory's
+    // one-account lookup.
+    expect([...new Set(allowedIn(reads))].sort(byCodeUnit)).toStrictEqual(['cognito-idp:AdminGetUser',
+      'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan', 'dynamodb:UpdateItem']);
     expect(JSON.stringify(reads)).toContain(`"Roles":[{"Ref":"${worker().Role['Fn::GetAtt'][0]}"}]`);
     const denies = IamPolicySchema.parse(reads).Properties.PolicyDocument.Statement
       .filter((statement) => statement.Effect === 'Deny');
@@ -450,11 +497,20 @@ describe('voc-retention worker', () => {
     expect(offenders).toStrictEqual([]);
   });
 
-  it('is handed no engineering table or user pool, and holds no grant there, without the engineering agents', () => {
+  it('is handed no engineering table, and holds no grant there, without the engineering agents', () => {
     const variables = worker().Environment.Variables;
-    for (const name of ['ENGINEERING_TABLE', 'AGENTS_TABLE', 'USER_POOL_ID']) expect(variables).not.toHaveProperty(name);
-    expect(statements().filter((s) => s.resource.includes('Engineering') || s.actions.some((a) => a.startsWith('cognito-idp:'))))
-      .toStrictEqual([]);
+    for (const name of ['ENGINEERING_TABLE', 'AGENTS_TABLE']) expect(variables).not.toHaveProperty(name);
+    expect(statements().filter((s) => s.resource.includes('Engineering'))).toStrictEqual([]);
+  });
+
+  it('is handed the user pool in every build, and looks the erased address up with one AdminGetUser, never a listing (7.170.00)', () => {
+    // The prioritization ballots' person (lambda/jobs/retention/board_ballots.py): without USER_POOL_ID the phase
+    // would not apply in a build without the engineering agents.
+    expect(worker().Environment.Variables).toHaveProperty('USER_POOL_ID');
+    expectOneAdminGetUserOnThePool(template, worker().Role['Fn::GetAtt'][0]);
+    // In the reads policy, never the role's own (which keeps the deletes and audit puts, near its size).
+    const [, reads] = retentionManaged(template).find(([id]) => id.startsWith('RetentionWorkerRetentionReadsPolicy')) ?? [];
+    expect(JSON.stringify(reads)).toContain('"Sid":"GetUserForErasure"');
   });
 
   it('bundles the engineering memory\'s erasure and nothing else of the engineering tree (7.84.00)', () => {
@@ -533,9 +589,7 @@ describe('voc-retention with -c engineeringAgents=true (7.84.00, projects 3g3-b)
   });
 
   it('looks the erased address up in the user pool with one AdminGetUser, never a listing', () => {
-    const cognito = engineeringStatements().filter((s) => s.actions.some((a) => a.startsWith('cognito-idp:')));
-    expect(cognito.map((s) => s.actions)).toStrictEqual([['cognito-idp:AdminGetUser']]);
-    expect(cognito.every((s) => s.resource.includes('UserPool'))).toBe(true);
+    expectOneAdminGetUserOnThePool(engineering, engineeringWorker().Role['Fn::GetAtt'][0]);
   });
 
   it('keeps every delete and put in the role\'s own inline policy, the managed ones reading and updating only', () => {
@@ -552,8 +606,9 @@ describe('voc-retention with -c engineeringAgents=true (7.84.00, projects 3g3-b)
     expect(managed.flatMap(([, resource]) => allowedIn(resource)).filter((a) => /Delete|Put|BatchWrite/.test(a)))
       .toStrictEqual([]);
     const policy = (name: string) => allowedIn(managed.find(([id]) => id.startsWith(name))?.[1]);
+    // (The directory's AdminGetUser is the reads policy's since 7.170.00, in every build.)
     expect([...new Set(policy('RetentionWorkerRetentionEngineeringPolicy'))].sort(byCodeUnit)).toStrictEqual([
-      'cognito-idp:AdminGetUser', 'dynamodb:Query', 'dynamodb:UpdateItem']);
+      'dynamodb:Query', 'dynamodb:UpdateItem']);
     const [, engineeringPolicy] = managed.find(([id]) => id.startsWith('RetentionWorkerRetentionEngineeringPolicy')) ?? [];
     expect(JSON.stringify(engineeringPolicy)).toContain(`"Roles":[{"Ref":"${engineeringWorker().Role['Fn::GetAtt'][0]}"}]`);
     expect(overflowPolicies(engineering)).toStrictEqual([]);

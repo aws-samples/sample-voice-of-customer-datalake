@@ -1,12 +1,12 @@
 ---
 item: 7.162.00
 test: voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts::workspace administration > a platform admin creates a workspace at the address suggested from its name
-digest: 2c27a72a86e3b1413ce07bcac15539ce072eb240610f9146fa7ab88f25f5295f
+digest: 606efad60225cd4f3011ca17f894fd9641d0fa227263cabc635cb1ccc57efb34
 verdict: ACCEPT
-evaluator: voc-eval/53
+evaluator: voc-eval/67
 author: voc-mp-b/author
-sha: 9254e55a0
-tree: f7237da34fae5c816fdb50bf65aa82e2ae34cc0c
+sha: 521b43e37
+tree: 804db9ffa2660b9e906d4d265d2e03e53062077b
 checks:
   tests_item: true
   real_path: true
@@ -15,7 +15,6 @@ checks:
   stable_3x: true
   runs_in_gate: true
 ---
-
 ## Item
 
 A platform admin types a workspace's name in Create a workspace, with the slug field empty. The form shows the
@@ -107,3 +106,4 @@ Restored from a byte copy (`cmp` equal to the staged file; vite reloaded it), th
 - **runs_in_gate**: a test in the mock run's spec list, named exactly by `-g`. Its conditional skip did not fire on
   the mock.
 - **Judged again** by voc-eval/53 on voc-lead's carry (tree f7237da3, recorded at 9254e55a0, on origin; the first record sat at 4dc79ff10, which is not): the same break, red at the field's focus check (`toBeFocused`), then green 3/3 (2.7, 2.5, 2.6 s; totals 3.2, 3.1, 3.1 s), with the brief's exact mock commands and a fresh mock each run.
+- **Judged again** by voc-eval/67 on voc-lead's carry of 7.170.00 (tree 804db9ff, at 521b43e37; the spec or a file it imports moved, so its digest did): the same break, red at toBeFocused (17.2s), then green 3/3 (2.6 s, 2.5 s, 2.6 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.

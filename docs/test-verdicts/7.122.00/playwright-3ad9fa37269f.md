@@ -1,12 +1,12 @@
 ---
 item: 7.122.00
 test: voc-datalake/frontend/e2e/tests/source-default-pii.spec.ts::sources without a profile: redact by default > mock: the legacy hint, Add at Redact, switch the default, save, reload; the contact notice
-digest: 2ebb7f1dc19ada47f4011d317ac3869b36490cf07a2ae03052b54f46f1695d60
+digest: 4c6bbf2bb768eb70a77475bc6b6872b0755f68d0a011b897a93ae777ad46257e
 verdict: ACCEPT
-evaluator: voc-eval/28
+evaluator: voc-eval/67
 author: voc-p7110-00/author
-sha: a7c576ec6
-tree: 494f2e2d9e177662c6fa071d17f95638178eb611
+sha: 521b43e37
+tree: 804db9ffa2660b9e906d4d265d2e03e53062077b
 checks:
   tests_item: true
   real_path: true
@@ -15,7 +15,6 @@ checks:
   stable_3x: true
   runs_in_gate: true
 ---
-
 ## Item
 
 Privacy by default: on the Sources page an admin sees what sources without a profile get. An older deployment shows
@@ -106,3 +105,4 @@ each run):
 - **Stable.** Green 3/3, each on a fresh mock; Playwright's web-first expectations, no sleep.
 - **Runs in the gate.** `brief` resolved the title; the spec is in the mock list (`e2e/lib/env.ts`).
 - **Judged again** by voc-eval/28 on 7.133.00's committed tree (494f2e2d; its digest moved with e2e/lib/env.ts): the same break, the save dropping the changed default, red at the PUT body check, then green 3/3 (8.3, 8.4, 8.5 s), a fresh mock for each run.
+- **Judged again** by voc-eval/67 on voc-lead's carry of 7.170.00 (tree 804db9ff, at 521b43e37; the spec or a file it imports moved, so its digest did): the same break, red at the step's own `PUT /settings/sources body` check (4.2s), then green 3/3 (7.7 s, 7.6 s, 7.5 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
