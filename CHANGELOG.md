@@ -17,6 +17,75 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.129.00] - 2026-11-29
+
+A document's comment threads take their workspace through 7.103.00's seam (the first part of slice 3h-S5 of
+docs/multi-workspace.md's project plan; no production behaviour change): with the seam's `RESOLVE` off, as in every
+deployment until the flip (3h-S12), the projects API keeps ignoring `X-Workspace-Id`, and every thread is the
+deployment's exactly as before. Tests turn the seam on to prove the routes are ready.
+
+### Changed
+
+- **The routes threaded** (`api/projects_handler.py` `COMMENT_ROUTES`, 7, in `THREADED_ROUTES`): a document's thread
+  list, a new thread, a reply, resolve, reopen, the marks of what a saved version addressed, and a thread's delete.
+- **The threads are the workspace's**: `shared/document_review_routes.py` `_project_scope` is now the request's scope
+  as the middleware resolved it (`shared/project_request_scope.py` `held_scope`), so in a workspace the document is
+  read in the workspace's project, and the threads are rows of the series' own partition,
+  `WS#{ws}#DCOMMENTS#{project}#{series}`, listed in the project's partition (`COMMENT_SERIES#{series}`, as since
+  7.37.00), never the deployment's `DCOMMENTS#…` or its series registry. Every store these routes call took the
+  workspace since 7.37.00 (3e); the workspace's export, delete and erasure already reach these partitions (3g).
+- **A thread's delete record names the workspace** (`target.workspace`); the record stays in the deployment's
+  `AUDIT#delete` partition, as a product document's does (7.106.00, `api/product_context.py`). The library's and
+  the forms' records of a workspace go to `AUDIT#WS#{ws}`: one shape for a workspace's delete records is a
+  follow-up before the flip.
+- **The review link stays refused in a workspace by name** (`NOT_YET` 3h-S5: the `…/share` routes, its read, create
+  and revoke, and the reviewer routes), so no link is made in a workspace before its reviewers can open it; the
+  thread list reads the series' link pointer in the workspace, which holds none, so it answers `share: null`. Part 2
+  lifts the link routes, the reviewer routes and the board's sign-up trigger together, with the workspace's status
+  check. Until then the web app (not in a workspace before 3h-S11) would get the named refusal from "Share for
+  review" there.
+- **A workspace viewer comments, as a project viewer does** (since 7.37.00: a thread, a reply, resolve and reopen,
+  the delete of their own thread; marking threads addressed and deleting another's need edit): "Roles" in
+  docs/multi-workspace.md and `shared/project_access.py` now say so.
+
+### Upgrade notes
+
+- Nothing to do: no workspace reaches these routes until the flip. A deployment's threads keep their keys.
+
+### Tests
+
+- `lambda/api/test/test_comment_routes_workspace.py` (new, 44 cases, each route its own case for the 404s): with the
+  seam on, in moto, two workspaces and a deployment project, each with a PR/FAQ and one thread of the same id whose
+  text names its scope: A's editor naming B, a non-member on A's project's members map and the deployment's `admins`
+  each get the one 404 of a workspace id that names no workspace on every comment route, before the gate or any
+  thread store is reached; B's admin gets, for A's project, the 404 of a project that exists nowhere; A's list holds
+  A's thread only; a new thread lands in A's series, listed in A's project and not in the deployment's registry; a
+  reply, resolve, reopen and an addressed mark change A's thread only; A's admin's delete removes A's thread only and
+  its record names A; A's viewer (an editor on the project's own map) reads A's threads, comments, replies and
+  resolves there (a viewer may comment, as on a deployment project), deletes their own thread, and marks and deletes
+  no other; the link's three routes stay refused by their slice; with the seam on, a request naming no workspace
+  lists and deletes the deployment's threads; with the seam off the list, a new thread and a delete are the
+  deployment's whatever the header names, the delete's record naming no workspace. Seen red on 7.123.00's code: 17
+  of the 44 (the routes refused in a workspace, `COMMENT_ROUTES` missing); the other 27 are pins that held before and
+  hold after.
+
+### Tenet check
+
+Tenets touched: D8, D4, D5, 4, 6, 7 (TENETS.md).
+
+- **D8, each workspace is its own boundary** (advanced): a workspace's comment threads are its own, on its own
+  project's documents; another workspace's member and a non-member get the one 404 before any read.
+- **D4, full audit and lineage** (held): a thread keeps its author, version and addressed history; its delete is
+  recorded with its workspace.
+- **D5, workspace deletes are recorded** (held): the workspace delete already sweeps every listed comment partition.
+- **4, headless by design** (held): the change is in the API; the web app is unchanged.
+- **6, build it as if it is already a service** (held): no new grant (the projects API's table grant covers the
+  workspace's partitions already).
+- **7, fully serverless** (held): no new resource or fixed cost; the same bounded reads per request.
+
+What it is not: no workspace reaches the threads yet (the flip, 3h-S12); the review links, the reviewer routes and
+the board's sign-up trigger are 3h-S5's part 2; the persona review and "Revise from comments" are jobs (3h-S8).
+
 ## [7.128.00] - 2026-11-29
 
 A test fix: the Product tab's "a second extract in the same minute is a 429" test stops the clock inside one minute, so

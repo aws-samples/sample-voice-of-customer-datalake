@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable, Mapping
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from botocore.exceptions import ClientError
 
@@ -44,7 +44,10 @@ from shared.project_access import (
 from shared.silver_provenance import SYSTEM_ACTOR
 from shared.timestamps import now_iso
 
-__all__ = ['actor_from_event', 'record_delete', 'record_delete_first', 'record_delete_once']
+if TYPE_CHECKING:
+    from shared.ws_repo import WorkspaceScope
+
+__all__ = ['actor_from_event', 'delete_target', 'record_delete', 'record_delete_first', 'record_delete_once']
 
 AUDIT_PK: Final = 'AUDIT#delete'
 #: Each target id / actor field / reason is cut to this many characters.
@@ -148,6 +151,13 @@ def _put_record(table: Any, sort_key: Callable[[str], str], *, kind: str, target
             raise ValueError(f'{name!r} is one of the audit row\'s own fields')
         item[name] = value
     table.put_item(Item=item, ConditionExpression='attribute_not_exists(pk)')
+
+
+def delete_target(workspace: WorkspaceScope | None, **ids: str) -> dict[str, str]:
+    """A delete record's target: the ids, and the workspace's id when the delete was a workspace's (the record stays in
+    the deployment's ``AUDIT#delete`` partition, naming it, as a product document's delete does since 7.106.00); a
+    deployment's delete names none, as before."""
+    return {**ids, 'workspace': workspace.ws} if workspace is not None else dict(ids)
 
 
 def record_delete(

@@ -5,8 +5,9 @@ import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
 
-from shared.delete_audit import actor_from_event, record_delete, record_delete_first, record_delete_once
+from shared.delete_audit import actor_from_event, delete_target, record_delete, record_delete_first, record_delete_once
 from shared.test.moto_tables import create_pk_sk_table
+from shared.ws_repo import WorkspaceScope
 
 
 def _event(**claims: object) -> dict:
@@ -142,3 +143,10 @@ class TestRecordDelete:
         record_delete(table, kind='board', target={'board_id': 'b1'}, actor={'sub': 'u', 'kind': 'admin'})
         rows = table.query(KeyConditionExpression='pk = :p', ExpressionAttributeValues={':p': 'AUDIT#delete'})['Items']
         assert [r['target'] for r in rows] == [{'board_id': 'b1'}]
+
+
+def test_a_workspaces_delete_target_names_its_workspace_and_the_deployments_names_none():
+    ws = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+    assert delete_target(WorkspaceScope(ws), project_id='p1', document_id='d1') == {
+        'project_id': 'p1', 'document_id': 'd1', 'workspace': ws}
+    assert delete_target(None, project_id='p1', persona_id='a1') == {'project_id': 'p1', 'persona_id': 'a1'}

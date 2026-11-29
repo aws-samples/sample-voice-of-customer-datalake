@@ -46,7 +46,7 @@ from shared.batch_get import batch_get_all
 from shared.company_personas import is_company_container
 from shared.converse import ConverseResult, answering_model, converse_chain, converse_detailed
 from shared.decision_records import DECISION_DOCUMENT_TYPE
-from shared.delete_audit import record_delete
+from shared.delete_audit import delete_target, record_delete
 from shared.deleted_sources import DOCUMENT_SORT_KEY_PREFIXES, DeletedSource, mark_citing_documents
 from shared.document_history import (
     delete_document_revisions,
@@ -3479,18 +3479,12 @@ def _after_document_deleted(
     before the delete), the record (naming ``workspace``), the citing documents (``workspace``'s)."""
     if sort_key.startswith('PROTOTYPE#'):
         _delete_prototype_html(project_id, document_id)
-    target = _delete_target(workspace, project_id=project_id, document_id=document_id)
+    target = delete_target(workspace, project_id=project_id, document_id=document_id)
     record_delete(projects_table, kind='document', target=target, actor=actor)
     if revisions:
         record_delete(projects_table, kind='document_revisions', target=target, actor=actor)
     mark_citing_documents(projects_table, project_id, [DeletedSource('document', document_id)], deleted_at=now_iso(),
                           workspace=workspace)
-
-
-def _delete_target(workspace: WorkspaceScope | None, **ids: str) -> dict[str, str]:
-    """An ``AUDIT#delete`` row's target: the ids, and the workspace it was in (``workspace``, as the product documents'
-    delete names it, 7.106.00); the deployment's names none, as before."""
-    return {**ids, 'workspace': workspace.ws} if workspace is not None else dict(ids)
 
 
 def _delete_saved_revisions(project_id: str, document_id: str, *, workspace: WorkspaceScope | None) -> None:
@@ -3911,7 +3905,7 @@ def _after_personas_deleted(
     now = now_iso()
     for source in deleted:
         record_delete(projects_table, kind=kind,
-                      target=_delete_target(workspace, project_id=project_id, persona_id=source.id), actor=actor)
+                      target=delete_target(workspace, project_id=project_id, persona_id=source.id), actor=actor)
     mark_citing_documents(projects_table, project_id, deleted, deleted_at=now, workspace=workspace)
 
 

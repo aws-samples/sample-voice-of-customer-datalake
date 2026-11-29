@@ -1888,6 +1888,104 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.129.00",
+      "aliases": [
+        "7.129.0",
+        "3h-S5"
+      ],
+      "title": "A document's comment threads take their workspace through 7.103.00's seam (the first part of slice 3h-S5 of docs/multi-workspace.md's project plan; no production behaviour change): with the seam's RE…",
+      "source": {
+        "changelog": "7.129.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_a_members_list_holds_their_workspaces_threads_only",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/21",
+          "accepted_at": "6f8c7adfb",
+          "digest": "494ea79da7ae4ab7f1921cbb8e929550621456f7ba01accbd9b578b8fcf55abf",
+          "verdict": "docs/test-verdicts/7.129.00/pytest-272dce6e9a61.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_a_new_thread_lands_in_its_workspaces_series_listed_in_its_project",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/21",
+          "accepted_at": "6f8c7adfb",
+          "digest": "494ea79da7ae4ab7f1921cbb8e929550621456f7ba01accbd9b578b8fcf55abf",
+          "verdict": "docs/test-verdicts/7.129.00/pytest-3faed8430d68.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_a_members_change_reaches_their_workspaces_thread_only[reply]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/21",
+          "accepted_at": "6f8c7adfb",
+          "digest": "494ea79da7ae4ab7f1921cbb8e929550621456f7ba01accbd9b578b8fcf55abf",
+          "verdict": "docs/test-verdicts/7.129.00/pytest-0c7f8178b590.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_a_reopen_reaches_their_workspaces_thread_only",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/21",
+          "accepted_at": "6f8c7adfb",
+          "digest": "494ea79da7ae4ab7f1921cbb8e929550621456f7ba01accbd9b578b8fcf55abf",
+          "verdict": "docs/test-verdicts/7.129.00/pytest-69a506b70053.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_a_threads_delete_removes_their_workspaces_thread_and_records_the_workspace",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/25",
+          "accepted_at": "6f8c7adfb",
+          "digest": "494ea79da7ae4ab7f1921cbb8e929550621456f7ba01accbd9b578b8fcf55abf",
+          "verdict": "docs/test-verdicts/7.129.00/pytest-0e65215fc560.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_a_workspace_viewer_reads_the_threads_and_marks_none_nor_deletes_anothers",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/21",
+          "accepted_at": "6f8c7adfb",
+          "digest": "494ea79da7ae4ab7f1921cbb8e929550621456f7ba01accbd9b578b8fcf55abf",
+          "verdict": "docs/test-verdicts/7.129.00/pytest-d31ca43c4494.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_another_workspaces_member_gets_a_missing_projects_404_for_its_threads[create]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5bbc7f709e2dea5dac5d595ed607b2d04961f6d758241612f8f4cb0411d55360",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_every_threaded_comment_route_has_its_isolation_case",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/21",
+          "accepted_at": "6f8c7adfb",
+          "digest": "494ea79da7ae4ab7f1921cbb8e929550621456f7ba01accbd9b578b8fcf55abf",
+          "verdict": "docs/test-verdicts/7.129.00/pytest-dadac84d842f.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

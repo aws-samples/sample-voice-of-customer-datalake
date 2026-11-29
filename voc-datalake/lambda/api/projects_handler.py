@@ -303,6 +303,16 @@ BOARD_ROUTES: Final = frozenset({
 #: ``AUDIT#delete`` row naming the workspace). A prototype's delete stays refused in a workspace (3h-S7); the project's
 #: delete waits for its links and jobs (3h-S4, part 2).
 DELETE_ROUTES: Final = frozenset({('DELETE', _DOC), ('DELETE', _PERSONA)})
+#: A document's comment threads (3h-S5, part 1): the list, a new thread, a reply, resolve and reopen, the marks of
+#: what a saved version addressed and a thread's delete (shared/document_review_routes.py) read and write the series'
+#: comment partition in the request's scope (``WS#{ws}#DCOMMENTS#{project}#{series}``, listed in the project's own
+#: partition). The review link's routes and the reviewer routes wait for part 2, so no link is made in a workspace
+#: before its reviewers can open it.
+COMMENT_ROUTES: Final = frozenset({
+    ('GET', f'{_DOC}/comments'), ('POST', f'{_DOC}/comments'), ('POST', f'{_DOC}/comments/<comment_id>/replies'),
+    ('POST', f'{_DOC}/comments/<comment_id>/resolve'), ('POST', f'{_DOC}/comments/<comment_id>/reopen'),
+    ('POST', f'{_DOC}/comments/addressed'), ('DELETE', f'{_DOC}/comments/<comment_id>'),
+})
 
 #: The route families threaded after 3h-S3a, each proved by an isolation suite of its own (the file named), so the
 #: core routes' suite (test_project_routes_workspace.py) covers exactly ``THREADED_ROUTES`` minus these.
@@ -312,11 +322,12 @@ THREADED_FAMILIES: Final[dict[str, frozenset[tuple[str, str]]]] = {
     'test_persona_grounding_workspace.py': GROUNDING_ROUTES,
     'test_board_routes_workspace.py': BOARD_ROUTES,
     'test_deletes_workspace.py': DELETE_ROUTES,
+    'test_comment_routes_workspace.py': COMMENT_ROUTES,
 }
 
-#: The routes that act in the request's workspace (3h-S3a; the product routes since 3h-S3b, the decisions and the
-#: personas' evidence since 3h-S3c), as ``(method, Powertools route template)``: each passes the request's scope to
-#: every store and gate call it makes.
+#: The routes that act in the request's workspace (3h-S3a; the product routes since 3h-S3b, the decisions, the
+#: personas' evidence and the board since 3h-S3c, a document's comment threads since 3h-S5), as ``(method, Powertools
+#: route template)``: each passes the request's scope to every store and gate call it makes.
 THREADED_ROUTES: Final = frozenset({
     ('GET', '/projects'), ('POST', '/projects'), ('GET', _P), ('PUT', _P), ('POST', f'{_P}/chat-context'),
     ('PUT', f'{_P}/visibility'), ('POST', f'{_P}/owner'),
@@ -361,12 +372,9 @@ NOT_YET: Final[dict[tuple[str, str], str]] = {
               ('POST', f'{_P}/product-interview/voice-sessions/<session_id>/end')),
     # The project's delete (part 2: its review links, comments and jobs go with it).
     **_family('3h-S4', ('DELETE', _P)),
-    # The document comments, the review links and the reviewer routes.
-    **_family('3h-S5', ('GET', f'{_DOC}/comments'), ('POST', f'{_DOC}/comments'),
-              ('POST', f'{_DOC}/comments/<comment_id>/replies'), ('POST', f'{_DOC}/comments/<comment_id>/resolve'),
-              ('POST', f'{_DOC}/comments/<comment_id>/reopen'), ('POST', f'{_DOC}/comments/addressed'),
-              ('DELETE', f'{_DOC}/comments/<comment_id>'), ('GET', f'{_DOC}/share'), ('POST', f'{_DOC}/share'),
-              ('DELETE', f'{_DOC}/share'), ('GET', '/review/<share_id>'), ('POST', '/review/<share_id>/comments'),
+    # The review links and the reviewer routes (the comment threads since 3h-S5's part 1).
+    **_family('3h-S5', ('GET', f'{_DOC}/share'), ('POST', f'{_DOC}/share'), ('DELETE', f'{_DOC}/share'),
+              ('GET', '/review/<share_id>'), ('POST', '/review/<share_id>/comments'),
               ('POST', '/review/<share_id>/comments/<comment_id>/replies')),
     # The avatars.
     **_family('3h-S6', ('POST', f'{_PERSONA}/regenerate-avatar')),

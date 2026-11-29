@@ -21,9 +21,9 @@ The persona review and "Revise from comments" starts (``…/persona-review``,
 ``…/revise-from-comments``) live in the handler, beside the other assist jobs.
 
 Workspaces (docs/multi-workspace.md, the project plan, 3e; plumbing since 7.37.00): every helper passes its
-``workspace`` to every store it calls. The member routes take theirs from ``_project_scope``, the deployment until the
-switch (3h) resolves ``X-Workspace-Id`` there (the project gate decides a workspace's project only with the caller's
-membership there since 7.101.00, which these routes pass once they resolve one). A reviewer's link
+``workspace`` to every store it calls. The member routes take theirs from ``_project_scope``, the request's scope the
+projects API's middleware resolved (the deployment's until the flip, 3h-S12); in a workspace the middleware serves the
+comment threads' routes (3h-S5, part 1) and refuses the review link's by name until part 2. A reviewer's link
 names its own workspace (``document_share.require_share_for``: the routing row's, nothing a request sent); a link kept
 in a workspace is refused (``NotPerWorkspaceError``, ``REVIEWER_ROUTES_STORE``) once its row is read, before any
 document or thread is read from the workspace or anything is written there, since a reviewer's write would land in
@@ -41,12 +41,13 @@ from shared import document_comments as comments
 from shared import document_series, document_share
 from shared.ai_writing import KIND_AUTONOMOUS, writing_kind
 from shared.aws import is_conditional_check_failure
-from shared.delete_audit import actor_from_event, record_delete
+from shared.delete_audit import actor_from_event, delete_target, record_delete
 from shared.engagement_identity import BoardViewer, board_viewer
 from shared.exceptions import AuthorizationError, ConflictError, NotFoundError, ValidationError
 from shared.logging import tracer
 from shared.project_access import LEVEL_EDIT, Caller, ProjectAccess, claim_text, claims_from_event
 from shared.project_keys import REVIEWER_ROUTES_STORE, require_deployment
+from shared.project_request_scope import held_scope
 from shared.request_body import json_object_body
 from shared.tables import configured_table, get_projects_table
 from shared.ws_repo import WorkspaceScope
@@ -65,9 +66,11 @@ def _table() -> Any:
 
 
 def _project_scope() -> WorkspaceScope | None:
-    """The workspace of a member route's project: the deployment (None) until the switch (3h) resolves the request's
-    ``X-Workspace-Id`` here, from its membership, and the project gate decides the workspace's project."""
-    return None
+    """The workspace of a member route's project: the request's scope as the projects API's middleware resolved it
+    (shared/project_request_scope.py ``held_scope``; the deployment's until the flip, 3h-S12), whose gate decided the
+    project in it with the caller's membership there. In a workspace the middleware serves the comment routes only
+    (3h-S5, part 1); the review link's routes stay refused there by name until part 2."""
+    return held_scope(app.context).workspace
 
 
 def _caller() -> Caller:
@@ -222,7 +225,8 @@ def delete_document_comment(project_id: str, document_id: str, comment_id: str):
     table = _table()
     comments.delete_thread(table, thread, workspace=workspace)
     record_delete(table, kind='document_comment', actor=actor_from_event(app.current_event.raw_event),
-                  target={'project_id': project_id, 'document_id': document_id, 'comment_id': comment_id})
+                  target=delete_target(workspace, project_id=project_id, document_id=document_id,
+                                        comment_id=comment_id))
     return {'success': True, 'comment_id': comment_id}
 
 

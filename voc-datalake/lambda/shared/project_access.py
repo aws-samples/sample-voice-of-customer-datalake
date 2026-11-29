@@ -476,8 +476,9 @@ def _workspace_role(meta: Mapping[str, Any], caller: Caller, membership: Workspa
     3. the workspace's admin role (its admin bypass);
     4. on a ``public`` project, an editor (public means the workspace's members);
     5. the members map;
-    6. the workspace's viewer role reads only ("Roles": a viewer reads the projects shared with them), so it caps
-       whatever 2 to 5 gave at viewer.
+    6. the workspace's viewer role is a project viewer ("Roles": a viewer reads the projects shared with them and
+       comments on their documents, the VIEW routes of ``_ROUTE_OVERRIDES``), so it caps whatever 2 to 5 gave at
+       viewer.
 
     A delegated credential is then capped at editor by ``resolve_access``, as in the deployment.
     """
