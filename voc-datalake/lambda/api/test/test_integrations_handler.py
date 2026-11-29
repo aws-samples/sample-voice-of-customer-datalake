@@ -251,6 +251,71 @@ class TestUpdateCredentials:
         assert saved_secrets['webscraper_webscraper_configs'] == '[]'
 
 
+class TestWebscraperConfigsReservedNames:
+    """A scraper's name is its items' source id (``source_platform_override``), and the whole list saved here is the
+    one ``POST /scrapers`` edits: a new scraper, or one renamed, cannot take the id of a whole-file folder
+    (shared/source_profiles.py ``RESERVED_SOURCE_IDS``), with ``POST /scrapers``'s words; a scraper stored under one
+    keeps saving, by its id."""
+
+    REFUSED = 'is reserved for whole-file uploads; choose another name'
+
+    def _put(self, configs, stored, api_gateway_event, lambda_context):
+        """PUT the list ``configs`` over a secret holding ``stored`` (a list, or a raw string); (status, body, written)."""
+        raw = stored if isinstance(stored, str) else json.dumps(stored)
+        with patch('integrations_handler.secretsmanager') as secrets:
+            secrets.get_secret_value.return_value = {'SecretString': json.dumps({'webscraper_configs': raw})}
+            response, body = _put_webscraper_configs(api_gateway_event, lambda_context, json.dumps(configs))
+        written = secrets.put_secret_value.call_args.kwargs['SecretString'] if secrets.put_secret_value.called else None
+        return response['statusCode'], body, written
+
+    def test_a_new_scraper_named_csv_upload_is_a_400_that_says_to_choose_another_name(
+            self, api_gateway_event, lambda_context):
+        status, body, written = self._put([{'id': 's1', 'name': 'csv_upload'}], [], api_gateway_event, lambda_context)
+        assert (status, body.get('error'), written) == (400, f'The name "csv_upload" {self.REFUSED}', None)
+
+    def test_a_new_scraper_named_json_upload_is_a_400_that_says_to_choose_another_name(
+            self, api_gateway_event, lambda_context):
+        status, body, written = self._put([{'id': 's1', 'name': 'json_upload'}], [], api_gateway_event, lambda_context)
+        assert (status, body.get('error'), written) == (400, f'The name "json_upload" {self.REFUSED}', None)
+
+    def test_a_scraper_renamed_to_json_upload_is_a_400(self, api_gateway_event, lambda_context):
+        stored = [{'id': 's1', 'name': 'Garden shop reviews'}]
+        status, body, written = self._put([{'id': 's1', 'name': 'json_upload'}], stored,
+                                          api_gateway_event, lambda_context)
+        assert (status, body.get('error'), written) == (400, f'The name "json_upload" {self.REFUSED}', None)
+
+    def test_a_new_id_taking_a_stored_scrapers_csv_upload_name_is_a_400(self, api_gateway_event, lambda_context):
+        """The name is kept by the scraper that holds it, not by the list: another id cannot take it."""
+        stored = [{'id': 's1', 'name': 'csv_upload'}]
+        configs = [*stored, {'id': 's2', 'name': 'csv_upload'}]
+        status, _, written = self._put(configs, stored, api_gateway_event, lambda_context)
+        assert (status, written) == (400, None)
+
+    def test_a_config_with_no_id_named_csv_upload_is_a_400_over_a_stored_one(self, api_gateway_event, lambda_context):
+        """A config with no id keeps no name, even over a stored config with no id under the same name."""
+        stored = [{'name': 'csv_upload'}]
+        status, _, written = self._put([{'name': 'csv_upload'}], stored, api_gateway_event, lambda_context)
+        assert (status, written) == (400, None)
+
+    def test_a_swap_that_gives_another_id_the_stored_csv_upload_name_is_a_400(self, api_gateway_event, lambda_context):
+        stored = [{'id': 's1', 'name': 'csv_upload'}, {'id': 's2', 'name': 'Garden shop reviews'}]
+        configs = [{'id': 's1', 'name': 'Garden shop reviews'}, {'id': 's2', 'name': 'csv_upload'}]
+        status, _, written = self._put(configs, stored, api_gateway_event, lambda_context)
+        assert (status, written) == (400, None)
+
+    def test_a_reserved_name_is_a_400_when_the_stored_list_cannot_be_read(self, api_gateway_event, lambda_context):
+        """A stored value that is not a list of scrapers keeps no name: the reserved one is refused (the safe side)."""
+        status, _, written = self._put([{'id': 's1', 'name': 'csv_upload'}], 'not json',
+                                       api_gateway_event, lambda_context)
+        assert (status, written) == (400, None)
+
+    def test_a_stored_scraper_named_csv_upload_still_saves_with_the_whole_list(self, api_gateway_event, lambda_context):
+        stored = [{'id': 's1', 'name': 'csv_upload'}, {'id': 's2', 'name': 'Garden shop reviews'}]
+        configs = [*stored, {'id': 's3', 'name': 'Bakery reviews'}]
+        status, _, written = self._put(configs, stored, api_gateway_event, lambda_context)
+        assert (status, json.loads(json.loads(written or '{}').get('webscraper_configs', 'null'))) == (200, configs)
+
+
 
 class TestGetSourcesStatus:
     """Tests for GET /sources/status endpoint."""

@@ -66,7 +66,7 @@ from shared.plugin_identity import PLUGIN_IDENTIFIER_RULES, S3_IMPORT_SOURCE, is
 from shared.radar_brands import radar_brand_setting
 from shared.request_body import json_body_value, json_object_body
 from shared.run_rows import run_app_id_error, run_execution_id_error, run_status, source_run_partition
-from shared.scraper_limits import INVALID_CONFIGS, scraper_list_error
+from shared.scraper_limits import INVALID_CONFIGS, reserved_name_error, scraper_list_error
 from shared.snapstart import api_route_warmer, botocore_model_warmer, register_snapshot_hooks
 from shared.timestamps import now_iso
 from shared.url_policy import scraper_url_error, validate_url
@@ -231,6 +231,30 @@ def _validate_webscraper_configs(source: str, body: dict) -> None:
         raise ValidationError(error)
     for config in configs:
         error = scraper_url_error(config, validate_url)
+        if error:
+            raise ValidationError(error)
+
+
+def _refuse_reserved_scraper_names(source: str, body: dict, secrets: dict) -> None:
+    """400 when a scraper of a ``webscraper`` ``configs`` value takes a reserved source id as a new name, with
+    ``POST /scrapers``'s words (``shared.scraper_limits.reserved_name_error``): a name stays only when the stored
+    scraper with the same id (``secrets``' ``webscraper_configs``, as read) already had it. Runs after
+    ``_validate_webscraper_configs``, so the value is a bounded list of scrapers. A config with no id, and any config
+    over a stored value that cannot be read, keeps no name (the safe side)."""
+    raw = body.get(WEBSCRAPER_CONFIGS_KEY) if source == WEBSCRAPER_SOURCE else None
+    if not raw:
+        return
+    try:
+        stored_configs = json.loads(secrets.get(f'{WEBSCRAPER_SOURCE}_{WEBSCRAPER_CONFIGS_KEY}') or '[]')
+    except (TypeError, ValueError):
+        stored_configs = []
+    if not isinstance(stored_configs, list):
+        stored_configs = []
+    for config in json.loads(raw):
+        scraper_id = config.get('id')
+        stored = None if scraper_id is None else config_write_guard.find_existing(
+            stored_configs, lambda c, scraper_id=scraper_id: c.get('id') == scraper_id)
+        error = reserved_name_error(config, stored)
         if error:
             raise ValidationError(error)
 
@@ -642,6 +666,10 @@ def update_credentials(source: str):
 
     At most MAX_CREDENTIAL_KEYS_PER_REQUEST keys may be written per request.
 
+    The webscraper's ``configs`` (the list ``POST /scrapers`` edits) is held to that route's list bounds and URL
+    policy before the secret is read, and, once it is read, to its reserved names: no scraper takes ``csv_upload`` or
+    ``json_upload`` as a new name (``_refuse_reserved_scraper_names``).
+
     NOTE: Credential deletion is not currently supported.  Sending null or an
     empty string for a key silently skips it, leaving the stored value unchanged.
 
@@ -690,6 +718,7 @@ def update_credentials(source: str):
 
     try:
         secrets = store.read()
+        _refuse_reserved_scraper_names(source, body, secrets)
 
         prefix = f"{source}_"
         for key, value in body.items():

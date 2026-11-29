@@ -304,6 +304,14 @@ under the same limits), so `POST /scrapers` refuses a save with `400` when:
 The limits apply to admins too. An edit that does not grow an already-oversized
 set of configs is still allowed, so it can be repaired.
 
+**Reserved names.** A scraper's name is its reviews' source id, and `csv_upload` and `json_upload` are the folders of
+the whole-file uploads (`RESERVED_SOURCE_IDS`, `lambda/shared/source_profiles.py`). So a new scraper, or one renamed,
+cannot take either name: `POST /scrapers` and `PUT /integrations/webscraper/credentials`, which saves the whole list,
+both answer `400` with `The name "csv_upload" is reserved for whole-file uploads; choose another name`, and write
+nothing. A scraper stored with an id under one of these names before keeps saving under it, by its id
+(`lambda/shared/scraper_limits.py` `reserved_name_error`); a config with no id is refused (it is never ingested
+anyway). An S3 import never takes one: its source is always `S3 - <folder>`.
+
 ## Processing Pipeline
 
 Scraped data follows the standard processing pipeline:

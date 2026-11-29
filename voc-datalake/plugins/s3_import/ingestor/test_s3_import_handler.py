@@ -107,6 +107,27 @@ class TestGetSourceFromKey:
         from s3_import.ingestor.handler import _get_source_from_key
         assert _get_source_from_key("data.csv") == "S3 - Import"
 
+    def test_a_folder_named_csv_upload_is_not_a_reserved_source_id(self):
+        """An S3 import's source id is always `S3 - <folder>`, so no folder name can make it one of the ids
+        reserved for whole-file uploads (shared/source_profiles.py `RESERVED_SOURCE_IDS`)."""
+        from s3_import.ingestor.handler import _get_source_from_key
+        from shared.source_profiles import RESERVED_SOURCE_IDS
+        source = _get_source_from_key("csv_upload/data.csv")
+        assert (source, source in RESERVED_SOURCE_IDS) == ("S3 - csv_upload", False)
+
+    def test_a_reprocessed_file_of_a_json_upload_folder_is_not_a_reserved_source_id(self):
+        from s3_import.ingestor.handler import _get_source_from_key
+        from shared.source_profiles import RESERVED_SOURCE_IDS
+        source = _get_source_from_key("processed/json_upload/data.json", reprocess=True)
+        assert (source, source in RESERVED_SOURCE_IDS) == ("S3 - json_upload", False)
+
+    def test_a_row_carries_its_files_source_id_as_its_source(self):
+        """The source id above is the item's `source_platform_override`, as given: nothing turns it into a bare
+        folder name on the way."""
+        from s3_import.ingestor.handler import _normalize_row
+        item = _normalize_row({"text": "Fictional review"}, "S3 - csv_upload", "csv_import")
+        assert (item or {}).get("source_platform_override") == "S3 - csv_upload"
+
 
 class TestNormalizeRow:
     def test_returns_none_for_empty_text(self):

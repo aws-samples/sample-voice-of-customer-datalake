@@ -1,11 +1,16 @@
-"""Bounds on the stored web scraper list (``webscraper_configs`` in the shared API-credentials secret).
+"""Bounds on the stored web scraper list (``webscraper_configs`` in the shared API-credentials secret), and its
+reserved-name check.
 
 Two admin routes write that value: ``POST /scrapers`` (one scraper at a time) and
 ``PUT /integrations/webscraper/credentials`` (the whole list). Both apply these bounds, so a typo
 or a runaway client cannot lock integration credentials out of the secret, and the URL policy
-(``shared.url_policy.scraper_url_error``, one DNS check per URL) runs over a bounded list.
+(``shared.url_policy.scraper_url_error``, one DNS check per URL) runs over a bounded list. Both also refuse a
+reserved source id as a new scraper name (``reserved_name_error``).
 """
-from typing import Final
+from collections.abc import Mapping
+from typing import Any, Final
+
+from shared.source_profiles import RESERVED_SOURCE_IDS
 
 MAX_SCRAPERS: Final = 50
 # The whole `webscraper_configs` value. Secrets Manager caps the secret at 64 KiB
@@ -33,4 +38,21 @@ def scraper_list_error(raw: str, configs: object) -> str | None:
         urls = config.get('urls')
         if isinstance(urls, list) and len(urls) > MAX_URLS_PER_SCRAPER:
             return f'A scraper may list at most {MAX_URLS_PER_SCRAPER} urls'
+    return None
+
+
+def reserved_name_error(config: Mapping[str, Any], stored: Mapping[str, Any] | None) -> str | None:
+    """Why ``config`` must not be stored under its name, else None: a scraper's name is its items' source id
+    (``source_platform_override``, plugins/webscraper), and a ``RESERVED_SOURCE_IDS`` folder holds whole-file uploads
+    (shared/source_profiles.py). The name stays only when ``stored``, the stored scraper with ``config``'s id (each
+    caller finds it with ``shared.config_write_guard.find_existing``; None for a new id or a config with no id),
+    already had it.
+
+    Both writers of the list apply it: ``POST /scrapers`` to the one scraper it saves, ``PUT
+    /integrations/webscraper/credentials`` to each scraper of the list it saves.
+    """
+    name = config.get('name')
+    kept = stored is not None and stored.get('name') == name
+    if isinstance(name, str) and name in RESERVED_SOURCE_IDS and not kept:
+        return f'The name "{name}" is reserved for whole-file uploads; choose another name'
     return None

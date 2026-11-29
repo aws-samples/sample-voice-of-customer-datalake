@@ -95,9 +95,13 @@ from shared.radar_brands import radar_brand_setting
 from shared.request_body import json_object_body
 from shared.row_ids import OPAQUE_ID_RE
 from shared.run_rows import run_status, scraper_run_partition
-from shared.scraper_limits import MAX_SCRAPERS, MAX_URLS_PER_SCRAPER, MAX_WEBSCRAPER_CONFIGS_BYTES
+from shared.scraper_limits import (
+    MAX_SCRAPERS,
+    MAX_URLS_PER_SCRAPER,
+    MAX_WEBSCRAPER_CONFIGS_BYTES,
+    reserved_name_error,
+)
 from shared.scraper_run_errors import redacted_scraper_errors
-from shared.source_profiles import RESERVED_SOURCE_IDS
 from shared.tables import get_aggregates_table
 from shared.timestamps import now_iso
 from shared.url_policy import (
@@ -414,13 +418,12 @@ def _normalise_radar_brand(scraper: dict) -> None:
 
 
 def _refuse_reserved_name(scraper: dict, stored: Mapping[str, Any] | None) -> None:
-    """400 when ``scraper`` takes a reserved source id as a new name: a scraper's name is its items' source id
-    (``source_platform_override``, plugins/webscraper), and a ``RESERVED_SOURCE_IDS`` folder holds whole-file uploads
-    (shared/source_profiles.py). A scraper stored under that name before (``stored``) keeps saving."""
-    name = scraper.get('name')
-    kept = stored is not None and stored.get('name') == name
-    if isinstance(name, str) and name in RESERVED_SOURCE_IDS and not kept:
-        raise ValidationError(f'The name "{name}" is reserved for whole-file uploads; choose another name')
+    """400 when ``scraper`` takes a reserved source id as a new name; a scraper stored under it before (``stored``)
+    keeps saving. The rule is ``shared.scraper_limits.reserved_name_error``, which the integrations route's save of the
+    whole list applies too."""
+    error = reserved_name_error(scraper, stored)
+    if error:
+        raise ValidationError(error)
 
 
 def _upserted_configs(configs: list, scraper: dict) -> list:

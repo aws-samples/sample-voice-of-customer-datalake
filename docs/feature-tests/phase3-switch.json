@@ -1709,6 +1709,33 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.124.00",
+      "aliases": [
+        "7.124.0"
+      ],
+      "title": "A fix: the integrations route's save of the deployment's scraper list refuses a reserved source id as a new scraper name, as POST /scrapers has since 7.109.00, and an S3 import is pinned as never pro…",
+      "source": {
+        "changelog": "7.124.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_integrations_handler.py::TestWebscraperConfigsReservedNames::test_a_new_scraper_named_csv_upload_is_a_400_that_says_to_choose_another_name",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "431b352de",
+          "digest": "1fba23292d533a99c3a886ff794b22942463c4e8a94eb097e4b1f2ff1cab41f4",
+          "verdict": "docs/test-verdicts/7.124.00/pytest-f5a8c02eab28.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

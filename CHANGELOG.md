@@ -17,6 +17,68 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.124.00] - 2026-11-29
+
+A fix: the integrations route's save of the deployment's scraper list refuses a reserved source id as a new scraper
+name, as `POST /scrapers` has since 7.109.00, and an S3 import is pinned as never producing one. With a correction to
+7.109.00's notes.
+
+### Fixed
+
+- **`PUT /integrations/webscraper/credentials` refuses a new scraper named `csv_upload` or `json_upload`.** That route
+  saves the whole `configs` list, the same `webscraper_configs` value `POST /scrapers` edits one scraper at a time,
+  and a scraper's name is its items' source id (`source_platform_override`). It checked the list's bounds and URLs
+  only, so a scraper could still take a reserved id there. Each scraper of the list is now checked once the stored
+  secret is read: a reserved name stays only when the stored scraper with the same id already had it; a new scraper,
+  a rename, another id taking a stored scraper's reserved name (a swap of two names included), or a config with no
+  id is the 400 `The name "csv_upload" is reserved for whole-file uploads; choose another name` (`POST /scrapers`'s
+  words), and nothing is written. A stored value that cannot be read keeps no name (the safe side). A list that keeps
+  a scraper stored with an id under one of these ids still saves (a config with no id is never ingested anyway).
+  The rule is one function for both routes, `shared/scraper_limits.py` `reserved_name_error`, which reads
+  `RESERVED_SOURCE_IDS` from `shared/source_profiles.py` (`api/scrapers_handler.py` `_refuse_reserved_name` now calls
+  it, its behaviour unchanged). In a workspace the route already refuses `configs` (saved there through
+  `POST /scrapers` only), so this is the deployment's list.
+- **Corrections to 7.109.00's notes** (its section stays as released):
+  - "an S3 import's folder name, which can still produce such a source id" said more. An S3 import's source id is
+    always `S3 - <folder>` (`S3 - Import` for a file at the bucket's root, and a reprocessed file keeps its folder's:
+    `plugins/s3_import/ingestor/handler.py` `_get_source_from_key`), handed to the item as it is, so no folder name
+    makes it `csv_upload` or `json_upload`. Of the two named there, only the integrations route was open, closed
+    above. Its Tenet check's "the ids `csv_upload` and `json_upload` are reserved for new sources and scrapers" now
+    holds for both scraper routes, and the S3 import never produces one.
+
+### Upgrade notes
+
+- Nothing to do: a scraper already stored with an id under `csv_upload` or `json_upload` keeps saving through either
+  route. A deployment that holds one with no profile still cannot add a profile for it (7.109.00's follow-up,
+  unchanged).
+
+### Tests
+
+- `lambda/api/test/test_integrations_handler.py` `TestWebscraperConfigsReservedNames` (new, 8 cases): a new scraper
+  named `csv_upload`, and one named `json_upload`, each the 400 with its words and nothing written; a rename to
+  `json_upload`; another id taking a stored scraper's `csv_upload`; a swap (`s1` to another name, `s2` to `s1`'s
+  `csv_upload`); a config with no id named `csv_upload` over a stored one with no id; a reserved name over a stored
+  value that is not JSON; and the guard, a list keeping a stored `csv_upload` scraper with a new one beside it, saved
+  as sent. Seen red before the fix: the seven refusals (200 and written); the guard green before and after.
+- `plugins/s3_import/ingestor/test_s3_import_handler.py` `TestGetSourceFromKey` (3 new pins, green before and after):
+  a `csv_upload/` folder gives `S3 - csv_upload`, a reprocessed `processed/json_upload/` file `S3 - json_upload`,
+  neither in `RESERVED_SOURCE_IDS`, and a row carries its file's source id as its `source_platform_override`.
+- `test_scrapers_handler.py`'s reserved-name cases hold on the shared function unchanged.
+
+### Tenet check
+
+Tenets touched: D5, D8 (TENETS.md).
+
+- **D5, customer data is never removed; a legal obligation is the only exception** (advanced): no new source's
+  per-item copies can now land beside the whole-file uploads through the integrations route either, so an erasure's
+  rule for those folders (whole files listed for review, never deleted by a run that was not deleting them) holds for
+  every source a scraper names. A scraper stored under a reserved id keeps working, as before.
+- **D8, each workspace is its own boundary** (held): no workspace path changes; the route still refuses `configs` in a
+  workspace before any read, and the check reads only the deployment's own secret, already read by the save.
+
+What it is not: no change to a stored scraper or profile, no profile for a source already stored under a reserved id
+(7.109.00's follow-up), no change to the S3 import, and no new route, permission or resource.
+
 ## [7.123.00] - 2026-11-29
 
 The prioritization board takes its workspace through 7.103.00's seam (the third part of slice 3h-S3c of
