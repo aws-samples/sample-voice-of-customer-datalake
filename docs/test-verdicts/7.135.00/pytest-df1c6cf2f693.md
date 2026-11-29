@@ -1,12 +1,12 @@
 ---
 item: 7.135.00
 test: voc-datalake/lambda/api/test/test_product_extract_rolling_minute.py::TestTheExtract::test_a_second_extract_0_2_seconds_later_across_a_minute_boundary_is_a_429
-digest: e9878dff1a360f0dbe33cd485820e1e94d45a0f0db42b894e902a56ff3fb0da6
+digest: 49bbda23c244235b4e3b64e1b1c2853610b2f32b130cdc04bfdddf7dd1c00a8e
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/66
 author: voc-mp-b/author
-sha: fc9db36c6
-tree: d9e07ba2d41aa4832aec5986864521952d86c5b4
+sha: 38d1567e9
+tree: e65c0903918b743ff05d1e294aecaf230451adb0
 checks:
   tests_item: true
   real_path: true
@@ -38,13 +38,13 @@ on the line. The command was run on a scratch tree at fc9db36c6 plus the carried
 
 ## Break
 
-The extract's per-minute limit put back as it was before this release: counted under the UTC minute's key, with no
-rolling window. In the scratch tree:
+The per-minute limit put back as it was before 7.135.00: counted under the UTC minute's key, with no rolling window.
 
 ```diff
+diff --git a/voc-datalake/lambda/shared/product_proposals.py b/voc-datalake/lambda/shared/product_proposals.py
 --- a/voc-datalake/lambda/shared/product_proposals.py
 +++ b/voc-datalake/lambda/shared/product_proposals.py
-@@ -720,7 +720,7 @@
+@@ -723,7 +723,7 @@
      ``EXTRACT_WINDOW``, 7.135.00: the UTC calendar minute let 12:00:59.9 and 12:01:00.1 both pass) and its count of
      ``now``'s UTC day, and the person's of that day, in ``workspace`` (``WS#{ws}#…``; None: the deployment's)."""
      day = f'{now:%Y-%m-%d}'
@@ -53,7 +53,7 @@ rolling window. In the scratch tree:
               ONE_PER_WINDOW),
              ({'pk': scoped_pk(workspace, f'PRODUCTX#PROJECT#{project_id}#{day}'), 'sk': 'COUNT'},
               PROJECT_EXTRACTS_PER_DAY),
-@@ -736,7 +736,7 @@
+@@ -739,7 +739,7 @@
      require_deployment(workspace, PRODUCT_EXTRACT_STORE)
      message = (f'Too many extracts: at most {ONE_PER_WINDOW} a minute and {PROJECT_EXTRACTS_PER_DAY} a day per '
                 f'project, {PERSON_EXTRACTS_PER_DAY} a day per person. Try again later.')
@@ -67,36 +67,40 @@ rolling window. In the scratch tree:
 ## Red
 
 ```
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
 collected 1 item
-_ TestTheExtract.test_a_second_extract_0_2_seconds_later_across_a_minute_boundary_is_a_429 _
-<scratch>/voc-datalake/lambda/api/test/test_product_extract_rolling_minute.py:45: in test_a_second_extract_0_2_seconds_later_across_a_minute_boundary_is_a_429
+voc-datalake/lambda/api/test/test_product_extract_rolling_minute.py F    [100%]
+voc-datalake/lambda/api/test/test_product_extract_rolling_minute.py:45: in test_a_second_extract_0_2_seconds_later_across_a_minute_boundary_is_a_429
 E   AssertionError: assert (202, None) == (429, 'rate_limited')
 E     
 E     At index 0 diff: 202 != 429
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_product_extract_rolling_minute.py::TestTheExtract::test_a_second_extract_0_2_seconds_later_across_a_minute_boundary_is_a_429
-============================== 1 failed in 1.00s ===============================
+FAILED voc-datalake/lambda/api/test/test_product_extract_rolling_minute.py::TestTheExtract::test_a_second_extract_0_2_seconds_later_across_a_minute_boundary_is_a_429
+========================= 1 failed, 1 warning in 0.76s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (`cmp` equal to the carried staged file), then three runs:
+After `product_proposals.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_product_extract_rolling_minute.py::TestTheExtract::test_a_second_extract_0_2_seconds_later_across_a_minute_boundary_is_a_429
-============================== 1 passed in 1.00s ===============================
-```
-
-```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_product_extract_rolling_minute.py::TestTheExtract::test_a_second_extract_0_2_seconds_later_across_a_minute_boundary_is_a_429
-============================== 1 passed in 2.16s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_product_extract_rolling_minute.py .    [100%]
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_product_extract_rolling_minute.py::TestTheExtract::test_a_second_extract_0_2_seconds_later_across_a_minute_boundary_is_a_429
-============================== 1 passed in 0.97s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_product_extract_rolling_minute.py .    [100%]
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_product_extract_rolling_minute.py .    [100%]
+========================= 1 passed, 1 warning in 1.12s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -114,3 +118,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_product_extract_rolling_minut
 - **not_tautology**: the status, code, message and instants are the test's literals.
 - **stable_3x**: three green runs, 1 passed each, with no sleep.
 - **runs_in_gate**: a method of `TestTheExtract` in `api/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval/66 on tree e65c0903 (the test file or a suite it imports changed, so its digest moved): the Break, Red and Green above are that run's, made in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

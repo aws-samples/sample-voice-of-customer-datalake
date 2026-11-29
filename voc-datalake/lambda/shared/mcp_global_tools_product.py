@@ -5,7 +5,7 @@ decides every rule (shared/product_source_routes.py, shared/product_proposal_rou
 
 * ``product_get``: ``GET /projects/{id}/product-proposals/latest``: the product form, who wrote each field, the
   sources with their status, and the latest extract's proposal (each field's value, citations, confidence, the value
-  it was proposed against) with its questions.
+  it was proposed against) with its questions, and the model, effort and prompt version its extract ran with.
 * ``product_write``, by ``action``: ``add_url`` → ``POST …/product-docs/urls`` (a public https page as a source);
   ``answer`` → ``POST …/product-docs/answers`` (typed answers as one interview source); ``extract`` →
   ``POST …/product-extract`` (a billed job: follow it with ``projects_get_job``); ``accept`` →

@@ -183,7 +183,7 @@ class TestTheExtract:
         assert (job['error_code'], listing['jobs'][0]['error_code']) == ('timed_out', 'timed_out')
 
 
-def _seed_proposal(projects: Any) -> str:
+def _seed_proposal(projects: Any, **extra: Any) -> str:
     from datetime import UTC, datetime
 
     from shared import product_proposals as proposals
@@ -197,7 +197,7 @@ def _seed_proposal(projects: Any) -> str:
                             'sources': [{'source_id': 'S1', 'doc_id': 'doc_a', 'name': 'a.md', 'kind': 'file',
                                          'chars_sent': 4, 'cut': False}], 'skipped_sources': [],
                             'fields': {**gaps, 'product_name': proposed, 'one_liner': {**proposed, 'value': 'Trips'}},
-                            'questions': []})
+                            'questions': [], **extra})
     return proposal_id
 
 
@@ -220,6 +220,19 @@ class TestTheProposal:
         status, body, _invoke = call(VIEWER, 'GET', LATEST)
         assert (status, body['proposal']['proposal_id'], body['proposal']['fields']['product_name']['value']) == (
             200, proposal_id, 'Orbit')
+
+    def test_the_latest_proposal_names_the_prompt_its_extract_ran_with(self, call, project):
+        """So a live check can confirm which prompt made a proposal (product-extract@3 since 7.112.00) from the API."""
+        from shared.product_extract import PROMPT_VERSION
+        _seed_proposal(project, prompt_version=PROMPT_VERSION)
+        status, body, _invoke = call(VIEWER, 'GET', LATEST)
+        assert (status, body['proposal']['prompt_version']) == (200, 'product-extract@3')
+
+    def test_a_proposal_written_without_one_answers_none(self, call, project):
+        _seed_proposal(project)
+        status, body, _invoke = call(VIEWER, 'GET', LATEST)
+        assert status == 200
+        assert body['proposal']['prompt_version'] is None
 
     def test_a_viewer_may_not_accept_or_dismiss(self, call, project):
         proposal_id = _seed_proposal(project)

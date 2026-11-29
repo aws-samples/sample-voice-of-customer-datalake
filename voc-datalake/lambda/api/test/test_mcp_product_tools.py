@@ -109,9 +109,11 @@ def _over_mcp(lambda_context: Any, tables: Any, tool: Any, minter: dict, args: d
 @pytest.mark.usefixtures('project')
 class TestEndToEnd:
     def test_a_viewers_token_reads_the_proposal(self, lambda_context, tables):
-        proposal_id = _seed_proposal(tables[0])
+        proposal_id = _seed_proposal(tables[0], prompt_version='product-extract@3')
         status, answer = _over_mcp(lambda_context, tables, GET, VIEWER, {})
-        assert (status, answer['proposal']['proposal_id']) == (200, proposal_id)
+        # (7.169.00: with the prompt its extract ran with, as the route answers it)
+        assert (status, answer['proposal']['proposal_id'], answer['proposal']['prompt_version']) == (
+            200, proposal_id, 'product-extract@3')
 
     def test_a_token_never_replaces_a_value_a_person_typed(self, lambda_context, tables):
         proposal_id = _seed_proposal(tables[0])

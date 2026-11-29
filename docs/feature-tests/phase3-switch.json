@@ -1867,9 +1867,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_product_proposal_routes.py::TestTheExtract::test_the_429_holds_when_the_first_extract_starts_at_59_9_seconds",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval2/1",
-          "accepted_at": "431b352de",
-          "digest": "c7beb46fe93e292dd4eda0f7047e2b07be7a78c29952e70fb34ea7d68f8ddc90",
+          "accepted_by": "voc-eval/66",
+          "accepted_at": "38d1567e9",
+          "digest": "1545819dd1a12b878a3fc317532a014a84c8b50b90092a04c55746d5b2f0ecd8",
           "verdict": "docs/test-verdicts/7.128.00/pytest-74a0b116a4ee.md",
           "rejections": []
         }
@@ -2255,9 +2255,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_product_extract_rolling_minute.py::TestTheExtract::test_a_second_extract_0_2_seconds_later_across_a_minute_boundary_is_a_429",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval2/1",
-          "accepted_at": "fc9db36c6",
-          "digest": "e9878dff1a360f0dbe33cd485820e1e94d45a0f0db42b894e902a56ff3fb0da6",
+          "accepted_by": "voc-eval/66",
+          "accepted_at": "38d1567e9",
+          "digest": "49bbda23c244235b4e3b64e1b1c2853610b2f32b130cdc04bfdddf7dd1c00a8e",
           "verdict": "docs/test-verdicts/7.135.00/pytest-df1c6cf2f693.md",
           "rejections": []
         }
@@ -2685,6 +2685,40 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.169.00",
+      "aliases": [
+        "7.169.0"
+      ],
+      "title": "A small API addition for live checks: the latest product proposal names the prompt its extract ran with, so a check can confirm which prompt made it (product-extract@3 since 7.112.00) without reading…",
+      "source": {
+        "changelog": "7.169.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_product_proposal_routes.py::TestTheProposal::test_the_latest_proposal_names_the_prompt_its_extract_ran_with",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/66",
+          "accepted_at": "38d1567e9",
+          "digest": "1545819dd1a12b878a3fc317532a014a84c8b50b90092a04c55746d5b2f0ecd8",
+          "verdict": "docs/test-verdicts/7.169.00/pytest-52db67a402a7.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "The change adds one field, prompt_version, to the JSON answer of GET /projects/{id}/product-proposals/latest (and MCP product_get, which answers the same) for live checks and API clients. No page shows it, no control reads it and no user step changes, so there is no user flow for an end-to-end test to drive; the route test (test_the_latest_proposal_names_the_prompt_its_extract_ran_with) exercises the API answer end to end through the handler.",
+        "proposed_by": "voc-mp-c/author",
+        "reviewed_by": "voc-eval/66",
+        "reviewed_at": "38d1567e9"
+      }
     }
   ]
 }

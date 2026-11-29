@@ -17,6 +17,38 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.169.00] - 2026-11-29
+
+A small API addition for live checks: the latest product proposal names the prompt its extract ran with, so a check
+can confirm which prompt made it (`product-extract@3` since 7.112.00) without reading the table.
+
+### Added
+
+- **`GET /projects/{id}/product-proposals/latest`'s `proposal` carries `prompt_version`** (`shared/product_proposals.py`
+  `proposal_dto`): the value the extract stored with the proposal (`shared/product_extract.py` `PROMPT_VERSION`), and
+  `null` on a proposal written before it was stored. MCP's `product_get`, which answers the same, carries it too
+  ([mcp.md](docs/mcp.md)). Nothing new is stored; the field was already on every row the extract writes.
+
+### Tests
+
+- `lambda/api/test/test_product_proposal_routes.py`:
+  `test_the_latest_proposal_names_the_prompt_its_extract_ran_with` (a proposal seeded with the extract's own
+  `PROMPT_VERSION` answers `product-extract@3`) and `test_a_proposal_written_without_one_answers_none`; both failed
+  before the change.
+- `lambda/api/test/test_mcp_product_tools.py` `test_a_viewers_token_reads_the_proposal` also reads `prompt_version`
+  over MCP's `product_get`.
+- The stack template hashes in `lib/test-support/baseline.json` move only with the version.
+
+### Tenet check
+
+Tenets touched: 4, D4 (TENETS.md).
+
+- **4, headless by design** (advanced): what made a proposal is on the API (and MCP), not only in the table.
+- **D4, full audit and lineage** (advanced): a proposal's answer names the prompt behind it, next to its model and
+  effort.
+
+What it is not: no new stored field, no change to the extract or to the prompt.
+
 ## [7.168.00] - 2026-11-29
 
 A fix: Administration's "Needs attention" no longer asks an administrator to set a person's way of working with AI

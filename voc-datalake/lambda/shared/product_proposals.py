@@ -274,7 +274,9 @@ def _mapping_at(row: Mapping[str, Any], key: str) -> Mapping[str, Any]:
 
 def proposal_dto(row: Mapping[str, Any], state: ContextState, live_doc_ids: Iterable[str]) -> dict[str, Any]:
     """A proposal as GET …/product-proposals/latest answers it: each field with its ``current`` value and whether it
-    changed since the extract, each source with whether it was deleted since."""
+    changed since the extract, each source with whether it was deleted since, and the prompt the extract ran with
+    (``prompt_version``, shared/product_extract.py ``PROMPT_VERSION`` when it was written; None on a row without one),
+    so a live check can tell which prompt made it without a table read."""
     live = set(live_doc_ids)
     stored_fields = _mapping_at(row, 'fields')
     fields = {}
@@ -292,7 +294,8 @@ def proposal_dto(row: Mapping[str, Any], state: ContextState, live_doc_ids: Iter
                for source in (listed if isinstance(listed, list) else []) if isinstance(source, dict)]
     return {'proposal_id': row.get('proposal_id'), 'status': row.get('status'), 'job_id': row.get('job_id'),
             'created_at': row.get('created_at'), 'model_id': model.get('id'), 'effort': model.get('effort'),
-            'sources': sources, 'skipped_sources': _plain(row.get('skipped_sources') or []), 'fields': fields,
+            'prompt_version': row.get('prompt_version'), 'sources': sources,
+            'skipped_sources': _plain(row.get('skipped_sources') or []), 'fields': fields,
             'questions': _plain(row.get('questions') or [])}
 
 
