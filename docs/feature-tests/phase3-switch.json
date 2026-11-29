@@ -2854,6 +2854,43 @@
         }
       ],
       "exemption": null
+    },
+    {
+      "id": "7.178.00",
+      "aliases": [
+        "7.178.0"
+      ],
+      "title": "A fix to an erasure's review list (TENETS.md D5).",
+      "source": {
+        "changelog": "7.178.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_unnamed_copy_review.py::test_a_copy_named_after_another_item_is_kept_and_listed",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/75",
+          "accepted_at": "e8eea1933",
+          "digest": "9513915bf341d4fdac527cfa8bb00a276719760406c2bc28c0573b56d627cff8",
+          "verdict": "docs/test-verdicts/7.178.00/pytest-7245df8324d4.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_unnamed_copy_review.py::test_a_workspace_items_unnamed_copy_is_kept_and_listed",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/75",
+          "accepted_at": "e8eea1933",
+          "digest": "9513915bf341d4fdac527cfa8bb00a276719760406c2bc28c0573b56d627cff8",
+          "verdict": "docs/test-verdicts/7.178.00/pytest-fcbff0663e9d.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

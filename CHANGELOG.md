@@ -17,6 +17,49 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.178.00] - 2026-11-29
+
+A fix to an erasure's review list (TENETS.md D5). A raw copy that an erased item points at, under its own scope's raw
+root but outside the whole-file folders, and that is not the item's own archive, was neither deleted nor listed: kept,
+and never said. It is now listed for review, keys only. Nothing new is deleted.
+
+### Fixed
+
+- **An unnamed copy kept and never listed** (`shared/retention.py` `whole_upload_key`).
+  - An item's `s3_raw_uri` names its own per-item archive, which goes with it, or a whole file of its upload, which is
+    listed. A key in a source's own folder (`raw/{source}/`, or a workspace's `ws/{ws}/raw/{source}/`) that is not the
+    item's own was skipped: the folder filter answered None before the item was asked whether the key was its own.
+    Such keys include a copy named after another item, a versioned copy of another stem, the copy of an item with no
+    `source_id`, an archive written before the collision-free stem under a sanitised or truncated name, and a whole
+    request's file under `raw/{source}/`; an erasure's or a retention window's review list may now hold more keys.
+  - Now any key under the item's own root that is not its own archive (`item_raw_objects`) is returned, kept and
+    listed, as a key outside the root already was (fail closed).
+  - A whole-source erasure's own sweep of `raw/{source}/` deletes such a key and lists nothing it swept, as before.
+  - More keys can reach an erasure's review list (200 keys, then `more`).
+- TENETS.md D5: its follow-up on per-item copies kept and not listed is closed.
+
+### Tests
+
+- `jobs/retention/test/test_unnamed_copy_review.py`, on moto, one case per test:
+  - a copy named after another item with a versioned copy of that stem, a workspace item's unnamed copy, and the
+    copy of an item with no `source_id`: each kept and listed (red before this release: kept, listed nowhere);
+  - `whole_upload_key` returns an unnamed copy (red before: None);
+  - guards: the item's own named copy is still deleted and not listed; a whole-source erasure sweeps an unnamed copy
+    and lists nothing.
+
+### Tenet check
+
+- **D5, customer data is never removed** (advanced): an erasure now says every copy it keeps that its item points at.
+  Nothing new is deleted.
+- **D8, each workspace is its own boundary** (held): a workspace item's keys are judged against its own root; a key
+  outside it was already listed as unknown.
+- No route, stack or stored-data change. The CDK baseline moves only with the version.
+
+What it is not: no deletion of such copies, and a file no item points at (a re-upload's, a corrected row's earlier
+file) is still not listed: that is follow-up d. The web app still shows every listed key under "Uploaded files kept
+because they also hold rows that were not erased", which does not fit a copy that holds only the erased row: a
+follow-up splits that group.
+
 ## [7.172.00] - 2026-11-29
 
 A fix to the prioritization board's admin controls: the page offers the scoring setup's editor and a row's delete

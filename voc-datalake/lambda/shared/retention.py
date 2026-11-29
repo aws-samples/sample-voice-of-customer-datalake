@@ -40,7 +40,8 @@ under the one source its upload named, so a whole-source erasure deletes the fil
 ``delete_whole_upload``), and a deployment paste file or form import original goes with that erasure's sweep of
 ``raw/manual_import/`` or ``raw/feedback_form/``; any other erasure or retention run leaves a whole file and lists it on its
 job / audit row as a file needing review (keys only), because rewriting it without the erased rows would mean
-re-parsing a CSV whose column mapping is not stored.
+re-parsing a CSV whose column mapping is not stored. Any other key an item points at that is not its own archive (in
+its source's folder, named after another item, or outside its scope's root) is listed the same way, never deleted.
 
 Every kept Silver version of a deleted item (``silver/{source}/{feedback_id}/``, the
 item's earlier states, ``shared/silver_provenance.py``) goes with it, every object
@@ -225,9 +226,6 @@ _WHOLE_UPLOAD_PREFIXES: Final = ('raw/csv_upload/', 'raw/json_upload/')
 # per-item folders of source ``feedback_form``, whose first segment is a year). The source profiles reserve the
 # first two as source ids (shared/source_profiles.py ``RESERVED_SOURCE_IDS``).
 _WHOLE_UPLOAD_FOLDERS: Final = ('csv_upload/', 'json_upload/', 'feedback_form/import/')
-# The paste confirm's folder: its whole files beside the per-item archives of source ``manual_import``
-# (whole_upload_key tells them apart).
-_PASTE_FOLDER: Final = 'manual_import/'
 # The s3_import plugin's label for an imported file's items (plugins/s3_import/ingestor/handler.py
 # `_get_source_from_key`) and the folder it keeps the files' originals in under a bronze root
 # (shared/plugin_identity.py `S3_IMPORT_SOURCE`, which plugins/_shared/raw_original.py files them under).
@@ -548,7 +546,10 @@ def whole_upload_key(item: Mapping[str, Any], bucket: str) -> str | None:
     release; the file's body holds ``job_id`` and ``final_reviews``, which an operator can check, and which this
     run does not read, since the key is listed either way), or a key the run cannot place, listed all the same. In a
     workspace's CSV / JSON or form import folder only a versioned per-item copy (``{stem}/{sha16}.{ext}``, a shape no whole file
-    has) named after the item is its own: a source stored under a reserved id before 7.109.00 wrote those.
+    has) named after the item is its own: a source stored under a reserved id before 7.109.00 wrote those. Elsewhere
+    under the root (a source's own folder, ``raw/{source}/``), a key that is not the item's own archive (named after
+    another item, a versioned copy of another stem, the copy of an item with no ``source_id``) is returned as well
+    (7.178.00; before it, such a key was neither deleted nor listed: a copy kept and never said, TENETS.md D5).
 
     A key outside the item's own root (another workspace's, the deployment's for a workspace item, or under no
     workspace at all) is never a whole file of this scope, and no per-item delete follows it: it is returned too, an
@@ -563,9 +564,8 @@ def whole_upload_key(item: Mapping[str, Any], bucket: str) -> str | None:
     root = raw_root(item_scope(item))
     if not key.startswith(root):
         return key
-    if not key.removeprefix(root).startswith((*_WHOLE_UPLOAD_FOLDERS, _PASTE_FOLDER)):
-        return None
-    # The item's own per-item copy there (in a whole-file folder a versioned one only: ``_own_raw_key``) goes with it.
+    # The item's own per-item copy (in a whole-file folder a versioned one only: ``_own_raw_key``) goes with it. Any
+    # other key under the root, in any folder, is one the per-item delete does not take: listed, never left unsaid.
     return None if item_raw_objects(item, bucket) is not None else key
 
 
