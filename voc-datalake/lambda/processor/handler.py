@@ -46,7 +46,7 @@ from aws_lambda_powertools.utilities.typing import LambdaContext
 from botocore.exceptions import BotoCoreError, ClientError
 from pydantic import ValidationError
 
-from shared import radar_store, workspace_deletes
+from shared import radar_store, raw_file_links, workspace_deletes
 from shared.aws import get_bedrock_client, get_dynamodb_resource, is_conditional_check_failure
 from shared.batch import ConcurrentSqsBatchProcessor, batch_lambda_handler
 from shared.categorization import (
@@ -760,6 +760,48 @@ def _handled_as_existing(raw_record: dict, source_display: str, feedback_id: str
     return False
 
 
+def _link_skipped(raw_record: dict, scope: WorkspaceScope | None) -> None:
+    """(Follow-up d) Every way a record ends "skipped, duplicate" links its upload file: the duplicate check, a result
+    the idempotency layer answers from the record's first copy within its hour (``_process_feedback_idempotent``:
+    that copy's ``None``), and a put lost to a concurrent first ingest (``_after_lost_put``). Not for a record that
+    refreshes its item (an issue, a CSV correction: the correction keeps its earlier file itself)."""
+    if _refreshable(raw_record):
+        return
+    source_display = raw_record.get('brand_name', '') or raw_record.get('source_platform', 'unknown')
+    _link_reupload(raw_record, item_key(scope, source_display, feedback_id_of(raw_record)), scope)
+
+
+def _link_reupload(raw_record: dict, key: dict, scope: WorkspaceScope | None) -> None:
+    """(Follow-up d) A skipped duplicate that came in another upload file: that file's URI joins the stored item's
+    ``also_in_files`` (shared/raw_file_links.py), one conditional write, so an erasure of the item lists it. Nothing
+    for a record naming no upload file of the item's scope; a refused condition (linked already, the item's own
+    file) adds nothing, and one refused because the set is full marks the item ``linked_files_more`` instead (a
+    second conditional write, once), so its erasure reviews its upload folders. Best effort: a failed write is
+    logged, and the record is still a duplicate."""
+    uri = raw_record.get('s3_raw_uri')
+    if not isinstance(uri, str) or not raw_file_links.linkable(key, uri, os.environ.get('RAW_DATA_BUCKET', '')):
+        return
+    view = table_view(scope, feedback_table)
+    try:
+        try:
+            view.update_item(key, **raw_file_links.link_kwargs(uri), ReturnValuesOnConditionCheckFailure='ALL_OLD')
+            count_metric('UploadFileLinked')
+        except ClientError as error:
+            if not is_conditional_check_failure(error):
+                raise
+            # (the refused item as it was: the second write only when the refusal was the cap, so a redelivered copy
+            # of a linked file costs one write, not two)
+            if not raw_file_links.refused_for_the_cap(error.response.get('Item'), uri):
+                return
+            view.update_item(key, **raw_file_links.more_kwargs(uri))
+            count_metric('UploadFilesPastTheCap')
+    except ClientError as error:
+        if not is_conditional_check_failure(error):
+            logger.warning('An upload file was not linked to its stored item', extra={'error_type': 'ClientError'})
+    except BotoCoreError as error:
+        logger.warning('An upload file was not linked to its stored item', extra={'error_type': type(error).__name__})
+
+
 @tracer.capture_method
 def process_feedback(raw_record: dict, scope: WorkspaceScope | None = None) -> dict | None:
     """
@@ -1079,6 +1121,7 @@ def _after_lost_put(raw_record: dict, processed_item: dict, scope: WorkspaceScop
               if _refreshable(raw_record) else None)
     if stored is None:
         count_metric("DuplicatesSkipped")
+        _link_skipped(raw_record, scope)
         return {"status": "skipped", "reason": "duplicate"}
     return {"status": f"source_update_{_refresh(stored, raw_record, scope)}",
             "feedback_id": processed_item['feedback_id']}
@@ -1249,6 +1292,7 @@ def _process_record(raw_record: dict) -> dict:
 
         # Skip if duplicate was detected
         if processed_item is None:
+            _link_skipped(raw_record, scope)
             return {"status": "skipped", "reason": "duplicate"}
 
         if not write_to_dynamodb(processed_item, scope):

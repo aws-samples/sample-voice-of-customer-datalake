@@ -42,10 +42,10 @@ a re-enrichment.
 import hashlib
 import json
 import os
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 from functools import cache
-from typing import Any
+from typing import Any, Final
 
 from shared.categorization import Enrichment
 from shared.csv_datasets import is_csv_replace
@@ -64,6 +64,10 @@ UPDATE_UNCHANGED = 'unchanged'
 #: record's idempotency key (Powertools hashes the whole key again before storing it).
 FINGERPRINT_LENGTH = 16
 ISSUE_ATTRIBUTES = 'issue_attributes'
+#: The most members ``ItemUpdate.add_to_set`` lets a string set hold (follow-up d: an item's ``also_in_files``, the
+#: whole files it was also in). Each member is an S3 URI of at most about 1 KiB, so a full set stays far under
+#: DynamoDB's 400 KB item limit, and one item's links can never fill an erasure's review list (200 keys).
+MAX_SET_MEMBERS: Final = 20
 
 
 #: The processor env var naming the update-capable sources, a JSON array the CDK renders from the
@@ -172,6 +176,7 @@ class ItemUpdate:
         self.values: dict[str, Any] = {}
         self.sets: list[str] = []
         self.removes: list[str] = []
+        self.adds: list[str] = []
         self.conditions: list[str] = ['attribute_exists(#pk)']
 
     def assign(self, fields: Mapping[str, Any]) -> None:
@@ -185,6 +190,22 @@ class ItemUpdate:
             placeholder = f':f{len(self.values)}'
             self.values[placeholder] = value
             self.sets.append(f'{alias} = {placeholder}')
+
+    def add_to_set(self, field: str, values: Iterable[str]) -> None:
+        """ADD ``values`` to the string set ``field`` (follow-up d), the update held by its condition to a set of
+        at most ``MAX_SET_MEMBERS`` members afterwards (counting each value as new: a value already there only makes the bound
+        tighter): an update that could pass the cap fails its condition, as a concurrent one's would. Nothing for no
+        (non-empty) values."""
+        members = {value for value in values if value}
+        if not members:
+            return
+        alias = f'#a{len(self.names)}'
+        self.names[alias] = field
+        placeholder, bound = f':a{len(self.values)}', f':b{len(self.values)}'
+        self.values[placeholder] = members
+        self.values[bound] = MAX_SET_MEMBERS - len(members) + 1
+        self.adds.append(f'{alias} {placeholder}')
+        self.conditions.append(f'(attribute_not_exists({alias}) OR size({alias}) < {bound})')
 
     def require_unchanged(self, stored: Mapping[str, Any], field: str) -> None:
         """The update only lands if ``field`` is still what was read (absent stays absent)."""
@@ -209,9 +230,12 @@ class ItemUpdate:
         self.conditions.append('(attribute_not_exists(#category_source) OR #category_source <> :manual)')
 
     def kwargs(self) -> dict:
-        expression = 'SET ' + ', '.join(self.sets)
+        clauses = [f'SET {", ".join(self.sets)}'] if self.sets else []
         if self.removes:
-            expression = f"{expression} REMOVE {', '.join(self.removes)}"
+            clauses.append(f"REMOVE {', '.join(self.removes)}")
+        if self.adds:
+            clauses.append(f"ADD {', '.join(self.adds)}")
+        expression = ' '.join(clauses)
         return {
             'Key': self.key,
             'UpdateExpression': expression,

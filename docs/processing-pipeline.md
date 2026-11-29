@@ -105,6 +105,20 @@ already stored. A duplicate is skipped (`DuplicatesSkipped`). Two kinds of messa
 stored item in place instead: an issue-tracker item whose content changed (`github_issues`), and a
 CSV dataset row the uploader confirmed as an update ([csv-import.md](csv-import.md)).
 
+A skipped duplicate that came in another upload file (a CSV / JSON upload or a form import's original of the item's
+own scope, 7.179.00) keeps that file on the stored item: one conditional `UpdateItem` adds its URI to the item's
+`also_in_files` (`UploadFileLinked`), so an erasure of the item lists the file for review
+([source-policies.md](source-policies.md)). A CSV correction keeps its earlier file there in the same update. The set
+holds at most 20 files (`MAX_SET_MEMBERS`). The 21st is not recorded, and the item says so: `linked_files_more`
+(`UploadFilesPastTheCap`, set once, by a second conditional write on the re-upload path or in the correction's own
+update). An erasure of a marked item lists its scope's upload folders (the CSV and JSON upload folders and the form
+imports' originals folder, `retention.upload_folders`) for review besides the files it names, so the file it could not record is still covered.
+Cost: one
+write per re-uploaded upload-file row (one whose file the item holds already is refused by the condition: a write
+unit, no change and no stream record), and the stream MODIFY it emits costs the aggregator one claim write and no counter write (no counted field
+changed). A 10x re-upload burst is 10x those writes on the feedback table's partition of the source, spread across
+items: no hot key.
+
 ## Step 4: Language processing
 
 - **Language detection:** Amazon Comprehend detects the original language.

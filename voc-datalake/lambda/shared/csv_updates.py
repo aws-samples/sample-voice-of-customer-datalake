@@ -32,11 +32,13 @@ as a duplicate, so a corrected spreadsheet amends its rows rather than doubling 
 """
 from __future__ import annotations
 
+import os
 from collections.abc import Mapping
 from decimal import Decimal
 from typing import Any
 
 from shared.feedback_partitions import CHANNEL_INDEX_PARTITION, channel_partition
+from shared.raw_file_links import keep_earlier_file
 from shared.silver_provenance import REASON_CSV_CORRECTION, SYSTEM_ACTOR, change_stamp
 from shared.source_profiles import PII_ALLOW, PII_SUMMARY_ONLY
 from shared.source_updates import UPDATE_APPLY, UPDATE_UNCHANGED, ItemUpdate, text_changed
@@ -115,4 +117,7 @@ def csv_update(
         update.require_unchanged(stored, 'dimensions')
         if moves_category:
             update.require_not_manual_category()
+    # (Follow-up d) A correction from another upload file moves ``s3_raw_uri`` to it: the earlier file still holds
+    # the row's older version, so it joins ``also_in_files`` in this same update, and an erasure lists it.
+    keep_earlier_file(update, stored, fields.get('s3_raw_uri'), os.environ.get('RAW_DATA_BUCKET', ''))
     return update.kwargs()

@@ -2891,6 +2891,83 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.179.00",
+      "aliases": [
+        "7.179.0"
+      ],
+      "title": "A fix to an erasure's review list (TENETS.md D5, follow-up d).",
+      "source": {
+        "changelog": "7.179.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_reupload_file_links.py::test_a_re_upload_of_the_row_links_its_file_to_the_stored_item",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "c0f32e83c",
+          "digest": "cadd159f42a901c669686b915a3cf2aa1491d3478ca6ba4d76d371a330420f23",
+          "verdict": "docs/test-verdicts/7.179.00/pytest-f2ce4d0a552e.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_reupload_file_links.py::test_a_correction_keeps_the_earlier_file_linked",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "c0f32e83c",
+          "digest": "cadd159f42a901c669686b915a3cf2aa1491d3478ca6ba4d76d371a330420f23",
+          "verdict": "docs/test-verdicts/7.179.00/pytest-632e74fba633.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_linked_files_review.py::test_an_erasure_lists_the_items_file_and_each_file_it_was_also_in",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/76",
+          "accepted_at": "9030a080d",
+          "digest": "0bd5dba106fabd17c4a4761aebeaca756a9b469ce97711f8b85c25a542b69985",
+          "verdict": "docs/test-verdicts/7.179.00/pytest-67ce9c698a82.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_linked_files_cap.py::test_the_file_past_the_cap_marks_the_item_and_is_not_recorded",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "c0f32e83c",
+          "digest": "b69988b6677c7fc9bac650d0fd3539b03e118eedcae7c88748bdcbfae27324e9",
+          "verdict": "docs/test-verdicts/7.179.00/pytest-c996d132c418.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_linked_files_past_the_cap.py::test_an_item_past_the_cap_has_its_upload_folders_listed",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/76",
+          "accepted_at": "9030a080d",
+          "digest": "04e0f90dd3bd9e15ef159e43a0b95bc67593cd2aadb0239a3e90271c6040af99",
+          "verdict": "docs/test-verdicts/7.179.00/pytest-73c9c7347286.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_reupload_links_cached_paths.py::test_a_copy_the_idempotency_layer_answers_from_its_first_still_links_its_file",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "c0f32e83c",
+          "digest": "c6a39593b844c7908a1d7de6a1292b66d8a708c7b9d0c78ee128aa9362b2f1e0",
+          "verdict": "docs/test-verdicts/7.179.00/pytest-321ada5cb512.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

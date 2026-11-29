@@ -17,6 +17,88 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.179.00] - 2026-11-29
+
+A fix to an erasure's review list (TENETS.md D5, follow-up d). A row seen again in another whole file left that file
+named by no item, so an erasure of the item never listed it: a re-upload's file was dropped with the skipped duplicate,
+and a CSV correction overwrote the earlier file's URI. Each such file is now kept on the item and listed by its
+erasure. The one new deletion: the deployment's whole-source erasure of a source, which already deletes the source's
+own CSV / JSON uploads, now deletes the linked ones too.
+
+### Fixed
+
+- **Files a row was also in, kept on the item** (`shared/raw_file_links.py`, new).
+  - The processor (`processor/handler.py` `_link_skipped`, `_link_reupload`): a record skipped as a duplicate whose
+    `s3_raw_uri` is an upload file of the item's own scope (a CSV / JSON upload or a form import's original,
+    `retention.is_upload_file`) adds it to the stored item's string set `also_in_files`. That covers all three ways a
+    copy is skipped: the duplicate check, the idempotency layer answering a copy within its hour from the first copy's
+    result, and a put lost to a concurrent first ingest. One conditional `UpdateItem`, with no read first: the item
+    there, the URI neither its own file nor linked already, the set under its cap. Counted as `UploadFileLinked`.
+  - A CSV correction (`shared/csv_updates.py` `csv_update`) adds the earlier `s3_raw_uri` to `also_in_files` in the
+    correction's own update, so the two land together or not at all.
+  - Another scope's file, another bucket's, a per-item archive or a `..` key is never linked.
+- **The cap, and the file past it.** The set holds at most 20 (`MAX_SET_MEMBERS`, `shared/source_updates.py`, with its
+  reason: about 1 KiB a URI, far under the 400 KB item limit, and one item never fills a review list of 200). The 21st
+  file is not recorded, and the item says so: `linked_files_more`. On the re-upload path the refused link returns the
+  item as it was (`ALL_OLD`), and a second conditional write sets the marker once, only when that refusal was the cap
+  (`UploadFilesPastTheCap`); a correction sets it in its own update, and still lands.
+- The link and the marker are retention bookkeeping, not content: they are not stamped or versioned (TENETS.md D4
+  names the exception). A correction that adds one is stamped and versioned as a correction, as before.
+- **The erasure lists them** (`jobs/retention/copies.py`): every linked file under the same rule as the item's own
+  file (kept and listed; the deployment's own whole-source erasure deletes its own CSV / JSON uploads, as before). A
+  marked item has its scope's upload folders listed for review besides the files it names, once per run, so the file
+  it could not record is still within what the review covers.
+- `ItemUpdate.add_to_set` (`shared/source_updates.py`): an `ADD` clause beside `SET` and `REMOVE`, held to the cap by
+  its own condition; no values add nothing.
+- `shared/retention.py`: `uri_key`, `is_upload_file` and `upload_folders`, public for the links.
+- Items stored before this release carry no links: a file they were also in is still not listed.
+
+### Tests
+
+- `shared/test/test_item_update_add_to_set.py` (on moto): the ADD clause and its values; the cap refusing an update
+  that would pass it and taking one that fits; no values add nothing; SET, REMOVE and ADD landing together.
+- `shared/test/test_raw_file_links.py`: what is linkable, the link's condition, a correction's earlier file, a full or
+  holding set never blocking a correction, the keys an erasure lists.
+- `processor/test/test_reupload_file_links.py` (through `record_handler`): a re-upload links its file (red before
+  this release); a file is linked once, the item's own never; another scope's file or a per-item archive never; a
+  correction keeps the earlier file (red before).
+- `processor/test/test_reupload_links_cached_paths.py`: a copy the idempotency layer answers from its first, and a
+  put lost to a concurrent first ingest, each link their file (red with only the duplicate check linking); an item
+  stored with no `s3_raw_uri` (its first archive's put failed) still gets its re-upload's file.
+- `processor/test/test_linked_files_cap.py`: the 21st file marks the item and is not recorded (red without the
+  marker's write); a held file marks nothing; a correction past the cap marks the item and lands.
+- `jobs/retention/test/test_linked_files_review.py` (the erasure job): the item's file and each linked file listed
+  (red before); a linked file of another scope listed, never deleted; the whole-source erasure deletes its linked
+  uploads too.
+- `jobs/retention/test/test_linked_files_past_the_cap.py`: a marked item's upload folders listed (red without the
+  listing); an unmarked item lists none.
+
+### Tenet check
+
+- **D5, customer data is never removed** (advanced): an erasure now says every file the item's row is still in,
+  recorded or (past the cap) by folder. Only a whole-source erasure deletes a linked file, and only the deployment's
+  own CSV / JSON upload of that source, as it did its first file. Its gaps row says what stays open (items stored
+  before this release, a CSV dataset upload's unchanged rows, a re-pasted review's paste file).
+- **D4, full audit and lineage** (held, one exception written into its row): the link is bookkeeping for the erasure,
+  not a change to the item's content, so it carries no change stamp and keeps no Silver version.
+- **D8, each workspace is its own boundary** (held): only an upload file of the item's own scope is linked, and the
+  write goes through the workspace's table view.
+- **6, build it as if it is already a service** (held): the link is best effort; a failed write is logged, and the
+  record is still a duplicate.
+- **7, fully serverless** (held): per re-uploaded row in an upload file, one conditional write (a redelivered copy of
+  a linked file too: refused, no change, no stream record; two writes only past the cap), and a link's stream MODIFY
+  costs the aggregator one claim write and no counter write. Spread across items: no hot key. A 10x
+  re-upload burst is 10x those writes. Written in docs/processing-pipeline.md.
+- No route or stack change. The CDK baseline moves only with the version.
+
+What it is not: no deletion of linked files outside a whole-source erasure, no back-fill for items stored before this
+release, and the web app's review groups are unchanged. Still open (TENETS.md D5), follow-ups:
+- a CSV dataset upload's unchanged rows are left out of the queue (`shared/csv_dataset_plan.py`), so the file
+  archived with them is linked to none of their items; linking them needs a queued link (an upload may hold 50,000
+  rows, too many writes for the request);
+- a paste's whole file (`manual_import/…/{job_id}.json`) is not an upload file here: a re-pasted review skipped as a
+  duplicate does not link it (rare: a paste's rows take a new `manual-{job}-{n}` id each time).
+
 ## [7.178.00] - 2026-11-29
 
 A fix to an erasure's review list (TENETS.md D5). A raw copy that an erased item points at, under its own scope's raw

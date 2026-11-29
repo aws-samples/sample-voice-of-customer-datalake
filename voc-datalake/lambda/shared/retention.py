@@ -109,6 +109,7 @@ __all__ = [
     'holds_files',
     'import_originals_prefix',
     'is_deletable_upload',
+    'is_upload_file',
     'item_feedback_id',
     'item_scope',
     'item_source',
@@ -116,6 +117,8 @@ __all__ = [
     'retention_cutoffs',
     'retention_filter',
     'silver_source_prefix',
+    'upload_folders',
+    'uri_key',
     'whole_upload_key',
 ]
 
@@ -569,6 +572,19 @@ def whole_upload_key(item: Mapping[str, Any], bucket: str) -> str | None:
     return None if item_raw_objects(item, bucket) is not None else key
 
 
+def is_upload_file(item: Mapping[str, Any], key: str) -> bool:
+    """Whether ``key`` is a CSV / JSON upload or a form import's original below the raw root of ``item``'s own
+    scope (``_WHOLE_UPLOAD_FOLDERS``): a whole file an item can be found in again (follow-up d's links)."""
+    return _in_whole_folder(key, raw_root(item_scope(item)))
+
+
+def upload_folders(item: Mapping[str, Any]) -> list[str]:
+    """The whole-file folders below the raw root of ``item``'s own scope (``_WHOLE_UPLOAD_FOLDERS``), for a review
+    list that cannot name the file (follow-up d: an item in more upload files than it records)."""
+    root = raw_root(item_scope(item))
+    return [root + folder for folder in _WHOLE_UPLOAD_FOLDERS]
+
+
 def is_deletable_upload(key: str) -> bool:
     """Whether ``key`` is a whole file a whole-source erasure deletes itself: the deployment's CSV / JSON upload."""
     return key.startswith(_WHOLE_UPLOAD_PREFIXES)
@@ -576,7 +592,11 @@ def is_deletable_upload(key: str) -> bool:
 
 def _raw_uri_key(item: Mapping[str, Any], bucket: str) -> str | None:
     """The object key of ``item``'s ``s3_raw_uri`` in ``bucket`` (an object, never a folder), or None."""
-    uri = item.get('s3_raw_uri')
+    return uri_key(item.get('s3_raw_uri'), bucket)
+
+
+def uri_key(uri: object, bucket: str) -> str | None:
+    """The object key an ``s3://{bucket}/{key}`` URI names (an object, never a folder, no ``..``), or None."""
     if not isinstance(uri, str) or not bucket:
         return None
     parsed = urlparse(uri)

@@ -2051,8 +2051,10 @@ def process_deleted_feedback(item: dict) -> bool:
 def process_modified_feedback(old_item: dict, new_item: dict) -> int | None:
     """Move an item between buckets after an in-place edit.
 
-    The ingestion path cannot emit MODIFY (`processor/handler.py` writes with a
-    single `put_item`), but the Data Explorer's `PUT /data-explorer/feedback`
+    The ingestion path writes a new item with a single `put_item`; its in-place
+    writes (an issue refresh, a CSV correction, and since follow-up d a re-upload's
+    `also_in_files` link, which changes no counted field and so writes nothing
+    here) and the Data Explorer's `PUT /data-explorer/feedback`
     edits records in place and its allowlist includes `category`,
     `sentiment_label`, `sentiment_score` and `urgency` — four of the dimensions
     `counter_dimensions` buckets on. So MODIFY is not hypothetical, and skipping

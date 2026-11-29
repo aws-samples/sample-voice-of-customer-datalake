@@ -24,7 +24,7 @@ from typing import Any, Final
 
 from jobs.retention import exports, workspaces
 from jobs.retention.runs import MODE_ERASE, note_erased_source, note_lineage_workspace, note_review_file
-from shared import retention
+from shared import raw_file_links, retention
 from shared.legal_basis import legal_basis_or_legacy
 from shared.retention import SOURCE_FIELD, STORE_FEEDBACK, STORE_RADAR, WORKSPACE_ITEM_COUNTER, item_source
 from shared.retention import item_feedback_id as _feedback_id
@@ -101,7 +101,8 @@ class ItemDeleter:
         self._tables = tables
         # Whole-file uploads already deleted in this invocation (a repeat would only list nothing).
         self._uploads_done: set[str] = set()
-        # S3 import originals folders already looked at in this invocation (listed once each).
+        # Folders already looked at in this invocation, listed once each: S3 import originals, and (follow-up d) the
+        # upload folders of an item that was in more files than it records.
         self._originals_seen: set[str] = set()
 
     def delete(self, item: Mapping[str, Any], store: str) -> None:
@@ -132,20 +133,40 @@ class ItemDeleter:
         """List the S3 import originals folder of the item's scope for review (no row says which file it came
         from, shared/retention.py), when the folder holds any file."""
         prefix = retention.import_originals_prefix(item)
-        if prefix is None or prefix in self._originals_seen or not self._bucket:
+        if prefix is not None:
+            self._listed_folder(prefix)
+
+    def _listed_folder(self, prefix: str) -> None:
+        """``prefix`` listed for review once per invocation, when it holds any file (keys only)."""
+        if prefix in self._originals_seen or not self._bucket:
             return
         self._originals_seen.add(prefix)
         if retention.holds_files(self._s3, self._bucket, prefix):
             note_review_file(self._run, prefix)
 
     def _whole_upload(self, item: Mapping[str, Any]) -> None:
-        """The whole file the item came from, in either scope (``retention.whole_upload_key``): kept and listed for
-        review, except that the whole-source erasure of the item's source deletes the deployment's CSV / JSON upload
-        and leaves a file under ``raw/{source}/`` (a paste's, a form import's original) to its own sweep of that
-        folder (``handler._sweep_raw``); a file no sweep reaches is listed."""
-        key = retention.whole_upload_key(item, self._bucket)
-        if key is None:
-            return
+        """The whole file the item came from, in either scope (``retention.whole_upload_key``), and (follow-up d)
+        each file it was also in (``raw_file_links.linked_keys``: a re-upload's, a corrected row's earlier file):
+        kept and listed for review, except that the whole-source erasure of the item's source deletes the
+        deployment's CSV / JSON upload and leaves a file under ``raw/{source}/`` (a paste's, a form import's
+        original) to its own sweep of that folder (``handler._sweep_raw``); a file no sweep reaches is listed."""
+        first = retention.whole_upload_key(item, self._bucket)
+        if first is not None:
+            self._one_upload(item, first)
+        for key in raw_file_links.linked_keys(item, self._bucket):
+            if key == first:
+                continue
+            if retention.is_upload_file(item, key):
+                self._one_upload(item, key)
+            else:
+                # (a stored link that is no upload file of the item's own scope: listed, never deleted for it)
+                note_review_file(self._run, key)
+        if item.get(raw_file_links.LINKED_FILES_MORE) is True:
+            # (more files than the item records: its scope's upload folders are listed for review instead)
+            for prefix in raw_file_links.upload_folders(item):
+                self._listed_folder(prefix)
+
+    def _one_upload(self, item: Mapping[str, Any], key: str) -> None:
         source = item_source(item)
         whole_source = self._run.get('field') == SOURCE_FIELD and source == self._run.get('source')
         if whole_source and not retention.is_deletable_upload(key):
