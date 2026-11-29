@@ -21,9 +21,11 @@ class TestDeleteProject:
 
     @patch('projects._sweep_project_objects')
     @patch('projects._delete_project_job_rows', MagicMock())
+    @patch('projects._delete_project_review_links', MagicMock())
     @patch('projects.projects_table')
     def test_deletes_project_and_version_assignment_partitions(self, mock_table, sweep):
-        """Deletes project rows, counters, and durable legacy assignments."""
+        """Deletes project rows, counters, and durable legacy assignments (the review links' own sweep:
+        test_project_delete_review_links.py)."""
         mock_table.query.side_effect = [
             {
                 'Items': [
@@ -718,6 +720,7 @@ def test_document_delete_repairs_a_stale_zero_count_instead_of_blocking(mock_tab
 
 @patch('projects._sweep_project_objects', MagicMock())
 @patch('projects._delete_project_job_rows', MagicMock())
+@patch('projects._delete_project_review_links', MagicMock())
 @patch('projects.projects_table')
 def test_project_delete_retries_fence_when_tombstone_insert_loses(mock_table):
     conditional = ClientError(

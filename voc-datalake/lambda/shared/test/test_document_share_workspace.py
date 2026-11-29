@@ -184,7 +184,8 @@ class RecordingClient:
 
 def test_the_deployments_create_is_the_transaction_sent_before_and_its_registry_rows(table, monkeypatch):
     """The two entries it always sent, then (since 7.48.00, 3g-d) the series in the deployment's series registry
-    (unconditioned) and the link in its link registry (only if new), naming its project and series."""
+    (unconditioned) and the link in its link registry (only if new), naming its project and series, and (since
+    7.148.00) the project's delete fence."""
     recording = RecordingClient(table.meta.client)
     monkeypatch.setattr(table.meta, 'client', recording)
     share = _create(table, None)
@@ -201,6 +202,7 @@ def test_the_deployments_create_is_the_transaction_sent_before_and_its_registry_
         {'Put': {'TableName': TABLE, 'Item': index}},
         {'Put': {'TableName': TABLE, 'Item': series}},
         {'Put': {'TableName': TABLE, 'Item': registry, 'ConditionExpression': 'attribute_not_exists(pk)'}},
+        ds.not_being_deleted(TABLE, PROJECT, workspace=None),
     ]}]
 
 

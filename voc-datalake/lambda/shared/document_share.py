@@ -26,16 +26,20 @@ deployment's link registry (``DOCSHARE_IDS``), so an erasure by email finds ever
 """
 from __future__ import annotations
 
+import hashlib
 import secrets
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Final
 
+from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import ClientError
 
-from shared.aws import is_conditional_check_failure
+from shared.aws import cancelled_by_condition, is_conditional_check_failure
 from shared.document_comments import email_digest
+from shared.dynamo_paging import iter_query
 from shared.dynamo_values import plain
 from shared.exceptions import ConflictError, NotFoundError, TooManyRequestsError, ValidationError
 from shared.feature_boards_audience import audience_emails
@@ -43,6 +47,7 @@ from shared.feature_boards_limits import RATE_LIMITED
 from shared.ingest_tables import scoped_calls
 from shared.participants_settings import validated_domains
 from shared.project_keys import (
+    DEPLOYMENT_LINK_REGISTRY_PK,
     comment_series_item,
     comments_pk,
     deployment_link_registry_key,
@@ -51,7 +56,12 @@ from shared.project_keys import (
     review_link_registry_key,
     reviewer_rate_pk,
 )
-from shared.project_writes import transact_project_writes
+from shared.project_writes import (
+    PROJECT_DELETION_ATTRIBUTE,
+    project_meta_key,
+    projects_table_name,
+    transact_project_writes,
+)
 from shared.review_share_audience import (
     MODE_ANYONE,
     MODE_LIST,
@@ -73,6 +83,7 @@ MAX_REVIEWER_WRITES_PER_DAY: Final = 40
 KEPT_AFTER_EXPIRY_SECONDS: Final = 30 * 86_400
 SHARE_INDEX_SK: Final = 'SHARE'
 LINK_GONE: Final = 'This review link has expired or was turned off'
+PROJECT_BEING_DELETED: Final = 'This project is being deleted; no review link can be made for it'
 RATE_TTL_SECONDS: Final = 2 * 86_400
 SECONDS_PER_DAY: Final = 86_400
 MAX_ACTOR_NAME_CHARS: Final = 120
@@ -173,10 +184,17 @@ def create_share(table: Any, *, project_id: str, series: Mapping[str, str], docu
         entries += _workspace_rows(table, project_id, series['series_id'], share_id, now.isoformat(), workspace)
     else:
         entries += _deployment_rows(table, project_id, series['series_id'], share_id, now.isoformat())
+    # The project's delete fence: a link made once the delete began, after its review links' sweep had run, would
+    # outlive the project.
+    entries.append(not_being_deleted(projects_table_name(table), project_id, workspace=workspace))
+    # Its index in the transaction sent: a workspace's one outside entry (the route) goes first (shared/project_writes.py).
+    fence_index = len(entries) - 1 + (route is not None)
     try:
         transact_project_writes(table, entries, workspace=workspace, outside=route)
     except ClientError as error:
         if error.response.get('Error', {}).get('Code') == 'TransactionCanceledException':
+            if cancelled_by_condition(error, fence_index):
+                raise ConflictError(PROJECT_BEING_DELETED) from error
             raise ConflictError('The review link changed meanwhile; reload and try again') from error
         raise
     return item, True
@@ -226,6 +244,75 @@ def revoke_share(table: Any, project_id: str, series_id: str, actor_name: str, *
             raise
     calls.delete_item(Key=_index_key(project_id, series_id, workspace))
     return True
+
+
+def not_being_deleted(table_name: str, project_id: str, *, workspace: WorkspaceScope | None) -> dict[str, Any]:
+    """A link create's condition check on its project's ``META`` (since 7.148.00): refused once the project's delete
+    has begun (shared/project_writes.py ``PROJECT_DELETION_ATTRIBUTE``, set by the delete's fence and kept on its
+    tombstone). A missing ``META`` passes, as before: the route's gate has already found the project."""
+    return {'ConditionCheck': {'TableName': table_name, 'Key': project_meta_key(project_id, workspace=workspace),
+                               'ConditionExpression': 'attribute_not_exists(#deleting)',
+                               'ExpressionAttributeNames': {'#deleting': PROJECT_DELETION_ATTRIBUTE}}}
+
+
+@dataclass(frozen=True)
+class ProjectLink:
+    """One of a deployment project's review links: its id and the series it shares."""
+
+    share_id: str
+    series_id: str
+
+    @property
+    def digest(self) -> str:
+        """The link's id as an audit row names it: a digest, never the id, which is the secret its URL carries."""
+        return hashlib.sha256(self.share_id.encode()).hexdigest()[:24]
+
+    def audit_target(self, project_id: str) -> dict[str, str]:
+        """What its delete's audit row names (no content, shared/delete_audit.py): the project and the link's
+        ``digest``."""
+        return {'project_id': project_id, 'link_digest': self.digest}
+
+
+def deployment_project_links(table: Any, project_id: str, *, series_ids: Iterable[str]) -> list[ProjectLink]:
+    """Every review link of the deployment's project ``project_id``, revoked and expired ones too, each once.
+
+    Strongly consistent reads: the deployment's link registry (``DOCSHARE_IDS``, one deployment-wide partition, paged
+    to the end; its rows name their project, since 7.48.00 and through the backfill before), filtered to the project;
+    then the series' pointer (``DCOMMENTS#{project}#{series}`` / ``SHARE``) of each of ``series_ids`` (the caller's: the
+    series of the project's PR/FAQs and PRDs), so a series' active link is found even when it was made before 7.48.00
+    on a deployment whose backfill never ran. A link in neither (made before 7.48.00, its series' documents all gone)
+    already serves nothing: every reviewer route reads the document first."""
+    found: dict[str, str] = {}
+    for row in iter_query(table, {'KeyConditionExpression': Key('pk').eq(DEPLOYMENT_LINK_REGISTRY_PK),
+                                  'FilterExpression': Attr('project_id').eq(project_id), 'ConsistentRead': True}):
+        share_id, series_id = row.get('sk'), row.get('series_id')
+        if is_share_id(share_id) and isinstance(series_id, str) and series_id:
+            found.setdefault(share_id, series_id)
+    for series_id in sorted(set(series_ids)):
+        index = _get(table, _index_key(project_id, series_id, None), None)
+        share_id = index.get('share_id') if index else None
+        if is_share_id(share_id):
+            found.setdefault(share_id, series_id)
+    return [ProjectLink(share_id, series_id) for share_id, series_id in sorted(found.items())]
+
+
+def delete_deployment_link(table: Any, project_id: str, link: ProjectLink) -> None:
+    """Delete one of a deployment project's review links for the project's delete: the link row (so every reviewer
+    route answers ``LINK_GONE`` at once), the series' pointer when it is this link's, then the link's registry row
+    last, so a delete stopped in between finds the link again on its retry."""
+    table.delete_item(Key=review_link_key(link.share_id, workspace=None))
+    _delete_pointer(table, project_id, link)
+    table.delete_item(Key=deployment_link_registry_key(link.share_id))
+
+
+def _delete_pointer(table: Any, project_id: str, link: ProjectLink) -> None:
+    """The series' ``SHARE`` pointer, only while it names this link (a revoked link's series may point elsewhere)."""
+    try:
+        table.delete_item(Key=_index_key(project_id, link.series_id, None), ConditionExpression='share_id = :id',
+                          ExpressionAttributeValues={':id': link.share_id})
+    except ClientError as error:
+        if not is_conditional_check_failure(error):
+            raise
 
 
 def require_share_for(table: Any, share_id: str, email_lc: str, *,

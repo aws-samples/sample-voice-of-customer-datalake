@@ -195,6 +195,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/research/research_step_handler.py': 18,
     # +2 (3h-S1b): the company library's META and read.
     'lambda/shared/company_personas_routes.py': 2,
+    # +1 (7.148.00): a deployment project's delete removes its review links (`delete_deployment_link`, the link row's
+    # key); a workspace's project delete is refused until 3h-S4 part 2, whose link revocation takes the scope.
+    'lambda/shared/document_share.py': 1,
     # +1 (3h-S1b): the promote's project gate (beside the board viewer's `BoardScope`, `board_scope`).
     'lambda/shared/feature_requests_routes.py': 1,
     # A credential's pin, the deployment's until 3h-S9 (marked on the line).

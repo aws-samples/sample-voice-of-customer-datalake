@@ -332,9 +332,12 @@ def create_review_comment(share_id: str):
 @app.post('/review/<share_id>/comments/<comment_id>/replies')
 @tracer.capture_method
 def reply_review_comment(share_id: str, comment_id: str):
-    """A reply on one of the caller's OWN threads (404 for any other)."""
+    """A reply on one of the caller's OWN threads (404 for any other). The shared document must still exist, as for
+    every other reviewer route (7.148.00: a reply never reached it, so a link outliving its document or project took
+    replies into the deleted series)."""
     viewer, share, workspace = _reviewer(share_id)
     text = comments.validate_reply(json_object_body(app))
+    _review_document(share, workspace=workspace)
     thread = comments.get_thread(_table(), str(share['project_id']), str(share['series_id']), comment_id,
                                  workspace=workspace)
     if thread is None or not comments.is_reviewer_thread(thread, viewer.email):

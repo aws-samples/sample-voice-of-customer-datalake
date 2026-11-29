@@ -2328,6 +2328,153 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.148.00",
+      "aliases": [
+        "7.148.0"
+      ],
+      "title": "A privacy fix (P1, from a live check on 2026-11-29): a project's delete now takes its review links with it, and a reviewer's reply checks that the shared document still exists.",
+      "source": {
+        "changelog": "7.148.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_reviewers_reply_through_a_deleted_projects_link_is_refused_and_writes_nothing",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/39",
+          "accepted_at": "d2d85fd36",
+          "digest": "662a14924cbfd2c0e1a6da64232d9b71ade9fa836c6d650555623543f9d2c8ce",
+          "verdict": "docs/test-verdicts/7.148.00/pytest-b7e70a117142.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_every_reviewer_route_answers_the_link_gone_404_once_the_project_is_deleted[reply]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/39",
+          "accepted_at": "d2d85fd36",
+          "digest": "662a14924cbfd2c0e1a6da64232d9b71ade9fa836c6d650555623543f9d2c8ce",
+          "verdict": "docs/test-verdicts/7.148.00/pytest-2950bbe33b91.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_the_delete_removes_the_link_its_pointer_and_its_registry_row_and_records_each_link",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/39",
+          "accepted_at": "d2d85fd36",
+          "digest": "662a14924cbfd2c0e1a6da64232d9b71ade9fa836c6d650555623543f9d2c8ce",
+          "verdict": "docs/test-verdicts/7.148.00/pytest-12290092e4c3.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_revoked_link_of_the_project_is_deleted_too",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/39",
+          "accepted_at": "d2d85fd36",
+          "digest": "662a14924cbfd2c0e1a6da64232d9b71ade9fa836c6d650555623543f9d2c8ce",
+          "verdict": "docs/test-verdicts/7.148.00/pytest-8be33eddafa6.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_another_projects_link_is_left_alone",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/39",
+          "accepted_at": "d2d85fd36",
+          "digest": "662a14924cbfd2c0e1a6da64232d9b71ade9fa836c6d650555623543f9d2c8ce",
+          "verdict": "docs/test-verdicts/7.148.00/pytest-967eb16e6505.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_link_made_before_the_registry_is_found_through_its_series_pointer",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/39",
+          "accepted_at": "d2d85fd36",
+          "digest": "662a14924cbfd2c0e1a6da64232d9b71ade9fa836c6d650555623543f9d2c8ce",
+          "verdict": "docs/test-verdicts/7.148.00/pytest-8d29842e0229.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_reply_through_a_link_whose_document_is_gone_answers_the_link_gone_404",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/39",
+          "accepted_at": "d2d85fd36",
+          "digest": "662a14924cbfd2c0e1a6da64232d9b71ade9fa836c6d650555623543f9d2c8ce",
+          "verdict": "docs/test-verdicts/7.148.00/pytest-ba7891335a73.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_delete_run_twice_removes_nothing_more_and_records_no_link_twice",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/39",
+          "accepted_at": "d2d85fd36",
+          "digest": "662a14924cbfd2c0e1a6da64232d9b71ade9fa836c6d650555623543f9d2c8ce",
+          "verdict": "docs/test-verdicts/7.148.00/pytest-cada85bad983.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_link_whose_record_cannot_be_written_is_kept_for_the_retry",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/39",
+          "accepted_at": "d2d85fd36",
+          "digest": "662a14924cbfd2c0e1a6da64232d9b71ade9fa836c6d650555623543f9d2c8ce",
+          "verdict": "docs/test-verdicts/7.148.00/pytest-ec83e97e05a2.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_delete_stopped_at_a_revoked_links_row_finds_it_again_on_the_retry",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/39",
+          "accepted_at": "d2d85fd36",
+          "digest": "662a14924cbfd2c0e1a6da64232d9b71ade9fa836c6d650555623543f9d2c8ce",
+          "verdict": "docs/test-verdicts/7.148.00/pytest-543e0853d207.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_series_pointer_naming_another_link_is_kept",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/39",
+          "accepted_at": "d2d85fd36",
+          "digest": "662a14924cbfd2c0e1a6da64232d9b71ade9fa836c6d650555623543f9d2c8ce",
+          "verdict": "docs/test-verdicts/7.148.00/pytest-c5837c07bcf9.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_no_link_is_made_once_the_projects_delete_has_begun",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/39",
+          "accepted_at": "d2d85fd36",
+          "digest": "662a14924cbfd2c0e1a6da64232d9b71ade9fa836c6d650555623543f9d2c8ce",
+          "verdict": "docs/test-verdicts/7.148.00/pytest-4fcd24c641bb.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_workspaces_link_is_not_made_once_its_projects_delete_has_begun",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/39",
+          "accepted_at": "d2d85fd36",
+          "digest": "662a14924cbfd2c0e1a6da64232d9b71ade9fa836c6d650555623543f9d2c8ce",
+          "verdict": "docs/test-verdicts/7.148.00/pytest-b261675ccbb7.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

@@ -19,6 +19,8 @@ from botocore.exceptions import ClientError
 from shared import (
     category_access,
     custom_models,
+    document_series,
+    document_share,
     draft_intent,
     methodology,
     persona_feedback_preview,
@@ -46,7 +48,7 @@ from shared.batch_get import batch_get_all
 from shared.company_personas import is_company_container
 from shared.converse import ConverseResult, answering_model, converse_chain, converse_detailed
 from shared.decision_records import DECISION_DOCUMENT_TYPE
-from shared.delete_audit import delete_target, record_delete
+from shared.delete_audit import delete_target, record_delete, record_delete_once
 from shared.deleted_sources import DOCUMENT_SORT_KEY_PREFIXES, DeletedSource, mark_citing_documents
 from shared.document_history import (
     delete_document_revisions,
@@ -1489,6 +1491,29 @@ def _sweep_project_objects(project_id: str, persona_ids: list[str]) -> None:
     _delete_project_avatar_objects(project_id, bucket, persona_ids, workspace=None)
 
 
+def _commented_series_ids(project_id: str, project_key: str) -> set[str]:
+    """The series ids of the project's PR/FAQs and PRDs (its partition, projected to what names a series)."""
+    query = {'KeyConditionExpression': Key('pk').eq(project_key), 'ConsistentRead': True,
+             'ProjectionExpression': 'sk, document_type, base_title, title'}
+    found = set()
+    for item in _paginated_items(query):
+        if managed_document_type(item) in document_series.COMMENTABLE_TYPES:
+            found.add(document_series.series_of(project_id, item)['series_id'])
+    return found
+
+
+def _delete_project_review_links(project_id: str, project_key: str, actor: Mapping[str, str] | None) -> None:
+    """Every review link of the deployment's project, deleted (shared/document_share.py
+    ``delete_deployment_link``), each recorded BEFORE its delete as a ``review_link`` delete naming the project and the
+    link (``record_delete_once``: one row per link however often the delete is retried, and a record that cannot be
+    written stops the delete while the link can still be found)."""
+    series_ids = _commented_series_ids(project_id, project_key)
+    for link in document_share.deployment_project_links(projects_table, project_id, series_ids=series_ids):
+        record_delete_once(projects_table, kind='review_link', record_id=link.digest,
+                           target=link.audit_target(project_id), actor=actor)
+        document_share.delete_deployment_link(projects_table, project_id, link)
+
+
 @tracer.capture_method
 def delete_project(project_id: str, *, actor: Mapping[str, str] | None = None) -> dict:
     """Retain a tombstone while deleting every project-owned artifact.
@@ -1498,7 +1523,9 @@ def delete_project(project_id: str, *, actor: Mapping[str, str] | None = None) -
     the job rows in their own table. The fence goes down first; every sweep then
     deletes only what it still finds, so a retry resumes after a partial failure.
     The tombstoned META is the project's own delete record; an ``AUDIT#delete``
-    row (``shared.delete_audit``) also records who deleted it.
+    row (``shared.delete_audit``) also records who deleted it. The project's
+    review links go first, right after the fence, each with its own audit row
+    (``_delete_project_review_links``); its comment threads stay.
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
@@ -1507,6 +1534,10 @@ def delete_project(project_id: str, *, actor: Mapping[str, str] | None = None) -
     meta_key = project_meta_key(project_id, workspace=None)
     now = now_iso()
     _start_project_deletion(project_id, meta_key, now)
+    # The review links before any other sweep: a link outliving its project would still take a reviewer's reply into
+    # the deleted series. Each link's audit row first, then its rows; the series' comment threads stay (an erasure
+    # by email finds them, shared/project_keys.py ``deployment_series_registry_key``).
+    _delete_project_review_links(project_id, project_key, actor)
 
     # Keep tombstoned META forever. Guarded writers either committed before the
     # fence (and are visible to these strongly consistent scans) or fail after

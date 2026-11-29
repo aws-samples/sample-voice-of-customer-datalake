@@ -17,6 +17,101 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.148.00] - 2026-11-29
+
+A privacy fix (P1, from a live check on 2026-11-29): a project's delete now takes its review links with it, and a
+reviewer's reply checks that the shared document still exists.
+
+### Fixed
+
+- **A deleted project's review link still took a reviewer's replies.** `delete_project` (`api/projects.py`) swept
+  the project's partitions, its jobs and its objects, never a review link: the link row (`DOCSHARE#{id}`), its
+  series' pointer (`DCOMMENTS#{project}#{series}` / `SHARE`) and its registry row (`DOCSHARE_IDS`) stayed. Opening
+  the link already answered "This review link has expired or was turned off", because its document was gone, but
+  `POST /review/{id}/comments/{comment_id}/replies` read only the link and the reviewer's own thread, so a reviewer
+  could still reply into the deleted project's series until the link expired (at most 90 days).
+  - The delete now removes every link of the project right after its fence, before any other sweep
+    (`_delete_project_review_links`). It finds them in the deployment's link registry (`DOCSHARE_IDS`, the rows naming
+    the project, revoked links too), and through the series' pointers of the project's own PR/FAQs and PRDs, for an
+    active link made before 7.48.00 on a deployment whose backfill never ran (`shared/document_share.py`
+    `deployment_project_links`; a link in neither already serves nothing). For each one: the link row, the series' pointer while it
+    names that link, and the registry row last, so a delete stopped in between finds the link again on its retry
+    (`delete_deployment_link`). Each link's `AUDIT#delete` row (kind `review_link`, naming the project and a digest of
+    the link's id, `link_digest`, never the id, which is the secret its URL carries) is written BEFORE its rows go (`record_delete_once`: one row per link however often the delete runs, and a record
+    that cannot be written stops the delete while the link is still found).
+  - Every reviewer route checks the shared document (`shared/document_review_routes.py` `reply_review_comment` now
+    reads it as `get_review` and `create_review_comment` do), so a link outliving its document answers the same 404
+    on a reply too.
+  - A link's create checks its project's delete fence in its transaction (`shared/document_share.py` `create_share`,
+    `not_being_deleted`: a condition check that the project's `META` has no `deletion_started_at`), so no link is made
+    once the project's delete has begun: one made after the delete swept the links would have outlived it. In a
+    workspace too (the same transaction). A missing `META` passes as before, since the route's gate has found the
+    project. The refusal is a 409 that says so ("This project is being deleted; …").
+  - `docs/document-review.md`'s storage table says the delete takes the links.
+
+### Not changed
+
+- **The project's comment threads stay after its delete**, as before: their partitions
+  (`DCOMMENTS#{project}#{series}`) and their `COMMENT_SERIES_IDS` rows are kept so that an erasure by email still finds
+  a reviewer's threads (`shared/project_keys.py` `deployment_series_registry_key`). Whether a project's delete should
+  also remove them (they hold reviewers' email addresses and quotes from the deleted documents) is a data-policy
+  question (TENETS.md D5) for the owner.
+- A reviewer's comment or reply already past its checks when the delete runs may still write its one thread or
+  reply into the series, which the delete keeps anyway (above); no condition on the thread writes for it.
+- A workspace's project delete is still refused (`NOT_YET` 3h-S4): its link revocation is 3h-S4 part 2's, and the
+  workspace's hard delete already walks `WS#{ws}#DOCSHARE_IDS`.
+
+### Upgrade notes
+
+- **Links already orphaned on a live deployment** (a project deleted before this release with a link on one of its
+  documents) are not swept by this release. Each one already answers 404 on every route, a reply too, from this
+  release on, because the document check finds no document; its link row expires by its own `ttl` (30 days past the
+  link's expiry). Its registry row (`DOCSHARE_IDS`, no `ttl`) stays, naming only ids. A one-off sweep (the registry
+  rows whose project META is tombstoned, each link deleted as above) would remove them; it is not written, and
+  whether to write and run it is the owner's call.
+
+### Tests
+
+- `lambda/api/test/test_project_delete_review_links.py` (new, 17 cases, on test_document_review_routes.py's moto
+  world through the real handler):
+  - a reviewer's reply through a deleted project's link answers the link-gone 404 and writes nothing;
+  - every reviewer route (read, comment, reply) answers it once the project is deleted;
+  - the delete removes the link, its pointer and its registry row and records one `review_link` audit row, the
+    series' threads kept;
+  - a revoked link of the project is deleted too, another project's link is left alone, a link in neither registry is
+    found through its project's PR/FAQ, and a delete run twice records no link twice;
+  - a link's audit row is written before its rows go: when it cannot be written the link is kept for the retry, and a
+    delete stopped at a revoked link's row (found through its registry row alone) finds it again; a series' pointer
+    naming another link is kept; the actor is in the audit row;
+  - no link is made once the project's delete has begun, in the deployment and in a workspace (its fence read at
+    its own place in the transaction: a clash of link ids still says "changed meanwhile"), and the share route makes
+    none either;
+  - a reply through a link whose document is gone (the project kept) answers the same 404.
+
+  Seen red on 7.136.00's code: 13 of the 17. The 4 that pass there already held: reading the link and a new comment
+  after the delete answered 404, a clash of link ids said "changed meanwhile", and the share route's gate refused a
+  project being deleted (the fence closes the race behind the gate).
+- `lambda/shared/test/test_document_share_workspace.py`: the deployment's create transaction it pins ends with the
+  fence's condition check.
+- `lambda/api/test/test_projects.py`: the two mocked deletes that pin the partition sweeps' exact queries stub the
+  link sweep, which the new suite proves against moto.
+- The keyword guard's ratchet (`LITERAL_NONE`) gains `shared/document_share.py`: 1, the deployment link's key.
+
+### Tenet check
+
+- **Advances:** Trust, D5. A deleted project no longer serves or takes anything through its links, and each link's
+  delete is recorded.
+- **Trust T1-T6:** they hold; this closes a write path into deleted data.
+- **Scale S1-S7:**
+  - A project's delete makes one more Query, of the deployment-wide `DOCSHARE_IDS` partition, filtered to the
+    project and paged to the end (the read an erasure by email already makes), plus one projected read of its own
+    partition for its PR/FAQ and PRD series and one keyed read per series (its `SHARE` pointer). All bounded by the
+    deployment's link count and the project's size, on a rare, human-paced delete: no hot key.
+  - A reply gains one read, the shared document, which the two other reviewer routes already make.
+- **One suite O1-O4:** untouched.
+- **What it is not:** it is not the threads' delete (above), not a sweep of links already orphaned (an owner's
+  call), and not the workspace's per-project delete (3h-S4 part 2).
+
 ## [7.137.00] - 2026-11-29
 
 The form preview window clears its resize check when it closes, so no timer outlives the page. This removes the
