@@ -7,7 +7,7 @@ from botocore.exceptions import ClientError
 
 from processor import handler
 from processor.test.process_fixtures import process_with_model
-from shared.source_profiles import SourceProfilesUnavailable
+from shared.source_profiles import NO_SOURCE_SETTINGS, SourceProfilesUnavailable, SourceSettings
 
 DIMENSIONS = [
     {'key': 'product', 'label': 'Product', 'infer': True, 'values': [{'name': 'App'}, {'name': 'Web'}]},
@@ -30,7 +30,7 @@ def _seed(dimensions=None, sources=None):
     handler._failed_settings.clear()
     handler._settings_cache.update({
         'dimensions': (float('inf'), dimensions or []),
-        'sources': (float('inf'), sources or []),
+        'sources': (float('inf'), SourceSettings(sources or [], None)),
     })
 
 
@@ -120,7 +120,7 @@ class TestPiiPolicy:
 
     def test_no_applied_policy_and_an_unreadable_profile_raises_for_an_sqs_retry(self):
         handler._settings_cache.clear()
-        with patch.object(handler, 'load_source_profiles', side_effect=ValueError('bad')), \
+        with patch.object(handler, 'load_source_settings', side_effect=ValueError('bad')), \
                 pytest.raises(SourceProfilesUnavailable):
             handler.pii_policy_for(_record())
         handler._failed_settings.clear()
@@ -128,7 +128,7 @@ class TestPiiPolicy:
 
     def test_an_applied_policy_needs_no_profile_read(self):
         handler._settings_cache.clear()
-        with patch.object(handler, 'load_source_profiles', side_effect=ValueError('bad')) as loader:
+        with patch.object(handler, 'load_source_settings', side_effect=ValueError('bad')) as loader:
             assert handler.pii_policy_for(_record(pii_policy_applied='redact')) == 'redact'
         loader.assert_not_called()
 
@@ -145,9 +145,25 @@ class TestSettingsCache:
         handler._settings_cache.clear()
         assert handler._cached_setting('sources', MagicMock(side_effect=ValueError('bad'))) == []
 
+    def test_unreadable_sources_read_as_no_settings(self):
+        handler._settings_cache.clear()
+        with patch.object(handler, 'load_source_settings', side_effect=ValueError('bad')):
+            assert handler.source_settings() == NO_SOURCE_SETTINGS
+        assert handler._sources_failed(None)
+        handler._failed_settings.clear()
+        handler._settings_cache.clear()
+
     def test_source_profile_defaults_when_absent(self):
         _seed(sources=[PROFILE])
         assert handler.source_profile('webscraper')['pii'] == 'allow'
+
+    @pytest.mark.parametrize('stored', ['redact', 'summary_only', 'allow'])
+    def test_a_source_without_a_profile_takes_the_stored_default(self, stored):
+        handler._failed_settings.clear()
+        handler._settings_cache['sources'] = (float('inf'), SourceSettings([PROFILE], stored))
+        assert handler.source_profile('webscraper')['pii'] == stored
+        assert handler.pii_policy_for(_record(source_platform='webscraper')) == stored
+        assert handler.source_profile('support_tickets')['pii'] == 'redact'
         assert handler.source_profile('support_tickets')['tags'] == ['support', 'VIP']
 
 

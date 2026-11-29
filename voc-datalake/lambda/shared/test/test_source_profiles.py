@@ -51,7 +51,9 @@ def _fresh_cache():
 
 class TestValidateSourceProfilesNormalises:
     def test_a_minimal_profile_gets_every_default(self):
-        assert validate_source_profiles([{'id': 'support_tickets'}], _DIMENSIONS) == [_defaults('support_tickets')]
+        # A new profile sent without pii starts at redact (7.122.00); every other field at its default.
+        assert validate_source_profiles([{'id': 'support_tickets'}], _DIMENSIONS) == [
+            {**_defaults('support_tickets'), 'pii': 'redact'}]
 
     def test_a_full_profile_round_trips_trimmed_and_unknown_keys_dropped(self):
         result = validate_source_profiles([{
@@ -185,15 +187,15 @@ class TestLoadSourceProfiles:
 class TestProfileFor:
     def test_returns_the_matching_profile(self):
         profiles = validate_source_profiles([{'id': 'a', 'pii': 'redact'}, {'id': 'b'}], _DIMENSIONS)
-        assert profile_for(profiles, 'a')['pii'] == 'redact'
+        assert profile_for(profiles, 'a', default_pii=None)['pii'] == 'redact'
 
     def test_an_unknown_source_gets_the_full_default_profile(self):
-        assert profile_for([], 'webscraper') == _defaults('webscraper')
+        assert profile_for([], 'webscraper', default_pii=None) == _defaults('webscraper')
 
     def test_the_result_is_a_copy_the_caller_may_mutate(self):
         profiles = validate_source_profiles([{'id': 'a', 'tags': ['x'], 'dimension_defaults': {'product': 'app'}}],
                                             _DIMENSIONS)
-        copy = profile_for(profiles, 'a')
+        copy = profile_for(profiles, 'a', default_pii=None)
         copy['tags'].append('y')
         copy['dimension_defaults']['product'] = 'web'
         assert profiles[0]['tags'] == ['x']

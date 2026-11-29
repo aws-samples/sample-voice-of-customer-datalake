@@ -3,8 +3,10 @@
 // settings_handler / metrics_handler / feedback_edit_handler):
 //
 //   GET|PUT /settings/dimensions        {dimensions, updated_at} / {success, dimensions}
-//   GET|PUT /settings/sources           {sources} / {success, sources}  (the mock caller is an admin; a
-//                                       retention period needs retention_legal_basis on PUT)
+//   GET|PUT /settings/sources           {sources, default_pii, default_pii_saved, feedback_form_pii} / {success,
+//                                       sources, default_pii, default_pii_saved, feedback_form_pii}  (the mock caller
+//                                       is an admin; a retention period needs retention_legal_basis on PUT;
+//                                       `default_pii` and `default_pii_read` optional on PUT, 7.122.00)
 //   GET|POST /settings/erasure          {jobs, sources} / 202 {job}  (only the value's sha256 is kept;
 //                                       field 'source' = a whole source, with `confirm` repeating it;
 //                                       `legal_basis` required, mock-legal-basis.js; X-Workspace-Id: that
@@ -83,6 +85,9 @@ const state = {
       radar_brand: 'Acme', radar_domains: ['acme.example'],
     },
   ],
+  // The default PII policy of the sources without a profile (7.122.00): absent, as on a deployment made before it,
+  // so the Sources page shows Keep as received with its legacy hint until a save names one.
+  sourcesDefaultPii: undefined,
   // Newest first. One finished deployment erasure is seeded so the panel's preview shows a job that owes its lineage
   // marks (the registries not backfilled: the operator's) and kept an upload for review (7.97.00, 3g-ui).
   erasureJobs: [{
@@ -306,16 +311,42 @@ function putDimensions(body) {
   return [200, { success: true, dimensions: state.dimensions }];
 }
 
+/** `{default_pii, default_pii_saved, feedback_form_pii}` (settings_handler.py `_default_view` and the forms
+ *  source's policy): the stored default, else the legacy one (the mock's sources are the deployment's: `allow`, a
+ *  deployment made before 7.122.00); the forms' own profile, else that default. */
+function defaultView() {
+  const defaultPii = state.sourcesDefaultPii ?? 'allow';
+  const forms = state.sources.find((p) => p.id === 'feedback_form');
+  return { default_pii: defaultPii, default_pii_saved: state.sourcesDefaultPii !== undefined, feedback_form_pii: forms?.pii ?? defaultPii };
+}
+
+/**
+ * PUT /settings/sources as put_sources_route: `default_pii` optional, one of the three (400 otherwise), kept as
+ * stored when absent (absent stays absent); with it, `default_pii_read` (null or one of the three, 400 otherwise),
+ * a 409 when the stored default is not the one read; a profile sent without `pii` keeps its stored policy, or, new,
+ * starts at the default once saved, else `redact`.
+ */
 function putSources(body) {
   const sources = body?.sources;
   if (!Array.isArray(sources) || sources.length > MAX_PROFILES) return [400, { success: false, error: `At most ${MAX_PROFILES} source profiles` }];
+  const requested = body && Object.hasOwn(body, 'default_pii') ? body.default_pii : undefined;
+  if (requested !== undefined && !PII.includes(requested)) return [400, { success: false, error: `default_pii must be one of ${PII.join(', ')}` }];
+  if (requested !== undefined && Object.hasOwn(body, 'default_pii_read')) {
+    const read = body.default_pii_read;
+    if (read !== null && !PII.includes(read)) return [400, { success: false, error: `default_pii_read must be null or one of ${PII.join(', ')}` }];
+    if (read !== (state.sourcesDefaultPii ?? null)) return [409, { success: false, error: 'The default PII policy was changed by someone else meanwhile; reload and save again' }];
+  }
   const ids = new Set();
   for (const profile of sources) {
     const error = validateProfile(profile, ids);
     if (error) return [400, { success: false, error }];
   }
-  state.sources = sources.map(normalizedProfile);
-  return [200, { success: true, sources: state.sources }];
+  const storedPii = new Map(state.sources.map((p) => [p.id, p.pii]));
+  const saved = requested ?? state.sourcesDefaultPii;
+  const newPii = saved ?? 'redact';
+  state.sources = sources.map((p) => normalizedProfile({ ...p, pii: p.pii ?? storedPii.get(p.id) ?? newPii }));
+  state.sourcesDefaultPii = saved;
+  return [200, { success: true, sources: state.sources, ...defaultView() }];
 }
 
 /**
@@ -504,7 +535,7 @@ function route(req, url, body, shared) {
   switch (key) {
     case 'GET /settings/dimensions': return [200, { dimensions: state.dimensions, updated_at: state.dimensionsUpdatedAt }];
     case 'PUT /settings/dimensions': return putDimensions(body);
-    case 'GET /settings/sources': return [200, { sources: state.sources }];
+    case 'GET /settings/sources': return [200, { sources: state.sources, ...defaultView() }];
     case 'PUT /settings/sources': return putSources(body);
     case 'POST /settings/erasure': return startErasure(body, shared, erasureWorkspace(req));
     case 'GET /settings/erasure': {

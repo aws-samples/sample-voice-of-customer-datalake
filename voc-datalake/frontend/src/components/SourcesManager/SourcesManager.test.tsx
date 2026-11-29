@@ -11,18 +11,12 @@ import { dimensionsWire, sourcesWire, supportProfile } from '@test/dimensionFixt
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
 import { fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
+import { addWebscraperKeepSupportAndSave, savedSourcesBody } from '@test/sourcesManagerSteps'
 import SourcesManager from './SourcesManager'
-import { parsedJson } from '@test/jsonText'
 const mockAfterIngest = vi.fn()
 vi.mock('../../api/invalidateFeedbackData', () => ({ useInvalidateFeedbackData: () => mockAfterIngest }))
 
 const job = { job_id: 'er_0123456789ab', status: 'completed', field: 'email', value_hash: 'a1b2c3d4e5f6a7b8', deleted_items: 3, deleted_objects: 3, started_by: 'admin', created_at: '2026-01-01' }
-
-/** The body of the last `PUT /settings/sources`. */
-function savedBody(): unknown {
-  const call = fetchApi.mock.calls.filter(([endpoint, options]) => endpoint === '/settings/sources' && options?.method === 'PUT').at(-1)
-  return parsedJson(call?.[1]?.body)
-}
 
 /** The settings routes, with `jobs` as the stored erasure jobs. */
 function routeSettings(jobs: unknown[] = []): void {
@@ -54,15 +48,13 @@ describe('SourcesManager', () => {
   it('saves a new profile with the contract defaults, and an edited one as changed', async () => {
     const user = userEvent.setup()
     renderWithQueryClient(<SourcesManager />)
-    await user.type(await screen.findByLabelText('Add a source profile'), 'webscraper{Enter}')
-    const support = screen.getByRole('region', { name: 'Support tickets' })
-    await user.click(within(support).getByRole('checkbox', { name: 'Keep reviews forever' }))
-    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await addWebscraperKeepSupportAndSave(user)
     await waitFor(() => expect(fetchApi).toHaveBeenCalledWith('/settings/sources', expect.objectContaining({ method: 'PUT' })))
-    expect(savedBody()).toStrictEqual({ sources: [
+    expect(savedSourcesBody()).toStrictEqual({ sources: [
       { id: 'sales_csv', label: 'Sales CSV', pii: 'allow', retention_days: null, retention_legal_basis: null, restricted: false, dimension_defaults: { user_type: 'partner' }, tags: ['sales'] },
       { ...supportProfile, retention_days: null, retention_legal_basis: null },
-      { id: 'webscraper', label: 'webscraper', pii: 'allow', retention_days: null, retention_legal_basis: null, restricted: false, dimension_defaults: {}, tags: [] },
+      // (7.122.00: a new profile starts at redact while the scope saved no default)
+      { id: 'webscraper', label: 'webscraper', pii: 'redact', retention_days: null, retention_legal_basis: null, restricted: false, dimension_defaults: {}, tags: [] },
     ] })
     // A profile change changes what the feedback reads return (restricted, PII): they refresh.
     await waitFor(() => { expect(mockAfterIngest).toHaveBeenCalledExactlyOnceWith() })
@@ -88,7 +80,7 @@ describe('SourcesManager', () => {
     await user.type(within(support).getByLabelText('Legal basis'), ' DPA with the ticketing vendor, 12 months ')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(fetchApi).toHaveBeenCalledWith('/settings/sources', expect.objectContaining({ method: 'PUT' })))
-    expect(savedBody()).toMatchObject({ sources: [{ id: 'sales_csv' }, {
+    expect(savedSourcesBody()).toMatchObject({ sources: [{ id: 'sales_csv' }, {
       id: 'support_tickets', retention_days: 365, retention_legal_basis: 'DPA with the ticketing vendor, 12 months',
     }] })
   })

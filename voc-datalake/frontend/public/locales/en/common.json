@@ -345,7 +345,7 @@
       "dimensionsTitle": "Dimensions",
       "dimensionsDescription": "This workspace's own dimensions. A new workspace has only the built-in ones; nothing is copied from the deployment's.",
       "sourcesTitle": "Source policies",
-      "sourcesDescription": "How this workspace keeps the feedback of each source: PII handling, restricted sources, default dimension values and tags. A source without a profile here has its personal data redacted and is visible to every member, whatever the deployment's profiles say.",
+      "sourcesDescription": "How this workspace keeps the feedback of each source: PII handling, restricted sources, default dimension values and tags. A source without a profile here takes this workspace's policy for sources without a profile (redact until its admins choose another) and is visible to every member, whatever the deployment's profiles say.",
       "retentionDeployment": "Retention windows are the deployment's: its window for this source also deletes this workspace's items, and a workspace profile cannot set one.",
       "readOnly": "Only this workspace's admins can change its categories, dimensions and source policies.",
       "adminNotice": "These are the deployment's own settings, not those of {{name}}: they classify and redact all feedback outside workspaces, and only the deployment's administrators can save them. The settings of {{name}} are on its Workspace settings page.",

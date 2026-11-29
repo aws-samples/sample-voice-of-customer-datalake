@@ -348,7 +348,7 @@
       "dimensionsTitle": "Dimensions",
       "dimensionsDescription": "Les dimensions propres à cet espace de travail. Un nouvel espace de travail n’a que les dimensions intégrées ; rien n’est copié de celles du déploiement.",
       "sourcesTitle": "Politiques des sources",
-      "sourcesDescription": "Comment cet espace de travail conserve les retours de chaque source : traitement des données personnelles, sources restreintes, valeurs de dimension par défaut et étiquettes. Une source sans profil ici voit ses données personnelles masquées et reste visible par chaque membre, quels que soient les profils du déploiement.",
+      "sourcesDescription": "Comment cet espace de travail conserve les retours de chaque source : traitement des données personnelles, sources restreintes, valeurs de dimension par défaut et étiquettes. Une source sans profil ici suit la politique de cet espace de travail pour les sources sans profil (masquer, jusqu'à ce que ses administrateurs en choisissent une autre) et reste visible par chaque membre, quels que soient les profils du déploiement.",
       "retentionDeployment": "Les durées de conservation sont celles du déploiement : sa durée pour cette source supprime aussi les éléments de cet espace de travail, et un profil d’espace de travail ne peut pas en fixer une.",
       "readOnly": "Seuls les administrateurs de cet espace de travail peuvent modifier ses catégories, dimensions et politiques des sources.",
       "adminNotice": "Ce sont les paramètres propres au déploiement, pas ceux de {{name}} : ils classent et masquent tous les retours hors des espaces de travail, et seuls les administrateurs du déploiement peuvent les enregistrer. Les paramètres de {{name}} sont sur sa page Paramètres de l’espace de travail.",

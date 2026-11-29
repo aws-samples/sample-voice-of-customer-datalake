@@ -1,6 +1,7 @@
 /**
  * @fileoverview Contact info (UX §4.4): which fields show (name, email, phone, company) and which of them are
- * required (a hidden field can't be); at least one shows. The field labels and checks are the widget's own.
+ * required (a hidden field can't be); at least one shows. The field labels and checks are the widget's own. While the
+ * forms source redacts, a notice says the answers are not kept as typed (ContactPiiNotice).
  *
  * @module pages/FeedbackForms/questions/ContactEditor
  */
@@ -12,6 +13,7 @@ import { problemsAt } from '../model/validateForm'
 import { useDraft } from '../builder/formDraftContext'
 import { FieldProblems } from './fields'
 import { fieldProblems } from './fieldHelpers'
+import ContactPiiNotice from './ContactPiiNotice'
 
 export default function ContactEditor({ question, onChange }: Readonly<{ question: ContactQuestion; onChange: (q: ContactQuestion) => void }>) {
   const { t } = useTranslation('feedbackForms')
@@ -55,6 +57,7 @@ export default function ContactEditor({ question, onChange }: Readonly<{ questio
       <p className="flex items-start gap-2 rounded-lg border border-info/30 bg-info-subtle p-3 text-[13px] text-text">
         <ShieldCheck size={16} className="mt-0.5 shrink-0 text-info" aria-hidden="true" />{t('contact.personalData')}
       </p>
+      <ContactPiiNotice question={question} />
     </div>
   )
 }

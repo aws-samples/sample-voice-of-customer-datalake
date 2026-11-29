@@ -1102,7 +1102,8 @@ def _import_profile(_table: object, source_id: object = None, scope: Any = None)
     """Every place keeps the whole file (allow), so each import writes its raw copy where it is made."""
     from shared import source_profiles
     return source_profiles.profile_for([{'id': 'manual_import', 'label': 'Manual', 'pii': 'allow'}],
-                                       str(source_id or 'manual_import'), workspace=scope is not None)
+                                       str(source_id or 'manual_import'), default_pii=None,
+                                       workspace=scope is not None)
 
 
 def _seed_imports(aggregates: Any) -> None:

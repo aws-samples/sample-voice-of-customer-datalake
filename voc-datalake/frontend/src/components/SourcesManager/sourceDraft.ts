@@ -13,6 +13,7 @@ import {
 import { isLegalBasis } from '../../utils/legalBasis'
 import { DEFAULT_RETENTION_DAYS } from './piiPolicy'
 import type { SourceProfile } from '../../api/sourceProfilesApi'
+import type { PiiPolicy } from '../../api/types'
 
 export interface DraftProfile {
   profile: SourceProfile
@@ -71,8 +72,9 @@ export function knownSourceIds(pluginIds: readonly string[], scraperNames: reado
   return [...new Set([...plugins, ...scrapers, 'feedback_form', MANUAL_IMPORT_SOURCE])]
 }
 
-export function newProfile(id: string): DraftProfile {
-  return { profile: defaultSourceProfile(id), keepForever: true, retentionText: String(DEFAULT_RETENTION_DAYS), tagsValid: true }
+/** A new profile's draft row, at `pii` (the page passes the new-profile default, api/sourceProfilesApi.ts `newProfilePii`). */
+export function newProfile(id: string, pii: PiiPolicy = 'redact'): DraftProfile {
+  return { profile: defaultSourceProfile(id, id, pii), keepForever: true, retentionText: String(DEFAULT_RETENTION_DAYS), tagsValid: true }
 }
 
 export interface ProfileProblem {

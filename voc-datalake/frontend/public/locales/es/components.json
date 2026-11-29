@@ -712,7 +712,13 @@
     "restrictedHint": "Solo los administradores y las personas con acceso a esta fuente (Usuarios → acceso de una persona) ven sus opiniones.",
     "defaultsTitle": "Valores de dimensión para cada opinión de esta fuente",
     "noDefault": "Sin valor predeterminado",
-    "empty": "Aún no hay perfiles: todas las fuentes lo conservan todo, para siempre y visible para todos.",
+    "defaultPii": {
+      "legend": "Fuentes sin perfil",
+      "description": "La política de datos personales de cada fuente que no tiene perfil abajo: plugins, scrapers, importaciones y formularios a los que nadie ha dado un perfil.",
+      "legacyDeployment": "Esta implementación se creó antes de la privacidad por defecto, así que sus fuentes sin perfil conservan los datos personales hasta que un administrador elija. Las implementaciones nuevas ocultan por defecto; cambia abajo el valor predeterminado de esta implementación y guarda.",
+      "legacyWorkspace": "Los espacios de trabajo ocultan por defecto: las fuentes sin perfil tienen sus datos personales ocultos hasta que un administrador elija aquí otra política."
+    },
+    "empty": "Aún no hay perfiles: todas las fuentes siguen la política de arriba, conservan sus opiniones para siempre y son visibles para todos.",
     "loadError": "No se pudieron cargar los perfiles de fuente.",
     "addLabel": "Añadir un perfil de fuente",
     "add": "Añadir",

@@ -16,6 +16,7 @@ from processor import handler as processor
 from processor.test.test_csv_updates import deliver, items, world
 from processor.test.test_source_updates import insights
 from shared.csv_datasets import dataset_key
+from shared.source_profiles import NO_SOURCE_SETTINGS
 
 DATASET = 'Example Air Q3'
 REDACT_PROFILE = {'id': 'manual_import', 'label': 'Manual import', 'pii': 'redact', 'retention_days': None}
@@ -27,9 +28,9 @@ CORRECTED = 'id,text,author\n4711,the app crashes - write to ann@example.com,Ann
 @pytest.fixture(autouse=True)
 def _processor_settings_seeded() -> Iterator[None]:
     """No dimensions, no source profiles for the processor (as processor/test/conftest.py seeds them)."""
-    seeded = (float('inf'), [])
     processor._settings_cache.clear()
-    processor._settings_cache.update({'dimensions': seeded, 'sources': seeded})
+    processor._settings_cache.update({'dimensions': (float('inf'), []),
+                                      'sources': (float('inf'), NO_SOURCE_SETTINGS)})
     processor._failed_settings.clear()
     yield
     processor._settings_cache.clear()

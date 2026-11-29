@@ -348,7 +348,7 @@
       "dimensionsTitle": "Dimensões",
       "dimensionsDescription": "As dimensões próprias deste espaço de trabalho. Um espaço de trabalho novo tem apenas as integradas; nada é copiado das da implantação.",
       "sourcesTitle": "Políticas de fontes",
-      "sourcesDescription": "Como este espaço de trabalho guarda os feedbacks de cada fonte: tratamento de dados pessoais, fontes restritas, valores padrão de dimensão e tags. Uma fonte sem perfil aqui tem seus dados pessoais ocultados e fica visível para todos os membros, seja o que for que digam os perfis da implantação.",
+      "sourcesDescription": "Como este espaço de trabalho guarda os feedbacks de cada fonte: tratamento de dados pessoais, fontes restritas, valores padrão de dimensão e tags. Uma fonte sem perfil aqui segue a política deste espaço de trabalho para fontes sem perfil (ocultar, até que seus administradores escolham outra) e fica visível para todos os membros, seja o que for que digam os perfis da implantação.",
       "retentionDeployment": "Os prazos de retenção são da implantação: o prazo dela para esta fonte também exclui os itens deste espaço de trabalho, e um perfil do espaço de trabalho não pode definir um.",
       "readOnly": "Só os administradores deste espaço de trabalho podem alterar suas categorias, dimensões e políticas de fontes.",
       "adminNotice": "Estas são as configurações próprias da implantação, não as de {{name}}: classificam e ocultam todos os feedbacks fora dos espaços de trabalho, e só os administradores da implantação podem salvá-las. As configurações de {{name}} estão na página de configurações do espaço de trabalho.",

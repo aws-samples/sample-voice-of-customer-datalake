@@ -17,6 +17,210 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.122.00] - 2026-11-28
+
+Privacy by default: a new deployment redacts the personal data of every source without a profile, and a source
+profile created from this release on starts at Redact (or the scope's saved default), on every deployment. Each scope (the deployment, a workspace)
+now stores its own default PII policy beside its profiles, `default_pii`, which only an admin's save changes, audited.
+An existing deployment changes nothing on the deploy: its stored default is absent, so its sources without a profile
+keep personal data as before until an admin switches the default (Upgrade notes). A new deployment is told apart by
+its own creation: a seed in VocCoreStack writes `redact` only while that stack is being created. Settings → Source
+policies gains a "Sources without a profile" field, and the form builder says when a contact question's answers will
+not be kept as typed. REST only, as the source profiles are (no MCP tool).
+
+### Added
+
+- **A stored default PII policy per scope.** `default_pii` (`allow` | `redact` | `summary_only`) on the scope's own
+  profiles row: the deployment's `SETTINGS#sources` / `config` in voc-aggregates, a workspace's
+  `WS#{ws}#SETTINGS#sources` / `config`. A source without a profile gets the stored default; absent, the scope's
+  legacy default: the deployment's `allow` (every deployment made before this release), a workspace's `redact` (as
+  since 7.08.00). The public inbox, `email_intake`, keeps its built-in `redact` unless the scope's default is
+  stricter (`summary_only`), so no default makes it less private than the other sources. `shared/source_profiles.py`
+  reads the row once for both (`load_source_settings`, a `SourceSettings` of `profiles` and `default_pii`), so the
+  fail-closed rule is unchanged: a row that cannot be read fails every ingestion path as before
+  (`SourceProfilesUnavailable`), and a stored `default_pii` outside the three is a corrupt row (ValueError), never
+  read as `allow`. `profile_for` now requires the stored default (`default_pii=`, keyword-only, no default), so no
+  caller can forget it; the two that read only a deployment window or a Radar brand pass `None` on purpose. Every
+  reader applies it: `cached_source_profile_strict` (every ingestion path, the Data Explorer, the field edits, the
+  plugins' gate, a form's submit and import), the processor's PII fallback and profile (one cached read of
+  `SourceSettings`), the manual import's `upload_profile` (paste, CSV, JSON) and the email inbox's settings view.
+- **`GET /settings/sources`** answers its editors (the deployment's admins; a workspace's admins)
+  `{sources, default_pii, default_pii_saved, feedback_form_pii}`: `default_pii` is what a source without a profile
+  gets now, `default_pii_saved` false while that is the legacy default. Everyone else gets the restricted list as
+  before plus the forms' policy, `{sources: [{id, label, restricted}], feedback_form_pii}`. `feedback_form_pii` is
+  what a form response gets in the scope (the `feedback_form` profile's policy, else the default), computed by the
+  server for the form builder's notice. The profiles and the default are read apart: corrupt profiles answer none, as
+  before; a corrupt stored default answers the editors 500 (never "none saved", which would show no profiles and let
+  a save drop them) and leaves `feedback_form_pii` out for everyone else.
+- **`PUT /settings/sources`** takes an optional `default_pii`, one of the three (400 `default_pii must be one of
+  allow, redact, summary_only` otherwise); absent, the stored value is kept exactly (absent stays absent). With it,
+  `default_pii_read` (optional; the app always sends it): the default the page read, null when none was saved (400 on
+  another value); a stored default other than that one answers 409 ("The default PII policy was changed by someone
+  else meanwhile; reload and save again"), so a page left open while another admin saved a default never puts its own
+  over it. The app sends `default_pii` only when the admin changed it on the page, so a profile-only save never sends
+  it. The row is also written on the condition that its stored default is still the one the save read
+  (`attribute_not_exists(default_pii)` or `default_pii = :read`), so a change between the read and the write answers
+  409 too. The profiles list is replaced whole, last writer wins, as before. The answer is `{success, sources,
+  default_pii, default_pii_saved, feedback_form_pii}` (the forms' policy as saved, which the app caches for the form
+  builder); a save that keeps a corrupt stored default answers `{success, sources}` only, never "none saved". Same
+  route, admin gate and `X-Workspace-Id` as before.
+- **An audit row for each change of a default** (TENETS.md D4), in the same TransactWriteItems as the row: the
+  deployment's `AUDIT#source_default` / `{iso}#{hex}`, a workspace's `WS#{ws}#AUDIT#source_default` (through the
+  workspace layer), holding `{kind: source_default_pii, from, to, effective_from, by: {sub, kind}, at}` (and
+  `workspace`), no email and no content, put only if new. `from` is null when none was saved before (the legacy
+  default applied); `effective_from` is the save's time, and the ingestion functions' cache of the profiles (at most
+  five minutes) may apply the policy before to items arriving meanwhile. A save that leaves the default as it was
+  writes none.
+- **Who set the default, on the row.** `default_pii_set`: `{by: {sub, kind}, at}` from an admin's change (as its
+  audit row), `{by: {kind: deployment}, at, release}` from a new deployment's seed. A save that keeps the default
+  carries it exactly, so a seeded default never reads as an admin's choice.
+- **The seed of a new deployment's default** (`Custom::SourcePolicyDefaultSeed` in VocCoreStack,
+  `lib/stacks/source-policy-default-seed.ts`, handler `lambda/custom_resources/source_policy_default.py`, Lambda
+  `voc-source-policy-seed`). On its Create it reads its own stack and voc-aggregates, and only while the stack is
+  `CREATE_IN_PROGRESS` and the table was created at or after the stack does it put `{pk: SETTINGS#sources, sk:
+  config, sources: [], default_pii: redact, updated_at, updated_by: deployment, release, default_pii_set}`,
+  conditional on no row being there (never over one). An upgrade adds the resource too, but its stack is
+  `UPDATE_IN_PROGRESS`: nothing is written. The stack's status does the work; it also leaves alone a table older than
+  the stack, a second guard no supported deploy reaches (a failed first create deletes its table, and a create over a
+  retained table of the same name fails). Update and Delete do nothing. A failed read fails the deploy (a new
+  deployment that is not private by default is worse than a failed first deploy). It writes no audit row: the row's
+  `default_pii_set` says where the default came from, every save that keeps it carries that, and the audit trail
+  starts at an admin's first change. VocCoreStack, because it is the
+  stack that creates voc-aggregates: VocApiStack can be deleted and redeployed alone over a live table.
+- **Administration → Privacy & access → Source policies, and a workspace's settings page: "Sources without a
+  profile"**, above the profiles: the three policies, each with its existing hint, saved by the page's one Save with
+  the profiles (`components/SourcesManager/DefaultPiiField.tsx`). While the deployment's default is not saved, the
+  field says so (the owner's addition): "This deployment was created before privacy by default, so its sources without a profile
+  keep personal data until an admin chooses. New deployments redact by default; switch this deployment's default
+  below and save." A workspace's says workspaces redact by default. The page sends `default_pii` only once an admin
+  has chosen one, so an old deployment's untouched page never saves `allow` on its behalf. Nine languages.
+- **The form builder's notice on a contact question** (the owner's addition,
+  `pages/FeedbackForms/questions/ContactPiiNotice.tsx`): when a contact question asks for a name, an email or a phone
+  number while the forms source, `feedback_form`, redacts (its own profile's policy, else the scope's default), the
+  question says "Contact answers will not be kept as typed: the Feedback form source redacts personal data, so names
+  are dropped and emails replaced", with a link to the source's policy (Source policies for the deployment's forms,
+  the workspace's settings for a workspace's); under `summary_only` it says the contact answers will not be kept at
+  all (the item keeps its summary only). It reads the server's `feedback_form_pii`, which every reader gets, so
+  everyone who builds a form sees it, not only the scope's editors. Nine languages.
+
+### Changed
+
+- **A new source profile starts at Redact.** The app's Add starts a profile at the scope's saved default (or one chosen on the
+  page, saved with it by the same Save), else `redact`; a `PUT /settings/sources` naming an id not stored before without `pii` saves it at the same (until now
+  `allow`). A stored profile sent without `pii` keeps its stored policy (until now it silently became `allow`); the
+  app always sends `pii`, so this changes only a script's call. A stored row from an older release is read as before.
+- **The Sources page's empty text** no longer says that every source keeps everything: "No profiles yet: every source
+  uses the policy above, keeps its reviews forever and is visible to everyone." A workspace's Sources description says
+  its sources without a profile take its own default (redact until its admins choose another).
+- **IAM.** The seed's own role: `cloudformation:DescribeStacks` on its stack (`AWS::StackId`),
+  `dynamodb:DescribeTable` on voc-aggregates, `PutItem` in voc-aggregates' `SETTINGS#sources` partition only
+  (`dynamodb:LeadingKeys`) with the table key's write actions and Decrypt; the audit-row guard gives it the non-writer's Deny. The
+  settings role is now the writer of three audit partitions in voc-aggregates (`lib/utils/audit-row-guard.ts`):
+  `AUDIT#delete` as before, `AUDIT#source_default` and `WS#{one workspace id}#AUDIT#source_default`; it still cannot
+  put on any other audit partition. The guard now matches a key holding `?` as a pattern (`StringNotLike`), as it did
+  one holding `*`: compared literally, the workspace pattern would have denied every workspace's audit put. In IAM the
+  workspace pattern names any one workspace's partition; the code names it from the request's own workspace (the
+  workspace layer refuses any other key), the soft isolation of decision 1 (TENETS.md tenet 6's gap now says so).
+- **Docs**: [source-policies.md](docs/source-policies.md#sources-without-a-profile) (the default, the API, the cost,
+  the form notice), [multi-workspace.md](docs/multi-workspace.md) (the migration into `default` copies the default
+  explicitly; the readers; a workspace's audit partition), [deployment.md](docs/deployment.md#source-policies-and-the-retention-worker)
+  (the seed), [email-intake.md](docs/email-intake.md#privacy) (the stricter of the inbox's redact and the scope's
+  default), [feedback-forms.md](docs/feedback-forms.md) and [import-wizard.md](docs/import-wizard.md) (a source
+  without a profile takes the scope's default), `frontend/e2e/README.md` (the new mock spec); TENETS.md tenet 4's gap
+  names the source profiles and their default PII policy (REST only), and tenet 6's gap the seed's PutItem reach over
+  `SETTINGS#sources` and the settings role's over any one workspace's `AUDIT#source_default`.
+
+### Tests
+
+- `lambda/shared/test/test_source_default_pii.py`, `lambda/api/test/test_settings_source_default.py` and
+  `lambda/custom_resources/test/test_source_policy_default.py`: the default per scope and its legacy values, the
+  stricter of `email_intake`'s and the scope's, a corrupt stored default failing closed, a new and a stored profile
+  sent without `pii`, the GET and PUT fields, the 400 and the 409, the audit row (one per change, none without), and
+  the seed (written on a new stack's Create only, with its `default_pii_set`; nothing on an update, a table older than
+  the stack, an existing row, an Update or a Delete; a failed read raises); a stale page's 409 (`default_pii_read`),
+  the setter carried while the default is kept, the forms' policy in every reader's answer, and a corrupt default's
+  500 for the editors with the profiles kept for everyone else. `lib/stacks/source-policy-default-seed.test.ts` (one resource, in
+  VocCoreStack only, its exact grants) and `lib/utils/audit-row-guard.test.ts` (the settings role's three partitions
+  and the `?` pattern).
+- Web app: `src/api/sourceSettings.test.ts`, `SourcesManager.defaultPii.test.tsx` (a profile-only save sends no
+  default, a switched one goes with the default the page read) and `ContactEditor.piiNotice.test.tsx` (the notice for
+  every reader, its `summary_only` wording). Playwright: `frontend/e2e/tests/source-default-pii.spec.ts` (dev mock only: the
+  save changes a deployment's privacy default, which a run never does to a live deployment): the legacy hint, a new
+  profile at Redact, the default switched and saved (the PUT carries `default_pii: "redact"`), read back without the
+  hint after a reload, and the contact question's notice with its link.
+
+### Upgrade notes
+
+- **An existing deployment changes nothing on the deploy.** Its stored default is absent, so its sources without a
+  profile keep personal data as before, and so do the plugins, scrapers and connectors added after the upgrade
+  without a profile, until an admin switches the default. Workspaces keep redacting their sources without a profile.
+  Source policies shows the hint above until an admin has chosen.
+- **To switch:** Administration → Privacy & access → Source policies → Sources without a profile → Redact → Save, or
+  `PUT /settings/sources` with `"default_pii": "redact"` and `"default_pii_read": null` (the 409 if another admin
+  saved a default meanwhile) beside the current `sources` (the PUT replaces the whole
+  list). From then on: new items of those sources are redacted (items stored before keep their text, TENETS.md D1;
+  the policy is not re-applied, D3); they keep no raw archive (D2's privacy note); their uploads are strict (a row
+  Comprehend could not read is skipped and named); a feedback form's contact names are dropped and its emails
+  replaced unless `feedback_form` has its own `allow` profile; and authors are dropped. The change is audited in
+  `AUDIT#source_default`.
+- **New profiles start at Redact on every deployment**, old ones included, unless the scope's saved default says
+  otherwise.
+- **The form builder** shows its notice on a contact question while the forms source redacts; to keep contact
+  answers as typed, profile `feedback_form` with `allow`.
+- **A new deployment** gets `default_pii: redact` from its first deploy (the seed); nothing to do. On it,
+  `feedback_form` without a profile redacts too.
+- **Rollback.** A release below 7.122.00 ignores the stored default (sources without a profile allow again) and its
+  save drops the field. Before rolling back, save explicit profiles for the sources that must stay redacted.
+- **The migration into `default`** (docs/multi-workspace.md, M2, not built) must write the deployment's default into
+  default's row explicitly (`allow` where the deployment's is absent), or a migrated deployment's sources without a
+  profile would flip to a workspace's `redact`.
+- **Cost (tenet 7).** `redact` and `summary_only` run Amazon Comprehend `DetectPiiEntities` on each non-blank English
+  or Spanish text of an item (its text, its title and each string metadata value, up to 100 KB each, `PII_COMPREHEND=1`
+  on every ingestion Lambda), billed per 100-character unit with a 3-unit minimum per call. At the published rate when
+  this was written, $0.0001 a unit, a 500-character review is 5 units, $0.0005, so 10,000 such reviews cost about $5;
+  each other field read is a call of its own, at least 3 units ($0.0003, so a short title adds about $3 per 10,000).
+  Pay per use, no fixed cost. Each call adds a round trip (with adaptive retries) to the ingest path. Check Amazon
+  Comprehend's pricing page for the current rate.
+- **Deploy as usual** (`npm run deploy:all`). VocCoreStack gains the seed (a Lambda, its role, its provider and its
+  log groups: no fixed cost); every function that bundles `lambda/shared/` and the settings API get new code in
+  place, no replacement. No new flag.
+
+### Tenet check
+
+Tenets touched: 1, 3, 4, 6, 7, D1, D2, D3, D4, D8 (TENETS.md).
+
+- **6, build it as if it is already a service** (advanced): a new deployment is private by default, and a new profile
+  starts private on every deployment, without changing what an existing deployment does on a deploy (no silent
+  change: refused alternatives were a code flip, a context flag and a migration of explicit `allow` rows). The server
+  applies the default on every ingestion path and refuses a bad one; the app's field only edits it.
+- **D4, full audit and lineage** (advanced): every change of a default is an audit row in the row's own transaction,
+  with the actor's `{sub, kind}` and no email; a concurrent change of the default is a 409, never lost, a stale page's
+  included (`default_pii_read`). The seed's write is the deployment's creation, named on the row (`default_pii_set`,
+  its release), and every save that keeps the default carries that.
+- **1, 3, the data's completeness and ingestion that does not wait** (a conflict, settled by the owner's decision of
+  2026-11-28, not by rank): under `redact`, now the default for a new deployment's sources without a profile and for
+  every new profile, uploads are strict (a row Comprehend cannot read is refused and named), no raw archive is kept,
+  and authors and form contact names are dropped. Tenets 1 and 3 rank above 6; the owner chose privacy by default
+  here, as D2's note does for the raw archive. Follow-up proposed: a pattern-only fallback for strict uploads while
+  Comprehend is unavailable.
+- **D1, D2, D3** (held): stored items keep their text, the policy is not re-applied to them, and a redacted source
+  keeps no raw archive, as before.
+- **D8, each workspace is its own boundary** (held): each workspace's default is its own, saved by its own admins and
+  audited in its own partition, which its hard delete keeps; an absent workspace default stays `redact`.
+- **7, fully serverless** (held): Comprehend is pay per use; the seed runs once on a first deploy; the cost note gives
+  the figures. Comprehend's spend shows per stack, not in the per-workspace cost rollup (`GET /platform/costs` counts
+  model usage only); a follow-up to count its units there.
+- **6, least privilege** (a gap, written down): the seed's role may PutItem in `SETTINGS#sources`; IAM cannot pin the
+  sort key or forbid an overwrite, so only its one conditional call keeps it create-only; and the settings role may
+  put in any one workspace's `WS#{id}#AUDIT#source_default` in IAM, kept to the request's own by the code (soft
+  isolation, decision 1). TENETS.md tenet 6's gap now says both.
+- **4, headless by design** (a gap, written down): the default is on REST (`GET`/`PUT /settings/sources`) and not on
+  MCP, as the profiles are not: an MCP token never acts as an admin, and `tools/list` is full. TENETS.md's tenet 4 gap
+  now names it (the owner's decision: REST only).
+
+What it is not: no MCP tool, no profile written when a connector is created, no re-application of a policy to stored
+items, and no change to any existing deployment's or workspace's stored policy.
+
 ## [7.121.00] - 2026-11-28
 
 The personas' evidence takes its workspace through 7.103.00's seam (the second part of slice 3h-S3c of

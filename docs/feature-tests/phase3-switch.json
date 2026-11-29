@@ -1154,9 +1154,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts",
           "title": "workspace administration > a platform admin cannot create a workspace with the reserved slug default",
           "written_by": "voc-lead-3h/m0b",
-          "accepted_by": "voc-eval/5",
-          "accepted_at": "ecce2e15e",
-          "digest": "45fc3ee47903ceeca8fbaca932141af6fbcab0f07bac1329b1cb91a95baff2fc",
+          "accepted_by": "voc-eval/15",
+          "accepted_at": "431b352de3543adf6f686635474acc4d7c92981e",
+          "digest": "2ae77ce37592417bd63529b677ee16d129e23fb80da6fbebf1a4e13ee44a2a60",
           "verdict": "docs/test-verdicts/7.110.00/playwright-9ecf82deb291.md",
           "rejections": []
         }
@@ -1512,6 +1512,65 @@
         }
       ],
       "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.122.00",
+      "aliases": [
+        "7.122.0"
+      ],
+      "title": "Privacy by default: a new deployment redacts the personal data of every source without a profile, and a source profile created from this release on starts at Redact (or the scope's saved default), on every deployment.",
+      "source": {
+        "changelog": "7.122.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_source_default_pii.py::TestTheIngestionReader::test_a_new_deployment_redacts_a_source_nobody_profiled",
+          "written_by": "voc-p7110-00/author",
+          "accepted_by": "voc-eval/15",
+          "accepted_at": "431b352de3543adf6f686635474acc4d7c92981e",
+          "digest": "ea48052d9217a576a3287d9b382142703c01f57eb848ef107d0b165aa39ade4c",
+          "verdict": "docs/test-verdicts/7.122.00/pytest-036d7da9ff14.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/custom_resources/test/test_source_policy_default.py::test_a_new_deployment_redacts_by_default",
+          "written_by": "voc-p7110-00/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ff798f5faba6c4a403995e3f4069f10af84917d3ddee0d6b378a41d3756d0ca9",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_settings_source_default.py::TestPut::test_a_change_is_saved_with_one_audit_row",
+          "written_by": "voc-p7110-00/author",
+          "accepted_by": "voc-eval/15",
+          "accepted_at": "431b352de3543adf6f686635474acc4d7c92981e",
+          "digest": "8d64f6dd47d41f18d316db894036a2f9ddfff445077af50ddc8dfd513f96fecf",
+          "verdict": "docs/test-verdicts/7.122.00/pytest-4115a1448234.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/source-default-pii.spec.ts",
+          "title": "sources without a profile: redact by default > mock: the legacy hint, Add at Redact, switch the default, save, reload; the contact notice",
+          "written_by": "voc-p7110-00/author",
+          "accepted_by": "voc-eval/15",
+          "accepted_at": "431b352de3543adf6f686635474acc4d7c92981e",
+          "digest": "2a68f7db5fd1b125f80d0636eec2b6c83e926852e4d7b7a7d38fe59094c1f44b",
+          "verdict": "docs/test-verdicts/7.122.00/playwright-3ad9fa37269f.md",
+          "rejections": []
+        }
+      ],
       "exemption": null
     }
   ]

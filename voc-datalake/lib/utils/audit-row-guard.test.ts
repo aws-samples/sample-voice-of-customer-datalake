@@ -7,6 +7,7 @@ import { Template } from 'aws-cdk-lib/assertions';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import { afterAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { IamPolicySchema, statementsByRole, type IamStatement } from '../test-support/iam-statements';
 import { cleanupAssemblyDirs, HARD_DELETE_BUILD, synthApp, SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
@@ -94,6 +95,15 @@ function writtenBy(statements: Statement[]): string[] {
 /** What {@link denied} answers when the role has no statement with that sid. */
 const NO_STATEMENT: Statement = { Action: [], Resource: undefined };
 const denied = (statements: Statement[], sid: string): Statement => statements.find((s) => s.Sid === sid) ?? NO_STATEMENT;
+
+/** `role`'s one-partition Deny, held to a Deny of the puts (put and batch-write) in voc-aggregates alone. */
+function aggregatesPutDeny(role: string): Statement {
+  const deny = denied(byRole.get(role) ?? [], AUDIT_DENY_OTHER_PARTITION_SID);
+  expect(deny.Effect).toBe('Deny');
+  expect(actionsOf(deny).sort(byCodeUnit)).toStrictEqual(['dynamodb:BatchWriteItem', 'dynamodb:PutItem']);
+  expect(tablesOf(deny)).toStrictEqual(['AggregatesTable']);
+  return deny;
+}
 /** `role`'s limits of its audit rows to their own partitions: the guarded tables each names, and its condition. */
 const partitionLimits = (role: string) => (byRole.get(role) ?? [])
   .filter((s) => (s.Sid ?? '').startsWith(AUDIT_DENY_OTHER_PARTITION_SID))
@@ -140,15 +150,38 @@ describe('audit rows (AUDIT#*) across every stack', () => {
   });
 
   it.each([
-    ['VocApiStack/SettingsLambdaRole', 'AUDIT#delete'],
     ['VocApiStack/UsersLambdaRole', 'AUDIT#platform-admins'],
   ])('%s may put only %s in voc-aggregates (no retention row, no tombstone, no other audit)', (role, partition) => {
-    const deny = denied(byRole.get(role) ?? [], AUDIT_DENY_OTHER_PARTITION_SID);
-    expect(deny.Effect).toBe('Deny');
-    expect(actionsOf(deny).sort(byCodeUnit)).toStrictEqual(['dynamodb:BatchWriteItem', 'dynamodb:PutItem']);
-    expect(tablesOf(deny)).toStrictEqual(['AggregatesTable']);
+    const deny = aggregatesPutDeny(role);
     expect(deny.Condition).toStrictEqual({ ...AUDIT_CONDITION,
       'ForAnyValue:StringNotEquals': { 'dynamodb:LeadingKeys': [partition] } });
+  });
+
+  // 7.122.00: also the changes of a scope's default PII policy, the deployment's AUDIT#source_default and a
+  // workspace's WS#{ws}#AUDIT#source_default (one workspace id per pattern), so a pattern's StringNotLike.
+  it('the settings API may put only AUDIT#delete and the source default\'s audit rows in voc-aggregates', () => {
+    const deny = aggregatesPutDeny('VocApiStack/SettingsLambdaRole');
+    expect(deny.Condition).toStrictEqual({ ...AUDIT_CONDITION, 'ForAnyValue:StringNotLike': {
+      'dynamodb:LeadingKeys': ['AUDIT#delete', 'AUDIT#source_default', `WS#ws_${'?'.repeat(26)}#AUDIT#source_default`] } });
+  });
+
+  it('the settings API\'s own partitions are the ones its Deny lets through, and no other audit key is', () => {
+    const deny = denied(byRole.get('VocApiStack/SettingsLambdaRole') ?? [], AUDIT_DENY_OTHER_PARTITION_SID);
+    const own = z.object({ 'ForAnyValue:StringNotLike': z.object({ 'dynamodb:LeadingKeys': z.array(z.string()) }) })
+      .parse(deny.Condition)['ForAnyValue:StringNotLike']['dynamodb:LeadingKeys'];
+    const deniedPut = (key: string) => AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys']
+      .some((pattern) => iamLike(pattern, key)) && !own.some((pattern) => iamLike(pattern, key));
+    for (const key of ['AUDIT#delete', 'AUDIT#source_default', 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AUDIT#source_default']) {
+      expect(deniedPut(key), key).toBe(false);
+    }
+    for (const key of ['AUDIT#retention', 'AUDIT#tombstone#web', 'AUDIT#source_defaults',
+      'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AUDIT#product_context', 'WS#ws_short#AUDIT#source_default',
+      'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#SOURCE#x#AUDIT#source_default']) {
+      expect(deniedPut(key) || !AUDIT_CONDITION['ForAnyValue:StringLike']['dynamodb:LeadingKeys']
+        .some((pattern) => iamLike(pattern, key)), key).toBe(true);
+    }
+    expect(deniedPut('AUDIT#retention')).toBe(true);
+    expect(deniedPut('WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#AUDIT#product_context')).toBe(true);
   });
 
   it('only the settings, users, logs and feedback-form APIs, the workspace-resolution policy, voc-retention, the trial expiry and the workspace delete carry a one-partition deny', () => {
@@ -318,6 +351,9 @@ describe('applyAuditRowGuard (one stack)', () => {
   it.each([
     ['one audit partition pattern', 'AUDIT#WS#*', 'ForAnyValue:StringNotLike', ['AUDIT#WS#*']],
     ['a few exact audit partitions', ['AUDIT#a', 'AUDIT#b'], 'ForAnyValue:StringNotEquals', ['AUDIT#a', 'AUDIT#b']],
+    // 7.122.00: a `?` is a pattern too (a workspace id's), so an exact key beside it is compared as a pattern.
+    ['an exact partition and a ? pattern', ['AUDIT#a', 'WS#ws_??#AUDIT#a'], 'ForAnyValue:StringNotLike',
+      ['AUDIT#a', 'WS#ws_??#AUDIT#a']],
   ])('a writer of %s is denied puts outside it', (_what, partitionKey, operator, keys) => {
     const template = guarded((table, role) => table.grant(role, 'dynamodb:PutItem'), ['/R'], partitionKey);
     const deny = Object.values(template.findResources('AWS::IAM::Policy'))

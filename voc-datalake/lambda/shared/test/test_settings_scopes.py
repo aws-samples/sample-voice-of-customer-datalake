@@ -60,7 +60,10 @@ WORKSPACE_KINDS: dict[str, frozenset[str]] = {
     'design_system': frozenset({'lambda/shared/company_context.py', 'lib/stacks/design-capture.ts'}),
     'categories': frozenset({'lambda/shared/categories_key.py', 'lambda/shared/category_gate.py'}),
     'dimensions': frozenset({'lambda/shared/dimension_config.py'}),
-    'sources': frozenset({'lambda/shared/source_profiles.py'}),
+    # Since 7.122.00 also the deployment's first-deploy seed of its default PII policy (an inline custom resource that
+    # cannot import shared/, and the CDK that grants its PutItem on that key alone): the deployment's row only.
+    'sources': frozenset({'lambda/shared/source_profiles.py', 'lambda/custom_resources/source_policy_default.py',
+                          'lib/stacks/source-policy-default-seed.ts'}),
     # Moved under its workspace (shared/workspace_settings.py); the settings API keeps the deployment's row for a
     # request that names no workspace (shared/request_workspace.py: the deployment as before), until every
     # deployment runs inside one.

@@ -12,7 +12,7 @@ import { useQuery } from '@tanstack/react-query'
 import { dimensionsApi, dimensionsConfigKey } from '../api/dimensionsApi'
 import { localizeBuiltinDimensions } from '../api/builtinDimensionLabels'
 import type { DimensionsConfig } from '../api/dimensionsSchema'
-import { sourceProfilesApi, sourceProfilesKey } from '../api/sourceProfilesApi'
+import { sourceProfilesApi, sourceProfilesKey, sourceSettingsKey } from '../api/sourceProfilesApi'
 import { useConfigStore } from '../store/configStore'
 import { scopedKey } from '../workspace/configScope'
 import type { RequestScope } from '../api/baseUrl'
@@ -42,6 +42,19 @@ export function useSourceProfiles(scope: RequestScope = 'workspace') {
   return useQuery({
     queryKey: scopedKey(sourceProfilesKey(), scope),
     queryFn: () => sourceProfilesApi.getProfiles(scope),
+    enabled: !!apiEndpoint,
+  })
+}
+
+/**
+ * The whole answer of the same read (7.122.00): the profiles with the scope's default PII policy, for the Sources
+ * page and the form builder's contact notice; `defaultPii` null for a reader who is not the scope's editor.
+ */
+export function useSourceSettings(scope: RequestScope = 'workspace') {
+  const apiEndpoint = useConfigStore((s) => s.config.apiEndpoint)
+  return useQuery({
+    queryKey: scopedKey(sourceSettingsKey(), scope),
+    queryFn: () => sourceProfilesApi.getSourceSettings(scope),
     enabled: !!apiEndpoint,
   })
 }

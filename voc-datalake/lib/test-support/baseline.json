@@ -2,7 +2,7 @@
   "description": "Fingerprint of the no-prefix synth. Regenerate with npx ts-node scripts/generate-baseline.ts ONLY for a change intended to alter the default templates — see the script header.",
   "stacks": {
     "VocApiStack": {
-      "templateSha256": "86f9b0c72fa9707f194f05032bdbd0e3dd24351080e5ed505684ebf3244fa34e",
+      "templateSha256": "84c26b651aa5627f2543005efee9153bcbc26774ff501f6c5767ebd0889e341c",
       "names": {
         "physicalNames": [
           "AWS::ApiGateway::Authorizer Name = voc-board-authorizer",
@@ -188,7 +188,7 @@
       }
     },
     "VocCoreStack": {
-      "templateSha256": "728b72c9a8be8b23109fbbb70b52851bb3f642c54292a4fbefc270d21e034999",
+      "templateSha256": "81bfa162c18a5c34522d4a7c40fd2ebd0d620934e0bbd76dbec7c1ff2b135122",
       "names": {
         "physicalNames": [
           "AWS::AppSync::Api Name = voc-events-<AWS::AccountId>-<AWS::Region>",
@@ -218,7 +218,9 @@
           "AWS::Lambda::Function FunctionName = voc-cdn-signing-keys-<AWS::AccountId>-<AWS::Region>",
           "AWS::Lambda::Function FunctionName = voc-product-doc-extractor-<AWS::AccountId>-<AWS::Region>",
           "AWS::Lambda::Function FunctionName = voc-review-registries-seed-<AWS::AccountId>-<AWS::Region>",
+          "AWS::Lambda::Function FunctionName = voc-source-policy-seed-<AWS::AccountId>-<AWS::Region>",
           "AWS::Logs::LogGroup LogGroupName = /aws/lambda/voc-review-registries-seed-<AWS::AccountId>-<AWS::Region>",
+          "AWS::Logs::LogGroup LogGroupName = /aws/lambda/voc-source-policy-seed-<AWS::AccountId>-<AWS::Region>",
           "AWS::S3::Bucket BucketName = voc-access-logs-<AWS::AccountId>-<AWS::Region>",
           "AWS::S3::Bucket BucketName = voc-frontend-<AWS::AccountId>-<AWS::Region>",
           "AWS::S3::Bucket BucketName = voc-raw-data-<AWS::AccountId>-<AWS::Region>",
@@ -359,7 +361,7 @@
       }
     },
     "VocProcessingStack": {
-      "templateSha256": "8f0742d338cc7a33454c34d73e00f2ab63ebf05d73ec68a8c9c17c6441bef149",
+      "templateSha256": "d57d98ab81de43eb6d61c3cb86ee7e1bc77854e2befd7b645d05f1d2c1592cd7",
       "names": {
         "physicalNames": [
           "AWS::Events::Rule Name = voc-adoption-rollup-schedule-<AWS::AccountId>-<AWS::Region>",

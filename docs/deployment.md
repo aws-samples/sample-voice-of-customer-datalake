@@ -772,6 +772,21 @@ is the only role with a delete permission on customer data. Sources without a pr
 kept forever, so a deploy changes nothing until an admin configures one. See
 [source-policies.md](source-policies.md) and [dimensions.md](dimensions.md).
 
+**The default PII policy (since 7.122.00).** A source without a profile gets its scope's default PII policy
+([source-policies.md → Sources without a profile](source-policies.md#sources-without-a-profile)). A **new
+deployment** redacts by default: on its first deploy only, VocCoreStack's seed (`Custom::SourcePolicyDefaultSeed`,
+`lib/stacks/source-policy-default-seed.ts`, Lambda `voc-source-policy-seed`) puts the deployment's source profiles row
+(`SETTINGS#sources` / `config` in voc-aggregates: no profiles, `default_pii: redact`, `updated_by: deployment` and
+the release, and `default_pii_set` naming the deployment), conditional on no row being there. It writes only while
+VocCoreStack is `CREATE_IN_PROGRESS`: an upgrade (`UPDATE_IN_PROGRESS`) writes nothing, and Update and Delete do
+nothing. (It also leaves alone a table older than the stack, a second guard no supported deploy reaches: a failed
+first create deletes its table, and a create over a retained table of the same name fails.) If it cannot read
+its stack or the table, the first deploy fails rather than leave a new deployment keeping personal data. An
+**existing deployment** keeps `allow` for its sources without a profile until an admin switches it (Administration →
+Privacy & access → Source policies → Sources without a profile → Redact → Save); new profiles start at Redact on
+every deployment. Redacting calls Amazon Comprehend once per text field of an item, pay per use (about $5 per 10,000 reviews of 500
+characters at the rate published when this was written: the cost note in source-policies.md).
+
 <a id="participant-email-and-the-feature-request-board--c-emailfrom"></a>
 
 ### Participant email and feedback boards (`-c emailFrom`)

@@ -402,7 +402,7 @@ export function createCoreAuth(ctx: CoreBuildContext, aggregatesTable: dynamodb.
  * statement of its own for it (CORE_LAMBDA_LOG_GROUPS, api-logs-diagnostics.ts). Also the review registries marker's
  * seed's (review-registries-marker.ts).
  */
-export function createInlineCustomResourceHandler(
+function createInlineCustomResourceHandler(
   ctx: Pick<CoreBuildContext, 'stack' | 'uniqueName'>,
   id: string,
   handler: { baseName: string; sourceFile: string; description: string; namedLogGroup?: boolean },
@@ -425,6 +425,42 @@ export function createInlineCustomResourceHandler(
         removalPolicy: cdk.RemovalPolicy.DESTROY,
       })
       : lambdaLogGroup(ctx.stack, `${id}Logs`),
+  });
+}
+
+/**
+ * A deploy-time seed: an inline handler with a named log group (createInlineCustomResourceHandler), `grant` given its
+ * function for exactly its grants, its own provider (`<id>Provider`, logs `<id>ProviderLogs`) and the custom resource
+ * `<id>` of `resourceType` with `properties`. The review registries marker's seed (7.93.00,
+ * review-registries-marker.ts) and the default PII policy's (7.122.00, source-policy-default-seed.ts).
+ */
+export function createInlineSeed(
+  ctx: Pick<CoreBuildContext, 'stack' | 'uniqueName'>,
+  id: string,
+  seed: {
+    baseName: string; sourceFile: string; description: string; resourceType: string;
+    properties: Record<string, unknown>; grant: (handler: lambda.Function) => void;
+  },
+): cdk.CustomResource {
+  const { stack } = ctx;
+  const handler = createInlineCustomResourceHandler(ctx, `${id}Lambda`, {
+    baseName: seed.baseName,
+    sourceFile: seed.sourceFile,
+    description: seed.description,
+    // Named, so the System logs reach it through their existing `/aws/lambda/voc-*` grant (the logs API's policy is
+    // near its quota: a CloudFormation-named group would add a statement there).
+    namedLogGroup: true,
+  });
+  seed.grant(handler);
+  const provider = new cr.Provider(stack, `${id}Provider`, {
+    onEventHandler: handler,
+    logGroup: lambdaLogGroup(stack, `${id}ProviderLogs`),
+  });
+  acknowledgeNag(provider.node.findChild('framework-onEvent'), cdkCustomResourceSuppressions);
+  return new cdk.CustomResource(stack, id, {
+    serviceToken: provider.serviceToken,
+    resourceType: seed.resourceType,
+    properties: seed.properties,
   });
 }
 

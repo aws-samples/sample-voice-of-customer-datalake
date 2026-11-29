@@ -1692,7 +1692,10 @@
     },
     "showField": "Show {{field}}",
     "requireField": "{{field}} required",
-    "personalData": "This question collects personal data. Respondents see it only if they reach it, and it's stored with the response."
+    "personalData": "This question collects personal data. Respondents see it only if they reach it, and it's stored with the response.",
+    "redacted": "Contact answers will not be kept as typed: the Feedback form source redacts personal data, so names are dropped and emails replaced.",
+    "summaryOnly": "Contact answers will not be kept: the Feedback form source keeps a summary only, so the contact details are dropped with the rest of the answers.",
+    "redactedLink": "Change the forms' personal data policy"
   },
   "welcome": {
     "show": "Show a welcome screen",

@@ -35,6 +35,7 @@ import re
 import threading
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Any
 
 # Shared module imports
 import boto3
@@ -112,11 +113,13 @@ from shared.silver_provenance import (
     provenance,
 )
 from shared.source_profiles import (
+    NO_SOURCE_SETTINGS,
     PII_ALLOW,
     PII_SUMMARY_ONLY,
     SUMMARY_ONLY_DROPPED_FIELDS,
     SourceProfilesUnavailable,
-    load_source_profiles,
+    SourceSettings,
+    load_source_settings,
     profile_for,
 )
 from shared.source_updates import (
@@ -425,8 +428,8 @@ def build_categories_instruction(scope: WorkspaceScope | None = None) -> str:
 # categories above, read through this module's aggregates table, per scope. A failed read
 # is cached as "none" for the TTL too (the review is still stored, without them).
 #: The deployment's setting by its name (``'dimensions'``, ``'sources'``), a workspace's by ``(name, workspace id)``
-#: -> (read at, value).
-_settings_cache: dict[str | tuple[str, str], tuple[float, list]] = {}
+#: -> (read at, value): a list, or for ``'sources'`` the ``SourceSettings`` (profiles and stored default, one read).
+_settings_cache: dict[str | tuple[str, str], tuple[float, Any]] = {}
 # The settings whose cached value stands in for a FAILED read (see strict readers), keyed the same way.
 _failed_settings: set[str | tuple[str, str]] = set()
 
@@ -435,7 +438,8 @@ def _setting_key(name: str, scope: WorkspaceScope | None) -> str | tuple[str, st
     return name if scope is None else (name, scope.ws)
 
 
-def _cached_setting(name: str, loader, scope: WorkspaceScope | None = None) -> list:
+def _cached_setting(name: str, loader, scope: WorkspaceScope | None = None, empty: Any = None) -> Any:
+    """``loader``'s value for ``scope``, cached; ``empty`` (default ``[]``) stands in for a failed read."""
     now = datetime.now(UTC).timestamp()
     key = _setting_key(name, scope)
     cached = _settings_cache.get(key)
@@ -447,7 +451,7 @@ def _cached_setting(name: str, loader, scope: WorkspaceScope | None = None) -> l
         _failed_settings.discard(key)
     except (ClientError, BotoCoreError, ValueError) as e:
         logger.exception(f"Could not read the {name} settings: {type(e).__name__}")
-        value = []
+        value = [] if empty is None else empty
         _failed_settings.add(key)
     _settings_cache[key] = (now, value)
     return value
@@ -464,10 +468,17 @@ def get_dimensions_config(scope: WorkspaceScope | None = None) -> list:
     return _cached_setting('dimensions', load_dimensions_config, scope) or with_builtin_dimensions([])
 
 
+def source_settings(scope: WorkspaceScope | None = None) -> SourceSettings:
+    """``scope``'s source profiles and stored default PII policy (the deployment's without a scope; cached; none
+    when unreadable, ``_sources_failed`` says so)."""
+    return _cached_setting('sources', load_source_settings, scope, empty=NO_SOURCE_SETTINGS)
+
+
 def source_profile(source_platform: str, scope: WorkspaceScope | None = None) -> dict:
     """The source's profile in ``scope``'s workspace (the deployment's without one; cached; the defaults when absent
     or unreadable)."""
-    return profile_for(_cached_setting('sources', load_source_profiles, scope), source_platform,
+    settings = source_settings(scope)
+    return profile_for(settings.profiles, source_platform, default_pii=settings.default_pii,
                        workspace=scope is not None)
 
 processor = ConcurrentSqsBatchProcessor(max_workers=ENRICHMENT_CONCURRENCY)
@@ -908,11 +919,13 @@ def pii_policy_for(raw_record: dict, scope: WorkspaceScope | None = None) -> str
     applied = raw_record.get('pii_policy_applied')
     if isinstance(applied, str) and applied:
         return applied
-    profiles = _cached_setting('sources', load_source_profiles, scope)
+    settings = source_settings(scope)
     if _sources_failed(scope):
         raise SourceProfilesUnavailable
-    # A workspace's source without a profile there redacts (privacy by default, shared/source_profiles.py).
-    return profile_for(profiles, raw_record.get('source_platform', 'unknown'), workspace=scope is not None)['pii']
+    # A source without a profile takes the scope's stored default, else its legacy one (a workspace's redacts:
+    # privacy by default, shared/source_profiles.py).
+    return profile_for(settings.profiles, raw_record.get('source_platform', 'unknown'),
+                       default_pii=settings.default_pii, workspace=scope is not None)['pii']
 
 
 def apply_storage_policy(item: dict, pii_policy: str) -> dict:
@@ -1007,7 +1020,7 @@ def radar_brand_for(raw_record: dict) -> str | None:
     our own numbers.
     """
     # The deployment's profiles: only a message that names no workspace reaches Radar (``_radar_result``).
-    profiles = _cached_setting('sources', load_source_profiles)
+    profiles: list[Any] = source_settings().profiles
     if _sources_failed(None):
         raise SourceProfilesUnavailable
     key = raw_record.get('radar_brand_key')
@@ -1015,7 +1028,8 @@ def radar_brand_for(raw_record: dict) -> str | None:
         if radar_table is None:
             raise RadarTableUnavailableError('RADAR_TABLE is not configured for a Radar brand')
         return radar_brand_labels.label(radar_table, profiles, str(key))
-    brand = profile_for(profiles, raw_record.get('source_platform', 'unknown')).get('radar_brand')
+    # The Radar brand only: no PII is read here, so the stored default is not needed.
+    brand = profile_for(profiles, raw_record.get('source_platform', 'unknown'), default_pii=None).get('radar_brand')
     return brand if isinstance(brand, str) and brand else None
 
 

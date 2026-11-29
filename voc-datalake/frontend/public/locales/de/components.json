@@ -688,7 +688,13 @@
     "restrictedHint": "Nur Admins und Personen, denen diese Quelle gewährt wurde (Benutzer → Zugriff einer Person), sehen ihre Bewertungen.",
     "defaultsTitle": "Dimensionswerte für jede Bewertung aus dieser Quelle",
     "noDefault": "Kein Standard",
-    "empty": "Noch keine Profile: Jede Quelle behält alles, unbegrenzt und für alle sichtbar.",
+    "defaultPii": {
+      "legend": "Quellen ohne Profil",
+      "description": "Die Richtlinie für personenbezogene Daten jeder Quelle, die unten kein Profil hat: Plugins, Scraper, Importe und Formulare, für die niemand ein Profil angelegt hat.",
+      "legacyDeployment": "Diese Bereitstellung wurde vor dem Datenschutz als Standard erstellt, daher behalten ihre Quellen ohne Profil personenbezogene Daten, bis ein Admin eine Wahl trifft. Neue Bereitstellungen schwärzen standardmäßig; stellen Sie den Standard dieser Bereitstellung unten um und speichern Sie.",
+      "legacyWorkspace": "Arbeitsbereiche schwärzen standardmäßig: Bei Quellen ohne Profil werden personenbezogene Daten geschwärzt, bis ein Admin hier eine andere Richtlinie wählt."
+    },
+    "empty": "Noch keine Profile: Jede Quelle folgt der Richtlinie oben, behält ihre Bewertungen unbegrenzt und ist für alle sichtbar.",
     "loadError": "Die Quellprofile konnten nicht geladen werden.",
     "addLabel": "Quellprofil hinzufügen",
     "add": "Hinzufügen",

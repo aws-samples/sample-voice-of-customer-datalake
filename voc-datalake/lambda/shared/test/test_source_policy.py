@@ -18,7 +18,7 @@ from shared.source_profiles import profile_for
 
 
 def _profile(**overrides):
-    return {**profile_for([], 'support_tickets'), **overrides}
+    return {**profile_for([], 'support_tickets', default_pii=None), **overrides}
 
 
 def _message(**overrides):

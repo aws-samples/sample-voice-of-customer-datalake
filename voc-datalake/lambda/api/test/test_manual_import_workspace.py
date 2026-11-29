@@ -67,7 +67,8 @@ class World:
 def _upload_profile(_table: object, source_id: object = None, scope: Any = None) -> dict:
     """Workspace A and the deployment saved ``KEEP``; workspace B saved nothing (its default redacts)."""
     profiles = KEEP if scope is None or scope.ws == WS_A else []
-    return source_profiles.profile_for(profiles, str(source_id or 'manual_import'), workspace=scope is not None)
+    return source_profiles.profile_for(profiles, str(source_id or 'manual_import'), default_pii=None,
+                                       workspace=scope is not None)
 
 
 @pytest.fixture

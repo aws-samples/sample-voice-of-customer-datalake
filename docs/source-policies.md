@@ -16,14 +16,96 @@ stored in `voc-aggregates` as `pk=SETTINGS#sources, sk=config`, up to 50 of them
 |---|---|---|
 | `id` | `^[a-z0-9][a-z0-9_-]{0,47}$`. It is the item's `source_platform`: a plugin id (`github_issues`, …), a web scraper's **name** (see below), `feedback_form`, `manual_import`, or an import source an admin defines such as `sales_csv` or `support_tickets` | none (required) |
 | `label` | Display name | none |
-| `pii` | `allow` \| `redact` \| `summary_only` | `allow` |
+| `pii` | `allow` \| `redact` \| `summary_only` | a new profile: the scope's saved default, else `redact` (since 7.122.00; `allow` before); a stored profile sent without `pii` keeps its policy |
 | `retention_days` | `null` (keep forever) or 30–3650 | `null` |
 | `retention_legal_basis` | Why the source's items are deleted after `retention_days` (≤ 300 characters, for example "DPA with vendor X, 12 months"). **Required** on `PUT /settings/sources` whenever `retention_days` is set (400 otherwise); `null` without a period. A profile saved before 6.00.00 with a period and no basis keeps running: its audit rows and tombstones say `legal_basis: "not recorded (set before 6.00.00)"`, and the Sources page flags it and asks for one before the next save | `null` |
 | `restricted` | Hidden from users without an explicit grant | `false` |
 | `dimension_defaults` | `{key: value}` applied when the message sets none ([dimensions.md](dimensions.md)) | `{}` |
 | `tags` | Added to every item of the source | `[]` |
 
-A source with no profile gets the defaults: PII allowed, kept forever, not restricted.
+A source with no profile is kept forever and not restricted, and its personal data is handled by the scope's
+default PII policy ([Sources without a profile](#sources-without-a-profile)).
+
+### Sources without a profile
+
+Since 7.122.00 each scope stores its own default PII policy, `default_pii` (`allow` | `redact` | `summary_only`), on
+its profiles row: the deployment's `SETTINGS#sources` / `config`, a workspace's `WS#{ws}#SETTINGS#sources` /
+`config`. Every source the scope has no profile for gets it: a plugin, a scraper, a connector or an import id nobody
+profiled, `feedback_form` and `manual_import` included (`shared/source_profiles.py` `profile_for`, `default_pii_of`).
+
+| Scope | `default_pii` stored | A source without a profile | A new profile saved without `pii` |
+|---|---|---|---|
+| A deployment created on 7.122.00 or later | `redact` (the seed) | `redact` | `redact` |
+| A deployment created before 7.122.00 | absent | `allow` (unchanged) | `redact` |
+| A workspace | absent | `redact` (as since 7.08.00) | `redact` |
+| Either, after an admin saved X | X | X | X |
+
+- **Absent means the scope's legacy default**: the deployment's `allow` (every deployment made before 7.122.00), a
+  workspace's `redact`. So no existing deployment or workspace changed on the upgrade; only an admin's save changes a
+  default. The profiles and the default come from one read (`load_source_settings`), so the fail-closed rule below
+  holds for both, and a stored value outside the three is a corrupt row (every ingestion path refuses it), never
+  read as `allow`; the editors' `GET` then answers 500 (never "none saved", which would offer to save over it) until
+  an admin saves one with `PUT /settings/sources` and `default_pii` (the page cannot load meanwhile).
+- **A new deployment's seed.** VocCoreStack's `Custom::SourcePolicyDefaultSeed`
+  (`lambda/custom_resources/source_policy_default.py`) writes `default_pii: redact` on the deployment's first deploy
+  only: while that stack is `CREATE_IN_PROGRESS`, never over a row already there (a table older than the stack is
+  left alone too, a second guard no supported deploy reaches). An upgrade writes nothing
+  ([deployment.md](deployment.md#source-policies-and-the-retention-worker)). Its row's `default_pii_set` says
+  `{by: {kind: deployment}, at, release}`.
+- **New profiles.** The app's Add starts a profile at the scope's saved default, else `redact`, and so does a
+  `PUT /settings/sources` that names an id not stored before without `pii`, on every deployment. A stored profile
+  sent without `pii` keeps its stored policy.
+- **`email_intake`**, the public inbox, keeps its built-in `redact` unless the scope's default is stricter
+  (`summary_only`): a default never makes it less private than the other sources ([email-intake.md](email-intake.md#privacy)).
+- **The audit row.** Each save that changes a default writes, in the same transaction as the row, one row in
+  `AUDIT#source_default` / `{iso}#{hex}` (a workspace's `WS#{ws}#AUDIT#source_default`): `{kind:
+  source_default_pii, from, to, effective_from, by: {sub, kind}, at}` (and `workspace`), no email and no content.
+  `from` is null when no default was saved before (the scope's legacy one applied). `effective_from` is the save's
+  time; the ingestion functions read the profiles through a cache of at most five minutes, so items arriving within
+  that window may still get the policy before. A save that leaves the default as it was writes none. The settings role
+  is that partition's one writer (`lib/utils/audit-row-guard.ts`), and no role may change or delete a row there.
+- **Who set the default.** The row's `default_pii_set` names the last setter: `{by: {sub, kind}, at}` from an admin's
+  change (the same as its audit row), `{by: {kind: deployment}, at, release}` from a new deployment's seed. A save
+  that keeps the default carries it exactly, so the seed's default never reads as an admin's choice and needs no
+  audit row of its own.
+- **Switching a deployment made before 7.122.00**: Administration → Privacy & access → Source policies → Sources
+  without a profile → Redact → Save. From then on, new items of those sources are redacted (stored items keep their
+  text: the policy is never re-applied), keep no raw archive, and their uploads are strict; authors are dropped, and
+  a feedback form's contact names are dropped and its emails replaced unless `feedback_form` has its own `allow`
+  profile. Until an admin has chosen, the page says the deployment was created before 7.122.00 and that new
+  deployments redact by default. A release below 7.122.00 ignores the stored default, and its save drops it: save
+  explicit profiles before a rollback.
+
+**The API.** `GET /settings/sources` answers the scope's editors (the deployment's admins; with `X-Workspace-Id`,
+the workspace's admins) `{sources, default_pii, default_pii_saved, feedback_form_pii}`: `default_pii` is what a
+source without a profile gets now, `default_pii_saved` is false while that is the legacy default. Everyone else gets
+`{sources: [{id, label, restricted}], feedback_form_pii}`. `feedback_form_pii` is the policy a form response gets in
+the scope (the `feedback_form` profile's, else the default), so the form builder's notice reaches everyone who builds
+a form; it is left out while the stored default is corrupt. `PUT /settings/sources` takes an optional `default_pii`,
+one of the three (400 otherwise); absent, the stored value is kept exactly (absent stays absent). With it,
+`default_pii_read` (optional; the app always sends it): the default the page read, null when none was saved (400 on
+another value). A stored default other than that one answers 409 ("reload and save again"), so a page left open while
+another admin saved a default never puts its own over it. The app sends `default_pii` only when the admin changed it
+on the page, so a profile-only save never sends it. The row is also written on the condition that its stored default
+is still the one the save read, so a change between the read and the write answers 409 too. (The profiles list itself
+is replaced whole, last writer wins, as before 7.122.00.) It answers `{success, sources, default_pii,
+default_pii_saved, feedback_form_pii}`, the forms' policy as saved (the app caches it for the form builder); a save
+that keeps a corrupt stored default answers `{success, sources}` only, never "none saved". The default is on REST only, as the profiles are: an MCP token never acts as an
+admin (TENETS.md tenet 4's gap).
+
+**What redaction costs.** `redact` and `summary_only` run Amazon Comprehend `DetectPiiEntities` on each non-blank
+English or Spanish text of an item (its text, its title and each string metadata value, up to 100 KB each), billed
+per 100-character unit with a 3-unit minimum per call. At the published rate when this was written, $0.0001 a unit, a
+500-character review is 5 units, $0.0005, so 10,000 such reviews cost about $5; each other field is a call of its
+own, at least 3 units ($0.0003: a short title adds about $3 per 10,000). Pay per use, no fixed cost (TENETS.md tenet
+7); each call adds a round trip to the ingest path. Check Amazon Comprehend's pricing page for the current rate.
+
+**The form builder's notice.** A contact question that asks for a name, an email or a phone number shows "Contact
+answers will not be kept as typed" while the forms source, `feedback_form`, redacts in the form's scope (its own
+profile's policy, else the scope's default), with a link to that policy: Source policies for the deployment's forms,
+the workspace's settings for a workspace's. Under `summary_only` it says the contact answers are not kept at all (the
+item keeps its summary only). It reads `feedback_form_pii` from `GET /settings/sources`, which every reader of the
+scope gets, so everyone who builds a form sees it, not only the scope's editors.
 
 **Web scrapers.** A scraper's reviews do not carry the plugin id `webscraper`: each scraper
 writes its own **name** (`name` in its config; the page's host name when it has none) as
@@ -34,8 +116,9 @@ profile with exactly that id. A scraper whose name has spaces, capitals or dots 
 changes the source of its new reviews only. **Administration → Privacy & access → Source policies** suggests the scraper names
 that fit the format, and never suggests `webscraper`.
 
-`GET /settings/sources` returns the full profiles to an admin. Everyone else gets
-`{sources: [{id, label, restricted}]}`.
+`GET /settings/sources` returns the full profiles to an admin, with the scope's default
+([the API](#sources-without-a-profile)). Everyone else gets
+`{sources: [{id, label, restricted}], feedback_form_pii}`.
 
 ## PII handling at ingestion
 
@@ -432,7 +515,7 @@ How it works:
   and no sources; without it, the deployment's jobs as before. Inside a workspace, Administration sends the header for an erasure by author, source id, CSV row or email, and lists that workspace's jobs; a whole-source erasure is sent without it. A **retention window** reaches workspace items too:
   the windows are the deployment's. Since 7.08.00 a workspace's messages are processed under the workspace's
   own source profiles (their PII policy, restriction, defaults and tags; a source the workspace saved no profile
-  for redacts personal data by default, never takes the deployment's profile), but a workspace's profile sets no window (the settings API
+  for takes the workspace's own default, `redact` until its admins save another, never the deployment's profile), but a workspace's profile sets no window (the settings API
   refuses one), and at ingestion it carries the deployment's window for its source, so a source with a window
   keeps no whole-file original there either (the window deletes item by item) and the deployment's window
   binds the workspace's items. Each one is tombstoned first,
@@ -708,7 +791,8 @@ other job that deletes feedback and raw items (`voc-workspace-delete`), and only
   log rows, config lists and history, forms, import runs, erasure and export jobs, watermarks, memory), every version
   of every object under `ws/<ws>/` (raw, Silver, exports, imports' originals included), its credentials parameters and
   its control-plane rows.
-- **What stays:** the workspace's audit trail (`AUDIT#WS#<ws>`), the tombstones, the platform's
+- **What stays:** the workspace's audit trail (`AUDIT#WS#<ws>`, and the changes of its default PII policy,
+  `WS#<ws>#AUDIT#source_default`), the tombstones, the platform's
   `AUDIT#workspace-deletes` rows (who, when, the basis, counts), the job row, and the slug guard (marked deleted, so the
   slug is never reused); the processing claims in `voc-idempotency` until their TTL, and backups and logs until they
   expire (TENETS.md D5's gaps). A cancel during its 21-minute fence brings the workspace back; the messages dropped

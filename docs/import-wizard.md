@@ -154,8 +154,9 @@ every bronze root. Later calls name it (`file_key`, checked to be this form's), 
 
 A reviews file is kept as every CSV upload's is, at `raw/csv_upload/{yyyy}/{mm}/{dd}/{run}.csv`. Both follow the
 source's policy: the whole file is kept only under a profile that allows personal data and keeps it for good; under a
-retention period each response gets its own raw copy; under a redacting profile nothing is kept. A workspace that saved no profile for the
-source redacts ([source-policies.md](source-policies.md)).
+retention period each response gets its own raw copy; under a redacting profile nothing is kept. A source with no profile takes its
+scope's default PII policy: a workspace's redacts until its admins choose another
+([source-policies.md](source-policies.md#sources-without-a-profile)).
 
 ## In a workspace
 

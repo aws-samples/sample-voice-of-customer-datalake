@@ -1692,7 +1692,10 @@
     },
     "showField": "Mostrar {{field}}",
     "requireField": "{{field}} obrigatório",
-    "personalData": "Esta pergunta coleta dados pessoais. Os respondentes só a veem se chegarem a ela, e os dados são armazenados com a resposta."
+    "personalData": "Esta pergunta coleta dados pessoais. Os respondentes só a veem se chegarem a ela, e os dados são armazenados com a resposta.",
+    "redacted": "As respostas de contato não serão guardadas como foram digitadas: a fonte Formulário de opinião oculta os dados pessoais, então os nomes são descartados e os e-mails substituídos.",
+    "summaryOnly": "As respostas de contato não serão guardadas: a fonte Formulário de opinião guarda apenas um resumo, então os dados de contato são descartados com o restante das respostas.",
+    "redactedLink": "Alterar a política de dados pessoais dos formulários"
   },
   "welcome": {
     "show": "Mostrar uma tela de boas-vindas",

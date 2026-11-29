@@ -345,7 +345,7 @@
       "dimensionsTitle": "Dimensionen",
       "dimensionsDescription": "Die eigenen Dimensionen dieses Arbeitsbereichs. Ein neuer Arbeitsbereich hat nur die integrierten; von denen der Bereitstellung wird nichts übernommen.",
       "sourcesTitle": "Quellrichtlinien",
-      "sourcesDescription": "Wie dieser Arbeitsbereich das Feedback jeder Quelle aufbewahrt: Umgang mit personenbezogenen Daten, eingeschränkte Quellen, Standardwerte für Dimensionen und Tags. Bei einer Quelle ohne Profil hier werden personenbezogene Daten geschwärzt, und sie ist für jedes Mitglied sichtbar, unabhängig von den Profilen der Bereitstellung.",
+      "sourcesDescription": "Wie dieser Arbeitsbereich das Feedback jeder Quelle aufbewahrt: Umgang mit personenbezogenen Daten, eingeschränkte Quellen, Standardwerte für Dimensionen und Tags. Eine Quelle ohne Profil hier folgt der Richtlinie dieses Arbeitsbereichs für Quellen ohne Profil (Schwärzen, bis seine Admins eine andere wählen) und ist für jedes Mitglied sichtbar, unabhängig von den Profilen der Bereitstellung.",
       "retentionDeployment": "Aufbewahrungsfristen gehören zur Bereitstellung: Ihre Frist für diese Quelle löscht auch die Einträge dieses Arbeitsbereichs, und ein Profil des Arbeitsbereichs kann keine festlegen.",
       "readOnly": "Nur die Admins dieses Arbeitsbereichs können seine Kategorien, Dimensionen und Quellrichtlinien ändern.",
       "adminNotice": "Dies sind die eigenen Einstellungen der Bereitstellung, nicht die von {{name}}: Sie ordnen alles Feedback außerhalb von Arbeitsbereichen ein und schwärzen es, und nur die Administratoren der Bereitstellung können sie speichern. Die Einstellungen von {{name}} stehen auf seiner Seite „Arbeitsbereichseinstellungen“.",

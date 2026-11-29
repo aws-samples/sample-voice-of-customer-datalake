@@ -934,7 +934,9 @@ The `source_channel` field identifies which form the feedback came from (e.g., `
   versions the layout of this metadata, not the form: `'2.0'` is the version 1 widget's item (as before 7.55.00),
   `'3.0'` a response to a form of `schema_version` 2 (the form's own schema). A contact answer's
   email and name are also `submitter_email` / `submitter_name` (an erasure by email finds them); under a
-  `redact` or `summary_only` profile the contact's name is not kept at all, and every metadata text is redacted
+  `redact` or `summary_only` profile (or, without a profile, under the scope's default PII policy,
+  [source-policies.md](source-policies.md#sources-without-a-profile): `redact` on a new deployment, where the form
+  builder says so on a contact question) the contact's name is not kept at all, and every metadata text is redacted
   and cut to 1,000 characters (the item's `text` keeps the whole redacted answers).
 - `rating`: the first answered `rating` question, else the first CSAT (NPS and CES stay in `form_answers`).
 - `preset_category` / `preset_subcategory`: the first answered option that maps one, else the form's routing.

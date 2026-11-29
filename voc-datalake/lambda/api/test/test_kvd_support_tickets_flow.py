@@ -32,6 +32,7 @@ from jobs.retention import handler as retention
 from processor import handler as processor
 from shared.api import clear_categories_cache
 from shared.category_access import access_key
+from shared.source_profiles import SourceSettings
 from shared.test.clock import today_utc
 from shared.test.moto_tables import (
     create_pk_sk_table,
@@ -81,7 +82,7 @@ def _processed(message: dict) -> dict:
                         'problem_summary': 'Card declined', 'direct_customer_quote': 'Card declined'},
            'metadata': {}}
     processor._settings_cache.update({'dimensions': (float('inf'), DIMENSIONS),
-                                      'sources': (float('inf'), PROFILES_ROW['sources'])})
+                                      'sources': (float('inf'), SourceSettings(PROFILES_ROW['sources'], None))})
     try:
         with patch.object(processor, 'check_duplicate', return_value=False), \
                 patch.object(processor, 'detect_language', return_value='en'), \

@@ -712,7 +712,13 @@
     "restrictedHint": "Somente administradores e as pessoas com acesso a esta fonte (Usuários → acesso de uma pessoa) veem suas avaliações.",
     "defaultsTitle": "Valores de dimensão para cada avaliação desta fonte",
     "noDefault": "Sem padrão",
-    "empty": "Ainda não há perfis: toda fonte mantém tudo, para sempre, visível para todos.",
+    "defaultPii": {
+      "legend": "Fontes sem perfil",
+      "description": "A política de dados pessoais de toda fonte que não tem perfil abaixo: plugins, scrapers, importações e formulários aos quais ninguém deu um perfil.",
+      "legacyDeployment": "Esta implantação foi criada antes da privacidade por padrão, então suas fontes sem perfil mantêm os dados pessoais até que um administrador escolha. Implantações novas ocultam por padrão; mude abaixo o padrão desta implantação e salve.",
+      "legacyWorkspace": "Os espaços de trabalho ocultam por padrão: as fontes sem perfil têm seus dados pessoais ocultados até que um administrador escolha aqui outra política."
+    },
+    "empty": "Ainda não há perfis: toda fonte segue a política acima, mantém suas avaliações para sempre e fica visível para todos.",
     "loadError": "Não foi possível carregar os perfis de fonte.",
     "addLabel": "Adicionar um perfil de fonte",
     "add": "Adicionar",

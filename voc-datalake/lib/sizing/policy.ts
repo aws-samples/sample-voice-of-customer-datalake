@@ -93,6 +93,7 @@ export const CPU_NOT_MEASURED: Readonly<Record<string, string>> = {
   'voc-cdn-signing-keys': 'deploy-time custom resource (Node), runs once per deploy',
   'voc-admin-bootstrap': 'deploy-time custom resource, runs once per deploy',
   'voc-review-registries-seed': 'deploy-time custom resource, runs once per deploy',
+  'voc-source-policy-seed': 'deploy-time custom resource, runs once per deploy',
   'voc-fixture-provider': 'deploy-time verification-fixture custom resource (only with the fixture context flag)',
 };
 
@@ -366,6 +367,10 @@ export const UNCHANGED: Readonly<Record<string, number | null>> = {
   // the resource's create, at the CDK default, and its provider's framework function.
   'voc-review-registries-seed': null,
   'VocCoreStack/ReviewRegistriesMarkerSeedProviderframeworkonEvent198F05CA': null,
+  // The default PII policy's seed (7.122.00, source-policy-default-seed.ts): two describes and at most one PutItem on
+  // the resource's create, at the CDK default, and its provider's framework function.
+  'voc-source-policy-seed': null,
+  'VocCoreStack/SourcePolicyDefaultSeedProviderframeworkonEvent24632E34': null,
   // The model agreements (BedrockModelAgreements under the id ImageModelAccess, bedrock-access-stack.ts):
   // deploy-time custom resource for the image model (5.45.00) and every Claude model, the CDK default.
   'VocCoreStack/ImageModelAccessModelAgreementLambda252AEB5F': null,

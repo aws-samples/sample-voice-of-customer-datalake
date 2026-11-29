@@ -1766,7 +1766,10 @@
     },
     "showField": "Pokaż: {{field}}",
     "requireField": "{{field}}: wymagane",
-    "personalData": "To pytanie zbiera dane osobowe. Respondenci widzą je tylko wtedy, gdy do niego dotrą, a dane są zapisywane razem z odpowiedzią."
+    "personalData": "To pytanie zbiera dane osobowe. Respondenci widzą je tylko wtedy, gdy do niego dotrą, a dane są zapisywane razem z odpowiedzią.",
+    "redacted": "Odpowiedzi kontaktowe nie zostaną zapisane tak, jak je wpisano: źródło Formularz opinii anonimizuje dane osobowe, więc imiona i nazwiska są usuwane, a adresy e-mail zastępowane.",
+    "summaryOnly": "Odpowiedzi kontaktowe nie zostaną zapisane: źródło Formularz opinii zachowuje tylko podsumowanie, więc dane kontaktowe są usuwane wraz z resztą odpowiedzi.",
+    "redactedLink": "Zmień zasadę danych osobowych formularzy"
   },
   "welcome": {
     "show": "Pokaż ekran powitalny",

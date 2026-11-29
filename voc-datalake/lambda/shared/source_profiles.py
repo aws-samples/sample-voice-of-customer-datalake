@@ -11,6 +11,7 @@ config`` in the aggregates table)::
     {sources: [{id, label, pii, retention_days, retention_legal_basis, restricted,
                 dimension_defaults: {key: value}, tags: [str],
                 radar_brand?, radar_domains?}],     # Radar sources only (shared.radar_brands)
+     default_pii?,                                   # what a source without a profile gets (7.122.00)
      updated_at, updated_by}
 
 A workspace's profiles are ``WS#{ws}#SETTINGS#sources`` (shared/workspace_config.py), read for its items and
@@ -20,9 +21,13 @@ no retention window and no Radar brand (``workspace_profiles_problem``): voc-ret
 windows to every item, a workspace's included (so a workspace's own window would delete nothing), and a workspace's
 Radar takes no reviews yet; ``cached_source_profile_strict`` gives a workspace's source the deployment's window.
 
-A source without a profile gets ``profile_for``'s defaults: PII allowed, kept
-forever, not restricted, no defaults (``email_intake``, the public inbox, defaults to redact). Validation normalises (every field is
-present in the output) and raises ValueError with a client-safe message.
+A source without a profile gets ``profile_for``'s defaults: kept forever, not restricted, no defaults, and the
+scope's stored ``default_pii`` (7.122.00; a new deployment's row is seeded with ``redact``,
+lambda/custom_resources/source_policy_default.py). Absent, it is the scope's legacy default: the deployment's
+``allow`` (every deployment made before 7.122.00), a workspace's ``redact``. ``email_intake``, the public inbox, is
+never less private than ``redact``. A profile created by a save without ``pii`` starts at the stored default, else
+``redact``; a stored one sent without ``pii`` keeps its policy. Validation normalises (every field is present in the
+output) and raises ValueError with a client-safe message.
 
 ``cached_source_profile_strict`` reads the whole list once per container per
 ``_CACHE_TTL_SECONDS`` and FAILS CLOSED: every ingestion path uses it, so a
@@ -38,7 +43,7 @@ import re
 import time
 from collections.abc import Collection, Mapping
 from decimal import Decimal
-from typing import Any, Final
+from typing import Any, Final, NamedTuple
 
 from shared.app_feedback_tag import RESERVED_MESSAGE, names_app_feedback
 from shared.aws import get_dynamodb_resource
@@ -58,17 +63,24 @@ from shared.workspace_config import get_config_item
 from shared.ws_repo import WorkspaceScope
 
 __all__ = [
+    'NO_SOURCE_SETTINGS',
     'PII_ALLOW',
     'PII_POLICIES',
+    'PII_REDACT',
     'PII_SUMMARY_ONLY',
     'RESERVED_SOURCE_IDS',
     'SOURCES_SETTINGS_KEY',
     'SOURCE_ID_RE',
     'SourceProfilesUnavailable',
+    'SourceSettings',
     'cached_source_profile_strict',
     'clear_source_profiles_cache',
+    'default_pii_of',
     'load_source_profiles',
+    'load_source_settings',
     'profile_for',
+    'stored_default_pii',
+    'stored_profiles',
     'validate_source_profiles',
     'with_deployment_window',
     'workspace_profiles_problem',
@@ -88,6 +100,7 @@ PII_SUMMARY_ONLY: Final = 'summary_only'
 # A summary-only source keeps derived fields only: these hold (or may quote) the customer's own words or
 # identity, so they are never stored for it (the processor drops them; a kept Silver version strips them too).
 SUMMARY_ONLY_DROPPED_FIELDS: Final = ('normalized_text', 'direct_customer_quote', 'author', 'title', 'metadata')
+#: Ordered from the least to the most private: ``profile_for`` takes the stricter of two by this order.
 PII_POLICIES: Final = (PII_ALLOW, PII_REDACT, PII_SUMMARY_ONLY)
 
 MAX_SOURCE_PROFILES: Final = 50
@@ -105,8 +118,21 @@ RESERVED_SOURCE_IDS: Final = frozenset({'csv_upload', 'json_upload'})
 
 _CACHE_TTL_SECONDS: Final = 300
 _ERROR_CACHE_TTL_SECONDS: Final = 30
-#: workspace id (None: the deployment) -> ``{profiles, expires, failed}``.
+#: workspace id (None: the deployment) -> ``{profiles, default_pii, expires, failed}`` (``default_pii`` read with
+#: ``.get``: an entry without it is a scope that never saved one).
 _cache: dict[str | None, dict[str, Any]] = {}
+
+
+class SourceSettings(NamedTuple):
+    """A scope's profiles row as read once: its profiles and its stored ``default_pii`` (None: never saved, so the
+    scope's legacy default applies, ``profile_for``)."""
+
+    profiles: list[dict[str, Any]]
+    default_pii: str | None
+
+
+#: A scope with no row, or the stand-in for a failed read.
+NO_SOURCE_SETTINGS: Final = SourceSettings([], None)
 
 
 class SourceProfilesUnavailable(ServiceUnavailableError):
@@ -123,10 +149,11 @@ def _source_id(entry: Mapping[str, Any]) -> str:
     return source_id
 
 
-def _pii(entry: Mapping[str, Any], what: str) -> str:
+def _pii(entry: Mapping[str, Any], what: str, fallback: str = PII_ALLOW) -> str:
+    """The profile's policy; ``fallback`` when it names none (a stored row from an old release reads as ``allow``)."""
     raw = entry.get('pii')
     if raw is None:
-        return PII_ALLOW
+        return fallback
     if raw not in PII_POLICIES:
         raise ValueError(f'{what} pii must be one of {", ".join(PII_POLICIES)}')
     return raw
@@ -189,7 +216,8 @@ def _dimension_defaults(
 
 
 def _profile(entry: object, dimensions_config: list[dict[str, Any]] | None, *, strict: bool,
-             stored_ids: Collection[str] = ()) -> dict[str, Any]:
+             stored_ids: Collection[str] = (), stored_pii: Mapping[str, str] | None = None,
+             new_pii: str = PII_ALLOW) -> dict[str, Any]:
     source = as_object(entry, 'source profile')
     source_id = _source_id(source)
     what = f'Source "{source_id}"'
@@ -205,7 +233,7 @@ def _profile(entry: object, dimensions_config: list[dict[str, Any]] | None, *, s
     return {
         'id': source_id,
         'label': bounded_text(source, 'label', MAX_LABEL_CHARS, f'{what} label') or source_id,
-        'pii': _pii(source, what),
+        'pii': _pii(source, what, (stored_pii or {}).get(source_id, new_pii)),
         'retention_days': retention_days,
         'retention_legal_basis': _retention_legal_basis(source, what, retention_days, required=strict),
         'restricted': strict_bool(source, 'restricted', False, f'{what} restricted'),
@@ -217,8 +245,10 @@ def _profile(entry: object, dimensions_config: list[dict[str, Any]] | None, *, s
 
 
 def _profiles(value: object, dimensions_config: list[dict[str, Any]] | None, *,
-              strict: bool, stored_ids: Collection[str] = ()) -> list[dict[str, Any]]:
-    profiles = [_profile(entry, dimensions_config, strict=strict, stored_ids=stored_ids)
+              strict: bool, stored_ids: Collection[str] = (), stored_pii: Mapping[str, str] | None = None,
+              new_pii: str = PII_ALLOW) -> list[dict[str, Any]]:
+    profiles = [_profile(entry, dimensions_config, strict=strict, stored_ids=stored_ids, stored_pii=stored_pii,
+                         new_pii=new_pii)
                 for entry in bounded_list(value, MAX_SOURCE_PROFILES, 'source profiles')]
     ids = [profile['id'] for profile in profiles]
     if len(set(ids)) != len(ids):
@@ -227,8 +257,12 @@ def _profiles(value: object, dimensions_config: list[dict[str, Any]] | None, *,
 
 
 def validate_source_profiles(value: object, dimensions_config: list[dict[str, Any]],
-                             stored_ids: Collection[str] = ()) -> list[dict[str, Any]]:
+                             stored_ids: Collection[str] = (), *, stored_pii: Mapping[str, str] | None = None,
+                             new_pii: str = PII_REDACT) -> list[dict[str, Any]]:
     """The normalised profiles list, or ValueError with a client-safe message.
+
+    A profile sent without ``pii`` keeps its stored policy (``stored_pii``: id -> the stored profile's ``pii``) when
+    it names a stored id, else starts at ``new_pii`` (the scope's stored default, else ``redact``: 7.122.00).
 
     ``dimension_defaults`` must name configured dimensions and their values
     (exact value names, as the Settings editor offers them), and a profile with
@@ -236,7 +270,8 @@ def validate_source_profiles(value: object, dimensions_config: list[dict[str, An
     id is refused unless it is one of ``stored_ids`` (the ids already saved: the PUT replaces the whole list, so a
     list that keeps a profile saved before 7.109.00 still saves).
     """
-    return _profiles(value, dimensions_config, strict=True, stored_ids=stored_ids)
+    return _profiles(value, dimensions_config, strict=True, stored_ids=stored_ids, stored_pii=stored_pii,
+                     new_pii=new_pii)
 
 
 #: The profile fields a workspace's profile leaves empty: the retention window and its basis, Radar's brand and
@@ -269,19 +304,40 @@ def workspace_profiles_problem(value: object) -> str | None:
     return None
 
 
-def load_source_profiles(table: Any, scope: WorkspaceScope | None = None) -> list[dict[str, Any]]:
-    """The stored profiles of ``scope``'s workspace (the deployment's without one), normalised; [] when none are
-    configured.
+def stored_default_pii(item: Mapping[str, Any]) -> str | None:
+    """A profiles row's ``default_pii``: None when absent (never saved), ValueError when outside ``PII_POLICIES``
+    (a corrupt row, never read as ``allow``)."""
+    raw = item.get('default_pii')
+    if raw is None:
+        return None
+    if not isinstance(raw, str) or raw not in PII_POLICIES:
+        raise ValueError(f'default_pii must be one of {", ".join(PII_POLICIES)}')
+    return raw
+
+
+def load_source_settings(table: Any, scope: WorkspaceScope | None = None) -> SourceSettings:
+    """The stored profiles of ``scope``'s workspace (the deployment's without one), normalised ([] when none are
+    configured), and its stored ``default_pii`` (None when never saved), in one read.
 
     Uncached and strongly consistent. A DynamoDB error propagates, and so does a
-    corrupt row (ValueError): silently dropping a profile would un-restrict its
+    corrupt row (ValueError, a bad ``default_pii`` included): silently dropping a profile would un-restrict its
     source. ``dimension_defaults`` are NOT re-checked against today's dimensions
     (the dimensions may have changed since the save); every consumer passes them
     through ``resolve_dimensions``. Nor is ``retention_legal_basis`` required: a profile
     saved before 6.00.00 keeps its retention period without one (``shared.legal_basis``).
     """
     item = get_config_item(table, SOURCES_KIND, SOURCES_SETTINGS_KEY, scope)
+    return SourceSettings(stored_profiles(item), stored_default_pii(item))
+
+
+def stored_profiles(item: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """A profiles row's profiles as every reader reads them (``load_source_settings``); ValueError on a corrupt one."""
     return _profiles(item.get('sources'), None, strict=False)
+
+
+def load_source_profiles(table: Any, scope: WorkspaceScope | None = None) -> list[dict[str, Any]]:
+    """``load_source_settings``' profiles alone, for the readers of ids, names, restriction or Radar."""
+    return load_source_settings(table, scope).profiles
 
 
 # Sources whose UNCONFIGURED default is stricter than allow. The public email inbox
@@ -299,12 +355,23 @@ def _default_profile(source_id: str) -> dict[str, Any]:
     }
 
 
-def profile_for(profiles: list[dict[str, Any]], source_id: str, *, workspace: bool = False) -> dict[str, Any]:
+def default_pii_of(default_pii: str | None, *, workspace: bool = False) -> str:
+    """What a scope's source without a profile gets: the stored default, else the scope's legacy default (the
+    deployment's ``allow``, a workspace's ``redact``)."""
+    return default_pii or (WORKSPACE_DEFAULT_PII if workspace else PII_ALLOW)
+
+
+def profile_for(profiles: list[dict[str, Any]], source_id: str, *, default_pii: str | None,
+                workspace: bool = False) -> dict[str, Any]:
     """The profile for ``source_id`` (a copy the caller may mutate), or the defaults.
 
-    ``workspace``: ``profiles`` are a workspace's own. A source it saved no profile for gets the workspace default,
-    which REDACTS personal data (privacy by default, TENETS.md tenet 6 and D5: a new workspace never stores PII in
-    full just because nobody has saved a profile yet); the deployment's default stays allow, as before.
+    ``default_pii`` (required, so no caller silently gets the legacy ``allow`` on a new deployment): the scope's
+    stored default (``SourceSettings.default_pii``), None when never saved, or None on purpose for a caller that reads
+    only a window or a Radar brand. A source without a profile gets it, else the legacy default
+    (``default_pii_of``): ``workspace`` (``profiles`` are a workspace's own) REDACTS personal data (privacy by
+    default, TENETS.md tenet 6 and D5: a new workspace never stores PII in full just because nobody has saved a
+    profile yet); the deployment's stays allow. A built-in default (``email_intake``'s redact) is kept unless the
+    scope's is stricter (``PII_POLICIES``' order).
     """
     for profile in profiles:
         if profile.get('id') == source_id:
@@ -314,8 +381,10 @@ def profile_for(profiles: list[dict[str, Any]], source_id: str, *, workspace: bo
                 'tags': list(profile.get('tags') or []),
                 **({'radar_domains': list(profile['radar_domains'])} if 'radar_domains' in profile else {}),
             }
-    default = _default_profile(source_id)
-    return {**default, 'pii': WORKSPACE_DEFAULT_PII} if workspace else default
+    scope_pii = default_pii_of(default_pii, workspace=workspace)
+    built_in = _BUILT_IN_DEFAULTS.get(source_id, {}).get('pii')
+    pii = scope_pii if built_in is None else max(scope_pii, built_in, key=PII_POLICIES.index)
+    return {**_default_profile(source_id), 'pii': pii}
 
 
 def clear_source_profiles_cache() -> None:
@@ -323,25 +392,32 @@ def clear_source_profiles_cache() -> None:
     _cache.clear()
 
 
-def _cached_profiles(scope: WorkspaceScope | None) -> tuple[list[dict[str, Any]], bool]:
-    """``(profiles, failed)`` of ``scope``'s workspace (the deployment's without one): the cached list, and whether it
-    stands in for a failed read. One cache entry per workspace."""
+def _cached_settings(scope: WorkspaceScope | None) -> tuple[SourceSettings, bool]:
+    """``(settings, failed)`` of ``scope``'s workspace (the deployment's without one): the cached profiles and stored
+    default, and whether they stand in for a failed read. One cache entry per workspace."""
     table_name = os.environ.get('AGGREGATES_TABLE', '')
     if not table_name:
-        return [], False
+        return NO_SOURCE_SETTINGS, False
     now = time.time()
     entry = _cache.get(None if scope is None else scope.ws)
     if entry is not None and now < entry['expires']:
-        return entry['profiles'], entry['failed']
-    profiles: list[dict[str, Any]] = []
+        return SourceSettings(entry['profiles'], entry.get('default_pii')), entry['failed']
+    settings = NO_SOURCE_SETTINGS
     ttl, failed = _CACHE_TTL_SECONDS, False
     try:
-        profiles = load_source_profiles(get_dynamodb_resource().Table(table_name), scope)
+        settings = load_source_settings(get_dynamodb_resource().Table(table_name), scope)
     except Exception:
         logger.exception('Source profiles lookup failed; using defaults')
         ttl, failed = _ERROR_CACHE_TTL_SECONDS, True
-    _cache[None if scope is None else scope.ws] = {'profiles': profiles, 'expires': now + ttl, 'failed': failed}
-    return profiles, failed
+    _cache[None if scope is None else scope.ws] = {'profiles': settings.profiles, 'default_pii': settings.default_pii,
+                                                   'expires': now + ttl, 'failed': failed}
+    return settings, failed
+
+
+def _cached_profiles(scope: WorkspaceScope | None) -> tuple[list[dict[str, Any]], bool]:
+    """``(profiles, failed)``: ``_cached_settings``' profiles alone."""
+    settings, failed = _cached_settings(scope)
+    return settings.profiles, failed
 
 
 def cached_source_profile_strict(source_id: str, scope: WorkspaceScope | None = None) -> dict[str, Any]:
@@ -359,10 +435,10 @@ def cached_source_profile_strict(source_id: str, scope: WorkspaceScope | None = 
     per item, never as a whole file, wherever the deployment's window deletes item by item. Raises when either list
     cannot be read.
     """
-    profiles, failed = _cached_profiles(scope)
+    settings, failed = _cached_settings(scope)
     if failed:
         raise SourceProfilesUnavailable
-    profile = profile_for(profiles, source_id, workspace=scope is not None)
+    profile = profile_for(settings.profiles, source_id, default_pii=settings.default_pii, workspace=scope is not None)
     if scope is None:
         return profile
     deployment, deployment_failed = _cached_profiles(None)
@@ -377,7 +453,8 @@ def with_deployment_window(profile: Mapping[str, Any], deployment: list[dict[str
     profiles) and no Radar brand. The one merge of ``cached_source_profile_strict`` and the upload's reader
     (shared/ingest_archive.py ``upload_profile``, 7.108.00), so ``archive_mode`` keeps a raw copy per item wherever
     the deployment's window deletes item by item."""
-    window = profile_for(deployment, str(profile['id']))
+    # The window only: no PII is read from the deployment's profile, so its default is not needed.
+    window = profile_for(deployment, str(profile['id']), default_pii=None)
     return {**{key: value for key, value in profile.items() if key not in _RADAR_FIELDS},
             **{field: window[field] for field in _DEPLOYMENT_WINDOW}}
 

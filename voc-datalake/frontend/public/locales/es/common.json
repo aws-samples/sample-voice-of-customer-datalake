@@ -348,7 +348,7 @@
       "dimensionsTitle": "Dimensiones",
       "dimensionsDescription": "Las dimensiones propias de este espacio de trabajo. Un espacio de trabajo nuevo solo tiene las integradas; no se copia nada de las de la implementación.",
       "sourcesTitle": "Políticas de fuentes",
-      "sourcesDescription": "Cómo guarda este espacio de trabajo los comentarios de cada fuente: tratamiento de datos personales, fuentes restringidas, valores de dimensión predeterminados y etiquetas. Una fuente sin perfil aquí tiene sus datos personales ocultos y es visible para todos los miembros, digan lo que digan los perfiles de la implementación.",
+      "sourcesDescription": "Cómo guarda este espacio de trabajo los comentarios de cada fuente: tratamiento de datos personales, fuentes restringidas, valores de dimensión predeterminados y etiquetas. Una fuente sin perfil aquí sigue la política de este espacio de trabajo para las fuentes sin perfil (ocultar, hasta que sus administradores elijan otra) y es visible para todos los miembros, digan lo que digan los perfiles de la implementación.",
       "retentionDeployment": "Los periodos de conservación son de la implementación: su periodo para esta fuente también elimina los elementos de este espacio de trabajo, y un perfil del espacio de trabajo no puede fijar uno.",
       "readOnly": "Solo los administradores de este espacio de trabajo pueden cambiar sus categorías, dimensiones y políticas de fuentes.",
       "adminNotice": "Estos son los ajustes propios de la implementación, no los de {{name}}: clasifican y ocultan todos los comentarios fuera de los espacios de trabajo, y solo los administradores de la implementación pueden guardarlos. Los ajustes de {{name}} están en su página de ajustes del espacio de trabajo.",

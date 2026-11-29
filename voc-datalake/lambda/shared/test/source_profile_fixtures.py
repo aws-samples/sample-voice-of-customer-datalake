@@ -26,6 +26,7 @@ def seeded_source_profiles(profiles: list[dict] | None = None,
     previous_table = os.environ.get('AGGREGATES_TABLE')
     by_workspace = {ws: list(rows) for ws, rows in (workspaces or {}).items()}
     real_load = source_profiles.load_source_profiles
+    real_load_settings = source_profiles.load_source_settings
 
     def load(table: object, scope: object = None) -> list[dict]:
         """A workspace's read answers its seeded profiles; the deployment's reads the table as before."""
@@ -33,13 +34,20 @@ def seeded_source_profiles(profiles: list[dict] | None = None,
             return real_load(table)
         return list(by_workspace.get(getattr(scope, 'ws', ''), []))
 
+    def load_settings(table: object, scope: object = None) -> source_profiles.SourceSettings:
+        """As ``load``, for the cache's reader: a seeded workspace never saved a default."""
+        if scope is None:
+            return real_load_settings(table)
+        return source_profiles.SourceSettings(load(table, scope), None)
+
     # The cache is consulted only when a table is configured. The deployment's entry (no workspace).
     os.environ['AGGREGATES_TABLE'] = previous_table or 'test-aggregates'
     source_profiles._cache[None] = {'profiles': list(profiles or []), 'expires': float('inf'), 'failed': False}
     for ws, rows in by_workspace.items():
         source_profiles._cache[ws] = {'profiles': rows, 'expires': float('inf'), 'failed': False}
     try:
-        with patch.object(source_profiles, 'load_source_profiles', load):
+        with (patch.object(source_profiles, 'load_source_profiles', load),
+              patch.object(source_profiles, 'load_source_settings', load_settings)):
             yield
     finally:
         source_profiles._cache.clear()
@@ -61,7 +69,7 @@ def unreadable_source_profiles() -> Generator[None, None, None]:
 def unconfigured_upload_profile(_table: object, source_id: object = None, scope: object = None) -> dict:
     """Stand-in for ``shared.ingest_archive.upload_profile`` with no profiles stored (a workspace's: its default)."""
     return source_profiles.profile_for([], source_id if isinstance(source_id, str) and source_id else 'manual_import',
-                                       workspace=scope is not None)
+                                       default_pii=None, workspace=scope is not None)
 
 
 def no_source_profiles() -> Iterator[None]:

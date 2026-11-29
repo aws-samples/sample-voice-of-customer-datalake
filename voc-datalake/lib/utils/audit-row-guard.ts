@@ -25,7 +25,8 @@
  *     row is ever changed or removed, a batch delete included; every writer puts its rows one PutItem at a time);
  *   - every other table it writes: ONE Deny of those actions plus PutItem (it cannot forge, overwrite, change or
  *     remove one). Each table's ARN appears in one of the two statements only, to keep the policies small;
- *   - a writer limited to one audit partition (the settings, feedback forms and logs APIs' `AUDIT#delete` and the
+ *   - a writer limited to one audit partition (the settings API's `AUDIT#delete` and, since 7.122.00, a scope's
+ *     `AUDIT#source_default` and `WS#{ws}#AUDIT#source_default`; the feedback forms and logs APIs' `AUDIT#delete` and the
  *     users API's `AUDIT#platform-admins` in voc-aggregates; the users API's `AUDIT#WS#*` in voc-workspaces): Deny
  *     PutItem and BatchWriteItem on every OTHER audit partition (it cannot forge a retention row or a tombstone).
  *
@@ -106,8 +107,11 @@ const AUDIT_WRITERS: readonly { readonly table: keyof AuditRowTables; readonly r
   readonly partitionKey?: string | readonly string[] }[] = [
   // voc-retention: AUDIT#retention (run rows) and AUDIT#tombstone#<source> (one per deleted item, batched).
   { table: 'aggregatesTable', rolePathSuffix: '/RetentionWorker/RetentionRole' },
-  // The settings API (and its assist twin, same role): the AUDIT#delete row of an archived design reference's copies.
-  { table: 'aggregatesTable', rolePathSuffix: '/SettingsLambdaRole', partitionKey: 'AUDIT#delete' },
+  // The settings API (and its assist twin, same role): the AUDIT#delete row of an archived design reference's copies;
+  // since 7.122.00 a change of a scope's default PII policy (PUT /settings/sources, in the row's transaction): the
+  // deployment's AUDIT#source_default and a workspace's WS#{ws}#AUDIT#source_default (one workspace id per pattern).
+  { table: 'aggregatesTable', rolePathSuffix: '/SettingsLambdaRole',
+    partitionKey: ['AUDIT#delete', 'AUDIT#source_default', `WS#${WORKSPACE_ID_PATTERN}#AUDIT#source_default`] },
   // The users API: a grant or revoke of the platform-admins group (AUDIT#platform-admins, lambda/api/users_handler.py).
   // The feedback forms (7.55.00): a deployment form's delete (AUDIT#delete, lambda/api/feedback_form_handler.py through
   // shared/delete_audit.py record_delete_once; a workspace form's goes to voc-workspaces, below).
@@ -250,13 +254,14 @@ function guardHolder(holder: GuardedHolder, written: ReadonlySet<string>, writer
   if (none.length > 0) {
     holder.add(denyOnAuditRows(AUDIT_DENY_WRITE_SID, [...new Set([...CHANGE_ACTIONS, ...PUT_ACTIONS])], none));
   }
-  //  - a writer limited to one partition: no put on any other audit partition. A pattern (`AUDIT#WS#*`, one
-  //    workspace's audit partition each) is matched with StringNotLike, an exact key with StringNotEquals. A role
+  //  - a writer limited to one partition: no put on any other audit partition. A pattern (`AUDIT#WS#*`, or
+  //    `WS#{ws}#AUDIT#…` with a workspace id's `?`s, 7.122.00) is matched with StringNotLike, exact keys alone with
+  //    StringNotEquals (StringNotEquals would compare a pattern literally and deny every key it means). A role
   //    limited in two tables gets one statement per table, the second Sid numbered (Sids are unique in a policy). A
-  //    writer of a few exact partitions lists them all: a negated operator holds when a key matches none of them.
+  //    writer of a few partitions lists them all: a negated operator holds when a key matches none of them.
   const limited = rights.flatMap(({ arn, right }) => (right.kind === 'one' ? [{ arn, partitionKeys: [right.partitionKey].flat() }] : []));
   limited.forEach(({ arn, partitionKeys }, index) => {
-    const operator = partitionKeys.some((key) => key.includes('*')) ? 'ForAnyValue:StringNotLike' : 'ForAnyValue:StringNotEquals';
+    const operator = partitionKeys.some((key) => /[*?]/.test(key)) ? 'ForAnyValue:StringNotLike' : 'ForAnyValue:StringNotEquals';
     const sid = index === 0 ? AUDIT_DENY_OTHER_PARTITION_SID : `${AUDIT_DENY_OTHER_PARTITION_SID}${index + 1}`;
     holder.add(denyOnAuditRows(sid, PUT_ACTIONS, [arn], {
       ...AUDIT_KEYS,

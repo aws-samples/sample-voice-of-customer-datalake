@@ -17,6 +17,7 @@ from processor import handler
 from processor.test import test_source_updates as issues
 from processor.test.test_workspace_path import ALLOW_PROFILES, OTHER_WS, WS, _items, review
 from shared.feedback_keys import feedback_item_id
+from shared.source_profiles import SourceSettings
 
 #: The message shapes the processor's first put takes: plain, a brand name (another ``pk``), no id (a content id),
 #: a CSV row, an email in each metadata field, a rating and a title, and each PII policy it stores under.
@@ -37,7 +38,7 @@ MESSAGES = {
 def _csv_profile():
     for ws in (WS, OTHER_WS):
         handler._settings_cache[('sources', ws)] = (
-            float('inf'), [*ALLOW_PROFILES, {'id': 'csv_upload', 'label': 'CSV', 'pii': 'allow'}])
+            float('inf'), SourceSettings([*ALLOW_PROFILES, {'id': 'csv_upload', 'label': 'CSV', 'pii': 'allow'}], None))
 
 
 @pytest.mark.parametrize('extra', MESSAGES.values(), ids=list(MESSAGES))

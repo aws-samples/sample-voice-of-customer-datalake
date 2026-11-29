@@ -23,7 +23,8 @@ describe('normalizeSourceProfiles', () => {
 
   it('fills the contract defaults on the non-admin view', () => {
     expect(normalizeSourceProfiles({ sources: [{ id: 'sales_csv', restricted: false }] }))
-      .toStrictEqual([defaultSourceProfile('sales_csv')])
+      // (the restricted view carries no policy: it reads as allow; a new profile's default is redact since 7.122.00)
+      .toStrictEqual([defaultSourceProfile('sales_csv', 'sales_csv', 'allow')])
   })
 
   it('reads junk policy and retention as allow / keep forever, and drops rows without an id', () => {

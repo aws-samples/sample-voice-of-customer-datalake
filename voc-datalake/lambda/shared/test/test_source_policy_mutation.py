@@ -24,7 +24,7 @@ from shared.source_profiles import profile_for
 
 
 def _profile(**overrides: object) -> dict:
-    return {**profile_for([], 'support_tickets'), **overrides}
+    return {**profile_for([], 'support_tickets', default_pii=None), **overrides}
 
 
 class TestArchiveModeValues:

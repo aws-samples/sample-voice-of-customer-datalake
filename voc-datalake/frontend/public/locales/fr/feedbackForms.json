@@ -1692,7 +1692,10 @@
     },
     "showField": "Afficher {{field}}",
     "requireField": "{{field}} obligatoire",
-    "personalData": "Cette question collecte des données personnelles. Les répondants ne la voient que s’ils l’atteignent, et les données sont stockées avec la réponse."
+    "personalData": "Cette question collecte des données personnelles. Les répondants ne la voient que s’ils l’atteignent, et les données sont stockées avec la réponse.",
+    "redacted": "Les réponses de contact ne seront pas conservées telles que saisies : la source Formulaire d'avis masque les données personnelles, donc les noms sont supprimés et les e-mails remplacés.",
+    "summaryOnly": "Les réponses de contact ne seront pas conservées : la source Formulaire d'avis ne garde qu'un résumé, donc les coordonnées sont supprimées avec le reste des réponses.",
+    "redactedLink": "Modifier la politique de données personnelles des formulaires"
   },
   "welcome": {
     "show": "Afficher un écran d’accueil",

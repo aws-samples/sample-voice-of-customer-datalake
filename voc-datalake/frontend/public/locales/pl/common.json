@@ -338,7 +338,7 @@
       "dimensionsTitle": "Wymiary",
       "dimensionsDescription": "Własne wymiary tego obszaru roboczego. Nowy obszar roboczy ma tylko wbudowane; nic nie jest kopiowane z wymiarów wdrożenia.",
       "sourcesTitle": "Zasady źródeł",
-      "sourcesDescription": "Jak ten obszar roboczy przechowuje opinie z każdego źródła: obsługa danych osobowych, źródła z ograniczonym dostępem, domyślne wartości wymiarów i tagi. Źródło bez profilu tutaj ma zredagowane dane osobowe i jest widoczne dla każdego członka, niezależnie od profili wdrożenia.",
+      "sourcesDescription": "Jak ten obszar roboczy przechowuje opinie z każdego źródła: obsługa danych osobowych, źródła z ograniczonym dostępem, domyślne wartości wymiarów i tagi. Źródło bez profilu tutaj stosuje zasadę tego obszaru roboczego dla źródeł bez profilu (anonimizacja, dopóki jego administratorzy nie wybiorą innej) i jest widoczne dla każdego członka, niezależnie od profili wdrożenia.",
       "retentionDeployment": "Okresy przechowywania należą do wdrożenia: jego okres dla tego źródła usuwa też elementy tego obszaru roboczego, a profil obszaru roboczego nie może ustawić własnego.",
       "readOnly": "Tylko administratorzy tego obszaru roboczego mogą zmieniać jego kategorie, wymiary i zasady źródeł.",
       "adminNotice": "To są własne ustawienia wdrożenia, nie obszaru {{name}}: klasyfikują i redagują wszystkie opinie spoza obszarów roboczych, a zapisać je mogą tylko administratorzy wdrożenia. Ustawienia obszaru {{name}} są na jego stronie ustawień obszaru roboczego.",

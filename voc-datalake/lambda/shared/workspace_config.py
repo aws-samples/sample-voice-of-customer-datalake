@@ -22,10 +22,10 @@ from typing import Any
 from shared.workspace_settings import settings_key
 from shared.ws_repo import WorkspaceScope, ws_table
 
-__all__ = ['get_config_item', 'get_scoped_item', 'put_config_item']
+__all__ = ['config_key', 'get_config_item', 'get_scoped_item', 'put_config_item']
 
 
-def _config_key(kind: str, deployment_key: Mapping[str, str], scope: WorkspaceScope | None) -> dict[str, str]:
+def config_key(kind: str, deployment_key: Mapping[str, str], scope: WorkspaceScope | None) -> dict[str, str]:
     """The workspace's row of ``kind``; the deployment's (``deployment_key``) without a scope."""
     return dict(deployment_key) if scope is None else settings_key(scope.ws, kind)
 
@@ -35,7 +35,7 @@ def get_config_item(table: Any, kind: str, deployment_key: Mapping[str, str], sc
     """The stored row of ``kind`` (``{}`` when absent). A DynamoDB error propagates."""
     # A strong read asks for it; an eventual one passes no option (DynamoDB's default).
     options = {'ConsistentRead': True} if consistent else {}
-    return get_scoped_item(table, _config_key(kind, deployment_key, scope), scope, **options)
+    return get_scoped_item(table, config_key(kind, deployment_key, scope), scope, **options)
 
 
 def get_scoped_item(table: Any, key: Mapping[str, str], scope: WorkspaceScope | None,
@@ -58,7 +58,7 @@ def put_config_item(table: Any, kind: str, deployment_key: Mapping[str, str], sc
     A DynamoDB error propagates."""
     if 'pk' in fields or 'sk' in fields:
         raise ValueError('the key of a configuration row is not a field')
-    item = {**_config_key(kind, deployment_key, scope), **fields}
+    item = {**config_key(kind, deployment_key, scope), **fields}
     if scope is None:
         table.put_item(Item=item)
     else:

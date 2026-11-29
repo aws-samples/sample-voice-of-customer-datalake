@@ -734,7 +734,13 @@
     "restrictedHint": "Opinie widzą wyłącznie administratorzy oraz osoby, którym przyznano to źródło (Użytkownicy → dostęp danej osoby).",
     "defaultsTitle": "Wartości wymiarów dla każdej opinii z tego źródła",
     "noDefault": "Brak domyślnej",
-    "empty": "Brak profili: każde źródło zachowuje wszystko na zawsze, a wszystkie opinie są widoczne dla wszystkich.",
+    "defaultPii": {
+      "legend": "Źródła bez profilu",
+      "description": "Zasada dotycząca danych osobowych każdego źródła, które nie ma profilu poniżej: wtyczek, scraperów, importów i formularzy, którym nikt nie nadał profilu.",
+      "legacyDeployment": "To wdrożenie utworzono przed wprowadzeniem domyślnej ochrony prywatności, więc jego źródła bez profilu zachowują dane osobowe, dopóki administrator nie wybierze inaczej. Nowe wdrożenia domyślnie anonimizują; zmień poniżej domyślną zasadę tego wdrożenia i zapisz.",
+      "legacyWorkspace": "Obszary robocze domyślnie anonimizują: dane osobowe źródeł bez profilu są anonimizowane, dopóki administrator nie wybierze tutaj innej zasady."
+    },
+    "empty": "Brak profili: każde źródło stosuje zasadę powyżej, zachowuje swoje opinie na zawsze i jest widoczne dla wszystkich.",
     "loadError": "Nie udało się wczytać profili źródeł.",
     "addLabel": "Dodaj profil źródła",
     "add": "Dodaj",

@@ -86,10 +86,64 @@ export function normalizeSourceProfiles(raw: unknown): SourceProfile[] {
   return SourcesEnvelopeSchema.parse(raw).sources
 }
 
-/** A fresh profile with the contract defaults (allow, keep forever, open). */
-export function defaultSourceProfile(id: string, label = id): SourceProfile {
+/**
+ * A scope's whole source settings as its editors read them (`GET /settings/sources`, 7.122.00): the profiles and
+ * the policy of the sources without one.
+ */
+export interface SourceSettings {
+  sources: SourceProfile[]
+  /** What a source without a profile gets now: the stored default, else the scope's legacy one (a deployment made
+   *  before 7.122.00 `allow`, a workspace `redact`). Null when the answer carries none: everyone but the scope's
+   *  editors gets only `{id, label, restricted}`, so nothing about the policies is readable. */
+  defaultPii: PiiPolicy | null
+  /** Whether the default was saved (by an admin, or a new deployment's creation); false while it is the legacy one. */
+  defaultPiiSaved: boolean
+  /** The policy a form response gets in this scope (`feedback_form_pii`: the forms source's own profile, else the
+   *  scope's default), in every reader's answer, so the form builder's notice reaches everyone who builds a form.
+   *  Null when the answer names none (a stored default nobody can read). */
+  formsPii: PiiPolicy | null
+}
+
+const SourceSettingsSchema = z.object({
+  sources: parsedList(SourceProfileSchema),
+  default_pii: z.enum(PII_POLICIES).nullable().optional().catch(null),
+  default_pii_saved: z.boolean().catch(false),
+  feedback_form_pii: z.enum(PII_POLICIES).nullable().optional().catch(null),
+}).catch({ sources: [], default_pii: null, default_pii_saved: false, feedback_form_pii: null })
+  .transform(({ sources, default_pii: pii, default_pii_saved: saved, feedback_form_pii: forms }): SourceSettings => {
+    const defaultPii = pii ?? null
+    // (a saved flag without a policy says nothing)
+    return { sources, defaultPii, defaultPiiSaved: defaultPii !== null && saved, formsPii: forms ?? null }
+  })
+
+export function normalizeSourceSettings(raw: unknown): SourceSettings {
+  return SourceSettingsSchema.parse(raw)
+}
+
+/**
+ * What a new profile starts at: the scope's saved default, else `redact` (the server's rule for a profile sent
+ * without `pii`: lambda/api/settings_handler.py `put_sources_route`, `new_pii=saved or PII_REDACT`), so a source
+ * profiled from 7.122.00 on is redacted unless the admin chooses otherwise, old deployments included.
+ */
+export function newProfilePii({ defaultPii, defaultPiiSaved }: Pick<SourceSettings, 'defaultPii' | 'defaultPiiSaved'>): PiiPolicy {
+  return defaultPiiSaved && defaultPii !== null ? defaultPii : 'redact'
+}
+
+/**
+ * A `PUT /settings/sources` body: `default_pii` only when the admin changed it on this page (absent keeps the stored
+ * value), with `default_pii_read`, the default the page read (null: none saved), so the server answers 409 when
+ * another admin has saved another since, instead of this page's choice going over theirs.
+ */
+export interface SourceSettingsWire {
+  sources: SourceProfile[]
+  default_pii?: PiiPolicy
+  default_pii_read?: PiiPolicy | null
+}
+
+/** A fresh profile with the contract defaults (keep forever, open), at `pii` (default `redact`, {@link newProfilePii}). */
+export function defaultSourceProfile(id: string, label = id, pii: PiiPolicy = 'redact'): SourceProfile {
   return {
-    id, label, pii: 'allow', retention_days: null, retention_legal_basis: null, restricted: false,
+    id, label, pii, retention_days: null, retention_legal_basis: null, restricted: false,
     dimension_defaults: {}, tags: [],
   }
 }
@@ -277,19 +331,30 @@ export interface SourceErasureRequest {
 }
 
 export const sourceProfilesKey = () => ['source-profiles'] as const
+/** The whole answer (profiles, default policy, the forms' policy). Its workspace-scope key starts with the profiles'
+ *  (an invalidation of `['source-profiles']` reaches it); the deployment-scope keys end in `'deployment'`
+ *  (configScope.ts `scopedKey`), so a save sets each it changes itself (SourcesManager's `onSaved`). */
+export const sourceSettingsKey = () => ['source-profiles', 'settings'] as const
 export const erasureJobsKey = () => ['erasure-jobs'] as const
+
+const readSources = (scope: RequestScope): Promise<unknown> => (scope === 'deployment'
+  ? fetchApi<unknown>('/settings/sources', { method: 'GET' }, 'deployment')
+  : fetchApi<unknown>('/settings/sources'))
 
 export const sourceProfilesApi = {
   /** `scope` (workspace/configScope.ts): the workspace's profiles (default) or the deployment's. */
   getProfiles: async (scope: RequestScope = 'workspace'): Promise<SourceProfile[]> =>
-    normalizeSourceProfiles(await (scope === 'deployment'
-      ? fetchApi<unknown>('/settings/sources', { method: 'GET' }, 'deployment')
-      : fetchApi<unknown>('/settings/sources'))),
+    normalizeSourceProfiles(await readSources(scope)),
 
-  saveProfiles: async (sources: SourceProfile[], scope: RequestScope = 'workspace'): Promise<SourceProfile[]> =>
-    normalizeSourceProfiles(await (scope === 'deployment'
-      ? fetchApi<unknown>('/settings/sources', put({ sources }), 'deployment')
-      : fetchApi<unknown>('/settings/sources', put({ sources })))),
+  /** The profiles with the scope's default policy (`defaultPii` null for a reader who is not the scope's editor). */
+  getSourceSettings: async (scope: RequestScope = 'workspace'): Promise<SourceSettings> =>
+    normalizeSourceSettings(await readSources(scope)),
+
+  /** Replace the profiles, and the default policy when `wire` names one; answers the settings as saved. */
+  saveSourceSettings: async (wire: SourceSettingsWire, scope: RequestScope = 'workspace'): Promise<SourceSettings> =>
+    normalizeSourceSettings(await (scope === 'deployment'
+      ? fetchApi<unknown>('/settings/sources', put(wire), 'deployment')
+      : fetchApi<unknown>('/settings/sources', put(wire)))),
 
   startErasure: async ({ source, ...request }: ErasureRequest): Promise<ErasureJob | null> =>
     normalizeErasureJob(await fetchApi<unknown>('/settings/erasure', post(source === undefined || source === ''

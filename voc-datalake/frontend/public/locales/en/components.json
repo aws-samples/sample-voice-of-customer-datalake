@@ -688,7 +688,13 @@
     "restrictedHint": "Only admins and the people granted this source (Users → a person's access) see its reviews.",
     "defaultsTitle": "Dimension values for every review from this source",
     "noDefault": "No default",
-    "empty": "No profiles yet: every source keeps everything, forever, visible to everyone.",
+    "defaultPii": {
+      "legend": "Sources without a profile",
+      "description": "The personal data policy of every source that has no profile below: plugins, scrapers, imports and forms nobody has profiled.",
+      "legacyDeployment": "This deployment was created before privacy by default, so its sources without a profile keep personal data until an admin chooses. New deployments redact by default; switch this deployment's default below and save.",
+      "legacyWorkspace": "Workspaces redact by default: sources without a profile have their personal data redacted until an admin chooses another policy here."
+    },
+    "empty": "No profiles yet: every source uses the policy above, keeps its reviews forever and is visible to everyone.",
     "loadError": "The source profiles could not be loaded.",
     "addLabel": "Add a source profile",
     "add": "Add",

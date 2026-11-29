@@ -71,6 +71,8 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   'feedback-forms-v2',
   // 7.104.00: the Product tab's sources, extract and review (production extracts only with E2E_PRODUCT_EXTRACT=1).
   'product-sources',
+  // 7.122.00: Sources without a profile and the contact notice (the save changes a deployment's privacy default; mock only).
+  'source-default-pii',
 ]
 
 /** Matches a path of one of `MOCK_SPEC_NAMES` (Playwright `testMatch`). */

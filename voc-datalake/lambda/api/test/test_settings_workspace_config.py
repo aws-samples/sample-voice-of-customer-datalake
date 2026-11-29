@@ -89,7 +89,10 @@ class TestReads:
 
         assert categories == {'categories': [], 'updated_at': None}
         assert [d['key'] for d in dimensions['dimensions']] == ['feedback_type']  # the built-in only
-        assert sources == {'sources': []}
+        # Its own default too (7.122.00): a workspace that saved none redacts, never the deployment's default, and
+        # so do its forms.
+        assert sources == {'sources': [], 'default_pii': 'redact', 'default_pii_saved': False,
+                           'feedback_form_pii': 'redact'}
 
     def test_a_workspace_viewer_gets_the_profiles_reduced_even_from_the_deployments_admins(self, world):
         _, body = world.call('GET', '/settings/sources', ws=WS_A, caller=VIC_ADMINS)

@@ -7,9 +7,6 @@
  * comment threads and projects (every API bundle ships `shared/`, so the entry, not the files, tells a writer), are
  * exactly the two the backfill waits for (scripts/projects/backfill_review_registries.py `WRITER_NAMES`).
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import type { Template } from 'aws-cdk-lib/assertions';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -17,6 +14,7 @@ import { z } from 'zod';
 import { apiTemplate } from '../test-support/api-stack-template';
 import { synthCoreTemplate } from '../test-support/core-stack-fixture';
 import { IamPolicySchema, type IamStatement } from '../test-support/iam-statements';
+import { inlineFunctions, repoFile } from '../test-support/inline-seed';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
 import { appVersion } from '../utils/connector-version';
@@ -31,8 +29,6 @@ const ResetSchema = z.object({
 const FunctionSchema = z.object({
   Properties: z.object({ Handler: z.string().optional(), FunctionName: z.unknown().optional() }),
 });
-
-const repoFile = (...parts: string[]) => readFileSync(join(__dirname, '..', '..', ...parts), 'utf-8');
 
 let core: Template;
 beforeAll(() => {
@@ -99,9 +95,6 @@ const SeedSchema = z.object({
   DependsOn: z.array(z.string()).optional(),
   Properties: z.object({ TableName: z.unknown(), IndexName: z.string(), Partition: z.string(), Release: z.string() }),
 });
-const InlineFunctionSchema = z.object({
-  Properties: z.object({ Code: z.object({ ZipFile: z.string().optional() }), Handler: z.string() }),
-});
 
 /** The seed's role's Allow statements (the audit-row guard's Deny aside). */
 function seedAllows(): IamStatement[] {
@@ -127,9 +120,7 @@ describe('the review registries marker seed (7.93.00: a new deployment gets a co
 
   it('runs the Python handler inline, within the inline ceiling', () => {
     const source = repoFile('lambda', 'custom_resources', 'review_registries_marker.py');
-    const [seed] = Object.entries(core.findResources('AWS::Lambda::Function'))
-      .filter(([id]) => id.startsWith('ReviewRegistriesMarkerSeedLambda'))
-      .map(([, resource]) => InlineFunctionSchema.parse(resource).Properties);
+    const [seed] = inlineFunctions(core, 'ReviewRegistriesMarkerSeedLambda');
     expect(seed?.Code.ZipFile).toBe(source);
     expect(seed?.Handler).toBe('index.handler');
     expect(source.length).toBeLessThanOrEqual(4096);

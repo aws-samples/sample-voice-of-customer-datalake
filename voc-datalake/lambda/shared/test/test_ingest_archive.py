@@ -51,7 +51,7 @@ def _messages():
 
 def test_item_mode_archives_each_message_under_its_source():
     s3 = MagicMock()
-    out, mode = prepare_messages(s3, 'bkt', _messages(), profile_for(_PROFILES, 'sales_csv'), NOW)
+    out, mode = prepare_messages(s3, 'bkt', _messages(), profile_for(_PROFILES, 'sales_csv', default_pii=None), NOW)
     assert mode == 'item'
     # 'a/1' is not filename-safe, so it is archived under its sha256 stem (shared/archive_keys.py).
     a_stem = 'h.' + hashlib.sha256(b'a/1').hexdigest()
@@ -63,7 +63,7 @@ def test_item_mode_archives_each_message_under_its_source():
 
 def test_none_mode_redacts_and_clears_every_uri_without_writing():
     s3 = MagicMock()
-    out, mode = prepare_messages(s3, 'bkt', _messages(), profile_for(_PROFILES, 'support_tickets'), NOW)
+    out, mode = prepare_messages(s3, 'bkt', _messages(), profile_for(_PROFILES, 'support_tickets', default_pii=None), NOW)
     assert mode == 'none'
     assert [(m['text'], m['s3_raw_uri']) for m in out] == [('mail [EMAIL]', None), ('fine', None)]
     s3.put_object.assert_not_called()
@@ -71,7 +71,7 @@ def test_none_mode_redacts_and_clears_every_uri_without_writing():
 
 def test_file_mode_leaves_archiving_to_the_caller():
     s3 = MagicMock()
-    out, mode = prepare_messages(s3, 'bkt', _messages(), profile_for([], 'manual_import'), NOW)
+    out, mode = prepare_messages(s3, 'bkt', _messages(), profile_for([], 'manual_import', default_pii=None), NOW)
     assert (mode, out[0]['s3_raw_uri']) == ('file', 'old')
     assert stamp_file_archive(out, mode, lambda: 's3://bkt/whole') == 's3://bkt/whole'
     assert {m['s3_raw_uri'] for m in out} == {'s3://bkt/whole'}
@@ -116,7 +116,7 @@ def _key_of(s3, folder: str) -> str:
 def test_an_update_is_a_new_version_in_the_stored_items_folder(stored):
     """A confirmed CSV correction (issue #411) never overwrites: a new object next to the stored one."""
     s3 = MagicMock()
-    out, _ = prepare_messages(s3, 'bkt', _messages(), profile_for(_PROFILES, 'sales_csv'), NOW, {'b': stored})
+    out, _ = prepare_messages(s3, 'bkt', _messages(), profile_for(_PROFILES, 'sales_csv', default_pii=None), NOW, {'b': stored})
     key = _key_of(s3, 'raw/sales_csv/2025/12/01/b/')
     assert f's3://bkt/{key}' != stored
     assert not [k for k in _keys(s3) if k.startswith('raw/sales_csv/2026/01/15/b')]
@@ -134,7 +134,7 @@ def test_an_update_is_a_new_version_in_the_stored_items_folder(stored):
 ])
 def test_an_archive_that_is_not_the_items_own_is_never_a_correction_target(stored):
     s3 = MagicMock()
-    prepare_messages(s3, 'bkt', _messages(), profile_for(_PROFILES, 'sales_csv'), NOW, {'b': stored})
+    prepare_messages(s3, 'bkt', _messages(), profile_for(_PROFILES, 'sales_csv', default_pii=None), NOW, {'b': stored})
     _key_of(s3, 'raw/sales_csv/2026/01/15/b/')
 
 
@@ -173,10 +173,10 @@ def test_a_strict_redaction_shares_one_client_and_leaves_out_what_comprehend_cou
     try:
         with patch.object(pii_redaction.boto3, 'client', factory):
             unreadable: list[str] = []
-            out, _mode = prepare_messages(MagicMock(), 'bkt', messages, profile_for(_PROFILES, 'support_tickets'), NOW,
-                                          unreadable=unreadable)
-            unnamed = policy_applied(messages, profile_for(_PROFILES, 'support_tickets'))
-            live = apply_source_policy(messages[3], profile_for(_PROFILES, 'support_tickets'))
+            tickets = profile_for(_PROFILES, 'support_tickets', default_pii=None)
+            out, _mode = prepare_messages(MagicMock(), 'bkt', messages, tickets, NOW, unreadable=unreadable)
+            unnamed = policy_applied(messages, profile_for(_PROFILES, 'support_tickets', default_pii=None))
+            live = apply_source_policy(messages[3], profile_for(_PROFILES, 'support_tickets', default_pii=None))
     finally:
         pii_redaction._comprehend_client.clear()
     assert factory.built == 1

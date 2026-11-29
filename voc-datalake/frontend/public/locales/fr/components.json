@@ -712,7 +712,13 @@
     "restrictedHint": "Seuls les administrateurs et les personnes ayant accès à cette source (Utilisateurs → accès d’une personne) voient ses avis.",
     "defaultsTitle": "Valeurs de dimension pour chaque avis de cette source",
     "noDefault": "Aucune valeur par défaut",
-    "empty": "Aucun profil pour l'instant : chaque source conserve tout, indéfiniment, visible par tous.",
+    "defaultPii": {
+      "legend": "Sources sans profil",
+      "description": "La politique de données personnelles de chaque source qui n'a pas de profil ci-dessous : plugins, scrapers, imports et formulaires que personne n'a profilés.",
+      "legacyDeployment": "Ce déploiement a été créé avant la confidentialité par défaut : ses sources sans profil conservent donc les données personnelles jusqu'à ce qu'un administrateur choisisse. Les nouveaux déploiements masquent par défaut ; changez ci-dessous la valeur par défaut de ce déploiement et enregistrez.",
+      "legacyWorkspace": "Les espaces de travail masquent par défaut : les données personnelles des sources sans profil sont masquées jusqu'à ce qu'un administrateur choisisse ici une autre politique."
+    },
+    "empty": "Aucun profil pour l'instant : chaque source suit la politique ci-dessus, conserve ses avis indéfiniment et reste visible par tous.",
     "loadError": "Impossible de charger les profils de source.",
     "addLabel": "Ajouter un profil de source",
     "add": "Ajouter",

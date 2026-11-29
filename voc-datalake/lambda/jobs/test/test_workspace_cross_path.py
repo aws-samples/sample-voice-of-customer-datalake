@@ -33,6 +33,7 @@ from processor import handler as processor
 from processor.test import test_source_updates as issues
 from shared import reprocess_jobs
 from shared.data_version import BatchBump
+from shared.source_profiles import NO_SOURCE_SETTINGS, SourceSettings
 from shared.test.moto_s3 import create_versioned_bucket
 from shared.test.moto_tables import (
     create_pk_sk_table,
@@ -126,10 +127,11 @@ def lake() -> Iterator[dict[str, Any]]:
         stack.enter_context(seeded_source_profiles(workspaces={WS: ALLOW, OTHER: ALLOW}))
         processor._settings_cache.clear()
         processor._workspace_categories.clear()
-        for key in ('dimensions', 'sources', ('dimensions', WS), ('dimensions', OTHER)):
+        for key in ('dimensions', ('dimensions', WS), ('dimensions', OTHER)):
             processor._settings_cache[key] = (float('inf'), [])
+        processor._settings_cache['sources'] = (float('inf'), NO_SOURCE_SETTINGS)
         for ws in (WS, OTHER):
-            processor._settings_cache[('sources', ws)] = (float('inf'), list(ALLOW))
+            processor._settings_cache[('sources', ws)] = (float('inf'), SourceSettings(list(ALLOW), None))
         yield {'feedback': feedback, 'aggregates': aggregates, 's3': s3, 'converse': converse}
         processor._settings_cache.clear()
         processor._workspace_categories.clear()

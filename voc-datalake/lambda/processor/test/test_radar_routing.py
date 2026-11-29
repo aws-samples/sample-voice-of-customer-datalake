@@ -9,7 +9,7 @@ from processor import handler
 from shared.data_version import BatchBump, bump_radar_version
 from shared.radar_routing import BrandLabels, RadarBrandListUnavailableError, UnknownRadarBrandError
 from shared.radar_store import counter_pk, is_stored, radar_day
-from shared.source_profiles import SourceProfilesUnavailable
+from shared.source_profiles import SourceProfilesUnavailable, SourceSettings
 from shared.test.radar_fixtures import radar_pk_sk_table
 
 PROFILE = {'id': 'rival_reviews', 'pii': 'redact', 'radar_brand': 'Acme Corp', 'radar_domains': ['acme.com']}
@@ -32,7 +32,7 @@ def _sqs(body):
 def radar_table():
     with mock_aws():
         table = radar_pk_sk_table('radar')
-        handler._settings_cache['sources'] = (float('inf'), [PROFILE])
+        handler._settings_cache['sources'] = (float('inf'), SourceSettings([PROFILE], None))
         llm = {'insights': INSIGHTS, 'metadata': {}}
         # Fresh per test: an empty brand-list cache and no batch mark left by another test.
         with patch.object(handler, 'radar_brand_labels', BrandLabels()), \
@@ -151,7 +151,8 @@ def test_a_stamped_review_goes_to_its_listed_brand(radar_table):
 def test_a_stamped_key_of_a_legacy_profile_brand_stays_valid(radar_table):
     # Back-compat: prod's profile radar_example_air names Example Air; its key `example-air` keeps working unlisted.
     table, _, _ = radar_table
-    handler._settings_cache['sources'] = (float('inf'), [PROFILE, {'id': 'radar_example_air', 'radar_brand': 'Example Air'}])
+    handler._settings_cache['sources'] = (
+        float('inf'), SourceSettings([PROFILE, {'id': 'radar_example_air', 'radar_brand': 'Example Air'}], None))
     _list_brands(table)
     result = handler.record_handler(_sqs(_stamped('example-air')))
     assert is_stored(table, 'example-air', result['feedback_id'])

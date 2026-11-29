@@ -151,6 +151,10 @@ Set the budget to 0 to read no attachments and gate no replies at all (every suc
   subject, text, attachment summaries and every metadata value are replaced before archive or queue,
   and the author is dropped ([source-policies.md](source-policies.md)). Saving a profile for
   `email_intake` in Administration → Privacy & access → Source policies replaces that default.
+  Without a profile, the inbox takes the stricter of its built-in `redact` and the deployment's default PII policy
+  for sources without a profile (since 7.122.00, [Sources without a profile](source-policies.md#sources-without-a-profile)):
+  a default of `allow` (a deployment created before 7.122.00) leaves the inbox at `redact`, a default of
+  `summary_only` makes it `summary_only`. The inbox settings (`GET /settings/email-inbox`, its `pii`) show the policy it applies.
 - **The one exception** to "the redacted message is the only copy": the original email, attachments included, is kept under `inbound-raw/<item id>/message.eml` in the
   inbound bucket for **90 days** (lifecycle rule), KMS-encrypted, never public, reachable only by the
   intake Lambda and account administrators. `metadata.attachments_key` points to it. Dropped and

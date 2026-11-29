@@ -1,0 +1,107 @@
+---
+item: 7.122.00
+test: voc-datalake/frontend/e2e/tests/source-default-pii.spec.ts::sources without a profile: redact by default > mock: the legacy hint, Add at Redact, switch the default, save, reload; the contact notice
+digest: 2a68f7db5fd1b125f80d0636eec2b6c83e926852e4d7b7a7d38fe59094c1f44b
+verdict: ACCEPT
+evaluator: voc-eval/15
+author: voc-p7110-00/author
+sha: 431b352de3543adf6f686635474acc4d7c92981e
+tree: d71d245a03aedcdb1a63d03a0380eed2168826ec
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+Privacy by default: on the Sources page an admin sees what sources without a profile get. An older deployment shows
+the legacy hint (it keeps "Keep as received" until switched), a new profile starts at Redact, and switching the
+default to Redact and saving sends it with the profiles and keeps it after a reload, the hint gone. A form's contact
+answers carry a notice that names are dropped and emails replaced, with a link to change the forms' policy.
+
+## Command
+
+```bash
+bash scripts/pinned.sh env E2E_MOCK=1 npx --prefix voc-datalake/frontend/e2e playwright test -c voc-datalake/frontend/e2e/playwright.config.ts voc-datalake/frontend/e2e/tests/source-default-pii.spec.ts -g '(^| )sources without a profile: redact by default mock: the legacy hint, Add at Redact, switch the default, save, reload; the contact notice$'
+```
+
+Every run below selected this one test the same way, on the dev mock on its own port pair: the mock
+(`PORT=3418 node mock-server.js`) and the web app (`npx vite --port 5418 --strictPort`, its API at the mock) started
+from `voc-datalake/frontend`, and from `voc-datalake/frontend/e2e`:
+`E2E_MOCK=1 E2E_SITE=http://localhost:5418 E2E_API=http://localhost:3418 E2E_OUT=<scratch> npx playwright test tests/source-default-pii.spec.ts`
+(the spec holds this one test). The test saves to the mock, which keeps its state in its process, so the mock was
+restarted fresh before every run. The runs used the staged tree d71d245a (on 431b352de) in the author's worktree,
+the one place with this e2e folder's dependencies installed. The file was compared with `cmp` against the staged
+blob after the restore. It went green once before the break.
+
+## Break
+
+The Sources page saves the profiles only, never the default the admin switched (`settingsToWire`):
+
+```diff
+diff --git a/voc-datalake/frontend/src/components/SourcesManager/SourcesManager.tsx b/voc-datalake/frontend/src/components/SourcesManager/SourcesManager.tsx
+--- a/voc-datalake/frontend/src/components/SourcesManager/SourcesManager.tsx
++++ b/voc-datalake/frontend/src/components/SourcesManager/SourcesManager.tsx
+@@ -61,5 +61,5 @@
+ function settingsToWire({ profiles, defaultPii }: SourcesDraft, read: PiiPolicy | null): SourceSettingsWire {
+   const sources = toWire(profiles)
+-  return defaultPii === null || defaultPii === read ? { sources } : { sources, default_pii: defaultPii, default_pii_read: read }
++  return { sources }
+ }
+ 
+```
+
+## Red
+
+```
+Running 1 test using 1 worker
+  ✘  1 [admin] › tests/source-default-pii.spec.ts:41:3 › sources without a profile: redact by default › mock: the legacy hint, Add at Redact, switch the default, save, reload; the contact notice (4.2s)
+    Error: source-default-pii: <scratch>/screens/admin-dark-source-default-pii.png
+    expect(received).toEqual(expected) // deep equality
+    - Array []
+    + Array [
+    +   "Error: PUT /settings/sources body",
+    + ]
+  1 failed
+```
+
+The step's first failing assertion is the PUT body's `default_pii: 'redact'` (`expect(body, 'PUT /settings/sources
+body').toMatchObject(...)`), which the spec collects through its `assertStep` helper.
+
+## Green
+
+After `SourcesManager.tsx` was written back from the staged blob and `cmp` showed it byte-identical (a fresh mock for
+each run):
+
+```
+  ✓  1 [admin] › tests/source-default-pii.spec.ts:41:3 › sources without a profile: redact by default › mock: the legacy hint, Add at Redact, switch the default, save, reload; the contact notice
+  1 passed (8.5s)
+```
+
+```
+  ✓  1 [admin] › tests/source-default-pii.spec.ts:41:3 › sources without a profile: redact by default › mock: the legacy hint, Add at Redact, switch the default, save, reload; the contact notice
+  1 passed (9.3s)
+```
+
+```
+  ✓  1 [admin] › tests/source-default-pii.spec.ts:41:3 › sources without a profile: redact by default › mock: the legacy hint, Add at Redact, switch the default, save, reload; the contact notice
+  1 passed (8.3s)
+```
+
+## Reasons
+
+- **Tests the item.** Through the real page, the test sees the legacy hint and the old default checked, adds a source
+  that starts at Redact, switches the default and the forms source to Redact, saves, and asserts the PUT body
+  (`default_pii: 'redact'`, the new profile and the forms source at Redact) and its 200. After a reload it sees the
+  default kept and the hint gone, then the form builder's contact notice and its link to the policies.
+- **Real path.** The real web build in a browser against the dev mock (which serves the PII default and its 409), the
+  e2e suite's mock lane.
+- **Not a tautology.** The texts, values and the link are literals; the body is the request the page sent, seen on
+  the network.
+- **Fails on the break.** With the default left out of the save, the PUT body check fails.
+- **Stable.** Green 3/3, each on a fresh mock; Playwright's web-first expectations, no sleep.
+- **Runs in the gate.** `brief` resolved the title; the spec is in the mock list (`e2e/lib/env.ts`).

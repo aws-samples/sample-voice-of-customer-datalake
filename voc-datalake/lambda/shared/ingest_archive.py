@@ -47,10 +47,12 @@ from shared.raw_versions import (
 )
 from shared.source_policy import ARCHIVE_FILE, ARCHIVE_ITEM, FreeText, archive_mode, quiet_policy, raw_archive_allowed
 from shared.source_profiles import (
+    NO_SOURCE_SETTINGS,
     PII_ALLOW,
     SOURCE_ID_RE,
     SourceProfilesUnavailable,
     load_source_profiles,
+    load_source_settings,
     profile_for,
     with_deployment_window,
 )
@@ -89,14 +91,15 @@ def upload_profile(table: Any, raw_source_id: object, scope: WorkspaceScope | No
         raise ValidationError('source_id must be a configured source id')
     source_id = source_id.strip()
     try:
-        profiles = load_source_profiles(table, scope) if table is not None else []
+        settings = load_source_settings(table, scope) if table is not None else NO_SOURCE_SETTINGS
         deployment = load_source_profiles(table) if table is not None and scope is not None else []
     except (*_AWS_ERRORS, ValueError) as e:
         logger.exception('Source profiles could not be read for an upload')
         raise SourceProfilesUnavailable from e
-    if source_id != DEFAULT_UPLOAD_SOURCE and source_id not in {profile['id'] for profile in profiles}:
+    if source_id != DEFAULT_UPLOAD_SOURCE and source_id not in {profile['id'] for profile in settings.profiles}:
         raise ValidationError(f'Unknown source_id "{source_id}": configure it in Administration → Privacy & access → Source policies first')
-    profile = profile_for(profiles, source_id, workspace=scope is not None)
+    # ``manual_import`` without a profile takes the scope's stored default (7.122.00), as every other ingestion path.
+    profile = profile_for(settings.profiles, source_id, default_pii=settings.default_pii, workspace=scope is not None)
     return profile if scope is None else with_deployment_window(profile, deployment)
 
 

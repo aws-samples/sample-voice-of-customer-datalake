@@ -7,6 +7,7 @@ import json
 import os
 import re
 import sys
+import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -65,12 +66,15 @@ from shared.api import (
     require_admin,
     validate_bool,
 )
+from shared.app_feedback_tag import FEEDBACK_FORM_SOURCE
 from shared.aws import (
+    cancelled_by_condition,
     get_dynamodb_resource,
     get_s3_client,
     get_secrets_client,
     invoke_lambda_async,
     is_action_event,
+    is_conditional_check_failure,
     put_secret_json,
 )
 from shared.caller_claims import first_claim
@@ -127,6 +131,7 @@ from shared.model_config import (
     web_search_offered,
 )
 from shared.model_profile import payload_fields
+from shared.participants_tables import transact
 from shared.project_gate import caller_from_event
 from shared.request_body import json_body_value, json_object_body, reject_unknown_fields
 from shared.request_workspace import request_workspace, require_settings_admin, require_workspace_writer
@@ -145,6 +150,7 @@ from shared.scope_names import (
     scoped_company_context,
     scoped_design_system,
 )
+from shared.scoped_keys import scoped_pk
 from shared.source_erasure import (
     SourceLocked,
     acquire_source_lock,
@@ -153,23 +159,29 @@ from shared.source_erasure import (
     release_source_lock,
 )
 from shared.source_profiles import (
+    PII_POLICIES,
+    PII_REDACT,
     SOURCE_ID_RE,
     SOURCES_KIND,
     SOURCES_SETTINGS_KEY,
     clear_source_profiles_cache,
+    default_pii_of,
     load_source_profiles,
+    load_source_settings,
     profile_for,
+    stored_default_pii,
+    stored_profiles,
     validate_source_profiles,
     workspace_profiles_problem,
 )
 from shared.timestamps import now_iso, parse_iso
 from shared.url_policy import validate_url
 from shared.workspace import WorkspaceContext, is_workspace_admin
-from shared.workspace_config import get_config_item, put_config_item
+from shared.workspace_config import config_key, get_config_item, put_config_item
 from shared.workspace_request import RequestWorkspace
 from shared.workspace_routing import workspace_payload
 from shared.workspace_settings import settings_key
-from shared.ws_repo import WorkspaceScope, optional_scope
+from shared.ws_repo import WorkspaceScope, optional_scope, ws_table
 
 dynamodb = get_dynamodb_resource()
 AGGREGATES_TABLE = os.environ.get("AGGREGATES_TABLE", "")
@@ -1983,27 +1995,144 @@ def put_dimensions_route():
 @tracer.capture_method
 def get_sources_route():
     """Source profiles: the workspace's own with ``X-Workspace-Id`` (none until it saves some), the deployment's
-    without it; in full for their editors (``_sees_full_config``), ``{id, label, restricted}`` for everyone else."""
+    without it; in full for their editors (``_sees_full_config``), ``{id, label, restricted}`` for everyone else.
+
+    Every answer also names ``feedback_form_pii`` (7.122.00), the policy a form response gets in this scope (the forms
+    source's own profile, else the scope's default), so the form builder's notice reaches everyone who builds a form.
+    The profiles and the default are read apart: corrupt profiles answer none, as before; a corrupt default is a 500
+    for the editors (never "none saved": their page would offer to save over it) and leaves ``feedback_form_pii`` out
+    of everyone else's answer."""
     event = app.current_event.raw_event
     context = request_workspace(event, FAILED_SOURCES_READ)
+    scope = optional_scope(context)
+    item = get_config_item(_configured_table(), SOURCES_KIND, SOURCES_SETTINGS_KEY, scope)
     try:
-        profiles = load_source_profiles(_configured_table(), optional_scope(context))
+        profiles = stored_profiles(item)
     except ValueError:
         logger.warning('Stored source profiles are invalid; answering with none')
         profiles = []
-    if _sees_full_config(event, context):
-        return {'sources': profiles}
-    return {'sources': [{key: p[key] for key in ('id', 'label', 'restricted')} for p in profiles]}
-
-
-def _stored_source_ids(scope: WorkspaceScope | None) -> frozenset[str]:
-    """The ids of ``scope``'s saved profiles, which a save may keep even when reserved since (shared/source_profiles.py
-    ``RESERVED_SOURCE_IDS``); none when the stored row is corrupt (a reserved id is then refused, the safe side)."""
     try:
-        return frozenset(profile['id'] for profile in load_source_profiles(_configured_table(), scope))
+        saved, readable = stored_default_pii(item), True
+    except ValueError:
+        logger.exception('The stored default PII policy is invalid; ingestion stays closed until an admin saves one')
+        saved, readable = None, False
+    forms = ({'feedback_form_pii': profile_for(profiles, FEEDBACK_FORM_SOURCE, default_pii=saved,
+                                               workspace=scope is not None)['pii']} if readable else {})
+    if _sees_full_config(event, context):
+        if not readable:
+            raise ServiceError(_DEFAULT_UNREADABLE)
+        return {'sources': profiles, **_default_view(saved, scope), **forms}
+    return {'sources': [{key: p[key] for key in ('id', 'label', 'restricted')} for p in profiles], **forms}
+
+
+def _default_view(saved: str | None, scope: WorkspaceScope | None) -> dict[str, Any]:
+    """``{default_pii, default_pii_saved}``: what a source without a profile in ``scope`` gets now (the stored default,
+    else the scope's legacy one), and whether an admin (or a new deployment's seed) saved it."""
+    return {'default_pii': default_pii_of(saved, workspace=scope is not None), 'default_pii_saved': saved is not None}
+
+
+#: The audit partition of a change of a scope's default PII policy (a workspace's under ``WS#{ws}#``, through the
+#: workspace layer): its writer is this Lambda's role (lib/utils/audit-row-guard.ts).
+SOURCE_DEFAULT_AUDIT_PK: Final = 'AUDIT#source_default'
+SOURCE_DEFAULT_AUDIT_KIND: Final = 'source_default_pii'
+_DEFAULT_CHANGED = 'The default PII policy was changed by someone else meanwhile; reload and save again'
+_DEFAULT_UNREADABLE = ('The stored default PII policy is invalid; save one (PUT /settings/sources with default_pii) '
+                       'to repair it')
+
+
+@dataclass(frozen=True)
+class _StoredSources:
+    """``scope``'s profiles row as a save reads it: the ids and policies a save keeps (none when the profiles are
+    corrupt: a reserved id is then refused, the safe side), the stored ``default_pii`` as read (any value, a corrupt
+    one included: the write's condition and the carry use it exactly) and as a policy (None when absent or corrupt),
+    and who set the default (``default_pii_set``, carried exactly while the default is kept)."""
+
+    ids: frozenset[str]
+    pii: dict[str, str]
+    raw_default: Any
+    default: str | None
+    default_set: Any
+
+
+def _stored_sources(scope: WorkspaceScope | None) -> _StoredSources:
+    item = get_config_item(_configured_table(), SOURCES_KIND, SOURCES_SETTINGS_KEY, scope)
+    try:
+        profiles = stored_profiles(item)
     except ValueError:
         logger.warning('Stored source profiles are invalid; keeping no reserved id on save')
-        return frozenset()
+        profiles = []
+    raw_default = item.get('default_pii')
+    try:
+        default = stored_default_pii(item)
+    except ValueError:
+        logger.warning('The stored default PII policy is invalid; a save without one keeps it')
+        default = None
+    return _StoredSources(frozenset(p['id'] for p in profiles), {p['id']: p['pii'] for p in profiles},
+                          raw_default, default, item.get('default_pii_set'))
+
+
+def _requested_default_pii(body: Mapping[str, Any]) -> str | None:
+    """The body's ``default_pii``: None when absent (the stored value is kept), else one of ``PII_POLICIES`` (400)."""
+    if 'default_pii' not in body:
+        return None
+    value = body['default_pii']
+    if not isinstance(value, str) or value not in PII_POLICIES:
+        raise ValidationError(f'default_pii must be one of {", ".join(PII_POLICIES)}')
+    return value
+
+
+#: The body's optional ``default_pii_read``: the default the page read (None: none saved), sent with ``default_pii``.
+_READ_FIELD: Final = 'default_pii_read'
+
+
+def _stale_read(body: Mapping[str, Any], raw_default: Any) -> bool:
+    """Whether the page sent the default it read and that is no longer the stored one (400 on a bad value). Without
+    the field (a script's call) nothing is stale: the write's own condition still guards the read-to-write window."""
+    if _READ_FIELD not in body:
+        return False
+    read = body[_READ_FIELD]
+    if read is not None and (not isinstance(read, str) or read not in PII_POLICIES):
+        raise ValidationError(f'{_READ_FIELD} must be null or one of {", ".join(PII_POLICIES)}')
+    return read != raw_default
+
+
+def _default_condition(raw_default: Any) -> dict[str, Any]:
+    """The write's condition: the stored default is still the one read (absent, or the same value)."""
+    if raw_default is None:
+        return {'ConditionExpression': 'attribute_not_exists(default_pii)'}
+    return {'ConditionExpression': 'default_pii = :read', 'ExpressionAttributeValues': {':read': raw_default}}
+
+
+def _audit_row(scope: WorkspaceScope | None, before: Any, after: str, event: dict, now: str) -> dict[str, Any]:
+    """The audit row of a change of the default: policies, the actor's ``{sub, kind}`` and the time; never an email."""
+    row: dict[str, Any] = {
+        'pk': scoped_pk(scope, SOURCE_DEFAULT_AUDIT_PK), 'sk': f'{now}#{uuid.uuid4().hex}',
+        'kind': SOURCE_DEFAULT_AUDIT_KIND, 'from': before if isinstance(before, str) else None, 'to': after,
+        'effective_from': now, 'by': actor_from_event(event), 'at': now,
+    }
+    if scope is not None:
+        row['workspace'] = scope.ws
+    return row
+
+
+def _write_sources_row(scope: WorkspaceScope | None, item: dict[str, Any], condition: dict[str, Any],
+                       audit: dict[str, Any] | None) -> None:
+    """Put ``item`` (the scope's whole profiles row) on ``condition``; with ``audit``, in one transaction with that
+    audit row, put only if new. A failed condition on the row is the 409 (another save changed the default)."""
+    table = _configured_table()
+    try:
+        if audit is None:
+            if scope is None:
+                table.put_item(Item=item, **condition)
+            else:
+                ws_table(scope, table).put_item(item, **condition)
+            return
+        transact(table, scope, [{'Put': {'Item': item, **condition}},
+                                {'Put': {'Item': audit, 'ConditionExpression': 'attribute_not_exists(pk)'}}])
+    except ClientError as error:
+        if is_conditional_check_failure(error) or cancelled_by_condition(error, 0):
+            raise ConflictError(_DEFAULT_CHANGED) from error
+        raise
 
 
 @app.put("/settings/sources")
@@ -2012,24 +2141,56 @@ def put_sources_route():
     """Replace the source profiles (an admin's: the workspace's with ``X-Workspace-Id``, the deployment's without
     it). ``dimension_defaults`` must name configured dimensions/values (the same scope's). A workspace's profile sets
     no retention window and no Radar brand (400, shared/source_profiles.py ``workspace_profiles_problem``): the
-    deployment's window binds every item, and a workspace's Radar takes no reviews yet."""
+    deployment's window binds every item, and a workspace's Radar takes no reviews yet.
+
+    ``default_pii`` (7.122.00, optional): what the scope's sources without a profile get, one of ``PII_POLICIES``
+    (400 otherwise); absent, the stored value is kept exactly (absent stays absent). With it, ``default_pii_read``
+    (optional, the app always sends it): the default the page read, null when none was saved; another one stored
+    since is a 409, so a stale page never puts its old choice over a newer one. A profile sent without ``pii`` keeps
+    its stored policy, or, new, starts at the scope's default once saved, else ``redact``. The row is written
+    conditional on the stored default as read (409 when another save changed it meanwhile); a change of the default
+    writes its audit row (``SOURCE_DEFAULT_AUDIT_PK``) in the same transaction and its ``default_pii_set`` ({by, at})
+    on the row; a save that keeps the default carries ``default_pii_set`` exactly (a new deployment's seed's included)."""
     event = app.current_event.raw_event
     # A write: the caller's role from the table, not the warm cache.
     context = request_workspace(event, FAILED_SOURCES_SAVE, fresh=True)
     require_settings_admin(event, context)
     scope = optional_scope(context)
+    body = json_object_body(app)
     if scope is not None:
         # Checked on the list as sent: normalising drops a legal basis or Radar domains sent without their field.
-        problem = workspace_profiles_problem(json_object_body(app).get('sources'))
+        problem = workspace_profiles_problem(body.get('sources'))
         if problem is not None:
             raise ValidationError(problem)
+    requested = _requested_default_pii(body)
     dimensions = _stored_dimensions_or_500(scope)
-    stored_ids = _stored_source_ids(scope)
-    sources = _validated_list('sources', lambda value: validate_source_profiles(value, dimensions, stored_ids))
-    _put_config_row(SOURCES_KIND, SOURCES_SETTINGS_KEY, scope, 'sources', sources, event)
+    stored = _stored_sources(scope)
+    if requested is not None and _stale_read(body, stored.raw_default):
+        raise ConflictError(_DEFAULT_CHANGED)
+    saved = requested or stored.default
+    sources = _validated_list('sources', lambda value: validate_source_profiles(
+        value, dimensions, stored.ids, stored_pii=stored.pii, new_pii=saved or PII_REDACT))
+    now = now_iso()
+    # A change of the default, and only a change, is audited, and names its setter on the row.
+    audit = (_audit_row(scope, stored.raw_default, requested, event, now)
+             if requested is not None and requested != stored.raw_default else None)
+    changed = audit is not None
+    kept = stored.raw_default if requested is None else requested
+    setter = {'by': audit['by'], 'at': now} if audit is not None else stored.default_set
+    item = {**config_key(SOURCES_KIND, SOURCES_SETTINGS_KEY, scope),
+            'sources': sources, 'updated_at': now, 'updated_by': _caller_label(event),
+            **({} if kept is None else {'default_pii': kept}),
+            **({} if setter is None else {'default_pii_set': setter})}
+    _write_sources_row(scope, item, _default_condition(stored.raw_default), audit)
+    bump_config_version(_configured_table(), scope)
     clear_source_profiles_cache()
-    logger.info('Source profiles saved', extra={'sources': len(sources)})
-    return {'success': True, 'sources': sources}
+    logger.info('Source profiles saved', extra={'sources': len(sources), 'default_pii_changed': changed})
+    if kept is not None and saved is None:
+        # A corrupt stored default, kept as it was (ingestion stays closed): never answered as "none saved".
+        return {'success': True, 'sources': sources}
+    # The forms' policy as saved, as GET answers it: the page caches this answer for the form builder's notice too.
+    forms = profile_for(sources, FEEDBACK_FORM_SOURCE, default_pii=saved, workspace=scope is not None)['pii']
+    return {'success': True, 'sources': sources, **_default_view(saved, scope), 'feedback_form_pii': forms}
 
 
 # Email inbox (docs/email-intake.md). The deploy flags reach this Lambda as env vars; an
@@ -2043,8 +2204,10 @@ def _inbox_view() -> dict:
     table = _configured_table()
     caps_row = _settings_row(inbox.CONFIG_KEY)
     day = inbox.today()
-    profiles = load_source_profiles(table)
-    stored = next((p for p in profiles if p['id'] == inbox.EMAIL_INTAKE_SOURCE), None)
+    settings = load_source_settings(table)
+    stored = next((p for p in settings.profiles if p['id'] == inbox.EMAIL_INTAKE_SOURCE), None)
+    # Without a profile: its built-in redact, or the deployment's default when stricter (shared/source_profiles.py).
+    pii = (stored or profile_for([], inbox.EMAIL_INTAKE_SOURCE, default_pii=settings.default_pii))['pii']
     return {
         'enabled': bool(INBOUND_EMAIL_DOMAIN),
         'domain': INBOUND_EMAIL_DOMAIN or None,
@@ -2054,7 +2217,7 @@ def _inbox_view() -> dict:
         'caps': inbox.caps_from_row(caps_row),
         'defaults': dict(inbox.DEFAULT_CAPS),
         'today': inbox.stats_view(day, _settings_row(inbox.stats_key(day))),
-        'pii': (stored or profile_for([], inbox.EMAIL_INTAKE_SOURCE))['pii'],
+        'pii': pii,
         'profile_configured': stored is not None,
         # Built in since 5.45 (shared.feedback_types): always present.
         'feedback_type_dimension': True,

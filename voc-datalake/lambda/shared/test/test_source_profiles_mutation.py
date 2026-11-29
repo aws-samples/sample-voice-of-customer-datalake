@@ -77,7 +77,7 @@ class TestStoredDefaultsAreKeptWhole:
 
     def test_profile_for_returns_the_stored_defaults_and_tags(self):
         profiles = [{'id': 'a', 'dimension_defaults': {'product': 'app'}, 'tags': ['x']}]
-        profile = profile_for(profiles, 'a')
+        profile = profile_for(profiles, 'a', default_pii=None)
         assert profile['dimension_defaults'] == {'product': 'app'}
         assert profile['tags'] == ['x']
 

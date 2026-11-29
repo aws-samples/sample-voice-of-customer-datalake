@@ -70,6 +70,11 @@ FAMILIES: Final = {
     'audit_pk': ('KEPT: voc-projects WS#{ws}#AUDIT#product_context audit rows of accepted product fields hold ids only '
                  '(the project, the proposal, the field names, the actor, the model id), for good, as the '
                  "deployment's do"),
+    # A change of a workspace's default PII policy (7.122.00, api/settings_handler.py _audit_row), written in the save's
+    # own transaction: the two policies and the actor's {sub, kind}, never an email.
+    '_audit_row': ("KEPT: voc-aggregates WS#{ws}#AUDIT#source_default audit rows of a workspace's default PII policy "
+                   "hold the policies, the actor's id and the time only, for good, as the deployment's "
+                   'AUDIT#source_default rows do (TENETS.md D4)'),
     # The Product tab's counters in voc-aggregates (7.106.00, 3h-S3b, shared/product_sources.py and
     # shared/product_proposals.py): a count only each, kept two days (shared/aws.py count_once's ttl).
     'link_reads_key': ('TTL: voc-aggregates WS#{ws}#PRODUCTURL#PROJECT#{id}#{day} counters hold a count only and '

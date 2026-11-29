@@ -18,11 +18,13 @@ def _no_dimension_or_source_settings():
     the cache keeps every test that does not care from sending that read anywhere.
     """
     from processor import handler
+    from shared.source_profiles import NO_SOURCE_SETTINGS
 
     # Stamped at +inf so `now - stamp` is never past the TTL: the seed never expires.
-    seeded = (float('inf'), [])
+    # The sources entry is a scope's whole row as read (``SourceSettings``): no profiles, no default saved.
     handler._settings_cache.clear()
-    handler._settings_cache.update({'dimensions': seeded, 'sources': seeded})
+    handler._settings_cache.update({'dimensions': (float('inf'), []),
+                                    'sources': (float('inf'), NO_SOURCE_SETTINGS)})
     # A read failure recorded by one test must not make the next one fail closed (xdist workers share the module).
     handler._failed_settings.clear()
     # A workspace's settings (never seeded here: a test of a workspace message seeds or stores its own).

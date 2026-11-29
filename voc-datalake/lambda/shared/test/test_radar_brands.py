@@ -48,7 +48,7 @@ class TestProfileFields:
         table.get_item.return_value = {'Item': {'sources': [{'id': 'rival', 'radar_brand': 'Acme',
                                                              'radar_domains': ['acme.com']}]}}
         profiles = load_source_profiles(table)
-        copy = profile_for(profiles, 'rival')
+        copy = profile_for(profiles, 'rival', default_pii=None)
         copy['radar_domains'].append('evil.com')
         assert profiles[0]['radar_domains'] == ['acme.com']
 

@@ -30,6 +30,7 @@ import { allowEventBridgeToScheduleDlq } from './ingestion-schedule-dlq';
 import { engineeringAgentsEnabled } from './engineering-broker';
 import { ENGINEERING_DLQ_KEY_SID } from './engineering-bus';
 import { resetReviewRegistriesMarker } from './review-registries-marker';
+import { seedSourcePolicyDefault } from './source-policy-default-seed';
 
 /**
  * Days KMS waits before deleting the data key once the stack is deleted (KMS
@@ -590,6 +591,9 @@ export class VocCoreStack extends VocStack {
     // review-registries-marker.ts), through this stack's one AwsCustomResource provider.
     // Since 7.93.00 a new deployment (no project yet) also gets a complete marker from its seed.
     resetReviewRegistriesMarker(this, this.projectsTable, this.kmsKey, (baseName) => this.uniqueName(baseName));
+    // A new deployment redacts personal data by default (7.122.00, source-policy-default-seed.ts): its creation seeds
+    // the deployment's default PII policy; an upgrade writes nothing (the stack is not being created).
+    seedSourcePolicyDefault(this, this.aggregatesTable, (baseName) => this.uniqueName(baseName));
 
     // Suppress CDK custom resource Lambda runtime warnings
     // The AwsCustomResource construct creates a singleton Lambda with a deterministic UUID

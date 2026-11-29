@@ -1692,7 +1692,10 @@
     },
     "showField": "{{field}} anzeigen",
     "requireField": "{{field}} erforderlich",
-    "personalData": "Diese Frage erfasst personenbezogene Daten. Befragte sehen sie nur, wenn sie sie erreichen, und die Daten werden mit der Einsendung gespeichert."
+    "personalData": "Diese Frage erfasst personenbezogene Daten. Befragte sehen sie nur, wenn sie sie erreichen, und die Daten werden mit der Einsendung gespeichert.",
+    "redacted": "Kontaktangaben werden nicht so gespeichert, wie sie eingegeben wurden: Die Quelle Feedback-Formular schwärzt personenbezogene Daten, Namen werden also entfernt und E-Mail-Adressen ersetzt.",
+    "summaryOnly": "Kontaktangaben werden nicht gespeichert: Die Quelle Feedback-Formular behält nur eine Zusammenfassung, die Kontaktdaten entfallen also mit den übrigen Antworten.",
+    "redactedLink": "Richtlinie der Formulare für personenbezogene Daten ändern"
   },
   "welcome": {
     "show": "Begrüßungsseite anzeigen",

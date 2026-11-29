@@ -64,7 +64,7 @@ import { appVersion } from '../utils/connector-version';
 import { acknowledgeNag } from '../utils/nag-ack';
 import { cdkCustomResourceSuppressions, suppressAwsCustomResourceProvider } from '../utils/nag-suppressions';
 import { grantKeyScopedWrites } from '../utils/table-write-grants';
-import { createInlineCustomResourceHandler, lambdaLogGroup } from './core-auth';
+import { createInlineSeed } from './core-auth';
 import { DEPLOYMENT_PROJECTS_PARTITION, PROJECTS_INDEX, projectIndexKeysQuery } from './retention-worker';
 
 /** Its own custom-resource type, so it is never counted as another `Custom::AWS` call. */
@@ -119,30 +119,21 @@ export function resetReviewRegistriesMarker(
 function seedReviewRegistriesMarker(
   stack: cdk.Stack, projectsTable: dynamodb.ITable, kmsKey: kms.IKey, uniqueName: (baseName: string) => string,
 ): cdk.CustomResource {
-  const seed = createInlineCustomResourceHandler({ stack, uniqueName }, 'ReviewRegistriesMarkerSeedLambda', {
+  return createInlineSeed({ stack, uniqueName }, 'ReviewRegistriesMarkerSeed', {
     baseName: 'voc-review-registries-seed',
     sourceFile: 'review_registries_marker.py',
     description: "Writes a new deployment's review registries marker (no project yet: nothing to backfill)",
-    // Named, so the System logs reach it through their existing `/aws/lambda/voc-*` grant (the logs API's policy is
-    // near its quota: a CloudFormation-named group would add a statement there).
-    namedLogGroup: true,
-  });
-  // The retention worker's own index grant (retention-worker.ts): the deployment's project keys only.
-  seed.addToRolePolicy(projectIndexKeysQuery(projectsTable, 'QueryOneDeploymentProjectKey'));
-  kmsKey.grant(seed, 'kms:Decrypt');
-  grantKeyScopedWrites(projectsTable, seed, ['PutItem'], [REVIEW_REGISTRIES_MARKER_PK]);
-  const provider = new cr.Provider(stack, 'ReviewRegistriesMarkerSeedProvider', {
-    onEventHandler: seed,
-    logGroup: lambdaLogGroup(stack, 'ReviewRegistriesMarkerSeedProviderLogs'),
-  });
-  acknowledgeNag(provider.node.findChild('framework-onEvent'), cdkCustomResourceSuppressions);
-  return new cdk.CustomResource(stack, 'ReviewRegistriesMarkerSeed', {
-    serviceToken: provider.serviceToken,
     resourceType: REVIEW_REGISTRIES_MARKER_SEED_TYPE,
     // The index and partition its policy allows (projectIndexKeysQuery), so the handler names no index of its own.
     properties: {
       TableName: projectsTable.tableName, IndexName: PROJECTS_INDEX, Partition: DEPLOYMENT_PROJECTS_PARTITION,
       Release: appVersion(),
+    },
+    grant: (seed) => {
+      // The retention worker's own index grant (retention-worker.ts): the deployment's project keys only.
+      seed.addToRolePolicy(projectIndexKeysQuery(projectsTable, 'QueryOneDeploymentProjectKey'));
+      kmsKey.grant(seed, 'kms:Decrypt');
+      grantKeyScopedWrites(projectsTable, seed, ['PutItem'], [REVIEW_REGISTRIES_MARKER_PK]);
     },
   });
 }

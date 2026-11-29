@@ -10,6 +10,7 @@ import pytest
 
 from processor import handler
 from processor.test import test_source_updates as issues
+from shared.source_profiles import SourceSettings
 from shared.test.moto_tables import create_pk_sk_table
 from shared.ws_repo import OutOfScopeError, WorkspaceScope
 
@@ -30,7 +31,7 @@ def _workspace_settings():
     processor reads a workspace's own settings for its messages (7.08.00; test_workspace_config.py reads them)."""
     for ws in (WS, OTHER_WS):
         handler._settings_cache[('dimensions', ws)] = (float('inf'), [])
-        handler._settings_cache[('sources', ws)] = (float('inf'), list(ALLOW_PROFILES))
+        handler._settings_cache[('sources', ws)] = (float('inf'), SourceSettings(list(ALLOW_PROFILES), None))
 
 
 def review(**fields) -> dict:
