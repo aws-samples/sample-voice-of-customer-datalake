@@ -198,14 +198,16 @@ def tsc  tenets                             "tenets: AI review"                 
 def lint commit                             "commit: AI review"                  'cd "$ROOT" && node scripts/ai-review/review.mjs --kind commit'
 def tsc  repo                               "node: dependency scripts tests"     'cd "$ROOT" && node --test scripts/dependency-audit.test.mjs scripts/dependency-freshness.test.mjs scripts/dependency-overrides.test.mjs scripts/scheduled-failure-watch.test.mjs'
 def tsc  repo                               "node: git hook tests"               'cd "$ROOT" && node --test scripts/git-hooks/*.test.mjs'
-def tsc  repo                               "node: validate.sh scheduling"      'cd "$ROOT" && node --test scripts/validate.test.mjs scripts/validate-ram.test.mjs scripts/codeql.test.mjs scripts/pinned.test.mjs scripts/load-wait.test.mjs'
+def tsc  repo                               "node: validate.sh scheduling"      'cd "$ROOT" && node --test scripts/validate.test.mjs scripts/validate-ram.test.mjs scripts/codeql.test.mjs scripts/pinned.test.mjs scripts/load-wait.test.mjs scripts/feature-gate-step.test.mjs'
 # The roadmap gate (docs/feature-tests/README.md): every CHANGELOG release has a registry item, every named test
 # resolves and runs, every acceptance holds against its verdict, and the gaps only shrink (static, seconds); then the
-# program's own tests, ruff and pyright on it. In `repo` too, so validate-affected.sh runs it on every change: an
-# edited test can void its acceptance. The base is FEATURE_GATE_BASE_REF (default origin/voc-multiplayer; CI passes a PR's
-# base sha there; no CI workflow runs on pushes to this line): when that commit is here the check is strict (--strict-base), when it is not
-# fetched the check warns and runs without the base branch's registry.
-def tsc  repo,features                      "features: roadmap gate (check, tests, lint)" 'cd "$ROOT" && strict="" && if git rev-parse --verify --quiet --end-of-options "${FEATURE_GATE_BASE_REF:-origin/voc-multiplayer}^{commit}" >/dev/null 2>&1; then strict=--strict-base; fi && "$PYTHON_BIN" scripts/feature_gate.py check $strict && "$PYTHON_BIN" -m pytest -c scripts/feature_gate/pytest.ini scripts/feature_gate/test && cd "$CDK" && ruff check --config ruff.toml ../scripts/feature_gate ../scripts/feature_gate.py && cd "$ROOT" && npx pyright --pythonpath "$PYTHON_BIN" -p scripts/feature_gate/pyproject.toml'
+# program's own tests, ruff and pyright on it, each part run whatever the others return (scripts/feature-gate-step.sh,
+# 7.149.01). In `repo` too, so validate-affected.sh runs it on every change: an edited test can void its acceptance.
+# The base is FEATURE_GATE_BASE_REF when set (CI passes a PR's base sha there; no CI workflow runs on pushes to this
+# line); unset, it is this tree's fork point from origin/voc-multiplayer locally and origin/voc-multiplayer in CI. When
+# that commit is here the check is strict (--strict-base); when it is not fetched the check warns and runs without the
+# base branch's registry.
+def tsc  repo,features                      "features: roadmap gate (check, tests, lint)" 'cd "$ROOT" && ROOT="$ROOT" CDK="$CDK" PYTHON_BIN="$PYTHON_BIN" bash scripts/feature-gate-step.sh'
 # Secrets in the working tree (.gitleaks.toml: default rules + the platform's token formats, build
 # output and dependencies allowlisted by path; .gitleaksignore for reviewed fingerprints).
 def lint repo                               "gitleaks: working tree"             'cd "$ROOT" && bash scripts/gitleaks-tree.sh'

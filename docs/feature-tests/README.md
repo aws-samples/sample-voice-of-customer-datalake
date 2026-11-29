@@ -153,7 +153,11 @@ Running the base branch's copy of the program on HEAD's data in CI is a follow-u
 `check` also reads the base branch's registry and allowed list (`git show <commit>:docs/feature-tests/…`). The base is
 `$FEATURE_GATE_BASE_REF` (default `origin/voc-multiplayer`, checked so it can never be read as an option; a public fork
 sets it to its own default branch, e.g. `FEATURE_GATE_BASE_REF=origin/main`, or to the sha it last released), or `--base <sha>` (for
-a run that compares against a last green sha; no scheduled run does so yet). The `features` step of `validate.sh` passes `--strict-base`
+a run that compares against a last green sha; no scheduled run does so yet). The `features` step of `validate.sh`
+(`scripts/feature-gate-step.sh`, since 7.149.01) sets the base itself when `$FEATURE_GATE_BASE_REF` is unset: locally,
+this tree's fork point from `origin/voc-multiplayer` (`git merge-base HEAD origin/voc-multiplayer`), so a tree built on
+an older commit is not red on releases the tip added since (set `FEATURE_GATE_BASE_REF=origin/voc-multiplayer` for an
+explicit tip check); in CI, `origin/voc-multiplayer`. It prints the base it used, passes `--strict-base`
 whenever that commit is here; when it is not fetched, the local gate prints a WARNING and runs without the base
 branch's registry (run `git fetch origin` for the full check). CI sets `FEATURE_GATE_BASE_REF` itself
 (`.github/workflows/quality-gates.yml`: a PR's base sha as the event reports it; a push's `before` commit, fetched

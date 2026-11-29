@@ -17,6 +17,53 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.149.01] - 2026-11-29
+
+Tooling only: the roadmap gate's validate.sh step runs all four of its parts and fails naming each failed one, and
+locally its check compares against the tree's own fork point. A fix of the validate tooling, no product change.
+
+### Fixed
+
+- **`scripts/validate.sh`'s "features: roadmap gate (check, tests, lint)" step** was one `&&` chain: the registry
+  check, then the gate program's tests, then ruff, then pyright. Locally the check compared against the base branch's
+  moving tip, `origin/voc-multiplayer`, so in a tree built on an older commit it was red by design on every release the
+  tip had added since. The tests, ruff and pyright behind it never ran there, and a red step read as "the expected
+  check problems": two lint errors in the gate's own code got through that way, the second in 7.136.00's carry (a loop
+  variable reassigned, fixed there). The step now runs **`scripts/feature-gate-step.sh`** (bash 3.2 compatible, as
+  validate.sh is), which fixes both:
+  - every part runs whatever the others return; the step fails if any failed and names each one ("features: FAILED:
+    ruff pyright (every part ran; see each one's output above)"), or prints "features: ok (check, tests, ruff,
+    pyright; base …)";
+  - locally the check compares against the newest base-branch commit the tree contains, its fork point (`git
+    merge-base HEAD origin/voc-multiplayer`), not the moving tip. A tree on an older commit is no longer red by design,
+    so a red check there is a real problem. Seen on a helper's tree on 431b352de: against the tip, 11 problems, all the
+    tip's newer releases; against its fork point, ok. CI checks a merge of the change with the tip, which amounts to
+    the same thing there, and keeps the default ref. The step prints the base it used and why ("this tree's fork
+    point", "set", "CI's default", or a fallback to the tip when there is no merge-base, said as such).
+  - What the fork point stops catching in a helper's tree: a clash with a release landed on the base branch since the
+    fork (a reused number, the same registry item changed on both sides). It is caught when the lead carries the
+    release: there HEAD holds the tip, so the fork point is the tip and the check is a full tip check. A helper can ask
+    for that check at any time with `FEATURE_GATE_BASE_REF=origin/voc-multiplayer`. The base ref now reaches the check
+    through the environment, never pasted into a command.
+  - For the step's own tests a part can be replaced (`FEATURE_GATE_STEP_CHECK`, `_TESTS`, `_RUFF`, `_PYRIGHT`), but
+    only with `FEATURE_GATE_STEP_TEST=1` and never in CI; each replaced part is printed, and such a run exits 3, never
+    0, so validate.sh can never count it as a pass.
+- Tests: `scripts/feature-gate-step.test.mjs` (twelve). The real parts run through fake python, ruff and npx that
+  print their folder and argv, in a throwaway git repository: each part in its own folder, the check strict against
+  the fork point; a helper's tree whose base branch moved on still compares against its fork point; a set
+  `FEATURE_GATE_BASE_REF` wins, and CI (by `CI` or `GITHUB_ACTIONS`) never takes the fork point; a base ref with shell
+  characters reaches the check as data, never run; with no base branch the check falls back to the tip, says so and
+  is not strict. With stubbed parts: a red check still runs the tests, ruff and pyright and fails naming the check (the
+  case that let the lint errors land); each failed part is named and any one fails the step; a run with overridden
+  parts exits 3; a stray override is ignored without the test switch and in CI; and the step refuses to run without
+  each of `ROOT`, `CDK` and `PYTHON_BIN`. They run in the "node: validate.sh scheduling" step.
+
+### Tenet check
+
+- No product or data lake tenet is touched: validate tooling only, with no route, store, data path or stack change. It
+  keeps the gate honest: in a helper's tree the step is green when the helper's own work is, so its red means a real
+  problem, and its lint and tests always run. What it is not: no change to what any part checks.
+
 ## [7.149.00] - 2026-11-29
 
 A fix to KB-1 (7.120.00): an Understand run that finishes its steps and waits at its approval step now drafts its

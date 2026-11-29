@@ -2569,6 +2569,29 @@
         "reviewed_by": "voc-eval2/1",
         "reviewed_at": "696e3cb26"
       }
+    },
+    {
+      "id": "7.149.01",
+      "aliases": [
+        "7.149.1"
+      ],
+      "title": "Tooling only: the roadmap gate's validate.sh step runs all four of its parts and fails naming each failed one.",
+      "source": {
+        "changelog": "7.149.01",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "A fix of the validate tooling: no product behaviour to test. Its tests, scripts/feature-gate-step.test.mjs (twelve: the real parts through fake tools in a throwaway repository, among them the fork-point base for a helper whose base branch moved on and a base ref that reaches the check as data; and stubbed parts, among them a red check that still runs the tests, ruff and pyright, the case that let two lint errors land), run in the node: validate.sh scheduling step, outside the product suites the registry names.",
+        "proposed_by": "voc-lead-3h/features-step",
+        "reviewed_by": "voc-eval/48",
+        "reviewed_at": "b652ae2a1"
+      }
     }
   ]
 }
