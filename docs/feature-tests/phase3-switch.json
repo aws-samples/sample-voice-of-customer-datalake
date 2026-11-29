@@ -2009,6 +2009,33 @@
         "reviewed_by": "voc-eval2/1",
         "reviewed_at": "b311be402"
       }
+    },
+    {
+      "id": "7.131.00",
+      "aliases": [
+        "7.131.0"
+      ],
+      "title": "Every reader of a cancelled transaction's per-entry codes takes them from shared/aws.py, so the codes have one home (follow-up FP1 of the 7.109.01 review).",
+      "source": {
+        "changelog": "7.131.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_cancellation_code_readers.py::test_no_production_module_spells_a_cancellation_code_of_its_own",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "a7c576ec6",
+          "digest": "dff34397d4863bf90222ddf726494bd94c85ec52e79da190b1be7c6084d31005",
+          "verdict": "docs/test-verdicts/7.131.00/pytest-c18c6d05fb6f.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

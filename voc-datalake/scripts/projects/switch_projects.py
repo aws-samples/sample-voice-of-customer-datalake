@@ -55,6 +55,7 @@ import backfill_review_registries as backfill
 from botocore.exceptions import BotoCoreError, ClientError
 
 from jobs.retention import registries
+from shared.aws import CONDITION_FAILED
 from shared.project_keys import DEPLOYMENT_PROJECT_REGISTRY_PK, REVIEW_REGISTRIES_MARKER_KEY
 from shared.project_scope import (
     MARKER_AT,
@@ -198,9 +199,9 @@ def _write(table: Any, row: dict[str, Any], marker: Mapping[str, Any], stale: Ma
         ])
     except ClientError as error:
         codes = [reason.get('Code') for reason in error.response.get('CancellationReasons') or []]
-        if len(codes) == 2 and codes[0] == 'ConditionalCheckFailed':
+        if len(codes) == 2 and codes[0] == CONDITION_FAILED:
             return MARKER_CHANGED
-        if len(codes) == 2 and codes[1] == 'ConditionalCheckFailed':
+        if len(codes) == 2 and codes[1] == CONDITION_FAILED:
             return _RACE
         raise
     return None

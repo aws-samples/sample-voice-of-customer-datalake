@@ -22,6 +22,7 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
+from shared.aws import CONDITION_FAILED, TRANSACTION_CONFLICT
 from shared.engagement_common import new_id
 from shared.exceptions import ConflictError, NotFoundError
 from shared.feature_boards_store import get_board
@@ -76,7 +77,7 @@ SUPPORT_REKEYED: Final = 'support_rekeyed'
 SUPPORT_GONE: Final = 'support_gone'
 SUPPORT_CHANGED: Final = 'support_changed'
 _OLD_ROW: Final = 1  # the Delete's place in the transaction, and so in ``CancellationReasons``
-_RETRIED: Final = frozenset({'None', 'ConditionalCheckFailed', 'TransactionConflict'})
+_RETRIED: Final = frozenset({'None', CONDITION_FAILED, TRANSACTION_CONFLICT})
 
 
 def _cancelled(error: ClientError) -> str:
@@ -88,7 +89,7 @@ def _cancelled(error: ClientError) -> str:
     if not {str(reason.get('Code') or 'None') for reason in reasons} <= _RETRIED:
         raise error
     old = reasons[_OLD_ROW] if len(reasons) > _OLD_ROW else {}
-    if old.get('Code') == 'ConditionalCheckFailed' and not old.get('Item'):
+    if old.get('Code') == CONDITION_FAILED and not old.get('Item'):
         return SUPPORT_GONE
     return SUPPORT_CHANGED
 

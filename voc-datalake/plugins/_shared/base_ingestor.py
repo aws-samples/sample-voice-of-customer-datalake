@@ -32,6 +32,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from shared.aws import (
+    CONDITION_FAILED,
     clear_secret_cache,
     get_dynamodb_resource,
     get_s3_client,
@@ -189,7 +190,7 @@ def _claim_the_tick(plugin_id: str, event: Mapping) -> bool:
         # The claim's own reason (the only item: index 0) is ConditionalCheckFailed when, and only when, an earlier
         # delivery holds the key; any other cancellation or error raises (logged and metered by fan_out_once).
         reasons = error.response.get("CancellationReasons") or []
-        if [reason.get("Code") for reason in reasons] == ["ConditionalCheckFailed"]:
+        if [reason.get("Code") for reason in reasons] == [CONDITION_FAILED]:
             return False
         raise
     return True

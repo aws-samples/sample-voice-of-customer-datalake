@@ -17,6 +17,44 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.131.00] - 2026-11-29
+
+Every reader of a cancelled transaction's per-entry codes takes them from `shared/aws.py`, so the codes have one home
+(follow-up FP1 of the 7.109.01 review). No behaviour change: the four modules that still spelled
+`'ConditionalCheckFailed'` or `'TransactionConflict'` themselves now read `CONDITION_FAILED` and
+`TRANSACTION_CONFLICT`, and each one decides exactly as before.
+
+### Changed
+
+- **The four readers:**
+  - `lambda/jobs/retention/boards_rekey.py`: a re-key's retried codes, and the Delete's failed condition.
+  - `plugins/_shared/base_ingestor.py`: the fan-out claim.
+  - `scripts/projects/switch_projects.py`: the switch's marker and its race.
+  - `scripts/projects/backfill_review_registries.py`: the backfill's take-over check.
+
+  All four now import the codes from `shared.aws`, which they (or their packages) already import. `shared/aws.py`'s
+  note on the codes no longer lists exceptions.
+
+### Tests
+
+- `lambda/shared/test/test_cancellation_code_readers.py::test_no_production_module_spells_a_cancellation_code_of_its_own`:
+  - What it checks: no string constant equal to either code in production code under `lambda/`, `plugins/` and
+    `scripts/`, outside `shared/aws.py`. Tests keep their literals, since their fake AWS answers spell the wire's
+    codes.
+  - Red before this release: it named 7 places in the four modules.
+  - It cannot pass on an empty scan: each root must hold more than 10 production files, and the matcher must find
+    both codes in `shared/aws.py` itself.
+- The four modules' own suites are unchanged and green (`jobs/retention`, the two scripts' tests, `plugins`).
+
+### Tenet check
+
+- **6, build it as if it is already a service** (held): one definition of the codes, held by a test, so a reader can
+  no longer drift from what the shared reader `cancellation_codes` and `cancelled_by_condition` use.
+- No data, route or stored-data change. The stack templates whose hashes move (`lib/test-support/baseline.json`:
+  VocApiStack, VocCoreStack, VocProcessingStack) change only by their Lambda code assets and the version.
+
+What it is not: no change to how any cancellation is answered, and no new reader.
+
 ## [7.130.00] - 2026-11-29
 
 Tooling only: the roadmap gate registers a parametrized test one case at a time, and an author can swap out an entry

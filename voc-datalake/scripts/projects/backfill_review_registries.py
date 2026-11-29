@@ -71,7 +71,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))
 
 from botocore.exceptions import ClientError
 
-from shared.aws import is_conditional_check_failure
+from shared.aws import CONDITION_FAILED, is_conditional_check_failure
 from shared.company_personas import COMPANY_PERSONAS_CONTAINER
 from shared.project_keys import (
     COMMENT_PARTITION_PREFIX,
@@ -458,7 +458,7 @@ def _mark(table: Any, state: dict[str, Any], report: Report, at: str, deployed: 
         ])
     except ClientError as error:
         reasons = error.response.get('CancellationReasons') or []
-        if any(reason.get('Code') == 'ConditionalCheckFailed' for reason in reasons):
+        if any(reason.get('Code') == CONDITION_FAILED for reason in reasons):
             raise SystemExit(_TAKEN_OVER) from error
         raise
     report.marked = True
