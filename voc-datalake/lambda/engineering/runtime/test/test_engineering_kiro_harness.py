@@ -62,6 +62,15 @@ def _events(w: World) -> list[dict[str, Any]]:
     return [json.loads(line) for line in lines]
 
 
+def _own_events(w: World) -> list[dict[str, Any]]:
+    """The events this session's transcript wrote, in its chunks' order: never another session's (a continuation's
+    store holds the paused session's chunks too, under the same attempt's prefix)."""
+    transcript = w.session.context.transcript
+    assert transcript is not None
+    transcript.flush_quietly()
+    return [json.loads(line) for key in transcript.written for line in w.store.objects[key].decode().splitlines()]
+
+
 def _fake(tmp_path: Path, scenario: dict[str, Any], name: str = 'kiro-cli') -> tuple[str, Path]:
     """The fake as an executable at an absolute path (as the image's /usr/local/bin/kiro-cli), and its log."""
     log = tmp_path / f'{name}.log'
@@ -205,28 +214,33 @@ def test_steering_wakes_a_coordinators_wait_under_way_in_its_tool_server(tmp_pat
 # -- stop (cancel) and resume (load) --------------------------------------------------------------------------------
 
 
-def _paused(tmp_path: Path) -> tuple[World, Path, dict[str, Any]]:
+#: The first session's turn: what it says, and its save_checkpoint (which the harness saves, and flushes the
+#: transcript with, once it reads the tool server's file).
+SAID = {'say': 'first half'}
+SAVED = {'tool': '@voc/save_checkpoint', 'notes': 'parser half done'}
+
+
+def _paused(tmp_path: Path, turn: tuple[dict[str, Any], ...] = (SAID, SAVED)) -> tuple[World, Path, dict[str, Any]]:
     w = world(tmp_path)
     _transcribed(w)
     w.inbox.queued = [[], [], [InboxMessage(kind=PAUSE, event_id='ev-pause')]]
-    binary, log = _fake(tmp_path, {'turns': [[{'say': 'first half'}, {'tool': '@voc/save_checkpoint',
-                                                                      'notes': 'parser half done'},
-                                              {'hold': True}]]})
+    binary, log = _fake(tmp_path, {'turns': [[*turn, {'hold': True}]]})
     assert _adapter(binary, w).run(w.session) == 'paused'
     states = [json.loads(body) for key, body in sorted(w.store.objects.items()) if '/_checkpoints/' in key]
     return w, log, states[-1]
 
 
-
-def _continuing(tmp_path: Path) -> World:
+def _continuing(tmp_path: Path, turn: tuple[dict[str, Any], ...] = (SAID, SAVED)) -> tuple[World, World]:
     """A new process's session continuing the paused one (``_paused``, in ``first``) from its checkpoint, its store
-    holding what the first one saved."""
-    first, _, state = _paused(tmp_path / 'first')
+    holding what the first one saved; and the first one's world."""
+    first, _, state = _paused(tmp_path / 'first', turn)
     w = world(tmp_path / 'second')
     _transcribed(w)
     w.store.objects.update(first.store.objects)
     w.session.restored = state
-    return w
+    return w, first
+
+
 
 def test_a_pause_cancels_the_turn_ends_kiro_and_saves_its_session_with_the_checkpoint(tmp_path):
     w, log, last = _paused(tmp_path)
@@ -243,13 +257,26 @@ def test_a_pause_cancels_the_turn_ends_kiro_and_saves_its_session_with_the_check
 
 
 def test_a_continuation_loads_the_saved_session_by_its_id_in_a_new_process(tmp_path):
-    w = _continuing(tmp_path)
+    # (The first session's save_checkpoint before its 'first half': the order load made, which puts the chunk in the
+    # paused session's second transcript chunk; the other order is the next test.)
+    _loads_the_saved_session(tmp_path, (SAVED, SAID))
+
+
+def test_a_continuation_after_the_text_was_said_first_loads_the_saved_session(tmp_path):
+    _loads_the_saved_session(tmp_path, (SAID, SAVED))
+
+
+def _loads_the_saved_session(tmp_path: Path, turn: tuple[dict[str, Any], ...]) -> None:
+    # (Which of the first session's chunks holds 'first half' depends on whether the harness read it before the
+    # save_checkpoint flush, so this reads each session's own chunks, never the store's.)
+    w, first = _continuing(tmp_path, turn)
+    assert 'first half' in [event.get('text') for event in _own_events(first)]
     binary, log = _fake(tmp_path / 'second', {'turns': [[_finish()]]})
     assert _adapter(binary, w).run(w.session) == 'done'
     assert _received(log, 'session/load')[0]['params']['sessionId'] == 'sess_fake-1'
     assert not _received(log, 'session/new')
     assert _received(log, 'session/prompt')[0]['params']['prompt'][0]['text'] == CONTINUE_LOADED
-    events = _events(w)
+    events = _own_events(w)
     loaded = next(event for event in events if event['kind'] == 'acp_session')
     assert loaded['loaded'] is True
     assert loaded['replayed'] >= 2
@@ -258,7 +285,7 @@ def test_a_continuation_loads_the_saved_session_by_its_id_in_a_new_process(tmp_p
 
 
 def test_a_session_kiro_cannot_load_opens_a_new_one_from_the_checkpoints_notes(tmp_path):
-    w = _continuing(tmp_path)
+    w, _ = _continuing(tmp_path)
     w.session.notes = 'parser half done'
     binary, log = _fake(tmp_path / 'second', {'turns': [[_finish()]], 'load_session': False})
     assert _adapter(binary, w).run(w.session) == 'done'

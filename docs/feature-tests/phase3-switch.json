@@ -1736,6 +1736,33 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.125.00",
+      "aliases": [
+        "7.125.0"
+      ],
+      "title": "A test fix: the Kiro harness's continuation test reads the continuing session's own transcript chunks, so it no longer fails under load.",
+      "source": {
+        "changelog": "7.125.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_kiro_harness.py::test_a_continuation_loads_the_saved_session_by_its_id_in_a_new_process",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "431b352de",
+          "digest": "e26ab097cd8696ce376dcbf20c2eced9da8097d9100307ed307ede730bce93c4",
+          "verdict": "docs/test-verdicts/7.125.00/pytest-c98ccb07e39e.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

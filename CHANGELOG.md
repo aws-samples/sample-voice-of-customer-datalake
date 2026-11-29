@@ -17,6 +17,54 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.125.00] - 2026-11-29
+
+A test fix: the Kiro harness's continuation test reads the continuing session's own transcript chunks, so it no longer
+fails under load. No product code changes.
+
+### Fixed
+
+- **`test_a_continuation_loads_the_saved_session_by_its_id_in_a_new_process` failed under load and passed alone**
+  (`'first half'` seen among the continuation's events). It read every transcript chunk in the store, and the store
+  holds the paused session's chunks too, under the same attempt's prefix. It passed only because the test store
+  overwrites a key: the continuation's first chunk (`0001`) replaced the paused session's, and `'first half'` was
+  usually in that chunk. Which chunk it lands in is a race in the paused session: the harness holds a run of message
+  chunks until the next update of another kind, and flushes the transcript when it reads the tool server's
+  `save_checkpoint` file. When that read comes before the chunks are read, or while they are still held, `'first half'`
+  is recorded after the checkpoint, flushed at the pause in chunk `0002`, which nothing overwrites. In both orders the
+  event is written once, in the paused session's transcript, and the replayed history is not recorded again; what the
+  order changes is only where the event sits relative to the checkpoint (an event said before it can be recorded after
+  it), which nothing pins yet (a follow-up). The assertion was wrong, so the fix is in the test: a new helper, `_own_events`, reads only the
+  chunks a session's transcript wrote (`Transcript.written`). The test also checks that the paused session did record
+  `'first half'`, so the "not recorded again" check cannot pass on an empty transcript.
+
+### Tests
+
+- `lambda/engineering/runtime/test/test_engineering_kiro_harness.py`
+  `test_a_continuation_loads_the_saved_session_by_its_id_in_a_new_process` now runs the paused session's turn with
+  the fake's `save_checkpoint` before its message. That order puts `'first half'` in chunk `0002` on every run, the
+  interleaving load produced. It failed before the fix with the error seen under load
+  (`assert 'first half' not in [None, None, None, 'first half', None, None]`). A new test,
+  `test_a_continuation_after_the_text_was_said_first_loads_the_saved_session`, keeps the order used before (the
+  message, then `save_checkpoint`). Both share one body, `_loads_the_saved_session`, and both pass after the fix.
+  `_paused` and `_continuing` take the turn (the default is unchanged), and `_continuing` also returns the paused
+  session's world.
+- The three stack template hashes in `lib/test-support/baseline.json` move only with the version.
+
+### Tenet check
+
+Tenets touched: D1, D4 (TENETS.md).
+
+- **D4, full audit and lineage** (held): a session's transcript is its audit record. The test now pins that each
+  event is in the transcript of the session that lived it, and that a loaded session's replayed history is not
+  written twice, whatever order the paused session's chunks were flushed in.
+- **D1, immutable and append-only** (held): the old test passed only because the test store overwrote a transcript
+  chunk. The production store is create-only, so a continuation writes its next free chunk. The test no longer
+  depends on an overwrite.
+
+What it is not: no change to the harness, the transcript, the fake kiro-cli or the test store, and no timing, sleep or
+retry added.
+
 ## [7.124.00] - 2026-11-29
 
 A fix: the integrations route's save of the deployment's scraper list refuses a reserved source id as a new scraper
