@@ -29,7 +29,11 @@ OUTCOMES = ('ACCEPT', 'REJECT')
 FENCE_RE = re.compile(r'^```([\w-]*)[ \t]*\n(.*?)^```[ \t]*$', re.MULTILINE | re.DOTALL)
 TEST_SEGMENTS = {'test', 'tests', '__tests__', 'test-support', 'e2e', 'fixtures', '__fixtures__', '__mocks__', 'mocks'}
 TEST_FILE_RE = re.compile(r'(\Atest_.*\.py|_test\.py|\Aconftest\.py|\.(test|spec)\.[cm]?[jt]sx?)\Z')
-PRODUCT_ROOTS = ('voc-datalake/lambda/', 'voc-datalake/frontend/src/', 'voc-datalake/lib/')
+OPERATOR_FOLDERS = ('conversations', 'mcp_tokens', 'memory', 'project_bundle', 'projects', 'retention',
+                    'workspaces')   # under voc-datalake/scripts/, the scripts that change a deployment's data
+OPERATOR_FILES = ('voc-datalake/scripts/project-import.py',)   # the bundle import's entry point: it writes
+PRODUCT_ROOTS = ('voc-datalake/lambda/', 'voc-datalake/frontend/src/', 'voc-datalake/lib/',
+                 *(f'voc-datalake/scripts/{folder}/' for folder in OPERATOR_FOLDERS))
 COMMENT_STARTS = ('#', '//', '/*', '*', '*/', '<!--')
 FAILURE_RE = re.compile(r'\b(FAILED|FAIL|failed|AssertionError|Error)\b|[\N{BALLOT X}\N{MULTIPLICATION SIGN}]')   # vitest's marks
 PASSED_RE = re.compile(r'(?<![\d.])\b1 passed\b')
@@ -137,8 +141,11 @@ def read_file(root: Path, rel: str, what: str = 'verdict file') -> tuple[Verdict
 
 
 def is_product_path(path: str) -> bool:
-    """Product code a break may touch: lambda/** (stream/src too), frontend/src/**, lib/**, never a test, its support
-    or a fixture."""
+    """Product code a break may touch: lambda/** (stream/src too), frontend/src/**, lib/**, and the operator scripts'
+    folders under scripts/ and the bundle import's entry point (never the build, gate or mutation tooling beside them),
+    never a test, its support or a fixture."""
+    if path in OPERATOR_FILES:
+        return True
     if not path.startswith(PRODUCT_ROOTS):
         return False
     parts = path.split('/')
@@ -238,8 +245,8 @@ def _break_problems(body: str) -> list[str]:
         if not _normal_path(f.path):
             out.append(_abnormal(f.path))
         elif not is_product_path(f.path):
-            out.append(f'Break: {f.path} is not product code (voc-datalake/lambda, frontend/src, lib; tests, test '
-                       'support and fixtures excluded)')
+            out.append(f'Break: {f.path} is not product code (voc-datalake/lambda, frontend/src, lib, the operator '
+                       'scripts; tests, test support and fixtures excluded)')
         elif not any(_is_code(line) for line in f.changed):
             out.append(f'Break: {f.path} changes no code line (comments only)')
     return out

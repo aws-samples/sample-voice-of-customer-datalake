@@ -304,7 +304,10 @@ section). An ACCEPT has:
 
 - every check true, the exact pinned command (`brief` prints it) and its reasons;
 - a ```` ```diff ```` block whose **every file** is product code (`voc-datalake/lambda/**`,
-  `voc-datalake/lambda/stream/src/**`, `voc-datalake/frontend/src/**`, `voc-datalake/lib/**`; never a test file, a
+  `voc-datalake/lambda/stream/src/**`, `voc-datalake/frontend/src/**`, `voc-datalake/lib/**`, and since 7.181.01
+  the operator scripts that change a deployment's data: the folders `conversations/`, `mcp_tokens/`, `memory/`,
+  `project_bundle/`, `projects/`, `retention/` and `workspaces/` under `voc-datalake/scripts/`, and its
+  `project-import.py` (not the tooling beside them, nor a read-only script such as `ops/log_sweep.py`); never a test file, a
   `test/`, `tests/`, `__tests__/`, `test-support/`, `e2e/`, `fixtures/`, `__fixtures__/`, `__mocks__/` or `mocks/`
   folder or a `*fixtures*` file), exists at the verdict's sha
   (`git cat-file -e <sha>:<path>`) or, for a file the release adds, in git's index as a regular file (`git ls-files

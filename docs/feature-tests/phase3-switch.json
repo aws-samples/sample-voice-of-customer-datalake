@@ -3034,6 +3034,29 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.181.01",
+      "aliases": [
+        "7.181.1"
+      ],
+      "title": "Tooling only: the roadmap gate counts the operator scripts under voc-datalake/scripts/ as product code, so a break of one can be accepted.",
+      "source": {
+        "changelog": "7.181.01",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "The change touches no product root: only the gate program (scripts/feature_gate/verdict.py), its test (test/test_verdict.py), docs/feature-tests/README.md, the CHANGELOG, the versions and the stack baseline's version hashes. Its tests: test_verdict.py::test_product_paths (nineteen new cases, the eight product ones red before the change) and ::test_every_file_of_the_break_must_be_product_code (the refusal's words), in the features: roadmap gate step.",
+        "proposed_by": "voc-lead-3h/gate-g3",
+        "reviewed_by": "voc-eval/86",
+        "reviewed_at": "bbd5775da"
+      }
     }
   ]
 }

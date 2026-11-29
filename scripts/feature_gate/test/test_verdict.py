@@ -121,7 +121,7 @@ def test_every_file_of_the_break_must_be_product_code():
     mixed = planted.BREAK + diff_of('voc-datalake/lambda/api/test/test_widget.py', '    assert x', '    assert y')
     assert break_problems(mixed) == [(
         'Break: voc-datalake/lambda/api/test/test_widget.py is not product code '
-        '(voc-datalake/lambda, frontend/src, lib; tests, test support and fixtures excluded)')]
+        '(voc-datalake/lambda, frontend/src, lib, the operator scripts; tests, test support and fixtures excluded)')]
 
 
 @pytest.mark.parametrize('path', ['voc-datalake/lambda/api/fixtures/rows.py', 'voc-datalake/lib/stack_fixtures.ts',
@@ -229,6 +229,27 @@ def test_a_reject_needs_its_reasons_and_command_only():
     ('voc-datalake/lambda/shared/mocks/bedrock.py', False),
     ('voc-datalake/frontend/e2e/tests/a.spec.ts', False),
     ('scripts/validate.sh', False),
+    # 7.181.01: the operator scripts that change a deployment's data are product code; their tests are not, and
+    # neither is the build, gate and mutation tooling beside them
+    ('voc-datalake/scripts/conversations/backfill_conversants.py', True),   # one real file per operator folder
+    ('voc-datalake/scripts/mcp_tokens/backfill_creator_index.py', True),
+    ('voc-datalake/scripts/memory/backfill_categories.py', True),
+    ('voc-datalake/scripts/project_bundle/importer.py', True),
+    ('voc-datalake/scripts/projects/switch_projects.py', True),
+    ('voc-datalake/scripts/retention/remove_ttl.py', True),
+    ('voc-datalake/scripts/workspaces/enable_all_plugins.py', True),
+    ('voc-datalake/scripts/project-import.py', True),             # the bundle import's entry point writes
+    ('voc-datalake/scripts/project-export.py', False),            # the export only reads
+    ('voc-datalake/scripts/ops/log_sweep.py', False),             # a read-only error sweep
+    ('voc-datalake/scripts/projects/test/test_sweep.py', False),
+    ('voc-datalake/scripts/projects/test/support.py', False),     # a test folder's support file, by its folder
+    ('voc-datalake/scripts/retention/fixtures/a.json', False),
+    ('voc-datalake/scripts/mutmut_run.py', False),
+    ('voc-datalake/scripts/mcp_gate.py', False),
+    ('voc-datalake/scripts/generate-baseline.ts', False),
+    ('voc-datalake/scripts/evals/run.py', False),
+    ('voc-datalake/scripts/capacity/model.py', False),
+    ('voc-datalake/scripts/projectsx/a.py', False),
 ])
 def test_product_paths(path: str, product: bool):
     assert verdict.is_product_path(path) is product

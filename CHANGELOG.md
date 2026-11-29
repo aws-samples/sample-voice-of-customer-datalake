@@ -17,6 +17,44 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.181.01] - 2026-11-29
+
+Tooling only: the roadmap gate counts the operator scripts under `voc-datalake/scripts/` as product code, so a break
+of one can be accepted. A fix of the gate program, no product change.
+
+### Fixed
+
+- **A test of an operator script could never be accepted.** An ACCEPT's break must edit product code, and the gate's
+  product roots were `voc-datalake/lambda/`, `frontend/src/` and `lib/`. The operator scripts under
+  `voc-datalake/scripts/` delete or write a deployment's data, and their tests run in the lambda suite, yet a break of
+  one was refused as "not product code". The nine sweep tests of voc-mp-d's 7.166.00, not yet on the line, are
+  waiting on this, and so are the coming audit backfill and csv_links redrive. The operator folders join
+  `PRODUCT_ROOTS` (`scripts/feature_gate/verdict.py`, `OPERATOR_FOLDERS`): `conversations/`, `mcp_tokens/`,
+  `memory/`, `project_bundle/`, `projects/`, `retention/` and `workspaces/`, each holding scripts that write a
+  deployment's data. `project-import.py`, the bundle import's entry point at the folder's top, joins as a file of its
+  own (`OPERATOR_FILES`). The build, gate and mutation tooling beside them (`mutmut_run.py`, `mcp_gate.py`,
+  `generate-baseline.ts`, `evals/`, `capacity/` and the rest) stays outside, and so do the read-only scripts
+  (`ops/log_sweep.py`, `project-export.py`), so a break of a tool that turns the tool's own test red is still
+  refused. The same exclusions hold inside the operator folders: a test file, a `test/` or `fixtures/` folder and
+  the like are never product code. The refusal's words name the operator scripts. The repository's own `scripts/`
+  stays outside too.
+- Tests: `scripts/feature_gate/test/test_verdict.py::test_product_paths`, nineteen new cases:
+  - one real file from each of the seven operator folders is product code, and so is `project-import.py`;
+  - `project-export.py` and `ops/log_sweep.py` (both read-only) are not;
+  - a test file, a test folder's support file and a fixture inside an operator folder are not;
+  - three tooling files beside them are not, nor is `evals/` or `capacity/`;
+  - a lookalike folder (`projectsx/`) is not.
+  The eight product cases were red before the change. They run in the "features: roadmap gate" step.
+- From the review: the first cut added all of `voc-datalake/scripts/`, which also made the gate and mutation
+  tooling product code. It is narrowed to the operator folders; `ops/`, listed at first for a coming script, is out until a script there writes.
+
+### Tenet check
+
+- No product or data lake tenet is touched: gate tooling only, with no route, store, data path or stack change. It
+  keeps the evaluation honest for the scripts that change a deployment's data: their tests are judged on real breaks
+  instead of being exempted, while a tool still can't stand in for product code. What it is not: no change to what a
+  break must show.
+
 ## [7.181.00] - 2026-11-29
 
 A follow-up to 7.179.00: the pin for "a stored link outside the item's scope is listed, never deleted", and the removal
