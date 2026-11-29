@@ -39,13 +39,15 @@
  */
 import type { ErasureJob } from '../../api/sourceProfilesApi'
 
-/** A kept key's kind: an upload kept, an import's originals folder, a document (product document, library item), or
- *  a project's product description or proposal (7.109.01: rows of the project, edited on its Product tab). */
+/** A kept key's kind: an upload kept, an import's originals folder, a document (product document, library item), a
+ *  project's product description or proposal (7.109.01: rows of the project, edited on its Product tab), or a board's
+ *  scoring setup whose label may be the person's (7.171.00: saved before editors were recorded, left unchanged). */
 interface ReviewGroups {
   uploads: string[]
   folders: string[]
   documents: string[]
   product: string[]
+  setups: string[]
 }
 
 /** A project's product documents (`projects/<id>/product_docs/`, `ws/<ws>/…` in a workspace) or a library item
@@ -55,12 +57,17 @@ const DOCUMENT_KEY = /^(ws\/[^/]+\/)?(projects\/[^/]+\/product_docs|library)\//
  *  (`projects/<id>/product-proposals/<proposal_id>`), `ws/<ws>/…` in a workspace: the routes
  *  lambda/jobs/retention/project_people.py lists them by (7.104.00). No file: they are edited on the Product tab. */
 const PRODUCT_KEY = /^(ws\/[^/]+\/)?projects\/[^/]+\/(product-context|product-proposals\/[^/]+)$/
+/** A board's scoring setup (`prioritization/config`, `ws/<ws>/…` in a workspace), the route
+ *  lambda/jobs/retention/board_ballots.py `SETUP_ROUTE` lists it by when its label, saved before editors were recorded,
+ *  matches the erased name (7.171.00). */
+const SETUP_KEY = /^(ws\/[^/]+\/)?prioritization\/config$/
 
 export function reviewGroups(keys: readonly string[]): ReviewGroups {
-  const groups: ReviewGroups = { uploads: [], folders: [], documents: [], product: [] }
+  const groups: ReviewGroups = { uploads: [], folders: [], documents: [], product: [], setups: [] }
   for (const key of keys) {
     if (DOCUMENT_KEY.test(key)) groups.documents.push(key)
     else if (PRODUCT_KEY.test(key)) groups.product.push(key)
+    else if (SETUP_KEY.test(key)) groups.setups.push(key)
     else if (key.endsWith('/')) groups.folders.push(key)
     else groups.uploads.push(key)
   }

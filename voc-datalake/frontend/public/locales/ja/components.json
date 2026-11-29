@@ -804,6 +804,7 @@
     "lineageReplayed": "この実行は、以前の実行が残した系統マークも付けました。",
     "reviewDocuments": "アドレスを含むドキュメント (製品ドキュメント、ライブラリ項目): {{files, number}}。確認してください:",
     "reviewProduct": "アドレスを含む製品の説明と提案: {{entries, number}}。プロジェクトの「製品」タブで編集してください:",
+    "reviewSetups": "編集者が記録される前に保存され、ラベルがこの人物の名前またはユーザー名であるスコア設定（変更なし）: {{entries, number}}件。この人物が保存したものがあれば、そのスコア設定を開いて保存してください（ワークスペースのものはそのワークスペース内で、その管理者が）。ラベルはあなたのものになります:",
     "counters": {
       "participantsErased": "消去した参加者: {{n, number}}",
       "participantsNotErased": "消去されなかった参加者: {{n, number}}",

@@ -835,6 +835,7 @@
     "lineageReplayed": "Cette exécution a aussi posé les marques de lignage qu'une exécution précédente devait.",
     "reviewDocuments": "Documents qui contiennent l'adresse (documents produit, éléments de la bibliothèque) : {{files, number}}. Examinez-les :",
     "reviewProduct": "Descriptions du produit et propositions qui contiennent l'adresse : {{entries, number}}. Modifiez-les dans l'onglet Produit du projet :",
+    "reviewSetups": "Paramètres de notation enregistrés avant que les personnes qui les modifient ne soient enregistrées, dont le libellé est le nom ou le nom d'utilisateur de cette personne, laissés inchangés : {{entries, number}}. Si l'un a été enregistré par cette personne, ouvrez ces paramètres de notation et enregistrez-les (ceux d'un espace de travail depuis cet espace, par son administrateur) : le libellé devient le vôtre :",
     "counters": {
       "participantsErased": "Participants effacés : {{n, number}}",
       "participantsNotErased": "Participants non effacés : {{n, number}}",

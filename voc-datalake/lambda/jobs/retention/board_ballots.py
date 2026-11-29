@@ -6,24 +6,28 @@ What a board holds about a signed-in person (voc-aggregates, the deployment's ``
 ``BALLOT#{row_id}#user:{sub}`` (its ``reviewer`` ``user:{sub}``, the axis numbers, ``notes``, free text, and
 ``updated_at``; an MCP token's ballot is keyed by its minter's sub); a row's ``lineage_ack.acknowledged_by`` (a sub,
 never published) with its ``acknowledged_at``; and the scoring setup's ``CONFIG.updated_by`` (the editor's name or
-username, api/projects_handler.py ``_setup_editor_label``) with its ``updated_at``. The Cognito ``sub`` is the one
+username, api/projects_handler.py ``_setup_editor_label``) with its ``updated_at`` and, since 7.171.00, ``updated_by_sub``. The Cognito ``sub`` is the one
 identity a ballot holds.
 
 An erasure DELETES each ballot of the person (the owner's choice, 2026-11-29: an erasure removes the data, it does not
-keep a de-identified copy): one DeleteItem per ballot, conditioned only on the ballot still existing, so the count
-is exact (a ballot saved since its read is the person's all the same and goes with it; one gone meanwhile is left
-gone, uncounted). The board's read (api/projects_handler.py) computes a row's scores from its ballots at every read,
-so it then counts without it: a row's ``reviewer_count``, its means and its composite move, and a row left with no
-vote reads as the read defines (its legacy pre-ballot value counts again, if it has one; else it reads as never
-scored). Nothing stored holds a total to recompute. A delete refused for any reason but its condition is raised. A
-row's ``first_ballot_at`` and ``ballot_writes`` are never touched. A row's
-``lineage_ack.acknowledged_by`` that names the sub is REMOVEd (the mark stays: it is about the set; a missing
-``acknowledged_by`` marks an erased acknowledger), and ``CONFIG.updated_by`` equal to the person's username or ``name``
-in the directory becomes "Team member" (shared/document_comments.py ``TEAM_MEMBER_NAME``); in the same conditioned
-update, their ``acknowledged_at`` and ``updated_at`` are cut to the day. Labels are compared stripped and cut as the
-setup stores them (``value.strip()[:128].rstrip()``), so anyone else of the same name is matched too (the
-deployment's erasure can rewrite a same-named colleague's label in another workspace's setup: a label, never a vote),
-and a name changed since is missed. A value that is not a string is left alone.
+keep a de-identified copy): one DeleteItem per ballot, conditioned only on the ballot still existing, so the count is
+exact (a ballot saved since its read is the person's all the same and goes with it; one gone meanwhile is left gone,
+uncounted). The board's read (api/projects_handler.py) computes a row's scores from its ballots at every read, so it
+then counts without it: a row's ``reviewer_count``, its means and its composite move, and a row left with no vote reads
+as the read defines (its legacy pre-ballot value counts again, if it has one; else it reads as never scored). Nothing
+stored holds a total to recompute. A delete refused for any reason but its condition is raised. A row's
+``first_ballot_at`` and ``ballot_writes`` are never touched. A row's ``lineage_ack.acknowledged_by`` that names the sub
+is REMOVEd (the mark stays: it is about the set; a missing ``acknowledged_by`` marks an erased acknowledger), and the
+scoring setup's ``CONFIG.updated_by`` becomes "Team member" (shared/document_comments.py ``TEAM_MEMBER_NAME``) when its
+editor was the person; in the same conditioned update, their ``acknowledged_at`` and ``updated_at`` are cut to the day.
+The editor is matched by the sub the setup keeps beside its label (``updated_by_sub``, shared/prioritization_axes.py
+``EDITOR_SUB_FIELD``, the ballots' subject), REMOVEd with it: a colleague of the very same name is never taken for them.
+A setup saved before that sub was kept holds a name only, which cannot be tied to the person: an erasure never rewrites
+it. When it matches the person's username or directory ``name`` (compared stripped and cut as the setup stores them,
+``value.strip()[:128].rstrip()``), it is left as it is and listed on the job's review list by its route
+(``prioritization/config``, a workspace's under ``ws/{ws}/``), as a whole file is, for an admin to clear if it is this
+person. The cost: the person's own legacy labels stay until an admin clears them or the setup's next save keeps its
+editor's sub. A value that is not a string is left alone.
 
 The audit trail: ONE record pair per JOB, ``AUDIT#tombstone#prioritization`` / ``ballots#{job}`` (a workspace's own job:
 ``{ws}#ballots#{job}``, with its ``workspace_id``), put only if new before the job's first change, and its outcome
@@ -49,14 +53,14 @@ taken for the person: the deployment's job counts it (``board_ballots_accounts_n
 the directory is the deployment's and any signal would tell the workspace's admins about a deployment account (the
 deployment's own erasure owns that case). What a workspace's own erasure does show its admins, on their own board only:
 whether the address's verified account voted, acknowledged a row's lineage or edited the setup there (a
-``reviewer_count`` that drops, an acknowledgement cut to the day, a setup label that becomes "Team member", also a
-same-named colleague's). Without a user pool configured (``USER_POOL_ID`` empty) the phase does not apply. The subs are
-SAVED before anything is erased (``BOARD_BALLOTS#{sha256 of the address}`` in the job's own scope's partition) and taken
-off once every board is walked, so a job cut short is finished by the next erasure of the address in the same scope,
-even once the account is gone. The username and name travel in the cursor only, never saved: a rerun after the account
-is deleted no longer matches the setup's label. Not reached either: an account deleted, or whose email changed, before
-any erasure of the address reached its ballots (no account, no saved sub: the job reads complete; TENETS.md D5's gap,
-the operator's path in the upgrade notes).
+``reviewer_count`` that drops, an acknowledgement cut to the day, a setup label that becomes "Team member"). Without a
+user pool configured (``USER_POOL_ID`` empty) the phase does not apply. The subs are SAVED before anything is erased
+(``BOARD_BALLOTS#{sha256 of the address}`` in the job's own scope's partition) and taken off once every board is walked,
+so a job cut short is finished by the next erasure of the address in the same scope, even once the account is gone. The
+username and name travel in the cursor only, never saved: a rerun after the account is deleted no longer lists a legacy
+setup's label (a setup with a sub is matched from the saved subs). Not reached either: an account deleted, or whose
+email changed, before any erasure of the address reached its ballots (no account, no saved sub: the job reads complete;
+TENETS.md D5's gap, the operator's path in the upgrade notes).
 
 Which boards: the deployment's erasure by email without a source walks the deployment's board, then every workspace's
 the platform lists (workspaces.py ``listing_page``, as ``workspace_projects`` does): every one, not only the person's
@@ -84,16 +88,16 @@ from jobs.retention.copies import tombstone_record
 from jobs.retention.directory import Directory, PersonPhase, resolve
 from jobs.retention.members import STORE_MEMBERS
 from jobs.retention.project_people import DEPLOYMENT
-from jobs.retention.runs import BOARD_BALLOTS_WALKED, email_without_source, job_scope
+from jobs.retention.runs import BOARD_BALLOTS_WALKED, email_without_source, job_scope, note_review_file
 from shared.aws import is_conditional_check_failure
 from shared.document_comments import TEAM_MEMBER_NAME
 from shared.ingest_tables import table_view
-from shared.prioritization_axes import CONFIG_SK
+from shared.prioritization_axes import CONFIG_SK, EDITOR_SUB_FIELD
 from shared.prioritization_keys import PRIORITIZATION_PK, ROW_SK_PREFIX, parse_ballot_sk
 from shared.project_walk import checked_key, query_page
 from shared.retention import BOARD_BALLOTS_COUNTER, BOARD_BALLOTS_NOT_ERASED_COUNTER
 from shared.row_lineage_ack import LINEAGE_ACK_FIELD
-from shared.scoped_keys import scoped_pk
+from shared.scoped_keys import scoped_object_key, scoped_pk
 from shared.timestamps import now_iso
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, scope_from_message
 
@@ -118,6 +122,9 @@ USER_KIND: Final = 'user:'
 #: The deployment's own board is walked first by the deployment's job: the cursor's ``DEPLOYMENT`` part (the name
 #: project_people.py's walk gives its own), then ``DEPLOYMENT_DONE``.
 DEPLOYMENT_DONE: Final = workspaces.DEPLOYMENT_DONE
+#: The route a setup is listed by on the job's review list (a workspace's under ``ws/{ws}/``), as a product
+#: description is (project_people.py): a label kept without its editor's sub that matches the person's name.
+SETUP_ROUTE: Final = 'prioritization/config'
 #: Set in the cursor once the job's first record is put.
 JOB_RECORDED: Final = 'recorded'
 _BAD_STATE: Final = 'a carried board ballot person is not one'
@@ -255,9 +262,14 @@ class BoardBallotEraser(PersonPhase):
             if isinstance(by, str) and by in self._people:
                 self._drop_acknowledger(scope, item, by, _day(ack.get('acknowledged_at')))
         elif sk == CONFIG_SK:
-            label = _label(item.get('updated_by'))
-            if label is not None and label in self._labels:
-                self._replace_editor(scope, item)
+            editor = item.get(EDITOR_SUB_FIELD)
+            if isinstance(editor, str) and editor:
+                if editor in self._people:   # the editor by their sub: a namesake is never taken for them
+                    self._replace_editor(scope, item, editor)
+            elif _label(item.get('updated_by')) in self._labels:
+                # Saved before its editor's sub was kept: a name only, which cannot be tied to the person. Never
+                # rewritten; listed for an admin to clear if it is them.
+                note_review_file(self._run, scoped_object_key(scope, SETUP_ROUTE))
 
     # ── Resolve and save ──────────────────────────────────────────────────────────────────────────────────────────
 
@@ -336,18 +348,18 @@ class BoardBallotEraser(PersonPhase):
             expression += ' SET #ack.#at = :day'
         self._update(scope, row, expression, '#ack.#by = :sub', names, values)
 
-    def _replace_editor(self, scope: WorkspaceScope | None, config: Mapping[str, Any]) -> None:
-        """``CONFIG.updated_by`` set to "Team member" and ``updated_at`` cut to the day, while it still holds the
-        label as read."""
+    def _replace_editor(self, scope: WorkspaceScope | None, config: Mapping[str, Any], editor: str) -> None:
+        """``CONFIG.updated_by`` set to "Team member", ``updated_at`` cut to the day and the editor's sub REMOVEd, while
+        the setup still names ``editor`` (their sub)."""
         self._started()
-        names = {'#by': 'updated_by'}
-        values: dict[str, Any] = {':team': TEAM_MEMBER_NAME, ':old': config['updated_by']}
+        names = {'#by': 'updated_by', '#sub': EDITOR_SUB_FIELD}
+        values: dict[str, Any] = {':team': TEAM_MEMBER_NAME, ':sub': editor}
         expression = 'SET #by = :team'
         day = _day(config.get('updated_at'))
         if day is not None:
             names['#at'], values[':day'] = 'updated_at', day
             expression += ', #at = :day'
-        self._update(scope, config, expression, '#by = :old', names, values)
+        self._update(scope, config, expression + ' REMOVE #sub', '#sub = :sub', names, values)
 
     def _update(self, scope: WorkspaceScope | None, row: Mapping[str, Any], expression: str, condition: str,
                 names: dict[str, str], values: dict[str, Any]) -> None:

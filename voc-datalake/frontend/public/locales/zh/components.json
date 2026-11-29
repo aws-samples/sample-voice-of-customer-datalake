@@ -804,6 +804,7 @@
     "lineageReplayed": "此次运行还完成了之前一次运行欠下的沿袭标记。",
     "reviewDocuments": "包含该地址的文档（产品文档、资料库条目）：{{files, number}}。请检查：",
     "reviewProduct": "包含该地址的产品描述和提议：{{entries, number}}。请在项目的“产品”选项卡中编辑：",
+    "reviewSetups": "在记录编辑者之前保存、标签为此人姓名或用户名的评分设置（未更改）：{{entries, number}}。如果其中有此人保存的，请打开该评分设置并保存（工作区的设置须由该工作区管理员在工作区内保存）：标签将变为你的名字：",
     "counters": {
       "participantsErased": "已删除的参与者：{{n, number}}",
       "participantsNotErased": "未删除的参与者：{{n, number}}",

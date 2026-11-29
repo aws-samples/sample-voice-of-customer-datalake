@@ -706,10 +706,15 @@ How it works:
   reads as the read defines (its legacy pre-ballot value counts again if it has one, else it reads as never scored). A
   row's `first_ballot_at` and `ballot_writes` are untouched. A row's `lineage_ack.acknowledged_by` naming the sub is
   removed (a missing `acknowledged_by` marks an erased acknowledger; the mark, which is about the set, stays), and the
-  scoring setup's `updated_by` equal to the person's username or name becomes "Team member"; in the same conditioned
-  update their `acknowledged_at` and `updated_at` are cut to the day. Labels are compared as the setup stores them
-  (stripped and cut to 128 characters): anyone of the same name is matched too (the deployment's erasure can rewrite a
-  same-named colleague's label in another workspace's setup), and a name changed since is missed. **The erasure is
+  scoring setup's `updated_by` becomes "Team member" where they saved it; in the same conditioned
+  update their `acknowledged_at` and `updated_at` are cut to the day. The editor is matched by the sub the setup
+  keeps beside its label (`updated_by_sub`, never shown to a reader), so a colleague of the same name keeps theirs;
+  a setup saved before that sub was kept holds a name only and is never rewritten: when it matches the person's
+  username or name (stripped and cut to 128 characters), it is left unchanged and listed on the job's review list by
+  its route (`prioritization/config`, `ws/<ws>/…`), shown in the erasure panel with what to do (if it was this
+  person, open that setup and save it, from inside its workspace for a workspace's: the label becomes the saving
+  admin's). The cost: the person's own legacy labels stay until an admin re-saves those setups or their next
+  save keeps an editor's sub. A name changed since is missed. **The erasure is
   recorded**: one record pair per job in `AUDIT#tombstone#prioritization`, `ballots#<job>` (a workspace's own job:
   `<ws>#ballots#<job>`) before its first change and `ballots#<job>#done` at the phase's end, both put only if new,
   naming nothing but the job and its legal basis (no board, row, person or count: the trail does not say which boards
@@ -722,7 +727,7 @@ How it works:
   account holding the address unverified, not taken for the person); it says `board_ballots_walked` and
   `board_ballots_complete`. A workspace's own job treats such an account exactly as no account (no count, complete):
   the directory is the deployment's, and any signal would tell the workspace's admins about a deployment account; the
-  deployment's own erasure owns that case. What a workspace's own erasure does show its admins, on their own board only: whether the address's verified account voted, acknowledged a row's lineage or edited the setup there (a `reviewer_count` that drops, an acknowledgement cut to the day, a setup label that becomes "Team member", also a same-named colleague's). Run again every erasure whose row says `board_ballots_complete: false`. The
+  deployment's own erasure owns that case. What a workspace's own erasure does show its admins, on their own board only: whether the address's verified account voted, acknowledged a row's lineage or edited the setup there (a `reviewer_count` that drops, an acknowledgement cut to the day, a setup label that becomes "Team member"). Run again every erasure whose row says `board_ballots_complete: false`. The
   table's point-in-time recovery keeps the deleted rows for up to 35 days, as for every erasure. **An erasure by email
   finished before 7.170.00 never reached the ballots**: run it again. If the person's user was deleted, or their email
   changed, before any erasure reached the ballots (a user delete removes none), the erasure finds no account and no

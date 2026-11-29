@@ -835,6 +835,7 @@
     "lineageReplayed": "Esta execução também fez as marcas de linhagem que uma execução anterior deixou pendentes.",
     "reviewDocuments": "Documentos que contêm o endereço (documentos de produto, itens da biblioteca): {{files, number}}. Revise-os:",
     "reviewProduct": "Descrições do produto e propostas que contêm o endereço: {{entries, number}}. Edite-as na aba Produto do projeto:",
+    "reviewSetups": "Configurações de pontuação salvas antes de os editores serem registrados, cujo rótulo é o nome ou o nome de usuário desta pessoa, sem alterações: {{entries, number}}. Se alguma foi salva por esta pessoa, abra essa configuração de pontuação e salve-a (a de um espaço de trabalho, de dentro desse espaço, pelo administrador dele): o rótulo passa a ser o seu:",
     "counters": {
       "participantsErased": "Participantes eliminados: {{n, number}}",
       "participantsNotErased": "Participantes não eliminados: {{n, number}}",

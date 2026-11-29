@@ -2737,9 +2737,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/jobs/retention/test/test_board_ballots.py::TestAnErasureByEmailErasesTheBallots::test_the_person_s_ballots_on_every_board_are_erased",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/67",
-          "accepted_at": "521b43e37",
-          "digest": "244d2d5ea1a4d1ce199fbcc26467f6bc9cc2433e34ae87f1f681957ea58d16f1",
+          "accepted_by": "voc-eval/70",
+          "accepted_at": "043101f10",
+          "digest": "d6f2ee30ae48ed33c36e7f8412b8f49a0836075e05303b9aed685efe5abf4aaf",
           "verdict": "docs/test-verdicts/7.170.00/pytest-78b10103a1f0.md",
           "rejections": []
         }
@@ -2757,6 +2757,53 @@
           "rejections": []
         }
       ],
+      "exemption": null
+    },
+    {
+      "id": "7.171.00",
+      "aliases": [
+        "7.171.0"
+      ],
+      "title": "A fix to 7.147.00's erasure of the prioritization boards (TENETS.md D4, D5): an erasure by email no longer rewrites a colleague's scoring-setup label because they share the erased person's name.",
+      "source": {
+        "changelog": "7.171.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_board_ballots.py::TestWhoTheAddressNames::test_a_same_named_colleague_s_setup_label_is_left_and_only_the_erased_person_s_changes",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/70",
+          "accepted_at": "043101f10",
+          "digest": "d6f2ee30ae48ed33c36e7f8412b8f49a0836075e05303b9aed685efe5abf4aaf",
+          "verdict": "docs/test-verdicts/7.171.00/pytest-c377b6008d39.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_board_ballots.py::TestWhoTheAddressNames::test_a_namesake_s_legacy_label_is_left_and_listed_for_review",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/70",
+          "accepted_at": "043101f10",
+          "digest": "d6f2ee30ae48ed33c36e7f8412b8f49a0836075e05303b9aed685efe5abf4aaf",
+          "verdict": "docs/test-verdicts/7.171.00/pytest-a0ba5f50d942.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_board_ballots.py::TestWhoTheAddressNames::test_the_person_s_own_legacy_label_is_listed_and_not_rewritten",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/70",
+          "accepted_at": "043101f10",
+          "digest": "d6f2ee30ae48ed33c36e7f8412b8f49a0836075e05303b9aed685efe5abf4aaf",
+          "verdict": "docs/test-verdicts/7.171.00/pytest-68f9d8c1f43a.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
       "exemption": null
     }
   ]

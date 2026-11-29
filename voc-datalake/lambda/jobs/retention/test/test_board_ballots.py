@@ -10,7 +10,9 @@ erasure deletes a ballot (the owner's choice, 2026-11-29; no de-identified copy 
 - another reviewer's ballot, a room vote (``anon:``) and a row's ``first_ballot_at`` and ``ballot_writes`` are left as
   they were;
 - a row's ``lineage_ack.acknowledged_by`` naming the sub is removed (its ``acknowledged_at`` cut to the day), and
-  ``CONFIG.updated_by`` naming the person's username or name becomes "Team member" (its ``updated_at`` cut to the day);
+  ``CONFIG.updated_by`` of a setup the person saved (its ``updated_by_sub`` theirs) becomes "Team member" (its
+  ``updated_at`` cut to the day); a setup saved before the sub was kept whose label matches their name is listed for
+  review, never rewritten;
 - the audit trail is one record pair per job, naming no board, no row, no person and no key; a rerun adds none;
 - an unverified address matches nothing, counted on the deployment's job and, on a workspace's own job, read exactly
   as "no account" (no count, complete); a workspace's own erasure reaches that workspace's board only; a cut-short job
@@ -275,9 +277,9 @@ class TestAnErasureByEmailErasesTheBallots:
         _list_workspace(aws, WS, 'Acme')
         _list_workspace(aws, WS_TWO, 'Larkspur')
         aws['aggregates'].put_item(Item={'pk': _board(None), 'sk': 'CONFIG', 'axes': [], 'config_version': 2,
-                                         'updated_at': STAMP, 'updated_by': 'Avery Reviewer'})
+                                         'updated_at': STAMP, 'updated_by': 'Avery Reviewer', 'updated_by_sub': avery})
         aws['aggregates'].put_item(Item={'pk': _board(WS), 'sk': 'CONFIG', 'axes': [], 'config_version': 1,
-                                         'updated_by': 'avery'})
+                                         'updated_by': 'avery', 'updated_by_sub': avery})
         aws['aggregates'].put_item(Item={'pk': _board(WS_TWO), 'sk': 'CONFIG', 'axes': [], 'config_version': 1,
                                          'updated_at': STAMP, 'updated_by': 'Blake'})
 
@@ -464,8 +466,10 @@ class TestTheBoardsReadAfterwards:
 # ── Who the address names ─────────────────────────────────────────────────────────────────────────────────────────
 
 class TestWhoTheAddressNames:
-    def test_the_setup_s_editor_is_matched_on_stripped_cut_labels_and_odd_values_are_left_alone(
+    def test_a_legacy_setup_label_is_compared_stripped_and_cut_and_listed_and_odd_values_are_left_alone(
             self, aws, pool, worker_context):
+        """A setup saved before its editor's sub was kept: its label is compared as the setup stores it, and a match
+        is listed for review, never rewritten (a name cannot be tied to the person)."""
         long_name = 'A' * 127 + ' Reviewer'
         avery = _account(pool, ADDRESS, name=long_name, username='  avery ')
         _row(aws, None, ROW_A, lineage_ack={'document_ids': ['doc_1'], 'acknowledged_by': {'sub': avery}})
@@ -481,11 +485,91 @@ class TestWhoTheAddressNames:
         assert _erase(aws, worker_context)['status'] == 'completed'
 
         rows = {(ws, item['sk']): item for ws in (None, WS, WS_TWO) for item in _items(aws, ws)}
-        assert rows[(None, 'CONFIG')]['updated_by'] == 'Team member'
-        assert rows[(WS, 'CONFIG')]['updated_by'] == 'Team member'
+        assert rows[(None, 'CONFIG')]['updated_by'] == 'avery'
+        assert rows[(WS, 'CONFIG')]['updated_by'] == long_name[:128]
         assert rows[(WS_TWO, 'CONFIG')]['updated_by'] == {'n': 1}
+        job, _audit = erasure_rows(aws, JOB_ID)
+        assert job['files_needing_review']['keys'] == ['prioritization/config', f'ws/{WS}/prioritization/config']
         assert rows[(None, f'ROW#{ROW_A}')]['lineage_ack']['acknowledged_by'] == {'sub': avery}
         assert rows[(None, f'ROW#{ROW_B}')]['lineage_ack'] == 'not a map'
+
+    def test_a_same_named_colleague_s_setup_label_is_left_and_only_the_erased_person_s_changes(
+            self, aws, pool, worker_context):
+        """A setup saved since its editor's sub is kept (``updated_by_sub``) is matched by that sub alone: a colleague
+        of the very same name keeps their label, on every board the deployment's erasure walks."""
+        avery = _account(pool, ADDRESS, name='Avery Reviewer')
+        namesake = _account(pool, OTHER_ADDRESS, name='Avery Reviewer', username='avery.two')
+        _list_workspace(aws, WS, 'Acme')
+        _list_workspace(aws, WS_TWO, 'Larkspur')
+        _ballot(aws, WS_TWO, ROW_A, f'user:{avery}')   # Avery reached the namesake's board too
+        mine = {'pk': _board(WS), 'sk': 'CONFIG', 'axes': [], 'updated_at': STAMP, 'updated_by': 'Avery Reviewer',
+                'updated_by_sub': avery}
+        theirs = {'pk': _board(WS_TWO), 'sk': 'CONFIG', 'axes': [], 'updated_at': STAMP,
+                  'updated_by': 'Avery Reviewer', 'updated_by_sub': namesake}
+        for item in (mine, theirs):
+            aws['aggregates'].put_item(Item=item)
+
+        assert _erase(aws, worker_context)['status'] == 'completed'
+
+        rows = {(ws, item['sk']): item for ws in (WS, WS_TWO) for item in _items(aws, ws)}
+        assert rows[(WS, 'CONFIG')] == {**{k: v for k, v in mine.items() if k != 'updated_by_sub'},
+                                        'updated_by': 'Team member', 'updated_at': DAY}
+        assert rows[(WS_TWO, 'CONFIG')] == theirs
+        # A setup that names its editor by sub is judged by it: neither is listed for review.
+        job, _audit = erasure_rows(aws, JOB_ID)
+        assert 'files_needing_review' not in job
+
+    def test_the_person_s_own_legacy_label_is_listed_and_not_rewritten(self, aws, pool, worker_context):
+        """Their ballot on the same board ties nothing to the label: a name saved before editors were recorded is never
+        rewritten. It stays until an admin clears it or the next save keeps the editor's sub."""
+        avery = _account(pool, ADDRESS, name='Avery Reviewer')
+        _ballot(aws, None, ROW_A, f'user:{avery}')
+        _row(aws, None, ROW_B, lineage_ack={'document_ids': ['doc_1'], 'acknowledged_by': avery})
+        setup = {'pk': _board(None), 'sk': 'CONFIG', 'axes': [], 'updated_at': STAMP, 'updated_by': 'Avery Reviewer'}
+        aws['aggregates'].put_item(Item=setup)
+
+        assert _erase(aws, worker_context)['status'] == 'completed'
+
+        assert next(i for i in _items(aws, None) if i['sk'] == 'CONFIG') == setup
+        job, audit = erasure_rows(aws, JOB_ID)
+        for row in (job, audit):
+            assert row['files_needing_review']['keys'] == ['prioritization/config']
+
+    def test_a_namesake_s_legacy_label_is_left_and_listed_for_review(self, aws, pool, worker_context):
+        """A namesake's legacy label (another account of the same name saved it, on a board the erased person never
+        touched) is left as it is, but never silently: the setup is on the job's review list by its route, as a whole
+        file is, for an admin to check whether it is this person."""
+        avery = _account(pool, ADDRESS, name='Avery Reviewer')
+        _account(pool, OTHER_ADDRESS, name='Avery Reviewer', username='avery.two')
+        _list_workspace(aws, WS, 'Acme')
+        _list_workspace(aws, WS_TWO, 'Larkspur')
+        _ballot(aws, None, ROW_A, f'user:{avery}')
+        theirs = {'pk': _board(WS), 'sk': 'CONFIG', 'axes': [], 'updated_at': STAMP, 'updated_by': 'Avery Reviewer'}
+        aws['aggregates'].put_item(Item=theirs)
+        aws['aggregates'].put_item(Item={'pk': _board(WS_TWO), 'sk': 'CONFIG', 'axes': [], 'updated_by': 'Blake'})
+
+        assert _erase(aws, worker_context)['status'] == 'completed'
+
+        assert next(i for i in _items(aws, WS) if i['sk'] == 'CONFIG') == theirs
+        job, audit = erasure_rows(aws, JOB_ID)
+        for row in (job, audit):
+            assert row['files_needing_review']['keys'] == [f'ws/{WS}/prioritization/config']
+
+    def test_a_workspace_s_own_erasure_lists_only_its_own_board_s_legacy_setup(self, aws, pool, worker_context):
+        """D8: a workspace's own job walks its board only, so it lists that board's matching legacy setup, under the
+        workspace's own prefix, and no other board's; neither setup is rewritten."""
+        _account(pool, ADDRESS, name='Avery Reviewer')
+        _list_workspace(aws, WS, 'Acme')
+        _list_workspace(aws, WS_TWO, 'Larkspur')
+        setups = {ws: {'pk': _board(ws), 'sk': 'CONFIG', 'axes': [], 'updated_by': 'Avery Reviewer'} for ws in (WS, WS_TWO)}
+        for item in setups.values():
+            aws['aggregates'].put_item(Item=item)
+
+        assert handler.handle_event(workspace_job(aws, 'email', ADDRESS), worker_context)['status'] == 'completed'
+
+        for ws, item in setups.items():
+            assert next(i for i in _items(aws, ws) if i['sk'] == 'CONFIG') == item
+        assert workspace_job_row(aws)['files_needing_review']['keys'] == [f'ws/{WS}/prioritization/config']
 
     def test_an_unverified_address_matches_nothing_and_is_counted_on_the_deployment_s_job(
             self, aws, pool, worker_context):

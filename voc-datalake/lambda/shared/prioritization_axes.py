@@ -173,6 +173,11 @@ def stored_axes(raw: Any) -> list[dict] | None:
     return axes if any(not axis['archived'] for axis in axes) else None
 
 
+#: The setup's editor's subject (the ballots' ``user:{sub}`` half), kept beside its label for an erasure to match by
+#: (jobs/retention/board_ballots.py); a setup saved before the field existed holds none.
+EDITOR_SUB_FIELD: Final = 'updated_by_sub'
+
+
 def config_from_item(item: Any) -> dict:
     """The setup a stored CONFIG item describes; the default when there is none."""
     if not isinstance(item, Mapping):
@@ -416,9 +421,13 @@ def validated_base_version(raw: Any) -> int:
 
 
 def write_config(table: Any, axes: list[dict], base_version: int, *, workspace: WorkspaceScope | None, now: str,
-                 updated_by: str) -> dict:
+                 updated_by: str, updated_by_sub: str | None = None) -> dict:
     """Store ``workspace``'s setup (None: the deployment's) iff the stored version is still ``base_version``; 409
     otherwise.
+
+    ``updated_by`` is the editor's display label, every reader's; ``updated_by_sub`` (``EDITOR_SUB_FIELD``) the
+    editor's subject as the ballots key it, kept for an erasure to match the editor exactly
+    (jobs/retention/board_ballots.py) and never read back (``config_from_item`` leaves it out).
 
     The condition is the authority (two admins saving at once: one wins, the other
     is told to reload), so no read-then-write window exists.
@@ -426,6 +435,7 @@ def write_config(table: Any, axes: list[dict], base_version: int, *, workspace: 
     item = {
         'pk': scoped_pk(workspace, PRIORITIZATION_PK), 'sk': CONFIG_SK, 'axes': wire_axes(axes),
         'config_version': base_version + 1, 'updated_at': now, 'updated_by': updated_by,
+        **({EDITOR_SUB_FIELD: updated_by_sub} if updated_by_sub else {}),
     }
     condition: dict[str, Any] = (
         {'ConditionExpression': 'attribute_not_exists(sk)'} if base_version == 0 else {

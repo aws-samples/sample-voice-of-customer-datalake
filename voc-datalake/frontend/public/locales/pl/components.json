@@ -866,6 +866,7 @@
     "lineageReplayed": "To uruchomienie wykonało też oznaczenia pochodzenia zaległe po wcześniejszym uruchomieniu.",
     "reviewDocuments": "Dokumenty zawierające adres (dokumenty produktu, pozycje biblioteki): {{files, number}}. Przejrzyj je:",
     "reviewProduct": "Opisy produktu i propozycje zawierające adres: {{entries, number}}. Edytuj je w zakładce Produkt projektu:",
+    "reviewSetups": "Ustawienia punktacji zapisane, zanim zaczęto zapisywać edytujących, których etykieta to imię i nazwisko lub nazwa użytkownika tej osoby, pozostawione bez zmian: {{entries, number}}. Jeśli któreś zapisała ta osoba, otwórz te ustawienia punktacji i zapisz je (ustawienia obszaru roboczego z wnętrza tego obszaru, przez jego administratora): etykieta stanie się Twoja:",
     "counters": {
       "participantsErased": "Usunięci uczestnicy: {{n, number}}",
       "participantsNotErased": "Nieusunięci uczestnicy: {{n, number}}",

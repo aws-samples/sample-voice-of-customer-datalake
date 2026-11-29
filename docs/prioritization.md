@@ -114,8 +114,7 @@ erasure is recorded: one record pair per job in `AUDIT#tombstone#prioritization`
 `ballots#{job}#done`), naming no board, row or person; the job row keeps the count. The table's point-in-time recovery
 keeps the deleted rows for up to 35 days, as for every erasure. The same erasure removes `lineage_ack.acknowledged_by`
 where it names them (a missing `acknowledged_by` marks an erased acknowledger) and turns `CONFIG.updated_by` into "Team
-member" where it is their username or name (compared as stored: stripped, cut to 128 characters; so anyone of the
-same name too, and not a name they changed since), cutting `acknowledged_at` and `updated_at` to the day. The deployment's
+member" where they saved it (matched by the editor's sub the setup keeps, `updated_by_sub`, never shown; a setup saved before it was kept is never rewritten: when its label is their username or name, compared as stored, it is listed on the erasure's review list as `prioritization/config`, for an admin to re-save if it was them, which puts the saving admin's own name), cutting `acknowledged_at` and `updated_at` to the day. The deployment's
 erasure walks the deployment's board and every workspace's (a former member's ballots stay on a board they left); a
 workspace's own erasure, that workspace's board only. A room vote (`anon:`) is not reached: it holds no person key, and
 its optional `display_name` is the voter's own words; the device keeps the vote's `ballot_id`, so a fix needs an

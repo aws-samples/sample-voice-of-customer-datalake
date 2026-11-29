@@ -17,6 +17,66 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.171.00] - 2026-11-29
+
+A fix to 7.170.00's erasure of the prioritization boards (TENETS.md D4, D5): an erasure by email no longer rewrites a
+colleague's scoring-setup label because they share the erased person's name. The setup now keeps its editor's
+identity, and an erasure changes only a setup it can tie to the person.
+
+### Fixed
+
+- **A same-named colleague's setup label changed by someone else's erasure** (`lambda/jobs/retention/board_ballots.py`).
+  7.170.00 matched `CONFIG.updated_by`, a display name, against the erased account's username and name, on every
+  board the deployment's erasure walks: a colleague of the same name who saved a setup lost their "last saved by"
+  label to "Team member", and its time was cut to the day.
+  - **The setup keeps its editor's sub** (`shared/prioritization_axes.py` `write_config`, `EDITOR_SUB_FIELD`
+    `updated_by_sub`; `api/projects_handler.py` `_setup_editor_subject`): the subject the editor's ballots are keyed
+    by, beside the label. No reader is shown it (`config_from_item` reads only the label and the time); a caller
+    with no subject a ballot could carry saves the setup without one.
+  - **An erasure rewrites a setup only by that sub**, and removes the sub with the label: a namesake keeps theirs.
+  - **A setup saved before this release holds a name only, which cannot be tied to the person, so an erasure never
+    rewrites it.** When its label matches the erased person's username or name (stripped and cut to 128 characters,
+    as the setup stores it), it is left unchanged and **listed on the job's review list** by its route
+    (`prioritization/config`, `ws/<ws>/prioritization/config` in a workspace), as a whole file is, for an admin to
+    re-save if it is this person (a save puts the saving admin's own name and sub). **The cost, said plainly:
+    the person's own legacy labels stay until an admin re-saves those setups or their next save keeps an editor's sub.** A name changed since is missed, as before.
+- **The erasure panel** lists those setups apart (`erasureOutcome.ts` `reviewGroups` `setups`): "Scoring setups saved
+  before editors were recorded, whose label is this person's name or username, left unchanged: N. If one was
+  saved by this person, open that scoring setup and save it (a workspace's from inside that workspace, by its
+  admin): the label becomes yours", in all nine languages; before, such a key would have read as an uploaded file. `ReviewLists`
+  maps one table of its lists (the complexity rule).
+- TENETS.md D5 and docs/source-policies.md, docs/prioritization.md say the rule and its cost.
+
+### Upgrade notes
+
+- No migration. Setups saved before this release carry no editor sub until their next save; until then an erasure
+  lists a matching one for review instead of changing it.
+
+### Tests
+
+- `lambda/jobs/retention/test/test_board_ballots.py`, red before the fix: two accounts named "Avery Reviewer", only
+  the erased one's sub-matched setup changes and its sub goes with the label; a namesake's legacy label, on a board
+  the erased person never touched, unchanged and listed for review by its route; the person's own legacy label, on a
+  board with their ballot and acknowledgement, listed and not rewritten. The label-compare test now expects legacy
+  labels compared stripped and cut and listed; the lineage test's setups carry the editor's sub.
+- `lambda/api/test/test_prioritization_config_routes_moto.py`: the setup's save keeps the editor's sub, and neither
+  the setup's read nor the board's shows it.
+- Web app: `erasureOutcome.test.ts` (both scopes' setup routes are setups, a key that only looks like one is not) and
+  `erasureParts.test.tsx` (the list and its label, never "Uploaded files kept").
+
+### Tenet check
+
+Tenets touched: D4, D5, D8 (TENETS.md).
+
+- **D4, full audit and lineage** (advanced): the scoring setup records who saved it by identity, not only by a name,
+  and an erasure never rewrites another person's record.
+- **D5** (held, with its cost written): the erased person's setup labels are replaced where the setup names them by
+  sub; a legacy label, which cannot be tied to them, is listed for an admin instead of guessed at.
+- **D8** (held): a workspace's own erasure lists only its own board's setup, under its own prefix.
+
+What it is not: no backfill of the editor sub on existing setups; no change to the ballots' erasure or to the board's
+read; the sub is never shown.
+
 ## [7.170.00] - 2026-11-29
 
 An erasure by email reaches the prioritization board's ballots: **the person's ballots are deleted**, on the

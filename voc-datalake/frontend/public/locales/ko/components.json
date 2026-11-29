@@ -804,6 +804,7 @@
     "lineageReplayed": "이 실행은 이전 실행이 남긴 계보 표시도 처리했습니다.",
     "reviewDocuments": "주소가 포함된 문서(제품 문서, 라이브러리 항목): {{files, number}}개. 검토하세요:",
     "reviewProduct": "주소가 포함된 제품 설명 및 제안: {{entries, number}}개. 프로젝트의 제품 탭에서 수정하세요:",
+    "reviewSetups": "편집자가 기록되기 전에 저장되었고 라벨이 이 사람의 이름 또는 사용자 이름인 점수 설정(변경 없음): {{entries, number}}개. 이 사람이 저장한 것이 있다면 해당 점수 설정을 열어 저장하세요(워크스페이스의 설정은 그 워크스페이스 안에서 관리자가). 라벨은 내 이름이 됩니다:",
     "counters": {
       "participantsErased": "삭제된 참여자: {{n, number}}",
       "participantsNotErased": "삭제되지 않은 참여자: {{n, number}}",

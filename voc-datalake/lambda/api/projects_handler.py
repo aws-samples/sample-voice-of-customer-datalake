@@ -4808,6 +4808,15 @@ def _config_payload(config: dict) -> dict:
     }
 
 
+def _setup_editor_subject() -> str | None:
+    """Who saved the setup, as an erasure matches them: the subject a ballot of theirs is keyed by, or None when the
+    caller has none a ballot could carry (the setup still saves, as one an erasure only lists for review)."""
+    try:
+        return _caller_reviewer_subject()
+    except AuthorizationError:
+        return None
+
+
 def _setup_editor_label(event: dict) -> str:
     """Who saved the setup, as every signed-in reader may see it: the caller's
     name or username — never the email, which this API shows only to managers."""
@@ -4859,7 +4868,7 @@ def api_put_prioritization_config():
     try:
         saved = axes_mod.write_config(
             table, axes, base_version, workspace=workspace,
-            now=now_iso(), updated_by=_setup_editor_label(event),
+            now=now_iso(), updated_by=_setup_editor_label(event), updated_by_sub=_setup_editor_subject(),
         )
     except ApiError:
         raise

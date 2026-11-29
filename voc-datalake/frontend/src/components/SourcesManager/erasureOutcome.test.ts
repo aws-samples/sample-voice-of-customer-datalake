@@ -43,6 +43,7 @@ describe('reviewGroups', () => {
       documents: [`ws/${WS}/projects/p_1/product_docs/brief.md`, 'projects/p_2/product_docs/notes.txt',
         `ws/${WS}/library/li_1/original`],
       product: [],
+      setups: [],
     })
   })
 
@@ -54,16 +55,30 @@ describe('reviewGroups', () => {
     ['the deployment\'s proposal', 'projects/proj_1/product-proposals/pp_20261126T120000000000Z_aaaaaaaaaaaa'],
     ['a workspace\'s proposal', `ws/${WS}/projects/proj_1/product-proposals/pp_20261126T120000000000Z_aaaaaaaaaaaa`],
   ])('reads %s as a product entry, never an upload', (_case, key) => {
-    expect(reviewGroups([key])).toStrictEqual({ uploads: [], folders: [], documents: [], product: [key] })
+    expect(reviewGroups([key])).toStrictEqual({ uploads: [], folders: [], documents: [], product: [key], setups: [] })
   })
 
   it('reads a key that only starts like a product entry as an upload', () => {
     const keys = ['projects/proj_1/product-context/extra', 'projects/proj_1/product-proposals/', 'raw/projects/p/product-context']
-    expect(reviewGroups(keys)).toStrictEqual({ uploads: [keys[0], keys[2]], folders: [keys[1]], documents: [], product: [] })
+    expect(reviewGroups(keys)).toStrictEqual({
+      uploads: [keys[0], keys[2]], folders: [keys[1]], documents: [], product: [], setups: [],
+    })
   })
 
   it('reads a product documents folder (an image the erasure could not read) as a document, not an import folder', () => {
     expect(reviewGroups([`ws/${WS}/projects/p_1/product_docs/img_1/`]).documents).toHaveLength(1)
+  })
+
+  it.each([
+    ['the deployment\'s scoring setup', 'prioritization/config'],
+    ['a workspace\'s scoring setup', `ws/${WS}/prioritization/config`],
+  ])('reads %s as a setup to check, never an upload (7.171.00)', (_case, key) => {
+    expect(reviewGroups([key])).toStrictEqual({ uploads: [], folders: [], documents: [], product: [], setups: [key] })
+  })
+
+  it('reads a key that only ends like a scoring setup as an upload', () => {
+    const keys = ['raw/prioritization/config', 'prioritization/config/x']
+    expect(reviewGroups(keys).setups).toStrictEqual([])
   })
 
   it('reads an upload of a source named library as an upload, not a library item', () => {

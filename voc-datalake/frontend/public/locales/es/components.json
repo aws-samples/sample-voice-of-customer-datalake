@@ -835,6 +835,7 @@
     "lineageReplayed": "Esta ejecución también hizo las marcas de linaje que una ejecución anterior dejó pendientes.",
     "reviewDocuments": "Documentos que contienen la dirección (documentos de producto, elementos de la biblioteca): {{files, number}}. Revísalos:",
     "reviewProduct": "Descripciones de producto y propuestas que contienen la dirección: {{entries, number}}. Edítelas en la pestaña Producto del proyecto:",
+    "reviewSetups": "Configuraciones de puntuación guardadas antes de que se registraran quienes las editan, cuya etiqueta es el nombre o el nombre de usuario de esta persona, sin cambios: {{entries, number}}. Si alguna la guardó esta persona, abra esa configuración de puntuación y guárdela (la de un espacio de trabajo, desde dentro de ese espacio, por su administrador): la etiqueta pasa a ser la suya:",
     "counters": {
       "participantsErased": "Participantes eliminados: {{n, number}}",
       "participantsNotErased": "Participantes no eliminados: {{n, number}}",

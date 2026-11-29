@@ -220,14 +220,21 @@ function ReviewLists({ job }: Readonly<{ job: ErasureJob }>) {
   const { t } = useTranslation('components', { keyPrefix: 'erasure' })
   const noteId = useId()
   const review = job.files_needing_review
-  const { uploads, folders, documents, product } = reviewGroups(review?.keys ?? [])
+  const { uploads, folders, documents, product, setups } = reviewGroups(review?.keys ?? [])
   const cut = review?.more === true ? noteId : undefined
+  // Each kind's list, in the panel's order, with its own label (and that label's count placeholder).
+  const lists = [
+    { keys: uploads, text: t('reviewFiles', { files: uploads.length }) },
+    { keys: folders, text: t('reviewFolders', { folders: folders.length }) },
+    { keys: documents, text: t('reviewDocuments', { files: documents.length }) },
+    { keys: product, text: t('reviewProduct', { entries: product.length }) },
+    { keys: setups, text: t('reviewSetups', { entries: setups.length }) },
+  ]
   return (
     <>
-      {uploads.length > 0 && <ReviewList text={t('reviewFiles', { files: uploads.length })} keys={uploads} noteId={cut} />}
-      {folders.length > 0 && <ReviewList text={t('reviewFolders', { folders: folders.length })} keys={folders} noteId={cut} />}
-      {documents.length > 0 && <ReviewList text={t('reviewDocuments', { files: documents.length })} keys={documents} noteId={cut} />}
-      {product.length > 0 && <ReviewList text={t('reviewProduct', { entries: product.length })} keys={product} noteId={cut} />}
+      {lists.filter((list) => list.keys.length > 0).map((list) => (
+        <ReviewList key={list.text} text={list.text} keys={list.keys} noteId={cut} />
+      ))}
       {cut !== undefined && <CutNote id={cut} text={t('reviewMore', { count: review?.keys.length ?? 0 })} />}
     </>
   )

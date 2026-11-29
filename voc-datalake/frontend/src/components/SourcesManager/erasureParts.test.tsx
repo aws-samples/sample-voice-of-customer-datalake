@@ -73,6 +73,19 @@ describe('ErasureJobDetails', () => {
     expect(screen.queryByText(/^Uploaded files kept/)).not.toBeInTheDocument()
   })
 
+  it('lists a scoring setup whose label may be the person\'s apart: nothing changed, check it on the board', () => {
+    // 7.171.00: a label kept before editors were recorded, matching the name,.
+    render(<Details job={jobWith({ files_needing_review: { count: 2, keys: ['prioritization/config', 'ws/ws_1/prioritization/config'] } })} />)
+    const setups = screen.getByRole('list', {
+      name: 'Scoring setups saved before editors were recorded, whose label is this person\'s name or username, left '
+        + 'unchanged: 2. If one was saved by this person, open that scoring setup and save it (a workspace\'s from '
+        + 'inside that workspace, by its admin): the label becomes yours:',
+    })
+    expect(within(setups).getAllByRole('listitem').map((item) => item.textContent)).toStrictEqual(
+      ['prioritization/config', 'ws/ws_1/prioritization/config'])
+    expect(screen.queryByText(/^Uploaded files kept/)).not.toBeInTheDocument()
+  })
+
   it('lists the documents the erasure could not check with their total, and its own cut note', () => {
     render(<Details job={jobWith({
       product_docs_not_checked: 3,
