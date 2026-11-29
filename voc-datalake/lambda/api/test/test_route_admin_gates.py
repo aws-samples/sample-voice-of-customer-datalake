@@ -164,6 +164,10 @@ ADMIN_ONLY: dict[str, frozenset[str]] = {
     }),
     # The deployment's start theme (Administration → General): every person sees it until they pick their own.
     'appearance_routes.py': frozenset({'PUT /settings/appearance'}),
+    # The platform's retention windows (7.133.00, included by settings_handler.py): the deployment's `admins` acting
+    # as themselves (a delegated caller is refused), never with a workspace header; they set what voc-retention
+    # deletes in every workspace.
+    'retention_windows_routes.py': frozenset({'PUT /settings/retention-windows'}),
     # In-app micro-feedback's form and actions (7.66.00): the workspace's admins (require_settings_admin), acting as
     # themselves (a delegated caller is refused); without a workspace the deployment's `admins`.
     'app_feedback_routes.py': frozenset({'PUT /settings/app-feedback'}),
@@ -1240,6 +1244,8 @@ ADMIN_ONLY_READS: dict[str, frozenset[str]] = {
     **TWO_PATH_ADMIN_READS,
     # The erasure jobs (field, value hash, counts, who started them): administrators (in a workspace, its admins).
     'settings_handler.py': frozenset({'GET /settings/erasure'}),
+    # The platform's retention windows and their legal bases (7.133.00): the deployment's `admins`.
+    'retention_windows_routes.py': frozenset({'GET /settings/retention-windows'}),
     # The run workspace's reads (7.51.00, included by agents_handler.py): the runs list, an agent's thread and its
     # inspector's tabs (its transcripts, patches and gate records), a run's assertions; administrators acting for
     # themselves, like every engineering run read.

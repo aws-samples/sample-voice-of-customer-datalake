@@ -1,12 +1,12 @@
 ---
 item: 7.122.00
 test: voc-datalake/frontend/e2e/tests/source-default-pii.spec.ts::sources without a profile: redact by default > mock: the legacy hint, Add at Redact, switch the default, save, reload; the contact notice
-digest: 2a68f7db5fd1b125f80d0636eec2b6c83e926852e4d7b7a7d38fe59094c1f44b
+digest: 2ebb7f1dc19ada47f4011d317ac3869b36490cf07a2ae03052b54f46f1695d60
 verdict: ACCEPT
-evaluator: voc-eval/15
+evaluator: voc-eval/28
 author: voc-p7110-00/author
-sha: 431b352de3543adf6f686635474acc4d7c92981e
-tree: d71d245a03aedcdb1a63d03a0380eed2168826ec
+sha: a7c576ec6
+tree: 494f2e2d9e177662c6fa071d17f95638178eb611
 checks:
   tests_item: true
   real_path: true
@@ -105,3 +105,4 @@ each run):
 - **Fails on the break.** With the default left out of the save, the PUT body check fails.
 - **Stable.** Green 3/3, each on a fresh mock; Playwright's web-first expectations, no sleep.
 - **Runs in the gate.** `brief` resolved the title; the spec is in the mock list (`e2e/lib/env.ts`).
+- **Judged again** by voc-eval/28 on 7.133.00's committed tree (494f2e2d; its digest moved with e2e/lib/env.ts): the same break, the save dropping the changed default, red at the PUT body check, then green 3/3 (8.3, 8.4, 8.5 s), a fresh mock for each run.

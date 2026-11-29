@@ -23,6 +23,7 @@ from jobs.retention.test.conftest import days_ago
 from shared.digests import sha256_hex
 from shared.jobs import has_time_left
 from shared.test.instrumentation_fixtures import INSTRUMENTED_HANDLER_LAYERS, handler_layers
+from shared.test.source_profile_fixtures import put_moved_windows
 
 JOB_ID = 'er_0123456789ab'
 NOW = '2026-01-01T00:00:00+00:00'
@@ -87,8 +88,8 @@ class TestTheBoundaries:
             'Limit': 100, 'FilterExpression': CONDITION, 'ExclusiveStartKey': {'pk': 'p', 'sk': 's'}}
 
     @pytest.mark.parametrize(('generation', 'status'), [(499, 'completed'), (500, 'failed')])
-    @pytest.mark.usefixtures('aws')
-    def test_the_five_hundredth_hand_over_stops(self, worker_context, generation: int, status: str) -> None:
+    def test_the_five_hundredth_hand_over_stops(self, aws, worker_context, generation: int, status: str) -> None:
+        put_moved_windows(aws['aggregates'], [])  # the platform's row, with no window (7.133.00)
         event = {'mode': 'retention', 'run': {'generation': generation}}
         assert handler.handle_event(event, worker_context)['status'] == status
 
@@ -270,16 +271,16 @@ class TestTheLogsAndTheResult:
             handler.handle_event({'mode': 'x' * 40}, MagicMock())
         logger.error.assert_called_once_with('Retention event with an unknown mode', extra={'mode': 'x' * 32})
 
-    def test_a_failed_run_logs_its_error_type(self, aws, worker_context) -> None:
-        aws['aggregates'].put_item(Item={'pk': 'SETTINGS#sources', 'sk': 'config', 'sources': [{'id': 'BAD ID'}]})
+    @pytest.mark.usefixtures('aws')
+    def test_a_failed_run_logs_its_error_type(self, worker_context) -> None:
+        # No platform row (7.133.00: the upgrade step has not run): the run fails by name.
         with patch.object(handler, 'logger') as logger:
             handler.handle_event({}, worker_context)
         logger.error.assert_called_once_with('Retention run failed',
-                                             extra={'mode': 'retention', 'error_type': 'ValueError'})
+                                             extra={'mode': 'retention', 'error_type': 'RetentionWindowsNotMoved'})
 
     def test_a_finished_run_reports_and_counts_its_deletes(self, aws, worker_context) -> None:
-        aws['aggregates'].put_item(Item={'pk': 'SETTINGS#sources', 'sk': 'config',
-                                         'sources': [{'id': 'tickets', 'retention_days': 30}]})
+        put_moved_windows(aws['aggregates'], [{'id': 'tickets', 'retention_days': 30}])
         aws['feedback'].put_item(Item={'pk': 'SOURCE#tickets', 'sk': 'FEEDBACK#a', 'feedback_id': 'a',
                                        'source_id': 'a', 'source_platform': 'tickets', 'date': days_ago(60)})
         with patch.object(handler, 'metrics') as metrics, \

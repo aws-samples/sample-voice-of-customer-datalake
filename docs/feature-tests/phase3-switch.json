@@ -602,9 +602,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_upload_profile_window.py::test_a_workspace_upload_of_a_windowed_pii_allowed_source_is_archived_per_item",
           "written_by": "voc-lead-3h/bf-window",
-          "accepted_by": "eval-bf/1",
-          "accepted_at": "899574bd6bd1ace0edae933407f5e6fe23835cbd",
-          "digest": "c1cd3adeca009447e424ba3b38fd269bfcba7db02a5880c70d8016ba3634aea2",
+          "accepted_by": "voc-eval/28",
+          "accepted_at": "a7c576ec6",
+          "digest": "55cdbb8fdd36eb7840f2f48133a0400536d0ff6fc1434265264c762f11752346",
           "verdict": "docs/test-verdicts/7.108.00/pytest-32909c81ad82.md",
           "rejections": []
         },
@@ -612,9 +612,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_manual_import_workspace_window.py::test_a_workspace_upload_of_a_windowed_pii_allowed_source_is_archived_per_item[csv]",
           "written_by": "voc-lead-3h/bf-window",
-          "accepted_by": "eval-bf/1",
-          "accepted_at": "899574bd6bd1ace0edae933407f5e6fe23835cbd",
-          "digest": "1b7bff27d16140980033c45365c7481e6a73dbf4d17c2b00127bbbffca6a3245",
+          "accepted_by": "voc-eval/28",
+          "accepted_at": "a7c576ec6",
+          "digest": "ba2f4983204a4768e83274e4ee33ccc60ab3ba476a4e043059ba45514695c30d",
           "verdict": "docs/test-verdicts/7.108.00/pytest-2b00180131b7.md",
           "rejections": []
         },
@@ -679,9 +679,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/jobs/retention/test/test_whole_file_review.py::test_an_erasure_by_email_lists_a_workspace_csv_upload_for_review",
           "written_by": "voc-lead-3h/bf-whole",
-          "accepted_by": "eval-bf2/1",
-          "accepted_at": "47b79594b4c422aec2d0cce775ae0e1f23d70eec",
-          "digest": "6bb83d5cd86ac90aea3e4f7bce13f630ced78e2b726de6e63c2daa3d9fc92381",
+          "accepted_by": "voc-eval/28",
+          "accepted_at": "a7c576ec6",
+          "digest": "97b163b799fc31f8c3c38e8dec2ff745b17f76754cd7bc71868c68b61850ab6e",
           "verdict": "docs/test-verdicts/7.109.00/pytest-84e4c2ef61ad.md",
           "rejections": []
         },
@@ -719,9 +719,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/jobs/retention/test/test_whole_file_review.py::test_an_erasure_by_email_lists_a_workspace_paste_file_for_review",
           "written_by": "voc-lead-3h/bf-whole",
-          "accepted_by": "eval-bf2/1",
-          "accepted_at": "47b79594b4c422aec2d0cce775ae0e1f23d70eec",
-          "digest": "6bb83d5cd86ac90aea3e4f7bce13f630ced78e2b726de6e63c2daa3d9fc92381",
+          "accepted_by": "voc-eval/28",
+          "accepted_at": "a7c576ec6",
+          "digest": "97b163b799fc31f8c3c38e8dec2ff745b17f76754cd7bc71868c68b61850ab6e",
           "verdict": "docs/test-verdicts/7.109.00/pytest-1f17d19e86f3.md",
           "rejections": []
         },
@@ -1050,9 +1050,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/jobs/retention/test/test_project_erasure.py::TestAnErasureByEmailReachesTheWorkspacesProjects::test_a_workspaces_product_context_and_a_proposals_left_out_source_are_judged_by_their_routes",
           "written_by": "voc-p7109-01/author",
-          "accepted_by": "voc-e7109-01/evaluator",
-          "accepted_at": "b9208710c8f5cc70349503d564c7db398d5b2b77",
-          "digest": "ca9aa59bae4727525739fbcd8706ce98439b20c3e8b0b53efe9c323180e3ca0d",
+          "accepted_by": "voc-eval/32",
+          "accepted_at": "d8e375dab",
+          "digest": "bd86f70fdc47de1a3af750498d228d6c4b3fb69189e16c765901331bef6eb44c",
           "verdict": "docs/test-verdicts/7.109.01/pytest-abbbb2b0af6e.md",
           "rejections": []
         }
@@ -1154,9 +1154,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts",
           "title": "workspace administration > a platform admin cannot create a workspace with the reserved slug default",
           "written_by": "voc-lead-3h/m0b",
-          "accepted_by": "voc-eval/15",
-          "accepted_at": "431b352de3543adf6f686635474acc4d7c92981e",
-          "digest": "2ae77ce37592417bd63529b677ee16d129e23fb80da6fbebf1a4e13ee44a2a60",
+          "accepted_by": "voc-eval/28",
+          "accepted_at": "a7c576ec6",
+          "digest": "59995c2430c72c72ae0abaa0f2b4af798ff7a57594c112d9e3a53f8737aa48c0",
           "verdict": "docs/test-verdicts/7.110.00/playwright-9ecf82deb291.md",
           "rejections": []
         }
@@ -1551,9 +1551,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_settings_source_default.py::TestPut::test_a_change_is_saved_with_one_audit_row",
           "written_by": "voc-p7110-00/author",
-          "accepted_by": "voc-eval/15",
-          "accepted_at": "431b352de3543adf6f686635474acc4d7c92981e",
-          "digest": "8d64f6dd47d41f18d316db894036a2f9ddfff445077af50ddc8dfd513f96fecf",
+          "accepted_by": "voc-eval/28",
+          "accepted_at": "a7c576ec6",
+          "digest": "69eaa76b6703d5b9928dbdc62729fc41ba48c802dcc0f4a3eeebfa914e02f337",
           "verdict": "docs/test-verdicts/7.122.00/pytest-4115a1448234.md",
           "rejections": []
         }
@@ -1564,9 +1564,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/source-default-pii.spec.ts",
           "title": "sources without a profile: redact by default > mock: the legacy hint, Add at Redact, switch the default, save, reload; the contact notice",
           "written_by": "voc-p7110-00/author",
-          "accepted_by": "voc-eval/15",
-          "accepted_at": "431b352de3543adf6f686635474acc4d7c92981e",
-          "digest": "2a68f7db5fd1b125f80d0636eec2b6c83e926852e4d7b7a7d38fe59094c1f44b",
+          "accepted_by": "voc-eval/28",
+          "accepted_at": "a7c576ec6",
+          "digest": "2ebb7f1dc19ada47f4011d317ac3869b36490cf07a2ae03052b54f46f1695d60",
           "verdict": "docs/test-verdicts/7.122.00/playwright-3ad9fa37269f.md",
           "rejections": []
         }
@@ -2152,6 +2152,65 @@
         }
       ],
       "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.133.00",
+      "aliases": [
+        "7.133.0"
+      ],
+      "title": "The retention windows' platform home (projects 3h-M0c, docs/multi-workspace.md \"The retention windows' platform home\"): every source's retention window and its legal basis move out of the deployment'…",
+      "source": {
+        "changelog": "7.133.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_retention_platform_windows.py::test_an_absent_row_fails_the_run_by_name_without_deleting",
+          "written_by": "voc-m0c/author",
+          "accepted_by": "voc-eval/32",
+          "accepted_at": "d8e375dab",
+          "digest": "3f272a7d64d44c2f39dc7577f1b239c3a28faf4c4c5ef384f667832f648db0b8",
+          "verdict": "docs/test-verdicts/7.133.00/pytest-ca3369c575ba.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_platform_window_readers.py::test_an_absent_row_refuses_an_allow_source_of_the_deployment",
+          "written_by": "voc-m0c/author",
+          "accepted_by": "voc-eval/32",
+          "accepted_at": "d8e375dab",
+          "digest": "d39e03aa6bcdd0349f095269957697eb8f918df86f1be7ba4c093a4fb04b5957",
+          "verdict": "docs/test-verdicts/7.133.00/pytest-dbfc7d62df14.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_platform_window_readers.py::test_the_deployments_source_takes_the_platform_window_not_its_profiles",
+          "written_by": "voc-m0c/author",
+          "accepted_by": "voc-eval/32",
+          "accepted_at": "d8e375dab",
+          "digest": "d39e03aa6bcdd0349f095269957697eb8f918df86f1be7ba4c093a4fb04b5957",
+          "verdict": "docs/test-verdicts/7.133.00/pytest-b6bd243c4fee.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/retention-windows.spec.ts",
+          "title": "retention windows: the platform row > saving a window writes the platform row first, then profiles without windows",
+          "written_by": "voc-m0c/author",
+          "accepted_by": "voc-eval/32",
+          "accepted_at": "d8e375dab",
+          "digest": "7892385fc3979e772e4a557f7877b524ded2bcddedf03302d4f18ba21dae571f",
+          "verdict": "docs/test-verdicts/7.133.00/playwright-c44bb215d057.md",
+          "rejections": []
+        }
+      ],
       "exemption": null
     }
   ]

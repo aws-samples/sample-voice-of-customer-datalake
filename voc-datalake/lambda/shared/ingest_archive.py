@@ -15,9 +15,10 @@ message, then archive only what ``archive_mode`` allows:
 
 An upload in a workspace (``scope``, the request's resolved membership; the manual import and the form import of
 the import wizard, 7.67.00) archives under that workspace's own bronze layer, ``ws/{ws}/raw/…``, under a profile of
-that workspace with the deployment's retention window for the source: the manual import's from ``upload_profile``
-here (a source the workspace saved none for redacts, shared/source_profiles.py ``profile_for``; the window since
-7.108.00), the form import's from ``cached_source_profile_strict``, which it passes to ``prepare_messages``.
+that workspace with the platform's retention window for the source (every scope's since 7.133.00,
+shared/retention_defaults.py): the manual import's from ``upload_profile`` here (a source the workspace saved none
+for redacts, shared/source_profiles.py ``profile_for``), the form import's from ``cached_source_profile_strict``,
+which it passes to ``prepare_messages``.
 """
 
 from __future__ import annotations
@@ -45,16 +46,15 @@ from shared.raw_versions import (
     raw_root,
     version_key,
 )
+from shared.retention_defaults import WINDOW_UNKNOWN, read_row, read_windows, with_platform_window
 from shared.source_policy import ARCHIVE_FILE, ARCHIVE_ITEM, FreeText, archive_mode, quiet_policy, raw_archive_allowed
 from shared.source_profiles import (
     NO_SOURCE_SETTINGS,
     PII_ALLOW,
     SOURCE_ID_RE,
     SourceProfilesUnavailable,
-    load_source_profiles,
     load_source_settings,
     profile_for,
-    with_deployment_window,
 )
 from shared.ws_repo import WorkspaceScope
 
@@ -81,10 +81,13 @@ def upload_profile(table: Any, raw_source_id: object, scope: WorkspaceScope | No
     nobody configured). ``SourceProfilesUnavailable`` (503, retryable) when the
     profiles cannot be read: an upload must not slip past a policy it could not load.
 
-    A workspace's profile takes the deployment's retention window for its source, as every other ingestion path's
-    (shared/source_profiles.py ``with_deployment_window``, the one merge): so a source with a window that the
-    workspace's own profile allows PII for is archived per item, which retention deletes item by item, never as a whole file (7.108.00). Both lists are read
-    uncached; either failing is the 503.
+    Every scope's profile takes the platform's retention window for its source, as every other ingestion path's
+    (shared/retention_defaults.py ``with_platform_window``, the one merge, 7.133.00): so a source with a window whose
+    profile allows PII is archived per item, which retention deletes item by item, never as a whole file. The
+    profiles and the platform's row are read uncached. The profiles failing is the 503; the row absent (not migrated
+    yet), corrupt or unreadable marks the profile's window unknown (``WINDOW_UNKNOWN``), as the strict reader does, and
+    ``prepare_messages``' ``archive_mode`` then refuses a source that keeps personal data (the 503, logged and
+    counted as ``RetentionDefaultsMissing``).
     """
     source_id = DEFAULT_UPLOAD_SOURCE if raw_source_id in (None, '') else raw_source_id
     if not isinstance(source_id, str) or not SOURCE_ID_RE.match(source_id.strip()):
@@ -92,7 +95,6 @@ def upload_profile(table: Any, raw_source_id: object, scope: WorkspaceScope | No
     source_id = source_id.strip()
     try:
         settings = load_source_settings(table, scope) if table is not None else NO_SOURCE_SETTINGS
-        deployment = load_source_profiles(table) if table is not None and scope is not None else []
     except (*_AWS_ERRORS, ValueError) as e:
         logger.exception('Source profiles could not be read for an upload')
         raise SourceProfilesUnavailable from e
@@ -100,7 +102,21 @@ def upload_profile(table: Any, raw_source_id: object, scope: WorkspaceScope | No
         raise ValidationError(f'Unknown source_id "{source_id}": configure it in Administration → Privacy & access → Source policies first')
     # ``manual_import`` without a profile takes the scope's stored default (7.122.00), as every other ingestion path.
     profile = profile_for(settings.profiles, source_id, default_pii=settings.default_pii, workspace=scope is not None)
-    return profile if scope is None else with_deployment_window(profile, deployment)
+    windows, reason = _upload_windows(table)
+    merged = with_platform_window(profile, windows or {}, workspace=scope is not None)
+    return merged if windows is not None else {**merged, WINDOW_UNKNOWN: reason}
+
+
+def _upload_windows(table: Any) -> tuple[Mapping[str, Mapping[str, Any]] | None, str]:
+    """The platform's windows for an upload (none without a table), or ``(None, reason)`` when the row is absent,
+    corrupt or cannot be read (shared/retention_defaults.py ``read_windows``)."""
+    if table is None:
+        return {}, ''
+    try:
+        return read_windows(read_row(table))
+    except _AWS_ERRORS:
+        logger.exception('The retention windows could not be read for an upload')
+        return None, 'failed'
 
 
 def policy_applied(messages: list[dict[str, Any]], profile: Mapping[str, Any], *, free_text: FreeText = None,

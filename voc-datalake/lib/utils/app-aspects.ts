@@ -13,6 +13,8 @@
  *   3. `-c inferenceScope=eu`: the EU inference env on every Lambda (inference-scope.ts; a no-op for `global`);
  *      then `-c customModels`: the checked registry (`CUSTOM_MODELS`) on every Lambda of a stack that grants the
  *      models, but a Claude-only role's (custom-models.ts; a no-op without the key);
+ *      then `APP_VERSION` on every Lambda that names voc-aggregates (app-version-env.ts, 7.133.00: the retention
+ *      windows' upgrade step reads it);
  *   4. CDK grant wildcards become the exact actions and index ARNs (exact-grants.ts). Not an aspect: it wraps
  *      the policies that exist when it is called, so call this once, after every stack is built.
  *
@@ -25,6 +27,7 @@ import { applyAuditRowGuard, auditRowGuardFor, type AuditRowTables } from './aud
 import { applyCustomModelsEnv } from './custom-models';
 import { shouldProtectData } from './data-protection';
 import { applyExactGrants } from './exact-grants';
+import { applyAppVersionEnv } from './app-version-env';
 import { applyInferenceScopeEnv } from './inference-scope';
 import { applyLambdaLogRetention, applyProtectedLogRetention } from './log-retention';
 
@@ -52,5 +55,6 @@ export function applyAppAspects(scope: IConstruct, { auditRowTables }: AppAspect
   applyProtectedLogRetention(scope, shouldProtectData(scope.node.tryGetContext('protectData')));
   applyInferenceScopeEnv(scope);
   applyCustomModelsEnv(scope);
+  applyAppVersionEnv(scope);
   applyExactGrants(scope);
 }

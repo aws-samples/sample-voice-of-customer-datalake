@@ -22,6 +22,7 @@ from jobs.retention.test.conftest import BUCKET, days_ago, erasure_job, put_feed
 from shared import retention
 from shared.digests import sha256_hex
 from shared.retention import STORE_FEEDBACK
+from shared.test.source_profile_fixtures import put_moved_windows
 
 WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 OTHER_WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
@@ -157,8 +158,7 @@ def test_an_erasure_by_csv_row_in_a_workspace_lists_its_csv_upload_for_review(aw
 
 
 def test_a_retention_windows_run_lists_a_workspace_json_upload_on_its_audit_row(aws, worker_context):
-    aws['aggregates'].put_item(Item={'pk': 'SETTINGS#sources', 'sk': 'config',
-                                     'sources': [{'id': 'tickets', 'retention_days': 30}]})
+    put_moved_windows(aws['aggregates'], [{'id': 'tickets', 'retention_days': 30}])
     upload = _put(aws, f'{WS_RAW}json_upload/{DAY}/{UPLOAD_JOB}.json')
     _ws_item(aws, 'j1', 'tickets', upload, date=days_ago(40))
     assert _run(worker_context, {'mode': 'retention'})[0] == 1

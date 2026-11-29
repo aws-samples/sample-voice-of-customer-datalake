@@ -10,6 +10,7 @@ from boto3.dynamodb.conditions import Key
 from jobs.retention import handler, runs
 from jobs.retention.copies import TOMBSTONE_PK_PREFIX
 from jobs.retention.test.conftest import days_ago
+from shared.test.source_profile_fixtures import put_moved_windows
 
 SOURCE = 'tickets'
 PLENTY = 900_000
@@ -31,6 +32,8 @@ def expired(aws: dict[str, Any], count: int) -> list[str]:
     """``tickets`` keeps its feedback 30 days, and holds ``count`` items 60 days old (``a0``, ``a1``, ...)."""
     aws['aggregates'].put_item(Item={'pk': 'SETTINGS#sources', 'sk': 'config',
                                      'sources': [{'id': SOURCE, 'retention_days': 30}]})
+    # The window the run reads: the platform's row (7.133.00).
+    put_moved_windows(aws['aggregates'], [{'id': SOURCE, 'retention_days': 30}])
     names = [f'a{n}' for n in range(count)]
     for name in names:
         put(aws, name, 60)

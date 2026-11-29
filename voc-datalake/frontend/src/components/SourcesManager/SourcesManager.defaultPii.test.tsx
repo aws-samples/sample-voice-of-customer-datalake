@@ -11,6 +11,7 @@ import { dimensionsWire, sourcesWire } from '@test/dimensionFixtures'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
 import { fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
+import { sourcesPageRoutes } from '@test/sourcesPageRoutes'
 import { addWebscraperKeepSupportAndSave, keepSupportForeverAndSave, savedSourcesBody } from '@test/sourcesManagerSteps'
 import SourcesManager from './SourcesManager'
 import { ConfigScopeContext } from '../../workspace/configScope'
@@ -31,9 +32,7 @@ function routeSources(defaultPii: string, saved: boolean): void {
       // (the forms' policy as the server answers it: no forms profile here, so the default)
       return { success: true, sources: sent['sources'], default_pii: chosen ?? defaultPii, default_pii_saved: saved || chosen !== undefined, feedback_form_pii: chosen ?? defaultPii }
     },
-    'GET /settings/dimensions': () => dimensionsWire,
-    'GET /settings/erasure': () => ({ jobs: [] }),
-    'GET /scrapers': () => ({ scrapers: [] }),
+    ...sourcesPageRoutes(), // the platform's windows (7.133.00), the dimensions, no job, no scraper
   })
 }
 

@@ -89,10 +89,18 @@
     {
       "files": [
         "voc-datalake/lambda/shared/adoption_metrics_routes.py",
-        "voc-datalake/lambda/shared/forms_v2_draft_routes.py"
+        "voc-datalake/lambda/shared/forms_v2_draft_routes.py",
+        "voc-datalake/lambda/shared/retention_windows_routes.py"
       ],
       "name": "bind_aggregates_table",
       "reason": "each included router binds the including handler's own voc-aggregates getter into its own module (read at call time, so a test that patches the handler's table patches the router's): one binding per router, as the per-module table getters above"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/shared/forms_v2_draft_routes.py",
+        "voc-datalake/lambda/shared/retention_windows_routes.py"
+      ],
+      "reason": "each included router's own table getter over the binding above (the bound getter, else the env's table, ConfigurationError when unset): the read side of that one binding per router, so it goes with it"
     }
   ]
 }

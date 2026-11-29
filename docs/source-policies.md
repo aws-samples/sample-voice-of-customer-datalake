@@ -17,11 +17,20 @@ stored in `voc-aggregates` as `pk=SETTINGS#sources, sk=config`, up to 50 of them
 | `id` | `^[a-z0-9][a-z0-9_-]{0,47}$`. It is the item's `source_platform`: a plugin id (`github_issues`, …), a web scraper's **name** (see below), `feedback_form`, `manual_import`, or an import source an admin defines such as `sales_csv` or `support_tickets` | none (required) |
 | `label` | Display name | none |
 | `pii` | `allow` \| `redact` \| `summary_only` | a new profile: the scope's saved default, else `redact` (since 7.122.00; `allow` before); a stored profile sent without `pii` keeps its policy |
-| `retention_days` | `null` (keep forever) or 30–3650 | `null` |
-| `retention_legal_basis` | Why the source's items are deleted after `retention_days` (≤ 300 characters, for example "DPA with vendor X, 12 months"). **Required** on `PUT /settings/sources` whenever `retention_days` is set (400 otherwise); `null` without a period. A profile saved before 6.00.00 with a period and no basis keeps running: its audit rows and tombstones say `legal_basis: "not recorded (set before 6.00.00)"`, and the Sources page flags it and asks for one before the next save | `null` |
+| `retention_days` | `null` (keep forever) or 30–3650. **Since 7.133.00 a window, not a profile field** (below) | `null` |
+| `retention_legal_basis` | Why the source's items are deleted after `retention_days` (≤ 300 characters, for example "DPA with vendor X, 12 months"). **Required** with every window (400 otherwise); `null` without a period. A window saved before 6.00.00 with a period and no basis keeps running: its audit rows and tombstones say `legal_basis: "not recorded (set before 6.00.00)"`, and the Sources page flags it and asks for one before the next save | `null` |
 | `restricted` | Hidden from users without an explicit grant | `false` |
 | `dimension_defaults` | `{key: value}` applied when the message sets none ([dimensions.md](dimensions.md)) | `{}` |
 | `tags` | Added to every item of the source | `[]` |
+
+**The retention windows (since 7.133.00).** A source's `retention_days` and `retention_legal_basis` are the platform's
+retention defaults, one row in `voc-aggregates` (`pk=PLATFORM#retention, sk=config`, `lambda/shared/retention_defaults.py`),
+set through `GET`/`PUT /settings/retention-windows` (the deployment's admins), and every scope's items take them, the
+deployment's and every workspace's. The Sources page shows each window on its source's profile and saves it there;
+`PUT /settings/sources` refuses a profile that sets one (400), and `GET /settings/sources` answers none. Until the
+operator's upgrade step has written the row ([deployment.md](deployment.md), "The retention windows' move to the
+platform"), the daily run fails by name and deletes nothing, and an upload, a form import or a plugin run of a source
+that keeps personal data is refused (retried): its archive mode depends on its window.
 
 A source with no profile is kept forever and not restricted, and its personal data is handled by the scope's
 default PII policy ([Sources without a profile](#sources-without-a-profile)).
@@ -269,7 +278,7 @@ creator can also delete them from the form, [feedback-forms.md → Test mode](fe
 
 | Mode | Trigger | Deletes |
 |---|---|---|
-| `retention` | Daily schedule, 04:15 UTC | Items (in `voc-feedback` and `voc-radar`) of sources whose profile sets `retention_days`, with `date` older than the cutoff, under the profile's `retention_legal_basis`; with the `feedback_form` source's window, also the forms' test responses (`FEEDBACK_FORM_TEST` in `voc-aggregates`, the deployment's and every workspace's) created before the cutoff |
+| `retention` | Daily schedule, 04:15 UTC | Items (in `voc-feedback` and `voc-radar`) of sources whose window sets `retention_days` (the platform row's, since 7.133.00), with `date` older than the cutoff, under the window's `retention_legal_basis`; with the `feedback_form` source's window, also the forms' test responses (`FEEDBACK_FORM_TEST` in `voc-aggregates`, the deployment's and every workspace's) created before the cutoff |
 | `erase` | `POST /settings/erasure` (admin) `{field, value, source?, legal_basis}` | Items where `field == value`. `field` is `author`, `source_id`, `csv_row_id` or `email` (`metadata.email` / `metadata.submitter_email`); optionally limited to one `source`, which is **required** for `source_id` and `csv_row_id` (an id is unique only within its source; 400 without it). An `email` or `author` erasure (no source, or `feedback_form`) also deletes the forms' test responses (`FEEDBACK_FORM_TEST` in `voc-aggregates`) whose contact email or name it is (by email every workspace's too, by name the deployment's) |
 | `erase`, `field: source` | `POST /settings/erasure` (admin), Administration → Privacy & access → Source policies → **Delete all data from a source** (the erasure panels, `/admin/access/policies#erasure`) | Every item whose `source_platform` is the source, its Radar reviews, its whole-file uploads, then every object version left under `raw/<source>/` and `silver/<source>/` (see [Delete all data from a source](#delete-all-data-from-a-source)); for `feedback_form`, the deployment's forms' test responses (`FEEDBACK_FORM_TEST`) too, never a form itself |
 | `erase` in one workspace (since 7.09.00) | `POST /settings/erasure` with `X-Workspace-Id` (that workspace's member admin) `{field, value, source?, legal_basis}` | That workspace's items only where `field == value` (`author`, `source_id`, `csv_row_id` or `email`; a whole source is refused, 400), with their copies under `ws/<ws>/` (see Workspace items, below), and (by `email` or `author`) that workspace's forms' test responses |
@@ -513,11 +522,12 @@ How it works:
   erasures, an erasure by email that reaches every workspace included, and the retention window Scan as before.
   `GET /settings/erasure` with the header lists that workspace's newest 20 jobs (one Query of its partition)
   and no sources; without it, the deployment's jobs as before. Inside a workspace, Administration sends the header for an erasure by author, source id, CSV row or email, and lists that workspace's jobs; a whole-source erasure is sent without it. A **retention window** reaches workspace items too:
-  the windows are the deployment's. Since 7.08.00 a workspace's messages are processed under the workspace's
+  the windows are one set for every scope (the platform's retention defaults since 7.133.00, the deployment's
+  before). Since 7.08.00 a workspace's messages are processed under the workspace's
   own source profiles (their PII policy, restriction, defaults and tags; a source the workspace saved no profile
   for takes the workspace's own default, `redact` until its admins save another, never the deployment's profile), but a workspace's profile sets no window (the settings API
-  refuses one), and at ingestion it carries the deployment's window for its source, so a source with a window
-  keeps no whole-file original there either (the window deletes item by item) and the deployment's window
+  refuses one), and at ingestion it carries the platform's window for its source, so a source with a window
+  keeps no whole-file original there either (the window deletes item by item) and the platform's window
   binds the workspace's items. Each one is tombstoned first,
   in the same partition as the deployment's (`AUDIT#tombstone#<source>`, which the audit-row guard
   protects; a `WS#{ws}#…` partition would be outside it) with the workspace in its sort key and row
@@ -530,7 +540,7 @@ How it works:
   fails (`Run failed (ValueError)`) before that row, or anything after it on its page, is deleted, and stops
   there; the daily retention run skips the row and counts it instead (`unscoped_rows_skipped` on its audit
   row, metric `RetentionUnscopedRowsSkipped`; it may count a row more than once across a hand-over, above 0
-  is what matters), so the deployment's windows keep running. **Runbook:** an erasure that fails with
+  is what matters), so the windows keep running. **Runbook:** an erasure that fails with
   `Run failed (ValueError)` and does not name a whole source, or a retention audit row with
   `unscoped_rows_skipped`, means such a row exists: find it (a Scan of `voc-feedback` for a `pk` that
   starts `WS#` but has no `ws_` + 26-character id after it) and remove it by hand; until then every erasure

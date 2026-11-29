@@ -26,7 +26,8 @@ const usersHandler = read('lambda/api/users_handler.py')
 const projectAccess = read('lambda/shared/project_access.py')
 const categoryAccess = read('lambda/shared/category_access.py')
 const categoryConfig = read('lambda/shared/category_config.py')
-const sourceProfiles = read('lambda/shared/source_profiles.py')
+// The source id rule lives beside the windows since 7.133.00 (shared/source_profiles.py takes it from there).
+const sourceIdRule = read('lambda/shared/retention_defaults.py')
 
 /** `NAME: Final = <int>` in a Python module. */
 function pythonFinalInt(source: string, name: string): number {
@@ -84,7 +85,7 @@ describe('user tools: SPA ⇄ the routes', () => {
   })
 
   it('the source id rule is the source profiles\u2019 (Python spells the anchor \\Z)', () => {
-    const python = /SOURCE_ID_RE: Final = re\.compile\(r'([^']+)'\)/.exec(sourceProfiles)
+    const python = /SOURCE_ID_RE: Final = re\.compile\(r'([^']+)'\)/.exec(sourceIdRule)
     expect(at(python ?? [], 1)).toBe(SOURCE_ID_RE.source.replace(/\$$/, '\\Z'))
   })
 

@@ -32,6 +32,8 @@ ROW_KEY = {'pk': 'SETTINGS#sources', 'sk': 'config'}
 AUDIT_PK = 'AUDIT#source_default'
 TICKETS = {'id': 'tickets', 'label': 'Tickets', 'pii': 'allow', 'retention_days': None,
            'retention_legal_basis': None, 'restricted': False, 'dimension_defaults': {}, 'tags': []}
+#: What the GET answers for it: since 7.133.00 a profile's window is the platform's, and the GET answers none.
+TICKETS_SHOWN = {k: v for k, v in TICKETS.items() if k not in ('retention_days', 'retention_legal_basis')}
 
 
 @pytest.fixture
@@ -73,7 +75,7 @@ class TestGet:
     @pytest.mark.parametrize('stored', ['allow', 'redact', 'summary_only'])
     def test_a_saved_default_is_answered_as_saved(self, route, table, stored):
         _stored(table, default_pii=stored)
-        assert route('GET', '/settings/sources') == (200, {'sources': [TICKETS], 'default_pii': stored,
+        assert route('GET', '/settings/sources') == (200, {'sources': [TICKETS_SHOWN], 'default_pii': stored,
                                                            'default_pii_saved': True, 'feedback_form_pii': stored})
 
     def test_everyone_else_gets_the_public_view_and_the_forms_policy(self, route, table):

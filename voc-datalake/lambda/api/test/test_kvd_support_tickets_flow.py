@@ -39,6 +39,7 @@ from shared.test.moto_tables import (
     create_projects_table_with_type_index,
     mark_review_registries_backfilled,
 )
+from shared.test.source_profile_fixtures import put_moved_windows
 
 SUPPORT = {'id': 'support_tickets', 'label': 'Support tickets', 'pii': 'redact', 'restricted': True,
            'retention_days': 365}
@@ -216,6 +217,8 @@ def retention_tables() -> Iterator[dict]:
             tables['projects'] = mark_review_registries_backfilled(
                 create_projects_table_with_type_index(retention.PROJECTS_TABLE, resource))
         tables['aggregates'].put_item(Item=PROFILES_ROW)
+        # The window the run reads: the platform's row, as the 7.133.00 upgrade step leaves it.
+        put_moved_windows(tables['aggregates'], PROFILES_ROW['sources'])
         with patch.object(retention, 'get_dynamodb_resource', return_value=resource), \
                 patch.object(retention, 'get_s3_client', return_value=s3), \
                 patch.object(retention, 'RAW_DATA_BUCKET', 'bkt'):

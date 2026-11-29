@@ -51,6 +51,7 @@ from shared.project_keys import project_pk, project_type_pk
 from shared.project_writes import is_verification_fixture_project
 from shared.retention import PROJECT_COUNTER
 from shared.test.moto_tables import mark_review_registries_backfilled
+from shared.test.source_profile_fixtures import put_moved_windows
 
 MARKER_KEY: Final = {'pk': MARKER['pk'], 'sk': MARKER['sk']}
 NOT_BACKFILLED_ERROR: Final = 'ReviewRegistriesNotBackfilled'
@@ -135,9 +136,13 @@ def _erase_reviewer_one(aws, context, job_id: str = JOB_ID) -> dict[str, Any]:
 
 
 def _retain_web(aws) -> None:
-    """A 30-day window on the web source."""
-    aws['aggregates'].put_item(Item={'pk': 'SETTINGS#sources', 'sk': 'config',
-                                     'sources': [{'id': 'web', 'retention_days': 30}]})
+    """A 30-day window on the web source (the platform's row, 7.133.00)."""
+    put_moved_windows(aws['aggregates'], [{'id': 'web', 'retention_days': 30}])
+
+
+def _no_window(aws) -> None:
+    """The platform's row present and empty: a deployment that retains nothing (7.133.00; an absent row fails)."""
+    put_moved_windows(aws['aggregates'], [])
 
 
 def _window(context) -> dict[str, Any]:
@@ -278,6 +283,7 @@ class TestEveryOtherRunOwesItsLineage:
         _erase_reviewer_one(aws, worker_context)
         assert (_owed(aws)['sources'], _persona(aws)) == (['web'], ['f1', 'f9'])
         mark_review_registries_backfilled(aws['projects'])
+        _no_window(aws)
 
         result = _window(worker_context)
 
@@ -287,6 +293,7 @@ class TestEveryOtherRunOwesItsLineage:
         assert _audits(aws)[-1]['lineage_owed_replayed'] is True
 
     def test_a_daily_run_with_nothing_owed_and_no_window_reads_no_project(self, aws, worker_context):
+        _no_window(aws)
         with calls_on_projects(aws) as calls:
             result = _window(worker_context)
         assert (result['status'], calls) == ('completed', [])
@@ -643,6 +650,7 @@ class TestEveryRunThatCannotReplaySaysSo:
                                            registries.RESULT: registries.REGISTRIES_NOT_BACKFILLED})
         capsys.readouterr()
         _unmark(aws)
+        _no_window(aws)
 
         result = _window(worker_context)
 

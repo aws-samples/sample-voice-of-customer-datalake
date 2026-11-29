@@ -17,6 +17,7 @@ from boto3.dynamodb.conditions import ConditionExpressionBuilder, Key
 from jobs.retention import copies, handler, lineage
 from jobs.retention.test.conftest import BUCKET, days_ago, erasure_job, erasure_rows, put_feedback
 from shared import retention
+from shared.test.source_profile_fixtures import put_moved_windows
 
 WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 WS_TWO = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
@@ -258,12 +259,11 @@ class TestErasureReachesWorkspaces:
 
 
 class TestRetentionWindowsReachWorkspaces:
-    """A workspace's message is processed under the deployment's source profiles, so their windows bind it too."""
+    """The platform's windows (7.133.00) bind every workspace's items as they bind the deployment's."""
 
     @staticmethod
     def _window(aws, days: int = 30) -> None:
-        aws['aggregates'].put_item(Item={'pk': 'SETTINGS#sources', 'sk': 'config', 'sources': [
-            {'id': 'web', 'retention_days': days, 'retention_legal_basis': BASIS}]})
+        put_moved_windows(aws['aggregates'], [{'id': 'web', 'retention_days': days, 'retention_legal_basis': BASIS}])
 
     def test_a_window_deletes_expired_workspace_items_with_every_copy_in_two_workspaces(self, aws, worker_context):
         self._window(aws)

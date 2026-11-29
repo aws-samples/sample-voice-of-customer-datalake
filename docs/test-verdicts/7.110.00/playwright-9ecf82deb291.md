@@ -1,12 +1,12 @@
 ---
 item: 7.110.00
 test: voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts::workspace administration > a platform admin cannot create a workspace with the reserved slug default
-digest: 2ae77ce37592417bd63529b677ee16d129e23fb80da6fbebf1a4e13ee44a2a60
+digest: 59995c2430c72c72ae0abaa0f2b4af798ff7a57594c112d9e3a53f8737aa48c0
 verdict: ACCEPT
-evaluator: voc-eval/15
+evaluator: voc-eval/28
 author: voc-lead-3h/m0b
-sha: 431b352de3543adf6f686635474acc4d7c92981e
-tree: d71d245a03aedcdb1a63d03a0380eed2168826ec
+sha: a7c576ec6
+tree: 494f2e2d9e177662c6fa071d17f95638178eb611
 checks:
   tests_item: true
   real_path: true
@@ -101,3 +101,4 @@ After `workspacePath.ts` was copied back and `cmp` showed it byte-identical to t
 - **Fails on the break.** With the web check reverted it fails at the field's `aria-invalid`.
 - **Stable.** Green 3/3; Playwright's web-first expectations, no sleep.
 - **Runs in the gate.** `brief` resolved the title; the spec is in the mock list; its mock-only guard did not skip.
+- **Judged again** by voc-eval/28 on 7.133.00's committed tree (494f2e2d; its digest moved with e2e/lib/env.ts, where retention-windows joined MOCK_SPEC_NAMES): the same break, the web app's check, red at the slug field's aria-invalid, then green 3/3 (3.1, 2.2, 2.1 s) on the dev mock 3418/5418.

@@ -1,4 +1,6 @@
-"""An upload's profile carries the deployment's retention window, as every other ingestion path does (7.108.00).
+"""An upload's profile carries the retention window, as every other ingestion path does (7.108.00); since 7.133.00
+the platform row's (shared/retention_defaults.py), which the fixture writes as the upgrade step moved it from the
+deployment's profiles.
 
 A workspace's profile refuses a retention window (``workspace_profiles_problem``): the window is the deployment's
 and voc-retention applies it to every workspace's items. ``cached_source_profile_strict`` merges that window into a
@@ -19,10 +21,12 @@ import pytest
 from botocore.exceptions import ClientError
 from moto import mock_aws
 
-from shared import source_profiles
+from shared import retention_defaults, source_profiles
 from shared.ingest_archive import upload_profile
+from shared.retention_defaults import RETENTION_DEFAULTS_KEY
 from shared.source_policy import ARCHIVE_FILE, ARCHIVE_ITEM, archive_mode
 from shared.source_profiles import SOURCES_SETTINGS_KEY, SourceProfilesUnavailable, cached_source_profile_strict
+from shared.test.source_profile_fixtures import put_moved_windows
 from shared.workspace_settings import settings_key
 from shared.ws_repo import WorkspaceScope
 
@@ -58,12 +62,17 @@ def table() -> Iterator[Any]:
             BillingMode='PAY_PER_REQUEST')
         aggregates.put_item(Item={**SOURCES_SETTINGS_KEY, 'sources': DEPLOYMENT})
         aggregates.put_item(Item={**settings_key(WS, 'sources'), 'sources': WORKSPACE})
+        # Since 7.133.00 the windows are the platform row's, as the upgrade step moved them from these profiles.
+        put_moved_windows(aggregates, DEPLOYMENT)
         resource = SimpleNamespace(Table=lambda name: aggregates if name == TABLE else None)
         source_profiles.clear_source_profiles_cache()
+        retention_defaults.clear_retention_defaults_cache()
         with patch.dict('os.environ', {'AGGREGATES_TABLE': TABLE}), \
-                patch.object(source_profiles, 'get_dynamodb_resource', return_value=resource):
+                patch.object(source_profiles, 'get_dynamodb_resource', return_value=resource), \
+                patch.object(retention_defaults, 'get_dynamodb_resource', return_value=resource):
             yield aggregates
         source_profiles.clear_source_profiles_cache()
+        retention_defaults.clear_retention_defaults_cache()
 
 
 def _window(profile: dict[str, Any]) -> tuple[object, object]:
@@ -103,19 +112,28 @@ def test_a_workspace_upload_of_an_unwindowed_source_still_keeps_the_whole_file(t
 
 
 def test_a_workspace_upload_fails_closed_when_the_deployments_window_is_unreadable(table):
+    """The window a workspace's upload takes (the deployment's, 7.108.00) is the platform row's since 7.133.00
+    (shared/retention_defaults.py): that row unreadable is the 503. The name is kept, as the roadmap registry names
+    it."""
     def get_item(Key, **options):
-        if Key == SOURCES_SETTINGS_KEY:
+        if Key == RETENTION_DEFAULTS_KEY:
             raise ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'GetItem')
         return table.get_item(Key=Key, **options)
 
     with pytest.raises(SourceProfilesUnavailable):
-        upload_profile(SimpleNamespace(get_item=get_item), 'webscraper', SCOPE)
+        archive_mode(upload_profile(SimpleNamespace(get_item=get_item), 'webscraper', SCOPE))
 
 
 def test_a_workspace_upload_fails_closed_when_the_deployments_row_is_corrupt(table):
-    """A deployment row that does not parse (a ValueError) is the 503 too, as the strict reader's: never an upload
-    filed without the window it may have."""
-    table.put_item(Item={**SOURCES_SETTINGS_KEY, 'sources': [{'id': 'Not A Source Id'}]})
+    """The window's row (the platform's since 7.133.00) that does not parse is the 503 too, as the strict reader's:
+    never an upload filed without the window it may have. The name is kept, as the roadmap registry names it."""
+    table.put_item(Item={**RETENTION_DEFAULTS_KEY, 'state': 'stripped', 'windows': [{'id': 'Not A Source Id'}]})
 
     with pytest.raises(SourceProfilesUnavailable):
-        upload_profile(table, 'webscraper', SCOPE)
+        archive_mode(upload_profile(table, 'webscraper', SCOPE))
+
+
+def test_a_workspace_upload_takes_no_window_from_the_deployments_profiles(table):
+    """The deployment's profiles still hold their windows (before the strip): the platform row's empty list wins."""
+    put_moved_windows(table, [])
+    assert _window(upload_profile(table, 'webscraper', SCOPE)) == (None, None)

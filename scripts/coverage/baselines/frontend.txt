@@ -26,7 +26,6 @@ voc-datalake/frontend/src/components/FeedbackRedirect.tsx 0.00   # 0/2
 voc-datalake/frontend/src/components/PersonaExportMenu/PersonaExportMenu.tsx 63.63   # 7/11
 voc-datalake/frontend/src/components/PersonaExportMenu/personaToMarkdown.ts 41.46   # 34/82
 voc-datalake/frontend/src/components/PrototypeRenderer.tsx 47.16   # 25/53
-voc-datalake/frontend/src/components/SourcesManager/SourceProfileEditor.tsx 68.75   # 11/16
 voc-datalake/frontend/src/components/SourcesManager/piiPolicy.ts 66.66   # 2/3
 voc-datalake/frontend/src/config/menuConfig.ts 75.00   # 6/8
 voc-datalake/frontend/src/pages/Agents/AgentPersonas.tsx 0.00   # 0/23

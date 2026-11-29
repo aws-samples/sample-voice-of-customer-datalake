@@ -5,6 +5,7 @@ from boto3.dynamodb.conditions import Key
 from jobs.retention import handler
 from jobs.retention.test.conftest import BUCKET, days_ago
 from shared.digests import sha256_hex
+from shared.test.source_profile_fixtures import put_moved_windows
 
 JOB_ID = 'er_0123456789ab'
 
@@ -31,7 +32,9 @@ def _versions(aws, key: str) -> int:
 
 
 def _profiles(aws, *profiles: dict) -> None:
+    """The profiles, and their windows in the platform's row, which the run reads (7.133.00)."""
     aws['aggregates'].put_item(Item={'pk': 'SETTINGS#sources', 'sk': 'config', 'sources': list(profiles)})
+    put_moved_windows(aws['aggregates'], list(profiles))
 
 
 def _audit(aws) -> list[dict]:
@@ -82,12 +85,15 @@ def test_retention_with_no_retained_source_deletes_nothing_but_audits(aws, worke
     assert len(_audit(aws)) == 1
 
 
-def test_unreadable_profiles_fail_the_run_without_deleting(aws, worker_context):
-    aws['aggregates'].put_item(Item={'pk': 'SETTINGS#sources', 'sk': 'config', 'sources': [{'id': 'BAD ID'}]})
+def test_unreadable_windows_fail_the_run_without_deleting(aws, worker_context):
+    """7.133.00: the windows are the platform row's; a corrupt one fails the run by name (a corrupt profiles row no
+    longer reaches the run, which reads no profile)."""
+    aws['aggregates'].put_item(Item={'pk': 'PLATFORM#retention', 'sk': 'config', 'state': 'stripped',
+                                     'windows': [{'id': 'BAD ID', 'retention_days': 30}]})
     _seed(aws, 'a', 'web', days_ago(4000))
     assert handler.handle_event({'mode': 'retention'}, worker_context)['status'] == 'failed'
     assert _ids(aws) == {'a'}
-    assert _audit(aws)[0]['error'] == 'Run failed (ValueError)'
+    assert _audit(aws)[0]['error'].startswith('Run failed (RetentionWindowsNotMoved)')
 
 
 def test_whole_upload_and_foreign_archives_are_never_deleted(aws, worker_context):

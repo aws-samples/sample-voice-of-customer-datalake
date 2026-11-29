@@ -9,6 +9,7 @@ from jobs.retention import handler
 from jobs.retention.test.conftest import BUCKET, days_ago, put_feedback
 from shared.digests import sha256_hex
 from shared.retention import silver_source_prefix
+from shared.test.source_profile_fixtures import put_moved_windows
 
 JOB_ID = 'er_00000000beef'
 BASIS = 'GDPR art. 17 request #456'
@@ -46,8 +47,7 @@ def test_an_erased_item_takes_every_kept_version_with_it(aws, worker_context):
 
 
 def test_a_retention_delete_takes_the_kept_versions_too(aws, worker_context):
-    aws['aggregates'].put_item(Item={'pk': 'SETTINGS#sources', 'sk': 'config', 'sources': [
-        {'id': 'web', 'label': 'Web', 'retention_days': 30, 'retention_legal_basis': BASIS}]})
+    put_moved_windows(aws['aggregates'], [{'id': 'web', 'retention_days': 30, 'retention_legal_basis': BASIS}])
     put_feedback(aws, 'old', date=days_ago(400))
     _kept_version(aws, 'web', 'old')
 

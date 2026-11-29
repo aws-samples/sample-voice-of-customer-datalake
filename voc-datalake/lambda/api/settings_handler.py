@@ -53,6 +53,7 @@ from shared import (
     reference_urls,
     reprocess_jobs,
     reprocess_slices,
+    retention_windows_routes,
     web_search_model_probe,
 )
 from shared import email_intake_settings as inbox
@@ -143,6 +144,7 @@ from shared.retention import (
     ERASURE_OPTIONAL_COUNTERS,
     SOURCE_FIELD,
 )
+from shared.retention_defaults import WINDOW_FIELDS, carried_windows, read_row
 from shared.scope_names import (
     HiddenNames,
     component_names_hidden,
@@ -172,6 +174,7 @@ from shared.source_profiles import (
     stored_default_pii,
     stored_profiles,
     validate_source_profiles,
+    window_fields_problem,
     workspace_profiles_problem,
 )
 from shared.timestamps import now_iso, parse_iso
@@ -255,6 +258,10 @@ app.include_router(appearance_routes.app)
 # and no jobs-table action.
 forms_v2_draft_routes.bind_aggregates_table(lambda: aggregates_table)
 app.include_router(forms_v2_draft_routes.app)
+# The platform's retention windows (7.133.00), GET and PUT /settings/retention-windows
+# (shared/retention_windows_routes.py): the one route that sets a window, the deployment's admins' until the mark.
+retention_windows_routes.bind_aggregates_table(lambda: aggregates_table)
+app.include_router(retention_windows_routes.app)
 # A form report's AI summary (7.63.00), POST /settings/form-reports and GET /settings/form-reports/{job_id}
 # (shared/forms_report_routes.py): beside the drafts, on their table binding, workspace resolution and hourly counter.
 app.include_router(forms_report_routes.app)
@@ -2001,7 +2008,11 @@ def get_sources_route():
     source's own profile, else the scope's default), so the form builder's notice reaches everyone who builds a form.
     The profiles and the default are read apart: corrupt profiles answer none, as before; a corrupt default is a 500
     for the editors (never "none saved": their page would offer to save over it) and leaves ``feedback_form_pii`` out
-    of everyone else's answer."""
+    of everyone else's answer.
+
+    No profile answers a retention window (7.133.00): the windows are the platform's retention defaults, answered by
+    ``GET /settings/retention-windows`` (shared/retention_windows_routes.py), so a window a profile still holds before
+    the upgrade step strips it is never shown as the one that applies."""
     event = app.current_event.raw_event
     context = request_workspace(event, FAILED_SOURCES_READ)
     scope = optional_scope(context)
@@ -2021,8 +2032,13 @@ def get_sources_route():
     if _sees_full_config(event, context):
         if not readable:
             raise ServiceError(_DEFAULT_UNREADABLE)
-        return {'sources': profiles, **_default_view(saved, scope), **forms}
+        return {'sources': [_without_window(profile) for profile in profiles], **_default_view(saved, scope), **forms}
     return {'sources': [{key: p[key] for key in ('id', 'label', 'restricted')} for p in profiles], **forms}
+
+
+def _without_window(profile: dict) -> dict:
+    """``profile`` without its retention window and basis (they are the platform's, shared/retention_defaults.py)."""
+    return {key: value for key, value in profile.items() if key not in WINDOW_FIELDS}
 
 
 def _default_view(saved: str | None, scope: WorkspaceScope | None) -> dict[str, Any]:
@@ -2045,8 +2061,10 @@ class _StoredSources:
     """``scope``'s profiles row as a save reads it: the ids and policies a save keeps (none when the profiles are
     corrupt: a reserved id is then refused, the safe side), the stored ``default_pii`` as read (any value, a corrupt
     one included: the write's condition and the carry use it exactly) and as a policy (None when absent or corrupt),
-    and who set the default (``default_pii_set``, carried exactly while the default is kept)."""
+    and who set the default (``default_pii_set``, carried exactly while the default is kept). ``profiles``: the stored
+    profiles themselves, whose windows a deployment's save carries until the upgrade step strips them (7.133.00)."""
 
+    profiles: list[dict[str, Any]]
     ids: frozenset[str]
     pii: dict[str, str]
     raw_default: Any
@@ -2067,7 +2085,7 @@ def _stored_sources(scope: WorkspaceScope | None) -> _StoredSources:
     except ValueError:
         logger.warning('The stored default PII policy is invalid; a save without one keeps it')
         default = None
-    return _StoredSources(frozenset(p['id'] for p in profiles), {p['id']: p['pii'] for p in profiles},
+    return _StoredSources(profiles, frozenset(p['id'] for p in profiles), {p['id']: p['pii'] for p in profiles},
                           raw_default, default, item.get('default_pii_set'))
 
 
@@ -2141,7 +2159,7 @@ def put_sources_route():
     """Replace the source profiles (an admin's: the workspace's with ``X-Workspace-Id``, the deployment's without
     it). ``dimension_defaults`` must name configured dimensions/values (the same scope's). A workspace's profile sets
     no retention window and no Radar brand (400, shared/source_profiles.py ``workspace_profiles_problem``): the
-    deployment's window binds every item, and a workspace's Radar takes no reviews yet.
+    platform's window binds every item, and a workspace's Radar takes no reviews yet.
 
     ``default_pii`` (7.122.00, optional): what the scope's sources without a profile get, one of ``PII_POLICIES``
     (400 otherwise); absent, the stored value is kept exactly (absent stays absent). With it, ``default_pii_read``
@@ -2150,26 +2168,35 @@ def put_sources_route():
     its stored policy, or, new, starts at the scope's default once saved, else ``redact``. The row is written
     conditional on the stored default as read (409 when another save changed it meanwhile); a change of the default
     writes its audit row (``SOURCE_DEFAULT_AUDIT_PK``) in the same transaction and its ``default_pii_set`` ({by, at})
-    on the row; a save that keeps the default carries ``default_pii_set`` exactly (a new deployment's seed's included)."""
+    on the row; a save that keeps the default carries ``default_pii_set`` exactly (a new deployment's seed's included).
+
+    The deployment's profiles set no window either since 7.133.00 (400, ``window_fields_problem``): the windows are
+    the platform's retention defaults, set through ``PUT /settings/retention-windows``. Until the upgrade step has
+    stripped the windows from the deployment's stored profiles, this save keeps each stored window on its profile
+    (shared/retention_defaults.py ``carried_windows``), for the older code that still reads them there. A save that
+    lands in the instant between reading the row and the step's strip puts that copy back after the strip: no reader
+    takes it, and the step's next run names it (``windows_in_profiles``) until the next save drops it."""
     event = app.current_event.raw_event
     # A write: the caller's role from the table, not the warm cache.
     context = request_workspace(event, FAILED_SOURCES_SAVE, fresh=True)
     require_settings_admin(event, context)
     scope = optional_scope(context)
     body = json_object_body(app)
-    if scope is not None:
-        # Checked on the list as sent: normalising drops a legal basis or Radar domains sent without their field.
-        problem = workspace_profiles_problem(body.get('sources'))
-        if problem is not None:
-            raise ValidationError(problem)
+    # Checked on the list as sent: normalising drops a legal basis or Radar domains sent without their field.
+    sent = body.get('sources')
+    problem = workspace_profiles_problem(sent) if scope is not None else window_fields_problem(sent)
+    if problem is not None:
+        raise ValidationError(problem)
     requested = _requested_default_pii(body)
     dimensions = _stored_dimensions_or_500(scope)
     stored = _stored_sources(scope)
     if requested is not None and _stale_read(body, stored.raw_default):
         raise ConflictError(_DEFAULT_CHANGED)
     saved = requested or stored.default
-    sources = _validated_list('sources', lambda value: validate_source_profiles(
-        value, dimensions, stored.ids, stored_pii=stored.pii, new_pii=saved or PII_REDACT))
+    sources = [_without_window(profile) for profile in _validated_list('sources', lambda value: validate_source_profiles(
+        value, dimensions, stored.ids, stored_pii=stored.pii, new_pii=saved or PII_REDACT))]
+    # The deployment's row keeps each stored window for the older code until the upgrade step strips them (7.133.00).
+    written = sources if scope is not None else carried_windows(sources, stored.profiles, read_row(_configured_table()))
     now = now_iso()
     # A change of the default, and only a change, is audited, and names its setter on the row.
     audit = (_audit_row(scope, stored.raw_default, requested, event, now)
@@ -2178,7 +2205,7 @@ def put_sources_route():
     kept = stored.raw_default if requested is None else requested
     setter = {'by': audit['by'], 'at': now} if audit is not None else stored.default_set
     item = {**config_key(SOURCES_KIND, SOURCES_SETTINGS_KEY, scope),
-            'sources': sources, 'updated_at': now, 'updated_by': _caller_label(event),
+            'sources': written, 'updated_at': now, 'updated_by': _caller_label(event),
             **({} if kept is None else {'default_pii': kept}),
             **({} if setter is None else {'default_pii_set': setter})}
     _write_sources_row(scope, item, _default_condition(stored.raw_default), audit)

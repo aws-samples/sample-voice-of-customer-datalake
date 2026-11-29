@@ -54,7 +54,7 @@ describe('the voc-adoption-rollup job', () => {
 
   it('is told its five tables and nothing else', () => {
     expect(Object.keys(worker().Environment.Variables).sort(byCodeUnit)).toStrictEqual(['AGENTS_TABLE',
-      'AGGREGATES_TABLE', 'CONVERSATIONS_TABLE', 'LOG_LEVEL', 'POWERTOOLS_SERVICE_NAME', 'PROJECTS_TABLE',
+      'AGGREGATES_TABLE', 'APP_VERSION', 'CONVERSATIONS_TABLE', 'LOG_LEVEL', 'POWERTOOLS_SERVICE_NAME', 'PROJECTS_TABLE',
       'WORKSPACES_TABLE']);
   });
 

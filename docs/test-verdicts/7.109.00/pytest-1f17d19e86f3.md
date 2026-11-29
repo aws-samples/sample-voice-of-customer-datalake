@@ -1,12 +1,12 @@
 ---
 item: 7.109.00
 test: voc-datalake/lambda/jobs/retention/test/test_whole_file_review.py::test_an_erasure_by_email_lists_a_workspace_paste_file_for_review
-digest: 6bb83d5cd86ac90aea3e4f7bce13f630ced78e2b726de6e63c2daa3d9fc92381
+digest: 97b163b799fc31f8c3c38e8dec2ff745b17f76754cd7bc71868c68b61850ab6e
 verdict: ACCEPT
-evaluator: eval-bf2/1
+evaluator: voc-eval/28
 author: voc-lead-3h/bf-whole
-sha: 47b79594b4c422aec2d0cce775ae0e1f23d70eec
-tree: 51d6a05e61a498eba9bb0426a78c47c32e71fd5b
+sha: a7c576ec6
+tree: 494f2e2d9e177662c6fa071d17f95638178eb611
 checks:
   tests_item: true
   real_path: true
@@ -30,60 +30,64 @@ was never listed. This test covers a workspace's paste file.
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/jobs/retention/test/test_whole_file_review.py::test_an_erasure_by_email_lists_a_workspace_paste_file_for_review
 ```
 
-Each run below added `-p no:randomly` to this command, as the coordinator's brief asked.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` was made equal to the author's tree (494f2e2d), on Python 3.15.2. The author's tree was not edited.
 
 ## Break
 
-`whole_upload_key` drops `manual_import/` from the folders it recognises, so a paste file is no longer taken for a
-whole file. The break was made on the staged tree in the evaluation worktree, which was backed up first and restored
-byte for byte afterwards (`cmp` against the backup, `git diff --stat -- voc-datalake` empty).
+`whole_upload_key` finds no whole file for any item, as before 7.109.00 told them apart.
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/retention.py b/voc-datalake/lambda/shared/retention.py
 --- a/voc-datalake/lambda/shared/retention.py
 +++ b/voc-datalake/lambda/shared/retention.py
-@@ -557,7 +557,7 @@ def whole_upload_key(item: Mapping[str, Any], bucket: str) -> str | None:
+@@ -552,7 +552,7 @@
+     so items stored before 7.109.00 are covered too. None for no URI, another bucket, a folder or a ``..`` key.
+     """
+     key = _raw_uri_key(item, bucket)
+-    if key is None:
++    if True:
+         return None
      root = raw_root(item_scope(item))
      if not key.startswith(root):
-         return key
--    if not key.removeprefix(root).startswith((*_WHOLE_UPLOAD_FOLDERS, _PASTE_FOLDER)):
-+    if not key.removeprefix(root).startswith(_WHOLE_UPLOAD_FOLDERS):
-         return None
-     # The item's own per-item copy there (in a whole-file folder a versioned one only: ``_own_raw_key``) goes with it.
-     return None if item_raw_objects(item, bucket) is not None else key
 ```
 
 ## Red
 
 ```
+collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_whole_file_review.py F      [100%]
-_______ test_an_erasure_by_email_lists_a_workspace_paste_file_for_review _______
 voc-datalake/lambda/jobs/retention/test/test_whole_file_review.py:205: in test_an_erasure_by_email_lists_a_workspace_paste_file_for_review
-    assert _after(aws, paste) == (True, [paste])
 E   AssertionError: assert (True, []) == (True, ['ws/w...3e5f60.json'])
+E     
 E     At index 1 diff: [] != ['ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/raw/manual_import/2026/01/01/0b6f6c1e-9d55-4a1e-8f4b-2a7d1c3e5f60.json']
+E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/retention/test/test_whole_file_review.py::test_an_erasure_by_email_lists_a_workspace_paste_file_for_review
-========================= 1 failed, 1 warning in 0.46s =========================
+========================= 1 failed, 1 warning in 0.65s =========================
 ```
 
 ## Green
 
+After `retention.py` was copied back and compared byte-identical:
+
 ```
+collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_whole_file_review.py .      [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
+========================= 1 passed, 1 warning in 0.56s =========================
 ```
 
 ```
+collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_whole_file_review.py .      [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+========================= 1 passed, 1 warning in 0.57s =========================
 ```
 
 ```
+collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_whole_file_review.py .      [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
+========================= 1 passed, 1 warning in 0.60s =========================
 ```
 
-The warning is the hypothesis plugin's notice about `norecursedirs`. It is not a skip or a failure.
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -99,3 +103,4 @@ The warning is the hypothesis plugin's notice about `norecursedirs`. It is not a
   hits the paste rule alone.
 - **Stable.** Green 3/3 after the restore, with no sleeps or wall-clock waits.
 - **Runs in the gate.** The brief resolved the test, and `validate.sh --only features` checks it.
+- **Judged again** by voc-eval/28 on tree 494f2e2d (the test file or a suite it imports changed, so its digest moved): the Break, Red and Green above are that run's, made in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

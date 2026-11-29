@@ -4,10 +4,13 @@ The only Lambda that deletes customer feedback (``shared/retention.py`` says
 what and how), and only for a legal obligation (TENETS.md D5). Two modes:
 
 - ``{"mode": "retention"}`` — the daily schedule (an event without ``mode``
-  reads the same). Deletes items of every source whose profile sets
+  reads the same). Deletes items of every source whose window sets
   ``retention_days`` and whose ``date`` is older than the cutoff, under the
-  profile's ``retention_legal_basis`` (``shared/legal_basis.py``). Nothing is
-  deleted when no profile sets one, or when the profiles cannot be read.
+  window's ``retention_legal_basis`` (``shared/legal_basis.py``). The windows are the platform's retention defaults
+  (``PLATFORM#retention``, shared/retention_defaults.py, since 7.133.00), never a source profile's. Nothing is
+  deleted when no source has one, or when the row cannot be read; an absent or corrupt row, or one the upgrade step
+  has not finished (the step has not run, or not to its end) fails the run by name, ``RetentionWindowsNotMoved``,
+  which the run's alarm counts.
 - ``{"mode": "erase", "job_id": "er_<12 hex>", "value": ...}`` — started by
   ``POST /settings/erasure`` (async invoke). The job row (``pk JOB#erasure``)
   holds the field, the optional source, the legal basis and the value's
@@ -106,7 +109,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, Final, NoReturn
+from typing import Any, ClassVar, Final, NoReturn
 
 from boto3.dynamodb.conditions import ConditionBase
 from botocore.exceptions import BotoCoreError, ClientError
@@ -163,8 +166,9 @@ from shared.retention import (
     WORKSPACE_ERASE_FIELDS,
     WORKSPACE_ITEM_COUNTER,
 )
+from shared.retention_defaults import STATE_STRIPPED, RetentionDefaultsMissing, load_windows
 from shared.source_erasure import refresh_source_lock, release_source_lock
-from shared.source_profiles import SOURCE_ID_RE, load_source_profiles
+from shared.source_profiles import SOURCE_ID_RE
 from shared.warm_init import warm_at_init
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, message_scope, scope_from_message
 
@@ -267,16 +271,32 @@ def _tables() -> dict[str, Any]:
 # Run setup (one per mode)
 # ============================================
 
+class RetentionWindowsNotMoved(registries.NeedsAnAdmin):
+    """The platform's retention defaults are absent or corrupt (7.133.00): the run fails by name before it reads or
+    deletes anything, never taking "no row" for "no window"."""
+
+    what_to_do: ClassVar[str] = ('the retention windows have not moved to the platform yet, or their move has not '
+                                 'finished: run scripts/retention/move_windows.py --apply (docs/deployment.md), then '
+                                 'the run again')
+
+
 def _retention_setup(aggregates_table: Any, run: dict[str, Any]) -> Filters | None:
-    """The scan filters for today's retention run, or None when nothing is retained."""
-    profiles = load_source_profiles(aggregates_table)
-    cutoffs = retention.retention_cutoffs(profiles, datetime.now(UTC).date())
+    """The scan filters for today's retention run, or None when nothing is retained. The windows and their bases
+    are the platform's (shared/retention_defaults.py, 7.133.00), read strongly consistent; an absent or corrupt row
+    fails the run (``RetentionWindowsNotMoved``), and so does a row the upgrade step has not finished (``written``):
+    until its strip, a release rolled back meanwhile could have changed the profiles' copy, and the step rewrites the
+    row from it, so the run deletes only under the row that is the one copy (``stripped``)."""
+    try:
+        windows = load_windows(aggregates_table, state=STATE_STRIPPED)
+    except RetentionDefaultsMissing as e:
+        raise RetentionWindowsNotMoved from e
+    cutoffs = retention.retention_cutoffs(list(windows.values()), datetime.now(UTC).date())
     if not cutoffs:
         return None
     run['cutoffs'] = cutoffs
-    # Each retained source's basis; a profile saved before 6.00.00 reads "not recorded".
-    run['legal_bases'] = {str(profile['id']): legal_basis_or_legacy(profile.get('retention_legal_basis'))
-                          for profile in profiles if str(profile['id']) in cutoffs}
+    # Each retained source's basis; a window saved before 6.00.00 reads "not recorded".
+    run['legal_bases'] = {source: legal_basis_or_legacy(windows[source].get('retention_legal_basis'))
+                          for source in cutoffs}
     return lambda store: retention.retention_filter(cutoffs, store)
 
 

@@ -82,8 +82,8 @@ def _unreadable[T](source: str, fallback: T) -> T:
 
 def source_archive_mode(source: str, scope: WorkspaceScope | None = None) -> str:
     """``source``'s archive mode (``shared.source_policy.archive_mode``: ``none`` / ``item`` / ``file``), under
-    ``scope``'s workspace's profile for a writer in a workspace (with the deployment's retention window,
-    ``cached_source_profile_strict``), the deployment's without one.
+    ``scope``'s workspace's profile for a writer in a workspace, the deployment's without one, each with the platform's
+    retention window (``cached_source_profile_strict``, 7.133.00).
 
     Read strictly: an unreadable profile is ``none`` (logged), so nothing is archived under the
     allow default. Never raises.

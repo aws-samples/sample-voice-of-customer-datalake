@@ -1,12 +1,12 @@
 ---
 item: 7.109.01
 test: voc-datalake/lambda/jobs/retention/test/test_project_erasure.py::TestAnErasureByEmailReachesTheWorkspacesProjects::test_a_workspaces_product_context_and_a_proposals_left_out_source_are_judged_by_their_routes
-digest: ca9aa59bae4727525739fbcd8706ce98439b20c3e8b0b53efe9c323180e3ca0d
+digest: bd86f70fdc47de1a3af750498d228d6c4b3fb69189e16c765901331bef6eb44c
 verdict: ACCEPT
-evaluator: voc-e7109-01/evaluator
+evaluator: voc-eval/32
 author: voc-p7109-01/author
-sha: b9208710c8f5cc70349503d564c7db398d5b2b77
-tree: d8e9012ed0d371596f8044961a2a14a13ed737e3
+sha: d8e375dab
+tree: 1884a77011541ad6a04b6b33010d5d6cbd048947
 checks:
   tests_item: true
   real_path: true
@@ -31,13 +31,11 @@ and nothing is rewritten. The workspace's exports, which copy those rows, are cl
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/jobs/retention/test/test_project_erasure.py::TestAnErasureByEmailReachesTheWorkspacesProjects::test_a_workspaces_product_context_and_a_proposals_left_out_source_are_judged_by_their_routes
 ```
 
-Every run below is this command, run from the root of a scratch copy of the staged tree (`git archive
-d8e9012ed0d371596f8044961a2a14a13ed737e3` into `<scratch>`, its `voc-datalake/.venv` a link to the worktree's
-`<venv>`), prefixed with `nice -n 10`. The shared worktree was not edited.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` was made equal to the author's tree (1884a770), on Python 3.15.2. The author's tree was not edited.
 
 ## Break
 
-In the scratch copy, `_proposal_texts` no longer reads `skipped_sources`, the 7.109.01 fix taken out:
+`_proposal_texts` no longer reads `skipped_sources`, the 7.109.01 fix taken out (this verdict's original break).
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/project_people.py b/voc-datalake/lambda/jobs/retention/project_people.py
@@ -55,63 +53,43 @@ diff --git a/voc-datalake/lambda/jobs/retention/project_people.py b/voc-datalake
  def _context_texts(row: Mapping[str, Any]) -> list[str]:
 ```
 
-I ran two more breaks of my own, one at a time, each restored before the next. Each also went red on this command:
-
-- `_PROPOSAL_PROJECTION` without `#skipped`: the workspace's Query no longer returns the attribute. It fails the same
-  way, with the proposal's route missing.
-- `_context_texts` reading only a field that is text, not a list field's lines: the product context's route is
-  missing, and only the proposal is listed.
-
 ## Red
-
-The run lists only the product context's route. The proposal that names the address in a left-out source is not
-listed:
 
 ```
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_project_erasure.py F        [100%]
-
-=================================== FAILURES ===================================
-_ TestAnErasureByEmailReachesTheWorkspacesProjects.test_a_workspaces_product_context_and_a_proposals_left_out_source_are_judged_by_their_routes _
 voc-datalake/lambda/jobs/retention/test/test_project_erasure.py:412: in test_a_workspaces_product_context_and_a_proposals_left_out_source_are_judged_by_their_routes
-    assert erasure_rows(aws, JOB_ID)[0]['files_needing_review']['keys'] == [
 E   AssertionError: assert ['ws/ws_01JC3...duct-context'] == ['ws/ws_01JC3...ffffffffffff']
 E     
 E     Right contains one more item: 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/projects/proj_live_000001/product-proposals/pp_20261126T120005000000Z_ffffffffffff'
 E     Use -v to get more diff
-=========================== short test summary info ============================
 FAILED voc-datalake/lambda/jobs/retention/test/test_project_erasure.py::TestAnErasureByEmailReachesTheWorkspacesProjects::test_a_workspaces_product_context_and_a_proposals_left_out_source_are_judged_by_their_routes
-============================== 1 failed in 4.59s ===============================
+========================= 1 failed, 1 warning in 0.55s =========================
 ```
 
 ## Green
 
-After `project_people.py` was copied back and `cmp` showed it byte-identical to the staged blob:
+After `project_people.py` was copied back and compared byte-identical:
 
 ```
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_project_erasure.py .        [100%]
-
-============================== 1 passed in 6.00s ===============================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_project_erasure.py .        [100%]
-
-============================== 1 passed in 0.93s ===============================
+========================= 1 passed, 1 warning in 0.53s =========================
 ```
 
 ```
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_project_erasure.py .        [100%]
-
-============================== 1 passed in 0.87s ===============================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -143,3 +121,5 @@ voc-datalake/lambda/jobs/retention/test/test_project_erasure.py .        [100%]
   no sleep.
 - **Runs in the gate.** `brief` resolved the node, its file holds no skip or xfail mark, and `check` (run after
   `accept`) reports no problem for this test.
+- **Judged again** by voc-eval/28 on tree 494f2e2d (the test file or a suite it imports changed, so its digest moved): the Break, Red and Green above are that run's, made in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/32 on the carried tree (1884a770, recorded at d8e375dab), with this verdict's original break. voc-eval/28's re-record used another break (`_context` reading the deployment's partition), which was red only by a KeyError before the test's assertion and should not have been accepted; it is replaced by this run's Break, Red and Green, red at the assertion.

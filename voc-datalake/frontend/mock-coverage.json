@@ -5162,6 +5162,35 @@
   {
     "file": "api/sourceProfilesApi.ts",
     "method": "GET",
+    "call": "'/settings/retention-windows'",
+    "probes": [
+      {
+        "path": "/settings/retention-windows"
+      }
+    ]
+  },
+  {
+    "file": "api/sourceProfilesApi.ts",
+    "method": "PUT",
+    "call": "'/settings/retention-windows'",
+    "probes": [
+      {
+        "path": "/settings/retention-windows",
+        "body": {
+          "windows": [
+            {
+              "id": "support_tickets",
+              "retention_days": 365,
+              "retention_legal_basis": "Support terms, ticket retention"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "file": "api/sourceProfilesApi.ts",
+    "method": "GET",
     "call": "'/settings/sources'",
     "probes": [
       {

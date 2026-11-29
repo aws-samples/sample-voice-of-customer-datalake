@@ -10,8 +10,10 @@ from botocore.exceptions import ClientError
 
 from shared import pii_redaction
 from shared.ingest_archive import archive_per_item, policy_applied, prepare_messages, stamp_file_archive, upload_profile
+from shared.retention_defaults import RETENTION_DEFAULTS_KEY, STATE_STRIPPED
 from shared.source_policy import apply_source_policy
 from shared.source_profiles import SourceProfilesUnavailable, profile_for
+from shared.test.source_profile_fixtures import moved_windows
 
 NOW = datetime(2026, 1, 15, tzinfo=UTC)
 _PROFILES = [{'id': 'support_tickets', 'pii': 'redact', 'retention_days': 365},
@@ -19,8 +21,11 @@ _PROFILES = [{'id': 'support_tickets', 'pii': 'redact', 'retention_days': 365},
 
 
 def _table(sources):
+    """The profiles row, and the platform's windows moved from them (7.133.00: an upload reads both)."""
     table = MagicMock()
-    table.get_item.return_value = {'Item': {'sources': sources}}
+    platform = {'state': STATE_STRIPPED, 'windows': list(moved_windows(sources).values())}
+    table.get_item.side_effect = lambda Key, **_kw: {
+        'Item': platform if Key == RETENTION_DEFAULTS_KEY else {'sources': sources}}
     return table
 
 

@@ -6,11 +6,15 @@
  *   `{id, label, restricted}` (enough to name sources in pickers). Both read
  *   through the same lenient schema, so the missing fields take their defaults.
  * - `PUT /settings/sources` (admin) — validated server-side
- *   (`shared/source_profiles.py`).
+ *   (`shared/source_profiles.py`). No profile holds a retention window since 7.133.00.
+ * - `GET`/`PUT /settings/retention-windows` (the deployment's admins) — every source's retention window and its
+ *   legal basis, the platform's retention defaults (`shared/retention_defaults.py`), which every workspace's items
+ *   take too. The Sources editor shows them on the deployment's profiles (`withWindows`) and saves them first
+ *   (`windowsOf`), then the profiles.
  * - `POST /settings/erasure` (admin) → 202 `{job}`; `GET` → `{jobs, sources}`,
  *   jobs newest first. Every erasure states its `legal_basis` (required since
- *   6.00.00, ≤ 300 characters); so does a profile's retention period
- *   (`retention_legal_basis`, required on save when `retention_days` is set). The erased value is only ever hashed server-side; this
+ *   6.00.00, ≤ 300 characters); so does a retention window
+ *   (`retention_legal_basis`, required by `PUT /settings/retention-windows` with every window, 7.133.00). The erased value is only ever hashed server-side; this
  *   client never stores it either (the form clears it once the job is accepted).
  *   `field: 'source'` erases a whole source: `value` and `confirm` both carry
  *   the source id (the server refuses a mismatch), and `sources` lists the ids
@@ -138,6 +142,57 @@ export interface SourceSettingsWire {
   sources: SourceProfile[]
   default_pii?: PiiPolicy
   default_pii_read?: PiiPolicy | null
+}
+
+// ── Retention windows (7.133.00) ────────────────────────────────────────────
+
+/** One source's retention window and its legal basis, the platform's (`PLATFORM#retention`). */
+export interface RetentionWindow {
+  id: string
+  retention_days: number
+  /** null on a window set before 6.00.00 (it keeps running). */
+  retention_legal_basis: string | null
+}
+
+/** Strict, unlike the profiles: a window read wrong would be saved back as "keep forever", so an answer that does not
+ *  parse throws (the editor then shows the windows as unavailable) rather than dropping an entry. */
+const RetentionWindowSchema = z.object({
+  id: z.string().regex(SOURCE_ID_RE),
+  retention_days: z.number().int().min(MIN_RETENTION_DAYS).max(MAX_RETENTION_DAYS),
+  retention_legal_basis: z.string().trim().min(1).nullable().optional().transform((basis) => basis ?? null),
+})
+
+const WindowsEnvelopeSchema = z.object({ windows: z.array(RetentionWindowSchema) })
+
+/** The windows `GET`/`PUT /settings/retention-windows` answer; throws on an answer that is not one. */
+function normalizeRetentionWindows(raw: unknown): RetentionWindow[] {
+  return WindowsEnvelopeSchema.parse(raw).windows
+}
+
+/** Whether a windows answer says the upgrade step has finished (`state` `stripped`): only then may a window change. */
+function windowsSettled(raw: unknown): boolean {
+  return z.object({ state: z.literal('stripped') }).safeParse(raw).success
+}
+
+/** Each profile with its source's window from `windows` (none: kept forever): the Sources editor's view. */
+export function withWindows(profiles: readonly SourceProfile[], windows: readonly RetentionWindow[]): SourceProfile[] {
+  const byId = new Map(windows.map((window) => [window.id, window]))
+  return profiles.map((profile) => {
+    const window = byId.get(profile.id)
+    return { ...profile, retention_days: window?.retention_days ?? null, retention_legal_basis: window?.retention_legal_basis ?? null }
+  })
+}
+
+/** The windows the profiles set, for `PUT /settings/retention-windows`. */
+export function windowsOf(profiles: readonly SourceProfile[]): RetentionWindow[] {
+  return profiles.flatMap((profile) => profile.retention_days === null ? [] : [{
+    id: profile.id, retention_days: profile.retention_days, retention_legal_basis: profile.retention_legal_basis,
+  }])
+}
+
+/** The profiles as `PUT /settings/sources` takes them: no window (the server refuses one in a profile). */
+function withoutWindows(profiles: readonly SourceProfile[]): SourceProfile[] {
+  return profiles.map((profile) => ({ ...profile, retention_days: null, retention_legal_basis: null }))
 }
 
 /** A fresh profile with the contract defaults (keep forever, open), at `pii` (default `redact`, {@link newProfilePii}). */
@@ -335,6 +390,7 @@ export const sourceProfilesKey = () => ['source-profiles'] as const
  *  (an invalidation of `['source-profiles']` reaches it); the deployment-scope keys end in `'deployment'`
  *  (configScope.ts `scopedKey`), so a save sets each it changes itself (SourcesManager's `onSaved`). */
 export const sourceSettingsKey = () => ['source-profiles', 'settings'] as const
+export const retentionWindowsKey = () => ['retention-windows'] as const
 export const erasureJobsKey = () => ['erasure-jobs'] as const
 
 const readSources = (scope: RequestScope): Promise<unknown> => (scope === 'deployment'
@@ -342,7 +398,8 @@ const readSources = (scope: RequestScope): Promise<unknown> => (scope === 'deplo
   : fetchApi<unknown>('/settings/sources'))
 
 export const sourceProfilesApi = {
-  /** `scope` (workspace/configScope.ts): the workspace's profiles (default) or the deployment's. */
+  /** `scope` (workspace/configScope.ts): the workspace's profiles (default) or the deployment's. No profile carries a
+   *  window since 7.133.00 (`retention_days` null): the windows are `getWindows`'. */
   getProfiles: async (scope: RequestScope = 'workspace'): Promise<SourceProfile[]> =>
     normalizeSourceProfiles(await readSources(scope)),
 
@@ -350,11 +407,28 @@ export const sourceProfilesApi = {
   getSourceSettings: async (scope: RequestScope = 'workspace'): Promise<SourceSettings> =>
     normalizeSourceSettings(await readSources(scope)),
 
-  /** Replace the profiles, and the default policy when `wire` names one; answers the settings as saved. */
-  saveSourceSettings: async (wire: SourceSettingsWire, scope: RequestScope = 'workspace'): Promise<SourceSettings> =>
-    normalizeSourceSettings(await (scope === 'deployment'
-      ? fetchApi<unknown>('/settings/sources', put(wire), 'deployment')
-      : fetchApi<unknown>('/settings/sources', put(wire)))),
+  /** Replace the profiles, and the default policy when `wire` names one; answers the settings as saved. The profiles
+   *  go without their windows (a profile sets none since 7.133.00: `saveWindows` does). */
+  saveSourceSettings: async (wire: SourceSettingsWire, scope: RequestScope = 'workspace'): Promise<SourceSettings> => {
+    const body = { ...wire, sources: withoutWindows(wire.sources) }
+    return normalizeSourceSettings(await (scope === 'deployment'
+      ? fetchApi<unknown>('/settings/sources', put(body), 'deployment')
+      : fetchApi<unknown>('/settings/sources', put(body))))
+  },
+
+  /** The platform's retention windows (`GET /settings/retention-windows`, the deployment's admins, never with
+   *  `X-Workspace-Id`). A 503 until the 7.133.00 upgrade step has written them; while it moves them (`state` not
+   *  `stripped`, when the server refuses any change) this rejects too, so the editor shows them as unavailable rather
+   *  than editable. */
+  getWindows: async (): Promise<RetentionWindow[]> => {
+    const raw = await fetchApi<unknown>('/settings/retention-windows', { method: 'GET' }, 'deployment')
+    if (!windowsSettled(raw)) throw new Error('The retention windows are moving to the platform')
+    return normalizeRetentionWindows(raw)
+  },
+
+  /** Replaces every window (`PUT /settings/retention-windows`); each window states its legal basis. */
+  saveWindows: async (windows: RetentionWindow[]): Promise<RetentionWindow[]> =>
+    normalizeRetentionWindows(await fetchApi<unknown>('/settings/retention-windows', put({ windows }), 'deployment')),
 
   startErasure: async ({ source, ...request }: ErasureRequest): Promise<ErasureJob | null> =>
     normalizeErasureJob(await fetchApi<unknown>('/settings/erasure', post(source === undefined || source === ''

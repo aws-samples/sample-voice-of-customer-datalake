@@ -7,8 +7,8 @@ so a redact / summary-only source never archives a raw copy and never queues
 the author or unredacted text (``shared/source_policy.py``).
 
 Both read the profile of the run's scope: a run in a workspace (or a delivery routed to one) the workspace's own
-profile (shared/source_profiles.py ``cached_source_profile_strict``, with the deployment's retention window), a
-deployment-wide one the deployment's, as before.
+profile (shared/source_profiles.py ``cached_source_profile_strict``, with the platform's retention window since
+7.133.00), a deployment-wide one the deployment's, as before.
 
 Both FAIL CLOSED: when the source profiles cannot be read they raise
 ``SourceProfilesUnavailable`` — the ingestor run / webhook delivery fails and is

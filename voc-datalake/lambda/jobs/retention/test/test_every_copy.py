@@ -12,6 +12,7 @@ from shared.digests import sha256_hex
 from shared.feature_requests_store import support_key
 from shared.legal_basis import LEGACY_LEGAL_BASIS
 from shared.project_writes import register_deployment_project
+from shared.test.source_profile_fixtures import put_moved_windows
 
 JOB_ID = 'er_00000000abcd'
 BASIS = 'GDPR art. 17 request #123'
@@ -101,9 +102,9 @@ class TestTombstones:
         assert _tombstones(aws, 'web')[0]['legal_basis'] == LEGACY_LEGAL_BASIS
 
     def test_retention_records_each_profiles_basis_and_a_legacy_profile_keeps_running(self, aws, worker_context):
-        aws['aggregates'].put_item(Item={'pk': 'SETTINGS#sources', 'sk': 'config', 'sources': [
+        put_moved_windows(aws['aggregates'], [
             {'id': 'tickets', 'retention_days': 30, 'retention_legal_basis': 'DPA with vendor X, 12 months'},
-            {'id': 'legacy', 'retention_days': 30}]})
+            {'id': 'legacy', 'retention_days': 30}])
         put_feedback(aws, 't1', 'tickets', date=days_ago(40))
         put_feedback(aws, 'l1', 'legacy', date=days_ago(40))
         result = handler.handle_event({'mode': 'retention'}, worker_context)

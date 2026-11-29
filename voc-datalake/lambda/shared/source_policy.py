@@ -34,7 +34,8 @@ from typing import Any, Final
 from shared.ingest_schemas import MAX_METADATA_VALUE_LENGTH, MAX_TEXT_LENGTH, MAX_URL_LENGTH
 from shared.logging import logger, metrics
 from shared.pii_redaction import redact_text
-from shared.source_profiles import PII_ALLOW, PII_POLICIES, cached_source_profile_strict
+from shared.retention_defaults import WINDOW_UNKNOWN, refused
+from shared.source_profiles import PII_ALLOW, PII_POLICIES, SourceProfilesUnavailable, cached_source_profile_strict
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope
 
 __all__ = [
@@ -92,9 +93,16 @@ def archive_mode(profile: Mapping[str, Any]) -> str:
     ``none`` for a redact/summary-only source; ``item`` (one JSON per item, which
     the retention worker can delete) when a retention period is set; ``file``
     (a whole uploaded file may be kept) for an allow, keep-forever source.
+
+    The one reader for which a window decides something (7.133.00): a profile whose window is unknown (the platform's
+    row absent or unreadable, shared/retention_defaults.py ``WINDOW_UNKNOWN``) and that allows personal data is
+    refused, ``SourceProfilesUnavailable`` (the 503 its caller retries), logged and counted as
+    ``RetentionDefaultsMissing``: neither mode can be chosen without the window.
     """
     if not raw_archive_allowed(profile):
         return ARCHIVE_NONE
+    if profile.get(WINDOW_UNKNOWN):
+        raise SourceProfilesUnavailable from refused(str(profile[WINDOW_UNKNOWN]))
     return ARCHIVE_ITEM if profile.get('retention_days') is not None else ARCHIVE_FILE
 
 

@@ -5,8 +5,11 @@
 //   GET|PUT /settings/dimensions        {dimensions, updated_at} / {success, dimensions}
 //   GET|PUT /settings/sources           {sources, default_pii, default_pii_saved, feedback_form_pii} / {success,
 //                                       sources, default_pii, default_pii_saved, feedback_form_pii}  (the mock caller
-//                                       is an admin; a retention period needs retention_legal_basis on PUT;
+//                                       is an admin; a profile sets no retention window since 7.133.00: 400;
 //                                       `default_pii` and `default_pii_read` optional on PUT, 7.122.00)
+//   GET|PUT /settings/retention-windows {windows, state, updated_at} / {success, windows}  (the platform's
+//                                       retention defaults; a window needs retention_legal_basis on PUT;
+//                                       X-Workspace-Id: 400)
 //   GET|POST /settings/erasure          {jobs, sources} / 202 {job}  (only the value's sha256 is kept;
 //                                       field 'source' = a whole source, with `confirm` repeating it;
 //                                       `legal_basis` required, mock-legal-basis.js; X-Workspace-Id: that
@@ -16,7 +19,7 @@
 //
 // Stateful for the life of the process. The fixtures: `product` with a child
 // `module` (parent link + parent_value), `user_type`; profiles including a
-// restricted `support_tickets` (pii redact, retention 365, saved before 6.00.00 so it has no
+// restricted `support_tickets` (pii redact, a platform window of 365 days, set before 6.00.00 so it has no
 // retention_legal_basis: the Sources page flags it, and a save must add one). Fixture feedback is
 // stamped by seedDimensionFixtures so filters and chips have data in dev.
 // The `channel` / `dims` / `tag` filters and the entities additions are shared
@@ -73,21 +76,26 @@ const state = {
     },
   ],
   dimensionsUpdatedAt: now(),
+  // No profile holds a retention window (7.133.00): the windows are the platform row's, `windows` below.
   sources: [
-    { id: 'webscraper', label: 'Web scraper', pii: 'allow', retention_days: null, restricted: false, dimension_defaults: {}, tags: [] },
-    { id: 'manual_import', label: 'Manual import', pii: 'allow', retention_days: null, restricted: false, dimension_defaults: {}, tags: [] },
-    { id: 'feedback_form', label: 'Feedback forms', pii: 'allow', retention_days: null, restricted: false, dimension_defaults: { user_type: 'customer' }, tags: [] },
-    { id: 'sales_csv', label: 'Sales CSV', pii: 'allow', retention_days: null, restricted: false, dimension_defaults: { user_type: 'partner' }, tags: ['sales'] },
-    { id: 'support_tickets', label: 'Support tickets', pii: 'redact', retention_days: 365, restricted: true, dimension_defaults: {}, tags: ['support'] },
+    { id: 'webscraper', label: 'Web scraper', pii: 'allow', restricted: false, dimension_defaults: {}, tags: [] },
+    { id: 'manual_import', label: 'Manual import', pii: 'allow', restricted: false, dimension_defaults: {}, tags: [] },
+    { id: 'feedback_form', label: 'Feedback forms', pii: 'allow', restricted: false, dimension_defaults: { user_type: 'customer' }, tags: [] },
+    { id: 'sales_csv', label: 'Sales CSV', pii: 'allow', restricted: false, dimension_defaults: { user_type: 'partner' }, tags: ['sales'] },
+    { id: 'support_tickets', label: 'Support tickets', pii: 'redact', restricted: true, dimension_defaults: {}, tags: ['support'] },
     // A Radar source (docs/radar.md): another brand's reviews, served by mock-radar.js.
     {
-      id: 'rival_reviews', label: 'Rival reviews', pii: 'redact', retention_days: null, restricted: false, dimension_defaults: {}, tags: [],
+      id: 'rival_reviews', label: 'Rival reviews', pii: 'redact', restricted: false, dimension_defaults: {}, tags: [],
       radar_brand: 'Acme', radar_domains: ['acme.example'],
     },
   ],
   // The default PII policy of the sources without a profile (7.122.00): absent, as on a deployment made before it,
   // so the Sources page shows Keep as received with its legacy hint until a save names one.
   sourcesDefaultPii: undefined,
+  // The platform's retention defaults (`PLATFORM#retention`, shared/retention_defaults.py), as the upgrade step left
+  // them (`stripped`): support_tickets' window, moved from a profile saved before 6.00.00 (no basis).
+  windows: [{ id: 'support_tickets', retention_days: 365, retention_legal_basis: null }],
+  windowsUpdatedAt: now(),
   // Newest first. One finished deployment erasure is seeded so the panel's preview shows a job that owes its lineage
   // marks (the registries not backfilled: the operator's) and kept an upload for review (7.97.00, 3g-ui).
   erasureJobs: [{
@@ -182,33 +190,63 @@ function validateProfile(profile, ids) {
   if (ids.has(profile.id)) return `Duplicate source id "${profile.id}"`;
   ids.add(profile.id);
   if (!PII.includes(profile.pii ?? 'allow')) return 'pii must be allow, redact or summary_only';
-  const days = profile.retention_days ?? null;
-  if (days !== null && (!Number.isInteger(days) || days < 30 || days > 3650)) return 'retention_days must be null or 30-3650';
-  if (days !== null) {
-    const what = `Source "${profile.id}" retention_legal_basis`;
-    const basis = profile.retention_legal_basis;
-    if (typeof basis !== 'string' || !basis.trim()) return `${what} is required when retention_days is set`;
-    const basisError = legalBasisError(basis, what);
-    if (basisError) return basisError;
-  }
+  // A profile sets no window (shared/source_profiles.py `window_fields_problem`): PUT /settings/retention-windows does.
+  const windowField = ['retention_days', 'retention_legal_basis'].find((field) => isSet(profile[field]));
+  if (windowField) return `Source "${profile.id}": retention windows are the platform's retention defaults, set through PUT /settings/retention-windows, so a source profile cannot set ${windowField}`;
   const defaults = profile.dimension_defaults ?? {};
   if (Object.entries(defaults).some(([key, value]) => !resolves(key, value))) return `Unknown dimension default on "${profile.id}"`;
   if (!validTags(profile.tags ?? [])) return `Invalid tags on "${profile.id}"`;
   return null;
 }
 
-/** A profile's retention basis as stored: kept only with a period, like shared/source_profiles.py (null when absent). */
-function storedRetentionBasis(p) {
-  if (p.retention_days == null || typeof p.retention_legal_basis !== 'string') return null;
-  return p.retention_legal_basis.trim() || null;
+/** Whether a field as sent names something (null, a blank string and an empty list name nothing). */
+function isSet(value) {
+  if (value === null || value === undefined) return false;
+  if (typeof value === 'string') return value.trim() !== '';
+  return !(Array.isArray(value) && value.length === 0);
+}
+
+/** One window as sent, or an error: whole days 30-3650 and a legal basis (shared/retention_defaults.py). */
+function windowError(window, ids) {
+  if (!window || typeof window.id !== 'string' || !SOURCE_ID_RE.test(window.id)) return 'A retention window names a source id of 1-48 characters of a-z, 0-9, "_" or "-"';
+  if (ids.has(window.id)) return 'Each source has at most one retention window';
+  ids.add(window.id);
+  const days = window.retention_days ?? null;
+  if (days === null) return null;
+  if (!Number.isInteger(days) || days < 30 || days > 3650) return 'retention_days must be null or 30-3650';
+  const what = `Source "${window.id}" retention_legal_basis`;
+  const basis = window.retention_legal_basis;
+  if (typeof basis !== 'string' || !basis.trim()) return `${what} is required when retention_days is set`;
+  return legalBasisError(basis, what);
+}
+
+/** The platform's windows (`PUT /settings/retention-windows`): the deployment's admins only, never in a workspace. */
+function putWindows(req, body) {
+  if (erasureWorkspace(req) !== null) return [400, { success: false, error: "The retention windows are the platform's and apply to every workspace's items: set them in Administration, not in a workspace" }];
+  const windows = body?.windows;
+  if (!Array.isArray(windows) || windows.length > MAX_PROFILES) return [400, { success: false, error: `At most ${MAX_PROFILES} retention windows` }];
+  const ids = new Set();
+  for (const window of windows) {
+    const error = windowError(window, ids);
+    if (error) return [400, { success: false, error }];
+  }
+  state.windows = windows.filter((w) => (w.retention_days ?? null) !== null)
+    .map((w) => ({ id: w.id, retention_days: w.retention_days, retention_legal_basis: w.retention_legal_basis.trim() }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+  state.windowsUpdatedAt = now();
+  return [200, { success: true, windows: state.windows }];
+}
+
+function getWindows(req) {
+  if (erasureWorkspace(req) !== null) return [400, { success: false, error: "The retention windows are the platform's and apply to every workspace's items: set them in Administration, not in a workspace" }];
+  return [200, { windows: state.windows, state: 'stripped', updated_at: state.windowsUpdatedAt }];
 }
 
 function normalizedProfile(p) {
   const brand = typeof p.radar_brand === 'string' ? p.radar_brand.trim() : '';
   return {
     id: p.id, label: typeof p.label === 'string' && p.label.trim() ? p.label.trim() : p.id,
-    pii: p.pii ?? 'allow', retention_days: p.retention_days ?? null,
-    retention_legal_basis: storedRetentionBasis(p),
+    pii: p.pii ?? 'allow',
     restricted: p.restricted === true,
     dimension_defaults: { ...(p.dimension_defaults ?? {}) }, tags: [...(p.tags ?? [])],
     // Radar fields only on a Radar source, like shared/radar_brands.radar_profile_fields.
@@ -537,6 +575,8 @@ function route(req, url, body, shared) {
     case 'PUT /settings/dimensions': return putDimensions(body);
     case 'GET /settings/sources': return [200, { sources: state.sources, ...defaultView() }];
     case 'PUT /settings/sources': return putSources(body);
+    case 'GET /settings/retention-windows': return getWindows(req);
+    case 'PUT /settings/retention-windows': return putWindows(req, body);
     case 'POST /settings/erasure': return startErasure(body, shared, erasureWorkspace(req));
     case 'GET /settings/erasure': {
       // Each scope lists its own jobs (shared/erasure_scope.py `listed_jobs`): a workspace's, or the deployment's,
@@ -554,7 +594,7 @@ function route(req, url, body, shared) {
   return [405, { success: false, error: 'Method not allowed' }];
 }
 
-const ROUTE = /^\/(settings\/(dimensions|sources|erasure)|metrics\/dimensions|feedback\/[^/]+\/dimensions)$/;
+const ROUTE = /^\/(settings\/(dimensions|sources|erasure|retention-windows)|metrics\/dimensions|feedback\/[^/]+\/dimensions)$/;
 
 /** Handle this module's routes; returns true when the request was taken. */
 export function handleDimensionRoutes(req, res, url, send, shared) {

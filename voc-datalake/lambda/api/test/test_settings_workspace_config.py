@@ -184,7 +184,7 @@ class TestWrites:
 
     @pytest.mark.parametrize(('profile', 'says'), [
         ({'id': 'webscraper', 'retention_days': 90, 'retention_legal_basis': 'contract: support terms'},
-         "retention windows are the deployment's"),
+         "retention windows are the platform's"),
         ({'id': 'radar_example', 'radar_brand': 'Example Air'}, "Radar takes no reviews yet"),
         # Sent alone, each would be dropped by normalising: refused as sent.
         ({'id': 'webscraper', 'retention_legal_basis': 'contract: support terms'}, 'cannot set retention_legal_basis'),
@@ -198,12 +198,15 @@ class TestWrites:
         assert says in body['error']
         assert table_snapshot() == before
 
-    def test_the_deployments_profile_may_still_set_a_retention_window(self, world):
+    def test_the_deployments_profile_sets_no_retention_window_either(self, world):
+        """7.133.00: the windows are the platform's retention defaults (PUT /settings/retention-windows)."""
+        before = table_snapshot()
         profile = {'id': 'webscraper', 'retention_days': 90, 'retention_legal_basis': 'contract: support terms'}
         status, body = world.call('PUT', '/settings/sources', ws=None, body={'sources': [profile]})
 
-        assert status == 200, body
-        assert _row('sources', None)['sources'][0]['retention_days'] == 90
+        assert status == 400
+        assert 'PUT /settings/retention-windows' in body['error']
+        assert table_snapshot() == before
 
     def test_a_profiles_dimension_defaults_are_checked_against_the_workspaces_dimensions(self, world):
         deployment_only = {'id': 'webscraper', 'dimension_defaults': {'region': 'before_workspaces_north'}}

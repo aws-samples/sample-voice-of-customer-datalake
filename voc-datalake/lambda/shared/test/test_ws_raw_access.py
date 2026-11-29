@@ -456,6 +456,10 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/s3_import_runs.py': (2, {'SOURCE_RUN#': 1}),
     'lambda/shared/s3_versions.py': (3, {'delete_objects': 1}),
     'lambda/shared/silver_provenance.py': (2, {'SOURCE#': 2, 'put_object': 1, 'silver/': 1}),
+    # 7.133.00 (3h-M0c): the platform's retention defaults, one GetItem of `PLATFORM#retention` / `config` in the
+    # ingestion paths' cache: the platform's setting, not the deployment's data nor any workspace's (no workspace form;
+    # docs/multi-workspace.md keeps it out of the migration), like the control plane's own rows (phase 0).
+    'lambda/shared/retention_defaults.py': (0, {'Table': 1}),
     'lambda/shared/source_profiles.py': (2, {'Table': 1}),
     'lambda/shared/tables.py': (2, {'Table': 2}),
     # A trial's map (7.71.00): one transaction on voc-workspaces' control plane (META's and the listing row's `trial`).

@@ -679,11 +679,11 @@ describe('the private fixture provider', () => {
     });
   });
 
-  it('carries exactly its four environment variables, naming both tables', () => {
+  it('carries exactly its five environment variables, naming both tables', () => {
     const variables = provider.props.Environment.Variables;
     expect(Object.keys(variables).sort(byCodeUnit)).toStrictEqual([
-      'AGGREGATES_TABLE', 'LOG_LEVEL', 'POWERTOOLS_SERVICE_NAME', 'PROJECTS_TABLE',
-    ]);
+      'AGGREGATES_TABLE', 'APP_VERSION', 'LOG_LEVEL', 'POWERTOOLS_SERVICE_NAME', 'PROJECTS_TABLE',
+    ]); // APP_VERSION: every reader of voc-aggregates (7.133.00, lib/utils/app-version-env.ts)
     expect(variables).toMatchObject({ POWERTOOLS_SERVICE_NAME: 'voc-fixture-provider', LOG_LEVEL: 'INFO' });
     expect(JSON.stringify(variables.PROJECTS_TABLE)).toMatch(/Projects/);
     expect(JSON.stringify(variables.AGGREGATES_TABLE)).toMatch(/Aggregates/);

@@ -3,7 +3,8 @@
  * basis, flagged when a period saved before 6.00.00 has none), whether it is
  * restricted, and the dimension values and tags every review from it gets.
  * A workspace's own profile (its settings page, since 7.08.00) offers no
- * retention or Radar field: the deployment's window applies to its items.
+ * retention or Radar field: the platform's window applies to its items (7.133.00). While the platform's windows
+ * cannot be loaded (`windowsUnavailable`), the deployment's profile shows why instead of its retention field.
  *
  * @module components/SourcesManager/SourceProfileEditor
  */
@@ -36,6 +37,8 @@ interface SourceProfileEditorProps {
   onRetentionChange: (change: { keepForever?: boolean; retentionText?: string }) => void
   onTagsValidityChange: (valid: boolean) => void
   onRemove: () => void
+  /** The platform's windows could not be loaded: no retention field (the rest of the profile stays editable). */
+  windowsUnavailable?: boolean
 }
 
 function RetentionBasis({ profile, onChange }: Readonly<{
@@ -94,6 +97,7 @@ function RetentionField({ keepForever, retentionText, onChange, children }: Read
 
 export default function SourceProfileEditor({
   profile, keepForever, retentionText, dimensions, onChange, onRetentionChange, onTagsValidityChange, onRemove,
+  windowsUnavailable = false,
 }: Readonly<SourceProfileEditorProps>) {
   const { t } = useTranslation('components', { keyPrefix: 'sourcesManager' })
   const { t: tAll } = useTranslation()
@@ -133,10 +137,10 @@ export default function SourceProfileEditor({
         </div>
       </div>
       {/* A workspace's profile sets no retention window and no Radar brand (the server refuses both): the
-          deployment's window applies to its items, and a workspace's Radar takes no reviews yet. */}
-      {inWorkspace ? (
-        <p className="text-xs text-muted">{tAll('workspaces.config.retentionDeployment')}</p>
-      ) : (
+          platform's window applies to its items, and a workspace's Radar takes no reviews yet. */}
+      {inWorkspace && <p className="text-xs text-muted">{tAll('workspaces.config.retentionDeployment')}</p>}
+      {!inWorkspace && windowsUnavailable && <p className="text-xs text-muted">{t('windowsUnavailable')}</p>}
+      {!inWorkspace && !windowsUnavailable && (
         <RetentionField keepForever={keepForever} retentionText={retentionText} onChange={onRetentionChange}>
           <RetentionBasis profile={profile} onChange={onChange} />
         </RetentionField>

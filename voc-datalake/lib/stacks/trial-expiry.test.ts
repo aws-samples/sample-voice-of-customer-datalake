@@ -51,8 +51,8 @@ describe('the voc-trial-expiry job', () => {
   it('runs the trial expiry handler, 256 MB for 5 minutes, told its two tables and the deployment\'s plugins', () => {
     expect(job().Handler).toBe('jobs/trial_expiry/handler.lambda_handler');
     const variables = job().Environment.Variables;
-    expect(Object.keys(variables).sort(byCodeUnit)).toStrictEqual(['AGGREGATES_TABLE', 'ENABLED_SOURCES', 'LOG_LEVEL',
-      'POWERTOOLS_SERVICE_NAME', 'WORKSPACES_TABLE']);
+    expect(Object.keys(variables).sort(byCodeUnit)).toStrictEqual(['AGGREGATES_TABLE', 'APP_VERSION', 'ENABLED_SOURCES', 'LOG_LEVEL',
+      'POWERTOOLS_SERVICE_NAME', 'WORKSPACES_TABLE']); // APP_VERSION: every reader of voc-aggregates (7.133.00, lib/utils/app-version-env.ts)
     expect(variables.ENABLED_SOURCES).toBe('["webscraper"]');
     const [fn] = Object.values(template.findResources('AWS::Lambda::Function'));
     expect(fn).toMatchObject({ Properties: { MemorySize: 256, Timeout: 300 } });

@@ -49,7 +49,8 @@ def _counts(**fields: Any) -> dict[str, Any]:
 class TestTheDailyRunsSetup:
     def _setup(self) -> tuple[Any, dict[str, Any]]:
         run: dict[str, Any] = {}
-        with patch.object(handler, 'load_source_profiles', return_value=PROFILES), \
+        # The platform's windows (7.133.00), by source id.
+        with patch.object(handler, 'load_windows', return_value={p['id']: p for p in PROFILES}), \
                 patch.object(handler, 'datetime', _UtcToday):
             filters = handler._retention_setup(MagicMock(), run)
         return filters, run

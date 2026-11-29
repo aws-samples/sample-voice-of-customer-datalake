@@ -17,8 +17,9 @@ from shared.test.moto_tables import create_aggregates_table_with_metric_index
 BASIS = 'GDPR art. 17 request #123'
 USER_CLAIMS = {'sub': 'user-1', 'cognito:username': 'casey', 'cognito:groups': 'users'}
 DIMENSIONS = [{'key': 'product', 'label': 'Product', 'values': [{'name': 'App'}, {'name': 'Web'}]}]
-PROFILE = {'id': 'support_tickets', 'label': 'Support', 'pii': 'redact', 'retention_days': 365,
-           'retention_legal_basis': 'DPA with the ticketing vendor, 12 months', 'restricted': True, 'dimension_defaults': {'product': 'App'}, 'tags': ['support']}
+# No window (7.133.00): a source's window is the platform's (PUT /settings/retention-windows), never a profile's.
+PROFILE = {'id': 'support_tickets', 'label': 'Support', 'pii': 'redact', 'restricted': True,
+           'dimension_defaults': {'product': 'App'}, 'tags': ['support']}
 
 
 @pytest.fixture
@@ -91,12 +92,14 @@ class TestSources:
         assert response['statusCode'] == 400
         assert 'unknown dimension' in body['error']
 
-    def test_a_retention_period_needs_its_legal_basis_on_save(self, route):
+    def test_a_retention_period_is_refused_in_a_profile(self, route):
+        """7.133.00: the window and its basis are the platform's (api/test/test_retention_windows_routes.py)."""
         route('PUT', '/settings/dimensions', body={'dimensions': DIMENSIONS})
-        profile = {key: value for key, value in PROFILE.items() if key != 'retention_legal_basis'}
-        response, body = route('PUT', '/settings/sources', body={'sources': [profile]})
+        response, body = route('PUT', '/settings/sources', body={'sources': [{**PROFILE, 'retention_days': 365}]})
         assert response['statusCode'] == 400
-        assert body['error'] == 'Source "support_tickets" retention_legal_basis is required when retention_days is set'
+        assert body['error'] == ('Source "support_tickets": retention windows are the platform\'s retention defaults, '
+                                 'set through PUT /settings/retention-windows, so a source profile cannot set '
+                                 'retention_days')
 
     def test_a_corrupt_dimensions_row_is_500_on_save(self, route, table):
         table.put_item(Item={'pk': 'SETTINGS#dimensions', 'sk': 'config', 'dimensions': 'x'})

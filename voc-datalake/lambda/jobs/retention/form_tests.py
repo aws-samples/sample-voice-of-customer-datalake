@@ -9,8 +9,8 @@ deletes the test responses it matches, under the same legal basis, in the same s
 
 Which rows a run reaches (``row_matcher``):
 
-- ``retention``: the ``feedback_form`` source's retention window (the cutoff day its profile's ``retention_days``
-  gives its feedback items): the rows created before that day. Nothing when that source keeps its data;
+- ``retention``: the ``feedback_form`` source's retention window (the cutoff day its platform window's
+  ``retention_days`` gives its feedback items, ``run['cutoffs']``, shared/retention_defaults.py): the rows created before that day. Nothing when that source keeps its data;
 - ``erase``, ``email``: a row whose contact email (``submitter_email``, or a contact answer's ``email``) equals the
   value, ignoring case and surrounding spaces, as an email erasure of feedback items does (``shared/retention.py``
   ``erase_filter`` matches the lower-cased value and the value as typed);

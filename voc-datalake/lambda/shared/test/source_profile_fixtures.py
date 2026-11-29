@@ -7,9 +7,25 @@ would be a real ``GetItem``; seeding the cache stands in for the stored row.
 import os
 from collections.abc import Generator, Iterator, Mapping
 from contextlib import contextmanager
+from typing import Any
 from unittest.mock import patch
 
-from shared import source_profiles
+from shared import retention_defaults, source_profiles
+
+
+def moved_windows(profiles: list[dict]) -> dict[str, dict]:
+    """The platform's windows the upgrade step writes from ``profiles`` (shared/retention_defaults.py's shape)."""
+    return {str(p['id']): {'id': str(p['id']), 'retention_days': p['retention_days'],
+                           'retention_legal_basis': p.get('retention_legal_basis')}
+            for p in profiles if p.get('retention_days') is not None}
+
+
+def put_moved_windows(table: Any, profiles: list[dict]) -> None:
+    """Write the platform's retention defaults row as the upgrade step leaves it (``stripped``) in ``table``, holding
+    the windows ``profiles`` set: the stored state of a deployment on 7.133.00 whose profiles had those windows."""
+    table.put_item(Item={**retention_defaults.RETENTION_DEFAULTS_KEY,
+                         'windows': list(moved_windows(profiles).values()),
+                         'state': retention_defaults.STATE_STRIPPED, 'written_at': '2026-11-28T00:00:00+00:00'})
 
 
 @contextmanager
@@ -21,8 +37,14 @@ def seeded_source_profiles(profiles: list[dict] | None = None,
 
     Nests: the previous cache state comes back on exit, so a test can seed its
     own profiles inside an autouse "no profiles" seeding.
+
+    The platform's retention defaults (shared/retention_defaults.py, 7.133.00) are seeded too, as the upgrade step
+    leaves them: each window ``profiles`` sets (``retention_days``, its basis) moved into the platform's row, which
+    every scope's source takes. A test of the row itself (absent, empty, a window no profile names) seeds its cache
+    or writes its row on its own.
     """
     previous = dict(source_profiles._cache)
+    previous_windows = dict(retention_defaults._cache)
     previous_table = os.environ.get('AGGREGATES_TABLE')
     by_workspace = {ws: list(rows) for ws, rows in (workspaces or {}).items()}
     real_load = source_profiles.load_source_profiles
@@ -45,6 +67,8 @@ def seeded_source_profiles(profiles: list[dict] | None = None,
     source_profiles._cache[None] = {'profiles': list(profiles or []), 'expires': float('inf'), 'failed': False}
     for ws, rows in by_workspace.items():
         source_profiles._cache[ws] = {'profiles': rows, 'expires': float('inf'), 'failed': False}
+    retention_defaults._cache.clear()
+    retention_defaults._cache.update(windows=moved_windows(profiles or []), expires=float('inf'), state='ok')
     try:
         with (patch.object(source_profiles, 'load_source_profiles', load),
               patch.object(source_profiles, 'load_source_settings', load_settings)):
@@ -52,6 +76,8 @@ def seeded_source_profiles(profiles: list[dict] | None = None,
     finally:
         source_profiles._cache.clear()
         source_profiles._cache.update(previous)
+        retention_defaults._cache.clear()
+        retention_defaults._cache.update(previous_windows)
         if previous_table is None:
             os.environ.pop('AGGREGATES_TABLE', None)
         else:
@@ -60,9 +86,11 @@ def seeded_source_profiles(profiles: list[dict] | None = None,
 
 @contextmanager
 def unreadable_source_profiles() -> Generator[None, None, None]:
-    """The cache holds a FAILED read for the block: lenient readers get defaults, strict ones raise."""
+    """The cache holds a FAILED read for the block, of the deployment's profiles and of the platform's retention
+    windows (7.133.00): lenient readers get defaults, strict ones raise."""
     with seeded_source_profiles():
         source_profiles._cache[None]['failed'] = True
+        retention_defaults._cache.update(windows=None, state='failed')
         yield
 
 

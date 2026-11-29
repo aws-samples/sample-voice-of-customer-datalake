@@ -351,6 +351,12 @@ The platform consists of 4 core stacks plus 1 AI-enablement stack.
 npm run deploy:infra    # Deploy all CDK stacks, then refresh the API stage
 ```
 
+> **After the first deploy of 7.133.00 or later, a new stack included:** run the retention windows' upgrade step once,
+> `cd voc-datalake && .venv/bin/python scripts/retention/move_windows.py --apply` (a dry run without `--apply`; about 20
+> minutes). Until it has run, the daily retention run fails by name and deletes nothing, uploads, form imports and plugin
+> runs of sources that keep personal data are refused (their callers retry), and the retention windows cannot be edited. On a new stack it writes an empty
+> row. Details: [The retention windows' move to the platform](#source-policies-and-the-retention-worker).
+
 > **Upgrading an existing deployment (7.00.00, multi-workspace):** release 7.00.00 re-keys the feedback table's
 > `gsi4-by-feedback-id` and `gsi5-by-channel` onto `gsi4pk` / `gsi5pk`. CloudFormation cannot change an index's key
 > in one update, and items stored before carry neither attribute, so lookups by id and channel filters would miss
@@ -767,9 +773,9 @@ profiles, and IAM grants only those profiles. Web search is never deployed; an e
 ### Source policies and the retention worker
 
 `voc-retention` (VocProcessingStack) runs daily at 04:15 UTC. It deletes data only for
-sources whose profile sets `retention_days`, and for erasure requests an admin starts. It
-is the only role with a delete permission on customer data. Sources without a profile are
-kept forever, so a deploy changes nothing until an admin configures one. See
+sources that have a retention window (`retention_days`, since 7.133.00 the platform's row below), and for erasure
+requests an admin starts. It is the only role with a delete permission on customer data. Sources without a window
+are kept forever. See
 [source-policies.md](source-policies.md) and [dimensions.md](dimensions.md).
 
 **The default PII policy (since 7.122.00).** A source without a profile gets its scope's default PII policy
@@ -786,6 +792,35 @@ its stack or the table, the first deploy fails rather than leave a new deploymen
 Privacy & access → Source policies → Sources without a profile → Redact → Save); new profiles start at Redact on
 every deployment. Redacting calls Amazon Comprehend once per text field of an item, pay per use (about $5 per 10,000 reviews of 500
 characters at the rate published when this was written: the cost note in source-policies.md).
+
+**The retention windows' move to the platform (since 7.133.00, projects 3h-M0c).** A source's window and its legal
+basis now live in one platform row, `PLATFORM#retention` / `config` in voc-aggregates
+(`lambda/shared/retention_defaults.py`), which every scope's items take: the deployment's and every workspace's.
+Until that row exists no reader reads "no row" as "no window": the daily run fails (`RetentionWindowsNotMoved`, the
+`RetentionRunFailed` alarm), an upload, a form import or a plugin run of a source that allows personal data answers
+503 and is retried (its archive mode depends on the window), the raw-copy writers keep no raw copy, and
+Administration → Source policies shows the windows as unavailable (the profiles stay editable). So, right after deploying
+7.133.00 over an existing stack, the operator runs the upgrade step with their own credentials, a dry run first:
+
+```bash
+cd voc-datalake
+.venv/bin/python scripts/retention/move_windows.py                    # dry run: says what it would do
+.venv/bin/python scripts/retention/move_windows.py --apply            # about 20 minutes
+```
+
+In order, and refusing any other order: it checks that every function reading voc-aggregates runs 7.133.0 or later
+with its last update applied (`code_not_live` otherwise); writes the platform row from the deployment's current
+windows and bases (only if absent); waits the longest function timeout plus the profiles' cache (15 + 5 minutes,
+counted from the row's write or the newest function's update), so no invocation of the older code, which reads the
+windows from `SETTINGS#sources`, is still running; checks again (a deploy or a changed window during the wait refuses:
+run it again, it rewrites the row and waits again); then strips `retention_days` and `retention_legal_basis` from
+`SETTINGS#sources` and marks the row `stripped`, in one transaction. It is idempotent (a second run resumes or answers
+`already_moved`) and never deletes a row. Until it has finished, a change of a window is refused (503, "the
+retention windows are moving"); a save of the source profiles still works and keeps each stored window for the older
+code. Exit status: 0 done or a dry run that could go ahead, 1 refused, 2 an AWS error. Its permissions: GetItem,
+PutItem, UpdateItem (TransactWriteItems) on voc-aggregates, `lambda:ListFunctions`, `lambda:GetFunctionConfiguration`,
+`sts:GetCallerIdentity`, and `cloudformation:DescribeStacks` when the table is not named. A new stack needs the step
+too (the callout beside "Deploy All Stacks"; a stack born with the row is S12a's, not built yet).
 
 <a id="participant-email-and-the-feature-request-board--c-emailfrom"></a>
 

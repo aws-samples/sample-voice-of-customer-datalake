@@ -88,8 +88,8 @@ def test_an_erasure_that_reaches_no_workspace_item_touches_no_export(aws, worker
 def test_a_daily_retention_run_keeps_the_exports(aws, worker_context):
     put_workspace_feedback(aws, WS, 'f1')
     _seed_exports(aws, WS)
-    profiles = [{'id': 'web', 'retention_days': 0, 'retention_legal_basis': 'contract'}]
-    with patch.object(handler, 'load_source_profiles', return_value=profiles), \
+    windows = {'web': {'id': 'web', 'retention_days': 0, 'retention_legal_basis': 'contract'}}
+    with patch.object(handler, 'load_windows', return_value=windows), \
             patch.object(handler.retention, 'retention_cutoffs', return_value={'web': '2999-01-01'}):
         handler.handle_event({'mode': 'retention'}, worker_context)
     assert _statuses(aws, WS) == {DONE: 'completed', RUNNING: 'running'}

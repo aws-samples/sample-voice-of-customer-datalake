@@ -9,6 +9,8 @@ from handler_events_fixtures import call_route
 
 import manual_import_handler as h
 from shared import pii_redaction
+from shared.retention_defaults import RETENTION_DEFAULTS_KEY, STATE_STRIPPED
+from shared.test.source_profile_fixtures import moved_windows
 
 QUEUE_URL = 'https://sqs.us-east-1.amazonaws.com/123456789012/q'
 _PROFILES = [{'id': 'support_tickets', 'pii': 'redact', 'retention_days': 365},
@@ -18,7 +20,11 @@ _PROFILES = [{'id': 'support_tickets', 'pii': 'redact', 'retention_days': 365},
 @pytest.fixture
 def wired() -> Iterator[MagicMock]:
     table = MagicMock()
-    table.get_item.return_value = {'Item': {'sources': _PROFILES}}
+    # The profiles row, and the platform's retention defaults with their windows (7.133.00, as the upgrade step leaves
+    # them): an upload reads both.
+    platform = {'state': STATE_STRIPPED, 'windows': list(moved_windows(_PROFILES).values())}
+    table.get_item.side_effect = lambda Key, **_kw: {
+        'Item': platform if Key == RETENTION_DEFAULTS_KEY else {'sources': _PROFILES}}
     sqs = MagicMock()
     sqs.send_message_batch.side_effect = lambda **kw: {'Successful': [{'Id': e['Id']} for e in kw['Entries']]}
     with patch.object(h, 'aggregates_table', table), patch.object(h, 'sqs', sqs), \

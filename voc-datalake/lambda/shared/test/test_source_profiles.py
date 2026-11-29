@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from moto import mock_aws
 
-from shared import source_profiles
+from shared import retention_defaults, source_profiles
 from shared.dimension_config import validate_dimensions
 from shared.source_profiles import (
     PII_ALLOW,
@@ -215,7 +215,10 @@ def _stored_profiles(
         table.get_item.return_value = {'Item': {'sources': sources}} if sources is not None else {}
     resource = MagicMock()
     resource.Table.return_value = table
-    with patch('shared.source_profiles.get_dynamodb_resource', return_value=resource):
+    # The platform's retention defaults (7.133.00) present with no window, from their own cache: these tests count the
+    # profiles' reads alone (shared/test/test_retention_defaults.py tests the row's).
+    with patch('shared.source_profiles.get_dynamodb_resource', return_value=resource), \
+            patch.dict(retention_defaults._cache, {'windows': {}, 'expires': float('inf'), 'state': 'ok'}):
         yield table
 
 
@@ -321,6 +324,8 @@ def test_each_workspace_has_its_own_cached_profiles(monkeypatch):
     resource = MagicMock()
     resource.Table.return_value = table
     monkeypatch.setattr(source_profiles, 'get_dynamodb_resource', lambda: resource)
+    # The platform's windows (7.133.00) present and empty, from their own cache.
+    monkeypatch.setattr(retention_defaults, '_cache', {'windows': {}, 'expires': float('inf'), 'state': 'ok'})
     clear_source_profiles_cache()
     try:
         assert cached_source_profile_strict('app')['pii'] == 'allow'

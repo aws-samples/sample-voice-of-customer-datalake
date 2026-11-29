@@ -24,6 +24,7 @@ import manual_import_handler as h
 from shared import source_profiles
 from shared.import_runs import _put_rows as write_run_rows
 from shared.source_profiles import SOURCES_SETTINGS_KEY
+from shared.test.source_profile_fixtures import put_moved_windows
 from shared.workspace_request import RequestWorkspace
 from shared.workspace_settings import settings_key
 
@@ -77,6 +78,8 @@ def _world(deployment: list[dict]) -> Iterator[World]:
                                             'slug': 'a'})
         tables['workspaces'].put_item(Item={'pk': f'WS#{WS_A}', 'sk': f"MEMBER#{ADMIN_A['sub']}", 'role': 'admin'})
         tables['aggregates'].put_item(Item={**SOURCES_SETTINGS_KEY, 'sources': deployment})
+        # Since 7.133.00 the window is the platform's row's, as the upgrade step moved it from these profiles.
+        put_moved_windows(tables['aggregates'], deployment)
         tables['aggregates'].put_item(Item={**settings_key(WS_A, 'sources'), 'sources': WORKSPACE})
         s3 = boto3.client('s3', region_name='us-east-1')
         s3.create_bucket(Bucket=BUCKET)

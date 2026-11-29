@@ -173,6 +173,12 @@ BY_DESIGN: dict[tuple[str, str], str] = {
         "are (7.71.00, decision 2, live-checked, audited; a workspace that is no trial answers one 404)"),
     ('users_handler.py', 'PUT /users/<username>/platform-admin'): (
         "platform-admin membership: the deployment's platform admins, not a workspace's (decision 2, live-checked)"),
+    ('retention_windows_routes.py', 'GET /settings/retention-windows'): (
+        "the platform's retention windows (7.133.00), one set for every workspace's items: the deployment's admins "
+        'read them, and a request that names a workspace is refused (400) before any read'),
+    ('retention_windows_routes.py', 'PUT /settings/retention-windows'): (
+        "the platform's retention windows (7.133.00): the deployment's admins set them until the migration's mark; a "
+        'request that names a workspace is refused (400) before any write'),
     ('appearance_routes.py', 'GET /settings/appearance'): (
         "the deployment's one start theme (decision 7): every signed-in person reads it, whatever their workspace"),
     ('appearance_routes.py', 'PUT /settings/appearance'): (

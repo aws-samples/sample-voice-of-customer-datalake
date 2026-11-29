@@ -73,6 +73,8 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   'product-sources',
   // 7.122.00: Sources without a profile and the contact notice (the save changes a deployment's privacy default; mock only).
   'source-default-pii',
+  // 7.133.00: the retention windows' platform row (changes a window, which deletes data on a deployment; mock only).
+  'retention-windows',
 ]
 
 /** Matches a path of one of `MOCK_SPEC_NAMES` (Playwright `testMatch`). */

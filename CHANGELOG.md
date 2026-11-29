@@ -17,6 +17,126 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.133.00] - 2026-11-29
+
+The retention windows' platform home (projects 3h-M0c, docs/multi-workspace.md "The retention windows' platform
+home"): every source's retention window and its legal basis move out of the deployment's source profiles into one
+platform row, which every scope's items take. A precondition of the migration's copy (M2) and of S12a.
+
+### Added
+
+- **The platform's retention defaults**, `PLATFORM#retention` / `config` in voc-aggregates
+  (`lambda/shared/retention_defaults.py`): per source, `retention_days` and `retention_legal_basis`, and the upgrade
+  step's `state` (`written`, then `stripped`). **An absent row is not an empty one**: absent means "not moved yet",
+  and every reader refuses by name, logs it and prints the `RetentionDefaultsMissing` metric (for the console: the
+  alarm that pages is the retention run's `RetentionRunFailed`, below, and the queues' dead-letter alarms of retried
+  ingestion); an empty row means no window. A corrupt row refuses the same way.
+- **`APP_VERSION` on every Lambda that names voc-aggregates** (`lib/utils/app-version-env.ts`, one whole-app aspect
+  beside the others in `lib/utils/app-aspects.ts`): until now only some functions carried it (not the retention
+  worker, the ingestors or the webhooks), and the upgrade step judges "the release is live everywhere" by it. Pinned
+  by `lib/app-version-env.test.ts` (every function with `AGGREGATES_TABLE` in the synthesized app carries the release).
+  A function's configuration changes only by that variable.
+- **`GET` and `PUT /settings/retention-windows`** (`lambda/shared/retention_windows_routes.py`, on the settings API's
+  existing proxy: no new API Gateway resource): the one route that sets a window. The deployment's admins acting
+  as themselves (a delegated caller 403), never with `X-Workspace-Id` (400: a workspace's profile holds no window);
+  each window states its legal basis; 503 by name while the row is absent, and a change 503 while the upgrade step
+  has not yet stripped the profiles. The row records who saved by the caller's subject only (it is kept for good).
+  Classified in the route-gate inventory (`lambda/api/test/test_route_admin_gates.py`: the PUT in `ADMIN_ONLY`, the
+  GET in `ADMIN_ONLY_READS`). Until the migration's mark this stays the deployment's admins' route; after the mark it
+  is planned to become the platform admins' (built with the mark, not here).
+- **The upgrade step**, `scripts/retention/move_windows.py` (a dry run unless `--apply`; Upgrade notes below).
+- **The pin of the two lists**: `lambda/shared/test/test_window_readers_pinned.py` greps `lambda/`, `plugins/`,
+  `scripts/` and `frontend/src/` for the window names the spec lists and fails on a file that is in neither the
+  readers switched to the platform row nor the callers that read no window, so a new window reader cannot be missed.
+- The web app's API client: `getWindows`, `saveWindows`, `withWindows`, `windowsOf`
+  (`frontend/src/api/sourceProfilesApi.ts`); the dev mock serves the platform row (`mock-dimensions.js`).
+
+### Changed
+
+- **Every reader and writer of a window takes it from the platform row**, at the deployment's scope and in every
+  workspace:
+  - `cached_source_profile_strict` (`shared/source_profiles.py`), and so every caller of `archive_mode` through
+    it (`shared/raw_copy.py`, the plugins' raw originals, the feedback-form import), and the manual import's
+    `upload_profile` (`shared/ingest_archive.py`): one merge, `with_platform_window`, replaces
+    `with_deployment_window`. A profile's own `retention_days`, left before the strip, is never read. While the row
+    is absent or unreadable the merged profile carries no window and is marked unknown (`WINDOW_UNKNOWN`): the readers
+    that take only a PII policy (a form's submission, the Data Explorer, the field edits, a webhook's PII gate) go on
+    as before, and the one reader the window decides, `archive_mode` (`shared/source_policy.py`: per item with a
+    window, a whole file without), refuses a source that keeps personal data: the 503 its caller retries (an upload,
+    the form import, a plugin run). The raw-copy writers that ask `source_archive_mode` (an S3 import's whole
+    original, the boards' raw copies, the processor's inline fallback, the email inbox's kept message) then keep no
+    raw copy, logged, as they already did for an unreadable profile; the item itself is ingested.
+  - The daily retention run's cutoffs and legal bases (`jobs/retention/handler.py` `_retention_setup`): an absent or
+    corrupt row, or one the upgrade step has not finished (`written`: until the strip a release rolled back meanwhile
+    could have changed the profiles' copy), fails the run by name, `RetentionWindowsNotMoved`, before it reads or
+    deletes anything, with what to do on its audit row and the run's existing alarm (`RetentionRunFailed`).
+  - `GET /settings/sources` answers no window field; `PUT /settings/sources` refuses a deployment profile that sets
+    one (400, naming the windows' route), as a workspace's profile already did (`_WORKSPACE_EMPTY_FIELDS`, unchanged).
+    Until the upgrade step has stripped the windows, the deployment's save keeps each stored window on its profile
+    (`carried_windows`), for the older code still reading them there.
+  - The Sources editor (Administration → Privacy & access → Source policies, and a deployment without workspaces,
+    whose Sources page edits the deployment's profiles) shows each source's window from the platform row and saves
+    the windows first, only when they changed, then the profiles without them. When the windows cannot be loaded
+    (before the upgrade step, or an answer that does not parse, read strictly so a window is never saved back as
+    "keep forever") the page says so and keeps the profiles and the erasure panels usable, with no retention field
+    (all nine languages); a profile edit therefore also saves while the step moves the windows. A workspace's
+    settings page is unchanged (no window field).
+- Tests that set a window through `SETTINGS#sources` now write the platform row as the upgrade step leaves it
+  (`put_moved_windows`, `shared/test/source_profile_fixtures.py`).
+
+### Upgrade notes
+
+**Run the upgrade step once 7.133.00 is live everywhere**, with the operator's own credentials (docs/deployment.md,
+"The retention windows' move to the platform"):
+
+1. `cd voc-datalake && .venv/bin/python scripts/retention/move_windows.py` (a dry run: what it would do, and what
+   blocks it).
+2. `.venv/bin/python scripts/retention/move_windows.py --apply`. It checks that every function reading voc-aggregates
+   reports this release in `APP_VERSION` (set on all of them by this release) with its last update applied, writes the
+   platform row from the deployment's current windows and bases, waits the longest function timeout plus the
+   profiles' cache (20 minutes), checks again, and only then strips the two fields from `SETTINGS#sources`.
+   Idempotent: run it again after any interruption or refusal.
+
+Between the deploy and the end of the step (and up to 5 minutes after the row is written, the cache): the daily
+retention run fails by name (nothing is deleted); for a source that keeps personal data an upload, the form import
+and a plugin run are refused with a 503 (retried), and the raw-copy writers keep no raw copy (logged); form
+submissions, webhooks' PII gate and the Data Explorer go on; windows cannot be changed (the profiles can). So run the
+step right after the deploy. Do not run it before the deploy has finished (it refuses).
+Do not roll back to an older release after the strip: the older code would find no window in the profiles (it would
+keep everything and file whole uploads). A fresh stack needs the step too (it writes an empty row: docs/deployment.md
+says so beside "Deploy All Stacks"); a new deployment born with the row is S12a's.
+
+### Tests
+
+- Unit: `lambda/shared/test/test_retention_defaults.py`, `test_platform_window_readers.py`,
+  `test_window_readers_pinned.py`, `test_move_windows_script.py` (moto), `lambda/jobs/retention/test/
+  test_retention_platform_windows.py`, `lambda/api/test/test_retention_windows_routes.py`, and the web app's
+  `SourcesManager.windows.test.tsx` (the editor shows and saves the platform windows, also on a deployment without
+  workspaces, whose Sources page edits the deployment's profiles from the workspace scope; the profiles stay editable
+  when the windows cannot load). CDK: `lib/app-version-env.test.ts`. E2E (dev mock):
+  `frontend/e2e/tests/retention-windows.spec.ts` (in `MOCK_SPEC_NAMES`: it changes a window, so it never runs on a
+  deployment).
+
+### Tenet check
+
+- **D5 (personal data kept only as long as stated, for a stated reason):** advanced. The windows and their legal
+  bases get one home no migration step can leave behind. No window is ever read as "none" and no delete runs under a
+  window that may be stale: the row is written before the profiles' copy goes, the copy is stripped only after the
+  older code has drained, and an absent or unfinished row stops the deletes and the per-item-or-file decision by
+  name. What this costs, said plainly: between the deploy and the end of the operator's step the daily deletes pause
+  (items past their window are kept that much longer), and a rollback after the strip is unsafe (Upgrade notes).
+- **D1 (customer data is the customer's; deletes only for a legal obligation):** held. The retention run still
+  deletes only under a stated basis, now read from one place; the step deletes no data and no row.
+- **D8 (workspaces isolated):** held. A workspace's profile still refuses a window; every workspace's items take the
+  same platform window, as before, and the windows' route refuses a request that names a workspace.
+- What it is not: no new window semantics, no per-workspace window, no platform-admin route (planned with the mark),
+  no automatic seeding of a new deployment's empty row (S12a), and the step has not been run on a real deployment
+  (that waits for the maintainers). Follow-ups: a seed of a new deployment's empty row (with S12a, on the review
+  registries' seed pattern); the windows' PUT conditioned on the row the editor read (today the last save wins, as
+  for the profiles); an audit row of each window change, before and after, in the same transaction as 7.122.00's
+  default PII change (today the row keeps only the last saver and time, as the profiles' save of a window did: it
+  needs a new audit partition for the settings API in `lib/utils/audit-row-guard.ts`).
+
 ## [7.132.00] - 2026-11-29
 
 A document's review link and its reviewers take their workspace (the second and last part of slice 3h-S5 of

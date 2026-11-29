@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import pytest
 
-from shared import raw_copy, source_policy
+from shared import raw_copy, retention_defaults, source_policy
 from shared.source_profiles import (
     SourceProfilesUnavailable,
     cached_source_profile_strict,
@@ -104,14 +104,24 @@ class TestTheStrictReader:
         assert profile['pii'] == 'redact'
 
 
-def test_a_workspaces_read_fails_closed_when_the_deployments_window_is_unreadable():
+def test_a_workspaces_read_fails_closed_when_the_platforms_window_is_unreadable():
+    """7.133.00: the window is the platform row's; a workspace's allow source gets no archive mode without it (and so
+    keeps no raw copy: shared/raw_copy.py answers ``none``)."""
+    with seeded_source_profiles(workspaces={WS: [{'id': 'webscraper', 'pii': 'allow'}]}):
+        retention_defaults._cache.update(windows=None, state='failed')
+        with pytest.raises(SourceProfilesUnavailable):
+            source_policy.archive_mode(cached_source_profile_strict('webscraper', SCOPE))
+        assert raw_copy.source_archive_mode('webscraper', SCOPE) == 'none'
+
+
+def test_the_deployments_read_fails_closed_when_its_profiles_are_unreadable():
     with unreadable_source_profiles(), pytest.raises(SourceProfilesUnavailable):
-        cached_source_profile_strict('webscraper', SCOPE)
+        cached_source_profile_strict('webscraper')
 
 
 @pytest.mark.parametrize(('profiles', 'problem'), [
     ([{'id': 'webscraper', 'retention_days': None, 'retention_legal_basis': ' ', 'radar_domains': []}], None),
-    ([{'id': 'webscraper', 'retention_days': 30}], "Source \"webscraper\": retention windows are the deployment's"),
+    ([{'id': 'webscraper', 'retention_days': 30}], "Source \"webscraper\": retention windows are the platform's"),
     ([{'id': 'webscraper', 'retention_legal_basis': 'contract'}], "Source \"webscraper\": retention windows"),
     ([{'id': 'radar_example', 'radar_brand': 'Example Air'}], 'Source "radar_example": a workspace\'s Radar takes no reviews yet'),
     ([{'id': 'radar_example', 'radar_domains': ['example.com']}], 'Source "radar_example": a workspace\'s Radar takes no reviews yet'),

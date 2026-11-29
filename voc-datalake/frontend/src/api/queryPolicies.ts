@@ -160,6 +160,7 @@ export const ROOT_FAMILIES: Readonly<Record<string, CacheFamily>> = {
   'radar': 'feedbackData', // overview, detail, releases, compare, reviews; brands are config (below)
   'release-watch': 'feedbackData',
   'resolved-problems': 'live',
+  'retention-windows': 'config', // the platform's retention windows (7.133.00), beside the source profiles
   's3-import-files': 'live',
   's3-import-reprocess': 'live', // one reprocess run (GET /s3-import/reprocess/{run_id}), polled while running
   's3-import-sources': 'standard',

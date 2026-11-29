@@ -88,6 +88,7 @@ and files named here are the planned ones unless the table lists them.
 | 7.108.00 | A fix: **a workspace's manual import keeps raw copies by the deployment's retention window**. `shared/ingest_archive.py` `upload_profile` (the paste confirm, the CSV and the JSON upload) gave a workspace's source the workspace's own profile, which carries no window, so a source with a deployment window, uploaded in a workspace whose own profile allows PII, was archived there as one whole file, which per-item retention never deletes. It now takes the deployment's window through the same merge as `cached_source_profile_strict` (`shared/source_profiles.py` `with_deployment_window`), so it archives per item; the deployment's own uploads are unchanged. Whole files written before stay until an operator reviews them (the [CHANGELOG](../CHANGELOG.md)'s 7.108.00; TENETS.md's D5 gaps row, with the 7.109.00 fix that lets the review list find them). |
 | 7.109.00 | A fix: **an erasure and a window's run list for review the whole file an erased item came from, in either scope**. `shared/retention.py` `whole_upload_key` knew only the deployment's `raw/csv_upload/` and `raw/json_upload/`; it now reads a whole file below the raw root of the item's own scope (`raw/` or `ws/{ws}/raw/`): a CSV or JSON upload, a form import's original (`feedback_form/import/{form_id}/{run}.{ext}`) and the paste confirm's `manual_import/{y}/{m}/{d}/{job_id}.json`. The link is the item's own `s3_raw_uri`, which every item of a whole-file upload carries (`stamp_file_archive`), so items stored before this release are covered too; under `manual_import/` a key that is not the item's own per-item archive is listed (a paste's file, or one the run cannot place), and so is a key outside the item's own root (fail closed). Nothing is deleted that was not before: such a file is kept and listed (keys only, on the job and audit rows; a workspace erasure's audit row is the deployment-wide `AUDIT#retention`, as for `files_not_checked`), the deployment's CSV and JSON uploads are unchanged, and the per-item delete never takes a whole file for an item's own archive (in a workspace, a versioned per-item copy in a whole-file folder, `{stem}/{sha16}.{ext}`, still goes with its item). A new source profile or web scraper can no longer take the id `csv_upload` or `json_upload` (a stored one still loads and saves). Not covered: a whole file no item points at (an upload whose rows were all stored already; the earlier file of a corrected CSV dataset row), the files past a review list's 200 keys, and, older than this release, a per-item copy outside `manual_import/` not named after its item (a follow-up). M2 must rewrite `s3_raw_uri` (its follow-up line). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.109.00. |
 | 7.110.00 | Slice 3h-M0b of [the migration into `default`](#the-migration-into-default-3h-m0-to-m4): **the slug `default` is reserved**. `RESERVED_WORKSPACE_SLUGS` (`shared/workspace_ids.py`) is now `admin`, `api`, `app`, `default`, `platform` and `www`, so `POST /platform/workspaces`, the one create route (a workspace or a trial; the platform console's, the picker's and the trial dialog's create all send it), answers `slug "default" is reserved: choose another` (400, nothing written), and the web app refuses it first in the same words (`isNewWorkspaceSlug`; the slug rule's text names `default`). A slug a workspace may hold, so an address (`is_workspace_slug`, `isWorkspaceSlug`), refuses only the five platform words (`PLATFORM_SLUGS`): a workspace that took `default` before this release keeps `/workspace/default/…`, its place in the lists, its member notice's link and its GitHub App flow, and the migration's dry run (M1) will name it and refuse. No bypass: the migration's own slice gives `default` to the workspace it makes. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.110.00. |
+| 7.133.00 | Slice 3h-M0c of [the migration into `default`](#the-migration-into-default-3h-m0-to-m4): **the retention windows' platform home** ([below](#the-retention-windows-platform-home)). Every source's `retention_days` and `retention_legal_basis` live in one platform row, `PLATFORM#retention` / `config` in voc-aggregates (`shared/retention_defaults.py`), which every scope's items take, the deployment's and every workspace's; an absent (or corrupt) row means "not moved yet" and every reader refuses by name (the retention run fails `RetentionWindowsNotMoved`; an ingestion whose archive mode depends on its window answers the retried 503; the `RetentionDefaultsMissing` metric), an empty row no window. Every reader and writer of the spec's first list switched (the one merge `with_platform_window` replaces `with_deployment_window`); the callers of the second list are unchanged, and `lambda/shared/test/test_window_readers_pinned.py` pins both lists. `GET`/`PUT /settings/retention-windows` is the one route that sets a window, the deployment's admins' until the mark; `/settings/sources` answers and takes no window. The operator's upgrade step `scripts/retention/move_windows.py` writes the row from the deployment's windows, waits the longest function timeout plus the profiles' cache, then strips the two fields from `SETTINGS#sources`; its run on a real deployment waits for the maintainers. Not built: a new deployment's empty row (S12a), the platform admins' route (with the mark). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.133.00. |
 | 7.116.00 | Phase 3's switch, the first part of slice 3h-S3c of [the project plan](#the-project-plan-phase-3) (no production behaviour change): **a project's decisions take the workspace through 7.103.00's seam**. `api/projects_handler.py` `DECISION_ROUTES` (2, in `THREADED_ROUTES`): the decision's create (`POST /projects/{id}/decisions`) and edit (`PUT /projects/{id}/decisions/{document_id}`) pass the request's scope to `shared/decision_records.py`, whose reads and writes were already scoped (since 7.99.00): the `DOC#{id}` row and the `document_count` bump in the workspace's project partition (`project_pk`), the evidence check reading that partition's document ids only (another scope's id is a 400, "not in this project"), and a decision of another scope the edit's 404. **Pursue** (`POST …/decisions/{document_id}/pursue`) starts the PR/FAQ generation, a document-generator job, so it moves in `NOT_YET` from 3h-S3c to 3h-S8, refused by name in a workspace before any read. The 3h entry's open point on `_require_ai_writing` is closed as 7.106.00 already said: a person's AI-writing mode stays their own row (`USERFLAGS#{sub}`), no change. `LITERAL_NONE` 223 to 221. `lambda/api/test/test_decision_routes_workspace.py` proves the routes with the seam on (another workspace's header and a non-member each get the one 404 of a workspace that does not exist before any read; another workspace's member the 404 of a project that does not exist) and the seam off (a decision is the deployment's whatever the header). Not yet: the rest of 3h-S3c (the company persona library, the board, the persona copy and promote, the personas' grounding, the Validate step and the voice sessions). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.116.00. |
 | 7.121.00 | Phase 3's switch, the second part of slice 3h-S3c of [the project plan](#the-project-plan-phase-3) (no production behaviour change): **the personas' evidence takes the workspace through 7.103.00's seam**. `api/projects_handler.py` `GROUNDING_ROUTES` (3, in `THREADED_ROUTES`): the evidence pack (`POST /projects/{id}/personas/evidence-pack`), its freshness (`GET …/personas/{persona_id}/evidence-freshness`) and the refresh (`POST …/personas/{persona_id}/evidence/refresh`), `shared/persona_grounding_routes.py` reading the request's scope with `held_scope`. `shared/persona_grounding.py` takes the workspace on every read and write (its `require_deployment` refusals gone): the persona, the project's filters and the refresh's write in the workspace's project partition (`project_pk`), a review by id on the workspace's `gsi4-by-feedback-id` partition (`feedback_id_partition`) and the fresh walk on its by-date partitions (`date_partition`), so a pack never quotes another scope's review, even one of the same id; the caller's category scope is read against the workspace's own categories and restricted sources (`category_gate.scope_for_event(…, workspace=)`); a person's own access row and the deployment `admins` shortcut are still the deployment's there (the 3h-S3c entry's open points). A saved focus group's lineage check (`visible_ids`) stays the deployment's, its save refused in a workspace (`FOCUS_GROUPS_STORE`). `THREADED_FAMILIES` names each threaded family's isolation suite, so a new family no longer edits the core routes' suite. `LITERAL_NONE` 221 to 217. `lambda/api/test/test_persona_grounding_workspace.py` proves the routes with the seam on and off. Load: the same reads as the deployment's (one persona, one META, at most 24 reviews by id and one walk of at most 365 day partitions under an 8 s budget), on the workspace's own partitions, so no new hot key. Not yet: the company persona library, the board, the persona copy and promote, the Validate step and the voice sessions (the voice persona's own pack names the deployment until its sessions move). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.121.00. |
 | 7.122.00 | **A default PII policy per scope** ([source-policies.md](source-policies.md#sources-without-a-profile)): `default_pii` on each scope's own profiles row (a workspace's `WS#{ws}#SETTINGS#sources` / `config`), what its sources without a profile get; absent, the scope's legacy default (a workspace's `redact`, unchanged; the deployment's `allow`, unless it was created on 7.122.00 or later, whose seed writes `redact`). `GET`/`PUT /settings/sources` with `X-Workspace-Id` read and save a workspace's (its admins, as for its profiles: a settings route, not a project route, so nothing is threaded behind the projects seam); each change is audited in the workspace's own `WS#{ws}#AUDIT#source_default`, through the workspace layer, in the save's transaction, and kept by its hard delete. The migration into `default` must copy the deployment's default explicitly ([the row families](#what-moves-the-row-families)). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.122.00. |
@@ -670,8 +671,8 @@ scope (the caches keep one entry per workspace).
   categories' owners and every field of the profiles are shown to its admins only (others get the redacted view, as
   the deployment's non-administrators do). Without it, the deployment's rows and its `admins`, exactly as before. A
   workspace's profile sets no retention window and no Radar brand (400, `shared/source_profiles.py`
-  `workspace_profiles_problem`): `voc-retention` applies the deployment's windows to every item, a workspace's
-  included (7.03.00), so a workspace's own window would delete nothing, and a workspace's Radar takes no reviews yet (so a
+  `workspace_profiles_problem`): `voc-retention` applies one set of windows to every item, a workspace's
+  included (7.03.00; the platform's retention defaults since 7.133.00, the deployment's before), so a workspace's own window would delete nothing, and a workspace's Radar takes no reviews yet (so a
   workspace's profile also sends no `retention_legal_basis` and no `radar_domains`, checked on the list as sent). A
   delegated caller (an MCP token, an agent, a plan step) never saves a workspace's settings. A save bumps the
   workspace's own `config_version` (`WS#{ws}#METRIC#meta`, since 7.78.00; before, the deployment's one counter, which
@@ -685,7 +686,7 @@ scope (the caches keep one entry per workspace).
   `raw_original.py`) read the run's workspace's profile, and so do a delivery routed to a workspace's webhook and a
   workspace form's submission (its PII policy, its opt-in raw copy, its preset category routing); a deployment-wide
   run, webhook or form reads the deployment's. A workspace's profile at ingestion (`cached_source_profile_strict` with
-  a scope) carries the deployment's retention window for that source, so the raw-copy mode (`item` or `file`) follows
+  a scope) carries the platform's retention window for that source (7.133.00; the deployment's before), so the raw-copy mode (`item` or `file`) follows
   the window that will delete the items. The feedback routes' access checks (`lambda/api/metrics_handler.py`,
   `lambda/api/feedback_edit_handler.py`, the feedback forms' stats and submissions) pass the request's workspace to
   `scope_for_event` / `scope_for_caller`, so a workspace's restricted sources and categories gate its own reads; the
@@ -696,7 +697,7 @@ scope (the caches keep one entry per workspace).
   classified with the built-in default categories, has only the built-in dimensions, and every source takes the
   workspace default profile, which REDACTS personal data (privacy by default, TENETS.md tenet 6 and D5: a new
   workspace never stores PII in full just because nobody saved a profile; `shared/source_profiles.py`
-  `WORKSPACE_DEFAULT_PII`), kept, not restricted, with the deployment's retention window. Since 7.122.00 each scope
+  `WORKSPACE_DEFAULT_PII`), kept, not restricted, with the platform's retention window. Since 7.122.00 each scope
   may store its own default (`default_pii` on its profiles row, saved by its admins and audited in its own
   `WS#{ws}#AUDIT#source_default`; [source-policies.md](source-policies.md#sources-without-a-profile)): a workspace's
   absent one is still `redact`; the deployment's absent one is still `allow` (a deployment created before 7.122.00),
@@ -720,7 +721,7 @@ scope (the caches keep one entry per workspace).
 - **Not yet.** The categories' generator
   (`POST /settings/categories/generate`, suggestions saved through the editor) stays the deployment's route (the
   category reprocess was too, until 7.13.00); the
-  retention job reads the deployment's windows only; the dev mock's `/settings/categories`, `/dimensions` and
+  retention job reads one set of windows for every scope (the platform's, 7.133.00), none of a workspace's own; the dev mock's `/settings/categories`, `/dimensions` and
   `/sources` ignore `X-Workspace-Id`; the stream Lambda, the briefing, agents, memory, Radar, the users API's category
   access and the other phase-3 readers still read the deployment's rows.
 
@@ -1601,14 +1602,15 @@ no admin bypass into a workspace; `NOT_YET` and its test stay, and turning the s
 | S11, the web app | the picker, and a read-only "Projects from before workspaces" list | **Changed**: the list is dropped (decision 24); a migrated deployment lands its people in default (the picker lists only the workspaces they are members of), and a new deployment's first run creates its first workspace, whose first admin is the deploying operator's bootstrapped administrator (every other member by invitation). The assistant's "Conversations from before workspaces" (7.15.00) has nothing left to show once a deployment's conversations are in default, and goes with S11 on a migrated deployment |
 | S12, the flip | turn the switch on | **Changed into two**: S12a, a new deployment is born on workspaces (the seam on, no deployment branch, from its first deploy, with the platform's retention defaults present and empty: M0c first); S12b, an existing deployment turns on only through the migration's cut-over (M3) |
 | The dual lookup, "switch safety" | after the switch | **Dropped** (decision 24): no deployment `PROJECT#` row survives the migration, so an id is looked up in one place |
-| M0 to M4 | (none) | **New**: [the migration into `default`](#the-migration-into-default-3h-m0-to-m4). M0, this design, is 7.107.00; M0b, `default` reserved, is done in 7.110.00 |
+| M0 to M4 | (none) | **New**: [the migration into `default`](#the-migration-into-default-3h-m0-to-m4). M0, this design, is 7.107.00; M0b, `default` reserved, is done in 7.110.00; M0c, the retention windows' platform home, is done in 7.133.00 |
 
 S3b, S3c, S4, S5's routes and S8's jobs thread the workspace behind the seam exactly as planned before, so they go on
 unchanged whichever way the migration lands.
 
 #### The migration into `default` (3h-M0 to M4)
 
-**Status: design (3h-M0, 7.107.00); built: M0b (7.110.00), the slug `default` reserved.** The rest describes a
+**Status: design (3h-M0, 7.107.00); built: M0b (7.110.00), the slug `default` reserved, and M0c (7.133.00), the
+retention windows' platform home (its upgrade step not yet run on a real deployment).** The rest describes a
 plan: the names of rows, flags and messages below are the planned ones and may change in the slice that builds them,
 which says so.
 
@@ -1649,8 +1651,9 @@ which says so.
   workspace or a trial) refuses it with the reserved slugs' 400, and the web app's create form and trial dialog
   first. A workspace that took it before keeps its address (`/workspace/default/…`), its lists and its links; M1
   names it and refuses.
-- **M0c, the retention windows' platform home**, a release before M2 and S12a ([the retention
-  windows](#the-retention-windows-platform-home)).
+- **M0c, the retention windows' platform home** (done in 7.133.00), a release before M2 and S12a ([the retention
+  windows](#the-retention-windows-platform-home)). Its upgrade step's run on a real deployment waits for the
+  maintainers.
 - **M1, the dry run.** Changes nothing. Counts, per family, the rows and objects to move and the personal-data rows
   among them (addition 1); the deployment's people and the role each gets; the tokens and grants pinned to projects,
   and those whose owner will not be a member of default (each named: it would stop working there); each account in
@@ -1724,11 +1727,24 @@ which says so.
    (`jobs/retention/exports.py` `_workspace_active`) and creates no export lock row in a workspace that is not
    active, and the processor and the aggregator skip such a workspace's records. So the erasure's walk of default,
    and each of its steps there, must treat a `migrating` workspace as it treats an active one.
-9. **The retention windows' platform home is built** (M0c, below), and is a precondition of S12a too.
+9. **The retention windows' platform home is built** (M0c, below; built in 7.133.00) and its upgrade step has run
+   (the platform row's `state` is `stripped`), and is a precondition of S12a too.
 
 ##### The retention windows' platform home
 
-**Today** (as built): a source's retention window and its legal basis (`retention_days`, `retention_legal_basis`)
+**Built in 7.133.00 (M0c)**, as planned below: the platform row is `shared/retention_defaults.py`
+(`PLATFORM#retention` / `config`: `windows`, each `{id, retention_days, retention_legal_basis}`, and the upgrade step's
+`state`, `written` then `stripped`); the route is `GET`/`PUT /settings/retention-windows`
+(`shared/retention_windows_routes.py`); the upgrade step is `scripts/retention/move_windows.py`; the two lists below
+are pinned by `lambda/shared/test/test_window_readers_pinned.py`. Three choices the plan left open: while the row is absent,
+`cached_source_profile_strict` answers a redact or summary-only source with no window (it keeps no raw copy whatever its
+window) and refuses a source allowing personal data (the retried 503), the second list's callers included, since the
+refusal sits in the one reader they share; until the step's strip, the deployment's profile save keeps each stored
+window on its profile for the older code, while a window change is refused; and the retention run deletes only under
+a row the step has finished (`stripped`). The step judges "live everywhere" by `APP_VERSION`, which every function
+naming voc-aggregates carries since this release (`lib/utils/app-version-env.ts`). The paragraph below is the state before 7.133.00.
+
+**Before 7.133.00**: a source's retention window and its legal basis (`retention_days`, `retention_legal_basis`)
 live only in the deployment's source profiles, `SETTINGS#sources` / `config` in voc-aggregates
 (`shared/source_profiles.py` `SOURCES_SETTINGS_KEY`). A workspace's profile refuses both fields
 (`_WORKSPACE_EMPTY_FIELDS`: "retention windows are the deployment's and apply to every workspace's items"), and a

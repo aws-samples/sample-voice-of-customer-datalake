@@ -8,6 +8,12 @@
  * personal data and a workspace redacts). Edits stay in a local draft until Save (one PUT of the whole list and the
  * default, validated server-side).
  *
+ * The retention windows (7.133.00) are the platform's retention defaults, not a profile's: the deployment's editor
+ * reads them from `GET /settings/retention-windows` and shows each on its source's profile; Save writes them first
+ * (`PUT /settings/retention-windows`, only when they changed), then the profiles without them. Windows that cannot be
+ * loaded (before the upgrade step, while it moves them, or an answer that does not parse) leave the rest of the page
+ * usable, with no retention field.
+ *
  * Whose profiles (workspace/configScope.ts): Administration edits the deployment's (`'deployment'`, no
  * `X-Workspace-Id` from any address), beside the erasure panels (an erasure of a person in the current workspace
  * inside one, the deployment's outside; a whole-source erasure always the deployment's); a workspace's settings
@@ -15,13 +21,15 @@
  *
  * @module components/SourcesManager
  */
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import DraftSaveBar from '../DraftSaveBar/DraftSaveBar'
 import { DraftLoadGate } from '../DraftSaveBar/DraftParts'
 import { useDraftEditor } from '../DraftSaveBar/useDraftEditor'
 import {
-  MAX_SOURCE_PROFILES, newProfilePii, sourceProfilesApi, sourceProfilesKey, sourceSettingsKey,
+  MAX_SOURCE_PROFILES, newProfilePii, retentionWindowsKey, sourceProfilesApi, sourceProfilesKey, sourceSettingsKey,
+  windowsOf, withWindows,
 } from '../../api/sourceProfilesApi'
 import { useDimensionsConfig, useSourceSettings } from '../../hooks/useDimensions'
 import { scrapersApi } from '../../api/scrapersApi'
@@ -34,7 +42,8 @@ import ErasurePanel from './ErasurePanel'
 import SourceErasurePanel from './SourceErasurePanel'
 import SourceProfileEditor from './SourceProfileEditor'
 import { draftProblem, knownSourceIds, newProfile, toDraft, toWire } from './sourceDraft'
-import type { SourceSettings, SourceSettingsWire } from '../../api/sourceProfilesApi'
+import type { RetentionWindow, SourceProfile, SourceSettings, SourceSettingsWire } from '../../api/sourceProfilesApi'
+import type { RequestScope } from '../../api/baseUrl'
 import type { PiiPolicy } from '../../api/types'
 import type { DraftProfile } from './sourceDraft'
 import { scrapersKey } from '../../api/queryKeys'
@@ -74,8 +83,79 @@ function legacyOf(stored: SourceSettings, inWorkspace: boolean): LegacyDefault {
   return inWorkspace ? 'workspace' : 'deployment'
 }
 
-function ProfilesEditor({ stored, withErasure, erasureId }: Readonly<{
-  stored: SourceSettings; withErasure: boolean; erasureId: string | undefined
+/**
+ * Whether this editor edits the deployment's profiles, and so shows and saves the windows: Administration's
+ * (`'deployment'`), or the `'workspace'` scope outside any workspace, which sends no `X-Workspace-Id` and so edits
+ * the deployment's rows too (a deployment without workspaces). A workspace's own profiles hold no window.
+ */
+function useEditsWindows(scope: RequestScope): boolean {
+  const workspace = useCurrentWorkspace()
+  return scope === 'deployment' || workspace === null
+}
+
+/** The windows as one comparable text: by source id, the days and the basis (trimmed, none as empty). */
+function windowsText(windows: readonly RetentionWindow[]): string {
+  return JSON.stringify([...windows].sort((a, b) => a.id.localeCompare(b.id))
+    .map((w) => [w.id, w.retention_days, (w.retention_legal_basis ?? '').trim()]))
+}
+
+/** What a save stored: the settings, and the windows when it saved the deployment's (null otherwise). */
+interface SavedSources { settings: SourceSettings; windows: RetentionWindow[] | null }
+
+/**
+ * The windows a save writes: the profiles' (the page shows a window only on its source's profile), and every stored
+ * window the page never showed (`shown`: the profiles it read), a source with no deployment profile, set through the
+ * route or ingested only by workspaces. The PUT replaces the whole row, so leaving one out would end that source's
+ * deletes unseen. A shown window whose profile was removed goes with it, as before 7.133.00.
+ */
+function windowsToSave(sources: readonly SourceProfile[], stored: readonly RetentionWindow[],
+  shown: ReadonlySet<string>): RetentionWindow[] {
+  const drafted = new Set(sources.map((profile) => profile.id))
+  return [...windowsOf(sources), ...stored.filter((w) => !shown.has(w.id) && !drafted.has(w.id))]
+}
+
+/** The deployment's windows as a save sees them: the ones the platform holds now, and what it does with them. */
+interface WindowsSave {
+  /** The windows the platform holds (loaded, or written by an earlier save of this page), null when none are saved. */
+  stored: readonly RetentionWindow[] | null
+  /** The profiles the page read: a window of any other source is kept as it is ({@link windowsToSave}). */
+  shown: ReadonlySet<string>
+  /** Called as soon as the windows are written, before the profiles are. */
+  written: (windows: RetentionWindow[]) => void
+  /** The error a save shows when the windows were written and the profiles then failed, from that failure's reason. */
+  profilesFailed: (reason: string) => string
+}
+
+/**
+ * The deployment's save writes the windows first (`PUT /settings/retention-windows`), and only when they changed
+ * (`stored`), then the profiles, which hold none since 7.133.00. With `stored` null (a workspace's profiles, or windows
+ * that could not be loaded) only the profiles are saved: a profile edit never waits on the windows, which the platform
+ * refuses to change while the upgrade step moves them. When the windows were written and the profiles then fail, the
+ * error says the windows were saved (they are live: the retention run deletes under them), and `written` has already
+ * told the page, so a retry sends only the profiles.
+ */
+async function saveSources(wire: SourceSettingsWire, scope: RequestScope, save: WindowsSave): Promise<SavedSources> {
+  const { stored } = save
+  if (stored === null) return { settings: await sourceProfilesApi.saveSourceSettings(wire, scope), windows: null }
+  const next = windowsToSave(wire.sources, stored, save.shown)
+  const changed = windowsText(next) !== windowsText(stored)
+  const windows = changed ? await sourceProfilesApi.saveWindows(next) : [...stored]
+  if (changed) save.written(windows)
+  try {
+    return { settings: await sourceProfilesApi.saveSourceSettings(wire, scope), windows }
+  } catch (error) {
+    if (!changed) throw error
+    throw new Error(save.profilesFailed(error instanceof Error ? error.message : ''), { cause: error })
+  }
+}
+
+function ProfilesEditor({ stored, windows, windowsUnavailable, withErasure, erasureId }: Readonly<{
+  stored: SourceSettings
+  /** The windows loaded (the deployment's editor), or null when this editor saves none. */
+  windows: readonly RetentionWindow[] | null
+  windowsUnavailable: boolean
+  withErasure: boolean
+  erasureId: string | undefined
 }>) {
   const { t } = useTranslation('components', { keyPrefix: 'sourcesManager' })
   const queryClient = useQueryClient()
@@ -86,18 +166,27 @@ function ProfilesEditor({ stored, withErasure, erasureId }: Readonly<{
   const { data: dimensionsConfig } = useDimensionsConfig(scope)
   const dimensions = dimensionsConfig?.dimensions ?? []
   const read = stored.defaultPiiSaved ? stored.defaultPii : null
+  // What the platform holds: the windows loaded, then those a save wrote, even one whose profiles then failed (kept
+  // here, not in the query cache, whose change would remount the editor and drop the draft).
+  const held = useRef(windows)
+  const windowsSave = (): WindowsSave => ({
+    stored: held.current, shown: new Set(stored.sources.map((p) => p.id)),
+    written: (saved) => { held.current = saved },
+    profilesFailed: (reason) => t('windowsSavedProfilesNot', { reason }),
+  })
   const { draft, edit, barProps, onFieldBlur } = useDraftEditor({
     initial: (): SourcesDraft => ({ profiles: toDraft(stored.sources), defaultPii: read }),
     toWire: (next: SourcesDraft) => settingsToWire(next, read),
     problem: (next: SourcesDraft) => draftProblem(next.profiles),
-    save: (wire: SourceSettingsWire) => sourceProfilesApi.saveSourceSettings(wire, scope),
-    onSaved: (saved) => {
+    save: (wire: SourceSettingsWire) => saveSources(wire, scope, windowsSave()),
+    onSaved: ({ settings, windows: savedWindows }) => {
       // Outside a workspace the workspace-scope reads (the form builder's notice) are the deployment's too.
       const scopes = workspace === null ? (['deployment', 'workspace'] as const) : [scope]
       for (const each of scopes) {
-        queryClient.setQueryData(scopedKey(sourceSettingsKey(), each), saved)
-        queryClient.setQueryData(scopedKey(sourceProfilesKey(), each), saved.sources)
+        queryClient.setQueryData(scopedKey(sourceSettingsKey(), each), settings)
+        queryClient.setQueryData(scopedKey(sourceProfilesKey(), each), settings.sources)
       }
+      if (savedWindows !== null) queryClient.setQueryData(retentionWindowsKey(), savedWindows)
       invalidateFeedbackData() // a profile change (restricted, PII policy) changes what the feedback reads return
     },
   })
@@ -118,6 +207,7 @@ function ProfilesEditor({ stored, withErasure, erasureId }: Readonly<{
     <div className="space-y-4" onBlur={onFieldBlur}>
       <DefaultPiiField value={shownDefault(draft, stored, inWorkspace)} legacy={legacyOf(stored, inWorkspace)}
         onChange={(pii) => edit({ ...draft, defaultPii: pii })} />
+      {windowsUnavailable && <p role="status" className="text-sm text-warn">{t('windowsLoadError')}</p>}
       {profiles.length === 0 && <p className="text-sm text-muted">{t('empty')}</p>}
       {profiles.map((d) => (
         <SourceProfileEditor
@@ -130,6 +220,7 @@ function ProfilesEditor({ stored, withErasure, erasureId }: Readonly<{
           onRetentionChange={(change) => update(d.profile.id, change)}
           onTagsValidityChange={(tagsValid) => update(d.profile.id, { tagsValid })}
           onRemove={() => editProfiles(profiles.filter((x) => x.profile.id !== d.profile.id))}
+          windowsUnavailable={windowsUnavailable}
         />
       ))}
       <AddSourceProfile knownIds={knownIds} draft={profiles} disabled={profiles.length >= MAX_SOURCE_PROFILES}
@@ -157,11 +248,21 @@ const NO_SETTINGS: SourceSettings = { sources: [], defaultPii: null, defaultPiiS
  */
 export default function SourcesManager({ withErasure = true, erasureId }: Readonly<{ withErasure?: boolean; erasureId?: string }>) {
   const { t } = useTranslation('components', { keyPrefix: 'sourcesManager' })
-  const { data, isLoading, isError, dataUpdatedAt } = useSourceSettings(useConfigScope())
+  const scope = useConfigScope()
+  const { data, isLoading, isError, dataUpdatedAt } = useSourceSettings(scope)
+  // The deployment's editor shows each source's window, the platform's (a workspace's profile has none).
+  const deployment = useEditsWindows(scope)
+  const windows = useQuery({ queryKey: retentionWindowsKey(), queryFn: sourceProfilesApi.getWindows, enabled: deployment })
+  const windowsUnavailable = deployment && windows.isError
+  const loaded = deployment && !windowsUnavailable ? windows.data ?? [] : null
+  const settings = data ?? NO_SETTINGS
+  // A profile's own window is never shown: the platform's, or none while they cannot be loaded.
+  const stored = deployment ? { ...settings, sources: withWindows(settings.sources, loaded ?? []) } : settings
   return (
-    <DraftLoadGate isLoading={isLoading} isError={isError} errorText={t('loadError')}>
-      {/* Remounted when the stored settings change, so the draft restarts from them. */}
-      <ProfilesEditor key={dataUpdatedAt} stored={data ?? NO_SETTINGS} withErasure={withErasure} erasureId={erasureId} />
+    <DraftLoadGate isLoading={isLoading || (deployment && windows.isLoading)} isError={isError} errorText={t('loadError')}>
+      {/* Remounted when the stored settings or the windows change, so the draft restarts from them. */}
+      <ProfilesEditor key={`${dataUpdatedAt}:${windows.dataUpdatedAt}:${String(windowsUnavailable)}`} stored={stored}
+        windows={loaded} windowsUnavailable={windowsUnavailable} withErasure={withErasure} erasureId={erasureId} />
     </DraftLoadGate>
   )
 }

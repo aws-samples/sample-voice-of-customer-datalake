@@ -10,7 +10,8 @@ import { renderWithQueryClient } from '@test/query-client'
 import { dimensionsWire, sourcesWire, supportProfile } from '@test/dimensionFixtures'
 
 vi.mock('../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
-import { fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
+import { fetchApi, resetFetchApi, routeFetchApi, sentFetchApiBody } from '@test/fetchApiRoutes'
+import { sourcesPageRoutes } from '@test/sourcesPageRoutes'
 import { addWebscraperKeepSupportAndSave, savedSourcesBody } from '@test/sourcesManagerSteps'
 import SourcesManager from './SourcesManager'
 const mockAfterIngest = vi.fn()
@@ -23,6 +24,7 @@ function routeSettings(jobs: unknown[] = []): void {
   routeFetchApi({
     'GET /settings/sources': () => sourcesWire,
     'PUT /settings/sources': (body) => body,
+    ...sourcesPageRoutes(), // the platform's windows (7.133.00); the routes below override the rest
     'GET /settings/dimensions': () => dimensionsWire,
     'GET /settings/erasure': () => ({ jobs }),
     'POST /settings/erasure': () => ({ job }),
@@ -80,9 +82,10 @@ describe('SourcesManager', () => {
     await user.type(within(support).getByLabelText('Legal basis'), ' DPA with the ticketing vendor, 12 months ')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(fetchApi).toHaveBeenCalledWith('/settings/sources', expect.objectContaining({ method: 'PUT' })))
-    expect(savedSourcesBody()).toMatchObject({ sources: [{ id: 'sales_csv' }, {
-      id: 'support_tickets', retention_days: 365, retention_legal_basis: 'DPA with the ticketing vendor, 12 months',
-    }] })
+    // Since 7.133.00 the window goes to the platform's row, not into the profile.
+    expect(sentFetchApiBody('/settings/retention-windows', 'PUT')).toStrictEqual({ windows: [
+      { id: 'support_tickets', retention_days: 365, retention_legal_basis: 'DPA with the ticketing vendor, 12 months' },
+    ] })
   })
 
   it('blocks a save while a retention is out of range', async () => {

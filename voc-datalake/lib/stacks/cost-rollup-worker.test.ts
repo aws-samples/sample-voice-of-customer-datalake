@@ -47,8 +47,8 @@ describe('the voc-cost-rollup job', () => {
 
   it('is told its two tables and the log groups it reads, and no secret', () => {
     const variables = worker().Environment.Variables;
-    expect(Object.keys(variables).sort(byCodeUnit)).toStrictEqual(['AGGREGATES_TABLE', 'LOG_LEVEL',
-      'POWERTOOLS_SERVICE_NAME', 'SYSTEM_LOG_GROUP_PATTERN', 'WORKSPACES_TABLE']);
+    expect(Object.keys(variables).sort(byCodeUnit)).toStrictEqual(['AGGREGATES_TABLE', 'APP_VERSION', 'LOG_LEVEL',
+      'POWERTOOLS_SERVICE_NAME', 'SYSTEM_LOG_GROUP_PATTERN', 'WORKSPACES_TABLE']); // APP_VERSION: every reader of voc-aggregates (7.133.00, lib/utils/app-version-env.ts)
     expect(JSON.stringify(variables.SYSTEM_LOG_GROUP_PATTERN)).toContain('/aws/lambda/voc-*-');
   });
 
