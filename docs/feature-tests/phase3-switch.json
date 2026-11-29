@@ -2212,6 +2212,43 @@
         }
       ],
       "exemption": null
+    },
+    {
+      "id": "7.134.00",
+      "aliases": [
+        "7.134.0"
+      ],
+      "title": "A fix: the daily cost rollup no longer fails a day because a log group was created after it.",
+      "source": {
+        "changelog": "7.134.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/cost_rollup/test/test_cost_rollup.py::test_a_group_created_after_a_day_is_left_out_of_that_days_query_so_the_day_is_written",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/24",
+          "accepted_at": "73c55ea39",
+          "digest": "cd72a3233ba7461dcb689e66c02ddce6a2372c77081dae7c7a39342cfde2b145",
+          "verdict": "docs/test-verdicts/7.134.00/pytest-9f9e3c950f0c.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_system_log_sources.py::TestDiscovery::test_each_target_keeps_its_groups_creation_time",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/24",
+          "accepted_at": "73c55ea39",
+          "digest": "5b2a47bb85960a94a5843b0e9dba730770e3099125280cef159285c4806752e2",
+          "verdict": "docs/test-verdicts/7.134.00/pytest-b87e4271a0b8.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

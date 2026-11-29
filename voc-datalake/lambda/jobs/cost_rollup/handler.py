@@ -9,7 +9,9 @@ Two ways in:
   ``MAX_DAYS_BACK`` days back (the Lambda log groups keep 30 days).
 
 Each day is read with CloudWatch Logs Insights over the deployment's ``voc-*`` Lambda log groups, listed as the
-System logs search lists them (shared/system_log_sources.py ``discover``), ``GROUPS_PER_QUERY`` groups a query and
+System logs search lists them (shared/system_log_sources.py ``discover``), less those created after the day's end
+(Insights refuses a query whose end is before a named group's creation, MalformedQueryException, which failed the
+whole day; such a group holds nothing of the day), ``GROUPS_PER_QUERY`` groups a query and
 ``QUERIES_AT_ONCE`` queries at a time, each ``filter @timestamp`` in the day to the millisecond, then ``filter
 message="bedrock_usage" and ispresent(model_id) and ispresent(operation) | stats …`` by workspace, model id and
 service tier (``day_query``), the batches' rows summed. A day is written only when every one of its queries
@@ -53,7 +55,7 @@ from shared.platform_costs import (
     UNATTRIBUTED_COST_PARTITION,
     cost_partition,
 )
-from shared.system_log_sources import PATTERN_ENV, SOURCE_LAMBDA, LogGroupPattern, LogSources, discover
+from shared.system_log_sources import PATTERN_ENV, SOURCE_LAMBDA, LogGroupPattern, LogSources, LogTarget, discover
 from shared.system_logs import (
     ROW_LIMIT,
     aws_error_code,
@@ -152,13 +154,21 @@ def days_to_roll_up(event: Mapping[str, Any], today: date) -> list[date]:
     return days
 
 
-def lambda_log_groups(logs: Any) -> list[str]:
+def lambda_log_groups(logs: Any) -> list[LogTarget]:
     """The deployment's ``voc-*`` Lambda log groups (``SYSTEM_LOG_GROUP_PATTERN``), listed as the System logs search
-    lists them; ConfigurationError when the pattern is not set."""
+    lists them, each with its creation time; ConfigurationError when the pattern is not set."""
     pattern = LogGroupPattern.parse(os.environ.get(PATTERN_ENV, ''))
     if pattern is None:
         raise ConfigurationError('The cost rollup has no log group pattern')
-    return [target.name for target in discover(logs, LogSources(lambdas=pattern)) if target.source == SOURCE_LAMBDA]
+    return [target for target in discover(logs, LogSources(lambdas=pattern)) if target.source == SOURCE_LAMBDA]
+
+
+def groups_of_day(groups: list[LogTarget], end_ms: int) -> list[str]:
+    """The names of ``groups`` created before ``end_ms``, the window's exclusive end (a group listed without a creation
+    time is kept). Insights refuses a query whose end is before a named group's creation; a group created at the end or
+    later holds no line of the window but one logged in the moments before the group existed (the stacks create every
+    group at deploy, before its function runs)."""
+    return [group.name for group in groups if group.created_ms is None or group.created_ms < end_ms]
 
 
 # ── Reading a day ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -167,13 +177,14 @@ def _epoch(day: date) -> int:
     return int(datetime(day.year, day.month, day.day, tzinfo=UTC).timestamp())
 
 
-def query_day(rollup: Rollup, groups: list[str], day: date) -> list[dict[str, str]]:
-    """Every result row of ``day`` over ``groups``: ``QUERIES_AT_ONCE`` queries a round, each round polled for at
-    most the budget. IncompleteDay when a query fails, runs past the budget (it is stopped) or reaches the cap."""
+def query_day(rollup: Rollup, groups: list[LogTarget], day: date) -> list[dict[str, str]]:
+    """Every result row of ``day`` over the ``groups`` that existed by its end (``groups_of_day``; none: no rows):
+    ``QUERIES_AT_ONCE`` queries a round, each round polled for at most the budget. IncompleteDay when a query fails,
+    runs past the budget (it is stopped) or reaches the cap."""
     start = _epoch(day)
     end = start + SECONDS_PER_DAY
     query = day_query(start * 1000, end * 1000)
-    batches = list(log_group_batches(groups))
+    batches = list(log_group_batches(groups_of_day(groups, end * 1000)))
     rows: list[dict[str, str]] = []
     for first in range(0, len(batches), QUERIES_AT_ONCE):
         budget = rollup.round_budget()
@@ -274,7 +285,7 @@ def _workspace_scope(attribution: str) -> WorkspaceScope | None:
         return None
 
 
-def roll_up_day(rollup: Rollup, groups: list[str], day: date) -> dict[str, int]:
+def roll_up_day(rollup: Rollup, groups: list[LogTarget], day: date) -> dict[str, int]:
     """Read ``day`` (``query_day``), then write its rows; what was written, counted."""
     try:
         by_attribution = usage_by_attribution(query_day(rollup, groups, day))
@@ -322,11 +333,15 @@ def handle_event(event: Mapping[str, Any], rollup: Rollup) -> dict[str, Any]:
     days = days_to_roll_up(event, rollup.now().date())
     written: dict[str, dict[str, int]] = {}
     failed: dict[str, str] = {}
-    outcome: dict[str, Any] = {'log_groups': None, 'written': written, 'failed': failed}
+    # (per day, the listed groups created after its end: left out of its queries, ``groups_of_day``)
+    left_out: dict[str, int] = {}
+    outcome: dict[str, Any] = {'log_groups': None, 'written': written, 'failed': failed, 'groups_left_out': left_out}
     try:
         groups = lambda_log_groups(rollup.logs)
         outcome['log_groups'] = len(groups)
         for day in days:
+            if skipped := len(groups) - len(groups_of_day(groups, (_epoch(day) + SECONDS_PER_DAY) * 1000)):
+                left_out[day.isoformat()] = skipped
             try:
                 written[day.isoformat()] = roll_up_day(rollup, groups, day)
             except IncompleteDay as error:

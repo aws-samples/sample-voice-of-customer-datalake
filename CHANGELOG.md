@@ -17,6 +17,70 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.134.00] - 2026-11-29
+
+A fix: the daily cost rollup no longer fails a day because a log group was created after it. Insights refuses a
+query whose end is before a named log group's creation (`MalformedQueryException`), and the rollup named every
+`voc-*` Lambda group in its queries, so a day failed both of its scheduled runs whenever a deploy that added a Lambda (the
+stacks create every group) landed between its end and its first run at 02:15 UTC the next morning, and was never
+written (on one deployment, 3 days of 7, while its group count went from 67 to 70). A deploy later in the day failed
+only the day's second run, the one that counts late lines.
+
+### Fixed
+
+- **`voc-cost-rollup` left out of each day's queries the log groups created after the day's end**
+  (`lambda/jobs/cost_rollup/handler.py` `groups_of_day`; `query_day` and `roll_up_day` take the listed groups).
+  Such a group holds no line of the day but one logged in the moments before the group existed (the stacks create
+  every group at deploy, before its function runs), and Insights would refuse the query anyway. A group listed without
+  a creation time is kept, and a day before every group reads nothing and writes nothing. The run's `cost_rollup`
+  line says, per day, how many groups were left out (`groups_left_out`). Before, `StartQuery` refused the whole
+  batch, the day was recorded as failed (`the log search failed (MalformedQueryException)`) on its two scheduled runs,
+  and no row of it was written: the cost view and `GET /platform/costs` had gaps on those days.
+- **The log group listing keeps each group's creation time** (`shared/system_log_sources.py`: `LogTarget.created_ms`,
+  DescribeLogGroups' `creationTime`, epoch milliseconds; anything that is not an integer reads as unknown). It is not
+  part of a target's identity, so the System logs search and its cache are unchanged.
+
+### Upgrade notes
+
+- **Re-run the days a deployment missed** once this release is deployed: their `cost_rollup` log line lists them
+  under `failed` with `MalformedQueryException`. Invoke `voc-cost-rollup` asynchronously with `{"days": [...]}`, at
+  most 29 days back from today ([multi-workspace.md](docs/multi-workspace.md), "Cost per workspace"), so soon: an
+  older day's lines are gone (the log groups keep 30 days). A Logs Insights query on the rollup's own log group finds
+  them: `filter message = "cost_rollup" | filter @message like /MalformedQueryException/`. A rerun overwrites the
+  day's rows, never adds to them.
+
+### Tests
+
+- `lambda/jobs/cost_rollup/test/test_cost_rollup.py`: a fake Logs client whose groups carry `creationTime` and whose
+  `StartQuery` refuses, as CloudWatch Logs does, a query naming a group created after its end
+  (`CreatedLogs`, which records every start asked for). `test_a_group_created_after_a_day_is_left_out_of_that_days_query_so_the_day_is_written`
+  (70 groups, one created at 00:05 on the run's day: both scheduled days written, in queries of 50 and 19, the new
+  group never asked for, one group left out per day) failed before the fix with RollupIncomplete, its outcome line
+  the deployment's own (both days `the log search failed (MalformedQueryException)`); also a group created during a
+  day (read for that day, not the one before), a day before every group (no query, nothing written), a group listed
+  without a creation time (always read), and the boundary (`groups_of_day`: a group created at the day's last
+  millisecond kept, one created at its end left out).
+- `lambda/shared/test/test_system_log_sources.py`
+  `test_each_target_keeps_its_groups_creation_time`.
+- The stack template hashes in `lib/test-support/baseline.json` move only with the version.
+
+### Tenet check
+
+Tenets touched: 6, 7, D1, D2, D3, D4 (TENETS.md).
+
+- **6, build it as if it is already a service** (advanced): a cost row per day, for every day, whatever the
+  deployment adds; a missed day says why and can be re-run.
+- **7, fully serverless** (held): no new resource; the same queries, over the groups that can hold the day's lines.
+- **D4, full audit and lineage** (held): the rollup's outcome line still names each day written or failed, and now
+  how many groups each day left out.
+- **D1, D2** (held): a cost row is Gold, always derived and rebuilt whole from the logs, so a rerun replacing it is
+  D2's contract, as before; no raw or processed item is touched.
+- **D3, replay** (held): the existing backfill (`{"days": [...]}`, at most 29 days back), now documented for the
+  missed days.
+
+What it is not: no change to the query, the batching or the rows; no automatic re-run of a past day (a backfill is
+an operator's call).
+
 ## [7.133.00] - 2026-11-29
 
 The retention windows' platform home (projects 3h-M0c, docs/multi-workspace.md "The retention windows' platform

@@ -2431,8 +2431,12 @@ A plugin's config list is not a credential and is not in SSM: it is a row of voc
   and writes too) and `price.out` per million output tokens, on every tier; it is never unpriced.
 - **The rollup (slice B).** `voc-cost-rollup` (lambda/jobs/cost_rollup/, VocProcessingStack) runs at 02:15 UTC and
   rolls up yesterday and the day before (a line that arrives late is counted the second time). It finds the
-  deployment's `voc-*` Lambda log groups as Administration → System → Logs does, runs one Logs Insights query per 50 groups (four at
-  a time), the day's `[00:00, 24:00)` UTC filtered on `@timestamp` to the millisecond (whatever Insights rounds the
+  deployment's `voc-*` Lambda log groups as Administration → System → Logs does, and leaves out of each day those
+  created after its end (the run's `cost_rollup` line says how many). The stacks create every group at deploy, so
+  such a group holds none of the day's lines, and Insights refuses a query whose end is before a named group's
+  creation (`MalformedQueryException`): until 7.134.00 that failed the whole day, so a day went unwritten whenever a
+  deploy that added a Lambda landed between its end and its first run at 02:15 the next morning. It runs one Logs
+  Insights query per 50 groups (four at a time), the day's `[00:00, 24:00)` UTC filtered on `@timestamp` to the millisecond (whatever Insights rounds the
   query's own window to), then `filter message="bedrock_usage" and ispresent(model_id) and ispresent(operation) |
   stats …` by `workspace_id`, `model_id` and `service_tier`, and sums the batches. A day is written only when every
   query completed under Insights' 10,000-row cap; otherwise nothing of it is written and the run fails once the other
@@ -2450,6 +2454,10 @@ A plugin's config list is not a credential and is not in SSM: it is a row of voc
   until the delete sweeps the workspace's row; avoiding it would take a read of the existing row (a GetItem grant),
   not worth it for a window that short. **Backfill**: invoke `voc-cost-rollup` asynchronously with
   `{"days": ["YYYY-MM-DD", …]}`, each day over and at most **29 days back** (the log groups keep 30 days; an older day is refused, its lines gone).
+  A day the scheduled runs missed (its `cost_rollup` line lists it under `failed`) is re-run this way, for example
+  `aws lambda invoke --invocation-type Event --function-name [<prefix>-]voc-cost-rollup-<account>-<region>
+  --cli-binary-format raw-in-base64-out --payload '{"days": ["2026-11-22", "2026-11-26"]}' /dev/null`; the
+  outcome is the function's `cost_rollup` log line, and a rerun overwrites whatever the day had.
   Not read: the product-document extractor's line (its log group is VocCoreStack's, not a `voc-*` one), so those
   calls are not in the rollup yet.
 - **The route (slice B).** `GET /platform/costs` on the workspaces API, for platform admins only (`require_admin`,

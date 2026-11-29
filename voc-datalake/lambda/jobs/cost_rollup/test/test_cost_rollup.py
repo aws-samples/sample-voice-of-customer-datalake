@@ -27,12 +27,14 @@ from jobs.cost_rollup.handler import (
     RollupIncomplete,
     day_query,
     days_to_roll_up,
+    groups_of_day,
     handle_event,
     query_day,
 )
 from shared import usage_meter
 from shared.exceptions import ConfigurationError
 from shared.model_prices import PRICE_LIST, PriceList, TokenPrices
+from shared.system_log_sources import SOURCE_LAMBDA, LogTarget
 from shared.system_logs import ROW_LIMIT
 from shared.test.moto_tables import create_pk_sk_table
 from shared.test.system_logs_fake import PATTERN, FakeLogs, group
@@ -109,6 +111,109 @@ def by_day(rows: dict[str, list[list[dict[str, str]]]]) -> Callable[[dict[str, A
 
 
 GROUPS = [group('projects-api'), group('settings-api')]
+
+
+def targets(names: list[str], created_ms: int | None = None) -> list[LogTarget]:
+    """``names`` as lambda_log_groups lists them (each with its creation time, None when the listing gave none)."""
+    return [LogTarget(name, name, SOURCE_LAMBDA, created_ms) for name in names]
+
+
+def _ms(at: datetime) -> int:
+    return int(at.timestamp() * 1000)
+
+
+class CreatedLogs(Logs):
+    """``Logs`` whose groups carry DescribeLogGroups' ``creationTime`` and whose StartQuery refuses, as CloudWatch
+    Logs does, a query whose end is before a named group's creation (MalformedQueryException: "End time should not be
+    before the log group creation time")."""
+
+    def __init__(self, created: dict[str, int], answer: Answer) -> None:
+        super().__init__(list(created), answer)
+        self.created = created
+        #: Every StartQuery asked for, refused or not (``started`` holds only the accepted ones).
+        self.attempted: list[dict[str, Any]] = []
+
+    def paginate(self, *, logGroupNamePrefix: str) -> Iterator[dict]:
+        self.prefixes.append(logGroupNamePrefix)
+        yield {'logGroups': [{'logGroupName': name, 'creationTime': at} for name, at in self.created.items()
+                             if name.startswith(logGroupNamePrefix)]}
+
+    def start_query(self, **kwargs: Any) -> dict:
+        self.attempted.append(kwargs)
+        if any(self.created[name] > kwargs['endTime'] * 1000 for name in kwargs['logGroupNames']):
+            raise ClientError({'Error': {'Code': 'MalformedQueryException',
+                                         'Message': 'End time should not be before the log group creation time.'}},
+                              'StartQuery')
+        return super().start_query(**kwargs)
+
+
+#: b-'s 2026-11 case: about 70 voc-* Lambda groups (two queries of 50 and the rest), one of them created (by a deploy
+#: that added a Lambda: the stacks create every group) at 00:05 on the run's own day, after the end of both days the
+#: scheduled run reads.
+LONG_AGO = _ms(datetime(2026, 10, 1, tzinfo=UTC))
+REAL_GROUPS = {group(f'fn-{n:02}'): LONG_AGO for n in range(69)}
+NEW_GROUP = group('new-worker')
+
+
+def test_a_group_created_after_a_day_is_left_out_of_that_days_query_so_the_day_is_written(world):
+    """Was MalformedQueryException for the whole batch, so the day was never written by either scheduled run (b-:
+    2026-11-22, 11-26 and 11-27, one missing day for each new group)."""
+    created = {**REAL_GROUPS, NEW_GROUP: _ms(datetime(2026, 11, 14, 0, 5, tzinfo=UTC))}
+    logs = CreatedLogs(created, lambda _query: ('Complete', [usage(ACME, calls=1)]))
+    try:
+        outcome = handle_event({'mode': 'scheduled'}, world.rollup(logs))
+    except RollupIncomplete as error:
+        # The bug: StartQuery refused each day's batch that named the new group, and no day was written.
+        pytest.fail(f'a day was not written: {error}')
+
+    assert outcome['failed'] == {}
+    assert sorted(outcome['written']) == [BEFORE, YESTERDAY]
+    # Never asked for, refused or not; the outcome line says so, per day.
+    assert all(NEW_GROUP not in q['logGroupNames'] for q in logs.attempted)
+    assert (outcome['log_groups'], outcome['groups_left_out']) == (70, {BEFORE: 1, YESTERDAY: 1})
+    assert len(logs.attempted) == len(logs.started)
+    # Every other group is read for both days, in queries of at most 50.
+    for day in (BEFORE, YESTERDAY):
+        queried = [name for q in logs.started if day_of(q) == day for name in q['logGroupNames']]
+        assert sorted(queried) == sorted(REAL_GROUPS)
+    assert sorted(len(q['logGroupNames']) for q in logs.started) == [19, 19, 50, 50]
+
+
+def test_a_group_created_during_a_day_is_read_for_that_day_and_not_the_one_before(world):
+    created = {**REAL_GROUPS, NEW_GROUP: _ms(datetime(2026, 11, 13, 9, 30, tzinfo=UTC))}
+    logs = CreatedLogs(created, by_day({}))
+    outcome = handle_event({'mode': 'scheduled'}, world.rollup(logs))
+
+    assert outcome['failed'] == {}
+    by_day_queried = {day: {name for q in logs.started if day_of(q) == day for name in q['logGroupNames']}
+                      for day in (BEFORE, YESTERDAY)}
+    assert NEW_GROUP in by_day_queried[YESTERDAY]
+    assert NEW_GROUP not in by_day_queried[BEFORE]
+    assert outcome['groups_left_out'] == {BEFORE: 1}
+
+
+def test_a_day_before_every_group_reads_nothing_and_writes_nothing(world):
+    logs = CreatedLogs({NEW_GROUP: _ms(datetime(2026, 11, 13, 9, 30, tzinfo=UTC))}, by_day({}))
+    outcome = handle_event({'days': [BEFORE]}, world.rollup(logs))
+
+    assert (logs.started, outcome['failed'], outcome['written'][BEFORE]) == (
+        [], {}, {'workspaces': 0, 'deleted_workspaces': 0, 'deployment': 0, 'unattributed': 0})
+
+
+def test_a_day_keeps_a_group_created_before_its_end_and_leaves_out_one_created_at_it():
+    """The day is [start, end): a group created at its last millisecond can hold a line of it and Insights accepts
+    it; one created at the end (or after) holds none, and naming it is what StartQuery refuses."""
+    end = _ms(datetime(2026, 11, 14, tzinfo=UTC))
+    groups = [LogTarget('before', 'before', SOURCE_LAMBDA, end - 1), LogTarget('at', 'at', SOURCE_LAMBDA, end),
+              LogTarget('after', 'after', SOURCE_LAMBDA, end + 1), LogTarget('unknown', 'unknown', SOURCE_LAMBDA)]
+    assert groups_of_day(groups, end) == ['before', 'unknown']
+
+
+def test_a_group_listed_without_a_creation_time_is_always_read(world):
+    logs = Logs(GROUPS, by_day({}))  # the System logs fake lists names only
+    outcome = handle_event({'days': [BEFORE]}, world.rollup(logs))
+    assert sorted(logs.started[0]['logGroupNames']) == sorted(GROUPS)
+    assert outcome['groups_left_out'] == {}
 
 
 def test_the_scheduled_run_writes_yesterday_and_the_day_before_for_each_workspace_and_the_deployment(world):
@@ -259,13 +364,13 @@ def test_a_refused_start_fails_the_day_without_the_aws_text(world):
         handle_event({'days': [YESTERDAY]}, world.rollup(logs))
     # The fake's refusal carries the text 'secret detail': only its code reaches the reason.
     with pytest.raises(IncompleteDay, match=r'^the log search failed \(LimitExceededException\)$'):
-        query_day(world.rollup(logs), GROUPS, date(2026, 11, 13))
+        query_day(world.rollup(logs), targets(GROUPS), date(2026, 11, 13))
 
 
 def test_no_round_polls_into_the_invocations_reserve(world):
     logs = Logs(GROUPS, by_day({}))
     with pytest.raises(IncompleteDay, match='out of time'):
-        query_day(world.rollup(logs, remaining=lambda: 30.0), GROUPS, date(2026, 11, 13))
+        query_day(world.rollup(logs, remaining=lambda: 30.0), targets(GROUPS), date(2026, 11, 13))
     assert logs.started == []
     assert world.rollup(logs, remaining=lambda: 100.0).round_budget() == 40.0
 
