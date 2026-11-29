@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import planted
 import pytest
-from feature_gate import items
+from feature_gate import items, registry
 
 
 def test_the_line_is_the_unsuffixed_run_from_the_top_down_to_the_floor():
@@ -113,6 +113,15 @@ def test_a_keyword_seeds_a_feature_and_proposes_the_lower_kind(intro: str, propo
 def test_aliases_are_the_semver_and_the_plan_slice_named_in_the_intro():
     r = release('7.103.00', 'The seam (slice 3h-S3a of the plan, phase 1, before 3h-S12).', [])
     assert items.aliases(r) == ['7.103.0', '3h-S3a']
+
+
+def test_a_plans_own_id_in_the_intro_is_an_alias_and_puts_the_seed_in_its_slice():
+    r = release('7.114.00', 'An Understand run drafts its pack (KB-1 of the phases; KB-12x, XKB-2 and KB-01 are not).',
+                ['Fixed'])
+    assert items.aliases(r) == ['7.114.0', 'KB-1']
+    reg = registry.from_texts({})
+    (added,) = items.seed(reg, [r])
+    assert (added['id'], added['kind'], reg.slice_of['7.114.00'].name) == ('7.114.00', 'fix', 'code-kb')
 
 
 def test_the_seed_title_is_the_first_sentence_without_markup():

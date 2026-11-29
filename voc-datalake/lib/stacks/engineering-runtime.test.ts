@@ -10,7 +10,7 @@ import { ENGINEERING_WORKSPACE_READER_SERVICES } from './dlq-alarms';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { benchmarkCaseIds } from './engineering-runtime';
-import { TENETS_DRAFT_ATTRIBUTES } from './engineering-runtime-grants';
+import { PACK_DRAFT_ATTRIBUTES, PACK_DRAFT_UPDATES, TENETS_DRAFT_ATTRIBUTES } from './engineering-runtime-grants';
 
 const StatementsSchema = z.array(z.looseObject({
   Sid: z.string().optional(),
@@ -459,9 +459,10 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
 
   it('lets the run\'s end write only its manifest and index entry: never a transcript, never an agent\'s keys', () => {
     const puts = supervisorStatements().filter((statement) => JSON.stringify(statement).includes('"s3:PutObject"'));
-    // (7.53.00: and the cross-run Learn pass's weekly records, engineering-cross-run.test.ts)
+    // (7.53.00: and the cross-run Learn pass's weekly records, engineering-cross-run.test.ts; 7.114.00: a pack draft's
+    // version objects, below)
     expect(puts.map((statement) => statement.Sid ?? '').sort((a, b) => a.localeCompare(b, 'en')))
-      .toStrictEqual(['CrossRunRecords', 'WriteRestartSeeds', 'WriteRunManifests']);
+      .toStrictEqual(['CrossRunRecords', 'PackVersionObjects', 'WriteRestartSeeds', 'WriteRunManifests']);
     const written = JSON.stringify(puts.find((statement) => statement.Sid === 'WriteRunManifests')?.Resource);
     expect([written.includes('/ws/default/runs/*/_manifest/*'), written.includes('/ws/default/transcripts-index/*'),
       written.includes('_transcripts')]).toStrictEqual([true, true, false]);
@@ -758,7 +759,56 @@ describe('with -c engineeringAgents=true', { timeout: SYNTH_TIMEOUT_MS }, () => 
       expect(TENETS_DRAFT_ATTRIBUTES.filter((attribute) => decided.includes(attribute))).toStrictEqual([]);
       const repositoryWriters = everyStatement().filter((found) => JSON.stringify(found.Condition ?? {})
         .includes('REPO') && /PutItem|UpdateItem|DeleteItem/.test(JSON.stringify(found.Action)));
-      expect(repositoryWriters.map((found) => found.Sid)).toStrictEqual(['TenetsDrafts']);
+      // (7.114.00: and an Understand run's pack drafts, below)
+      expect(repositoryWriters.map((found) => found.Sid).sort((a, b) => String(a).localeCompare(String(b), 'en')))
+        .toStrictEqual(['PackDraftRows', 'PackDraftUpdates', 'TenetsDrafts']);
+    });
+
+    it('puts an Understand run\'s pack drafts\' rows with a draft\'s attributes alone, never an approval (7.114.00)', () => {
+      expect(everyStatement().find((found) => found.Sid === 'PackDraftRows')).toMatchObject({
+        Effect: 'Allow', Action: 'dynamodb:PutItem',
+        Condition: {
+          'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#REPO#*'] },
+          'ForAllValues:StringEquals': { 'dynamodb:Attributes': PACK_DRAFT_ATTRIBUTES },
+        },
+      });
+      const decided = ['approved_version', 'approved_by', 'approved_at', 'rendering_digest', 'accepted_version'];
+      expect(PACK_DRAFT_ATTRIBUTES.filter((attribute) => decided.includes(attribute))).toStrictEqual([]);
+      expect(PACK_DRAFT_ATTRIBUTES).toStrictEqual(expect.arrayContaining(['versions', 'built_from', 'run_id']));
+    });
+
+    it('updates only the counter\'s versions and the run\'s drafted and failed for them (7.114.00)', () => {
+      const updates = ['pk', 'sk', 'versions', 'drafted', 'failed'];
+      expect(everyStatement().find((found) => found.Sid === 'PackDraftUpdates')).toMatchObject({
+        Effect: 'Allow', Action: 'dynamodb:UpdateItem',
+        Condition: {
+          'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#default#REPO#*'] },
+          'ForAllValues:StringEquals': { 'dynamodb:Attributes': updates },
+        },
+      });
+      expect(PACK_DRAFT_UPDATES).toStrictEqual(updates);
+    });
+
+    describe('an Understand run\'s pack drafts\' objects (7.114.00)', () => {
+      const bySid = (sid: string) => everyStatement().find((found) => found.Sid === sid);
+      const versions = /"Workspace\w*","Arn"\]\},"\/ws\/default\/knowledge\/\*\/\*\/v\*\/\*"/;
+
+      it('reads the mappers\' notes only, never listing or writing them', () => {
+        expect(bySid('PackNotes')).toMatchObject({ Effect: 'Allow', Action: 's3:GetObject' });
+        expect(JSON.stringify(bySid('PackNotes')?.Resource))
+          .toMatch(/"Workspace\w*","Arn"\]\},"\/ws\/default\/runs\/\*\/\*\/commits\/\*\/\*\/attempt-\*\/\*\.jsonl"/);
+      });
+
+      it('reads the packs\' versions and writes a version\'s objects alone, never a delete or a run\'s key', () => {
+        // (the approved one a draft starts from; create-only puts: the bucket refuses one without If-None-Match)
+        expect(bySid('PackVersionObjects')).toMatchObject({ Effect: 'Allow', Action: ['s3:GetObject', 's3:PutObject'] });
+        expect(JSON.stringify(bySid('PackVersionObjects')?.Resource)).toMatch(versions);
+        expect(JSON.stringify(bySid('PackVersionObjects'))).not.toMatch(/DeleteObject|\/runs\//);
+      });
+
+      it('gives the delivery role none of them', () => {
+        expect(policyText(on.template, 'EngineeringDeliveryRole')).not.toMatch(/\/knowledge\/|attempt-\*\/\*\.jsonl/);
+      });
     });
 
     it('reads the tenets\' counter and the understanders\' tenets records alone for it, the delivery neither (7.52.00)', () => {

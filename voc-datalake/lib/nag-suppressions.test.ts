@@ -355,7 +355,10 @@ describe('cdk-nag acknowledgements', () => {
       // 152 -> 153 (7.106.00, 3h-S3b): the projects API's read, write and version delete of one workspace id's
       // `ws/{one id}/projects/*/product_docs/*` (its projects' product documents), a finding of VocApiStack's objects'
       // acknowledgement.
-      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 153, used: 153 });
+      // 153 -> 155 (7.114.00, KB-1): an Understand run's end reads the mappers' notes
+      // (`ws/default/runs/*/*/commits/*/*/attempt-*/*.jsonl`) and reads and writes a pack version's objects
+      // (`ws/default/knowledge/*/*/v*/*`), two findings of the runtime role's pack drafts acknowledgement.
+      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 155, used: 155 });
       expect(unusedOf({ declared, used })).toStrictEqual([]);
     });
   });

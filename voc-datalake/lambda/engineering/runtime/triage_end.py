@@ -177,13 +177,24 @@ def _copy(run_id: str, *, client: Any, table: str, workspace: Any, agents_table:
     return WRITTEN
 
 
+def on_run_end_stores[T](run_id: str, step: Callable[[Any, str, Any], T], *, failed: T, message: str) -> T:
+    """``step(client, table, workspace)`` on this function's run-end stores (``run_end_stores``, looked up at the
+    call); ``failed``, logged as ``message`` with the run's id, where the deployment names them not or the step cannot
+    start. Never raises: a run end's step (the triage's copy, 7.50.00; the packs' drafts, 7.114.00) never stops the
+    retrospective."""
+    try:
+        client, table, workspace = run_end_stores()
+        return step(client, table, workspace)
+    except Exception:
+        logger.exception(message, extra={'run_id': run_id})
+        return failed
+
+
 def copy_triage_at_end(run_id: str) -> str:
     """``copy_triage`` on this function's clients (voc-engineering-runtime: its table, its workspace bucket, and
     voc-agents as ``ENGINEERING_SETTINGS_TABLE``); ``failed`` where the deployment names none of them. Never raises."""
-    try:
-        client, table, workspace = run_end_stores()
-        return copy_triage(run_id, client=client, table=table, workspace=workspace,
-                           agents_table=os.environ['ENGINEERING_SETTINGS_TABLE'], now=datetime.now(UTC))
-    except Exception:
-        logger.exception('engineering triage: the copy could not start', extra={'run_id': run_id})
-        return FAILED
+    return on_run_end_stores(
+        run_id, lambda client, table, workspace: copy_triage(
+            run_id, client=client, table=table, workspace=workspace,
+            agents_table=os.environ['ENGINEERING_SETTINGS_TABLE'], now=datetime.now(UTC)),
+        failed=FAILED, message='engineering triage: the copy could not start')

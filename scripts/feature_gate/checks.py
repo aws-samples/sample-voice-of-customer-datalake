@@ -304,7 +304,7 @@ def _placement(reg: registry.Registry, item: dict[str, Any], released: set[str])
     if version is None:
         return ['a done item is named for its release (<version> or <version>/<slice>)'] if item['status'] == 'done' else []
     try:
-        expected = registry.slice_for(version)
+        expected = registry.slice_for(version, item.get('aliases'))
     except ValueError as err:
         return [str(err)]
     out = []

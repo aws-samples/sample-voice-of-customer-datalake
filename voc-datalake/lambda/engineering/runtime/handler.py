@@ -172,6 +172,7 @@ from engineering.runtime.supervisor import (
 )
 from engineering.runtime.tenets_end import draft_tenets_at_end
 from engineering.runtime.triage_end import copy_triage_at_end
+from engineering.runtime.understand_end import draft_pack_at_end
 from engineering.settings import read_hard_cap
 from engineering.skills.templates import bundled
 from shared.invocation_cost import measure_invocation_cost
@@ -196,6 +197,9 @@ _learning_cache: LearningLoop | None = None
 _function_name = ''
 #: This invocation's function's ARN (its Lambda context's), the target of a run's reactions schedule; '' with none.
 _function_arn = ''
+#: This invocation's milliseconds left (its Lambda context's ``get_remaining_time_in_millis``); None with no context
+#: (7.114.00: the packs' drafts stop before a publish that may not fit).
+_remaining_ms: Callable[[], int] | None = None
 clock: Callable[[], float] = time.time
 
 
@@ -1565,6 +1569,8 @@ def _manifest_at_end(run_id: str) -> None:
 def _retrospect(run_id: str, *, at_a_person: bool = False) -> dict[str, Any]:
     copy_triage_at_end(run_id)   # (7.50.00: a triage run's issue gets its trusted triage row; never raises)
     draft_tenets_at_end(run_id)   # (7.52.00: a Tenets run's record drafted as the next tenets version; never raises)
+    # (7.114.00: an Understand run's mapped packages drafted as packs, within the invocation's time; never raises)
+    draft_pack_at_end(run_id, remaining_ms=_remaining_ms)
     _manifest_at_end(run_id)
     _reactions_at_end(run_id)   # (the schedule only: no host read here)
     summary = _learning().retrospective(WORKSPACE, run_id, at_a_person=at_a_person)
@@ -2202,9 +2208,11 @@ ACTIONS: Final[dict[str, Callable[[Mapping[str, Any]], dict[str, Any]]]] = {
 @measure_invocation_cost
 def lambda_handler(event: Mapping[str, Any], context: Any) -> dict[str, Any]:
     """``context``: Lambda's (None in the tests): its function name is where the learning steps are handed on."""
-    global _function_name, _function_arn
+    global _function_name, _function_arn, _remaining_ms
     _function_name = str(context.function_name) if context is not None else ''
     _function_arn = str(getattr(context, 'invoked_function_arn', '') or '') if context is not None else ''
+    _remaining_ms = (context.get_remaining_time_in_millis
+                     if context is not None and hasattr(context, 'get_remaining_time_in_millis') else None)
     action = ACTIONS.get(str(event.get('action')))
     if action is None:
         raise RuntimeRefused(f'unknown action {event.get("action")!r}')

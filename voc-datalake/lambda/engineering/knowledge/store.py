@@ -6,6 +6,7 @@ layout encodes it, so it holds no ``#``)::
     WS#<ws>#REPO#<connection> / KPACK#<package>                        versions (the counter), approved_version
     WS#<ws>#REPO#<connection> / KPACK#<package>#<version:06d>          a version: status, author, built_from, …
     WS#<ws>#REPO#<connection> / KPACKLOG#<package>#<version:06d>#approved   who approved it and when (create-only)
+    WS#<ws>#REPO#<connection> / KPACKRUN#<run>                         the run that drafted its packs (once a run)
 
 The content is in the workspace bucket, written once (``If-None-Match``) before its row:
 ``ws/<ws>/knowledge/<connection>/<package>/v<version:06d>/pack.json`` and one ``<document>.md`` per document.
@@ -27,6 +28,12 @@ The content is in the workspace bucket, written once (``If-None-Match``) before 
   approved version has no pack to read. ``latest_approved`` gives the same version as a pack, for the reduce.
 - **Edit**: an administrator's claims on top of a version (``reduce.apply_edits``) are a new draft with them as its
   author; the next refresh starts from the latest approved version and keeps its edits (``reduce``).
+- **A run's drafts** (7.114.00, ``runtime/understand_end.py``): an Understand run's end publishes one refresh per mapped
+  package after claiming the run's ``KPACKRUN#<run>`` row (create-only: ``claim_run``, the packages to draft), so a
+  retrospective run again drafts nothing more; each package's outcome goes on it as it happens (``record_outcome``:
+  ``drafted`` or ``failed``), so a run cut off partway leaves the row naming which were drafted.
+  The runtime puts only ``PACK_DRAFT_ATTRIBUTES`` and updates only ``PACK_DRAFT_UPDATES`` here (its IAM grant pins
+  them, and each write is checked against them first), never an approval's.
 """
 from __future__ import annotations
 
@@ -34,11 +41,11 @@ import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Any, Final, Literal
 
 from botocore.exceptions import ClientError
 
-from engineering.bus.schema import WS
+from engineering.bus.schema import ID, WS
 from engineering.knowledge.notes import KINDS, CitationRules
 from engineering.knowledge.reduce import Edit, Pack, apply_edits, from_json, render, to_json
 from engineering.quality_gate.text import data_block, nonce
@@ -52,6 +59,18 @@ from shared.ids import is_key_collision
 
 DRAFT, APPROVED = 'draft', 'approved'
 PACK_OBJECT = 'pack.json'
+RUN_PREFIX: Final = 'KPACKRUN#'
+#: Every attribute a run's drafts write (the counter's ``versions``, a version's row, the run's ``KPACKRUN#`` row and its
+#: ``drafted`` and ``failed`` outcomes): all the runtime's grant lets it put in a repository's partition for them
+#: (lib/stacks/engineering-runtime-grants.ts ``PACK_DRAFT_ATTRIBUTES``; a test holds the two equal). Never an
+#: approval's (``approved_version``, ``approved_by``, ``approved_at``, ``rendering_digest``): the Agents API alone
+#: writes those.
+PACK_DRAFT_ATTRIBUTES: Final = ('pk', 'sk', 'versions', 'package', 'version', 'status', 'author', 'author_kind',
+                                'reason', 'built_from', 'base_version', 'created_at', 'flagged', 'run_id', 'at',
+                                'packages', 'unreadable', 'drafted', 'failed')
+#: What a run's drafts update (the counter's ``ADD versions``, the run's row's ``drafted`` and ``failed``): the grant's
+#: UpdateItem statement pins these alone (``PACK_DRAFT_UPDATES`` there).
+PACK_DRAFT_UPDATES: Final = ('pk', 'sk', 'versions', 'drafted', 'failed')
 
 
 class PackError(Exception):
@@ -171,6 +190,24 @@ def _utc_now() -> datetime:
     return datetime.now(UTC)
 
 
+def _held_to_the_grant(item: Mapping[str, Any]) -> Mapping[str, Any]:
+    """``item`` when it writes only ``PACK_DRAFT_ATTRIBUTES`` (the runtime's IAM grant allows those alone): one off the
+    list is a refusal here, before the write, rather than an access denied from DynamoDB at a run's end."""
+    extra = set(item) - set(PACK_DRAFT_ATTRIBUTES)
+    if extra:
+        raise PackError(f'a draft writes no {", ".join(sorted(extra))}')
+    return item
+
+
+def _update_held(*names: str) -> str:
+    """The ``SET``/``ADD`` target ``names`` when the grant's UpdateItem statement allows them (``PACK_DRAFT_UPDATES``),
+    joined for an update expression; a refusal here otherwise."""
+    extra = set(names) - set(PACK_DRAFT_UPDATES)
+    if extra:
+        raise PackError(f'a draft updates no {", ".join(sorted(extra))}')
+    return ', '.join(names)
+
+
 @dataclass(frozen=True)
 class PackStore:
     #: A low-level DynamoDB client on ``voc-engineering``.
@@ -188,8 +225,8 @@ class PackStore:
             raise PackForbidden('only an administrator edits a knowledge pack')
         segment = _segment(pack.package)
         counted = self.client.update_item(
-            TableName=self.table, Key=repo_key(ws, connection, f'KPACK#{segment}'), UpdateExpression='ADD versions :one',
-            ExpressionAttributeValues={':one': {'N': '1'}}, ReturnValues='UPDATED_NEW')
+            TableName=self.table, Key=repo_key(ws, connection, f'KPACK#{segment}'),
+            UpdateExpression=f'ADD {_update_held("versions")} :one', ExpressionAttributeValues={':one': {'N': '1'}}, ReturnValues='UPDATED_NEW')
         version = int(counted['Attributes']['versions']['N'])
         objects = [(PACK_OBJECT, json.dumps(to_json(pack), sort_keys=True, indent=1), 'application/json')]
         objects += [(f'{kind}.md', render(pack, kind), 'text/markdown') for kind in KINDS]
@@ -203,13 +240,42 @@ class PackStore:
                 'author': {'S': author.id}, 'author_kind': {'S': author.kind}, 'reason': {'S': reason},
                 'built_from': {'S': built_from}, 'base_version': {'N': str(base_version)}, 'created_at': {'S': at},
                 'flagged': {'N': str(len(pack.flagged))}}
+        if not self._put_draft(item):
+            raise PackConflict(f'version {version} already has a row: the counter is behind')
+        return PackVersion.from_item(item)
+
+    def _put_draft(self, item: Mapping[str, Any]) -> bool:
+        """``item`` put create-only, held to the grant's attributes first; False when its key holds a row already."""
         try:
-            self.client.put_item(TableName=self.table, Item=item, ConditionExpression='attribute_not_exists(pk)')
+            self.client.put_item(TableName=self.table, Item=_held_to_the_grant(item),
+                                 ConditionExpression='attribute_not_exists(pk)')
         except ClientError as exc:
             if not is_conditional_check_failure(exc):
                 raise
-            raise PackConflict(f'version {version} already has a row: the counter is behind') from exc
-        return PackVersion.from_item(item)
+            return False
+        return True
+
+    def claim_run(self, ws: str, connection: str, run_id: str, *, packages: Sequence[str],
+                  unreadable: Sequence[str]) -> bool:
+        """The run's one draft of its packs: its ``KPACKRUN#<run>`` row, create-only, naming the packages it drafts and
+        those whose notes it could not read; False when the run claimed it already (a retrospective run again)."""
+        if not ID.fullmatch(run_id):
+            raise PackError('not a run id')
+        item = {**repo_key(ws, connection, f'{RUN_PREFIX}{run_id}'), 'run_id': {'S': run_id},
+                'at': {'S': self.now().isoformat()}, 'packages': {'L': [{'S': p} for p in packages]},
+                'unreadable': {'L': [{'S': p} for p in unreadable]}}
+        return self._put_draft(item)
+
+    def record_outcome(self, ws: str, connection: str, run_id: str, package: str, *, drafted: bool) -> None:
+        """One package of the run's claim, added to its ``KPACKRUN#<run>`` row's ``drafted`` or ``failed`` set (the row
+        must be there) as soon as its publish ends, so a run cut off partway leaves the row naming which were drafted;
+        a package in neither is still to draft. Nothing retries a failed one on its own: a person re-runs Understand."""
+        if not ID.fullmatch(run_id):
+            raise PackError('not a run id')
+        self.client.update_item(
+            TableName=self.table, Key=repo_key(ws, connection, f'{RUN_PREFIX}{run_id}'),
+            UpdateExpression=f'ADD {_update_held("drafted" if drafted else "failed")} :package',
+            ConditionExpression='attribute_exists(pk)', ExpressionAttributeValues={':package': {'SS': [package]}})
 
     def version(self, ws: str, connection: str, package: str, version: int) -> PackVersion:
         item = get_row(self.client, self.table, repo_key(ws, connection, f'KPACK#{_segment(package)}#{version:06d}'))

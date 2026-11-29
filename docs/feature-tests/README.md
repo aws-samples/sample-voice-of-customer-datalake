@@ -32,10 +32,12 @@ items of the plan that no release holds yet (they come in as `planned` items, wh
 | `phase3a-4.json` | 7.15.00 to 7.49.00: phase 3a to 3g and phase 4, the merges of the other tracks |
 | `product-7.5x-7.7x.json` | 7.50.00 to 7.75.03: the product releases (engineering agents, forms, the import wizard, …) |
 | `phase3-switch.json` | 7.76.00 onward: phase 3g's erasure, phase 4's costs and 3h, the switch |
+| `code-kb.json` | 7.114.00 onward, the code knowledge base's releases: an item whose aliases name a plan id `KB-<n>` (the seed takes it from the release's first paragraph), whatever its version; every other item stays in the slice of its version |
 | `allowed-gaps.json` | the gaps allowed today; written by the program, it only shrinks |
 
 A slice file is `{"slice": <name>, "from": <first version>, "until": <first version not in it, or null>,
-"items": [...]}`, its items in version order. An item belongs in the slice of its version; `check` says when one is in
+"items": [...]}`, its items in version order. An item belongs in the slice of its version, or in a plan's own slice
+(`code-kb.json`) when its aliases name that plan's id; `check` says when one is in
 the wrong file, and reports a file that is not JSON as a problem. Every command that writes the registry holds one
 lock (.cache/feature-gate/registry.lock in the tree), so two sessions never interleave a read-modify-write. It refuses a link on `.cache` or `.cache/feature-gate` and
 opens the lock file without following links; the link check and the open are not one atomic step, so on a machine

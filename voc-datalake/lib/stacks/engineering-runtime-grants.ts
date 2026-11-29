@@ -231,7 +231,8 @@ const TRANSCRIPT_INDEX_KEYS = `ws/${ENGINEERING_WORKSPACE}/transcripts-index/*`;
 /**
  * The runtime's role at a run's end (7.50.00): the issue's trusted triage row (``grantIssueTriage``), and Learn's read
  * of the agents' transcripts and the run's manifest and index entry (``grantTranscripts``); 7.51.00: the runs list and
- * a child run's seeds (``grantChildRuns``); 7.52.00: a Tenets run's draft and a triage's lock (``grantTenetsEnd``).
+ * a child run's seeds (``grantChildRuns``); 7.52.00: a Tenets run's draft and a triage's lock (``grantTenetsEnd``);
+ * 7.114.00: an Understand run's pack drafts (``grantPackDrafts``).
  *
  * The runtime's role (Learn, the run's end): read the agents' transcripts (GetObject, and a listing under their
  * prefix only), and write each run's manifest and its index entry, create-only (the workspace bucket refuses a put
@@ -243,6 +244,7 @@ export function grantRunEnd(role: iam.IRole, workspaceBucket: s3.IBucket, agents
   grantTranscripts(role, workspaceBucket);
   grantChildRuns(role, engineeringTable, workspaceBucket);
   grantTenetsEnd(role, workspaceBucket, engineeringTable);
+  grantPackDrafts(role, workspaceBucket, engineeringTable);
 }
 
 /** An understander's recorded tenets of a run (7.52.00, lambda/engineering/runtime/tenets_end.py). */
@@ -283,6 +285,66 @@ function grantTenetsEnd(role: iam.IRole, workspaceBucket: s3.IBucket, engineerin
     conditions: {
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [ENGINEERING_REPO_PARTITIONS] },
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': TENETS_DRAFT_ATTRIBUTES },
+    },
+  }));
+}
+
+/**
+ * The mappers' notes of a run (7.114.00, lambda/engineering/runtime/understand_end.py): `<shard>.jsonl` under a mapper's
+ * package (workspace/layout.py agent_shard_key; the hunters' finding shards share the layout, read by no end step).
+ */
+const MAPPER_NOTES_KEYS = `ws/${ENGINEERING_WORKSPACE}/runs/*/*/commits/*/*/attempt-*/*.jsonl`;
+/** A knowledge pack version's objects (workspace/layout.py knowledge_key: `…/<connection>/<package>/v<nnnnnn>/<name>`). */
+const PACK_VERSION_KEYS = `ws/${ENGINEERING_WORKSPACE}/knowledge/*/*/v*/*`;
+/**
+ * Every attribute a run's pack drafts put (lambda/engineering/knowledge/store.py PACK_DRAFT_ATTRIBUTES; a Python test
+ * holds the two equal): a version's row and the run's `KPACKRUN#` row (and the names its updates write). Never an
+ * approval's (`approved_version`, `approved_by`, `approved_at`) nor its rendering's (`rendering_digest`), which the Agents
+ * API alone writes.
+ */
+export const PACK_DRAFT_ATTRIBUTES = ['pk', 'sk', 'versions', 'package', 'version', 'status', 'author', 'author_kind',
+  'reason', 'built_from', 'base_version', 'created_at', 'flagged', 'run_id', 'at', 'packages', 'unreadable', 'drafted',
+  'failed'];
+/**
+ * What a run's pack drafts update (store.py PACK_DRAFT_UPDATES): the counter's `ADD versions`, and each package's outcome
+ * added to the run's row's `drafted` or `failed` as its publish ends.
+ */
+export const PACK_DRAFT_UPDATES = ['pk', 'sk', 'versions', 'drafted', 'failed'];
+
+/**
+ * An Understand run's end (7.114.00, KB-1), on the runtime's role: the done mappers' recorded notes read (`GetObject` on
+ * the runs' `<shard>.jsonl` objects, no listing); the packages' versions read (the approved one a draft starts from) and
+ * each draft's objects written (`GetObject` and `PutObject` on the pack version keys, create-only: the bucket refuses a
+ * put without If-None-Match, so no version's object is ever written over); and the drafts' rows: `PutItem` of a version's
+ * or the run's row (their attributes alone) and `UpdateItem` of the counter's `versions` or the run's `drafted` and
+ * `failed` alone, on `WS#default#REPO#*`, so the runtime drafts and never approves. The rows' reads are grantTenetsEnd's `TenetsReads`
+ * (GetItem on the same partitions).
+ */
+function grantPackDrafts(role: iam.IRole, workspaceBucket: s3.IBucket, engineeringTable: dynamodb.ITable): void {
+  const notes = workspaceBucket.arnForObjects(MAPPER_NOTES_KEYS);
+  const versions = workspaceBucket.arnForObjects(PACK_VERSION_KEYS);
+  role.addToPrincipalPolicy(new iam.PolicyStatement({ sid: 'PackNotes', actions: ['s3:GetObject'], resources: [notes] }));
+  role.addToPrincipalPolicy(new iam.PolicyStatement({
+    sid: 'PackVersionObjects', actions: ['s3:GetObject', 's3:PutObject'], resources: [versions],
+  }));
+  acknowledgeNag(role, [{
+    id: 'AwsSolutions-IAM5',
+    reason: 'The mappers\' notes objects of every run (read only: a run\'s end reads only the keys its mapper tasks recorded) and the knowledge packs\' version objects (read, and create-only writes of a draft\'s): known only at run time',
+    findings: [notes, versions].map(resourceFinding),
+  }]);
+  const partitions = { 'dynamodb:LeadingKeys': [ENGINEERING_REPO_PARTITIONS] };
+  role.addToPrincipalPolicy(new iam.PolicyStatement({
+    sid: 'PackDraftRows', actions: ['dynamodb:PutItem'], resources: [engineeringTable.tableArn],
+    conditions: {
+      'ForAllValues:StringLike': partitions,
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': PACK_DRAFT_ATTRIBUTES },
+    },
+  }));
+  role.addToPrincipalPolicy(new iam.PolicyStatement({
+    sid: 'PackDraftUpdates', actions: ['dynamodb:UpdateItem'], resources: [engineeringTable.tableArn],
+    conditions: {
+      'ForAllValues:StringLike': partitions,
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': PACK_DRAFT_UPDATES },
     },
   }));
 }

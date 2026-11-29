@@ -1045,17 +1045,18 @@ end-to-end run on a test repository without the App (save, run, go, pull request
 
 ## The knowledge pack
 
-*Partly built* (`voc-datalake/lambda/engineering/knowledge/`): the packages and their owners, the shards, the map
-step's one model call and its note schema, the reduce into documents, and the versioned store with approval, as
-tested code that nothing invokes yet. Since 7.52.00 the REST routes list, read and approve a version (admin only,
-[below](#the-knowledge-docs-pull-request-75200)), an approval records the docs the pack renders to, and those docs go
-to the repository in a pull request; the repository's tenets have a store of their own ([below](#the-repositorys-tenets)).
-Planned: the Understand flow and the mapper agent that run them (phase 4: until then nothing reads a repository for a
-pack, and no pack exists), an edit route, several runs resuming one map, and the dependency graph in the architecture
-document. A refresh starts as a run of the saved Understand flow: from
-the flow's page (**Start a run**), `POST /agents/engineering/runs`, or the AI assistant's approval card ("refresh the
-knowledge pack", 6.27.00: only an administrator's Approve starts it, as them; [From the
-assistant](#how-the-agents-work-together)); until the runtime follows a flow's steps, such a run maps nothing yet.
+*Partly built* (`voc-datalake/lambda/engineering/knowledge/`, `runtime/understand_end.py`): the packages and their
+owners, the shards, the note schema, the reduce into documents and the versioned store with approval. An Understand
+run's mappers write their notes per package, and since 7.120.00 the run's end drafts each mapped package's next
+version from them, once per run, for an administrator to approve ([below](#an-understand-runs-drafts-712000)); the
+REST routes list, read and approve a version (admin only, 7.52.00, [below](#the-knowledge-docs-pull-request-75200)), an
+approval records the docs the pack renders to, and those docs go to the repository in a pull request; the
+repository's tenets have a store of their own ([below](#the-repositorys-tenets)). A refresh starts as a run of the saved
+Understand flow: from the flow's page (**Start a run**), `POST /agents/engineering/runs`, or the AI assistant's approval
+card ("refresh the knowledge pack", 6.27.00: only an administrator's Approve starts it, as them; [From the
+assistant](#how-the-agents-work-together)). Planned: an edit route, several runs resuming one map (the code knowledge
+base's parts), review comment URLs kept as citations at the run's end, and the dependency graph in the architecture
+document.
 
 "How this repository works": **one overview plus one pack per package**, each refreshed only when its package
 changes. Built by the Understand flow, read by the other agents.
@@ -1125,6 +1126,56 @@ edit above all). The overview's table of packages is kept in its `pack.json`, so
 Agents read a pack only through `for_agent`: the latest approved version's documents, each inside a DATA block with
 one random fence (the quality gate's `data_block`, redacted), never raw Markdown in a prompt; a package with no
 approved version has no pack to read.
+
+### An Understand run's drafts (7.120.00)
+
+*Built* (`runtime/understand_end.py`, `knowledge/store.py` `claim_run` and `record_outcome`, `knowledge/refresh.py`
+`publish_refresh`, shared with the Understand flow's mapper, `knowledge/understand.py`). Until 7.120.00 the Understand
+flow promised drafts and made none: its mappers wrote their notes and nothing reduced them. Now, at an ended run's retrospective
+(after the tenets' draft), the run's done mappers' notes become one draft version per package, for an administrator
+to approve on the setup guide's Understand step:
+
+1. The run's META names its connection and its commit (else nothing is drafted); its map step's fan-out
+   (`STEP#<map>#fan_out`, read as the conductor reads it) names the packages.
+2. For each package, its done `mapper` tasks' recorded notes keys are read, and only their own: the workspace's, the
+   run's, the task's mapper agent's, the run's commit's and the package's (`own_notes_agent`, `<name>.jsonl`; a key the
+   task recorded, never a listing). A key from anywhere else, or an object under the same prefix the task did not
+   record, is not read. (The name is the mapper's own shard name: no shard name is fixed for a package yet.)
+3. Each object's notes are parsed again (what an agent wrote is data) against its package alone, a note about another
+   package dropped; a `path:line` citation stays only when its path is in the package (any path for the root `.`), a
+   full commit sha stays, and a review comment's URL is removed (a path is held to the package's prefix only, never
+   checked to exist: the run's end has no listing; the
+   run's end holds neither the pull request pages a shard read nor the connection's host); a note left without a
+   citation is dropped.
+4. Each package's notes are reduced on its latest approved version (its people's edits kept, contradictions flagged)
+   and published as a draft: author the package's mapper agents (whole ids, within 200 characters), reason `refresh`, built from the run's commit, based on
+   the approved version.
+
+A package with any notes object that cannot be read (missing, over 200 lines of 8 KiB and their newlines, refused) is
+not drafted, since a pack missing a shard would drop its claims silently, and is named in the log and on the run's row.
+A package left with no notes is not drafted either: a draft of nothing, approved, would drop the approved version's
+machine claims. **Once per run**: the create-only `KPACKRUN#<run>` row in the connection's partition (the packages to
+draft and those not read) is written before the first draft, so a retrospective run again (a retry, the 72-hour sweep of
+a run that waits at its approval) drafts nothing more. Nothing here raises: a failure is logged by ids and package paths
+and the retrospective goes on. Each package's outcome goes on the run's row as soon as its publish ends (added to its
+`drafted` or `failed` set), a failed one logged and the next one drafted; before each publish the loop checks the
+invocation's time left and, under 20 seconds, stops: the rest stay to draft (on the claim, in neither set) and are named
+in the end's answer. So a run cut off partway (a timeout, out of memory) leaves the row naming which were drafted.
+Nothing retries a failed or left package: a person re-runs Understand.
+
+The runtime's role (`grantPackDrafts`, called by `grantRunEnd`, `lib/stacks/engineering-runtime-grants.ts`) reads the
+mappers' notes (`GetObject` on `ws/default/runs/*/*/commits/*/*/attempt-*/*.jsonl`, no listing), reads the packs'
+versions and writes a draft's objects (one statement, `GetObject` and `PutObject`, create-only through the bucket's
+`If-None-Match` rule, on `ws/default/knowledge/*/*/v*/*`), and writes the drafts' rows on `WS#default#REPO#*`: `PutItem`
+pinned to `PACK_DRAFT_ATTRIBUTES` (a version's row and the run's row) and `UpdateItem` pinned to `PACK_DRAFT_UPDATES`
+(`pk`, `sk`, `versions`, `drafted`, `failed`: the counter and each package's outcome), both by `dynamodb:Attributes` and held equal to
+`knowledge/store.py`'s by a test, which also checks them before each write. Never `approved_*` or `rendering_digest`: the
+runtime drafts and never approves. IAM cannot require a write to be create-only, so the grant alone would let a
+`PutItem` replace a row or an `UpdateItem` create one; the code holds that line (`attribute_not_exists` on every put, the
+run's row checked to exist before each update). At worst a bug there could hide a pack or refuse an approval, never
+grant one. Load: one run drafts at most its fan-out's packages (`shard_cap`, 200), each a few reads and eleven writes
+(the counter, eight objects, the version's row, the package's outcome), inside the retrospective's one invocation (5
+minutes).
 
 ### The knowledge docs pull request (7.52.00)
 

@@ -1,0 +1,266 @@
+"""An Understand run's end (KB-1, 7.114.00): the done mappers' notes drafted as each package's next knowledge pack
+version (``knowledge/store.py``), for an administrator to approve on the setup guide's Understand step.
+
+At an ended run's retrospective (``handler._retrospect``, after the tenets' draft), for a run whose META names its
+connection and its commit: the packages its map step fanned out (its ``STEP#<map>#fan_out`` rows, as the conductor
+reads them), and for each the done ``mapper`` tasks of that shard. A task's recorded notes keys are read only when they
+are its own (``own_notes_agent``: the workspace's, the run's, the task's mapper agent's, the run's commit's and the
+shard's package, ``<name>.jsonl``; a key the task recorded, never a listing). Each object is read and its notes parsed
+again (what an agent wrote is data: ``notes.parse_notes`` against the package alone, a note about another package
+dropped; a ``path:line`` citation kept only under the package, any path for the root ``.``; a full commit sha kept; a
+review comment's URL removed, since the run's end holds neither the pages a shard read nor the connection's host).
+Each package's notes are reduced on its latest approved version and published as a draft (``knowledge/refresh.py``
+``publish_refresh``: author the package's mapper agents, reason ``refresh``, ``built_from`` the run's commit, based on
+the approved version).
+
+A package with any notes object that cannot be read (missing, over ``MAX_NOTES_BYTES``, refused) is not drafted, since
+a pack missing a shard's notes would drop its claims silently, and is named. A package left with no notes is not
+drafted either: a draft of nothing, approved, would drop the approved version's machine claims. Once per run: the
+run's ``KPACKRUN#<run>`` row (create-only, ``PackStore.claim_run``) is written before the first draft, naming the
+packages to draft and those not read, so a retrospective run again (the 72-hour sweep, a retry) drafts nothing more.
+Each package's outcome goes on that row as soon as its publish ends (``PackStore.record_outcome``: ``drafted`` or
+``failed``), and the loop stops before a publish when the invocation has under ``PUBLISH_MARGIN_MS`` left, so a run cut
+off partway leaves the row naming which were drafted; a package in neither set is still to draft. Nothing retries a
+failed or left one: a person re-runs Understand.
+
+Never raises: whatever fails is logged by ids and package paths only (never a note's text) and answered, so the
+retrospective goes on. A package whose publish fails is logged and the next one drafted.
+"""
+from __future__ import annotations
+
+import json
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any, Final
+
+from botocore.exceptions import BotoCoreError, ClientError
+
+from engineering.board.model import Task
+from engineering.connectors.identity import WORKSPACE
+from engineering.flow.record import STEP_PREFIX, board_state
+from engineering.knowledge.notes import MAX_LINE_BYTES, MAX_NOTES, CitationRules, Note, parse_notes
+from engineering.knowledge.refresh import publish_refresh
+from engineering.knowledge.store import Actor, PackError, PackStore
+from engineering.knowledge.workspaces import ROOT, Package
+from engineering.rows import run_rows, string_attr
+from engineering.runtime.triage_end import FAILED, ended_meta, on_run_end_stores, run_tasks
+from engineering.workspace.layout import SHA, parse_agent_key
+from shared.logging import logger
+
+MAPPER: Final = 'mapper'
+#: The largest notes object read: a shard holds at most ``MAX_NOTES`` lines of ``MAX_LINE_BYTES`` each, and their
+#: newlines.
+MAX_NOTES_BYTES: Final = MAX_NOTES * (MAX_LINE_BYTES + 1)
+#: The rules' repository address: unused, since no comment URL is kept here (``urls`` is empty).
+_NO_COMMENTS: Final = 'https://repository.invalid/comments-not-kept'
+#: The time a publish may take, at least (a few reads and eleven writes, retries included): with less left in the
+#: invocation, the loop stops and the rest stay to draft.
+PUBLISH_MARGIN_MS: Final = 20_000
+#: The longest author a draft names (``store.Actor``'s bound): whole agent ids only.
+MAX_AUTHOR: Final = 200
+#: What a draft's ``outcome`` is (and ``triage_end.FAILED``: the draft failed, or every publish did).
+DRAFTED, KEPT, NO_CONNECTION, NO_COMMIT, NO_NOTES, NOT_ENDED, UNREADABLE, OUT_OF_TIME = (
+    'drafted', 'kept', 'no_connection', 'no_commit', 'no_notes', 'not_ended', 'unreadable', 'out_of_time')
+
+
+@dataclass(frozen=True)
+class PackDrafts:
+    """What came of a run's end: its outcome, and the packages drafted, not read, left with no notes, failed, and left
+    to draft when the invocation's time ran short."""
+
+    outcome: str
+    drafted: tuple[str, ...] = ()
+    unreadable: tuple[str, ...] = ()
+    empty: tuple[str, ...] = ()
+    failed: tuple[str, ...] = ()
+    left: tuple[str, ...] = ()
+
+
+@dataclass
+class _Mapped:
+    """One package's own notes keys, by the mapper agents that recorded them."""
+
+    keys: list[str] = field(default_factory=list)
+    agents: set[str] = field(default_factory=set)
+
+
+def fanned_packages(client: Any, table: str, run_id: str) -> tuple[str, ...]:
+    """The packages the run's map steps fanned out (``board_state``'s reading of the step rows), each once."""
+    state = board_state((), run_rows(client, table, WORKSPACE, run_id, STEP_PREFIX), cap_reached=False)
+    return tuple(dict.fromkeys(shard for shards in state.fanned_out.values() for shard in shards if shard))
+
+
+def own_notes_agent(key: str, task: Task, run_id: str, commit: str) -> str | None:
+    """The mapper agent of ``key`` when it is the task's own notes object for its shard's package: the workspace's, the
+    run's, the run's commit's and the task's package's, under the agent the task was launched as (a ``mapper-`` agent
+    when the board recorded none); None otherwise. The ``<name>.jsonl`` is the mapper's own (``write_notes``' shard: no
+    shard name is fixed for a package, so it is not checked here, and ``own_key``'s name check would only compare the
+    key with itself); what makes the object the task's is that the task recorded the key (``task.result_keys``, never a
+    listing), so an object under the same prefix that the task did not record is never read."""
+    parsed = parse_agent_key(key)
+    if parsed is None or not parsed.name.endswith('.jsonl'):
+        return None
+    agent_ok = parsed.agent == task.launched_agent if task.launched_agent else parsed.agent.startswith(f'{MAPPER}-')
+    own = (parsed.ws, parsed.run_id, parsed.sha, parsed.package) == (WORKSPACE, run_id, commit, task.shard)
+    return parsed.agent if agent_ok and own else None
+
+
+def mapped_packages(tasks: Sequence[Task], packages: Sequence[str], run_id: str, commit: str) -> dict[str, _Mapped]:
+    """Each fanned-out package's own notes keys, from its done mapper tasks (in the fan-out's order)."""
+    found: dict[str, _Mapped] = {}
+    for task in sorted(tasks, key=lambda t: t.task_id):
+        if task.role != MAPPER or task.state != 'done' or task.shard not in packages:
+            continue
+        for key in sorted(task.result_keys):
+            if (agent := own_notes_agent(key, task, run_id, commit)) is not None:
+                mapped = found.setdefault(task.shard, _Mapped())
+                mapped.keys.append(key)
+                mapped.agents.add(agent)
+    return {package: found[package] for package in packages if package in found}
+
+
+def under(path: str, package: str) -> bool:
+    """``path`` is in ``package`` (its directory or below it; every path is in the root ``.``)."""
+    return package in (ROOT, path) or path.startswith(f'{package}/')
+
+
+def cited_paths(text: str, package: str) -> frozenset[str]:
+    """The paths the notes' ``path:line`` citations name inside ``package``: all a citation may name here. A path is
+    held to the package's prefix (and ``CitationRules.valid``'s shape) only, never checked to exist at the commit: the
+    run's end has no listing of the repository."""
+    found: set[str] = set()
+    for raw in text.splitlines():
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            continue
+        citations = data.get('citations') if isinstance(data, dict) else None
+        for citation in citations if isinstance(citations, list) else ():
+            if isinstance(citation, str) and not citation.startswith('https://'):
+                path = citation.rpartition(':')[0]
+                if path and under(path, package):
+                    found.add(path)
+    return frozenset(found)
+
+
+def package_notes(text: str, package: str) -> list[Note]:
+    """``package``'s notes in one of its objects, parsed again: a note about another package dropped (it is that
+    package's mapper's to make), citations held to the package-prefix rule."""
+    rules = CitationRules('github', _NO_COMMENTS, paths=cited_paths(text, package), shas=None, urls=frozenset())
+    return list(parse_notes(text, package, rules, {package}).notes)
+
+
+def _read(workspace: Any, key: str) -> str | None:
+    try:
+        body = workspace.read_bytes(key, MAX_NOTES_BYTES)
+    except (ClientError, BotoCoreError, OSError, ValueError):   # (ObjectTooLarge is a ValueError)
+        return None
+    return None if body is None else body.decode('utf-8', errors='replace')
+
+
+def read_notes(workspace: Any, mapped: Mapping[str, _Mapped]) -> tuple[dict[str, list[Note]], list[str]]:
+    """Each mapped package's notes, and the packages with a notes object that could not be read (not drafted)."""
+    notes: dict[str, list[Note]] = {}
+    unreadable: list[str] = []
+    for package, found in mapped.items():
+        texts = [_read(workspace, key) for key in found.keys]
+        if any(text is None for text in texts):
+            unreadable.append(package)
+            continue
+        notes[package] = [note for text in texts if text is not None for note in package_notes(text, package)]
+    return notes, unreadable
+
+
+def draft_pack(run_id: str, *, client: Any, table: str, workspace: Any, store: PackStore,
+               remaining_ms: Callable[[], int] | None = None) -> PackDrafts:
+    """The ended run's packs drafted (the module's doc); what came of it. ``remaining_ms``: the invocation's time left
+    (Lambda's ``get_remaining_time_in_millis``; None: no limit), checked before each publish. Never raises: what an AWS
+    call, a store's refusal (``claim_run``'s ``PackError`` included) or a record off its shape raises is logged and
+    answered ``failed``."""
+    try:
+        return _draft(run_id, client=client, table=table, workspace=workspace, store=store, remaining_ms=remaining_ms)
+    except (ClientError, BotoCoreError, OSError, ValueError, KeyError, TypeError, PackError):
+        logger.exception('engineering pack: the draft failed', extra={'run_id': run_id})
+        return PackDrafts(FAILED)
+
+
+def _draft(run_id: str, *, client: Any, table: str, workspace: Any, store: PackStore,
+           remaining_ms: Callable[[], int] | None) -> PackDrafts:
+    meta = ended_meta(client, table, run_id)
+    if meta is None:
+        return PackDrafts(NOT_ENDED)
+    connection, commit = string_attr(meta, 'connection'), string_attr(meta, 'commit')
+    if not connection:
+        return PackDrafts(NO_CONNECTION)
+    if not SHA.fullmatch(commit):
+        return PackDrafts(NO_COMMIT)
+    packages = fanned_packages(client, table, run_id)
+    mapped = mapped_packages(run_tasks(client, table, run_id), packages, run_id, commit)
+    notes, unreadable = read_notes(workspace, mapped)
+    empty = tuple(package for package, found in notes.items() if not found)
+    to_draft = {package: found for package, found in notes.items() if found}
+    if not to_draft and not unreadable:
+        return PackDrafts(NO_NOTES, empty=empty)
+    if unreadable:
+        logger.warning('engineering pack: notes that cannot be read; those packages are not drafted',
+                       extra={'run_id': run_id, 'packages': unreadable[:20]})
+    if not store.claim_run(WORKSPACE, connection, run_id, packages=list(to_draft), unreadable=unreadable):
+        logger.info('engineering pack: the run drafted its packs already', extra={'run_id': run_id})
+        return PackDrafts(KEPT)
+    listed = tuple(Package(path, path, ()) for path in packages)   # (the overview's table, the root's pack only)
+    drafted: list[str] = []
+    failed: list[str] = []
+    left: tuple[str, ...] = ()
+    for index, (package, found) in enumerate(to_draft.items()):
+        if remaining_ms is not None and remaining_ms() < PUBLISH_MARGIN_MS:
+            # (stopped before a publish that may not fit: the rest stay to draft, neither drafted nor failed)
+            left = tuple(list(to_draft)[index:])
+            logger.warning('engineering pack: out of time; packages left to draft', extra={
+                'run_id': run_id, 'left': len(left), 'packages': list(left[:20])})
+            break
+        ok = _publish(store, connection, commit, package, found, mapped[package].agents, listed, run_id)
+        (drafted if ok else failed).append(package)
+        try:
+            store.record_outcome(WORKSPACE, connection, run_id, package, drafted=ok)
+        except (ClientError, BotoCoreError):
+            # (the draft stands; only its line on the run's row is missing, and the next package is still drafted)
+            logger.exception('engineering pack: a package\'s outcome could not be recorded',
+                             extra={'run_id': run_id, 'package': package})
+    logger.info('engineering pack: drafts recorded', extra={
+        'run_id': run_id, 'connection_id': connection, 'drafted': len(drafted), 'unreadable': len(unreadable),
+        'empty': len(empty), 'failed': failed[:20], 'left': len(left)})
+    outcome = DRAFTED if drafted else FAILED if failed else OUT_OF_TIME if left else UNREADABLE
+    return PackDrafts(outcome, tuple(drafted), tuple(unreadable), empty, tuple(failed), left)
+
+
+def author_of(agents: set[str]) -> str:
+    """The draft's author: the package's mapper agents, whole ids only, joined while they fit ``MAX_AUTHOR``."""
+    taken: list[str] = []
+    for agent in sorted(agents):
+        if len(','.join([*taken, agent])) > MAX_AUTHOR:
+            break
+        taken.append(agent)
+    return ','.join(taken) or sorted(agents)[0][:MAX_AUTHOR]
+
+
+def _publish(store: PackStore, connection: str, commit: str, package: str, notes: Sequence[Note], agents: set[str],
+             packages: Sequence[Package], run_id: str) -> bool:
+    """One package's draft (``publish_refresh``); False (logged) when the store refuses it or a call fails."""
+    try:
+        publish_refresh(store, WORKSPACE, connection, package, notes, packages,
+                        author=Actor(author_of(agents), 'agent', connection=connection), built_from=commit)
+    except (PackError, ClientError, BotoCoreError, OSError, ValueError):
+        logger.exception('engineering pack: a package\'s draft failed', extra={'run_id': run_id, 'package': package})
+        return False
+    return True
+
+
+def draft_pack_at_end(run_id: str, *, remaining_ms: Callable[[], int] | None = None) -> PackDrafts:
+    """``draft_pack`` on this function's clients (voc-engineering-runtime: its table and its workspace bucket, the
+    stores looked up at the call) within ``remaining_ms``; ``failed`` where the deployment names neither. Never
+    raises."""
+    return on_run_end_stores(
+        run_id, lambda client, table, workspace: draft_pack(
+            run_id, client=client, table=table, workspace=workspace, store=PackStore(client, table, workspace),
+            remaining_ms=remaining_ms),
+        failed=PackDrafts(FAILED), message='engineering pack: the draft could not start')

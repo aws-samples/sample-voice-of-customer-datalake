@@ -1,0 +1,35 @@
+{
+  "slice": "code-kb",
+  "from": "7.114.00",
+  "until": null,
+  "items": [
+    {
+      "id": "7.120.00",
+      "aliases": [
+        "7.120.0",
+        "KB-1"
+      ],
+      "title": "An Understand run drafts its knowledge pack (KB-1 of the code knowledge base's phases): the Understand flow promised draft pack versions for an administrator to approve and never made one, since noth…",
+      "source": {
+        "changelog": "7.114.00",
+        "doc": "docs/autonomous-engineering.md"
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py::test_an_understand_runs_retrospective_drafts_each_mapped_packages_pack",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "ecce2e15e",
+          "digest": "0a5b10cfb3e81cabadf23858f135f74cf159821f39a538dfb97b93a4e177cfa8",
+          "verdict": "docs/test-verdicts/7.120.00/pytest-d8eb73c8ea18.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
+    }
+  ]
+}

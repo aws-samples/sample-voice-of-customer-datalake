@@ -198,10 +198,16 @@ def classify(release: Release) -> tuple[str, str | None]:
 
 
 def aliases(release: Release) -> list[str]:
+    """The semver form, the plan slice ids (``slice 3h-S2``) and a plan's own ids (``KB-1``: a slice of its own,
+    registry.SLICES) the release's first paragraph names."""
     out = [registry.semver(release.version)]
-    for m in ALIAS_RE.finditer(release.intro):
-        if m.group(1) not in out:
-            out.append(m.group(1))
+    found = [m.group(1) for m in ALIAS_RE.finditer(release.intro)]
+    for sl in registry.SLICES:
+        if (plan_id := sl.plan_id()) is not None:
+            found += re.findall(rf'(?<![\w-])({plan_id.pattern})(?![\w-])', release.intro)
+    for alias in found:
+        if alias not in out:
+            out.append(alias)
     return out
 
 
@@ -246,6 +252,6 @@ def seed(reg: registry.Registry, releases: list[Release]) -> list[dict[str, Any]
         taken.update([item['id'], *item['aliases']])
         reg.items.append(item)
         reg.by_id[item['id']] = item
-        reg.slice_of[item['id']] = registry.slice_for(release.version)
+        reg.slice_of[item['id']] = registry.slice_for(release.version, item['aliases'])
         added.append(item)
     return added

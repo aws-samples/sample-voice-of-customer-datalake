@@ -17,23 +17,13 @@ from dataclasses import dataclass, field, replace
 
 from engineering.knowledge.mapper import map_shard, prepare
 from engineering.knowledge.notes import CitationRules, Note, parse_notes
-from engineering.knowledge.reduce import reduce_package
+from engineering.knowledge.refresh import publish_refresh
 from engineering.knowledge.shards import Budget, Entry, file_shards, history_shards, pending, pull_request_shards
 from engineering.knowledge.store import Actor, PackStore, PackVersion
 from engineering.knowledge.workspaces import Package
 from engineering.quality_gate.models import ModelClient
 from engineering.workspace.layout import agent_shard_key, parse_agent_key
 from engineering.workspace.store import WorkspaceStore
-
-
-@dataclass(frozen=True)
-class Sources:
-    """What the broker's reads listed for the package, and how to read one item's text (None: gone)."""
-
-    files: Sequence[Entry]
-    commits_newest_first: Sequence[Entry]
-    pull_requests: Sequence[Entry]
-    read: Callable[[str], str | None]
 
 
 @dataclass(frozen=True)
@@ -45,6 +35,16 @@ class RunPlace:
     agent: str
     sha: str
     attempt: int
+
+
+@dataclass(frozen=True)
+class Sources:
+    """What the broker's reads listed for the package, and how to read one item's text (None: gone)."""
+
+    files: Sequence[Entry]
+    commits_newest_first: Sequence[Entry]
+    pull_requests: Sequence[Entry]
+    read: Callable[[str], str | None]
 
 
 @dataclass(frozen=True)
@@ -123,8 +123,6 @@ def understand_package(*, place: RunPlace, connection: str, package: Package, pa
         _count(dropped, batch.dropped)
     if unreadable:
         return Refreshed(None, written, len(unreadable), dropped, removed, tuple(unreadable))
-    previous = store.latest_approved(place.ws, connection, package.path)
-    pack = reduce_package(package.path, notes, previous.pack if previous else None, packages)
-    version = store.publish(place.ws, connection, pack, author=author, reason='refresh', built_from=place.sha,
-                            base_version=previous.version.version if previous else 0)
+    version = publish_refresh(store, place.ws, connection, package.path, notes, packages, author=author,
+                              built_from=place.sha)
     return Refreshed(version, written, 0, dropped, removed)

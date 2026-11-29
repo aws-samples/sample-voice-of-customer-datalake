@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -14,7 +16,15 @@ from botocore.exceptions import ClientError
 from engineering.board.test.table import TABLE
 from engineering.knowledge.notes import Note
 from engineering.knowledge.reduce import Edit, Pack, reduce_package
-from engineering.knowledge.store import APPROVED, DRAFT, Actor, PackError, PackStore
+from engineering.knowledge.store import (
+    APPROVED,
+    DRAFT,
+    PACK_DRAFT_ATTRIBUTES,
+    PACK_DRAFT_UPDATES,
+    Actor,
+    PackError,
+    PackStore,
+)
 from engineering.knowledge.test.fixtures import BUCKET, SHA_A, SHA_B, pack_tables, rules
 from engineering.workspace.layout import knowledge_key
 
@@ -291,3 +301,59 @@ def test_agents_read_the_pack_only_as_fenced_data(world: World) -> None:
         assert read.text.count(f'<<<END DATA knowledge-pack-{kind} {fence}>>>') == 1
     assert read.text.rstrip().endswith(f'<<<END DATA knowledge-pack-how-we-work {fence}>>>')
     assert 'ghp_' not in read.text
+
+
+@pytest.mark.parametrize(('name', 'attributes'), [('PACK_DRAFT_ATTRIBUTES', PACK_DRAFT_ATTRIBUTES),
+                                                  ('PACK_DRAFT_UPDATES', PACK_DRAFT_UPDATES)])
+def test_the_pack_draft_attributes_are_the_runtimes_grant(name: str, attributes: tuple[str, ...]) -> None:
+    """lib/stacks/engineering-runtime-grants.ts PACK_DRAFT_ATTRIBUTES and PACK_DRAFT_UPDATES (7.114.00): what the
+    runtime's role may put and update in a repository's partition for a run's pack drafts. The brackets hold quoted
+    names alone, so no spread, constant or comment can widen the grant unseen."""
+    stack = (Path(__file__).parents[4] / 'lib/stacks/engineering-runtime-grants.ts').read_text(encoding='utf-8')
+    found = re.search(rf"\b{name} = \[([^\]]*)\]", stack)
+    assert found is not None
+    assert re.fullmatch(r"(?:\s*'[^']+'\s*,?)*\s*", found.group(1)), found.group(1)
+    assert tuple(re.findall(r"'([^']+)'", found.group(1))) == attributes
+    assert set(PACK_DRAFT_UPDATES) <= set(PACK_DRAFT_ATTRIBUTES)
+
+
+def test_a_runs_drafts_write_only_the_draft_attributes_and_never_an_approvals(world: World) -> None:
+    written: set[str] = set()
+    updated: set[str] = set()
+    real = world.client
+
+    class Recording:
+        def __getattr__(self, name: str) -> Any:
+            call = getattr(real, name)
+
+            def recorded(**kwargs: Any) -> Any:
+                if name == 'put_item':
+                    written.update(kwargs['Item'])
+                elif name == 'update_item':
+                    updated.update({'pk', 'sk', kwargs['UpdateExpression'].split()[1]})
+                return call(**kwargs)
+            return recorded
+
+    store = PackStore(Recording(), TABLE, world.store.workspace, now=lambda: AT)
+    run = '01JD3R4NZXQ7Y2W8K4M6P9T0AB'
+    assert store.claim_run('default', CONN, run, packages=[WEB], unreadable=['packages/api'])
+    store.publish('default', CONN, pack('Two spaces.'), author=AGENT, reason='refresh', built_from=SHA_A)
+    store.record_outcome('default', CONN, run, WEB, drafted=True)
+    store.record_outcome('default', CONN, run, 'packages/api', drafted=False)
+    assert (written <= set(PACK_DRAFT_ATTRIBUTES), updated) == (True, set(PACK_DRAFT_UPDATES))
+    assert not {'approved_version', 'approved_by', 'approved_at', 'rendering_digest'} & set(PACK_DRAFT_ATTRIBUTES)
+
+
+def test_a_run_claims_its_drafts_once(world: World) -> None:
+    run = '01JD3R4NZXQ7Y2W8K4M6P9T0AB'
+    assert world.store.claim_run('default', CONN, run, packages=[WEB], unreadable=[]) is True
+    assert world.store.claim_run('default', CONN, run, packages=[WEB], unreadable=[]) is False
+    with pytest.raises(PackError, match='not a run id'):
+        world.store.claim_run('default', CONN, '../run', packages=[], unreadable=[])
+    with pytest.raises(ClientError):   # (an outcome only on a claimed run's row)
+        world.store.record_outcome('default', CONN, '01JD3R4NZXQ7Y2W8K4M6P9T0AC', WEB, drafted=True)
+    world.store.record_outcome('default', CONN, run, WEB, drafted=True)
+    world.store.record_outcome('default', CONN, run, WEB, drafted=True)   # (a set: once)
+    row = world.client.get_item(TableName=TABLE, Key={'pk': {'S': f'WS#default#REPO#{CONN}'},
+                                                      'sk': {'S': f'KPACKRUN#{run}'}})['Item']
+    assert (row['drafted'], 'failed' in row) == ({'SS': [WEB]}, False)

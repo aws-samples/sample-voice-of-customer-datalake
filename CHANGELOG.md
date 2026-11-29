@@ -17,6 +17,95 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.120.00] - 2026-11-28
+
+An Understand run drafts its knowledge pack (KB-1 of the code knowledge base's phases): the Understand flow promised
+draft pack versions for an administrator to approve and never made one, since nothing reduced its mappers' notes. Now
+an ended Understand run's retrospective drafts one version per mapped package, once per run. No new route or table;
+one new row kind, `KPACKRUN#<run>` in the connection's partition, records what a run drafted. The runtime's role gets
+the grants of the draft alone (docs/autonomous-engineering.md, "An Understand run's drafts").
+
+### Fixed
+
+- **An Understand run's mappers' notes become draft pack versions at its end** (`runtime/understand_end.py`
+  `draft_pack_at_end`, called by `runtime/handler.py` `_retrospect` after the tenets' draft). For an ended run whose
+  META names its connection and commit: the packages its map step fanned out, each package's done `mapper` tasks and
+  their recorded notes keys, read only when they are the task's own (`own_notes_agent`: the workspace's, the run's,
+  the mapper's, the commit's and the package's `<name>.jsonl`, a key the task recorded; never a listing, so an object
+  under the same prefix the task did not record is never read). The notes are parsed again (`notes.parse_notes` against the package alone: a note about another package dropped; a
+  `path:line` citation kept only inside the package, any path for the root; a full sha kept; a review comment's URL
+  removed, since the run's end knows neither the pages a shard read nor the connection's host), reduced on the
+  package's latest approved version and published as a draft (`knowledge/refresh.py` `publish_refresh`, the
+  Understand flow's own tail, moved out of `knowledge/understand.py` so the runtime's Lambda imports neither the map
+  step's model call nor the shard cutter: author the package's mapper agents, whole ids within 200 characters, reason
+  `refresh`, built from the run's commit). A cited path is held to the package's prefix only, never checked to exist. A package with any unreadable notes object (missing, over 200 lines of 8 KiB and their newlines, refused) is
+  not drafted and is named, in the log and on the run's row; a package left with no notes is not drafted either (a
+  draft of nothing, approved, would drop the approved version's machine claims).
+- **Once per run**: `PackStore.claim_run` writes the create-only `KPACKRUN#<run>` row in the connection's partition
+  (the packages to draft and those not read) before the first draft, so a retrospective run again (a retry, the 72-hour
+  sweep) drafts nothing more. Nothing here raises: a failure is logged and answered `failed` and the retrospective goes
+  on. Each package's outcome goes on the run's row as soon as its publish ends (`PackStore.record_outcome`, added to
+  `drafted` or `failed`; a failed one logged and the next drafted), and the loop stops before a publish when the
+  invocation has under 20 s left (`handler`'s Lambda context), the rest left to draft and named in the answer, so a
+  run cut off partway leaves the row naming which were drafted. Nothing retries a failed or left package: a person
+  re-runs Understand.
+- **The runtime's grant** (`lib/stacks/engineering-runtime-grants.ts` `grantPackDrafts`, called by `grantRunEnd`):
+  `GetObject` on the mappers' notes (`ws/default/runs/*/*/commits/*/*/attempt-*/*.jsonl`), one statement of `GetObject`
+  and create-only `PutObject` on the pack version objects (`ws/default/knowledge/*/*/v*/*`; the bucket refuses a put
+  without `If-None-Match`), `PutItem` on `WS#default#REPO#*` pinned to `PACK_DRAFT_ATTRIBUTES` (a version's row and the
+  run's row) and `UpdateItem` pinned to `PACK_DRAFT_UPDATES` (`pk`, `sk`, `versions`, `drafted`, `failed`), each equal to
+  `knowledge/store.py`'s by a test, and the store checks every write against them first. Never `approved_*` or
+  `rendering_digest`: the runtime drafts, only an administrator approves.
+- **The run end's wrapper is shared**: `runtime/triage_end.py` `on_run_end_stores` (the run-end stores, a step on
+  them, `failed` logged when they cannot be had) now runs both the triage's copy (unchanged behaviour) and the packs'
+  drafts. `scripts/audit/allowlists/py_reachability.json`: `outputs.py::NOTE_SCHEMA` and `knowledge/reduce.py::*`
+  dropped, since the runtime now reaches them.
+
+### Docs and the roadmap gate
+
+- **docs/autonomous-engineering.md**: "The knowledge pack" says what is built now, and a new section, "An Understand
+  run's drafts (7.120.00)".
+- **The roadmap gate**: the code knowledge base's items get a slice of their own, `docs/feature-tests/code-kb.json`
+  (an item whose aliases name a `KB-<n>` plan id, from 7.120.00 on; `scripts/feature_gate/registry.py` `SLICES`, the
+  other slices' items where they are).
+
+### Tests
+
+- `lambda/engineering/runtime/test/test_engineering_understand_end.py`, the regression:
+  `test_an_understand_runs_retrospective_drafts_each_mapped_packages_pack` (a fictional Understand run with two
+  packages' done mapper notes: no draft after `_retrospect` before this release, `assert [] == [(1, 'draft',
+  'mapper-1', …)]`); and one draft per package once per run, a note about another package dropped, a citation outside
+  the package removed, a missing object naming its package while the others are drafted, only the mappers' own keys
+  read, a draft based on the latest approved version, nothing for a run not ended or without its connection or commit,
+  a failure logged while the retrospective goes on, a publish failing for one package while the next is drafted (and
+  recorded), every publish failing answered `failed`, a refused claim or an unreadable META answered `failed` and
+  logged, a package left with no notes not drafted, a notes object read up to its limit exactly, a loop stopped partway
+  leaving the row naming which were drafted, a stray object the task never recorded not read, and an author of whole
+  agent ids within its bound.
+- `lambda/engineering/knowledge/test/test_store.py`: `PACK_DRAFT_ATTRIBUTES` and `PACK_DRAFT_UPDATES` equal to the CDK
+  grant's lists (quoted names alone in their brackets), a run's drafts writing and updating only those attributes, a
+  run's claim made once, an outcome only on a claimed run's row.
+- `lib/stacks/engineering-runtime.test.ts`: the `PackDraftRows` and `PackDraftUpdates` statements' partitions and
+  attributes (no approval's), the notes and version objects' grants, the delivery role without them.
+- `scripts/feature_gate/test/`: an item with a `KB-<n>` alias belongs in `code-kb.json`, any other by its version; one
+  in its version's file is refused ("belongs in docs/feature-tests/code-kb.json").
+
+### Tenet check
+
+Tenets touched: 3, 6, D4, 7 (TENETS.md).
+
+- **3, teach before you accelerate** (held): an agent drafts, only a person approves. A pack draft is data an
+  administrator reviews on the existing Understand step; the runtime can never write an approval.
+- **6, build it as if it is already a service** (held): least privilege. The runtime's writes are pinned to a draft's
+  attributes, its objects are create-only, and it reads only the run's own recorded notes keys, never a listing.
+- **D4, full audit and lineage** (advanced): each draft records its author (the package's mapper agents), its reason,
+  the commit it was built from and the approved version it was based on, and `KPACKRUN#<run>` records what the run
+  drafted, what failed and what it could not read.
+- **7, fully serverless** (held): no new resource or fixed cost; the drafts run inside the retrospective's existing
+  invocation, at most the run's fan-out of packages.
+- What it is not: no new agent, flow or card version, no image change, no UI change, and no code knowledge base yet
+  (later releases of the code knowledge base).
+
 ## [7.119.00] - 2026-11-28
 
 Tooling only: the roadmap gate checks a change staged on top of HEAD against HEAD itself. A fix of the gate program

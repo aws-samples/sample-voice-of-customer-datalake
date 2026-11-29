@@ -18,6 +18,18 @@ def test_a_version_belongs_to_one_slice(version: str, name: str):
     assert registry.slice_for(version).name == name
 
 
+@pytest.mark.parametrize(('version', 'aliases', 'name'), [
+    ('7.114.00', ['7.114.0', 'KB-1'], 'code-kb'), ('7.120.03', ['KB-12'], 'code-kb'),
+    ('7.114.00', ['7.114.0'], 'phase3-switch'), ('7.115.00', ['3h-S4'], 'phase3-switch'),
+    ('7.113.00', ['KB-1'], 'phase3-switch'),   # (before the slice's first version: by its version)
+    ('7.114.00', ['KB-01'], 'phase3-switch'), ('7.114.00', ['KB-0'], 'phase3-switch'),
+    ('7.114.00', ['kb-1'], 'phase3-switch'), ('7.114.00', ['KB-1x'], 'phase3-switch'),
+    ('7.114.00', 'KB-1', 'phase3-switch'),   # (aliases off their shape name no plan)
+])
+def test_an_item_naming_a_plans_id_belongs_in_that_plans_slice(version: str, aliases: Any, name: str):
+    assert registry.slice_for(version, aliases).name == name
+
+
 def test_versions_compare_by_number_not_text():
     assert registry.parse_version('7.100.00') > registry.parse_version('7.99.00')
     assert registry.semver('7.05.00') == '7.5.0'

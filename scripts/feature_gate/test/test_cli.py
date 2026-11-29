@@ -70,6 +70,14 @@ def test_an_item_in_the_wrong_slice_file_fails(repo: Path, capsys: pytest.Captur
     assert '6.06.00: belongs in docs/feature-tests/phase1-2.json' in out_of(capsys)
 
 
+def test_a_plans_item_in_its_versions_slice_file_fails(repo: Path, capsys: pytest.CaptureFixture[str]):
+    kb = planted.item('7.114.00', 'fix', aliases=['7.114.0', 'KB-1'])
+    planted.write_registry(repo, planted.default_items() | {'phase3-switch': [planted.item('7.76.00', 'feature'), kb]})
+    run(repo, 'baseline', '--init')
+    assert run(repo, 'check') == 1
+    assert '7.114.00: belongs in docs/feature-tests/code-kb.json' in out_of(capsys)
+
+
 def test_a_released_version_cannot_be_planned(repo: Path, capsys: pytest.CaptureFixture[str]):
     run(repo, 'baseline', '--init')
     set_item(repo, '7.76.00', status='planned')
@@ -614,7 +622,7 @@ def test_a_change_on_top_of_a_base_ref_at_head_is_compared_against_head(repo: Pa
                                                                         capsys: pytest.CaptureFixture[str]):
     """Locally, with the base ref at HEAD and a change staged on top (the registry differs from HEAD's), the change is
     what is checked: the base is HEAD itself, not its parent, so a release already in HEAD is not read as new."""
-    git, parent = _base_ref_at_head(repo)
+    git, _parent = _base_ref_at_head(repo)
     set_item(repo, '7.76.00', kind='fix')   # the change on top of HEAD
     out = check_with(repo, git, capsys)[1]
     assert f"the base ref {REF} is HEAD: comparing against HEAD's first parent" not in out

@@ -44,10 +44,22 @@ class Slice:
     name: str
     lo: str               # the first version it holds
     until: str | None     # the first version it does not hold (None: every later one)
+    # A plan's own slice (owner, 2026-11-28): it holds the items whose aliases name one of the plan's ids
+    # (``<plan>-<n>``, e.g. ``KB-1``) from ``lo`` on, whatever their version; None for a slice of a version range.
+    plan: str | None = None
 
     @property
     def file(self) -> str:
         return f'{REGISTRY_DIR}/{self.name}.json'
+
+    def plan_id(self) -> re.Pattern[str] | None:
+        """The plan's ids (``KB-1``, never ``KB-01`` or ``KB-0``), None for a version range's slice."""
+        return re.compile(rf'{re.escape(self.plan)}-[1-9][0-9]{{0,3}}') if self.plan else None
+
+    def holds_plan_alias(self, aliases: object) -> bool:
+        found = self.plan_id()
+        return found is not None and isinstance(aliases, (list, tuple)) and any(
+            isinstance(alias, str) and found.fullmatch(alias) for alias in aliases)
 
 
 SLICES = (
@@ -55,6 +67,8 @@ SLICES = (
     Slice('phase3a-4', '7.15.00', '7.50.00'),
     Slice('product-7.5x-7.7x', '7.50.00', '7.76.00'),
     Slice('phase3-switch', '7.76.00', None),
+    # The code knowledge base's releases (docs: the KB phases, KB-1 to KB-8), beside phase3-switch's by number.
+    Slice('code-kb', '7.114.00', None, plan='KB'),
 )
 FLOOR = SLICES[0].lo
 GATE = '7.105.00'   # the release that brings the gate: every later one lands proven (feature floor, no allowed gap)
@@ -92,10 +106,15 @@ def item_version(item_id: str) -> str | None:
     return head if is_release(head) else None
 
 
-def slice_for(version: str) -> Slice:
+def slice_for(version: str, aliases: object = ()) -> Slice:
+    """The slice an item of ``version`` belongs in: a plan's own slice when one of its ``aliases`` names that plan's
+    id and the version is not before the slice's first, else the version range's slice that holds it."""
     v = parse_version(version)
     for sl in SLICES:
-        if parse_version(sl.lo) <= v and (sl.until is None or v < parse_version(sl.until)):
+        if sl.plan and parse_version(sl.lo) <= v and sl.holds_plan_alias(aliases):
+            return sl
+    for sl in SLICES:
+        if not sl.plan and parse_version(sl.lo) <= v and (sl.until is None or v < parse_version(sl.until)):
             return sl
     raise ValueError(f'{version} is older than the gate floor {FLOOR}')
 
