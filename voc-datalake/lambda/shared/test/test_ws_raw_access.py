@@ -309,7 +309,11 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # The second: voc-aggregates for GET /platform/costs (shared/platform_costs.py), whose workspace rows are read
     # through ws_table and whose DEPLOYMENT#COST and UNATTRIBUTED#COST rows are no workspace's.
     'lambda/api/workspaces_handler.py': (3, {'cached_table': 2}),
-    'lambda/auth/board_triggers.py': (3, {'Table': 2, 'get_projects_table': 1}),
+    # 3h-S5: +1 Table (voc-workspaces, the workspace's status) and +1 get_projects_table (a workspace link's own row,
+    # `WS#{ws}#DOCSHARE#{id}`, read only once that status says active): the trigger bundle is stdlib-only and cannot
+    # take ws_repo; its two key spellings are pinned to shared's (test_project_keys.py), its grants to those keys
+    # (core-engagement.test.ts).
+    'lambda/auth/board_triggers.py': (3, {'Table': 3, 'get_projects_table': 2}),
     'lambda/briefing/handler.py': (3, {'Table': 1}),
     'lambda/briefing/signals.py': (3, {'DATE#': 2, 'METRIC#': 1, 'URGENCY#': 1, 'batch': 1, 'meta.client': 1}),
     'lambda/custom_resources/model_pin.py': (3, {'Table': 1, 'meta.client': 1}),

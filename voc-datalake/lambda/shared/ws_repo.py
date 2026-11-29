@@ -116,7 +116,7 @@ from shared.agent_ids import AGENT_ID_RE, RUN_ID_RE, WORKFLOW_ID_RE
 from shared.aws import S3_MISSING_KEY_CODES, consistent_item, is_conditional_check_failure
 from shared.batch_get import BATCH_GET_ATTEMPTS, batch_get_all, unprocessed_backoff
 from shared.dynamo_paging import iter_query
-from shared.review_share_audience import is_share_id, routing_of, share_key
+from shared.review_share_audience import WORKSPACE_STATUS_ATTRIBUTES, is_share_id, routing_of, share_key
 from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.trial_state import unchanged_check, unpaused_check
 from shared.workspace_ids import ACTIVE, WORKSPACE_FIELD, is_workspace_id, ws_key
@@ -945,8 +945,9 @@ INACTIVE_STATUS_TTL_SECONDS: Final = 30.0
 MAX_CACHED_STATUSES: Final = 1024
 #: Exactly what ``workspace_is_active`` (and a webhook's routing, shared/workspace_routing.py) reads of a workspace's
 #: ``META``, with its keys: those roles are held to these (lib/utils/workspace-resolution-grants.ts
-#: ``grantWorkspaceStatusRead``, ``dynamodb:Attributes``).
-STATUS_READ_ATTRIBUTES: Final = ('pk', 'sk', 'status')
+#: ``grantWorkspaceStatusRead``, ``dynamodb:Attributes``). Spelled once, in the stdlib module the board trigger's
+#: bundle also ships (shared/review_share_audience.py), and re-exported here.
+STATUS_READ_ATTRIBUTES: Final = WORKSPACE_STATUS_ATTRIBUTES
 
 
 class WorkspaceStatusCache:

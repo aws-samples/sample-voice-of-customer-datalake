@@ -7,7 +7,7 @@ the projects API's middleware resolved it (shared/project_request_scope.py ``hel
 shared/document_series.py and shared/document_comments.py: the document is the workspace project's, the threads are
 the series' partition ``WS#{ws}#DCOMMENTS#{project}#{series}``, listed in the project's own partition. Until the flip
 (3h-S12) ``RESOLVE`` is off, so ``X-Workspace-Id`` is ignored and every thread is the deployment's, exactly as
-before (pinned below). The review link's routes and the reviewer routes stay refused in a workspace by name (part 2).
+before (pinned below). The review link's routes and the reviewer routes are part 2's (test_review_links_workspace.py).
 
 The cases build on test_decision_routes_workspace.py's world (A and B, each with a project, a deployment project
 beside them, Otto on A's project's members map and in no workspace) and add, in each of the three scopes, a PR/FAQ
@@ -16,7 +16,9 @@ differs from A's).
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from contextlib import ExitStack
+from functools import partial
 from typing import Any, Final
 from unittest.mock import patch
 
@@ -164,26 +166,40 @@ OUTSIDERS: Final[dict[str, tuple[dict, str]]] = {
 NO_WORKSPACE: Final = (404, {'success': False, 'error': 'Workspace not found'})
 
 
-@pytest.mark.parametrize('outsider', sorted(OUTSIDERS))
-@pytest.mark.parametrize('name', sorted(ROUTES))
-def test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_before_any_read(world, name, outsider):
-    """Nothing of A is reached (``_no_reads``) and nothing written: the same answer as naming ``WS_NONE``."""
+#: A route's call as ``claims`` on a project, naming a workspace: ``(claims, project_id, ws) -> (status, body)``.
+RouteCall = Callable[[dict, str, str | None], tuple[int, Any]]
+
+
+def assert_the_404_of_no_workspace_before_any_read(world: World, call: RouteCall, outsider: str) -> None:
+    """``outsider`` (``OUTSIDERS``) on A's project reaches nothing of A (``_no_reads``) and writes nothing: the same
+    answer as naming ``WS_NONE``. Shared with test_review_links_workspace.py."""
     claims, ws = OUTSIDERS[outsider]
     before = _rows(world.table)
     with _no_reads():
-        named, nowhere = (_call(world, name, claims, P_A, each) for each in (ws, WS_NONE))
+        named, nowhere = (call(claims, P_A, each) for each in (ws, WS_NONE))
     assert named == nowhere == NO_WORKSPACE
     assert _rows(world.table) == before
 
 
-@pytest.mark.parametrize('name', sorted(ROUTES))
-def test_another_workspaces_member_gets_a_missing_projects_404_for_its_threads(world, name):
-    """B's admin, in B, addressing A's project: the answer to a project id that exists nowhere, nothing written."""
+def assert_the_404_of_a_missing_project(world: World, call: RouteCall) -> None:
+    """B's admin, in B, addressing A's project: the answer to a project id that exists nowhere, nothing written.
+    Shared with test_review_links_workspace.py."""
     before = _rows(world.table)
-    answers = [_call(world, name, BEA, project_id, WS_B) for project_id in (P_A, UNKNOWN)]
+    answers = [call(BEA, project_id, WS_B) for project_id in (P_A, UNKNOWN)]
     assert answers[0][0] == 404
     assert answers[0] == answers[1]
     assert _rows(world.table) == before
+
+
+@pytest.mark.parametrize('outsider', sorted(OUTSIDERS))
+@pytest.mark.parametrize('name', sorted(ROUTES))
+def test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_before_any_read(world, name, outsider):
+    assert_the_404_of_no_workspace_before_any_read(world, partial(_call, world, name), outsider)
+
+
+@pytest.mark.parametrize('name', sorted(ROUTES))
+def test_another_workspaces_member_gets_a_missing_projects_404_for_its_threads(world, name):
+    assert_the_404_of_a_missing_project(world, partial(_call, world, name))
 
 
 # ── In the workspace ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -280,18 +296,6 @@ def test_a_workspace_viewer_comments_and_deletes_their_own_thread_only(world):
     assert _others(world) == others
     assert world('DELETE', f'/projects/{P_A}/documents/pr1/comments/{own}', VI, ws=WS_A)[0] == 200
     assert {row['comment_id'] for row in _threads(world, 'A')} == {C1}
-
-
-def test_the_review_link_stays_refused_in_a_workspace_by_its_slice(world):
-    """Part 2 lifts these: no link is made in a workspace before its reviewers can open it."""
-    before = _rows(world.table)
-    template = '/projects/<project_id>/documents/<document_id>/share'
-    for method in ('GET', 'POST', 'DELETE'):
-        with _no_reads(), patch.object(projects_handler, 'logger') as log:
-            assert world(method, f'/projects/{P_A}/documents/pr1/share', ED, ws=WS_A, body={})[0] == 500
-        assert f'The projects route {method} {template} (3h-S5) is not per workspace yet' in \
-            str(log.exception.call_args)
-    assert _rows(world.table) == before
 
 
 def test_with_the_seam_on_a_request_naming_no_workspace_keeps_the_deployments_threads(world):

@@ -16,7 +16,6 @@ from moto import mock_aws
 
 from shared import document_share
 from shared.converse import ConverseResult
-from shared.project_keys import REVIEWER_ROUTES_STORE, NotPerWorkspaceError, require_deployment
 from shared.test.moto_tables import create_pk_sk_table
 from shared.ws_repo import WorkspaceScope
 
@@ -304,10 +303,10 @@ def test_a_link_whose_series_has_no_version_left_is_gone(call, table):
     assert call('GET', _review_path(share), _reviewer())[0]['statusCode'] == 404
 
 
-def test_a_link_kept_in_a_workspace_is_refused_and_nothing_is_written(call, table):
-    """docs/multi-workspace.md 3e: the reviewer routes resolve a link's workspace from its routing row, and refuse
-    one that names a workspace (Review link reviewers, NotPerWorkspaceError: a 500) until the projects API checks the
-    workspace's status before a write (3h)."""
+def test_a_link_kept_in_a_workspace_not_active_is_gone_and_nothing_is_written(call, table):
+    """docs/multi-workspace.md 3e and 3h-S5: the reviewer routes resolve a link's workspace from its routing row and
+    read the link there only once that workspace's status says active; here it does not (asked once per request, for
+    the routing row's workspace), so each route answers the 404 of a gone link, and nothing is written."""
     workspace, share_id = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', 'shr_' + 'f' * 32
     table.put_item(Item={'pk': f'DOCSHARE#{share_id}', 'sk': 'META', 'workspace_id': workspace, 'routed_at': 'x'})
     table.put_item(Item={'pk': f'WS#{workspace}#DOCSHARE#{share_id}', 'sk': 'META', 'share_id': share_id,
@@ -316,20 +315,16 @@ def test_a_link_kept_in_a_workspace_is_refused_and_nothing_is_written(call, tabl
                          'revoked': False, 'expires_at_epoch': 4_000_000_000})
     before = table.scan()['Items']
     path = f'/review/{share_id}'
-    refused: list[tuple] = []
+    asked: list[WorkspaceScope] = []
 
-    def refusing(scope, store):
-        try:
-            require_deployment(scope, store)
-        except NotPerWorkspaceError as error:
-            refused.append((scope, store, str(error)))
-            raise
+    def not_active(scope: WorkspaceScope) -> bool:
+        asked.append(scope)
+        return False
 
-    with patch('shared.document_review_routes.require_deployment', refusing):
-        assert call('GET', path, _reviewer())[0]['statusCode'] == 500
-        assert call('POST', f'{path}/comments', _reviewer(), {'text': 'from rev'})[0]['statusCode'] == 500
-    assert refused == [(WorkspaceScope(workspace), REVIEWER_ROUTES_STORE,
-                        'Review link reviewers is not per workspace yet')] * 2
+    with patch('shared.document_review_routes._workspace_active', not_active):
+        assert call('GET', path, _reviewer())[0]['statusCode'] == 404
+        assert call('POST', f'{path}/comments', _reviewer(), {'text': 'from rev'})[0]['statusCode'] == 404
+    assert asked == [WorkspaceScope(workspace)] * 2
     assert table.scan()['Items'] == before
 
 

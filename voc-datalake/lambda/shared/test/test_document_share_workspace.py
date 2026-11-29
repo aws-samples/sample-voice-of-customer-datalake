@@ -97,10 +97,24 @@ def test_a_deployment_link_is_its_one_row_and_its_pointer_as_before(table):
         share['pk'], comments_pk(PROJECT, SERIES['series_id'], workspace=None), 'DOCSHARE_IDS', 'COMMENT_SERIES_IDS'])
 
 
+def _active(scope: WorkspaceScope) -> bool:
+    """Every workspace here is active (the routes' status check, shared/document_review_routes.py)."""
+    return scope in (A, B)
+
+
 def test_a_reviewer_resolves_a_workspace_link_by_its_id_alone(table):
     share = _create(table, A)
-    found, workspace = ds.require_share_for(table, share['share_id'], REVIEWER)
+    found, workspace = ds.require_share_for(table, share['share_id'], REVIEWER, workspace_active=_active)
     assert (found, workspace) == (share, A)
+
+
+@pytest.mark.parametrize('check', [None, lambda _scope: False], ids=['no-check', 'not-active'])
+def test_a_workspace_link_is_gone_without_an_active_status_and_never_read(table, check):
+    """No status check passed, or a workspace not active: the one gone 404, the link row never read."""
+    share = _create(table, A)
+    with patch.object(ds, '_get', side_effect=AssertionError('the link row was read')), \
+            pytest.raises(NotFoundError, match=ds.LINK_GONE):
+        ds.require_share_for(table, share['share_id'], REVIEWER, workspace_active=check)
 
 
 def test_a_route_naming_no_workspace_id_refuses(table):
@@ -108,7 +122,7 @@ def test_a_route_naming_no_workspace_id_refuses(table):
     table.update_item(Key=share_key(share['share_id']), UpdateExpression='SET workspace_id = :bad',
                       ExpressionAttributeValues={':bad': 'ws_bad'})
     with pytest.raises(NotFoundError, match=ds.LINK_GONE):
-        ds.require_share_for(table, share['share_id'], REVIEWER)
+        ds.require_share_for(table, share['share_id'], REVIEWER, workspace_active=_active)
 
 
 @pytest.mark.parametrize('mismatch', ['missing', 'another-id', 'other-workspace'])
@@ -124,7 +138,7 @@ def test_a_route_whose_workspace_holds_no_link_of_that_id_refuses(table, mismatc
         table.update_item(Key=share_key(share_id), UpdateExpression='SET workspace_id = :b',
                           ExpressionAttributeValues={':b': B.ws})
     with pytest.raises(NotFoundError, match=ds.LINK_GONE):
-        ds.require_share_for(table, share_id, REVIEWER)
+        ds.require_share_for(table, share_id, REVIEWER, workspace_active=_active)
 
 
 def test_revoking_a_workspace_link_revokes_that_one_only(table):

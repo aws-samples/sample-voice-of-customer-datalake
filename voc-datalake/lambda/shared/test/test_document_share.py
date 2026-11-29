@@ -198,7 +198,7 @@ def test_the_team_view_carries_the_review_path_and_whether_it_is_active(table, c
 
 def test_an_anyone_link_admits_a_verified_reviewer(table):
     share, _ = _create(table)
-    found, workspace = ds.require_share_for(table, share['share_id'], REVIEWER)
+    found, workspace = ds.require_share_for(table, share['share_id'], REVIEWER, workspace_active=None)
     assert found['share_id'] == share['share_id']
     # A deployment's link names no workspace.
     assert workspace is None
@@ -206,32 +206,32 @@ def test_an_anyone_link_admits_a_verified_reviewer(table):
 
 def test_a_list_link_admits_only_its_audience(table):
     share, _ = _create(table, audience={'mode': 'list', 'domains': ['partner.example'], 'emails': ['ann@x.example']})
-    assert ds.require_share_for(table, share['share_id'], REVIEWER)[0] == share
-    assert ds.require_share_for(table, share['share_id'], 'ann@x.example')[0] == share
+    assert ds.require_share_for(table, share['share_id'], REVIEWER, workspace_active=None)[0] == share
+    assert ds.require_share_for(table, share['share_id'], 'ann@x.example', workspace_active=None)[0] == share
     with pytest.raises(NotFoundError, match=ds.LINK_GONE):
-        ds.require_share_for(table, share['share_id'], 'eve@evil.example')
+        ds.require_share_for(table, share['share_id'], 'eve@evil.example', workspace_active=None)
 
 
 def test_an_expired_link_admits_nobody(table, clock):
     share, _ = _create(table, expires_in_days=1)
     clock['now'] = NOW + 86_400 - 1
-    assert ds.require_share_for(table, share['share_id'], REVIEWER)[0] == share
+    assert ds.require_share_for(table, share['share_id'], REVIEWER, workspace_active=None)[0] == share
     clock['now'] = NOW + 86_400
     with pytest.raises(NotFoundError, match=ds.LINK_GONE):
-        ds.require_share_for(table, share['share_id'], REVIEWER)
+        ds.require_share_for(table, share['share_id'], REVIEWER, workspace_active=None)
 
 
 def test_a_revoked_link_admits_nobody(table):
     share, _ = _create(table)
     ds.revoke_share(table, 'p1', SERIES['series_id'], 'Olive Owner', workspace=None)
     with pytest.raises(NotFoundError, match=ds.LINK_GONE):
-        ds.require_share_for(table, share['share_id'], REVIEWER)
+        ds.require_share_for(table, share['share_id'], REVIEWER, workspace_active=None)
 
 
 @pytest.mark.parametrize('share_id', ['shr_' + 'd' * 32, 'shr_short', 'DOCSHARE#x', ''])
 def test_an_unknown_or_malformed_link_answers_the_same_gone_message(table, share_id):
     with pytest.raises(NotFoundError, match=ds.LINK_GONE):
-        ds.require_share_for(table, share_id, REVIEWER)
+        ds.require_share_for(table, share_id, REVIEWER, workspace_active=None)
 
 
 # ── count_reviewer_write ────────────────────────────────────────────────────

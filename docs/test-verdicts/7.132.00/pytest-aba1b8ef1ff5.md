@@ -1,0 +1,96 @@
+---
+item: 7.132.00
+test: voc-datalake/lambda/auth/test/test_board_triggers_workspace.py::test_a_link_kept_in_an_active_workspace_admits_its_audience
+digest: e1530f64bbb275e274c32027819205cde9dbcde3931cf5af5600bae723e878ec
+verdict: ACCEPT
+evaluator: voc-eval/26
+author: voc-mp-d/author
+sha: 6f8c7adfb
+tree: aa58ee1ba56c35196f766033e2ce2af146c68cda
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+A document's review link and its reviewers take the request's workspace (3h-S5 part 2): with the seam on, a member makes, reads and revokes the link of their workspace's document there only (the deployment keeps a routing row naming the workspace); a reviewer opening a workspace's link reads and comments on that workspace's document only, and only while the workspace is active; a link of a workspace being deleted is gone before its row is read; the board's sign-up trigger admits a workspace link's audience only while the workspace is active, reading the link from that workspace. With the seam off, as in every deployment until the flip, every link is the deployment's as before.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/auth/test/test_board_triggers_workspace.py::test_a_link_kept_in_an_active_workspace_admits_its_audience
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` was made equal to
+voc-mp-i's working tree (the change unstaged on c9f771fc1; the `tree` above is that index's, since nothing was staged),
+on Python 3.15.2. Recorded at 6f8c7adfb as the author asked. The author's tree was not edited.
+
+## Break
+
+The board's sign-up trigger refuses every routing row again (as before this release).
+
+```diff
+diff --git a/voc-datalake/lambda/auth/board_triggers.py b/voc-datalake/lambda/auth/board_triggers.py
+--- a/voc-datalake/lambda/auth/board_triggers.py
++++ b/voc-datalake/lambda/auth/board_triggers.py
+@@ -161,7 +161,7 @@
+     item = get_projects_table().get_item(Key=share_key(share_id), ConsistentRead=True).get('Item')
+     share, workspace_id = routing_of(item)
+     if workspace_id is not None:
+-        if not _workspace_active(workspace_id):
++        if True:
+             logger.info("Board sign-up refused: the review link's workspace is not active")
+             return False
+         routed = get_projects_table().get_item(Key=workspace_link_key(share_id, workspace_id),
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/auth/test/test_board_triggers_workspace.py F
+voc-datalake/lambda/auth/test/test_board_triggers_workspace.py:118: in test_a_link_kept_in_an_active_workspace_admits_its_audience
+E   assert False
+E    +  where False = _admitted()
+FAILED voc-datalake/lambda/auth/test/test_board_triggers_workspace.py::test_a_link_kept_in_an_active_workspace_admits_its_audience
+========================= 1 failed, 1 warning in 0.45s =========================
+```
+
+## Green
+
+After `board_triggers.py` was copied back and compared byte-identical to voc-mp-i's working-tree file:
+
+```
+collected 1 item
+voc-datalake/lambda/auth/test/test_board_triggers_workspace.py .
+========================= 1 passed, 1 warning in 0.36s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/auth/test/test_board_triggers_workspace.py .
+========================= 1 passed, 1 warning in 0.36s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/auth/test/test_board_triggers_workspace.py .
+========================= 1 passed, 1 warning in 0.36s =========================
+```
+
+(The one warning is the hypothesis plugin's note about `norecursedirs`, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** A link kept in an active workspace must admit its audience at sign-up, reading the link from that workspace. Broken, nobody is admitted (line 118).
+- **Real path.** The routes run end to end over a moto table (the store edge), the seam's `RESOLVE` turned on by the
+  fixture; the trigger runs its handler over moto tables; the key test compares the product's own functions.
+- **Not a tautology.** Statuses, keys and rows are literals or read back from the tables.
+- **Stable.** Green 3/3 after the restore (and the seven suites of this change, 200 passed, before the breaks); no
+  clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.

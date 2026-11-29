@@ -1,12 +1,12 @@
 ---
 item: 7.116.00
 test: voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_a_members_decision_lands_in_their_workspaces_project_and_is_edited_there
-digest: abe27cd7774f968cffac1836827b24f8a49833a73ed14b308697090069a3b3d3
+digest: 2cfdbea5d9308e2c1a740e425a29f3bb331e3fc4db3ed4618ed148b6a8a854f2
 verdict: ACCEPT
-evaluator: voc-eval/16
+evaluator: voc-eval/27
 author: voc-mp-d/author
-sha: 328e8c631
-tree: ab7912eaf664392f30372d1dbe3191bb4c0fe0c0
+sha: 6f8c7adfb
+tree: aa58ee1ba56c35196f766033e2ce2af146c68cda
 checks:
   tests_item: true
   real_path: true
@@ -99,3 +99,4 @@ voc-datalake/lambda/api/test/test_decision_routes_workspace.py .         [100%]
   sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Re-recorded.** Moved to 328e8c631 (tree ab7912ea) when this release was carried onto origin: its test file, the suite it imports and every product file of the break are byte-identical to the tree judged (0c65aa10), so the break, the red and the greens above stand.
+- **Judged again** (voc-eval/27, tree aa58ee1b: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/api/projects_handler.py) red at line 158, green 3/3 (1.31, 0.92, 1.01 s).

@@ -22,6 +22,7 @@ import { z } from 'zod';
 import { synthCoreTemplate } from '../test-support/core-stack-fixture';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { itemAt } from '../test-support/guards';
+import { WORKSPACE_STATUS_READ_CONDITION } from '../test-support/iam-statements';
 import { byCodeUnit } from '../utils/compare';
 
 const EMAIL_FROM = 'noreply@voc.example.com';
@@ -212,7 +213,7 @@ describe('board user pool', () => {
       Environment: z.object({ Variables: z.record(z.string(), z.unknown()) }),
     }) }).parse(fns[0]?.[1]).Properties;
     expect([fn.Handler, fn.Runtime, fn.Architectures, fn.MemorySize]).toStrictEqual([handler, 'python3.15', ['arm64'], 256]);
-    expect(Object.keys(fn.Environment.Variables).sort(byCodeUnit)).toStrictEqual(['FRONTEND_URL', 'LOG_LEVEL', 'PARTICIPANTS_TABLE', 'PROJECTS_TABLE']);
+    expect(Object.keys(fn.Environment.Variables).sort(byCodeUnit)).toStrictEqual(['FRONTEND_URL', 'LOG_LEVEL', 'PARTICIPANTS_TABLE', 'PROJECTS_TABLE', 'WORKSPACES_TABLE']);
   });
 
   it('the custom-message trigger links to the SPA origin', () => {
@@ -221,7 +222,7 @@ describe('board user pool', () => {
     expect(JSON.stringify(fn?.[1])).toMatch(/"FRONTEND_URL":\{"Fn::Join":\["",\["https:\/\/",\{"Fn::GetAtt":\["FrontendDistribution/);
   });
 
-  it('the pre-sign-up trigger may read participants items and review links\' rows only, decrypt and write its own logs — nothing else', () => {
+  it('the pre-sign-up trigger may read participants items, review links\' rows and a workspace\'s status only, decrypt and write its own logs — nothing else', () => {
     const policy = Object.entries(coreWithBoard().findResources('AWS::IAM::Policy'))
       .find(([id]) => id.startsWith('BoardPreSignUpLambdaServiceRoleDefaultPolicy'));
     const statements = z.object({ Properties: z.object({ PolicyDocument: z.object({ Statement: z.array(z.object({
@@ -231,7 +232,9 @@ describe('board user pool', () => {
       ['dynamodb:GetItem', JSON.stringify({ 'Fn::GetAtt': [tableNamed(coreWithBoard(), 'voc-participants').id, 'Arn'] }),
         null],
       ['dynamodb:GetItem', JSON.stringify({ 'Fn::GetAtt': [tableNamed(coreWithBoard(), 'voc-projects').id, 'Arn'] }),
-        { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['DOCSHARE#*'] } }],
+        { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['DOCSHARE#shr_*', 'WS#ws_*#DOCSHARE#shr_*'] } }],
+      ['dynamodb:GetItem', JSON.stringify({ 'Fn::GetAtt': [tableNamed(coreWithBoard(), 'voc-workspaces').id, 'Arn'] }),
+        WORKSPACE_STATUS_READ_CONDITION],
       ['kms:Decrypt', JSON.stringify({ 'Fn::GetAtt': [onlyKmsKeyId(coreWithBoard()), 'Arn'] }), null],
       [['logs:CreateLogStream', 'logs:PutLogEvents'],
         JSON.stringify({ 'Fn::GetAtt': [onlyLogGroupId(coreWithBoard(), 'BoardPreSignUpLambdaLogs'), 'Arn'] }), null],

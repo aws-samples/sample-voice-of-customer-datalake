@@ -353,11 +353,14 @@ describe("a workspace's webhook endpoint", () => {
   });
 
   it('grants exactly the attributes the routing read projects', () => {
-    // workspace_routing.py reads a META with the layer's STATUS_READ_ATTRIBUTES (shared/ws_repo.py).
+    // workspace_routing.py reads a META with the layer's STATUS_READ_ATTRIBUTES (shared/ws_repo.py). Since 3h-S5,
+    // ws_repo re-exports the spelling the board trigger's stdlib bundle ships (shared/review_share_audience.py).
     const shared = join(__dirname, '..', '..', 'lambda', 'shared');
     expect(readFileSync(join(shared, 'workspace_routing.py'), 'utf-8')).toMatch(/LOOKUP_SORT_KEY}, STATUS_READ_ATTRIBUTES\)/);
-    const declared = /^STATUS_READ_ATTRIBUTES: Final = \(([^)]*)\)/m
-      .exec(readFileSync(join(shared, 'ws_repo.py'), 'utf-8'))?.[1] ?? '';
+    expect(readFileSync(join(shared, 'ws_repo.py'), 'utf-8'))
+      .toMatch(/^STATUS_READ_ATTRIBUTES: Final = WORKSPACE_STATUS_ATTRIBUTES$/m);
+    const declared = /^WORKSPACE_STATUS_ATTRIBUTES: Final = \(([^)]*)\)/m
+      .exec(readFileSync(join(shared, 'review_share_audience.py'), 'utf-8'))?.[1] ?? '';
     expect([...declared.matchAll(/'(\w+)'/g)].map((match) => match[1]))
       .toStrictEqual(['pk', 'sk', 'status']);
   });

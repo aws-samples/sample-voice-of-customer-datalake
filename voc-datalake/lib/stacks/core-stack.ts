@@ -578,7 +578,8 @@ export class VocCoreStack extends VocStack {
     // The board pool: feedback boards and document review links (core-board-auth.ts), on every
     // deployment; `-c emailFrom` only chooses how it emails its sign-in codes.
     const board = createBoardAuth(buildContext, {
-      participantsTable: this.participantsTable, projectsTable: this.projectsTable, kmsKey: this.kmsKey,
+      participantsTable: this.participantsTable, projectsTable: this.projectsTable,
+      workspacesTable: this.workspacesTable, kmsKey: this.kmsKey,
       frontendDomainName: this.frontendDomainName, sender: emailSenderOf(this.node),
     });
     this.boardUserPool = board.userPool;

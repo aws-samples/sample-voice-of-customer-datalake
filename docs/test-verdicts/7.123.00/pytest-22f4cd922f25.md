@@ -1,12 +1,12 @@
 ---
 item: 7.123.00
 test: voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_workspaces_scoring_setup_is_its_own
-digest: a48d9790c4b1b0e2cd6819705717719ec74b426a61b60e32c1f8579564d4c9f8
+digest: 25f0830909b70e5fe7435ef02af9e988b2e117a2fccc116e48dbb0e67f7b6243
 verdict: ACCEPT
-evaluator: voc-eval/17
+evaluator: voc-eval/27
 author: voc-mp-d/author
-sha: 31cd8ce0d
-tree: e9efc13428d63906fc64509f1f5eee03c9d7d564
+sha: 6f8c7adfb
+tree: aa58ee1ba56c35196f766033e2ce2af146c68cda
 checks:
   tests_item: true
   real_path: true
@@ -93,3 +93,4 @@ voc-datalake/lambda/api/test/test_board_routes_workspace.py .
 - **Not a tautology.** Statuses, texts and keys are literals or rows read back from the table.
 - **Stable.** Green 3/3 after the restore (and the whole file, 44 passed, before the breaks); moto, no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged again** (voc-eval/27, tree aa58ee1b: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/shared/prioritization_axes.py) red at line 206, green 3/3 (0.93, 1.17, 1.03 s).

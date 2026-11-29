@@ -37,6 +37,7 @@ import { cognitoPlusEnabled, userPoolFeaturePlan } from '../utils/cognito-plus';
 import { retainOnReplace } from '../utils/retain-on-replace';
 import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/lambda-asset-excludes';
 import { pythonLambdaAsset } from '../utils/python-lambda-asset';
+import { grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
 import type { EmailSender } from '../utils/email-sender';
 import type { CoreBuildContext } from './core-cdn';
 import { USER_POOL_STANDARD_ATTRIBUTES, lambdaLogGroup } from './core-auth';
@@ -62,8 +63,11 @@ const BOARD_PASSWORD_MIN_LENGTH = 16;
 
 export interface BoardAuthInputs {
   participantsTable: dynamodb.Table;
-  /** Review links (`DOCSHARE#{id}`) the PreSignUp trigger reads, one item per sign-up. */
+  /** Review links (`DOCSHARE#{id}`, a workspace's `WS#{ws}#DOCSHARE#{id}`) the PreSignUp trigger reads, one or two
+   *  items per sign-up. */
   projectsTable: dynamodb.Table;
+  /** A workspace link's workspace status (`WS#{ws}` / `META`, its keys and `status` only), read before its link. */
+  workspacesTable: dynamodb.ITable;
   kmsKey: kms.Key;
   frontendDomainName: string;
   /** `-c emailFrom`: SES + EMAIL_OTP; undefined: Cognito's default email + the code sign-in. */
@@ -94,11 +98,11 @@ export const BOARD_TRIGGER_FILES = [
 
 /**
  * The voc-projects partitions the PreSignUp trigger may read: a review link's `DOCSHARE#{id}` row (a deployment's
- * link, or a workspace link's routing row, lambda/shared/review_share_audience.py), and nothing else. A workspace's
- * link row (`WS#{ws}#DOCSHARE#{id}`) is not read while the trigger refuses every workspace link; the switch (3h) adds
- * its grant with the read that uses it.
+ * link, or a workspace link's routing row, lambda/shared/review_share_audience.py) and, since 3h-S5, a workspace's
+ * link row `WS#{ws}#DOCSHARE#{id}`, read only once that workspace's status says active; nothing else. Each pattern
+ * names the id prefixes (`shr_`, `ws_`), so no other key family that might hold `#DOCSHARE#` falls inside it.
  */
-const BOARD_TRIGGER_PROJECT_KEYS = ['DOCSHARE#*'] as const;
+const BOARD_TRIGGER_PROJECT_KEYS = ['DOCSHARE#shr_*', 'WS#ws_*#DOCSHARE#shr_*'] as const;
 
 /** The top-level directories of {@link BOARD_TRIGGER_FILES} (`auth`, `shared`). */
 function boardTriggerDirs(): string[] {
@@ -182,12 +186,13 @@ function signInSettings(sender: EmailSender | undefined): Pick<cognito.UserPoolP
 
 export function createBoardAuth(ctx: CoreBuildContext, inputs: BoardAuthInputs): BoardAuth {
   const { stack } = ctx;
-  const { participantsTable, projectsTable, kmsKey, frontendDomainName, sender } = inputs;
+  const { participantsTable, projectsTable, workspacesTable, kmsKey, frontendDomainName, sender } = inputs;
   // Both functions run the same dispatching entry point, so both carry what it reads; only the
   // pre-sign-up role may use the tables (the custom-message one has no table or key grant at all).
   const environment = {
     PARTICIPANTS_TABLE: participantsTable.tableName,
     PROJECTS_TABLE: projectsTable.tableName,
+    WORKSPACES_TABLE: workspacesTable.tableName,
     FRONTEND_URL: `https://${frontendDomainName}`,
   };
 
@@ -196,8 +201,9 @@ export function createBoardAuth(ctx: CoreBuildContext, inputs: BoardAuthInputs):
     description: 'Board sign-up: an address some board or an active review link admits',
     environment,
   });
-  // Exactly the item reads it needs and the key — no index, no write: the SETTINGS rows of voc-participants, and in
-  // voc-projects a review link's rows only (BOARD_TRIGGER_PROJECT_KEYS).
+  // Exactly the item reads it needs and the key — no index, no write: the SETTINGS rows of voc-participants, in
+  // voc-projects a review link's rows only (BOARD_TRIGGER_PROJECT_KEYS), and in voc-workspaces a workspace's status
+  // (its keys and `status`, a writer's status read) before a workspace link is read.
   preSignUp.addToRolePolicy(new iam.PolicyStatement({
     actions: ['dynamodb:GetItem'],
     resources: [participantsTable.tableArn],
@@ -207,6 +213,9 @@ export function createBoardAuth(ctx: CoreBuildContext, inputs: BoardAuthInputs):
     resources: [projectsTable.tableArn],
     conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...BOARD_TRIGGER_PROJECT_KEYS] } },
   }));
+  const preSignUpRole = preSignUp.role;
+  if (preSignUpRole === undefined) throw new Error('The board pre-sign-up trigger has no role of its own');
+  grantWorkspaceStatusRead(preSignUpRole, workspacesTable);
   kmsKey.grantDecrypt(preSignUp);
 
   const customMessage = boardTrigger(ctx, 'BoardCustomMessageLambda', {

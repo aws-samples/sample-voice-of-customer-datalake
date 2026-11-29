@@ -1,12 +1,12 @@
 ---
 item: 7.126.00
 test: voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_workspace_deletes_record_names_its_workspace
-digest: 20d3a6ba14205c73c537e1499e71974f0748b65fe050ad067872cfe955361752
+digest: 6a61290c5765f123d257185c6187fa89522788d0445c4c7e032d7b402159375e
 verdict: ACCEPT
-evaluator: voc-eval/19
+evaluator: voc-eval/29
 author: voc-mp-d/author
-sha: 31cd8ce0d
-tree: 4338aa6b1fd57d9ecf3e89a22d68ff7d481f5570
+sha: 18532f0bd
+tree: ebdb83af34524be0e0ad7ea3246206a6e212cb5f
 checks:
   tests_item: true
   real_path: true
@@ -26,63 +26,66 @@ A project's document delete and persona delete take the request's workspace thro
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_workspace_deletes_record_names_its_workspace
 ```
 
-Every run below is this command, run from the root of a scratch tree whose files were written from the staged blobs
-of the change (tree 4338aa6b on voc-mp-d's 024bd630f, `git show :PATH`), on Python 3.15.2. Recorded at 31cd8ce0d
-(7.116.00, on origin and an ancestor of the author's HEAD), as voc-lead asked. The author's tree was not edited.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` was made equal to the author's tree (ebdb83af), on Python 3.15.2. The author's tree was not edited.
 
 ## Break
 
-A delete's `AUDIT#delete` target no longer names the workspace (`_delete_target` returns the ids only).
+A delete's `AUDIT#delete` target no longer names the workspace (`delete_target` returns the ids only).
+
+The 7.129.00 carry moved api/projects.py's `_delete_target` into `shared/delete_audit.py` as `delete_target` (one shared copy, behaviour unchanged), so the break is made there, in the function that lands.
 
 ```diff
-diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/projects.py
---- a/voc-datalake/lambda/api/projects.py
-+++ b/voc-datalake/lambda/api/projects.py
-@@ -3490,7 +3490,7 @@
- def _delete_target(workspace: WorkspaceScope | None, **ids: str) -> dict[str, str]:
-     """An ``AUDIT#delete`` row's target: the ids, and the workspace it was in (``workspace``, as the product documents'
-     delete names it, 7.106.00); the deployment's names none, as before."""
+diff --git a/voc-datalake/lambda/shared/delete_audit.py b/voc-datalake/lambda/shared/delete_audit.py
+--- a/voc-datalake/lambda/shared/delete_audit.py
++++ b/voc-datalake/lambda/shared/delete_audit.py
+@@ -157,7 +157,7 @@
+     """A delete record's target: the ids, and the workspace's id when the delete was a workspace's (the record stays in
+     the deployment's ``AUDIT#delete`` partition, naming it, as a product document's delete does since 7.106.00); a
+     deployment's delete names none, as before."""
 -    return {**ids, 'workspace': workspace.ws} if workspace is not None else dict(ids)
 +    return dict(ids)
  
  
- def _delete_saved_revisions(project_id: str, document_id: str, *, workspace: WorkspaceScope | None) -> None:
+ def record_delete(
 ```
 
 ## Red
 
 ```
 collected 1 item
-voc-datalake/lambda/api/test/test_deletes_workspace.py F
+voc-datalake/lambda/api/test/test_deletes_workspace.py F                 [100%]
 voc-datalake/lambda/api/test/test_deletes_workspace.py:169: in test_a_workspace_deletes_record_names_its_workspace
 E   AssertionError: assert [('document',...rsona', None)] == [('document',...2Y4A5B6C7D8')]
+E     
+E     At index 0 diff: ('document', None) != ('document', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_workspace_deletes_record_names_its_workspace
-========================= 1 failed, 1 warning in 0.88s =========================
+========================= 1 failed, 1 warning in 0.87s =========================
 ```
 
 ## Green
 
-After `projects.py` was copied back and compared byte-identical to the staged blob:
+After `delete_audit.py` was copied back and compared byte-identical:
 
 ```
 collected 1 item
-voc-datalake/lambda/api/test/test_deletes_workspace.py .
-========================= 1 passed, 1 warning in 0.84s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_deletes_workspace.py .
-========================= 1 passed, 1 warning in 0.86s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_deletes_workspace.py .
+voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
 ========================= 1 passed, 1 warning in 0.81s =========================
 ```
 
-(The one warning is the hypothesis plugin's note about `norecursedirs`, the same on every test of the suite.)
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
+========================= 1 passed, 1 warning in 0.80s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
+========================= 1 passed, 1 warning in 0.81s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -93,3 +96,5 @@ voc-datalake/lambda/api/test/test_deletes_workspace.py .
 - **Not a tautology.** Statuses, texts and keys are literals or rows read back from the table.
 - **Stable.** Green 3/3 after the restore (and the whole file, 17 passed, before the breaks); moto, no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged again** (voc-eval/29, tree ebdb83af: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/shared/delete_audit.py) red at line 169, green 3/3 (0.80, 0.80, 0.79 s).
+- **Judged again** by voc-eval/29 on 7.132.00's carried tree (ebdb83af, at 18532f0bd): the suite it imports changed with part 2, so its digest moved. The Break, Red and Green above are this run's, against `shared/delete_audit.py` `delete_target` (the function moved since this verdict was first written); the Item, Command and Reasons are the earlier verdict's, which still hold.

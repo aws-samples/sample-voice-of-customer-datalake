@@ -67,7 +67,7 @@ FAMILIES: Final = {
     # (review_link_key); their deployment-wide routing rows are the layer's (shared/ws_repo.py route_share_id).
     'DOCSHARE_IDS': 'docshares', 'review_link_key': 'docshares',
     'reviewer_rate_pk': ("TTL: voc-projects WS#{ws}#DCRATE#{share}#{digest} counters hold a count only and expire two "
-                         "days after their day; no reviewer route writes one in a workspace yet"),
+                         "days after their day (a reviewer's writes on a workspace's link, since 3h-S5)"),
     # A product proposal accept's audit row in a workspace (7.106.00, shared/product_proposals.py audit_pk), written in
     # the accept's own transaction: ids only, kept as the deployment's AUDIT#product_context rows are.
     'audit_pk': ('KEPT: voc-projects WS#{ws}#AUDIT#product_context audit rows of accepted product fields hold ids only '

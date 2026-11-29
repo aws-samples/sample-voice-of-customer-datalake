@@ -1,12 +1,12 @@
 ---
 item: 7.129.00
 test: voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_every_threaded_comment_route_has_its_isolation_case
-digest: 494ea79da7ae4ab7f1921cbb8e929550621456f7ba01accbd9b578b8fcf55abf
+digest: 5fbad41c8564f49c109caba97701646dd5c7386ffa03db51f63b74c4e5ba895b
 verdict: ACCEPT
-evaluator: voc-eval/21
+evaluator: voc-eval/27
 author: voc-mp-d/author
 sha: 6f8c7adfb
-tree: 966c9c98b61af619a5ebd059da70584dbc73be4a
+tree: aa58ee1ba56c35196f766033e2ce2af146c68cda
 checks:
   tests_item: true
   real_path: true
@@ -95,3 +95,4 @@ voc-datalake/lambda/api/test/test_comment_routes_workspace.py .
 - **Not a tautology.** Statuses, texts and keys are literals or rows read back from the table.
 - **Stable.** Green 3/3 after the restore (and the whole file, 44 passed, before the breaks); moto, no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged again** (voc-eval/27, tree aa58ee1b: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/api/projects_handler.py) red at line 148, green 3/3 (0.55, 0.53, 0.52 s).

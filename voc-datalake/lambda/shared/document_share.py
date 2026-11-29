@@ -12,8 +12,8 @@ One ACTIVE link per series. Rows in the projects table:
 Anyone who can EDIT the project creates or revokes the link (the route's gate); a reviewer signs
 in with the board pool's emailed code and may read the newest version and comment, nothing else.
 
-In a workspace (since 7.37.00, docs/multi-workspace.md, the project plan, 3e; of the routes only the thread list's
-read of the pointer passes one, since 3h-S5's part 1: the link routes wait for part 2) each row is the
+In a workspace (since 7.37.00, docs/multi-workspace.md, the project plan, 3e; the routes pass the request's since
+3h-S5, the reviewer routes the routing row's once its workspace is active) each row is the
 workspace's (``WS#{ws}#DOCSHARE#{id}``, ``WS#{ws}#DCOMMENTS#…``, ``WS#{ws}#DCRATE#…``: shared/project_keys.py), every
 call through the workspace layer, and a new link is ONE scoped transaction: the link's deployment-wide routing row
 ``DOCSHARE#{id}`` naming the workspace (shared/ws_repo.py ``route_share_id``, the layer's own entry), the link, the
@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import secrets
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any, Final
 
@@ -228,15 +228,22 @@ def revoke_share(table: Any, project_id: str, series_id: str, actor_name: str, *
     return True
 
 
-def require_share_for(table: Any, share_id: str, email_lc: str) -> tuple[dict[str, Any], WorkspaceScope | None]:
+def require_share_for(table: Any, share_id: str, email_lc: str, *,
+                      workspace_active: Callable[[WorkspaceScope], bool] | None,
+                      ) -> tuple[dict[str, Any], WorkspaceScope | None]:
     """The active link when it admits ``email_lc``, and the workspace it is kept in (None: the deployment's); 404
     (one message) for anything else. The id alone names it (shared/ws_repo.py ``read_share_route``: the one GetItem
     sent before for a deployment's link); a routing row's link is read from the workspace it names, and nowhere else,
-    and kept only when it is that id's (``routed_share``); a routing row naming anything but a workspace refuses."""
+    only once ``workspace_active`` says that workspace is ``active`` (since 3h-S5: a workspace being deleted, or gone,
+    answers the same 404 before anything of it is read, so nothing is written there either; a caller must say which
+    check it makes, and one that passes None serves no workspace's link), and kept only when it is that id's (``routed_share``); a routing row naming
+    anything but a workspace refuses."""
     if not is_share_id(share_id):
         raise NotFoundError(LINK_GONE)
     share, workspace = read_share_route(table, share_id)
     if workspace is not None:
+        if workspace_active is None or not workspace_active(workspace):
+            raise NotFoundError(LINK_GONE)
         share = routed_share(share_id, _get(table, review_link_key(share_id, workspace=workspace), workspace))
     if share is None or not share_admits(share, email_lc, _now_epoch()):
         raise NotFoundError(LINK_GONE)

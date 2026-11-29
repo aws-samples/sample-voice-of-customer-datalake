@@ -306,12 +306,23 @@ DELETE_ROUTES: Final = frozenset({('DELETE', _DOC), ('DELETE', _PERSONA)})
 #: A document's comment threads (3h-S5, part 1): the list, a new thread, a reply, resolve and reopen, the marks of
 #: what a saved version addressed and a thread's delete (shared/document_review_routes.py) read and write the series'
 #: comment partition in the request's scope (``WS#{ws}#DCOMMENTS#{project}#{series}``, listed in the project's own
-#: partition). The review link's routes and the reviewer routes wait for part 2, so no link is made in a workspace
-#: before its reviewers can open it.
+#: partition).
 COMMENT_ROUTES: Final = frozenset({
     ('GET', f'{_DOC}/comments'), ('POST', f'{_DOC}/comments'), ('POST', f'{_DOC}/comments/<comment_id>/replies'),
     ('POST', f'{_DOC}/comments/<comment_id>/resolve'), ('POST', f'{_DOC}/comments/<comment_id>/reopen'),
     ('POST', f'{_DOC}/comments/addressed'), ('DELETE', f'{_DOC}/comments/<comment_id>'),
+})
+
+#: A series' review link (3h-S5, part 2): its read, create and revoke (shared/document_review_routes.py) act in the
+#: request's scope; a workspace's link is its own row, routed from the deployment-wide ``DOCSHARE#{id}`` (3e).
+LINK_ROUTES: Final = frozenset({('GET', f'{_DOC}/share'), ('POST', f'{_DOC}/share'), ('DELETE', f'{_DOC}/share')})
+
+#: The reviewer routes (3h-S5, part 2): a reviewer is outside every workspace, so these never resolve one from the
+#: request (``_resolves_its_own_scope``); they act in the workspace the link's routing row names, once its status says
+#: ``active`` (shared/document_share.py ``require_share_for``).
+REVIEWER_ROUTES: Final = frozenset({
+    ('GET', '/review/<share_id>'), ('POST', '/review/<share_id>/comments'),
+    ('POST', '/review/<share_id>/comments/<comment_id>/replies'),
 })
 
 #: The route families threaded after 3h-S3a, each proved by an isolation suite of its own (the file named), so the
@@ -323,10 +334,12 @@ THREADED_FAMILIES: Final[dict[str, frozenset[tuple[str, str]]]] = {
     'test_board_routes_workspace.py': BOARD_ROUTES,
     'test_deletes_workspace.py': DELETE_ROUTES,
     'test_comment_routes_workspace.py': COMMENT_ROUTES,
+    'test_review_links_workspace.py': LINK_ROUTES | REVIEWER_ROUTES,
 }
 
 #: The routes that act in the request's workspace (3h-S3a; the product routes since 3h-S3b, the decisions, the
-#: personas' evidence and the board since 3h-S3c, a document's comment threads since 3h-S5), as ``(method, Powertools
+#: personas' evidence and the board since 3h-S3c, a document's comment threads, its review link and the reviewer
+#: routes, in the link's own workspace, since 3h-S5), as ``(method, Powertools
 #: route template)``: each passes the request's scope to every store and gate call it makes.
 THREADED_ROUTES: Final = frozenset({
     ('GET', '/projects'), ('POST', '/projects'), ('GET', _P), ('PUT', _P), ('POST', f'{_P}/chat-context'),
@@ -345,8 +358,7 @@ def _family(slice_id: str, *routes: tuple[str, str]) -> dict[tuple[str, str], st
 
 #: Every other route of this API, by the 3h slice that moves it (docs/multi-workspace.md, "3h, the switch"). In a
 #: workspace each is refused by name before anything is read (``_request_scope_of``), never served from the
-#: deployment's rows; the flip (3h-S12) needs this map empty. The reviewer routes (``/review/…``) are here too, and
-#: never resolve a workspace (a reviewer is outside it: ``_resolves_its_own_scope``).
+#: deployment's rows; the flip (3h-S12) needs this map empty.
 NOT_YET: Final[dict[tuple[str, str], str]] = {
     # The company persona library, the persona copy, the validation and voice.
     **_family('3h-S3c', ('GET', '/company-personas'), ('POST', '/company-personas/generate'),
@@ -372,10 +384,6 @@ NOT_YET: Final[dict[tuple[str, str], str]] = {
               ('POST', f'{_P}/product-interview/voice-sessions/<session_id>/end')),
     # The project's delete (part 2: its review links, comments and jobs go with it).
     **_family('3h-S4', ('DELETE', _P)),
-    # The review links and the reviewer routes (the comment threads since 3h-S5's part 1).
-    **_family('3h-S5', ('GET', f'{_DOC}/share'), ('POST', f'{_DOC}/share'), ('DELETE', f'{_DOC}/share'),
-              ('GET', '/review/<share_id>'), ('POST', '/review/<share_id>/comments'),
-              ('POST', '/review/<share_id>/comments/<comment_id>/replies')),
     # The avatars.
     **_family('3h-S6', ('POST', f'{_PERSONA}/regenerate-avatar')),
     # The prototypes.

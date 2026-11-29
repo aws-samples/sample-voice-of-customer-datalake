@@ -17,6 +17,88 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.132.00] - 2026-11-29
+
+A document's review link and its reviewers take their workspace (the second and last part of slice 3h-S5 of
+docs/multi-workspace.md's project plan; no production behaviour change): with the seam's `RESOLVE` off, as in every
+deployment until the flip (3h-S12), no request makes a link in a workspace, so no link routes to one, and the link
+routes, the reviewer routes and the board's sign-up trigger read the deployment's links exactly as before. Tests turn
+the seam on to prove the routes are ready.
+
+### Changed
+
+- **The routes threaded** (`api/projects_handler.py`): the link's read, create and revoke (`LINK_ROUTES`,
+  `…/documents/{id}/share`), in the request's scope: a link made in a workspace is the workspace's own row
+  `WS#{ws}#DOCSHARE#{id}`, listed in `WS#{ws}#DOCSHARE_IDS`, with the deployment-wide routing row `DOCSHARE#{id}`
+  naming the workspace, in one transaction (3e's store, unchanged). The reviewer routes (`REVIEWER_ROUTES`,
+  `/review/{id}…`) never resolve a workspace from the request; they act in the one the link's routing row names.
+  3h-S5 has no route left in `NOT_YET`.
+- **A workspace's status before its link**: `shared/document_share.py` `require_share_for` reads the routing row's
+  workspace status (`shared/document_review_routes.py` `_workspace_active`: voc-workspaces' `META`, strongly
+  consistent, cached per container as every writer's status check, 300 s active and 30 s not) before the link row, so
+  a workspace set to `deleting`, or gone, answers the one 404 of a gone link before anything of it is read or written
+  (its hard delete's fence outlasts the cache). A deployment's link reads no status. The projects API's resolver grant
+  already covers the read.
+- **The board's sign-up trigger** (`auth/board_triggers.py`): for a routing row it reads the workspace's `META`
+  (projected to `pk`, `sk` and `status`), and only while it says `active` the link from `WS#{ws}#DOCSHARE#{id}`, kept
+  only when it is that id's; otherwise the sign-up is refused, as before. The two key spellings live in the
+  stdlib-only `shared/review_share_audience.py` (`workspace_meta_key`, `workspace_link_key`), pinned to
+  `shared/project_keys.py`'s and `shared/ws_repo.py`'s by a test. `REVIEWER_ROUTES_STORE`, the refusal both readers
+  named, is gone.
+- **Its grant** (`lib/stacks/core-board-auth.ts`): the trigger's GetItem on voc-projects regains a workspace's
+  links, `WS#ws_*#DOCSHARE#shr_*`, beside the deployment's, now `DOCSHARE#shr_*` (`dynamodb:LeadingKeys`, each
+  pattern naming the id prefixes, so no other key family holding `#DOCSHARE#` could fall inside it), and it gains
+  the writers' status read on voc-workspaces (`grantWorkspaceStatusRead`: `WS#*`, the attributes held to `pk`, `sk`
+  and `status`, the projection pinned to `shared/ws_repo.py`'s) and `WORKSPACES_TABLE`. IAM
+  names any one workspace id there, so only the code keeps a sign-up to its own link's workspace: TENETS.md's
+  tenet 6 row lists it with the other soft-isolation grants (decision 1). The trigger bundle is stdlib-only, so it
+  spells the two keys itself instead of using the workspace layer (`test_ws_raw_access.py`'s allowance says why).
+
+### Upgrade notes
+
+- Nothing to do: the trigger's role gains a read; no workspace link exists until the flip.
+
+### Tests
+
+- `lambda/api/test/test_review_links_workspace.py` (new, 25 cases): with the seam on, in moto, on part 1's
+  comment world: A's editor naming B, a non-member on A's project's members map and the deployment's `admins` each
+  get the one 404 of a workspace id that names no workspace on every link route, before the gate or any thread store
+  is reached; B's admin gets, for A's project, the 404 of a project that exists nowhere; a link made in A is A's row,
+  routed from the deployment and listed in A's registry, never the deployment's; with links in B and the deployment,
+  A's link read and A's thread list show none; A's revoke turns off A's link only; A's viewer reads the link and makes
+  or revokes none; a reviewer of A's link reads A's document and comments and replies in A's series only, their daily
+  counter in A; a link whose workspace is `deleting`, `deleted` or gone answers the one 404, its link row never read,
+  nothing written; a routing row naming B for A's link id admits nobody; with the seam off a link is the
+  deployment's whatever the header names, and a deployment's link reads no workspace status. Seen red on part 1's
+  code: 14 of the 25 (the link routes refused in a workspace, the reviewer routes refusing a workspace's link); the
+  other 11 are pins that held before and hold after.
+- `lambda/auth/test/test_board_triggers_workspace.py`: an active workspace's link admits its audience after the
+  status read (the route, the status, the link, in that order); a link of a workspace `deleting` or gone admits
+  nobody and is never read; without `WORKSPACES_TABLE` nobody is admitted; a workspace holding no such link, another
+  link's row or a routing-shaped row admits nobody; a deployment's link sends its one GetItem and no status read.
+- `test_document_review_routes.py`: a link kept in a workspace that is not active is gone, asked once per request.
+  `test_project_keys.py`: the trigger's key spellings equal the stores'. `core-engagement.test.ts`: the trigger's
+  environment and its five statements.
+- Digests that move: `test_project_routes_workspace.py`'s slice set drops 3h-S5, and `test_comment_routes_workspace.py`
+  loses its "link stays refused" case, so the acceptances of the suites that import them are recorded again.
+
+### Tenet check
+
+Tenets touched: D8, D4, 4, 6, 7 (TENETS.md).
+
+- **D8, each workspace is its own boundary** (advanced): a workspace's review link is its own, read only from the
+  workspace its route names and only while that workspace is active; a reviewer reaches that workspace's document and
+  their own threads there, nothing of another; another workspace's member and a non-member get the one 404.
+- **D4, full audit and lineage** (held): a reviewer's thread keeps its link and author in the workspace's series.
+- **4, headless by design** (held): API and trigger only; the web app is unchanged.
+- **6, build it as if it is already a service** (held): the trigger's new grants are the narrowest reads (a key
+  pattern on voc-projects, the status attributes on voc-workspaces).
+- **7, fully serverless** (held): one more GetItem per workspace sign-up and per reviewer request (cached), no new
+  resource.
+
+What it is not: no workspace makes a link yet (the flip, 3h-S12); the project's delete in a workspace (3h-S4 part 2)
+and the persona review and "Revise from comments" jobs (3h-S8) are later work.
+
 ## [7.131.00] - 2026-11-29
 
 Every reader of a cancelled transaction's per-entry codes takes them from `shared/aws.py`, so the codes have one home

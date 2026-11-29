@@ -1,12 +1,12 @@
 ---
 item: 7.126.00
 test: voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_before_any_read[document-non-member]
-digest: 20d3a6ba14205c73c537e1499e71974f0748b65fe050ad067872cfe955361752
+digest: 6a61290c5765f123d257185c6187fa89522788d0445c4c7e032d7b402159375e
 verdict: ACCEPT
-evaluator: voc-eval/19
+evaluator: voc-eval/29
 author: voc-mp-d/author
-sha: 31cd8ce0d
-tree: 4338aa6b1fd57d9ecf3e89a22d68ff7d481f5570
+sha: 18532f0bd
+tree: ebdb83af34524be0e0ad7ea3246206a6e212cb5f
 checks:
   tests_item: true
   real_path: true
@@ -95,3 +95,4 @@ voc-datalake/lambda/api/test/test_deletes_workspace.py .
 - **Not a tautology.** Statuses, texts and keys are literals or rows read back from the table.
 - **Stable.** Green 3/3 after the restore (and the whole file, 17 passed, before the breaks); moto, no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged again** (voc-eval/29, tree ebdb83af: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/shared/workspace.py) red at line 117, green 3/3 (0.74, 0.74, 0.76 s).

@@ -13,15 +13,16 @@ A link is active while it is not revoked and ``expires_at_epoch`` lies in the fu
 ``audience`` is ``{mode, domains, emails}``: ``anyone`` (any email that proves its inbox with the
 emailed code) or ``list`` (an allowed domain OR an exact address).
 
-A link made in a workspace (docs/multi-workspace.md, the project plan, 3e; no route makes one yet) is that
+A link made in a workspace (docs/multi-workspace.md, the project plan, 3e; made by the link routes since 3h-S5) is that
 workspace's own row, ``WS#{ws}#DOCSHARE#{share_id}`` / ``META`` (shared/project_keys.py
 ``review_link_key``), and its ``DOCSHARE#{share_id}`` row is only a routing row naming the workspace
 (``workspace_id``, written by shared/ws_repo.py ``route_share_id``). Both readers resolve an id the same
 way: ``routing_of`` the ``DOCSHARE#`` row (a row naming no workspace is the deployment's link, as before;
-a routing row names its workspace; a row naming anything but a workspace id is nothing). A routing row
-is refused by both until the switch (``REVIEWER_ROUTES_STORE``); after it, the link is read from that
-workspace and nothing else, kept only when it is the link of that id (``routed_share``). A row that names
-a workspace is never itself admitted as a link.
+a routing row names its workspace; a row naming anything but a workspace id is nothing). For a routing
+row both read the workspace's status first (``workspace_meta_key``): only while it is ``active`` is the
+link read, from that workspace and nothing else (``workspace_link_key``), and kept only when it is the
+link of that id (``routed_share``); a workspace being deleted, or gone, admits nobody (3h-S5). A row that
+names a workspace is never itself admitted as a link.
 
 Stdlib only: the trigger bundle ships this file beside ``shared/participants_settings.py``
 (core-board-auth.ts ``BOARD_TRIGGER_FILES``). Never logs an address.
@@ -43,12 +44,24 @@ MODES: Final = (MODE_ANYONE, MODE_LIST)
 ROUTE_WORKSPACE_FIELD: Final = 'workspace_id'
 #: ``ws_`` + a ULID: shared/workspace_ids.py's rule, spelled here for the stdlib-only bundle (a test pins the two).
 WORKSPACE_ID_RE: Final = re.compile(r'ws_[0-7][0-9A-HJKMNP-TV-Z]{25}')
-#: A review link kept in a workspace is refused by both its readers until the switch (3h): the reviewer routes
-#: (shared/document_review_routes.py, ``NotPerWorkspaceError``) and the board pool's sign-up trigger
-#: (auth/board_triggers.py, a refused sign-up), since a reviewer's account and writes would reach a workspace without
-#: the status check every writer of a workspace's data makes. Both refusals name this store, so 3h lifts them together
-#: (the trigger gaining that status check then).
-REVIEWER_ROUTES_STORE: Final = 'Review link reviewers'
+#: A workspace's ``META`` in voc-workspaces, and the status it holds while the workspace may be read and written:
+#: shared/ws_repo.py ``control_partition`` / ``LOOKUP_SORT_KEY`` and shared/workspace_ids.py ``ACTIVE``, spelled here
+#: for the stdlib-only bundle (a test pins them equal).
+WORKSPACE_META_SK: Final = 'META'
+WORKSPACE_ACTIVE: Final = 'active'
+#: What the status read projects (shared/ws_repo.py ``STATUS_READ_ATTRIBUTES``, the trigger role's grant).
+WORKSPACE_STATUS_ATTRIBUTES: Final = ('pk', 'sk', 'status')
+
+
+def workspace_meta_key(workspace_id: str) -> dict[str, str]:
+    """``WS#{ws}`` / ``META``: the row whose ``status`` says whether the workspace is ``active``."""
+    return {'pk': f'WS#{workspace_id}', 'sk': WORKSPACE_META_SK}
+
+
+def workspace_link_key(share_id: str, workspace_id: str) -> dict[str, str]:
+    """``WS#{ws}#DOCSHARE#{share_id}`` / ``META``: a link kept in a workspace (shared/project_keys.py
+    ``review_link_key`` with that workspace, which a test holds equal)."""
+    return {'pk': f'WS#{workspace_id}#{SHARE_PK_PREFIX}{share_id}', 'sk': SHARE_SK}
 
 
 def is_share_id(value: object) -> TypeGuard[str]:

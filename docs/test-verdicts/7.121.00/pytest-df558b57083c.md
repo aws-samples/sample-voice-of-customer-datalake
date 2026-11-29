@@ -1,12 +1,12 @@
 ---
 item: 7.121.00
 test: voc-datalake/lambda/api/test/test_persona_grounding_workspace.py::test_a_members_freshness_counts_their_workspaces_reviews_only
-digest: 1c1023d444e120045c25895edd1cd13fda7e81d9e6463f5b2b918edd2c30c2db
+digest: 9892c94662e21f7e07a86578c4c293ef06c4294cb894030e5722e200eb245824
 verdict: ACCEPT
-evaluator: voc-eval/16
+evaluator: voc-eval/27
 author: voc-mp-d/author
-sha: 328e8c631
-tree: ab7912eaf664392f30372d1dbe3191bb4c0fe0c0
+sha: 6f8c7adfb
+tree: aa58ee1ba56c35196f766033e2ce2af146c68cda
 checks:
   tests_item: true
   real_path: true
@@ -94,3 +94,4 @@ voc-datalake/lambda/api/test/test_persona_grounding_workspace.py .       [100%]
 - **Stable.** Green 3/3 after the restore (and the whole file, 22 passed, before the breaks); moto, no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Re-recorded.** Moved to 328e8c631 (tree ab7912ea) when this release was carried onto origin: its test file, the suite it imports and every product file of the break are byte-identical to the tree judged (0c65aa10), so the break, the red and the greens above stand.
+- **Judged again** (voc-eval/27, tree aa58ee1b: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/shared/persona_grounding.py) red at line 226, green 3/3 (1.03, 0.94, 1.00 s).

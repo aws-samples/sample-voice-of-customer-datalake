@@ -4,7 +4,7 @@ import pytest
 from shared.project_keys import (
     PROJECT_PREFIX,
     PROJECT_TYPE_PK,
-    REVIEWER_ROUTES_STORE,
+    PROTOTYPE_BUILDER_STORE,
     NotPerWorkspaceError,
     ProjectPartition,
     comment_series_key,
@@ -121,9 +121,27 @@ def test_project_id_of_reads_a_partition_for_one_scope(partition_key, scope, exp
 
 
 def test_a_store_not_per_workspace_refuses_one():
-    require_deployment(None, REVIEWER_ROUTES_STORE)
-    with pytest.raises(NotPerWorkspaceError, match=r'^Review link reviewers is not per workspace yet$'):
-        require_deployment(A, REVIEWER_ROUTES_STORE)
+    require_deployment(None, PROTOTYPE_BUILDER_STORE)
+    with pytest.raises(NotPerWorkspaceError, match=r'^Prototype builder is not per workspace yet$'):
+        require_deployment(A, PROTOTYPE_BUILDER_STORE)
+
+
+def test_the_review_link_triggers_key_spellings_are_the_stores():
+    """shared/review_share_audience.py spells a workspace's link and its ``META`` for the stdlib-only trigger bundle:
+    the same keys as project_keys' and ws_repo's, and the same ``active``."""
+    from shared.review_share_audience import (
+        WORKSPACE_ACTIVE,
+        WORKSPACE_STATUS_ATTRIBUTES,
+        workspace_link_key,
+        workspace_meta_key,
+    )
+    from shared.workspace_ids import ACTIVE
+    from shared.ws_repo import LOOKUP_SORT_KEY, STATUS_READ_ATTRIBUTES, control_partition
+
+    assert workspace_link_key(SHARE, A.ws) == review_link_key(SHARE, workspace=A)
+    assert workspace_meta_key(A.ws) == {'pk': control_partition(A, 'meta'), 'sk': LOOKUP_SORT_KEY}
+    assert WORKSPACE_ACTIVE == ACTIVE
+    assert WORKSPACE_STATUS_ATTRIBUTES == STATUS_READ_ATTRIBUTES
 
 
 SERIES = 'ser_' + 'a' * 24

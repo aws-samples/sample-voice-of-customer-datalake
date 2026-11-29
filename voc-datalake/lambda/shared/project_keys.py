@@ -41,7 +41,7 @@ import re
 from typing import TYPE_CHECKING, Final, NamedTuple
 
 from shared.digests import sha256_hex
-from shared.review_share_audience import REVIEWER_ROUTES_STORE, SHARE_PK_PREFIX, SHARE_SK
+from shared.review_share_audience import SHARE_PK_PREFIX, SHARE_SK
 from shared.scoped_keys import scoped_object_key, scoped_pk
 
 if TYPE_CHECKING:
@@ -52,7 +52,7 @@ __all__ = ['AGENT_RUNS_STORE', 'ASSIST_JOB_PREFIX', 'COMMENT_PARTITION_PREFIX', 
            'PRODUCT_CONTEXT_SK',
            'PRODUCT_DOC_SK_PREFIX', 'PRODUCT_EXTRACT_SK', 'PRODUCT_EXTRACT_STORE', 'PRODUCT_PROPOSAL_SK_PREFIX',
            'PROJECT_GATE_STORE', 'PROJECT_JOB_WORK_STORE',
-           'PROJECT_TYPE_PK', 'PROTOTYPE_BUILDER_STORE', 'PROTOTYPE_SK_PREFIX', 'REVIEWER_ROUTES_STORE',
+           'PROJECT_TYPE_PK', 'PROTOTYPE_BUILDER_STORE', 'PROTOTYPE_SK_PREFIX',
            'REVIEW_REGISTRIES_MARKER_KEY', 'REVIEW_REGISTRIES_MARKER_SK', 'REVISE_FROM_COMMENTS_STORE', 'SERIES_ID_RE', 'NotPerWorkspaceError',
            'ProjectPartition', 'comment_partition_ids', 'comment_series_item', 'comments_pk',
            'deployment_link_registry_key', 'deployment_project_item', 'deployment_series_item',
@@ -100,9 +100,6 @@ DEPLOYMENT_SERIES_REGISTRY_PK: Final = 'COMMENT_SERIES_IDS'
 REVIEW_REGISTRIES_MARKER_SK: Final = 'MIGRATION#review-registries'
 #: The marker's key, the one copy (the backfill and the switch's reader, shared/project_scope.py, both name it).
 REVIEW_REGISTRIES_MARKER_KEY: Final = {'pk': DEPLOYMENT_LINK_REGISTRY_PK, 'sk': REVIEW_REGISTRIES_MARKER_SK}
-#: ``REVIEWER_ROUTES_STORE`` (imported above): a review link kept in a workspace, refused by its reviewer routes and its
-#: sign-up trigger alike until the switch (3h); defined in the stdlib module the trigger bundle ships, re-exported here
-#: beside the other stores that refuse a workspace.
 #: The project access gate (shared/project_access.py, shared/project_gate.py): since 7.101.00 (3h-S2) it decides a
 #: workspace's project from the caller's membership there, but the callers that hold no membership yet (the persona
 #: copy, the voice sessions, the persona grounding, the participants' gate) refuse a workspace under this name.
