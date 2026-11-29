@@ -1417,7 +1417,8 @@ def _delete_objects_under_prefix(project_id: str, bucket: str, prefix: str) -> N
     _report_failed_deletes(refused, project_id, f'objects under {prefix}')
 
 
-def _owned_avatar_keys(client: Any, bucket: str, project_id: str, persona_ids: list[str]) -> list[str]:
+def _owned_avatar_keys(client: Any, bucket: str, project_id: str, persona_ids: list[str], *,
+                       workspace: WorkspaceScope | None) -> list[str]:
     """The avatar keys of these personas whose stamped owner IS this project.
 
     The `avatars/` keys carry no project and persona ids are not globally unique,
@@ -1430,7 +1431,7 @@ def _owned_avatar_keys(client: Any, bucket: str, project_id: str, persona_ids: l
     owned: list[str] = []
     foreign = 0
     for persona_id in persona_ids:
-        for key in persona_avatar_keys(client, bucket, persona_id, workspace=None):
+        for key in persona_avatar_keys(client, bucket, persona_id, workspace=workspace):
             owner = avatar_object_owner(client, bucket, key)
             if owner == project_id:
                 owned.append(key)
@@ -1445,12 +1446,14 @@ def _owned_avatar_keys(client: Any, bucket: str, project_id: str, persona_ids: l
 
 
 @tracer.capture_method
-def _delete_project_avatar_objects(project_id: str, bucket: str, persona_ids: list[str]) -> None:
-    """Remove the avatar objects of this project's personas — only those it owns, every version."""
+def _delete_project_avatar_objects(project_id: str, bucket: str, persona_ids: list[str], *,
+                                   workspace: WorkspaceScope | None) -> None:
+    """Remove the avatar objects of this project's personas — only those it owns, every version — under
+    ``workspace``'s avatar prefix (the deployment's ``avatars/``, a workspace's ``ws/{ws}/avatars/``)."""
     if not persona_ids:
         return
     client = get_s3_client()
-    owned = _owned_avatar_keys(client, bucket, project_id, persona_ids)
+    owned = _owned_avatar_keys(client, bucket, project_id, persona_ids, workspace=workspace)
     if owned:
         _report_failed_deletes(delete_every_version_of_keys(client, bucket, owned), project_id, 'persona avatars')
 
@@ -1483,7 +1486,7 @@ def _sweep_project_objects(project_id: str, persona_ids: list[str]) -> None:
         return
     _delete_objects_under_prefix(project_id, bucket, prototype_project_prefix(project_id, workspace=None))
     _delete_objects_under_prefix(project_id, bucket, product_docs_project_prefix(project_id, workspace=None))
-    _delete_project_avatar_objects(project_id, bucket, persona_ids)
+    _delete_project_avatar_objects(project_id, bucket, persona_ids, workspace=None)
 
 
 @tracer.capture_method
@@ -2338,7 +2341,8 @@ def _persona_ids_of(keys: list[dict]) -> list[str]:
     return [persona_id for persona_id in ids if persona_id is not None]
 
 
-def _sweep_removed_persona_avatars(project_id: str, persona_ids: list[str]) -> None:
+def _sweep_removed_persona_avatars(project_id: str, persona_ids: list[str], *,
+                                   workspace: WorkspaceScope | None) -> None:
     """Best effort: delete the avatar objects of personas whose rows were just removed.
 
     Without this a persona removed by regeneration or by delete_persona leaves its
@@ -2352,7 +2356,7 @@ def _sweep_removed_persona_avatars(project_id: str, persona_ids: list[str]) -> N
     if not bucket or not persona_ids:
         return
     try:
-        _delete_project_avatar_objects(project_id, bucket, persona_ids)
+        _delete_project_avatar_objects(project_id, bucket, persona_ids, workspace=workspace)
     except Exception:
         logger.exception(
             '[PERSONA] Failed to delete the avatars of removed personas (continuing)',
@@ -2396,11 +2400,11 @@ def _clear_existing_personas(project_id: str, actor: Mapping[str, str] | None = 
     if cleared.deleted:
         logger.info(f"[PERSONA] Cleared {len(cleared.deleted)} existing persona(s) before regeneration")
         removed = _persona_ids_of([{'sk': sk} for sk in cleared.deleted])
-        _sweep_removed_persona_avatars(project_id, removed)
+        _sweep_removed_persona_avatars(project_id, removed, workspace=None)
         _after_personas_deleted(
             project_id,
             [DeletedSource('persona', pid, cleared.names.get(f'PERSONA#{pid}')) for pid in removed],
-            kind='persona_replaced', actor=actor,
+            kind='persona_replaced', actor=actor, workspace=None,
         )
 
 
@@ -2605,7 +2609,8 @@ def _save_personas(project_id: str, persona_items: list[tuple[str, dict, dict]],
         saved_personas = persona_save.save_persona_items(projects_table, project_id, items, workspace=None)
         persona_save.store_persona_count(projects_table, project_id, now, workspace=None)
     except persona_save.ProjectNotWritableError:
-        _sweep_removed_persona_avatars(project_id, [str(item['persona_id']) for item in items if item.get('avatar_url')])
+        _sweep_removed_persona_avatars(project_id, [str(item['persona_id']) for item in items if item.get('avatar_url')],
+                                       workspace=None)
         raise
     return saved_personas
 
@@ -3305,18 +3310,21 @@ def restore_document(project_id: str, document_id: str, version_id: str, body: d
 
 @tracer.capture_method
 def delete_document(
-    project_id: str, document_id: str, _attempt: int = 0, *, actor: Mapping[str, str] | None = None,
+    project_id: str, document_id: str, _attempt: int = 0, *, workspace: WorkspaceScope | None,
+    actor: Mapping[str, str] | None = None,
 ) -> dict:
-    """Delete one document without discarding version-allocation history.
+    """Delete one document of ``workspace``'s project (None: the deployment's) without discarding version-allocation
+    history.
 
     An unmanaged document's saved revisions and a prototype's HTML (every version)
     go with it; the delete is recorded and the documents that cited it say so
-    (``_after_document_deleted``).
+    (``_after_document_deleted``). A prototype's delete is refused in a workspace before anything is written: its
+    HTML is the prototype builder's (``PROTOTYPE_BUILDER_STORE``, 3h-S7).
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
 
-    project_key = project_pk(project_id, workspace=None)
+    project_key = project_pk(project_id, workspace=workspace)
     items = _query_partition_items(project_key)
     document = _require_document(next(
         (
@@ -3326,6 +3334,8 @@ def delete_document(
         None,
     ))
     sk = _stored_document_sort_key(document)
+    if sk.startswith('PROTOTYPE#'):
+        require_deployment(workspace, PROTOTYPE_BUILDER_STORE)
 
     project_documents = [
         item for item in items
@@ -3351,12 +3361,12 @@ def delete_document(
         # keeps surviving legacy siblings on their assigned versions. Counters
         # and assignment rows intentionally remain as allocation history.
         persist_legacy_document_versions(
-            projects_table, project_id, project_documents, workspace=None,
+            projects_table, project_id, project_documents, workspace=workspace,
         )
         allocation_id = document.get('version_allocation_id')
         if isinstance(allocation_id, str) and allocation_id:
             preserve_versioned_document_allocation(
-                projects_table, project_id, document, workspace=None,
+                projects_table, project_id, document, workspace=workspace,
             )
 
     try:
@@ -3418,7 +3428,7 @@ def delete_document(
         if not current or current.get('document_id') != document_id:
             raise NotFoundError('Document no longer exists') from error
         current_meta_response = projects_table.get_item(
-            Key=project_meta_key(project_id, workspace=None),
+            Key=project_meta_key(project_id, workspace=workspace),
             ConsistentRead=True,
         )
         current_meta = (
@@ -3434,15 +3444,15 @@ def delete_document(
             # migration is assignment/lease-idempotent and allocation-history
             # preservation is conditional winner-checked. Both have focused
             # replay tests in shared/test/test_document_versions.py.
-            return delete_document(project_id, document_id, _attempt + 1, actor=actor)
+            return delete_document(project_id, document_id, _attempt + 1, workspace=workspace, actor=actor)
         raise ServiceError(
             'Document could not be deleted because the project is being deleted '
             'or its document count changed repeatedly.'
         ) from error
 
     if not is_managed:
-        _delete_saved_revisions(project_id, document_id)
-    _after_document_deleted(project_id, document_id, sk, actor=actor, revisions=not is_managed)
+        _delete_saved_revisions(project_id, document_id, workspace=workspace)
+    _after_document_deleted(project_id, document_id, sk, actor=actor, revisions=not is_managed, workspace=workspace)
     return {'success': True}
 
 
@@ -3463,26 +3473,34 @@ def _delete_prototype_html(project_id: str, document_id: str) -> None:
 
 def _after_document_deleted(
     project_id: str, document_id: str, sort_key: str, *, actor: Mapping[str, str] | None, revisions: bool,
+    workspace: WorkspaceScope | None,
 ) -> None:
-    """What follows a committed document delete: its prototype HTML, the record, the citing documents."""
+    """What follows a committed document delete: its prototype HTML (the deployment's only: refused in a workspace
+    before the delete), the record (naming ``workspace``), the citing documents (``workspace``'s)."""
     if sort_key.startswith('PROTOTYPE#'):
         _delete_prototype_html(project_id, document_id)
-    target = {'project_id': project_id, 'document_id': document_id}
+    target = _delete_target(workspace, project_id=project_id, document_id=document_id)
     record_delete(projects_table, kind='document', target=target, actor=actor)
     if revisions:
         record_delete(projects_table, kind='document_revisions', target=target, actor=actor)
     mark_citing_documents(projects_table, project_id, [DeletedSource('document', document_id)], deleted_at=now_iso(),
-                          workspace=None)
+                          workspace=workspace)
 
 
-def _delete_saved_revisions(project_id: str, document_id: str) -> None:
+def _delete_target(workspace: WorkspaceScope | None, **ids: str) -> dict[str, str]:
+    """An ``AUDIT#delete`` row's target: the ids, and the workspace it was in (``workspace``, as the product documents'
+    delete names it, 7.106.00); the deployment's names none, as before."""
+    return {**ids, 'workspace': workspace.ws} if workspace is not None else dict(ids)
+
+
+def _delete_saved_revisions(project_id: str, document_id: str, *, workspace: WorkspaceScope | None) -> None:
     """Best effort: an unmanaged document's earlier versions go with it.
 
     The document is already gone, so a failure only leaves revision rows that the
     project delete sweeps with the version partition; it must not fail this call.
     """
     try:
-        delete_document_revisions(projects_table, project_id, document_id, workspace=None)
+        delete_document_revisions(projects_table, project_id, document_id, workspace=workspace)
     except Exception:
         logger.exception('Could not delete the saved revisions of a deleted document',
                          extra={'project_id': project_id, 'document_id': document_id})
@@ -3803,7 +3821,7 @@ _PERSONA_DELETE_COUNTER_INDEX = 1
 
 
 def _persona_delete_transaction(
-    table_name: str, project_id: str, persona_id: str, now: str, *, floor: bool,
+    table_name: str, project_id: str, persona_id: str, now: str, *, floor: bool, workspace: WorkspaceScope | None,
 ) -> list[dict]:
     """Delete one persona and move the project's ``persona_count`` with it.
 
@@ -3825,7 +3843,7 @@ def _persona_delete_transaction(
             'Delete': {
                 'TableName': table_name,
                 'Key': {
-                    'pk': project_pk(project_id, workspace=None),
+                    'pk': project_pk(project_id, workspace=workspace),
                     'sk': f'PERSONA#{persona_id}',
                 },
                 'ConditionExpression': (
@@ -3836,7 +3854,7 @@ def _persona_delete_transaction(
         {
             'Update': {
                 'TableName': table_name,
-                'Key': project_meta_key(project_id, workspace=None),
+                'Key': project_meta_key(project_id, workspace=workspace),
                 'UpdateExpression': update_expression,
                 'ConditionExpression': (
                     f'{PROJECT_WRITABLE_CONDITION} AND {counter_condition}'
@@ -3868,11 +3886,11 @@ def _only_the_counter_refused(error: Exception) -> bool:
             and codes[_PERSONA_DELETE_COUNTER_INDEX] == CONDITION_FAILED)
 
 
-def _persona_name(project_id: str, persona_id: str) -> str | None:
+def _persona_name(project_id: str, persona_id: str, *, workspace: WorkspaceScope | None) -> str | None:
     """The persona's name (a fictional archetype), read before a delete; None when unreadable."""
     try:
         response = projects_table.get_item(
-            Key={'pk': project_pk(project_id, workspace=None), 'sk': f'PERSONA#{persona_id}'},
+            Key={'pk': project_pk(project_id, workspace=workspace), 'sk': f'PERSONA#{persona_id}'},
             ProjectionExpression='#name', ExpressionAttributeNames={'#name': 'name'},
         )
     except ClientError:
@@ -3884,35 +3902,39 @@ def _persona_name(project_id: str, persona_id: str) -> str | None:
 
 def _after_personas_deleted(
     project_id: str, deleted: list[DeletedSource], *, kind: str, actor: Mapping[str, str] | None,
+    workspace: WorkspaceScope | None,
 ) -> None:
-    """Record each persona delete and mark the documents that cited one (``shared.deleted_sources``)."""
+    """Record each persona delete (naming ``workspace``) and mark ``workspace``'s documents that cited one
+    (``shared.deleted_sources``)."""
     if not deleted:
         return
     now = now_iso()
     for source in deleted:
         record_delete(projects_table, kind=kind,
-                      target={'project_id': project_id, 'persona_id': source.id}, actor=actor)
-    mark_citing_documents(projects_table, project_id, deleted, deleted_at=now, workspace=None)
+                      target=_delete_target(workspace, project_id=project_id, persona_id=source.id), actor=actor)
+    mark_citing_documents(projects_table, project_id, deleted, deleted_at=now, workspace=workspace)
 
 
 @tracer.capture_method
-def delete_persona(project_id: str, persona_id: str, *, actor: Mapping[str, str] | None = None) -> dict:
-    """Delete a persona, keeping the project's ``persona_count`` at zero or above.
+def delete_persona(project_id: str, persona_id: str, *, workspace: WorkspaceScope | None,
+                   actor: Mapping[str, str] | None = None) -> dict:
+    """Delete a persona of ``workspace``'s project (None: the deployment's), keeping the project's ``persona_count``
+    at zero or above.
 
-    Its avatar objects go (every version), the delete is recorded, and the documents
+    Its avatar objects go (every version, under the scope's avatar prefix), the delete is recorded, and the documents
     that were written from it gain a ``deleted_sources`` entry.
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
 
-    name = _persona_name(project_id, persona_id)
+    name = _persona_name(project_id, persona_id, workspace=workspace)
     try:
         now = now_iso()
         table_name = projects_table_name(projects_table)
         transact = projects_table.meta.client.transact_write_items
         try:
             transact(TransactItems=_persona_delete_transaction(
-                table_name, project_id, persona_id, now, floor=False,
+                table_name, project_id, persona_id, now, floor=False, workspace=workspace,
             ))
         except ClientError as error:
             if not _only_the_counter_refused(error):
@@ -3922,15 +3944,16 @@ def delete_persona(project_id: str, persona_id: str, *, actor: Mapping[str, str]
                 extra={'project_id': project_id},
             )
             transact(TransactItems=_persona_delete_transaction(
-                table_name, project_id, persona_id, now, floor=True,
+                table_name, project_id, persona_id, now, floor=True, workspace=workspace,
             ))
 
     except Exception as e:
         logger.exception(f"Failed to delete persona: {e}")
         raise ServiceError('Failed to delete persona') from e
-    _sweep_removed_persona_avatars(project_id, [persona_id])
+    _sweep_removed_persona_avatars(project_id, [persona_id], workspace=workspace)
     kind = 'company_persona' if is_company_container(project_id) else 'persona'
-    _after_personas_deleted(project_id, [DeletedSource('persona', persona_id, name)], kind=kind, actor=actor)
+    _after_personas_deleted(project_id, [DeletedSource('persona', persona_id, name)], kind=kind, actor=actor,
+                            workspace=workspace)
     return {'success': True}
 
 

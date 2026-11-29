@@ -133,6 +133,8 @@ BUILTIN_METHODS: Final = frozenset(name for kind in (dict, list, set, str, bytes
 # the deployment for a focus group's lineage check (`visible_ids`, whose save is refused in a workspace).
 #
 # 3h-S3c part 3 (the board) lowered it by 1: api/projects_handler.py's `_project_documents`.
+#
+# 3h-S4 part 1 (the document and persona deletes) lowered it by 7: api/projects.py.
 LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/agents/artifacts.py': 1,
     # +10 (3h-S1b): the ballots' row, project and session checks (`_existing_row`, `_project_gone`, the
@@ -160,7 +162,10 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # is the deployment's by its route's slice (the deletes, the jobs and assists, the prototypes, the avatars), and
     # the four assists' internal `get_project` reads (+4: they took the default; their routes are refused in a
     # workspace).
-    'lambda/api/projects.py': 41,
+    # -7 (3h-S4, part 1): a document's and a persona's delete take the request's scope (-11); the persona
+    # regeneration's avatar sweep and deleted-source marks and the project delete's avatar sweep name the deployment
+    # (+4: their jobs are 3h-S8's, the project's delete 3h-S4's part 2).
+    'lambda/api/projects.py': 34,
     # +6 -4 (3h-S1b): the job row (`create_job` in `_started_job`), the project assist (`assist_jobs.start`) and the
     # four decision routes name the deployment; the four `version_html` calls pass their PrototypeStore's
     # `store.workspace` (the S1 follow-up).

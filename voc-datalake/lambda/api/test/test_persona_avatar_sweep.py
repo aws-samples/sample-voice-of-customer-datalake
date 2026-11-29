@@ -38,7 +38,7 @@ class TestRegenerationSweepsTheReplacedAvatars:
         with patch.object(projects, 'projects_table', _table_with_rows(rows)), \
                 patch.object(projects, '_delete_project_avatar_objects') as sweep:
             projects._clear_existing_personas('proj-1')
-        sweep.assert_called_once_with('proj-1', BUCKET, ['persona_a', 'persona_b'])
+        sweep.assert_called_once_with('proj-1', BUCKET, ['persona_a', 'persona_b'], workspace=None)
 
     def test_nothing_cleared_means_no_sweep(self):
         with patch.object(projects, 'projects_table', _table_with_rows([])), \
@@ -62,9 +62,9 @@ class TestDeletingOnePersonaSweepsItsAvatar:
         with patch.object(projects, 'projects_table', table), \
                 patch.object(projects, 'projects_table_name', return_value='voc-projects'), \
                 patch.object(projects, '_delete_project_avatar_objects') as sweep:
-            assert projects.delete_persona('proj-1', 'persona_a') == {'success': True}
+            assert projects.delete_persona('proj-1', 'persona_a', workspace=None) == {'success': True}
         table.meta.client.transact_write_items.assert_called_once()
-        sweep.assert_called_once_with('proj-1', BUCKET, ['persona_a'])
+        sweep.assert_called_once_with('proj-1', BUCKET, ['persona_a'], workspace=None)
 
     def test_a_failed_row_delete_sweeps_nothing(self):
         table = MagicMock()
@@ -73,14 +73,14 @@ class TestDeletingOnePersonaSweepsItsAvatar:
                 patch.object(projects, 'projects_table_name', return_value='voc-projects'), \
                 patch.object(projects, '_delete_project_avatar_objects') as sweep, \
                 pytest.raises(projects.ServiceError):
-            projects.delete_persona('proj-1', 'persona_a')
+            projects.delete_persona('proj-1', 'persona_a', workspace=None)
         sweep.assert_not_called()
 
 
 def test_without_a_bucket_nothing_is_swept(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.delenv('RAW_DATA_BUCKET', raising=False)
     with patch.object(projects, '_delete_project_avatar_objects') as sweep:
-        projects._sweep_removed_persona_avatars('proj-1', ['persona_a'])
+        projects._sweep_removed_persona_avatars('proj-1', ['persona_a'], workspace=None)
     sweep.assert_not_called()
 
 

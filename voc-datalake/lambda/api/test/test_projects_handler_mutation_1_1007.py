@@ -134,7 +134,7 @@ THIN_ROUTES = [
      ('p1', 'm1', ADMIN, ADMIN_ACCESS), WS),
     ('POST', '/projects/p1/owner', BODY, None, 'transfer_project_owner', ('p1', BODY, ADMIN), WSM),
     ('PUT', '/projects/p1/personas/x1', BODY, None, 'update_persona', ('p1', 'x1', BODY), WS),
-    ('DELETE', '/projects/p1/personas/x1', None, None, 'delete_persona', ('p1', 'x1'), {'actor': ACTOR}),
+    ('DELETE', '/projects/p1/personas/x1', None, None, 'delete_persona', ('p1', 'x1'), {**WS, 'actor': ACTOR}),
     ('POST', '/projects/p1/personas/x1/notes', BODY, None, 'add_persona_note', ('p1', 'x1', BODY), WS),
     # (7.64.00: a focus group's save takes the caller's category scope; every other type none)
     ('POST', '/projects/p1/documents', BODY, None, 'create_document', ('p1', BODY),
@@ -149,7 +149,7 @@ THIN_ROUTES = [
     # A prototype's restore (Back to vN) records who asked.
     ('POST', '/projects/p1/documents/d1/versions/v1/restore', BODY, None, 'restore_document',
      ('p1', 'd1', 'v1', BODY), {'actor': ACTOR, **WS}),
-    ('DELETE', '/projects/p1/documents/d1', None, None, 'delete_document', ('p1', 'd1'), {'actor': ACTOR}),
+    ('DELETE', '/projects/p1/documents/d1', None, None, 'delete_document', ('p1', 'd1'), {**WS, 'actor': ACTOR}),
 ]
 
 

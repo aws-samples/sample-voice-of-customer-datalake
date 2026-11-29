@@ -66,7 +66,7 @@ class TestPersonaDelete:
         world.projects.put_item(Item=_doc('d2', derivation={'persona_ids': ['x2']}))
         world.put_versions('avatars/x1/abc.png', owner=P)
 
-        assert delete_persona(P, 'x1', actor=ACTOR) == {'success': True}
+        assert delete_persona(P, 'x1', actor=ACTOR, workspace=None) == {'success': True}
 
         assert world.row('PERSONA#x1') is None
         assert world.versions('avatars/') == []
@@ -85,7 +85,7 @@ class TestPersonaDelete:
 
         world.projects.put_item(Item={'pk': f'PROJECT#{C}', 'sk': 'META', 'project_id': C, 'persona_count': 1})
         world.projects.put_item(Item={'pk': f'PROJECT#{C}', 'sk': 'PERSONA#c1', 'persona_id': 'c1'})
-        delete_persona(C, 'c1', actor={'sub': 'a-1', 'kind': 'admin'})
+        delete_persona(C, 'c1', actor={'sub': 'a-1', 'kind': 'admin'}, workspace=None)
         assert [a['kind'] for a in world.audit()] == ['company_persona']
 
 
@@ -122,7 +122,7 @@ class TestDocumentDelete:
         world.put_versions(f'prototypes/{P}/p1.html')
         world.put_versions(f'prototypes/{P}/p10.html')
 
-        assert delete_document(P, 'p1', actor=ACTOR) == {'success': True}
+        assert delete_document(P, 'p1', actor=ACTOR, workspace=None) == {'success': True}
 
         assert world.versions('prototypes/') == [f'prototypes/{P}/p10.html'] * 2
         assert [(a['kind'], a['target']) for a in world.audit()] == [
@@ -135,7 +135,7 @@ class TestDocumentDelete:
 
         world.seed(documents=1)
         world.projects.put_item(Item=_doc('d1'))
-        delete_document(P, 'd1', actor=ACTOR)
+        delete_document(P, 'd1', actor=ACTOR, workspace=None)
         assert sorted(a['kind'] for a in world.audit()) == ['document', 'document_revisions']
 
 

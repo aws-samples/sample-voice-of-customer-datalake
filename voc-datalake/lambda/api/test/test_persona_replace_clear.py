@@ -46,7 +46,7 @@ def test_every_query_page_is_cleared():
         projects._clear_existing_personas('proj-1')
     assert _deleted(table) == ['PERSONA#a', 'PERSONA#b', 'PERSONA#c']
     assert table.query.call_args_list[1].kwargs['ExclusiveStartKey'] == {'pk': PK, 'sk': 'PERSONA#b'}
-    sweep.assert_called_once_with('proj-1', BUCKET, ['a', 'b', 'c'])
+    sweep.assert_called_once_with('proj-1', BUCKET, ['a', 'b', 'c'], workspace=None)
 
 
 def test_one_failed_delete_does_not_stop_the_rest_and_keeps_its_avatar():
@@ -58,7 +58,7 @@ def test_one_failed_delete_does_not_stop_the_rest_and_keeps_its_avatar():
             patch.object(projects, 'logger') as log:
         projects._clear_existing_personas('proj-1')
     assert _deleted(table) == ['PERSONA#a', 'PERSONA#b', 'PERSONA#c']
-    sweep.assert_called_once_with('proj-1', BUCKET, ['a', 'c'])
+    sweep.assert_called_once_with('proj-1', BUCKET, ['a', 'c'], workspace=None)
     assert log.warning.call_args.kwargs['extra']['failed'] == ['PERSONA#b']
 
 

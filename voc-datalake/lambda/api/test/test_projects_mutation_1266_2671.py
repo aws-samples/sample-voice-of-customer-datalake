@@ -118,7 +118,7 @@ class TestSweepWithoutABucketWarnsAndTouchesNothing:
             call('proj-1', 'the-bucket', projects.prototype_project_prefix('proj-1', workspace=None)),
             call('proj-1', 'the-bucket', projects.product_docs_project_prefix('proj-1', workspace=None)),
         ]
-        avatar_sweep.assert_called_once_with('proj-1', 'the-bucket', ['persona_1'])
+        avatar_sweep.assert_called_once_with('proj-1', 'the-bucket', ['persona_1'], workspace=None)
 
 
 class TestDeleteProject:
@@ -868,7 +868,7 @@ class TestSavingPersonas:
                 patch.object(projects, '_sweep_removed_persona_avatars') as sweep, \
                 pytest.raises(projects.persona_save.ProjectNotWritableError):
             projects._save_personas('proj-1', items, 'now')
-        sweep.assert_called_once_with('proj-1', ['persona_0'])
+        sweep.assert_called_once_with('proj-1', ['persona_0'], workspace=None)
 
 
 # ---------------------------------------------------------------------------
@@ -1570,7 +1570,7 @@ def _delete_document(
             patch.object(projects, 'preserve_versioned_document_allocation') as preserve, \
             frozen_clock(projects) as dt:
         dt.now.return_value = NOW_DT
-        result = projects.delete_document('proj-1', document_id)
+        result = projects.delete_document('proj-1', document_id, workspace=None)
     return result, table, persist, preserve
 
 
@@ -1644,7 +1644,7 @@ class TestDeleteDocument:
         table = MagicMock()
         table.query.return_value = {'Items': [META, CUSTOM_DOC]}
         with patch.object(projects, 'projects_table', table), pytest.raises(NotFoundError) as exc:
-            projects.delete_document('proj-1', 'missing')
+            projects.delete_document('proj-1', 'missing', workspace=None)
         assert str(exc.value) == 'Document not found'
         table.meta.client.transact_write_items.assert_not_called()
 
@@ -1654,13 +1654,13 @@ class TestDeleteDocument:
         table.name = None
         table.query.return_value = {'Items': [META, CUSTOM_DOC]}
         with patch.object(projects, 'projects_table', table), pytest.raises(ConfigurationError) as exc:
-            projects.delete_document('proj-1', 'd1')
+            projects.delete_document('proj-1', 'd1', workspace=None)
         assert str(exc.value) == 'Projects table name not configured'
         assert isinstance(exc.value.__cause__, ValueError)
 
     def test_without_a_table_the_refusal_names_it(self):
         with patch.object(projects, 'projects_table', None), pytest.raises(ConfigurationError) as exc:
-            projects.delete_document('proj-1', 'd1')
+            projects.delete_document('proj-1', 'd1', workspace=None)
         assert str(exc.value) == 'Projects table not configured'
 
     def test_a_non_transaction_client_error_propagates_untouched(self):

@@ -39,7 +39,7 @@ def test_deleting_a_decision_removes_only_that_record(table):
     document_id = created['document_id']
     assert table.get_item(Key={'pk': f'PROJECT#{PROJECT}', 'sk': f'DOC#{document_id}'}).get('Item')
 
-    delete_document(PROJECT, document_id)
+    delete_document(PROJECT, document_id, workspace=None)
 
     assert table.get_item(Key={'pk': f'PROJECT#{PROJECT}', 'sk': f'DOC#{document_id}'}).get('Item') is None
     assert table.get_item(Key={'pk': f'PROJECT#{PROJECT}', 'sk': 'DOC#doc_notes'}).get('Item') is not None

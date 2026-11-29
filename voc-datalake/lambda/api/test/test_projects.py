@@ -378,7 +378,7 @@ class TestDocumentVersionBoundaries:
 
         from projects import delete_document
 
-        assert delete_document('p1', 'generated') == {'success': True}
+        assert delete_document('p1', 'generated', workspace=None) == {'success': True}
         assert [event[0] for event in events.method_calls] == [
             'persist', 'preserve', 'transact',
         ]
@@ -440,7 +440,7 @@ class TestDocumentVersionBoundaries:
         from shared.exceptions import NotFoundError
 
         with pytest.raises(NotFoundError, match='no longer exists'):
-            delete_document('p1', 'd1')
+            delete_document('p1', 'd1', workspace=None)
 
         mock_table.update_item.assert_not_called()
         mock_table.delete_item.assert_not_called()
@@ -682,7 +682,7 @@ def test_document_delete_transaction_failure_preserves_document_and_count(
     from shared.exceptions import ServiceError
 
     with pytest.raises(ServiceError, match='count changed repeatedly'):
-        delete_document('p1', 'd1')
+        delete_document('p1', 'd1', workspace=None)
 
     mock_table.delete_item.assert_not_called()
     mock_table.update_item.assert_not_called()
@@ -707,7 +707,7 @@ def test_document_delete_repairs_a_stale_zero_count_instead_of_blocking(mock_tab
 
     from projects import delete_document
 
-    assert delete_document('p1', 'd1') == {'success': True}
+    assert delete_document('p1', 'd1', workspace=None) == {'success': True}
     update = mock_table.meta.client.transact_write_items.call_args.kwargs[
         'TransactItems'
     ][1]['Update']
@@ -756,7 +756,7 @@ def test_persona_delete_transaction_carries_status_tombstone_fence(mock_table):
 
     from projects import delete_persona
 
-    assert delete_persona('p1', 'persona-1') == {'success': True}
+    assert delete_persona('p1', 'persona-1', workspace=None) == {'success': True}
     update = mock_table.meta.client.transact_write_items.call_args.kwargs[
         'TransactItems'
     ][1]['Update']

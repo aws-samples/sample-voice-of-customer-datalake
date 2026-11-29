@@ -166,7 +166,7 @@ class TestAnUnmanagedEditSavesWhatItReplaces:
         _custom_doc(table)
         _edit('doc_1', {'content': 'second draft'})
 
-        delete_document(PROJECT, 'doc_1')
+        delete_document(PROJECT, 'doc_1', workspace=None)
 
         left = table.scan()['Items']
         assert not [item for item in left if item['pk'] == version_partition_key(PROJECT, workspace=None)]

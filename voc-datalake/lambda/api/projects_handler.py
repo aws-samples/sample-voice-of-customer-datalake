@@ -298,6 +298,12 @@ BOARD_ROUTES: Final = frozenset({
     ('PUT', '/projects/prioritization/config'),
 })
 
+#: A document's and a persona's delete (3h-S4, part 1): api/projects.py ``delete_document`` and ``delete_persona`` in
+#: the request's scope (the row, the counter, the saved revisions, the avatar objects, the citing documents, the
+#: ``AUDIT#delete`` row naming the workspace). A prototype's delete stays refused in a workspace (3h-S7); the project's
+#: delete waits for its links and jobs (3h-S4, part 2).
+DELETE_ROUTES: Final = frozenset({('DELETE', _DOC), ('DELETE', _PERSONA)})
+
 #: The route families threaded after 3h-S3a, each proved by an isolation suite of its own (the file named), so the
 #: core routes' suite (test_project_routes_workspace.py) covers exactly ``THREADED_ROUTES`` minus these.
 THREADED_FAMILIES: Final[dict[str, frozenset[tuple[str, str]]]] = {
@@ -305,6 +311,7 @@ THREADED_FAMILIES: Final[dict[str, frozenset[tuple[str, str]]]] = {
     'test_decision_routes_workspace.py': DECISION_ROUTES,
     'test_persona_grounding_workspace.py': GROUNDING_ROUTES,
     'test_board_routes_workspace.py': BOARD_ROUTES,
+    'test_deletes_workspace.py': DELETE_ROUTES,
 }
 
 #: The routes that act in the request's workspace (3h-S3a; the product routes since 3h-S3b, the decisions and the
@@ -352,8 +359,8 @@ NOT_YET: Final[dict[tuple[str, str], str]] = {
               ('GET', f'{_P}/product-interview/voice-sessions'), ('POST', f'{_P}/product-interview/voice-sessions'),
               ('GET', f'{_P}/product-interview/voice-sessions/<session_id>'),
               ('POST', f'{_P}/product-interview/voice-sessions/<session_id>/end')),
-    # The deletes.
-    **_family('3h-S4', ('DELETE', _P), ('DELETE', _DOC), ('DELETE', _PERSONA), ('DELETE', f'{_P}/jobs/<job_id>')),
+    # The project's delete (part 2: its review links, comments and jobs go with it).
+    **_family('3h-S4', ('DELETE', _P)),
     # The document comments, the review links and the reviewer routes.
     **_family('3h-S5', ('GET', f'{_DOC}/comments'), ('POST', f'{_DOC}/comments'),
               ('POST', f'{_DOC}/comments/<comment_id>/replies'), ('POST', f'{_DOC}/comments/<comment_id>/resolve'),
@@ -377,6 +384,8 @@ NOT_YET: Final[dict[tuple[str, str], str]] = {
     # document-generator job (the job row and its work) moves here. A decision's Pursue (since 3h-S3c threaded the
     # decisions' create and edit) starts the PR/FAQ generation, the same job.
     **_family('3h-S8', ('POST', f'{_P}/product-extract'), ('POST', f'{_P}/decisions/<document_id>/pursue'),
+              # A job's delete (its row is the deployment's job work until the jobs move).
+              ('DELETE', f'{_P}/jobs/<job_id>'),
               ('POST', f'{_P}/personas/import'), ('POST', f'{_P}/feedback-preview'),
               ('POST', f'{_P}/personas/generate'), ('POST', f'{_P}/research'), ('POST', f'{_P}/document'),
               ('POST', f'{_P}/documents/merge'), ('GET', f'{_P}/jobs/<job_id>'), ('GET', f'{_P}/jobs'),
@@ -948,7 +957,7 @@ def _delete_actor() -> dict[str, str]:
 
 def _delete_persona_as_caller(project_id: str, persona_id: str) -> dict:
     """``delete_persona`` recorded as the request's caller (the project route and the company library)."""
-    return delete_persona(project_id, persona_id, actor=_delete_actor())
+    return delete_persona(project_id, persona_id, workspace=_request_scope().workspace, actor=_delete_actor())
 
 
 @app.post("/projects/<project_id>/personas/<persona_id>/notes")
@@ -1444,7 +1453,7 @@ def api_restore_document_version(project_id: str, document_id: str, version_id: 
 @app.delete("/projects/<project_id>/documents/<document_id>")
 @tracer.capture_method
 def api_delete_document(project_id: str, document_id: str):
-    return delete_document(project_id, document_id, actor=_delete_actor())
+    return delete_document(project_id, document_id, workspace=_request_scope().workspace, actor=_delete_actor())
 
 
 _MAX_TARGET_PROJECT_ID_LENGTH = 128

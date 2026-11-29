@@ -1,0 +1,97 @@
+---
+item: 7.126.00
+test: voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_before_any_read[document-non-member]
+digest: 20d3a6ba14205c73c537e1499e71974f0748b65fe050ad067872cfe955361752
+verdict: ACCEPT
+evaluator: voc-eval/19
+author: voc-mp-d/author
+sha: 31cd8ce0d
+tree: 4338aa6b1fd57d9ecf3e89a22d68ff7d481f5570
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+A project's document delete and persona delete take the request's workspace through 7.103.00's seam (3h-S4 part 1): with the seam on, a member's delete removes the workspace's own document, or its persona and avatar, and nothing of the deployment's or another workspace's; the delete's record names its workspace; a prototype's delete stays refused in a workspace (its HTML is the prototype builder's) and deletes nothing; a workspace viewer deletes nothing; a caller outside the workspace gets the one 404 before any read. With the seam off, as in every deployment until the flip, both deletes are the deployment's as before.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q 'voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_before_any_read[document-non-member]'
+```
+
+Every run below is this command, run from the root of a scratch tree whose files were written from the staged blobs
+of the change (tree 4338aa6b on voc-mp-d's 024bd630f, `git show :PATH`), on Python 3.15.2. Recorded at 31cd8ce0d
+(7.116.00, on origin and an ancestor of the author's HEAD), as voc-lead asked. The author's tree was not edited.
+
+## Break
+
+A workspace's `_load` no longer refuses a caller who is not its member before the workspace row is read.
+
+```diff
+diff --git a/voc-datalake/lambda/shared/workspace.py b/voc-datalake/lambda/shared/workspace.py
+--- a/voc-datalake/lambda/shared/workspace.py
++++ b/voc-datalake/lambda/shared/workspace.py
+@@ -219,10 +219,6 @@
+     # Decision 2: a platform admin enters with full admin rights, a member with a lower role too (audited). The
+     # token's group makes the caller a candidate; the live check decides (a revoked or disabled one is not).
+     enters_as_platform_admin = platform_admin and role != 'admin' and confirm_platform_admin(event)
+-    if role is None and not enters_as_platform_admin:
+-        # Answered before the workspace row is read: a non-member costs the same one read whether or not the
+-        # workspace exists, so neither the answer nor its timing confirms another team's workspace.
+-        raise NotFoundError(NOT_FOUND)
+     meta = consistent_row(table, ws_key(ws), 'META', META_READ_ATTRIBUTES)
+     if meta.get('status') != ACTIVE:
+         raise NotFoundError(NOT_FOUND)
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_deletes_workspace.py F
+voc-datalake/lambda/api/test/test_deletes_workspace.py:117: in test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_before_any_read
+E   AssertionError: assert [(404, {'succ... not found'})] == [(404, {'succ... not found'})]
+FAILED voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_before_any_read[document-non-member]
+========================= 1 failed, 1 warning in 0.82s =========================
+```
+
+## Green
+
+After `workspace.py` was copied back and compared byte-identical to the staged blob:
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_deletes_workspace.py .
+========================= 1 passed, 1 warning in 0.82s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_deletes_workspace.py .
+========================= 1 passed, 1 warning in 0.80s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_deletes_workspace.py .
+========================= 1 passed, 1 warning in 0.80s =========================
+```
+
+(The one warning is the hypothesis plugin's note about `norecursedirs`, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** A non-member deleting A's document must get exactly the one 404 of a workspace id that names no workspace, before any read. Broken, the answer is another 404, not that one (line 117).
+- **Real path.** The projects API runs end to end through the seam, the
+  workspace resolver and the project gate over a moto table (the store edge), each scope with its own document, persona and avatar; the
+  seam's `RESOLVE` is turned on by the fixture (off in the seam-off cases), as the flip will.
+- **Not a tautology.** Statuses, texts and keys are literals or rows read back from the table.
+- **Stable.** Green 3/3 after the restore (and the whole file, 17 passed, before the breaks); moto, no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.

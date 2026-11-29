@@ -1763,6 +1763,104 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.126.00",
+      "aliases": [
+        "7.126.0",
+        "3h-S4"
+      ],
+      "title": "A document's and a persona's delete take their workspace through 7.103.00's seam (the first part of slice 3h-S4 of docs/multi-workspace.md's project plan; no production behaviour change): with the se…",
+      "source": {
+        "changelog": "7.126.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_members_document_delete_removes_their_workspaces_document_only",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/19",
+          "accepted_at": "31cd8ce0d",
+          "digest": "20d3a6ba14205c73c537e1499e71974f0748b65fe050ad067872cfe955361752",
+          "verdict": "docs/test-verdicts/7.126.00/pytest-e0d9237f478d.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_members_persona_delete_removes_their_workspaces_persona_and_avatar_only",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/19",
+          "accepted_at": "31cd8ce0d",
+          "digest": "20d3a6ba14205c73c537e1499e71974f0748b65fe050ad067872cfe955361752",
+          "verdict": "docs/test-verdicts/7.126.00/pytest-43351bc9c1b4.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_workspace_deletes_record_names_its_workspace",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/19",
+          "accepted_at": "31cd8ce0d",
+          "digest": "20d3a6ba14205c73c537e1499e71974f0748b65fe050ad067872cfe955361752",
+          "verdict": "docs/test-verdicts/7.126.00/pytest-ab34490c365c.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_prototypes_delete_is_refused_in_a_workspace_by_name_and_deletes_nothing",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/19",
+          "accepted_at": "31cd8ce0d",
+          "digest": "20d3a6ba14205c73c537e1499e71974f0748b65fe050ad067872cfe955361752",
+          "verdict": "docs/test-verdicts/7.126.00/pytest-9c4cf08ceb6d.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_workspace_viewer_deletes_nothing[persona]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/19",
+          "accepted_at": "31cd8ce0d",
+          "digest": "20d3a6ba14205c73c537e1499e71974f0748b65fe050ad067872cfe955361752",
+          "verdict": "docs/test-verdicts/7.126.00/pytest-ad03382166d9.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_before_any_read[document-non-member]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/19",
+          "accepted_at": "31cd8ce0d",
+          "digest": "20d3a6ba14205c73c537e1499e71974f0748b65fe050ad067872cfe955361752",
+          "verdict": "docs/test-verdicts/7.126.00/pytest-81fd312e139c.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_deletes_workspace.py::test_with_the_seam_off_a_document_delete_is_the_deployments_whatever_the_header",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/19",
+          "accepted_at": "31cd8ce0d",
+          "digest": "20d3a6ba14205c73c537e1499e71974f0748b65fe050ad067872cfe955361752",
+          "verdict": "docs/test-verdicts/7.126.00/pytest-135df3327e4f.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_deletes_workspace.py::test_with_the_seam_off_a_persona_delete_is_the_deployments_whatever_the_header",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/19",
+          "accepted_at": "31cd8ce0d",
+          "digest": "20d3a6ba14205c73c537e1499e71974f0748b65fe050ad067872cfe955361752",
+          "verdict": "docs/test-verdicts/7.126.00/pytest-61e0ed0a99c8.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

@@ -547,11 +547,11 @@ class TestDeletePersona:
     @pytest.mark.usefixtures('no_table')
     def test_without_a_table_the_refusal_names_it(self):
         with pytest.raises(ConfigurationError) as exc:
-            projects.delete_persona('p1', 'per_1')
+            projects.delete_persona('p1', 'per_1', workspace=None)
         assert str(exc.value) == TABLE_NOT_CONFIGURED
 
     def test_the_transaction_deletes_the_row_and_decrements_a_live_project(self, table):
-        result = projects.delete_persona('p1', 'per_1')
+        result = projects.delete_persona('p1', 'per_1', workspace=None)
         table.meta.client.transact_write_items.assert_called_once_with(TransactItems=[
             {
                 'Delete': {
@@ -579,7 +579,7 @@ class TestDeletePersona:
         error = RuntimeError('boom')
         table.meta.client.transact_write_items.side_effect = error
         with pytest.raises(ServiceError) as exc:
-            projects.delete_persona('p1', 'per_1')
+            projects.delete_persona('p1', 'per_1', workspace=None)
         assert str(exc.value) == 'Failed to delete persona'
         assert exc.value.__cause__ is error
         log.exception.assert_called_once_with('Failed to delete persona: boom')

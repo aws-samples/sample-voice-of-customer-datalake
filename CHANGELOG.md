@@ -17,6 +17,73 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.126.00] - 2026-11-29
+
+A document's and a persona's delete take their workspace through 7.103.00's seam (the first part of slice 3h-S4 of
+docs/multi-workspace.md's project plan; no production behaviour change): with the seam's `RESOLVE` off, as in every
+deployment until the flip (3h-S12), the projects API keeps ignoring `X-Workspace-Id`, and both deletes act on the
+deployment's project exactly as before. Tests turn the seam on to prove the routes are ready.
+
+### Changed
+
+- **The routes threaded** (`api/projects_handler.py` `DELETE_ROUTES`, 2, in `THREADED_ROUTES`):
+  `DELETE /projects/{id}/documents/{document_id}` and `DELETE /projects/{id}/personas/{persona_id}` pass the request's
+  scope to `api/projects.py` `delete_document` and `delete_persona`, which take `workspace` as a required keyword.
+- **What a delete reaches, in the workspace**: the row and the project's counter in the workspace's project
+  partition; a managed document's version history; an unmanaged document's saved revisions (the workspace's version
+  partition); the persona's avatar objects under `ws/{ws}/avatars/` (only those the project owns); the workspace's
+  documents that cited what went (`deleted_sources`); and the `AUDIT#delete` row, whose target names the workspace
+  (`workspace`, as the product documents' delete since 7.106.00). With no workspace every key is the deployment's and
+  the audit target names none, as before.
+- **A prototype's delete stays refused in a workspace**, by name, before anything is written (`PROTOTYPE_BUILDER_STORE`,
+  3h-S7): its HTML is the prototype builder's.
+- **Still refused in a workspace**: the project's delete (`NOT_YET`, 3h-S4's part 2: its review links, comment
+  partitions and job rows go with it, so it waits for 3h-S5 and 3h-S8); a job's delete now waits under 3h-S8, with
+  the jobs.
+- Not yet: the projects role's grant on one workspace id's `ws/{id}/avatars/*` comes with 3h-S6 (serving a workspace's
+  avatars). No workspace avatar can exist before then (its writes, a regenerated avatar and a generation, wait for
+  3h-S6 and 3h-S8); the delete already looks under the workspace's own prefix, and an owner it cannot read is left
+  alone (fail safe). And a workspace's delete records are rows of the deployment's `AUDIT#delete` partition, their
+  target naming the workspace, as the product documents' (7.106.00) and a chat's are: the workspace's own audit
+  partition for deletes is a follow-up.
+
+### Upgrade notes
+
+- Nothing to do: no workspace reaches these routes until the flip. A deployment's deletes keep their keys and audit
+  rows.
+
+### Tests
+
+- `lambda/api/test/test_deletes_workspace.py` (new, 17 cases, each route its own case for the 404s): with the seam on,
+  in moto, two workspaces and a deployment project, each holding the same document, persona, saved revision, citing
+  document and avatar object: A's editor naming B, a non-member and the deployment's `admins` each get the one 404 of a
+  workspace id that names no workspace before the gate or a delete is reached; B's member gets, for A's project, the
+  404 of a project that exists nowhere; A's viewer deletes nothing (403); a member's document delete removes A's
+  document and its saved revision only, moves A's counter and marks A's citing document; a persona delete removes A's
+  persona and, in moto (the role's grant comes with 3h-S6), its avatar object under `ws/{A}/` only; both deletes' audit rows name A; a prototype's delete is refused
+  by name and deletes nothing; with the seam off both deletes are the deployment's whatever the header names. Seen red
+  on 7.123.00's code: 9 of the 17 (both routes refused in a workspace, `DELETE_ROUTES` missing); the other 8 are pins.
+- The deletes' existing suites name the deployment (`workspace=None`) on every direct call.
+- The keyword guard's ratchet (`LITERAL_NONE`) goes from 216 to 209 (`api/projects.py` 41 to 34), and the raw-access
+  count of `api/projects.py`'s project accessors from 11 to 10.
+
+### Tenet check
+
+Tenets touched: D8, D4, D5, 4, 6, 7 (TENETS.md).
+
+- **D8, each workspace is its own boundary** (advanced): a workspace's document and persona deletes remove only that
+  workspace's rows, revisions and objects, proved before any workspace can reach them; another workspace's member and
+  a non-member get the one 404 before any read.
+- **D4, full audit and lineage** (held): every delete is recorded, its target naming the workspace; the citing
+  documents keep the deleted ids in their lineage and say what went.
+- **D5, deletes are recorded** (held): no new delete path; the same deletes, scoped.
+- **4, headless by design** (held): the change is in the API.
+- **6, build it as if it is already a service** (held): no new grant; the avatar grant waits for 3h-S6, written down.
+- **7, fully serverless** (held): no new resource; the same bounded reads and deletes.
+
+What it is not: no workspace reaches these routes yet (the flip, 3h-S12); the project's delete and a job's delete are
+later parts; a prototype's delete waits for 3h-S7.
+
 ## [7.125.00] - 2026-11-29
 
 A test fix: the Kiro harness's continuation test reads the continuing session's own transcript chunks, so it no longer

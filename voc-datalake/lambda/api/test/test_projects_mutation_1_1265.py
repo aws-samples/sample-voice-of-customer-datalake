@@ -1241,7 +1241,7 @@ class TestOwnedAvatarKeys:
         }
         client = MagicMock()
         with patch.object(projects, 'avatar_object_owner', side_effect=lambda _c, _b, key: owners[key]) as owner:
-            owned = projects._owned_avatar_keys(client, 'the-bucket', 'proj_1', ['p1', 'p2'])
+            owned = projects._owned_avatar_keys(client, 'the-bucket', 'proj_1', ['p1', 'p2'], workspace=None)
         assert owned == ['avatars/p1.png', 'avatars/p1.webp']
         assert owner.call_args_list == [call(client, 'the-bucket', key) for key in owners]
         log.warning.assert_called_once_with(
@@ -1251,14 +1251,14 @@ class TestOwnedAvatarKeys:
 
     def test_unknown_owners_are_neither_owned_nor_foreign(self, log):
         with patch.object(projects, 'avatar_object_owner', return_value=None):
-            assert projects._owned_avatar_keys(MagicMock(), 'b', 'proj_1', ['p1']) == []
+            assert projects._owned_avatar_keys(MagicMock(), 'b', 'proj_1', ['p1'], workspace=None) == []
         log.warning.assert_not_called()
 
 
 class TestDeleteProjectAvatarObjects:
     def test_no_personas_means_no_client_at_all(self):
         with patch.object(projects, 'get_s3_client') as client:
-            projects._delete_project_avatar_objects('proj_1', 'b', [])
+            projects._delete_project_avatar_objects('proj_1', 'b', [], workspace=None)
         client.assert_not_called()
 
     def test_every_version_of_each_owned_key_goes_and_the_refused_count_is_reported(self):
@@ -1268,8 +1268,8 @@ class TestDeleteProjectAvatarObjects:
                 patch.object(projects, '_owned_avatar_keys', return_value=keys) as owned, \
                 patch.object(projects, 'delete_every_version_of_keys', return_value=1) as sweep, \
                 patch.object(projects, '_report_failed_deletes') as report:
-            projects._delete_project_avatar_objects('proj_1', 'the-bucket', ['p1'])
-        owned.assert_called_once_with(client, 'the-bucket', 'proj_1', ['p1'])
+            projects._delete_project_avatar_objects('proj_1', 'the-bucket', ['p1'], workspace=None)
+        owned.assert_called_once_with(client, 'the-bucket', 'proj_1', ['p1'], workspace=None)
         sweep.assert_called_once_with(client, 'the-bucket', keys)
         report.assert_called_once_with(1, 'proj_1', 'persona avatars')
 
@@ -1277,7 +1277,7 @@ class TestDeleteProjectAvatarObjects:
         client = MagicMock()
         with patch.object(projects, 'get_s3_client', return_value=client), \
                 patch.object(projects, '_owned_avatar_keys', return_value=[]):
-            projects._delete_project_avatar_objects('proj_1', 'b', ['p1'])
+            projects._delete_project_avatar_objects('proj_1', 'b', ['p1'], workspace=None)
         client.delete_objects.assert_not_called()
 
 

@@ -146,7 +146,7 @@ class TestTheDeleteSweepsCoverBothLayouts:
         world.put(theirs_nested, owner='proj-b')
         world.seed()
 
-        assert projects.delete_persona(PROJECT, PERSONA) == {'success': True}
+        assert projects.delete_persona(PROJECT, PERSONA, workspace=None) == {'success': True}
 
         assert world.keys() == {theirs_nested}
 
