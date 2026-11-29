@@ -2299,6 +2299,35 @@
         "reviewed_by": "voc-eval2/1",
         "reviewed_at": "15c51a36e"
       }
+    },
+    {
+      "id": "7.137.00",
+      "aliases": [
+        "7.137.0"
+      ],
+      "title": "The form preview window clears its resize check when it closes, so no timer outlives the page.",
+      "source": {
+        "changelog": "7.137.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/FeedbackForms/preview/window/previewWindow.test.ts",
+          "name": "the preview window > leaves no timer behind when it is torn down while a resize settles",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/33",
+          "accepted_at": "a7c576ec6",
+          "digest": "a137d54680238739cc612742462d6533f64fded254814194bd645f9725879f60",
+          "verdict": "docs/test-verdicts/7.137.00/vitest-76f84db922c2.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

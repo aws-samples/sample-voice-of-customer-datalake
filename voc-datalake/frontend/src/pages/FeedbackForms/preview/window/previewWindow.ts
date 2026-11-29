@@ -111,14 +111,17 @@ function reflectSize(shell: Shell, words: Words): WindowPreset | null {
   return preset
 }
 
-/** Resize the window so the form gets the preset's viewport; says so when the browser keeps the size. */
-function resizeWindow(shell: Shell, words: Words, preset: WindowPreset): void {
+/**
+ * Resize the window so the form gets the preset's viewport; says so when the browser keeps the size. Answers the
+ * settle check's timer, which the page clears on its teardown (and before the next resize starts its own).
+ */
+function resizeWindow(shell: Shell, words: Words, preset: WindowPreset): number {
   const { width, height } = WINDOW_PRESETS[preset]
   const chromeX = Math.max(0, window.outerWidth - window.innerWidth)
   const chromeY = Math.max(0, window.outerHeight - window.innerHeight)
   shell.status.textContent = ''
   window.resizeTo(width + chromeX, height + WINDOW_TOOLBAR_PX + chromeY)
-  window.setTimeout(() => {
+  return window.setTimeout(() => {
     if (reflectSize(shell, words) !== preset) shell.status.textContent = words('resizeRefused')
   }, RESIZE_SETTLE_MS)
 }
@@ -258,9 +261,15 @@ export async function bootPreviewWindow(root: HTMLElement): Promise<() => void> 
   }
   const shell = buildShell(root, words, address)
   reflectSize(shell, words)
+  // The settle check of the last resize, if it has not run yet: one at a time, and none outliving the page.
+  const settle: { timer: number | undefined } = { timer: undefined }
+  const resize = (preset: WindowPreset) => {
+    window.clearTimeout(settle.timer)
+    settle.timer = resizeWindow(shell, words, preset)
+  }
   shell.size.addEventListener('change', () => {
     const chosen = WINDOW_PRESET_IDS.find((id) => id === shell.size.value)
-    if (chosen !== undefined) resizeWindow(shell, words, chosen)
+    if (chosen !== undefined) resize(chosen)
   })
   const current = { address, session: startSession(address, shell, words) }
   const onResize = () => reflectSize(shell, words)
@@ -274,11 +283,12 @@ export async function bootPreviewWindow(root: HTMLElement): Promise<() => void> 
       current.session = startSession(next, shell, words)
     }
     current.address = next
-    if (!next.tab) resizeWindow(shell, words, next.preset)
+    if (!next.tab) resize(next.preset)
   }
   window.addEventListener('resize', onResize)
   window.addEventListener('hashchange', onAddress)
   return () => {
+    window.clearTimeout(settle.timer)
     window.removeEventListener('resize', onResize)
     window.removeEventListener('hashchange', onAddress)
     current.session.close()

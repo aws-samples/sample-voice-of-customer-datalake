@@ -113,6 +113,17 @@ describe('the preview window', () => {
     expect(FakeBroadcastChannel.named(`voc-form-preview:${SESSION}`)).toStrictEqual([first.channel])
   })
 
+  it('leaves no timer behind when it is torn down while a resize settles', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    await boot(`#s=${SESSION}&ui=en&p=phone`)
+    // A new address in the same window resizes it, and the resize is checked once the window has settled.
+    window.location.hash = `#s=${SESSION}&ui=en&p=tablet`
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+    for (const teardown of teardowns.splice(0)) teardown()
+    // (a timer left pending fires after the page, or a spec's environment, is gone: `window` undefined)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('says where it opens from when its address has no session', async () => {
     await boot('#p=phone')
     expect(document.body.textContent).toBe('Open this preview from the form builder.')

@@ -17,6 +17,38 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.137.00] - 2026-11-29
+
+The form preview window clears its resize check when it closes, so no timer outlives the page. This removes the
+cause of the frontend suite's unhandled `ReferenceError: window is not defined`, which turned full validates red
+although every test passed. No change for the person previewing a form.
+
+### Fixed
+
+- **The preview window's resize check outlived the page** (`frontend/src/pages/FeedbackForms/preview/window/previewWindow.ts`).
+  - A resize (from the size choice, or a new address in the same window) checks 600 ms later whether the browser
+    kept the size, through a `setTimeout` that nothing cleared.
+  - In `previewWindow.test.ts`, a spec's own address change could reach the page late and resize it. When the
+    suite ran slowly, the pending check fired after the spec's environment was gone: 4 unhandled errors from
+    `reflectSize`, and a red run with nothing failing.
+  - The page now keeps the last resize's check, clears it before the next resize starts its own, and clears it
+    in its teardown. A resize's check runs as before, and a superseded one no longer runs.
+
+### Tests
+
+- `previewWindow.test.ts` › "the preview window › leaves no timer behind when it is torn down while a resize
+  settles": fake timers, a resize, the teardown, then no timer left. It was red before this release ("expected 1
+  to be +0").
+
+### Tenet check
+
+- **6, build it as if it is already a service** (held): a run that is red has something to fix. The preview's own
+  behaviour is unchanged.
+- No data, route, stack or stored-data change. The web app's asset moves with the build. In the CDK baseline only
+  the template hashes move: the Lambda code assets and the version.
+
+What it is not: no change to the preview's sizes, its messages or its channel.
+
 ## [7.136.00] - 2026-11-29
 
 Tooling only: the roadmap gate's `register` refuses a case id on a pytest test that is not parametrized, and
