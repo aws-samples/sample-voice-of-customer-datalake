@@ -17,6 +17,33 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.180.00] - 2026-11-29
+
+A fix to 7.149.00 (its final review's deferred should-fix): the run control's read before a decision point can no
+longer keep a run from it.
+
+### Fixed
+
+- **A failed pre-write read raised into the supervisor** (`engineering/runtime/runs.py`
+  `TableRunControl._waiting_at`). Since 7.149.00 the run control reads the run before sending it to a decision point,
+  to tell an arrival at its flow's approval step from a run waiting there already. That read sat outside any guard: a
+  throttled or failed `GetItem` raised before the decision point was written. Now a failed read is logged and counts as an arrival: the decision point is written as before, and the
+  approval hook is called. A run waiting at its approval step never ends, so a skipped hook would leave it with no
+  draft; a call too many costs one handed-on invocation and drafts nothing (the draft is once per run).
+
+### Tests
+
+- `engineering/runtime/test/test_engineering_needs_human_read_fails.py`, on moto: a first read that fails still sends
+  the run to `flow:approval` and calls the hook once; the next arrival, read, calls it no more (red before this
+  release: the read's error raised).
+
+### Tenet check
+
+- **6, build it as if it is already a service** (advanced): a best-effort read no longer fails the step it serves.
+- No route, stack or stored-data change. The CDK baseline moves only with the version.
+
+What it is not: no change to when the hook fires on a read that succeeds.
+
 ## [7.179.00] - 2026-11-29
 
 A fix to an erasure's review list (TENETS.md D5, follow-up d). A row seen again in another whole file left that file

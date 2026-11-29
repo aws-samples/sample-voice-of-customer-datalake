@@ -2968,6 +2968,35 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.180.00",
+      "aliases": [
+        "7.180.0"
+      ],
+      "title": "A fix to 7.149.00 (its final review's deferred should-fix): the run control's read before a decision point can no longer keep a run from it.",
+      "source": {
+        "changelog": "7.180.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_needs_human_read_fails.py::test_a_failed_pre_write_read_still_sends_the_run_to_its_point_and_calls_the_hook_once",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/79",
+          "accepted_at": "265072766",
+          "digest": "3dcff85080bfdcc56f11268fa318a4feaebd263e2e16e1942969e9ab19d54766",
+          "verdict": "docs/test-verdicts/7.180.00/pytest-2eb403ba0a35.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lambda/engineering/runtime/test/test_engineering_needs_human_read_fails.py::test_a_failed_pre_write_read_still_sends_the_run_to_its_point_and_calls_no_hook"
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

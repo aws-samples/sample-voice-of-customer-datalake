@@ -934,7 +934,16 @@ class TableRunControl:
             self._approval(run_id, reason)
 
     def _waiting_at(self, run_id: str, reason: str) -> bool:
-        run = self._runs.get(run_id)
+        """Whether the run waits at ``reason`` already. A read that fails counts as not waiting, logged, never raised
+        (7.180.00): the decision point is written all the same, and the hook may fire once more than needed, which
+        costs one handed-on invocation and drafts nothing (the draft is once per run, its ``KPACKRUN#`` claim); a run
+        waiting at its approval step never ends, so a hook skipped here would leave it with no draft."""
+        try:
+            run = self._runs.get(run_id)
+        except (ClientError, BotoCoreError):
+            logger.exception('engineering runtime: the run could not be read before its decision point',
+                             extra={'run_id': run_id, 'decision_point': reason})
+            return False
         return run is not None and run.status == 'needs_human' and run.waiting_at == reason
 
     def _approval(self, run_id: str, reason: str) -> None:
