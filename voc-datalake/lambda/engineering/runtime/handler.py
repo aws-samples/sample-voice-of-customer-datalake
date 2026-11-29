@@ -40,6 +40,9 @@
   ``-c engineeringCrossRunLearn=weekly``): the transcripts' index's flows listed (at most 100) and each handed on as an
   invocation of its own, as the retrospective hands on its failures; with it: that flow's pass this ISO week (once:
   its week's create-only claim), one model call at most, its proposals only proposals. Never raises.
+- ``{"action": "draft_pack", "run_id"}`` (7.149.00): handed on by the run control when a run reaches its flow's
+  approval step (an ``end`` step at a person); with the run still waiting at that step (its plan read again here), an
+  Understand run's mapped packages are drafted as packs (``understand_end``, once per run). Never raises.
 - ``{"action": "tick"}``: the supervisor's EventBridge rule, every minute while any run is listed
   (``supervisor.Supervisor.tick``), then settled; records the heartbeat metrics.
 - Settling: an ended run without a live agent is no longer listed (``RunStore.release``), its retrospective handed
@@ -118,7 +121,7 @@ from engineering import readiness
 from engineering.board.store import COORDINATE_TASK, COORDINATOR, MAX_AGENTS, BoardError, BoardStore
 from engineering.connectors.cache_layout import FSCK_REJECTED, NO_COMMIT
 from engineering.connectors.identity import AGENT_ROLES, WORKSPACE
-from engineering.flow.conductor import FlowError
+from engineering.flow.conductor import HUMAN, FlowError
 from engineering.flow.settings import LearnSettings, learn_settings
 from engineering.runtime import caps, egress, harness_switch, run_signals
 from engineering.runtime import stop as run_stop
@@ -345,6 +348,14 @@ def _gate_record(key: str) -> GateRecord | None:
     return read_gate_record(workspace, key)
 
 
+def _hook_approval(supervisor: Supervisor) -> None:
+    """(7.149.00) The approval step's pack draft (``_draft_at_approval``) hooked on the supervisor's run control here,
+    in the runtime function's ``tick``, the one place that sends a run to its flow's decision points; never in the
+    start or delivery functions, which build the same supervisor but neither tick nor hold the draft's stores."""
+    if isinstance(supervisor.control, TableRunControl):
+        supervisor.control.on_approval = _draft_at_approval
+
+
 def _runs() -> RunStore:
     from shared.aws import get_dynamodb_resource
     return RunStore(get_dynamodb_resource().Table(os.environ['ENGINEERING_TABLE']), gate_records=_gate_record)
@@ -352,7 +363,9 @@ def _runs() -> RunStore:
 
 def tick(_event: Mapping[str, Any]) -> dict[str, Any]:
     now = clock()
-    statuses = _supervisor().tick(int(now))
+    supervisor = _supervisor()
+    _hook_approval(supervisor)
+    statuses = supervisor.tick(int(now))
     _finish_stops(int(now))
     _settle()
     # Embedded metrics (no API call), only while the rule runs: the heartbeat alarm's and the run monitor's.
@@ -1334,16 +1347,59 @@ def _hand_on(event: dict[str, Any]) -> None:
     """``event`` to this function again, asynchronously (``_function_name``: the invocation's own): the
     retrospective and each failure it takes to the coach run in invocations of their own, so a model call never
     holds up a run's end or another failure. Best effort: logged, never raised. With no function name (a local
-    run, the tests) it runs here and now."""
+    run, the tests) it runs here and now. (7.149.00) Except the approval step's pack draft (``draft_pack``), which is
+    only ever handed on: with no function name (a local run, or the start and delivery functions, which build the
+    supervisor too but neither name ``_function_name`` nor hold the draft's stores) nothing is run, and the run's end
+    still drafts."""
     try:
         if not _function_name:
+            if event.get('action') == 'draft_pack':
+                logger.info('engineering pack: not in the runtime function; the draft waits for the run\'s end',
+                            extra={'run_id': event.get('run_id')})
+                return
             retrospective(event)
             return
         from shared.aws import invoke_lambda_async
         invoke_lambda_async(_function_name, event)
     except Exception:
-        logger.exception('engineering runtime: the learning step was not started',
-                         extra={'run_id': event.get('run_id'), 'failure': event.get('failure')})
+        logger.exception('engineering runtime: a handed-on step was not started', extra={
+            'run_id': event.get('run_id'), 'action': event.get('action'), 'failure': event.get('failure')})
+
+
+def _draft_at_approval(run_id: str) -> None:
+    """The run control's ``on_approval`` (7.149.00): the run's pack draft handed on (``_hand_on``) to an invocation
+    of its own of voc-engineering-runtime, asynchronously, never run here."""
+    _hand_on({'action': 'draft_pack', 'run_id': run_id})
+
+
+def draft_pack_action(event: Mapping[str, Any]) -> dict[str, Any]:
+    """The ``draft_pack`` action (7.149.00): ``{"run_id"}``, handed on when a run reaches its flow's approval step;
+    an Understand run waiting there has its mapped packages drafted as packs (``understand_end``, ``at_approval``),
+    once per run, the run's later end drafting nothing more. Best effort: answered, never raised."""
+    run_id = str(event.get('run_id', ''))
+    try:
+        check_run_id(run_id)
+    except RuntimeRefused:
+        logger.warning('engineering pack: the draft was refused a run id', extra={'run_id': run_id[:64]})
+        return {'run_id': run_id[:64], 'outcome': 'failed'}
+    if not _at_approval_step(run_id):
+        # (a blocked step's notes may be partial, and the draft is once per run: never drafted from one)
+        logger.info('engineering pack: the run is not at its approval step', extra={'run_id': run_id})
+        return {'run_id': run_id, 'outcome': 'not_at_approval'}
+    drafts = draft_pack_at_end(run_id, remaining_ms=_remaining_ms, at_approval=True)
+    return {'run_id': run_id, 'outcome': drafts.outcome}
+
+
+def _at_approval_step(run_id: str) -> bool:
+    """Whether the run's plan, read now, has it waiting at an ``end`` step at a person (``conductor.HUMAN``); False
+    for no flow, a blocked or stopped step, or a read that fails (logged)."""
+    try:
+        plan = _runs().flow_plan(run_id)
+    except Exception:
+        logger.exception('engineering pack: the run\'s flow could not be read', extra={'run_id': run_id})
+        return False
+    state = None if plan is None else plan.steps.get(plan.at)
+    return state is not None and state.status == HUMAN
 
 
 def _learning() -> LearningLoop:
@@ -2200,7 +2256,7 @@ ACTIONS: Final[dict[str, Callable[[Mapping[str, Any]], dict[str, Any]]]] = {
     'start_run': start_run, 'end_run': end_run, 'tick': tick, 'launch': launch, 'signal': signal_action,
     'retrospective': retrospective, 'launch_coordinator': launch_coordinator, 'reactions': reactions_action,
     'stop_run': stop_run_action, 'finish_stop': finish_stop_action, 'seed_restart': seed_restart_action,
-    'learn_cross_run': learn_cross_run,
+    'learn_cross_run': learn_cross_run, 'draft_pack': draft_pack_action,
 }
 
 

@@ -42,7 +42,8 @@ from engineering.knowledge.notes import MAX_LINE_BYTES, MAX_NOTES, CitationRules
 from engineering.knowledge.refresh import publish_refresh
 from engineering.knowledge.store import Actor, PackError, PackStore
 from engineering.knowledge.workspaces import ROOT, Package
-from engineering.rows import run_rows, string_attr
+from engineering.rows import get_row, run_pk, run_rows, string_attr
+from engineering.runtime.runs import flow_step
 from engineering.runtime.triage_end import FAILED, ended_meta, on_run_end_stores, run_tasks
 from engineering.workspace.layout import SHA, parse_agent_key
 from shared.logging import logger
@@ -172,21 +173,35 @@ def read_notes(workspace: Any, mapped: Mapping[str, _Mapped]) -> tuple[dict[str,
 
 
 def draft_pack(run_id: str, *, client: Any, table: str, workspace: Any, store: PackStore,
-               remaining_ms: Callable[[], int] | None = None) -> PackDrafts:
+               remaining_ms: Callable[[], int] | None = None, at_approval: bool = False) -> PackDrafts:
     """The ended run's packs drafted (the module's doc); what came of it. ``remaining_ms``: the invocation's time left
-    (Lambda's ``get_remaining_time_in_millis``; None: no limit), checked before each publish. Never raises: what an AWS
-    call, a store's refusal (``claim_run``'s ``PackError`` included) or a record off its shape raises is logged and
-    answered ``failed``."""
+    (Lambda's ``get_remaining_time_in_millis``; None: no limit), checked before each publish. ``at_approval``
+    (7.149.00): a run waiting at its flow's decision point counts too (``waiting_meta``), so its approver has a draft
+    to approve. Never raises: what an AWS call, a store's refusal (``claim_run``'s ``PackError`` included) or a record
+    off its shape raises is logged and answered ``failed``."""
     try:
-        return _draft(run_id, client=client, table=table, workspace=workspace, store=store, remaining_ms=remaining_ms)
+        return _draft(run_id, client=client, table=table, workspace=workspace, store=store, remaining_ms=remaining_ms,
+                      at_approval=at_approval)
     except (ClientError, BotoCoreError, OSError, ValueError, KeyError, TypeError, PackError):
         logger.exception('engineering pack: the draft failed', extra={'run_id': run_id})
         return PackDrafts(FAILED)
 
 
+def waiting_meta(client: Any, table: str, run_id: str) -> dict[str, Any] | None:
+    """The run's META while it waits at a decision point of its flow (``needs_human`` at ``flow:<step>``: the
+    supervisor's ``TableRunControl`` hands the draft on only from the flow's approval step); None otherwise, read
+    again here, since a Resume or a Stop may land between the hand-on and this read."""
+    meta = get_row(client, table, {'pk': {'S': run_pk(WORKSPACE, run_id)}, 'sk': {'S': 'META'}})
+    if meta is None or string_attr(meta, 'status') != 'needs_human':
+        return None
+    return meta if flow_step(string_attr(meta, 'needs_human')) else None
+
+
 def _draft(run_id: str, *, client: Any, table: str, workspace: Any, store: PackStore,
-           remaining_ms: Callable[[], int] | None) -> PackDrafts:
+           remaining_ms: Callable[[], int] | None, at_approval: bool = False) -> PackDrafts:
     meta = ended_meta(client, table, run_id)
+    if meta is None and at_approval:
+        meta = waiting_meta(client, table, run_id)
     if meta is None:
         return PackDrafts(NOT_ENDED)
     connection, commit = string_attr(meta, 'connection'), string_attr(meta, 'commit')
@@ -255,12 +270,13 @@ def _publish(store: PackStore, connection: str, commit: str, package: str, notes
     return True
 
 
-def draft_pack_at_end(run_id: str, *, remaining_ms: Callable[[], int] | None = None) -> PackDrafts:
+def draft_pack_at_end(run_id: str, *, remaining_ms: Callable[[], int] | None = None,
+                      at_approval: bool = False) -> PackDrafts:
     """``draft_pack`` on this function's clients (voc-engineering-runtime: its table and its workspace bucket, the
-    stores looked up at the call) within ``remaining_ms``; ``failed`` where the deployment names neither. Never
-    raises."""
+    stores looked up at the call) within ``remaining_ms`` (``at_approval``: ``draft_pack``'s); ``failed`` where the
+    deployment names neither. Never raises."""
     return on_run_end_stores(
         run_id, lambda client, table, workspace: draft_pack(
             run_id, client=client, table=table, workspace=workspace, store=PackStore(client, table, workspace),
-            remaining_ms=remaining_ms),
+            remaining_ms=remaining_ms, at_approval=at_approval),
         failed=PackDrafts(FAILED), message='engineering pack: the draft could not start')

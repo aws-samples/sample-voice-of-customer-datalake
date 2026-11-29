@@ -182,14 +182,14 @@ describe('a step\'s status', () => {
     expect(stepStatus('prerequisites', facts(), choices())).toBe('done')
   })
 
-  it('is skipped as chosen, else to do, or arriving in 7.52 for Understand and Tenets', () => {
+  it('is skipped as chosen, else to do, or a review step for Understand and Tenets', () => {
     const none = facts({ apps: 0 })
     expect([
       stepStatus('prerequisites', none, choices({ prerequisites: 'skipped' })),
       stepStatus('bug_fixer', none, choices()),
       stepStatus('understand', none, choices()),
       stepStatus('tenets', none, choices({ tenets: 'skipped' })),
-    ]).toStrictEqual(['skipped', 'todo', 'later', 'skipped'])
+    ]).toStrictEqual(['skipped', 'todo', 'review', 'skipped'])
   })
 
   it('takes "done" as chosen only for the last step: a step the deployment can tell is never marked done by hand', () => {
@@ -197,7 +197,7 @@ describe('a step\'s status', () => {
       stepStatus('ready', facts(), choices({ ready: 'done' })),
       stepStatus('bug_fixer', facts(), choices({ bug_fixer: 'done' })),
       stepStatus('understand', facts(), choices({ understand: 'done' })),
-    ]).toStrictEqual(['done', 'todo', 'later'])
+    ]).toStrictEqual(['done', 'todo', 'review'])
   })
 })
 
@@ -224,7 +224,7 @@ describe('the recommended order', () => {
 
   it('locks none: every open step can be skipped', () => {
     expect(SETUP_STEP_IDS.filter((step) => canSkip(step, 'todo'))).toStrictEqual(SETUP_STEP_IDS.filter((step) => step !== 'ready'))
-    expect([canSkip('triage', 'later'), canSkip('triage', 'done'), canSkip('triage', 'skipped')]).toStrictEqual([true, false, false])
+    expect([canSkip('triage', 'review'), canSkip('triage', 'done'), canSkip('triage', 'skipped')]).toStrictEqual([true, false, false])
   })
 
   it('counts the steps that can be done in this release', () => {

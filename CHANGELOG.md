@@ -17,6 +17,93 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.149.00] - 2026-11-29
+
+A fix to KB-1 (7.120.00): an Understand run that finishes its steps and waits at its approval step now drafts its
+knowledge packs there, so its approver has a draft to approve. Before this, only an ended run was drafted. A run
+waiting at a person counts as live, so the approver found nothing to approve until someone stopped the run. With it,
+the setup guide's two review steps lose their stale "Arrives in 7.52" label.
+
+### Fixed
+
+- **A run waiting at its approval step drafted no pack** (`engineering/runtime/understand_end.py`, `runs.py`,
+  `handler.py`).
+  - The draft read only a run whose META status was done, failed or stopped (`triage_end.ended_meta`). A run at
+    `flow:approval` is `needs_human`, which is live, so the draft answered `not_ended`. The 72-hour learn sweep's
+    retrospective met the same check.
+  - The supervisor's run control (`TableRunControl.needs_human`) now calls its new `on_approval` hook when it sends a
+    run to a decision point of its flow, once per arrival, and only when the conductor's plan has the run at an `end`
+    step at a person (`conductor.HUMAN`: every step before it done). It never fires for a blocked or stopped step,
+    another kind of decision point, or a run that was already waiting there. A hook that fails is logged and never
+    keeps the run from its decision point.
+  - The runtime's hook hands a new `draft_pack` action (`{"run_id"}`) on to its own function, asynchronously. The
+    draft then runs in an invocation of its own, with its own time. The hook is set on the supervisor's run control
+    by the runtime function's `tick` (`handler._hook_approval`), the one place that sends a run to its flow's
+    decision points. The start and delivery functions build the same supervisor without the draft's stores and never
+    tick, so they never reach the draft's code; and `_hand_on` never runs a `draft_pack` in a function with no name. The action reads the run's plan again and drafts only while the run
+    still waits at an `end` step at a person: a blocked step's notes may be partial, and the draft is once per run.
+    `draft_pack(..., at_approval=True)` then also accepts a META still waiting at a `flow:` decision point, read again
+    at the draft, since a Resume or a Stop may land in between.
+  - Once per run, as before: the run's create-only `KPACKRUN#<run>` row is written before the first draft, so the
+    run's later end (its Stop, or the flow's end) drafts nothing more.
+  - The hook also fires when another flow reaches an end at a person (the bug hunt's `flow:human`). There the handed-on
+    draft finds no fanned-out packages and answers at once, so each such stop costs one small extra invocation.
+  - Runs that waited at their approval step before this release are not drafted after the fact. Their Stop still drafts
+    them, through the ended-run path.
+- **The setup guide's stale label.** Understand the repository and Tenets said "Arrives in 7.52" in every language,
+  long after both shipped. They are review steps: a draft to review whenever its run has made one, which the guide
+  never finds done, so they stay out of its count. Their status is now `review`, labelled "Review" in all nine
+  languages (`setupGuideRules.ts`, `StepNav.tsx`). No other "Arrives in" label is left.
+
+### Tests
+
+- `engineering/runtime/test/test_engineering_understand_approval.py`, on moto:
+  - a run waiting at `flow:approval` with its mappers done is drafted, and its `KPACKRUN#` row written (red before
+    this release: no `at_approval`);
+  - the run's later end drafts nothing more;
+  - the ended-run path still refuses a waiting run;
+  - a run waiting at `coordinator`, or one resumed before the draft ran, is not drafted;
+  - the `draft_pack` action drafts at the approval step, drafts nothing off it, and refuses a run id that is not one.
+- `engineering/runtime/test/test_engineering_run_approval.py`, on the Understand template:
+  - reaching `approval` calls `on_approval` once, and not again while the run waits;
+  - another decision point, or a blocked step named by its decision point, calls nothing;
+  - a hook that fails leaves the run at its point, and a control without a hook is unchanged;
+  - the runtime's hook hands `draft_pack` on;
+  - the action's own check finds the run at its approval step, and not a run still mapping or one without a flow.
+- `engineering/runtime/test/test_engineering_draft_hand_on.py`: in the runtime function the draft is an invocation of
+  its own; with no function name (the start and delivery functions, a local run) it is never run there, while a
+  retrospective still is. And where the hook can fire, read from the code: the supervisor sends a run to a flow's
+  decision point only from `_flow_point` and `_coordinator_done`, which only its `tick` reaches; `tick` is called only
+  by the runtime function's `tick` action; the start function refuses it, and the delivery function only wakes
+  sessions. So a run reaches its approval step only inside the runtime function, where the draft is handed on.
+- `engineering/runtime/test/test_engineering_approval_end_to_end.py`, on moto, the real path end to end: the runtime's
+  `tick` action (with a Lambda context) sends an Understand run at its approval step to `flow:approval` and hands
+  `draft_pack` on; that invocation drafts the package and writes the `KPACKRUN#` row; a second tick hands nothing more
+  on, and the draft handed on twice drafts once. Red when the tick does not set the hook (nothing handed on). Its
+  setup stands the flow's "not finished" in with a patch; `test_engineering_approval_flow_finished.py` pins that the
+  real run control, unpatched, answers it at the approval step (and "finished" once a person decides it).
+- `engineering/runtime/test/test_engineering_tick_hook.py`: the runtime's `tick` hooks the draft on its supervisor's
+  run control before it ticks; a control starts with no hook, and another kind of control is left as it is.
+- `frontend/src/pages/Agents/WorkflowTemplateSave.test.tsx` (the template save, checked as asked): for each of the
+  six default engineering flows, Start from a template then Save sends the template's own `budget` and `inputs`.
+  They were already kept, and nothing had proved it.
+- `setupGuideRules.test.ts` and `SetupGuide.test.tsx` read the `review` status and its label.
+
+### Tenet check
+
+- **3, teach before you accelerate** (advanced): the Understand flow's approval step now gives a person a draft to
+  review, the human decision point the flow promised.
+- **D4, full audit and lineage** (held): each draft's author, its commit and the run's `KPACKRUN#` row are unchanged,
+  and a run still drafts once.
+- **6, build it as if it is already a service** (held): the draft runs in its own invocation, best effort, and never
+  delays or fails the supervisor's tick.
+- **7, fully serverless** (held): per arrival at a flow's decision point, one more read of the run and of its plan;
+  at an end step at a person, one extra asynchronous invocation. Nothing always on.
+- No route, stack or stored-data shape changes. The CDK baseline moves only with the version.
+
+What it is not: no draft for runs that waited before this release (a Stop drafts them), no change to how a draft is
+reduced or approved, and the guide still does not count the review steps.
+
 ## [7.148.00] - 2026-11-29
 
 A privacy fix (P1, from a live check on 2026-11-29): a project's delete now takes its review links with it, and a

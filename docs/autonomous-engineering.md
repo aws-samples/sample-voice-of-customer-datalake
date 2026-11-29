@@ -1163,6 +1163,17 @@ invocation's time left and, under 20 seconds, stops: the rest stay to draft (on 
 in the end's answer. So a run cut off partway (a timeout, out of memory) leaves the row naming which were drafted.
 Nothing retries a failed or left package: a person re-runs Understand.
 
+**At the approval step (7.149.00).** A run waits at its flow's approval step (`flow:approval`, `needs_human`) before it
+ends, and the drafts are what that approver reviews, so the draft cannot wait for the end. When the supervisor sends a
+run to a decision point of its flow that the conductor's plan has as an `end` step at a person (every step before it
+done), the run control (`runs.py` `TableRunControl`, its `on_approval`) hands a `draft_pack` action on to the runtime,
+once per arrival, best effort. That invocation reads the run's plan again and drafts only while the run still waits at
+such a step (a blocked step's notes may be partial, and the draft is once per run), as above, taking a META still waiting
+at a `flow:` decision point (read again there: a Resume or a Stop may land first). The once-per-run row makes the run's later end draft nothing more.
+A blocked or stopped step, another decision point, or a run already waiting there hands nothing on. Another flow's end at
+a person hands on too, and its draft answers at once with no packages. A run that waited before 7.149.00 is drafted by its
+Stop, through the ended-run path.
+
 The runtime's role (`grantPackDrafts`, called by `grantRunEnd`, `lib/stacks/engineering-runtime-grants.ts`) reads the
 mappers' notes (`GetObject` on `ws/default/runs/*/*/commits/*/*/attempt-*/*.jsonl`, no listing), reads the packs'
 versions and writes a draft's objects (one statement, `GetObject` and `PutObject`, create-only through the bucket's

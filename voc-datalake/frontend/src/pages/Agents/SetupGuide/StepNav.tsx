@@ -1,12 +1,12 @@
 /**
  * @fileoverview The setup guide's steps, in the recommended order, each a link to its path with where it stands
- * (done, skipped for now, to do, arriving in 7.52); the open one is marked as the current step.
+ * (done, skipped for now, to do, a review step); the open one is marked as the current step.
  *
  * @module pages/Agents/SetupGuide/StepNav
  */
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { CheckCircle2, Circle, Clock, SkipForward } from 'lucide-react'
+import { CheckCircle2, Circle, Eye, SkipForward } from 'lucide-react'
 import clsx from 'clsx'
 import { GUIDE_STEPS, progressCount } from './setupGuideRules'
 import { setupGuidePath } from './setupGuidePaths'
@@ -18,7 +18,7 @@ const STATUS_LOOK: Readonly<Record<StepStatus, { icon: LucideIcon; tone: string;
   done: { icon: CheckCircle2, tone: 'text-ok', badge: 'badge badge-ok' },
   skipped: { icon: SkipForward, tone: 'text-warn', badge: 'badge badge-warn' },
   todo: { icon: Circle, tone: 'text-muted', badge: 'badge badge-muted' },
-  later: { icon: Clock, tone: 'text-muted', badge: 'badge badge-muted' },
+  review: { icon: Eye, tone: 'text-muted', badge: 'badge badge-muted' },
 }
 
 export function StepStatusBadge({ status }: Readonly<{ status: StepStatus }>) {

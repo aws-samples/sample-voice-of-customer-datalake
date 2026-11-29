@@ -25,8 +25,12 @@ import type { SetupProgress, SetupStepId } from '../../../api/engineeringSetupAp
 /** The guide's steps, in the order it recommends them. */
 export const GUIDE_STEPS: readonly SetupStepId[] = SETUP_STEP_IDS
 
-/** The steps whose flows arrive in 7.52 (Understand the repository, Tenets): shown, skippable, never done before then. */
-const LATER_STEPS: ReadonlySet<SetupStepId> = new Set<SetupStepId>(['understand', 'tenets'])
+/**
+ * The review steps (Understand the repository, Tenets): each a draft to review whenever its run has made one, not
+ * something set up once, so the guide finds neither done; shown, skippable, and left out of the count. (Until
+ * 7.149.00 they said "Arrives in 7.52", long after both shipped.)
+ */
+const REVIEW_STEPS: ReadonlySet<SetupStepId> = new Set<SetupStepId>(['understand', 'tenets'])
 
 /** The steps that each set up one of the seeded engineering automations. */
 export const AUTOMATION_STEPS = ['triage', 'bug_fixer', 'feature_builder'] as const
@@ -70,8 +74,8 @@ export interface GuideFacts {
   readonly readiness: Readonly<Partial<Record<AutomationStep, readonly ReadinessCheck[]>>>
 }
 
-/** Where a step stands: done (found set up, or the guide finished), skipped for now, to do, or arriving later. */
-export type StepStatus = 'done' | 'skipped' | 'todo' | 'later'
+/** Where a step stands: done (found set up, or the guide finished), skipped for now, to do, or a review step. */
+export type StepStatus = 'done' | 'skipped' | 'todo' | 'review'
 
 const nameOf = (agent: Agent): string => agent.name.trim().toLowerCase()
 
@@ -178,15 +182,15 @@ function detected(step: SetupStepId, facts: GuideFacts): boolean {
 
 /**
  * A step's status: done when the deployment has it set up (whatever was chosen: a step skipped and then done is done),
- * else as chosen (skipped; the last step done once the guide is finished), else to do, or arriving later for the steps
- * whose flows land in 7.52.
+ * else as chosen (skipped; the last step done once the guide is finished), else to do, or a review step for the
+ * review steps.
  */
 export function stepStatus(step: SetupStepId, facts: GuideFacts, progress: Pick<SetupProgress, 'steps'>): StepStatus {
   if (detected(step, facts)) return 'done'
   const chosen = progress.steps[step]
   if (chosen === 'skipped') return 'skipped'
   if (step === 'ready' && chosen === 'done') return 'done'
-  return LATER_STEPS.has(step) ? 'later' : 'todo'
+  return REVIEW_STEPS.has(step) ? 'review' : 'todo'
 }
 
 export type StepStatuses = Readonly<Record<SetupStepId, StepStatus>>
@@ -205,13 +209,13 @@ export function stepStatuses(facts: GuideFacts, progress: Pick<SetupProgress, 's
 
 /** The step the guide recommends next: the first, in order, neither done nor skipped (the last one once all are). */
 export function recommendedGuideStep(statuses: StepStatuses): SetupStepId {
-  return GUIDE_STEPS.find((step) => statuses[step] === 'todo' || statuses[step] === 'later') ?? 'ready'
+  return GUIDE_STEPS.find((step) => statuses[step] === 'todo' || statuses[step] === 'review') ?? 'ready'
 }
 
-/** The first step after `step`, in order, still open (to do, or arriving later); the last one when none is. */
+/** The first step after `step`, in order, still open (to do, or a review step); the last one when none is. */
 export function nextOpenStep(step: SetupStepId, statuses: StepStatuses): SetupStepId {
   return GUIDE_STEPS.slice(GUIDE_STEPS.indexOf(step) + 1)
-    .find((next) => statuses[next] === 'todo' || statuses[next] === 'later') ?? 'ready'
+    .find((next) => statuses[next] === 'todo' || statuses[next] === 'review') ?? 'ready'
 }
 
 /** The steps before `step`, in order, that are not done: what the recommended order would have had first. */
@@ -221,7 +225,7 @@ export function notDoneBefore(step: SetupStepId, statuses: StepStatuses): SetupS
 
 /** Whether a step can be skipped for now: any step not done (the last one is finished, never skipped). */
 export const canSkip = (step: SetupStepId, status: StepStatus): boolean =>
-  step !== 'ready' && (status === 'todo' || status === 'later')
+  step !== 'ready' && (status === 'todo' || status === 'review')
 
 /** Nothing is set up yet: no GitHub connection and no engineering automation enabled. */
 export function nothingSetUp(facts: Pick<GuideFacts, 'agents' | 'connections'>): boolean {
@@ -239,8 +243,8 @@ export function issueRunner(automations: Automations): Agent | null {
   return [automations.triage, automations.bug_fixer].find((agent) => agent?.enabled === true) ?? null
 }
 
-/** How many steps are done, out of the steps that can be done in this release (the later ones left out). */
+/** How many steps are done, out of the steps set up once (the review steps left out). */
 export function progressCount(statuses: StepStatuses): { done: number; total: number } {
-  const counted = GUIDE_STEPS.filter((step) => !LATER_STEPS.has(step) && step !== 'ready')
+  const counted = GUIDE_STEPS.filter((step) => !REVIEW_STEPS.has(step) && step !== 'ready')
   return { done: counted.filter((step) => statuses[step] === 'done').length, total: counted.length }
 }

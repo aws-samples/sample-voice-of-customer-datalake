@@ -2475,6 +2475,100 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.149.00",
+      "aliases": [
+        "7.149.0"
+      ],
+      "title": "A fix to KB-1 (7.120.00): an Understand run that finishes its steps and waits at its approval step now drafts its knowledge packs there, so its approver has a draft to approve.",
+      "source": {
+        "changelog": "7.149.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_approval.py::test_a_run_waiting_at_its_approval_step_drafts_its_packs",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "c0f32e83c",
+          "digest": "f6d07c9a3ea51a418e647ee7b71c1ba5dcfe6d8da848a1c0dd963f7093b1b9d7",
+          "verdict": "docs/test-verdicts/7.149.00/pytest-b7b870f00f4d.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_run_approval.py::test_reaching_the_approval_step_calls_on_approval_once",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "c0f32e83c",
+          "digest": "0004ac1e5d2b0f1d63d1d5aaa63fa2e9063243d5cdcc79973ff23b3b4c7d5017",
+          "verdict": "docs/test-verdicts/7.149.00/pytest-494b34c1a019.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_draft_hand_on.py::test_with_no_function_name_the_draft_is_never_run_here",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "c0f32e83c",
+          "digest": "6c4b03b2a89cc5c5009342b5aff3181b9532e3cfa9109968c75ca4624088b432",
+          "verdict": "docs/test-verdicts/7.149.00/pytest-f8c4d7338569.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_draft_hand_on.py::test_only_the_supervisors_tick_sends_a_run_to_a_flows_decision_point",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "c0f32e83c",
+          "digest": "6c4b03b2a89cc5c5009342b5aff3181b9532e3cfa9109968c75ca4624088b432",
+          "verdict": "docs/test-verdicts/7.149.00/pytest-5271cafb4aae.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_tick_hook.py::test_the_tick_hooks_the_draft_on_its_supervisors_run_control",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "c0f32e83c",
+          "digest": "c73c310e72f3580ab59fa279bd38713e40eb056d59f3b3ebfa5c778db8936395",
+          "verdict": "docs/test-verdicts/7.149.00/pytest-d96efc40951c.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_approval_end_to_end.py::test_the_runtimes_tick_takes_a_run_to_its_approval_step_and_its_draft_is_made",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "c0f32e83c",
+          "digest": "d09591b20d2a63b84555a6ad6ece1dc9ecdcab3ba7b67a36a63f272d883eb3e6",
+          "verdict": "docs/test-verdicts/7.149.00/pytest-aa3492034e68.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_approval_flow_finished.py::test_at_the_approval_step_the_flow_is_not_finished_and_the_run_waits_there",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "c0f32e83c",
+          "digest": "1eef1ae9cc78e09852597a684042e817b9f929cd889121703befba4de3ac295e",
+          "verdict": "docs/test-verdicts/7.149.00/pytest-ffcba88d16b5.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "platform-only",
+        "reason": "The fix is server-only, in the engineering runtime (runtime/runs.py TableRunControl.needs_human, handler.py's draft_pack action, understand_end.py's at_approval), and the dev mock (frontend/mock-server.js), which every e2e runs on, has no engineering runtime, supervisor or run control, so no dev-mock e2e reaches the changed path. The path is driven end to end by two registered moto tests: test_engineering_run_approval.py::test_reaching_the_approval_step_calls_on_approval_once (the control, on the Understand template, sends the run to its approval step and calls its hook once) and test_engineering_understand_approval.py::test_a_run_waiting_at_its_approval_step_drafts_its_packs (a run waiting at flow:approval is drafted and its KPACKRUN# row written). The live proof is the Mac's recheck on b- after a deploy: one new Understand run, its drafts shown at its approval step without a Stop.",
+        "proposed_by": "voc-mp-b/author",
+        "reviewed_by": "voc-eval2/1",
+        "reviewed_at": "696e3cb26"
+      }
     }
   ]
 }

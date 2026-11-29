@@ -49,7 +49,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from engineering.board.model import Task
 from engineering.board.store import BoardStore
 from engineering.connectors.identity import WORKSPACE
-from engineering.flow.conductor import DECISION_PREFIX, FINISHED, GO, NO_GO, Flow, FlowError, Plan, conduct
+from engineering.flow.conductor import DECISION_PREFIX, FINISHED, GO, HUMAN, NO_GO, Flow, FlowError, Plan, conduct
 from engineering.flow.ledger import FINAL_GO_ROLE, ReadRecord, newest_ended
 from engineering.flow.record import (
     CACHED_FLOWS,
@@ -888,9 +888,15 @@ LOOK_BACK_TICKS_SECONDS: Final = 120
 class TableRunControl:
     """The supervisor's ``RunControl`` on the run's own rows: its caps, its start, its stop, its decision point."""
 
-    def __init__(self, runs: RunStore, clock: Callable[[], float] = time.time) -> None:
+    def __init__(self, runs: RunStore, clock: Callable[[], float] = time.time,
+                 on_approval: Callable[[str], None] | None = None) -> None:
+        """``on_approval`` (7.149.00): called with the run's id when it is sent to its flow's approval step (an ``end``
+        step at a person, reached: ``conductor.HUMAN``), once per arrival; the runtime hands an Understand run's pack
+        draft on from it. Settable: the runtime function's ``tick`` sets it on its supervisor's control, the one place
+        that sends a run to its flow's decision points."""
         self._runs = runs
         self._clock = clock
+        self.on_approval = on_approval
 
     def _run(self, run_id: str) -> Run:
         run = self._runs.get(run_id)
@@ -913,7 +919,9 @@ class TableRunControl:
     def needs_human(self, run_id: str, reason: str, detail: str = '') -> None:
         """The run at its decision point (``detail``: why, in plain words); at a flow step's, the gate verdicts the
         supervisor read are then kept for the run monitor, best effort: a write that fails is logged and never delays
-        or fails the decision point."""
+        or fails the decision point. At the flow's approval step, ``on_approval`` too, once per arrival (not for a run
+        that waited there already), best effort the same way."""
+        arriving = self.on_approval is not None and bool(flow_step(reason)) and not self._waiting_at(run_id, reason)
         self._runs.needs_human(run_id, reason, now=int(self._clock()), detail=detail)
         if not flow_step(reason):
             return
@@ -921,6 +929,24 @@ class TableRunControl:
             self._runs.keep_verdicts(run_id)
         except Exception:
             logger.exception('engineering runtime: a gate verdict for the run monitor was not kept',
+                             extra={'run_id': run_id, 'decision_point': reason})
+        if arriving:
+            self._approval(run_id, reason)
+
+    def _waiting_at(self, run_id: str, reason: str) -> bool:
+        run = self._runs.get(run_id)
+        return run is not None and run.status == 'needs_human' and run.waiting_at == reason
+
+    def _approval(self, run_id: str, reason: str) -> None:
+        """``on_approval`` when the plan has the run at an ``end`` step at a person (HUMAN), not a blocked or stopped
+        step; whatever fails is logged, never raised."""
+        try:
+            plan = self._runs.flow_plan(run_id)
+            state = None if plan is None else plan.steps.get(flow_step(reason))
+            if state is not None and state.status == HUMAN and self.on_approval is not None:
+                self.on_approval(run_id)
+        except Exception:
+            logger.exception('engineering runtime: the approval step\'s hand-on failed',
                              extra={'run_id': run_id, 'decision_point': reason})
 
     def is_active(self, run_id: str) -> bool:

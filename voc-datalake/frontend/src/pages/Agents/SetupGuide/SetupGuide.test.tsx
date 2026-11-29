@@ -128,7 +128,7 @@ describe('the guide', () => {
     renderGuide()
     const nav = await screen.findByRole('navigation', { name: 'Setup steps' })
     expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toStrictEqual([
-      '0. PrerequisitesTo do', '1. Understand the repositoryArrives in 7.52', '2. TenetsArrives in 7.52',
+      '0. PrerequisitesTo do', '1. Understand the repositoryReview', '2. TenetsReview',
       '3. Issue triageTo do', '4. Bug fixerTo do', '5. Feature builderTo do', '6. Ready to goTo do',
     ])
     // (the CI is not attested: the prerequisites come first)
