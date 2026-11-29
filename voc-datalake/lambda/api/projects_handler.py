@@ -187,6 +187,7 @@ from shared.prototype_versions import save_walkthrough, version_html
 from shared.prototypes import prototype_draft_signed_url
 from shared.request_body import json_body_value, json_object_body
 from shared.row_ids import MAX_KEY_SEGMENT_ID_LEN, is_clampable_number, validated_row_id
+from shared.scoped_keys import scoped_pk
 from shared.tables import get_aggregates_table, get_jobs_table, get_projects_table
 from shared.timestamps import now_iso
 from shared.voting_session_close import close_project_sessions, close_row_sessions
@@ -277,12 +278,24 @@ PRODUCT_ROUTES: Final = frozenset({
 #: starts the PR/FAQ generation, a job of 3h-S8's.
 DECISION_ROUTES: Final = frozenset({('POST', f'{_P}/decisions'), ('PUT', f'{_P}/decisions/<document_id>')})
 
-#: The personas' evidence (3h-S3c, 7.118.00): the pack, its freshness and the refresh (shared/persona_grounding_routes.py)
+#: The personas' evidence (3h-S3c, 7.121.00): the pack, its freshness and the refresh (shared/persona_grounding_routes.py)
 #: read the persona, the project's filters and the reviews in the request's scope, and the caller's category scope
 #: against that workspace's configuration.
 GROUNDING_ROUTES: Final = frozenset({
     ('POST', f'{_P}/personas/evidence-pack'), ('GET', f'{_PERSONA}/evidence-freshness'),
     ('POST', f'{_PERSONA}/evidence/refresh'),
+})
+
+#: The prioritization board (3h-S3c, part 3): its rows, the ballots cast on the page and its scoring setup are rows of
+#: the request's scope's own board partition (``_board_pk``), a row's project is read and gated in that scope, and the
+#: "every row" bypass is that scope's admin (``_board_admin``). The room votes (api/ballots_handler.py) stay the
+#: deployment's.
+BOARD_ROUTES: Final = frozenset({
+    ('GET', '/projects/prioritization'), ('PUT', '/projects/prioritization'), ('PATCH', '/projects/prioritization'),
+    ('POST', '/projects/prioritization/rows'), ('POST', '/projects/prioritization/rows/compose'),
+    ('PATCH', '/projects/prioritization/rows/<row_id>'), ('PUT', '/projects/prioritization/rows/<row_id>/lineage-ack'),
+    ('DELETE', '/projects/prioritization/rows/<row_id>'), ('GET', '/projects/prioritization/config'),
+    ('PUT', '/projects/prioritization/config'),
 })
 
 #: The route families threaded after 3h-S3a, each proved by an isolation suite of its own (the file named), so the
@@ -291,6 +304,7 @@ THREADED_FAMILIES: Final[dict[str, frozenset[tuple[str, str]]]] = {
     'test_product_routes_workspace.py': PRODUCT_ROUTES,
     'test_decision_routes_workspace.py': DECISION_ROUTES,
     'test_persona_grounding_workspace.py': GROUNDING_ROUTES,
+    'test_board_routes_workspace.py': BOARD_ROUTES,
 }
 
 #: The routes that act in the request's workspace (3h-S3a; the product routes since 3h-S3b, the decisions and the
@@ -316,18 +330,12 @@ def _family(slice_id: str, *routes: tuple[str, str]) -> dict[tuple[str, str], st
 #: deployment's rows; the flip (3h-S12) needs this map empty. The reviewer routes (``/review/…``) are here too, and
 #: never resolve a workspace (a reviewer is outside it: ``_resolves_its_own_scope``).
 NOT_YET: Final[dict[tuple[str, str], str]] = {
-    # The company persona library, the board, the persona copy, the validation and voice.
+    # The company persona library, the persona copy, the validation and voice.
     **_family('3h-S3c', ('GET', '/company-personas'), ('POST', '/company-personas/generate'),
               ('POST', '/company-personas/import'), ('GET', '/company-personas/jobs'),
               ('GET', '/company-personas/jobs/<job_id>'), ('PUT', '/company-personas/<persona_id>'),
               ('DELETE', '/company-personas/<persona_id>'), ('POST', '/company-personas/<persona_id>/notes'),
               ('POST', '/company-personas/<persona_id>/regenerate-avatar'),
-              ('POST', '/projects/prioritization/rows/compose'), ('PATCH', '/projects/prioritization/rows/<row_id>'),
-              ('PUT', '/projects/prioritization/rows/<row_id>/lineage-ack'),
-              ('DELETE', '/projects/prioritization/rows/<row_id>'), ('POST', '/projects/prioritization/rows'),
-              ('GET', '/projects/prioritization'), ('PUT', '/projects/prioritization'),
-              ('PATCH', '/projects/prioritization'), ('GET', '/projects/prioritization/config'),
-              ('PUT', '/projects/prioritization/config'),
               ('POST', f'{_PERSONA}/promote'), ('GET', f'{_P}/personas/copy-sources'), ('POST', f'{_P}/personas/copy'),
               ('GET', f'{_P}/validation'), ('POST', f'{_P}/validation/criteria'),
               ('PUT', f'{_P}/validation/criteria'), ('POST', f'{_P}/validation/plan'),
@@ -555,8 +563,8 @@ def _gate_meta_batch_chunk(table, project_ids: list[str], workspace: WorkspaceSc
 
 
 def _viewable_project_ids(project_ids: Iterable[str], caller: Caller, scope: ProjectScope) -> set[str]:
-    """Which of ``project_ids`` the (non-admin) caller may VIEW in the request's ``scope`` (the board's rows are the
-    deployment's: the middleware refuses the board in a workspace, its own slice).
+    """Which of ``project_ids`` the (non-admin) caller may VIEW in the request's ``scope`` (the board's rows are that
+    scope's own board's, `_board_pk`, 3h-S3c).
 
     Each distinct id is read once. A missing or tombstoned META is not viewable.
     """
@@ -574,6 +582,40 @@ def _viewable_project_ids(project_ids: Iterable[str], caller: Caller, scope: Pro
                                               membership=scope.membership).can_view
         )
     return viewable
+
+
+def _board_pk() -> str:
+    """The board's partition in voc-aggregates for the request's scope: the deployment's ``PRIORITIZATION``, or the
+    workspace's own copy of it (``WS#{ws}#PRIORITIZATION``, 3h-S3c), which holds that workspace's rows, ballots,
+    scoring setup and legacy scores, and nothing else."""
+    return scoped_pk(_request_scope().workspace, PRIORITIZATION_PK)
+
+
+def _board_admin(caller: Caller) -> bool:
+    """Whether ``caller`` sees every row of the board: the deployment's ``admins`` group on the deployment's board,
+    only the workspace's admin role on a workspace's (shared/project_access.py ``admin_bypass``), as the gate."""
+    return project_access.admin_bypass(caller, _request_scope().membership)
+
+
+def _row_ballots_condition(row_id: str) -> Any:
+    """The key condition of one row's ballots on the request's scope's board (``BALLOT#{row_id}#…``)."""
+    return Key('pk').eq(_board_pk()) & Key('sk').begins_with(f'{BALLOT_SK_PREFIX}{row_id}#')
+
+
+def _require_board_admin() -> None:
+    """403 unless the caller administers the board: on the deployment's, the ``admins`` group as before
+    (``require_admin``); on a workspace's, only that workspace's admin role, never the deployment's group (a two-path
+    gate, pinned by test_route_admin_gates.py)."""
+    if _request_scope().workspace is None:
+        require_admin(app.current_event.raw_event)
+    else:
+        _require_workspace_board_admin()
+
+
+def _require_workspace_board_admin() -> None:
+    """403 unless the caller is the request's workspace's admin (shared/project_access.py ``admin_bypass``)."""
+    if not project_access.admin_bypass(_request_caller(), _request_scope().membership):
+        raise AuthorizationError('Admin access required')
 
 
 def _require_row_project_edit(project_id: str) -> None:
@@ -689,7 +731,7 @@ def _rows_hidden_from_caller(rows_by_id: dict[str, dict]) -> set[str]:
     tombstoned, is hidden from non-admins: fail closed.
     """
     caller = _request_caller()
-    if caller.is_admin or not rows_by_id:
+    if _board_admin(caller) or not rows_by_id:
         return set()
     viewable = _viewable_project_ids(
         (
@@ -1684,8 +1726,8 @@ MAX_ROW_DOCUMENT_IDS = 25
 # field name would leave the record claiming to be about a document it is not.
 BALLOT_STAMP_FIELDS = ('row_id', 'reviewer', 'updated_at')
 
-# The axes a reviewer scores are the workspace's scoring setup
-# (`shared/prioritization_axes.py`, `pk=PRIORITIZATION, sk=CONFIG`), read per
+# The axes a reviewer scores are the board's scoring setup (its scope's: the deployment's or a workspace's)
+# (`shared/prioritization_axes.py`, `pk=PRIORITIZATION, sk=CONFIG`, or a workspace's `WS#{ws}#PRIORITIZATION`), read per
 # request. DEFAULT_SCORE_AXES — the four built-ins — is only the default for
 # helpers called without a setup; every route passes the stored one.
 DEFAULT_SCORE_AXES = axes_mod.BUILTIN_AXIS_IDS
@@ -1883,7 +1925,7 @@ def _row_record(
     the ballots keyed to it."""
     now = now_iso()
     return {
-        'pk': PRIORITIZATION_PK,
+        'pk': _board_pk(),
         'sk': _row_sk(row_id),
         'row_id': row_id,
         'project_id': project_id,
@@ -2201,7 +2243,7 @@ def _read_prioritization_partition() -> list[dict]:
         raise ConfigurationError('Aggregates table not configured')
     items: list[dict] = []
     query_kwargs: dict[str, Any] = {
-        'KeyConditionExpression': Key('pk').eq(PRIORITIZATION_PK),
+        'KeyConditionExpression': Key('pk').eq(_board_pk()),
     }
     for _ in range(MAX_PRIORITIZATION_PAGES):
         response = table.query(**query_kwargs)
@@ -2533,7 +2575,7 @@ def _drop_legacy_score(table, document_id: str) -> None:
     """
     try:
         table.update_item(
-            Key={'pk': PRIORITIZATION_PK, 'sk': LEGACY_SCORES_SK},
+            Key={'pk': _board_pk(), 'sk': LEGACY_SCORES_SK},
             UpdateExpression='REMOVE #scores.#document',
             ConditionExpression='attribute_exists(#scores.#document)',
             ExpressionAttributeNames={'#scores': 'scores', '#document': document_id},
@@ -2638,7 +2680,7 @@ def _legacy_score_document_ids(table) -> set[str]:
     """
     try:
         item = table.get_item(
-            Key={'pk': PRIORITIZATION_PK, 'sk': LEGACY_SCORES_SK}
+            Key={'pk': _board_pk(), 'sk': LEGACY_SCORES_SK}
         ).get('Item')
     except Exception as e:  # noqa: BLE001 - a landed ballot must never be failed
         logger.warning(f"Legacy prioritization score read failed: {e}")
@@ -2727,7 +2769,7 @@ def _consistent_row_read(table, row_id: str, log_message: str, failure_message: 
     """
     try:
         return table.get_item(
-            Key={'pk': PRIORITIZATION_PK, 'sk': _row_sk(row_id)},
+            Key={'pk': _board_pk(), 'sk': _row_sk(row_id)},
             ConsistentRead=True,
         ).get('Item')
     except Exception as e:
@@ -2920,8 +2962,10 @@ def _project_documents(project_id: str) -> list[dict]:
     table = get_projects_table()
     if not table:
         raise ConfigurationError('Projects table not configured')
+    # The board's own scope (3h-S3c): a workspace's row is composed from that workspace's project only.
+    workspace = _request_scope().workspace
     query_kwargs: dict[str, Any] = {
-        'KeyConditionExpression': Key('pk').eq(project_pk(project_id, workspace=None)),
+        'KeyConditionExpression': Key('pk').eq(project_pk(project_id, workspace=workspace)),
         # `sk` identifies the type, `document_id` and `created_at` are what the
         # composition selects on. None is a DynamoDB reserved word.
         'ProjectionExpression': 'sk, document_id, created_at',
@@ -3307,7 +3351,7 @@ def api_recompose_prioritization_row(row_id: str):
         raise ConfigurationError('Aggregates table not configured')
 
     caller = _request_caller()
-    if not caller.is_admin:
+    if not _board_admin(caller):
         # The row's STORED project is gated too, so naming a private project's row
         # id answers 404 rather than a 409 confirming it exists. When it matches the
         # body's project it was gated above; a missing row falls to the condition.
@@ -3329,7 +3373,7 @@ def api_recompose_prioritization_row(row_id: str):
     now = now_iso()
     try:
         response = table.update_item(
-            Key={'pk': PRIORITIZATION_PK, 'sk': _row_sk(path_row_id)},
+            Key={'pk': _board_pk(), 'sk': _row_sk(path_row_id)},
             UpdateExpression=(
                 'SET #document_ids = :document_ids, #updated_at = :updated_at'
             ),
@@ -3425,10 +3469,7 @@ def _row_holds_a_value_bearing_ballot(table, row_id: str) -> bool:
     none" by a route about to recompose the row.
     """
     query_kwargs: dict[str, Any] = {
-        'KeyConditionExpression': (
-            Key('pk').eq(PRIORITIZATION_PK)
-            & Key('sk').begins_with(f'{BALLOT_SK_PREFIX}{row_id}#')
-        ),
+        'KeyConditionExpression': _row_ballots_condition(row_id),
         # Aliased wholesale rather than checked one by one against the reserved-word
         # list: the axes are the built-ins (`_ballot_expressed_a_value` explains why
         # only those), and an id must never collide with a word DynamoDB reserves.
@@ -3512,7 +3553,7 @@ def _project_row_sort_keys(table, project_id: str, *, limit: int | None = None) 
     """
     query_kwargs: dict[str, Any] = {
         'KeyConditionExpression': (
-            Key('pk').eq(PRIORITIZATION_PK) & Key('sk').begins_with(ROW_SK_PREFIX)
+            Key('pk').eq(_board_pk()) & Key('sk').begins_with(ROW_SK_PREFIX)
         ),
         # `project_id` is not a DynamoDB reserved word; `sk` is the key itself.
         'ProjectionExpression': 'sk, project_id',
@@ -3604,10 +3645,7 @@ def _row_ballot_sort_keys(table, row_id: str) -> list[str]:
     not written about.
     """
     query_kwargs: dict[str, Any] = {
-        'KeyConditionExpression': (
-            Key('pk').eq(PRIORITIZATION_PK)
-            & Key('sk').begins_with(f'{BALLOT_SK_PREFIX}{row_id}#')
-        ),
+        'KeyConditionExpression': _row_ballots_condition(row_id),
         'ProjectionExpression': 'sk',
         'ConsistentRead': True,
     }
@@ -3685,14 +3723,14 @@ def _transact_delete_row(
         items.append({
             'ConditionCheck': {
                 'TableName': table.name,
-                'Key': {'pk': PRIORITIZATION_PK, 'sk': sibling_sk},
+                'Key': {'pk': _board_pk(), 'sk': sibling_sk},
                 'ConditionExpression': 'attribute_exists(sk)',
             },
         })
     seen_writes = row.get(ROW_BALLOT_WRITES_FIELD)
     row_delete: dict[str, Any] = {
         'TableName': table.name,
-        'Key': {'pk': PRIORITIZATION_PK, 'sk': _row_sk(row_id)},
+        'Key': {'pk': _board_pk(), 'sk': _row_sk(row_id)},
         'ExpressionAttributeNames': {'#ballot_writes': ROW_BALLOT_WRITES_FIELD},
     }
     if seen_writes is None:
@@ -3708,7 +3746,7 @@ def _transact_delete_row(
     items.extend(
         {'Delete': {
             'TableName': table.name,
-            'Key': {'pk': PRIORITIZATION_PK, 'sk': sort_key},
+            'Key': {'pk': _board_pk(), 'sk': sort_key},
         }}
         for sort_key in ballot_sks
     )
@@ -3806,7 +3844,7 @@ def api_set_prioritization_row_lineage_ack(row_id: str):
 
     try:
         response = table.update_item(
-            Key={'pk': PRIORITIZATION_PK, 'sk': _row_sk(path_row_id)},
+            Key={'pk': _board_pk(), 'sk': _row_sk(path_row_id)},
             UpdateExpression=update,
             ConditionExpression=condition,
             ExpressionAttributeNames=names,
@@ -3868,7 +3906,7 @@ def api_delete_prioritization_row(row_id: str):
     holds — and the create route is idempotent on a derived key, which makes the
     resulting state one nothing in the product can repair by asking again.
     """
-    require_admin(app.current_event.raw_event)
+    _require_board_admin()
     path_row_id = validated_row_id(row_id)
 
     table = get_aggregates_table()
@@ -3898,8 +3936,11 @@ def api_delete_prioritization_row(row_id: str):
 
     ballot_sks = _row_ballot_sort_keys(table, path_row_id)
     _transact_delete_row(table, row, path_row_id, ballot_sks, sibling_sk)
-    # Its open room vote ends with it (best effort, `shared.voting_session_close`).
-    close_row_sessions(table, [path_row_id])
+    # Its open room vote ends with it (best effort, `shared.voting_session_close`). The room votes are the deployment's
+    # (api/ballots_handler.py refuses a request naming a workspace, `ROOM_VOTES_STORE`): a workspace's row has none, and its id must
+    # never close the deployment's vote of the same id.
+    if _request_scope().workspace is None:
+        close_row_sessions(table, [path_row_id])
     # THE ONLY TRACE A COMPLETED DELETE LEAVES. `ballots_deleted` is evidence only in
     # the caller's own response body, and every ballot removed here is a durable
     # decision record — so an operator asked "where did the team's score go?" has
@@ -3996,7 +4037,7 @@ def _ensure_default_row(project_id: str) -> dict:
         # is whatever it was created with, not what "latest of each type" would
         # pick today.
         existing = table.get_item(
-            Key={'pk': PRIORITIZATION_PK, 'sk': _row_sk(row_id)}
+            Key={'pk': _board_pk(), 'sk': _row_sk(row_id)}
         ).get('Item')
         if not isinstance(existing, dict):
             # The condition said the item exists and the read says it does not,
@@ -4309,7 +4350,7 @@ def _ballot_update_kwargs(row_id: str, subject: str, entry: dict, now: str,
         values[':notes'] = notes
 
     return {
-        'Key': {'pk': PRIORITIZATION_PK, 'sk': _ballot_sk(row_id, subject)},
+        'Key': {'pk': _board_pk(), 'sk': _ballot_sk(row_id, subject)},
         'UpdateExpression': 'SET ' + ', '.join(assignments),
         'ExpressionAttributeNames': names,
         'ExpressionAttributeValues': values,
@@ -4378,7 +4419,7 @@ def _ballot_transact_items(table, update_kwargs: dict, row_id: str, now: str) ->
     """
     row_update: dict[str, Any] = {
         'TableName': table.name,
-        'Key': {'pk': PRIORITIZATION_PK, 'sk': _row_sk(row_id)},
+        'Key': {'pk': _board_pk(), 'sk': _row_sk(row_id)},
         # `attribute_exists(sk)` is on the ROW's write rather than the ballot's,
         # because `update_item` is an upsert: without it this would CREATE a bare row
         # record for a row somebody deleted, resurrecting a deleted proposal as a
@@ -4642,7 +4683,7 @@ def api_patch_prioritization_scores():
     # The setup decides which keys a save may score; a ballot validated against a
     # guessed one could store an archived metric, so a failed read is a 500.
     try:
-        setup_axes = axes_mod.read_config(table, consistent=True)['axes']
+        setup_axes = axes_mod.read_config(table, consistent=True, workspace=_request_scope().workspace)['axes']
     except Exception as e:
         logger.exception(f'Failed to read the prioritization scoring setup: {e}')
         raise ServiceError('Failed to save prioritization scores') from e
@@ -4759,7 +4800,7 @@ def api_get_prioritization_config():
     """The workspace's scoring setup (any signed-in user): `{axes, config_version,
     updated_at, updated_by}`; the four built-ins at version 0 when none is stored."""
     try:
-        config = axes_mod.read_config(_prioritization_table())
+        config = axes_mod.read_config(_prioritization_table(), workspace=_request_scope().workspace)
     except ApiError:
         raise
     except Exception as e:
@@ -4781,12 +4822,13 @@ def api_put_prioritization_config():
     one starts unscored. Bumps the cache config version so memoised reads refresh.
     """
     event = app.current_event.raw_event
-    require_admin(event)
+    _require_board_admin()
     body = json_object_body(app)
     base_version = axes_mod.validated_base_version(body.get('base_version'))
     table = _prioritization_table()
+    workspace = _request_scope().workspace
     try:
-        current = axes_mod.read_config(table, consistent=True)
+        current = axes_mod.read_config(table, consistent=True, workspace=workspace)
     except Exception as e:
         logger.exception(f'Failed to read the prioritization scoring setup: {e}')
         raise ServiceError('Failed to save the scoring setup') from e
@@ -4795,7 +4837,7 @@ def api_put_prioritization_config():
         raise ConflictError('Someone else changed the scoring setup; reload it and try again')
     try:
         saved = axes_mod.write_config(
-            table, axes, base_version,
+            table, axes, base_version, workspace=workspace,
             now=now_iso(), updated_by=_setup_editor_label(event),
         )
     except ApiError:
@@ -4803,7 +4845,7 @@ def api_put_prioritization_config():
     except Exception as e:
         logger.exception(f'Failed to save the prioritization scoring setup: {e}')
         raise ServiceError('Failed to save the scoring setup') from e
-    bump_config_version(table)
+    bump_config_version(table, workspace)  # the board's own scope's counter (3h-S3c)
     logger.info('Saved the prioritization scoring setup',
                 extra={'config_version': saved['config_version'],
                        'active_axes': len(axes_mod.active_axis_ids(saved['axes']))})

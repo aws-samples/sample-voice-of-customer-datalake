@@ -113,7 +113,7 @@ from aws_lambda_powertools.event_handler import Response, content_types
 from botocore.exceptions import ClientError
 
 from shared import prioritization_axes as axes_mod
-from shared import project_access, project_gate
+from shared import project_access, project_gate, project_request_scope
 from shared.api import (
     api_handler,
     create_api_resolver,
@@ -128,6 +128,7 @@ from shared.exceptions import (
     ServiceError,
     ValidationError,
 )
+from shared.http_cache import request_header
 from shared.logging import logger, tracer
 from shared.prioritization_keys import (
     BALLOT_SK_PREFIX,
@@ -150,6 +151,7 @@ from shared.voting_session_close import (  # the session keys, declared once for
     open_row_session_key,
 )
 from shared.warm_init import warm_at_init
+from shared.workspace import WORKSPACE_HEADER
 
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb.type_defs import TransactWriteItemTypeDef
@@ -302,7 +304,7 @@ BALLOT_WRITE_BACKOFF_SECONDS = 0.05
 BALLOT_ID_BYTES = 16
 _BALLOT_ID_PATTERN = re.compile(rf'^[0-9a-f]{{{BALLOT_ID_BYTES * 2}}}\Z')
 
-# Which axes a phone may score is the workspace's scoring setup
+# Which axes a phone may score is the deployment's board's scoring setup
 # (`shared/prioritization_axes.py`), read per request; only ACTIVE axes are accepted.
 MIN_AXIS_VALUE = 0
 MAX_AXIS_VALUE = 5
@@ -1129,10 +1131,10 @@ def get_ballot_config(session_id: str):
 
 
 def _scoring_axes() -> list[dict]:
-    """The workspace's scoring setup (one keyed read). A failed read is a 500:
+    """The deployment's board's scoring setup (one keyed read; the room votes are the deployment's). A failed read is a 500:
     a ballot checked against a guessed setup could store an archived metric."""
     try:
-        return axes_mod.read_config(_table())['axes']
+        return axes_mod.read_config(_table(), workspace=None)['axes']  # the room votes: the deployment's
     except ApiError:
         raise
     except Exception as e:
@@ -1643,6 +1645,31 @@ def submit_ballot(session_id: str):
 
 # Build the AWS clients during INIT, not on the first request (shared/warm_init.py).
 warm_at_init(get_dynamodb_resource)
+
+
+#: What a request naming a workspace is refused as (3h-S3c): the room votes and their rows are the deployment's.
+ROOM_VOTES_STORE = 'The room votes (api/ballots_handler.py)'
+
+
+def refuse_a_workspace_middleware(app, next_middleware):
+    """Refuse by name, before any route runs, a request that names a workspace (3h-S3c): a workspace's board is its
+    own (``WS#{ws}#PRIORITIZATION``, api/projects_handler.py) and has no room votes yet, so serving it the deployment's
+    rows would act on another board. Decided by the projects seam's flag (shared/project_request_scope.py
+    ``RESOLVE``): off, as until the flip, a header changes nothing, as it never has; on, a request naming any workspace
+    is refused from its header alone, before any read (no membership lookup: there is nothing here it could serve).
+    That holds for the public routes too (a session's config and a ballot's submit): a browser that sends the header
+    there gets this 500, not the page's own refusal, which the web app's side of the room votes (3h-S11) settles."""
+    if app.current_event.http_method.upper() != 'OPTIONS' and project_request_scope.RESOLVE:
+        named = request_header(app.current_event.raw_event, WORKSPACE_HEADER)
+        if isinstance(named, str) and named.strip():
+            refusal = f'{ROOM_VOTES_STORE} is not per workspace yet'
+            # The API's own 500 (`ServiceError`), named, as the projects API's refusals answer until the flip.
+            logger.error(refusal)
+            raise ServiceError(refusal)
+    return next_middleware(app)
+
+
+app.use(middlewares=[refuse_a_workspace_middleware])
 
 
 @api_handler

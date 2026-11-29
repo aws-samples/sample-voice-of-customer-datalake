@@ -250,7 +250,7 @@ class TestWhatThePersonMaySee:
         assert items['fresh_injection']['text'] == grounding.WITHHELD
 
     def test_a_workspace_reads_its_own_project_and_reviews_only(self, tables):
-        """Since 7.118.00 (3h-S3c): in a workspace the persona and every review are the workspace's; the deployment's
+        """Since 7.121.00 (3h-S3c): in a workspace the persona and every review are the workspace's; the deployment's
         persona and reviews of the same ids are not read."""
         scope = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
         assert grounding.evidence_pack(_reader(tables), PROJECT, [PERSONA], '', 8, workspace=scope) == {

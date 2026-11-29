@@ -80,6 +80,7 @@ export const WORKSPACE_DELETE_GRANTS: Readonly<Record<string, readonly DeleteGra
   erasure_jobs: ['aggregates'],
   reprocess_jobs: ['aggregates'],
   web_review_methods: ['aggregates'],
+  board: ['aggregates'],
   watermarks: ['aggregates', 'watermarks'],
   memory: ['memory', 'tombstones'],
   exports: ['aggregates', 'exportJobs', 'objects'],
@@ -104,8 +105,8 @@ export const WORKSPACE_DELETE_GRANTS: Readonly<Record<string, readonly DeleteGra
  * registry's `SWEEPS` names to it.
  */
 export const REQUIRED_DELETE_SWEEPS: readonly string[] = [
-  'credentials', 'feedback', 'counters', 'source_runs', 'failures', 'circuits', 'logs', 'scraper_runs',
-  'plugin_configs', 'prototype_pins', 'feedback_forms', 'import_runs', 'erasure_jobs', 'reprocess_jobs', 'web_review_methods',
+  'credentials', 'feedback', 'counters', 'source_runs', 'failures', 'circuits', 'logs', 'scraper_runs', 'plugin_configs',
+  'prototype_pins', 'feedback_forms', 'import_runs', 'erasure_jobs', 'reprocess_jobs', 'web_review_methods', 'board',
   'watermarks', 'memory', 'exports', 'objects', 'import_objects', 'radar', 'settings', 'user_contexts', 'docshares',
   'projects', 'participants', 'library', 'agents', 'conversations', 'control_rows',
 ];

@@ -35,6 +35,7 @@ from ballots_fixtures import (
     fail_updates_of,
     throttle_row_reads,
 )
+from board_scope import deployment_board
 from botocore.exceptions import ClientError
 
 PARTITION = 'PRIORITIZATION'
@@ -6210,3 +6211,7 @@ class TestARowWithMoreBallotsThanOneWriteCanRemoveIsRefused:
         from projects_handler import MAX_ROW_BALLOTS_PER_DELETE
 
         assert MAX_ROW_BALLOTS_PER_DELETE + 2 <= 100
+
+
+#: The board's helpers called outside a request act on the deployment's board (board_scope.py, 3h-S3c).
+_the_deployments_board = deployment_board

@@ -128,9 +128,11 @@ BUILTIN_METHODS: Final = frozenset(name for kind in (dict, list, set, str, bytes
 #
 # 7.116.00 (3h-S3c, the decisions) lowered it by 2: api/projects_handler.py's decision create and edit.
 #
-# 7.118.00 (3h-S3c, the personas' evidence) lowered it by 4: shared/persona_grounding_routes.py's three (gone from
+# 7.121.00 (3h-S3c, the personas' evidence) lowered it by 4: shared/persona_grounding_routes.py's three (gone from
 # the list) and shared/persona_grounding.py's two project keys, which take the workspace; one new literal there names
 # the deployment for a focus group's lineage check (`visible_ids`, whose save is refused in a workspace).
+#
+# 3h-S3c part 3 (the board) lowered it by 1: api/projects_handler.py's `_project_documents`.
 LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/agents/artifacts.py': 1,
     # +10 (3h-S1b): the ballots' row, project and session checks (`_existing_row`, `_project_gone`, the
@@ -168,7 +170,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # `with_signed_avatars` naming the deployment (the library is refused in a workspace by the middleware).
     # -2 (3h-S3c, 7.116.00): a decision's create and edit pass the request's scope; Pursue's two (the decision's read
     # and the seeded job's note) stay the deployment's with its job (3h-S8).
-    'lambda/api/projects_handler.py': 31,
+    # -1 (3h-S3c, the board): a row's project documents are read in the request's scope (`_project_documents`).
+    'lambda/api/projects_handler.py': 30,
     # +3 each (3h-S1b): the caller's own assists outside any project (`start_owned`, `owner_pk`, `get`).
     'lambda/api/scrapers_handler.py': 3,
     'lambda/api/settings_handler.py': 3,
@@ -196,7 +199,7 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +6 (3h-S1b): the promote route, the source project's META, its persona count, the library read and the two
     # copies (the copy's company-or-project kind is `source_kind`).
     'lambda/shared/persona_copy_routes.py': 7,
-    # -2 +1 (3h-S3c, 7.118.00): the persona's and the META's keys take the workspace; a focus group's lineage check
+    # -2 +1 (3h-S3c, 7.121.00): the persona's and the META's keys take the workspace; a focus group's lineage check
     # (`visible_ids`) names the deployment, its save refused in a workspace (api/projects.py FOCUS_GROUPS_STORE).
     'lambda/shared/persona_grounding.py': 1,
     'lambda/shared/project_validation.py': 2,

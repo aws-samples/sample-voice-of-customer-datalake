@@ -28,6 +28,7 @@ from unittest.mock import MagicMock, call, patch
 
 import pytest
 from ballots_fixtures import cancelled_transaction
+from board_scope import deployment_board
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 from test_projects_prioritization_ballots import (
@@ -837,3 +838,7 @@ class TestTheBallotTransaction:
             'ExpressionAttributeValues': values,
             'UpdateExpression': expression,
         }}
+
+
+#: The board's helpers called outside a request act on the deployment's board (board_scope.py, 3h-S3c).
+_the_deployments_board = deployment_board

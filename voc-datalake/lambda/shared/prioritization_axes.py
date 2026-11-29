@@ -6,11 +6,11 @@ phones). Neither bundle may import the other, so everything they must agree on
 lives here: the default setup, the stored shape, the validation of an admin's
 edit, the ids minted for new metrics, and the composite formula.
 
-One WORKSPACE-level setup (docs/prioritization.md): the board ranks rows of
+One setup per board (docs/prioritization.md; the deployment's, or each workspace's own since 3h-S3c): the board ranks rows of
 every project against each other, so every reviewer scores with the same
 metrics. Admins edit it; everyone scores with it.
 
-Stored as ONE item in voc-aggregates, ``pk=PRIORITIZATION, sk=CONFIG``:
+Stored as ONE item in voc-aggregates, ``pk=PRIORITIZATION, sk=CONFIG`` (a workspace's: ``pk=WS#{ws}#PRIORITIZATION``, 3h-S3c):
 ``{axes: [Axis], config_version: int, updated_at, updated_by}``. No item means
 the default setup at ``config_version`` 0 — today's four built-in axes with
 today's ids and weights, which is why ballots stored before this module existed
@@ -35,6 +35,8 @@ from botocore.exceptions import ClientError
 
 from shared.exceptions import ConflictError, ValidationError
 from shared.prioritization_keys import PRIORITIZATION_PK
+from shared.scoped_keys import scoped_pk
+from shared.ws_repo import WorkspaceScope
 
 CONFIG_SK: Final = 'CONFIG'
 
@@ -195,10 +197,11 @@ def config_from_partition(items: Iterable[Any]) -> dict:
     return default_config()
 
 
-def read_config(table: Any, *, consistent: bool = False) -> dict:
-    """The stored setup, one keyed read. Raises on a failed read: scoring with a
-    guessed setup could accept a metric that was archived, or refuse one that exists."""
-    response = table.get_item(Key={'pk': PRIORITIZATION_PK, 'sk': CONFIG_SK}, ConsistentRead=consistent)
+def read_config(table: Any, *, workspace: WorkspaceScope | None, consistent: bool = False) -> dict:
+    """The stored setup of ``workspace``'s board (None: the deployment's), one keyed read. Raises on a failed read:
+    scoring with a guessed setup could accept a metric that was archived, or refuse one that exists."""
+    response = table.get_item(Key={'pk': scoped_pk(workspace, PRIORITIZATION_PK), 'sk': CONFIG_SK},
+                              ConsistentRead=consistent)
     return config_from_item(response.get('Item'))
 
 
@@ -412,14 +415,16 @@ def validated_base_version(raw: Any) -> int:
     return raw
 
 
-def write_config(table: Any, axes: list[dict], base_version: int, *, now: str, updated_by: str) -> dict:
-    """Store the setup iff the stored version is still ``base_version``; 409 otherwise.
+def write_config(table: Any, axes: list[dict], base_version: int, *, workspace: WorkspaceScope | None, now: str,
+                 updated_by: str) -> dict:
+    """Store ``workspace``'s setup (None: the deployment's) iff the stored version is still ``base_version``; 409
+    otherwise.
 
     The condition is the authority (two admins saving at once: one wins, the other
     is told to reload), so no read-then-write window exists.
     """
     item = {
-        'pk': PRIORITIZATION_PK, 'sk': CONFIG_SK, 'axes': wire_axes(axes),
+        'pk': scoped_pk(workspace, PRIORITIZATION_PK), 'sk': CONFIG_SK, 'axes': wire_axes(axes),
         'config_version': base_version + 1, 'updated_at': now, 'updated_by': updated_by,
     }
     condition: dict[str, Any] = (

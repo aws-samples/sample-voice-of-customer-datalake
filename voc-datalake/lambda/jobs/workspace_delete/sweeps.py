@@ -79,6 +79,7 @@ from shared.onboarding import FEEDBACK_FORM_PK
 from shared.participants_keys import indexed_partitions, participants_index_pk
 from shared.platform_costs import cost_partition
 from shared.plugin_identity import is_valid_plugin_identifier
+from shared.prioritization_keys import PRIORITIZATION_PK
 from shared.project_keys import (
     COMMENT_SERIES_PREFIX,
     SERIES_ID_RE,
@@ -1251,6 +1252,9 @@ PARTITION_FAMILIES: Final[dict[str, Callable[[Context], Iterable[str]]]] = {
     'reprocess_jobs': lambda ctx: [reprocess_job_pk(ctx.scope)],
     # What the workspace's web_reviews runs learned of each review site (7.44.00, shared/web_review_methods.py).
     'web_review_methods': lambda ctx: [methods_partition(ctx.scope)],
+    # The workspace's prioritization board (3h-S3c): its rows, ballots, scoring setup and legacy scores, one partition
+    # (WS#{ws}#PRIORITIZATION, api/projects_handler.py ``_board_pk``, shared/prioritization_axes.py).
+    'board': lambda ctx: [ctx.scope.key(PRIORITIZATION_PK)],
     # voc-radar: the workspace's Radar settings (config, brands, version), its scan rows, every per-brand partition
     # its owner list names (releases, scan state; a review's when written; shared/radar_keys.py), then
     # the list itself, last.
@@ -1281,6 +1285,7 @@ SWEEPS: Final = (
     _family('erasure_jobs'),
     _family('reprocess_jobs'),
     _family('web_review_methods'),
+    _family('board'),
     Sweep('watermarks', 'watermarks', _watermark_pages, _delete_watermarks, grants=('aggregates', 'watermarks')),
     Sweep('memory', 'memory', memory_pages, _delete_memories, tombstone=_tombstone_memories,
           grants=('memory', 'tombstones')),

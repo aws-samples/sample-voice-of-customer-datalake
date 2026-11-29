@@ -17,6 +17,91 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.123.00] - 2026-11-29
+
+The prioritization board takes its workspace through 7.103.00's seam (the third part of slice 3h-S3c of
+docs/multi-workspace.md's project plan; no production behaviour change):
+with the seam's `RESOLVE` off, as in every deployment until the flip (3h-S12), the projects API keeps ignoring
+`X-Workspace-Id`, and the board's rows, ballots and scoring setup are the deployment's exactly as before. Tests turn
+the seam on to prove the routes are ready.
+
+### Changed
+
+- **The routes threaded** (`api/projects_handler.py` `BOARD_ROUTES`, 10, in `THREADED_ROUTES`): the board's read, a
+  reviewer's ballots (`PUT` and `PATCH /projects/prioritization`), a project's default row, a composed row, a
+  recompose, a lineage acknowledgement, a row's delete, and the scoring setup's read and save.
+- **One board per workspace**: in a workspace every row, ballot, the scoring setup and the legacy scores are rows of
+  the workspace's own board partition in voc-aggregates, `WS#{ws}#PRIORITIZATION` (`_board_pk`), never the
+  deployment's `PRIORITIZATION`. `shared/prioritization_axes.py` `read_config` and `write_config` take the
+  workspace as a required keyword; the room votes' read names the deployment. A row is composed from the
+  workspace's project only (its documents read in the request's scope).
+- **The board's admin is the workspace's admin**: who sees every row, saves the scoring setup and deletes a row is,
+  on a workspace's board, the workspace's admin role (`shared/project_access.py` `admin_bypass`), never the
+  deployment's `admins` group; on the deployment's board it is that group, exactly as before (`require_admin`).
+  `_require_board_admin` is a two-path gate, pinned by `api/test/test_route_admin_gates.py`.
+- **The room votes stay the deployment's**: `api/ballots_handler.py` now refuses by name, before any route and any
+  read, a request naming a workspace once the projects seam's flag is on (`ROOM_VOTES_STORE`, its 500 as the projects
+  API's refusals; from the header alone, so the room votes need no workspace table; while the flag is off a header
+  changes nothing, as before). A workspace's row has none, so its delete closes no room vote, and
+  the deployment's vote of the same row id is never touched.
+- **A setup save bumps its own scope's cache counter** (`bump_config_version(table, workspace)`): a workspace's cached
+  reads refresh, the deployment's are left alone.
+- **The workspace delete sweeps the board** (`jobs/workspace_delete/sweeps.py` `board`, after the learned Web Reviews
+  methods; its grant, voc-aggregates, in `lib/utils/workspace-delete-grants.ts`).
+- Not yet, each needed before the flip (3h-S12): the room votes in a workspace, and until then the web app's
+  room-vote panel (every expanded row mounts it) hidden in a workspace (3h-S11); the board in a workspace's export
+  (the delete now sweeps it); an erasure reaching a ballot's reviewer (the deployment's board has the same gap); and
+  the project delete's room-vote close guarded as the row delete's is, when 3h-S4 threads the project delete.
+
+### Upgrade notes
+
+- Nothing to do: no workspace reaches these routes until the flip. A deployment's board keeps its keys.
+
+### Tests
+
+- `lambda/api/test/test_board_routes_workspace.py` (new, 44 cases, each route its own case for the 404s): with the
+  seam on, in moto, two workspaces and a deployment project, each with a PRD, and a second project of A private to
+  its admin: A's editor naming B, a non-member and the deployment's `admins` each get the one 404 of a workspace id
+  that names no workspace on every board route, before the board's table or the gate is reached; B's member gets,
+  for a row of A's project, the 404 of a project that exists nowhere; a member's row lands on A's board only, and A's
+  board reads its own rows only; a ballot is cast on A's board only, and a row of another scope's board is refused
+  there; A's scoring setup is its own and bumps A's cache counter only; only A's admin saves it (A's editor, and A's
+  viewer though the deployment's `admins` holds her, are refused); A's admin sees the row of her private project, A's
+  editor and A's viewer do not; A's viewer composes no row; deleting a row is A's admin's, and it leaves the
+  deployment's room vote of the same row id open; the room votes' API refuses a request naming A before any route;
+  with the seam off a row, the board's read, a row's delete (which still closes its room vote) and the room votes'
+  API are the deployment's whatever the header names. Seen red on 7.121.00's code: 12 of the 44 (every board route
+  refused in a workspace, `BOARD_ROUTES` missing, the room votes' API serving the deployment's); the other 32 are
+  pins that held before and hold after.
+- `test_route_admin_gates.py`: the board's two-path gate is trusted by name and its shape pinned.
+- The board helpers' own suites (`test_projects_prioritization_ballots.py`, the two `test_projects_handler_mutation_*`
+  files) run a helper called outside a request on the deployment's board, the scope a request has while the seam is
+  off; a case that goes through a request keeps its middleware's scope.
+- The workspace delete: the board's partition is a key family with its sweep (seeded and deleted in
+  `test_families.py`), in the sweeps' and the grants' order.
+- The keyword guard's ratchet (`LITERAL_NONE`) goes from 217 to 216 (`api/projects_handler.py` 31 to 30).
+
+### Tenet check
+
+Tenets touched: D8, D4, D5, 4, 6, 7 (TENETS.md).
+
+- **D8, each workspace is its own boundary** (advanced): a workspace's board, its ballots and its scoring setup are
+  its own, its rows composed from its own projects, and the "every row" view is its own admin's, never the
+  deployment's group; another workspace's member and a non-member get the one 404 before any read.
+- **D4, full audit and lineage** (held): a row keeps its documents' ids and its ballots their reviewer and time, in
+  the workspace's partition as in the deployment's.
+- **D5, workspace deletes are recorded** (held): the workspace delete now reaches the board, so nothing of it is left
+  behind.
+- **4, headless by design** (held): the change is in the API; the web app is unchanged.
+- **6, build it as if it is already a service** (held): no new grant (the projects API's and the delete job's
+  voc-aggregates grants carry no partition condition).
+- **7, fully serverless** (held): no new resource or fixed cost; the board's whole-partition read is now one per
+  workspace, smaller than the deployment's one.
+
+What it is not: no workspace reaches the board yet (the flip, 3h-S12); the room votes, the board's export and a
+ballot's erasure are later work; the rest of 3h-S3c (the company persona library, the persona copy, the Validate
+step and the voice sessions) is still refused in a workspace.
+
 ## [7.122.00] - 2026-11-28
 
 Privacy by default: a new deployment redacts the personal data of every source without a profile, and a source

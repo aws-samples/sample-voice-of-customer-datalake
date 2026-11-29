@@ -26,7 +26,7 @@ never rewritten (regenerating stays the generation's). The freshness count is ev
 the persona neither cites, was written from, nor took in a refresh, so a refresh that took 8 of 20 leaves 12 to
 count and to refresh again.
 
-Per scope (since 7.118.00, 3h-S3c): ``workspace`` names whose project and feedback every read is (None: the
+Per scope (since 7.121.00, 3h-S3c): ``workspace`` names whose project and feedback every read is (None: the
 deployment's): the persona, the project's filters and the refresh's write in the project's partition of that scope
 (``project_pk``), a review by id on its ``gsi4-by-feedback-id`` partition (``feedback_id_partition``) and the fresh
 walk on its by-date partitions (``date_partition``), so a pack never quotes another scope's review of the same id. The

@@ -13,7 +13,7 @@ Included by ``api/projects_handler.py``; its project-access middleware has alrea
 Every read is the caller's: their category scope (category and source rules) is read here, from the request's
 claims, and only what it admits is ever answered or stored. The logic is ``shared/persona_grounding.py``.
 
-Every route acts in the request's scope (since 7.118.00, 3h-S3c), the one the projects API's middleware resolved
+Every route acts in the request's scope (since 7.121.00, 3h-S3c), the one the projects API's middleware resolved
 (shared/project_request_scope.py ``held_scope``; the deployment's until the flip, 3h-S12): the persona, the project's
 filters and the reviews are that workspace's, and the caller's category scope is read against its configuration.
 """

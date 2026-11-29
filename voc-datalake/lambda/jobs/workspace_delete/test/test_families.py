@@ -273,6 +273,10 @@ def _conversation(world: World) -> Probe:
 
 #: Each family's seed, by its families.py name (None: not seeded, its entry says why).
 SEEDS: dict[str, Callable[[World], Probe] | None] = {
+    # The board: a row, a ballot and the scoring setup of WS#{ws}#PRIORITIZATION (3h-S3c).
+    '_board_pk': lambda w: _aggregate(w, f'WS#{WS}#PRIORITIZATION', 'ROW#row_fam', project_id='proj_fam'),
+    'read_config': lambda w: _aggregate(w, f'WS#{WS}#PRIORITIZATION', 'BALLOT#row_fam#sub-fam', impact=4),
+    'write_config': lambda w: _aggregate(w, f'WS#{WS}#PRIORITIZATION', 'CONFIG', config_version=1),
     'feedback_key': lambda w: _item(w, 'key'),
     'SOURCE': lambda w: _put(w, 'feedback', {'pk': SCOPE.key('SOURCE', 'webscraper'), 'sk': 'FEEDBACK#fam-source',
                                              'feedback_id': 'fam-source', 'source_platform': 'webscraper'}),

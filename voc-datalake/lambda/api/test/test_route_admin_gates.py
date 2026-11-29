@@ -56,8 +56,11 @@ ERASURE_GATE = 'require_erasure_admin'
 # `require_agents_admin` (``shared.agents_gate``, 7.80.00): the agents and workflows routes' gate on both paths,
 # `require_admin_caller` without X-Workspace-Id and the workspace's admin acting for themselves with it (pinned below).
 AGENTS_GATE = 'require_agents_admin'
+# `_require_board_admin` (api/projects_handler.py, 3h-S3c; not `require_board_admin`, the feedback boards'): the prioritization board's gate, `require_admin` on the
+# deployment's board and the request's workspace's admin role on a workspace's (pinned below).
+BOARD_GATE = '_require_board_admin'
 GATE_PRIMITIVES = frozenset({GATE_PRIMITIVE, 'require_admin_caller', 'require_board_admin', 'require_settings_admin',
-                             TWO_PATH_GATE, ERASURE_GATE, AGENTS_GATE})
+                             TWO_PATH_GATE, ERASURE_GATE, AGENTS_GATE, BOARD_GATE})
 SHARED_DIR = API_DIR.parent / 'shared'
 MUTATING_METHODS = frozenset({'post', 'put', 'patch', 'delete'})
 # Top-level statements whose `.value` call runs unconditionally: `f()`, `x = f()`, `x: T = f()`, `return f()`.
@@ -1422,6 +1425,25 @@ def _assert_two_branch_gate(module: str, gate: str, deployment_gate: str, worksp
     assert isinstance(branch[0], ast.Expr)
     assert _called_name(branch[0].value) == 'require_workspace_admin'
     assert any(isinstance(stmt, ast.If) and _raises_authorization_error(stmt.body) for stmt in branch[1:])
+
+
+def test_the_boards_two_path_gate_checks_each_path():
+    """`_require_board_admin`: its whole body is one `if` on the request's scope, `require_admin` on the deployment's
+    board and `_require_workspace_board_admin` on a workspace's, which raises unless the caller passes the projects'
+    admin bypass in that workspace (`admin_bypass`, its admin role, never the deployment's group)."""
+    functions = _module_functions(ast.parse((API_DIR / 'projects_handler.py').read_text(encoding='utf-8')))
+    body = functions[BOARD_GATE].body[1:]   # after its docstring
+    assert len(body) == 1
+    assert isinstance(body[0], ast.If)
+    assert ast.unparse(body[0].test) == '_request_scope().workspace is None'
+    parts = (body[0].body, body[0].orelse)
+    assert [[type(stmt) for stmt in part] for part in parts] == [[ast.Expr], [ast.Expr]]
+    calls = [part[0].value for part in parts if isinstance(part[0], ast.Expr)]
+    assert [_called_name(call) for call in calls] == [GATE_PRIMITIVE, '_require_workspace_board_admin']
+    [check] = functions['_require_workspace_board_admin'].body[1:]
+    assert isinstance(check, ast.If)
+    assert ast.unparse(check.test) == 'not project_access.admin_bypass(_request_caller(), _request_scope().membership)'
+    assert _raises_authorization_error(check.body)
 
 
 def test_a_middleware_the_module_does_not_define_gates_nothing():
