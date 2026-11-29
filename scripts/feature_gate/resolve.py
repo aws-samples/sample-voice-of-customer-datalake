@@ -108,9 +108,7 @@ def test_key(entry: dict[str, Any]) -> tuple[str, str]:
     """(file, test) whatever spelling names it: a pytest node's parameters do not make another test."""
     path, _, name = test_id(entry).partition('::')
     if entry.get('runner') == 'pytest':
-        parts = name.split('::')
-        parts[-1] = parts[-1].split('[', 1)[0]
-        name = '::'.join(parts)
+        name = '::'.join(pytest_static.node_parts(name))
     return path, name
 
 
@@ -343,6 +341,28 @@ def resolve(root: Path, entry: dict[str, Any]) -> Resolved:
     out.files = [f for k, f in enumerate(out.files) if f not in refused and (k == 0 or not verdict.is_product_path(f))]
     out.digest = _digest(root, out.files)
     return out
+
+
+def collect_command(node: str) -> str:
+    """The pinned command that lists a pytest test's node ids, each parametrized case's included."""
+    return ('bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake '
+            f'-p no:cacheprovider --no-cov --collect-only -q {shlex.quote(node)}')
+
+
+def case_problems(root: Path, entry: dict[str, Any]) -> list[str]:
+    """``register`` refuses a bare name for a parametrized pytest test (an evaluator judges one case): read
+    statically (pytest_static.parametrized), never by collecting. The ids are pytest's: the refusal gives the command
+    that lists them, and a named case is taken as written (the run per build proves it exists)."""
+    if entry.get('runner') != 'pytest':
+        return []
+    node = str(entry['node'])
+    path, _, rest = node.partition('::')   # a path holds no '::': the rest is the name and its case, whole
+    if '[' in rest or not (root / path).is_file():
+        return []
+    if not pytest_static.parametrized((root / path).read_text(encoding='utf-8'), rest):
+        return []
+    return [(f'{node} is parametrized: register one case, {node}[<case>] (list its cases with '
+             f'`{collect_command(node)}`)')]
 
 
 JS_SPECIAL_RE = re.compile(r'[.*+?^${}()|[\]\\/]')

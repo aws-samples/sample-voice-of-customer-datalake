@@ -4,7 +4,9 @@
   seed                                    add a registry item for every CHANGELOG release that has none
   baseline --init | --shrink              write the allowed gaps once; drop the ones that closed
   stats [--section <slice file>]          items, proven, gaps, exemptions and checks elsewhere per kind
-  register <item> <test>                  the author registers a test (resolved, digested, not yet accepted)
+  register <item> <test> [--replace <old>]  the author registers a test (resolved, digested, not yet accepted); a
+                                          parametrized pytest test by one case; --replace swaps out an entry of
+                                          the session's own root, never accepted nor rejected (its author kept)
   brief <item> <test>                     what an evaluator gets: the item's CHANGELOG section, the test, the command
   accept|reject <item> <test> --verdict <file>        an evaluator records a verdict
   exempt <item> --layer L --kind K --reason R         propose an exemption
@@ -200,10 +202,57 @@ def _find(reg: registry.Registry, item_id: str, test: str) -> tuple[dict[str, An
     return item, entry
 
 
+def _replaceable(reg: registry.Registry, item_id: str, test: str, session: str) -> dict[str, Any]:
+    """The entry ``register --replace`` may take out: registered by the session's own root, never accepted, never
+    rejected."""
+    _item, entry = _find(reg, item_id, test)
+    if entry is None:
+        raise Refused(f'{test} is not registered for {item_id}: nothing to replace')
+    if not registry.is_session(entry.get('written_by')):
+        raise Refused(f'{test} names no author (written_by {entry.get("written_by")!r} is not a session id): it is '
+                      'never replaced')
+    author = str(entry['written_by'])
+    if registry.session_root(author) != registry.session_root(session):
+        raise Refused(f'{test} is {author}\'s test: only a session of {registry.session_root(author)} replaces it '
+                      f'(not {session})')
+    if entry.get('accepted_by') or entry.get('accepted_at') or entry.get('verdict'):
+        raise Refused(f'{test} is accepted for {item_id} (by {entry.get("accepted_by")} at {entry.get("accepted_at")}): '
+                      'an accepted test is never replaced')
+    if entry.get('rejections') or entry.get('needs_rewrite'):
+        raise Refused(f'{test} was rejected {len(entry.get("rejections") or [])} time(s) for {item_id}: a rejected test '
+                      f'leaves only through a reviewed `retire {test}` record (propose-change --retire, then '
+                      'review-change --retire)')
+    return entry
+
+
+def _same_test(item: dict[str, Any], fields: dict[str, Any], old: dict[str, Any] | None) -> None:
+    """``check``'s rule, up front: one entry per test function in an item (a pytest node's cases are one test)."""
+    key = resolve.test_key(fields)
+    other = next((checks.tid_of(e) for layer in ('unit', 'e2e') for e in item.get(layer, [])
+                  if e is not old and checks.tid_of(e) and resolve.test_key(e) == key), None)
+    if other is not None:
+        raise Refused(f'{resolve.test_id(fields)}: names the same test as {other} (one entry per test function in an '
+                      f'item: swap the case with --replace {other})')
+
+
+def _replace(item: dict[str, Any], old: dict[str, Any], entry: dict[str, Any]) -> None:
+    """``register --replace``: the new entry takes the old one's place in its layer (the end of its own layer when the
+    runner's layer differs), and the old entry's author: the test is still theirs, so its evaluator may not be them."""
+    entry['written_by'] = old['written_by']
+    old_layer = item[resolve.layer_of(old)]
+    place = next(k for k, e in enumerate(old_layer) if e is old)
+    del old_layer[place]
+    layer = item[resolve.layer_of(entry)]
+    layer.insert(place if old_layer is layer else len(layer), entry)
+
+
 def cmd_register(ctx: Ctx, args: argparse.Namespace) -> int:
     session = _session(args)
+    if args.replace == args.test:
+        raise Refused(f'--replace names {args.test} itself: a test is replaced by another one')
     with registry_lock(ctx.root):
         reg = registry.load(ctx.root)
+        old = _replaceable(reg, args.item, args.replace, session) if args.replace else None
         item, existing = _find(reg, args.item, args.test)
         if existing is not None:
             raise Refused(f'{args.test} is already registered for {args.item}')
@@ -211,14 +260,21 @@ def cmd_register(ctx: Ctx, args: argparse.Namespace) -> int:
             fields = resolve.entry_from_id(args.test)
         except ValueError as err:
             raise Refused(str(err)) from err
+        _same_test(item, fields, old)
         found = resolve.resolve(ctx.root, fields)
-        if found.problems:
-            raise Refused('; '.join(found.problems))
+        problems = found.problems or resolve.case_problems(ctx.root, fields)
+        if problems:
+            raise Refused('; '.join(problems))
         entry: dict[str, Any] = {**fields, 'written_by': session, 'accepted_by': None, 'accepted_at': None,
                                  'digest': found.digest, 'verdict': None, 'rejections': []}
-        item[resolve.layer_of(entry)].append(entry)
+        if old is None:
+            item[resolve.layer_of(entry)].append(entry)
+        else:
+            _replace(item, old, entry)
         registry.save(ctx.root, reg)
-    ctx.say(f'registered {args.test} for {args.item} ({resolve.layer_of(entry)}); it counts once an evaluator accepts it')
+    done = (f'replaced {args.replace} (unaccepted, never rejected) with {args.test}, written by {entry["written_by"]}, '
+            f'as {session}' if old is not None else f'registered {args.test}')
+    ctx.say(f'{done} for {args.item} ({resolve.layer_of(entry)}); it counts once an evaluator accepts it')
     return 0
 
 
@@ -442,6 +498,10 @@ def _parser() -> argparse.ArgumentParser:
             cmd.add_argument('--session', help='your session id (else $FEATURE_GATE_SESSION)')
         if name in ('accept', 'reject'):
             cmd.add_argument('--verdict', required=True)
+        if name == 'register':
+            cmd.add_argument('--replace', metavar='OLD_TEST',
+                             help="a test of the item by the session's own root, never accepted nor rejected, that "
+                                  'this one takes the place of (its author kept)')
     exempt = sub.add_parser('exempt', help='propose an exemption for an item')
     exempt.add_argument('item')
     exempt.add_argument('--layer', required=True, choices=registry.LAYERS)

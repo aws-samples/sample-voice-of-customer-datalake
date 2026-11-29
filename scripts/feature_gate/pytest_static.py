@@ -289,6 +289,62 @@ def _walk(tree: ast.Module, parts: list[str], path: str, cfg: Config, marks: Mar
     return found
 
 
+def node_parts(rest: str) -> list[str]:
+    """The classes and the function a node's name holds (``[Class::]test_x[case]``), its case left out whole: a case
+    id may hold ``::`` or ``[``, so the name ends at its first ``[``."""
+    return rest.split('[', 1)[0].split('::')
+
+
+def _mark_name(expr: ast.expr, marks: Marks) -> str:
+    """``parametrize`` for ``pytest.mark.parametrize(...)`` (or the mark imported under another name)."""
+    name = _dotted(expr)
+    head, _, rest = name.partition('.')
+    if head in marks.mark_names and rest:
+        name = f'pytest.mark.{rest}'
+    return name.rpartition('mark.')[2] if 'mark.' in name else ''
+
+
+def _chain(tree: ast.Module, parts: list[str]) -> list[ast.stmt] | None:
+    """The classes and the function a node names, outermost first (None: not found)."""
+    body: list[ast.stmt] = tree.body
+    out: list[ast.stmt] = []
+    for part in parts:
+        live = [d for d, dead in _found_defs(body, part) if not dead]
+        if not live:
+            return None
+        out.append(live[0])
+        body = live[0].body if isinstance(live[0], ast.ClassDef) else []
+    return out
+
+
+def _has_parametrize(scope: list[ast.stmt], decorators: list[ast.expr], marks: Marks) -> bool:
+    """A scope's decorators or its ``pytestmark`` (a list or one mark) hold a parametrize mark."""
+    found = list(decorators)
+    for stmt in _flat(scope):
+        pair = _assigned(stmt)
+        if pair and pair[0] == 'pytestmark' and pair[1] is not None:
+            found += list(pair[1].elts) if isinstance(pair[1], ast.List | ast.Tuple) else [pair[1]]
+    return any(_mark_name(d, marks) == 'parametrize' for d in found)
+
+
+def parametrized(source: str, rest: str) -> bool:
+    """The test ``rest`` names (``[Class::]test_x``, a ``[case]`` ignored) has a parametrize mark: its own, a
+    class's around it or the module's, the marks pytest takes. Its case ids are pytest's to compute (``--collect-only``):
+    a fixture's ``params``, a ``pytest_generate_tests`` hook and a parametrize a class inherits from its base are not
+    seen (a bare name is then accepted, never wrongly refused)."""
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return False
+    chain = _chain(tree, node_parts(rest))
+    if not chain:
+        return False
+    marks = _module_marks(tree)
+    return _has_parametrize(tree.body, [], marks) or any(
+        _has_parametrize(node.body if isinstance(node, ast.ClassDef) else [], node.decorator_list, marks)
+        for node in chain if isinstance(node, ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef))
+
+
 def find(source: str, path: str, rest: str, cfg: Config, problems: list[str]) -> str:
     """The test function's source lines ('' when it is not found); every reason it would not run is in problems."""
     try:
@@ -303,8 +359,7 @@ def find(source: str, path: str, rest: str, cfg: Config, problems: list[str]) ->
         problems.append(f'{path} calls pytest.importorskip at module level: it may skip every test')
     if mark := _module_skip(tree, marks):
         problems.append(f'{path} is marked {mark} at module level: the gate does not run it')
-    parts = rest.split('::')
-    parts[-1] = parts[-1].split('[', 1)[0]
+    parts = node_parts(rest)
     fn = _walk(tree, parts, path, cfg, marks, problems)
     if fn is None:
         return ''

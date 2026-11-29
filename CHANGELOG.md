@@ -17,6 +17,65 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.130.00] - 2026-11-29
+
+Tooling only: the roadmap gate registers a parametrized test one case at a time, and an author can swap out an entry
+of their own that no evaluator has judged yet (`register --replace`). No product code changes.
+
+### Added
+
+- **`register <item> <test> --replace <old test>`** (`scripts/feature_gate/cli.py`, `_replaceable` and `_replace`):
+  the new test takes the old entry's place in its layer and keeps the old entry's author (`written_by`), so the test
+  is still theirs and its evaluator still may not be them. It refuses `<old test>` when it is the test itself, is not
+  registered, names no valid author, is another root's test (the session's part before `/`: "<test> is <author>'s test"), or was ever
+  accepted (`accepted_by`, `accepted_at` or `verdict`: "an accepted test is never replaced") or rejected
+  (`rejections` or `needs_rewrite`: a rejected test leaves only through a reviewed `retire` record, as before).
+  Nothing removed or replaced an entry before, and `check` refuses two entries of one
+  item naming the same test, so a bare name could not give way to one of its cases.
+
+### Changed
+
+- **`register` refuses a bare name for a parametrized pytest test**: an evaluator judges one case, not twelve at
+  once. Whether a test is parametrized is read statically (`pytest_static.parametrized`, beside the gate's existing
+  resolver: the function's, its classes' and the module's `parametrize` marks; nothing is imported, collected or
+  run). The case ids are pytest's to compute, so the refusal gives the pinned command that lists them
+  (`... --collect-only -q <file>::<function>`), and a named case is taken as written (the run per build proves it
+  exists). A fixture's `params` and a `pytest_generate_tests` hook are not seen.
+- **`register` refuses a second case of a test function the item already holds**, up front, with `check`'s own rule
+  and words ("names the same test as ..."), pointing to `--replace` to swap the case.
+- **A case id may hold `::` or `[`**: a pytest node's name now ends at its first `[` (`pytest_static.node_parts`,
+  used by the resolver and by `check`'s same-test key), where before a `::` inside the case split it.
+
+### Tests
+
+- `scripts/feature_gate/test/test_replace.py`, one case per function: a replace of an unaccepted, never-rejected
+  entry; the author kept; another root and an entry with no valid author refused; a second case of a registered
+  function refused, and swapped in with `--replace`; an entry accepted, one naming only a verdict, one rejected and one
+  only marked for a rewrite, each refused; a test not registered and the test itself refused; the entry's place kept
+  among several; a bare name refused for a literal and for a computed `parametrize`, under a class-level one and
+  under a module `pytestmark`; a case id registered (literal, computed, and one holding `::`). On 4da2f9c23's
+  program 18 of the 20 fail and the two case-id registrations already pass; all 476 of the gate's tests pass after it.
+  `planted.run` and `planted.out_of` are shared by test_cli.py and test_replace.py.
+- The three stack template hashes in `lib/test-support/baseline.json` move only with the version.
+
+### Follow-up
+
+- 7.106.00's two bare entries (`test_another_workspaces_member_gets_a_missing_projects_404_and_changes_nothing`,
+  `test_with_the_seam_off_a_header_changes_nothing`, 12 cases each, unaccepted and never rejected) stay as they are:
+  they are their author's, so a session of the author's root replaces each with one case (`register --replace`). `check` keeps
+  one entry per test function in an item, so one case each.
+
+### Tenet check
+
+Tenets touched: D4 (TENETS.md).
+
+- **D4, full audit and lineage** (held): a registry entry keeps who wrote it when its test gives way to one of its
+  cases, so the record of authorship, and the rule that an evaluator is never the author, carry through the change;
+  an accepted or rejected entry keeps its place and its history.
+
+What it is not: no product code, route or stored data changes; `check`'s rules, the digest, the verdicts, the
+rejections and the retire path are unchanged.
+
 ## [7.129.00] - 2026-11-29
 
 A document's comment threads take their workspace through 7.103.00's seam (the first part of slice 3h-S5 of

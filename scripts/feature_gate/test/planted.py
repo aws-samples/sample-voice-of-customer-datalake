@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-from feature_gate import registry, verdict
+import pytest
+from feature_gate import cli, registry, verdict
 
 CHANGELOG = """# Changelog
 
@@ -334,6 +335,16 @@ def verdict_file(root: Path, item_id: str, runner: str, test: str, text: str) ->
     rel = verdict.verdict_path(item_id, runner, test)
     write(root, rel, text)
     return rel
+
+
+def run(repo: Path, *argv: str, git: FakeGit | None = None) -> int:
+    """The CLI on a planted repository (a FakeGit with no base branch unless given)."""
+    return cli.main(list(argv), root=repo, git=git or FakeGit(base={}))
+
+
+def out_of(capsys: pytest.CaptureFixture[str]) -> str:
+    captured = capsys.readouterr()
+    return captured.out + captured.err
 
 
 def load_json(path: Path) -> Any:

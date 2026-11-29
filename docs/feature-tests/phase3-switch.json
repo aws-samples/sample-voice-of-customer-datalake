@@ -1986,6 +1986,29 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.130.00",
+      "aliases": [
+        "7.130.0"
+      ],
+      "title": "Tooling only: the roadmap gate registers a parametrized test one case at a time, and an author can swap out an entry of their own that no evaluator has judged yet (register --replace).",
+      "source": {
+        "changelog": "7.130.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "A change to the gate program: no product behaviour to test. Its tests, scripts/feature_gate/test/test_replace.py (test_register_replace_swaps_an_unaccepted_never_rejected_entry and nineteen more, eighteen red on 4da2f9c23's program), run in the features step, outside the product suites the registry names (register refuses scripts/feature_gate/test/: outside voc-datalake/, the pytest rootdir).",
+        "proposed_by": "voc-mp-b/author",
+        "reviewed_by": "voc-eval2/1",
+        "reviewed_at": "b311be402"
+      }
     }
   ]
 }

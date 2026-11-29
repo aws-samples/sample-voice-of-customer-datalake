@@ -20,13 +20,8 @@ def _clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv(name, raising=False)
 
 
-def run(repo: Path, *argv: str, git: planted.FakeGit | None = None) -> int:
-    return cli.main(list(argv), root=repo, git=git or planted.FakeGit(base={}))
-
-
-def out_of(capsys: pytest.CaptureFixture[str]) -> str:
-    captured = capsys.readouterr()
-    return captured.out + captured.err
+run = planted.run
+out_of = planted.out_of
 
 
 def entry_of(repo: Path, item_id: str, layer: str) -> dict[str, Any]:
