@@ -444,6 +444,16 @@ def test_a_vitest_title_with_regex_and_shell_characters_is_escaped_and_quoted():
         "src/widget.test.ts -t '^refuses csv_upload \\(whole-file\\) > it'\"'\"'s \\$1\\.$'")
 
 
+def test_a_cdk_vitest_command_runs_from_the_cdk_folder():
+    """The CDK app resolves its assets (lambda/layers/..., frontend/dist) from the working folder, so run from the
+    repository root its suite throws CannotFindAsset before any assertion; validate.sh runs it from voc-datalake."""
+    entry = {'runner': 'vitest', 'file': 'voc-datalake/lib/stacks/api-approver-names.test.ts',
+             'name': 'the approver names > lists the pool'}
+    assert resolve.command(entry) == (
+        'cd voc-datalake && bash ../scripts/pinned.sh npx vitest run --testTimeout 30000 --hookTimeout 30000 '
+        "lib/stacks/api-approver-names.test.ts -t '^the approver names > lists the pool$'")
+
+
 def test_the_red_run_names_the_test():
     assert resolve.red_name(entry_for(planted.PYTEST_ID)) == planted.PYTEST_ID
     assert resolve.red_name(entry_for(planted.VITEST_ID)) == 'counts'

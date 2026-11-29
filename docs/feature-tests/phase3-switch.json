@@ -2621,6 +2621,29 @@
         }
       ],
       "exemption": null
+    },
+    {
+      "id": "7.162.01",
+      "aliases": [
+        "7.162.1"
+      ],
+      "title": "Tooling only: the roadmap gate can record an acceptance whose break edits a file the release adds, and the CDK suite's pinned command runs from the CDK folder.",
+      "source": {
+        "changelog": "7.162.01",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "The change touches no product root: only the gate program (scripts/feature_gate/checks.py, gitio.py, resolve.py), its tests (test/test_cli.py, test/test_resolve.py, test/planted.py), docs/feature-tests/README.md, the CHANGELOG, the versions and the stack baseline version hashes. Its tests: test_cli.py::test_every_break_file_exists_at_the_verdicts_sha_or_in_the_index, ::test_a_break_in_a_staged_file_the_sha_lacks_is_accepted, ::test_a_staged_link_is_no_break_file, ::test_a_conflicted_index_entry_is_no_break_file, ::test_an_index_row_of_another_path_is_no_break_file, ::test_an_executable_staged_file_is_a_regular_file, and test_resolve.py::test_a_cdk_vitest_command_runs_from_the_cdk_folder, in the features: roadmap gate step.",
+        "proposed_by": "voc-lead-3h/gate-g1g2",
+        "reviewed_by": "voc-eval/61",
+        "reviewed_at": "1f5d189d8"
+      }
     }
   ]
 }

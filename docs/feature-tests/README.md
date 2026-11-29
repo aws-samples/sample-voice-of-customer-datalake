@@ -307,8 +307,11 @@ section). An ACCEPT has:
   `voc-datalake/lambda/stream/src/**`, `voc-datalake/frontend/src/**`, `voc-datalake/lib/**`; never a test file, a
   `test/`, `tests/`, `__tests__/`, `test-support/`, `e2e/`, `fixtures/`, `__fixtures__/`, `__mocks__/` or `mocks/`
   folder or a `*fixtures*` file), exists at the verdict's sha
-  (`git cat-file -e <sha>:<path>`), and changes at least one line that is not a
-  comment, under a normal repository path (no `..`, `./`, `//` or leading `/`) (a file starts at `diff --git`, or at
+  (`git cat-file -e <sha>:<path>`) or, for a file the release adds, in git's index as a regular file (`git ls-files
+  --stage`, mode 100644 or 100755; not a link, never an untracked file): at the accept the release's files are
+  staged, and in CI the index is HEAD's tree (the evaluator broke it in a scratch of the sha plus the release's
+  files; if that file is later removed or renamed, the record is re-judged), and changes at least one line that is not
+  a comment, under a normal repository path (no `..`, `./`, `//` or leading `/`) (a file starts at `diff --git`, or at
   a `--- ` line followed by `+++ `, read only outside a hunk, whose length is counted from its `@@` line; the path is
   git's `a/` / `b/` path, or a plain `diff -u`'s with its tab and date dropped, so a `diff -u` of several files is
   read file by file);

@@ -187,8 +187,10 @@ def verdict_problems(ctx: Ctx, item_id: str, entry: dict[str, Any], rel: str, se
     if registry.is_sha(sha):
         out += gitio.sha_problems(ctx.git, sha)
         if outcome == 'ACCEPT':
-            out += [f'{expected}: Break: {p} does not exist at {sha}' for p in break_paths(v)
-                    if not gitio.exists_at(ctx.git, sha, p)]
+            # A file the release adds is not at the (older) sha yet: it counts when the index holds it.
+            out += [f'{expected}: Break: {p} does not exist at {sha}, nor in the index as a regular file'
+                    for p in break_paths(v)
+                    if not gitio.exists_at(ctx.git, sha, p) and not gitio.staged_file(ctx.git, p)]
     return out
 
 

@@ -37,6 +37,7 @@ VITEST_SUITES = (
     ('voc-datalake/lambda/stream/', 'stream', 'voc-datalake/lambda/stream'),
     ('voc-datalake/lib/', 'cdk', 'voc-datalake'),
 )
+CDK_TIMEOUT_MS = 30000   # validate.sh's VALIDATE_VITEST_TIMEOUT_MS default for the CDK suite
 E2E_DIR = 'voc-datalake/frontend/e2e/'
 MOCK_ENV = 'voc-datalake/frontend/e2e/lib/env.ts'
 UNIT_RUNNERS = ('pytest', 'vitest')
@@ -398,7 +399,8 @@ def _js_regex(text: str) -> str:
 
 
 def command(entry: dict[str, Any]) -> str:
-    """The exact command an evaluator runs, from the repository root (scripts/pinned.sh: pinned and capped).
+    """The exact command an evaluator runs, from the repository root (scripts/pinned.sh: pinned and capped); the CDK
+    suite's first moves into voc-datalake, where its assets resolve.
 
     vitest's -t matches the describe titles and the test's joined by ``' > '`` (vitest 5), anchored at both ends;
     Playwright's -g matches them joined by spaces, anchored at the end (its full title starts with the project and
@@ -413,9 +415,14 @@ def command(entry: dict[str, Any]) -> str:
         suite = _vitest_suite(str(entry['file']))
         package = suite[1] if suite else 'voc-datalake'
         rel = str(entry['file']).removeprefix(package + '/')
-        full = str(entry['name'])
-        return (f'bash scripts/pinned.sh npx --prefix {package} vitest run --root {package} {shlex.quote(rel)} '
-                f'-t {shlex.quote("^" + _js_regex(full) + "$")}')
+        title = '-t ' + shlex.quote('^' + _js_regex(str(entry['name'])) + '$')
+        if suite and suite[0] == 'cdk':
+            # The CDK app resolves its relative asset paths (lambda/layers/...) from the working folder: from the root
+            # its suite throws CannotFindAsset before any assertion. validate.sh runs it from voc-datalake (after the
+            # frontend's vite build, which the suite also needs) with its 30 s timeouts: a synth under load passes 5 s.
+            return (f'cd {package} && bash ../scripts/pinned.sh npx vitest run --testTimeout {CDK_TIMEOUT_MS} '
+                    f'--hookTimeout {CDK_TIMEOUT_MS} {shlex.quote(rel)} {title}')
+        return f'bash scripts/pinned.sh npx --prefix {package} vitest run --root {package} {shlex.quote(rel)} {title}'
     full = ' '.join(str(entry['title']).split(SEP))
     return ('bash scripts/pinned.sh env E2E_MOCK=1 npx --prefix voc-datalake/frontend/e2e playwright test '
             f'-c voc-datalake/frontend/e2e/playwright.config.ts {shlex.quote(str(entry["spec"]))} '

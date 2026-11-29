@@ -203,7 +203,9 @@ class FakeGit:
     def __init__(self, base: dict[str, str] | None = None, *, chain: tuple[str, ...] = (BASE_SHA, SHA, HEAD),
                  ref: str | None = BASE_SHA, files: dict[str, dict[str, str]] | None = None,
                  missing: tuple[str, ...] = (), forks: dict[str, str] | None = None,
-                 head2: str | None = None, history: tuple[str, ...] = ()) -> None:
+                 head2: str | None = None, history: tuple[str, ...] = (),
+                 staged: dict[str, str] | None = None) -> None:
+        self.staged = staged or {}    # the index: path -> mode ('100644', '120000', …); empty: nothing staged
         self.head2 = head2            # HEAD's second parent (a PR's merge ref: the PR's own head), None: no merge
         self.history = history        # the versions package.json held on the first-parent line, newest first
         self.boots: dict[str, str] = {}   # tip -> its bootstrap commit (empty: the oldest history commit, any tip)
@@ -272,12 +274,20 @@ class FakeGit:
         a, b = self._on_chain(args[-2]), self._on_chain(args[-1])
         return None if a is None or b is None else min(a, b, key=self.chain.index) + '\n'
 
+    def _ls_files(self, args: list[str]) -> str:
+        """`ls-files --stage -- <path>`: the index row of that path, or nothing (git answers '' for an unknown one)."""
+        path = args[-1]
+        mode = self.staged.get(path)
+        if mode and '\t' in mode:   # a raw answer, as git would print it (a conflict's three rows, another path)
+            return mode
+        return f'{mode} {"0" * 40} 0\t{path}\n' if mode else ''
+
     def __call__(self, args: list[str]) -> str | None:
         self.calls.append(args)
         if 'log' in args:
             return self._log(args)
         handlers = {'show': self._show, 'cat-file': self._cat_file, 'rev-parse': self._rev_parse,
-                    'ls-tree': self._ls_tree, 'merge-base': self._merge_base}
+                    'ls-tree': self._ls_tree, 'merge-base': self._merge_base, 'ls-files': self._ls_files}
         if args[0] not in handlers:
             raise AssertionError(f'unexpected git call {args}')
         return handlers[args[0]](args)

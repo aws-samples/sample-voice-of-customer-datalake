@@ -17,6 +17,49 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.162.01] - 2026-11-29
+
+Tooling only: the roadmap gate can record an acceptance whose break edits a file the release adds, and the CDK
+suite's pinned command runs from the CDK folder. A fix of the gate program, no product change.
+
+### Fixed
+
+- **A break in a file the release adds could never be recorded.** An ACCEPT's break had to edit a file that exists at
+  the verdict's sha, an origin commit that is older than the release. A test of a new module (7.158.00's
+  `shared/person_names.py`, 7.159.00's `shared/raw_file_links.py` breaks) was refused with "Break: <path> does not
+  exist at <sha>", however red it went, so a release adding a module could not have those tests accepted before it
+  landed. The check (`scripts/feature_gate/checks.py`) now also accepts a break file that git's index holds as a
+  regular file (`gitio.staged_file`: `git ls-files --stage`, mode 100644 or 100755). At the accept the release's
+  files are staged (the evaluator broke the file in a scratch of the sha plus those files), and in CI the index is
+  HEAD's tree, so the same entry reads the same locally and in CI. A break naming a file in neither, an untracked file
+  in the working folder, or a staged link (120000) is still refused ("does not exist at <sha>, nor in the index as a
+  regular file"). Such an acceptance depends on the index from then on: if the module is later removed or renamed,
+  its record is re-judged. The evidence checks are unchanged.
+- **The CDK suite's pinned command failed before any test.** Run from the repository root (`npx --prefix voc-datalake
+  vitest run --root voc-datalake …`), the CDK app looked for its relative asset paths (`lambda/layers/…`) under the
+  root and threw CannotFindAsset. `resolve.command` now gives the CDK suite `cd voc-datalake && bash
+  ../scripts/pinned.sh npx vitest run --testTimeout 30000 --hookTimeout 30000 <file> -t …`: from that folder and with
+  validate.sh's timeouts (a synth under load can pass vitest's 5 s default). That fixes the working
+  folder only: as in validate.sh, the suite still needs `frontend/dist` built first (`npx vite build` in the
+  frontend). No CDK test was in the registry yet, so no recorded verdict's command moves; the frontend's and the
+  stream's commands are unchanged.
+- Tests: `scripts/feature_gate/test/test_cli.py`: a break in a staged file the sha lacks is accepted, and so is an
+  executable one (100755); a break of a file in no commit and not staged (the planted file sits untracked in the
+  working folder) is refused with the new words, and so are a staged link, a conflicted entry (three index rows) and
+  an index row of another path. `test_resolve.py`: the CDK command runs from voc-datalake with the 30 s timeouts.
+  They run in the "features: roadmap gate" step.
+- From the reviews: the first cut read the working folder (a regular file inside the tree). It was replaced by the
+  index lookup, which an untracked file cannot satisfy and which CI reads the same way. Not taken: limiting the file to
+  one this release adds. Which commit added a file cannot be told the same way on every later check, which reruns over
+  all accepted entries.
+
+### Tenet check
+
+- No product or data lake tenet is touched: gate tooling only, with no route, store, data path or stack change. It
+  keeps the evaluation honest for new modules: their tests are judged on real breaks before landing instead of
+  waiting for a later re-record. What it is not: no change to what a break must show (a real red at the test's own
+  assertion, product code only).
+
 ## [7.162.00] - 2026-11-29
 
 A feature: Create a workspace suggests an address from the name while the slug field is empty. Client only; no

@@ -124,6 +124,14 @@ def exists_at(git: Git, sha: str, path: str) -> bool:
     return registry.is_sha(sha) and git(['cat-file', '-e', f'{sha}:{path}']) is not None
 
 
+def staged_file(git: Git, path: str) -> bool:
+    """The file is in git's index as a regular file (mode 100644 or 100755; a link is 120000): at an evaluator's
+    accept the release's files are staged, and in CI the index is HEAD's tree, so an untracked file never counts."""
+    out = git(['ls-files', '--stage', '--', path])
+    rows = (out or '').splitlines()
+    return len(rows) == 1 and rows[0].endswith('\t' + path) and rows[0].split(' ', 1)[0] in ('100644', '100755')
+
+
 def descends(git: Git, older: str, newer: str) -> bool:
     """``newer`` is ``older`` or a descendant of it."""
     return git(['merge-base', '--is-ancestor', older, newer]) is not None

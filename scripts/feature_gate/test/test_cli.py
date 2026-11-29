@@ -1187,11 +1187,54 @@ def test_an_exemption_review_descends_from_the_base_branch(repo: Path, capsys: p
     assert f"the sha {old} does not descend from the base branch's commit {planted.BASE_SHA}" in out_of(capsys)
 
 
-def test_every_break_file_exists_at_the_verdicts_sha(repo: Path, capsys: pytest.CaptureFixture[str]):
+WIDGET = 'voc-datalake/lambda/api/widget.py'
+NOT_THERE = f'Break: {WIDGET} does not exist at {planted.SHA}, nor in the index as a regular file'
+
+
+def test_every_break_file_exists_at_the_verdicts_sha_or_in_the_index(repo: Path, capsys: pytest.CaptureFixture[str]):
+    # In no commit and not staged. widget.py is in the planted working folder, so this is also the untracked case:
+    # a file only in the working folder never counts (CI holds the tracked files alone).
     path = accept_setup(repo)
-    git = planted.FakeGit(base={}, missing=('voc-datalake/lambda/api/widget.py',))
+    assert (repo / WIDGET).is_file()
+    git = planted.FakeGit(base={}, missing=(WIDGET,))
     assert decide(repo, 'accept', path, git=git) == 2
-    assert f'Break: voc-datalake/lambda/api/widget.py does not exist at {planted.SHA}' in out_of(capsys)
+    assert NOT_THERE in out_of(capsys)
+
+
+def test_a_break_in_a_staged_file_the_sha_lacks_is_accepted(repo: Path, capsys: pytest.CaptureFixture[str]):
+    # A release that adds a module: the evaluator breaks the new file in a scratch of the sha plus the release's
+    # files, and the record stays at the sha (an origin commit), where the file is not yet; the release stages it.
+    path = accept_setup(repo)
+    git = planted.FakeGit(base={}, missing=(WIDGET,), staged={WIDGET: '100644'})
+    assert decide(repo, 'accept', path, git=git) == 0, out_of(capsys)
+
+
+def test_a_staged_link_is_no_break_file(repo: Path, capsys: pytest.CaptureFixture[str]):
+    path = accept_setup(repo)
+    git = planted.FakeGit(base={}, missing=(WIDGET,), staged={WIDGET: '120000'})   # the break would name a link
+    assert decide(repo, 'accept', path, git=git) == 2
+    assert NOT_THERE in out_of(capsys)
+
+
+def test_a_conflicted_index_entry_is_no_break_file(repo: Path, capsys: pytest.CaptureFixture[str]):
+    path = accept_setup(repo)
+    rows = ''.join(f'100644 {"0" * 40} {stage}\t{WIDGET}\n' for stage in (1, 2, 3))   # a merge left unresolved
+    git = planted.FakeGit(base={}, missing=(WIDGET,), staged={WIDGET: rows})
+    assert decide(repo, 'accept', path, git=git) == 2
+    assert NOT_THERE in out_of(capsys)
+
+
+def test_an_index_row_of_another_path_is_no_break_file(repo: Path, capsys: pytest.CaptureFixture[str]):
+    path = accept_setup(repo)
+    git = planted.FakeGit(base={}, missing=(WIDGET,), staged={WIDGET: f'100644 {"0" * 40} 0\t{WIDGET}.bak\n'})
+    assert decide(repo, 'accept', path, git=git) == 2
+    assert NOT_THERE in out_of(capsys)
+
+
+def test_an_executable_staged_file_is_a_regular_file(repo: Path, capsys: pytest.CaptureFixture[str]):
+    path = accept_setup(repo)
+    git = planted.FakeGit(base={}, missing=(WIDGET,), staged={WIDGET: '100755'})
+    assert decide(repo, 'accept', path, git=git) == 0, out_of(capsys)
 
 
 def test_the_registry_and_records_are_never_written_through_a_link(repo: Path, tmp_path_factory: pytest.TempPathFactory):
