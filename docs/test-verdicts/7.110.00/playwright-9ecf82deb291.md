@@ -1,12 +1,12 @@
 ---
 item: 7.110.00
 test: voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts::workspace administration > a platform admin cannot create a workspace with the reserved slug default
-digest: 59995c2430c72c72ae0abaa0f2b4af798ff7a57594c112d9e3a53f8737aa48c0
+digest: 2c27a72a86e3b1413ce07bcac15539ce072eb240610f9146fa7ab88f25f5295f
 verdict: ACCEPT
-evaluator: voc-eval/28
+evaluator: voc-eval/53
 author: voc-lead-3h/m0b
-sha: a7c576ec6
-tree: 494f2e2d9e177662c6fa071d17f95638178eb611
+sha: 9254e55a0
+tree: f7237da34fae5c816fdb50bf65aa82e2ae34cc0c
 checks:
   tests_item: true
   real_path: true
@@ -102,3 +102,4 @@ After `workspacePath.ts` was copied back and `cmp` showed it byte-identical to t
 - **Stable.** Green 3/3; Playwright's web-first expectations, no sleep.
 - **Runs in the gate.** `brief` resolved the title; the spec is in the mock list; its mock-only guard did not skip.
 - **Judged again** by voc-eval/28 on 7.133.00's committed tree (494f2e2d; its digest moved with e2e/lib/env.ts, where retention-windows joined MOCK_SPEC_NAMES): the same break, the web app's check, red at the slug field's aria-invalid, then green 3/3 (3.1, 2.2, 2.1 s) on the dev mock 3418/5418.
+- **Judged again** by voc-eval/53 on voc-lead's carry of 7.162.00 (tree f7237da3, recorded at 9254e55a0): the spec and workspacePath.ts both changed with 7.162.00, so the digest moved. The rule is the same, written now as `SLUG_PATTERN.test(slug) && !RESERVED_WORKSPACE_SLUGS.has(slug)`, and the break was the same rule in that form (the reserved check dropped: `return SLUG_PATTERN.test(slug)`). It was red at the slug field's attribute check, then green 3/3 (2.2, 2.0, 2.1 s; totals 2.7, 2.5, 2.6 s), with the brief's exact mock commands and a fresh mock each run.

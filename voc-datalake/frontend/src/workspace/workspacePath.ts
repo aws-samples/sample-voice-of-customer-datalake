@@ -17,8 +17,8 @@
 /** The longest slug `WORKSPACE_SLUG` allows (the create form's input limit). */
 export const SLUG_MAX_LENGTH = 40
 
-/** `WORKSPACE_SLUG` in lambda/shared/workspace_ids.py, anchored. */
-const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/
+/** `WORKSPACE_SLUG` in lambda/shared/workspace_ids.py, anchored (workspacePath.lockstep.test.ts holds them equal). */
+export const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/
 
 /** `PLATFORM_SLUGS` in lambda/shared/workspace_ids.py: no workspace holds one, so none is an address. */
 const PLATFORM_SLUGS: ReadonlySet<string> = new Set(['admin', 'api', 'app', 'platform', 'www'])
@@ -29,6 +29,9 @@ const PLATFORM_SLUGS: ReadonlySet<string> = new Set(['admin', 'api', 'app', 'pla
  * its address).
  */
 const DEFAULT_WORKSPACE_SLUG = 'default'
+
+/** `RESERVED_WORKSPACE_SLUGS` in lambda/shared/workspace_ids.py: no create takes one (workspacePath.lockstep.test.ts). */
+export const RESERVED_WORKSPACE_SLUGS: ReadonlySet<string> = new Set([...PLATFORM_SLUGS, DEFAULT_WORKSPACE_SLUG])
 
 /** The leading `/workspace/{segment}` of a path, whatever the segment. */
 const WORKSPACE_PREFIX = /^\/workspace\/([^/]*)(?=\/|$)/
@@ -46,7 +49,28 @@ export function isWorkspaceSlug(slug: string): boolean {
 
 /** Whether a new workspace may take `slug` (`RESERVED_WORKSPACE_SLUGS`: `default` too). */
 export function isNewWorkspaceSlug(slug: string): boolean {
-  return isWorkspaceSlug(slug) && slug !== DEFAULT_WORKSPACE_SLUG
+  return SLUG_PATTERN.test(slug) && !RESERVED_WORKSPACE_SLUGS.has(slug)
+}
+
+/** Letters NFKD keeps whole, spelled in ASCII before it (so `Straße` → `strasse`, `Zespół` → `zespol`). */
+const FOLDED_LETTERS: Readonly<Record<string, string>> = {
+  ß: 'ss', ł: 'l', Ł: 'L', æ: 'ae', Æ: 'AE', ø: 'o', Ø: 'O', đ: 'd', Đ: 'D',
+}
+
+/**
+ * The address the create form suggests for a workspace named `name` (`Café Field Ops` → `cafe-field-ops`), or null
+ * when the name gives none a create takes ({@link isNewWorkspaceSlug}: under 3 characters, reserved, or nothing
+ * ASCII). The letters of `FOLDED_LETTERS` spelled in ASCII, NFKD, then ASCII only (an accent's mark is dropped, other letters too), lower-cased; each run of anything
+ * but a-z and 0-9 becomes one hyphen, none at either end; cut to {@link SLUG_MAX_LENGTH}, then trimmed again.
+ */
+export function suggestWorkspaceSlug(name: string): string | null {
+  const slug = name.replace(/[ßłŁæÆøØđĐ]/g, (letter) => FOLDED_LETTERS[letter] ?? letter).normalize('NFKD').replace(/[^\p{ASCII}]/gu, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    // One hyphen at most at each end now (each run became one).
+    .replace(/^-|-$/g, '')
+    .slice(0, SLUG_MAX_LENGTH)
+    .replace(/-$/, '')
+  return isNewWorkspaceSlug(slug) ? slug : null
 }
 
 /** Read the workspace from a pathname (`/workspace/acme/dashboard` → acme). */

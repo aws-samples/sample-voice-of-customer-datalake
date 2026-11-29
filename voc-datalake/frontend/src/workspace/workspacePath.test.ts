@@ -3,7 +3,10 @@
  * `RESERVED_WORKSPACE_SLUGS`) becomes the router's base path; any other `/workspace/…` is a workspace nobody can be in.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { appPathname, isWorkspaceSlug, PAGE_BASENAME, pageHref, parseWorkspacePath, SLUG_MAX_LENGTH, workspaceUrl } from './workspacePath'
+import {
+  appPathname, isNewWorkspaceSlug, isWorkspaceSlug, PAGE_BASENAME, pageHref, parseWorkspacePath, SLUG_MAX_LENGTH,
+  suggestWorkspaceSlug, workspaceUrl,
+} from './workspacePath'
 
 describe('isWorkspaceSlug', () => {
   it('takes slugs up to SLUG_MAX_LENGTH characters, the create form\'s limit, and no longer', () => {
@@ -18,6 +21,61 @@ describe('isWorkspaceSlug', () => {
     'refuses %j',
     (slug) => {
       expect(isWorkspaceSlug(slug)).toBe(false)
+    },
+  )
+})
+
+/** The create form's suggestion from a workspace's name: one case per test. */
+describe('suggestWorkspaceSlug', () => {
+  it('lower-cases the name and joins its words with a hyphen', () => {
+    expect(suggestWorkspaceSlug('Acme Field Team')).toBe('acme-field-team')
+  })
+
+  it('drops the accents (NFKD, ASCII only)', () => {
+    expect(suggestWorkspaceSlug('Café Field Ops')).toBe('cafe-field-ops')
+  })
+
+  it('spells ß as ss, which NFKD keeps as it is', () => {
+    expect(suggestWorkspaceSlug('Straße Team')).toBe('strasse-team')
+  })
+
+  it('spells ł as l, which NFKD keeps as it is', () => {
+    expect(suggestWorkspaceSlug('Zespół')).toBe('zespol')
+  })
+
+  it('suggests nothing for a name of emoji only', () => {
+    expect(suggestWorkspaceSlug('🚀🌟')).toBeNull()
+  })
+
+  it('keeps a leading digit', () => {
+    expect(suggestWorkspaceSlug('3D Print Lab')).toBe('3d-print-lab')
+  })
+
+  it('suggests nothing for a name with no ASCII letter or digit', () => {
+    expect(suggestWorkspaceSlug('東京チーム')).toBeNull()
+  })
+
+  it('turns each run of punctuation and spaces into one hyphen, none at either end', () => {
+    expect(suggestWorkspaceSlug('  -- Acme & Co. / Trail!! -- ')).toBe('acme-co-trail')
+  })
+
+  it('cuts the suggestion to SLUG_MAX_LENGTH characters, then drops a hyphen left at the end', () => {
+    expect(suggestWorkspaceSlug(`${'x'.repeat(SLUG_MAX_LENGTH - 1)} yz`)).toBe('x'.repeat(SLUG_MAX_LENGTH - 1))
+  })
+
+  it('suggests nothing under 3 characters', () => {
+    expect(suggestWorkspaceSlug('Ab!')).toBeNull()
+  })
+
+  it.each(['Admin', 'API', 'App', 'Platform', 'WWW', 'Default'])('suggests nothing for the reserved %s', (name) => {
+    expect(suggestWorkspaceSlug(name)).toBeNull()
+  })
+
+  it.each(['Acme Outfitters Field Team', 'Ünïcödé Ops 2', 'R&D', '-a-', '9 Lives', 'Ⅻ Trail', 'Long Name '.repeat(8), 'x'])(
+    'answers %j with null or a slug a create takes',
+    (name) => {
+      const slug = suggestWorkspaceSlug(name)
+      expect(slug === null || isNewWorkspaceSlug(slug)).toBe(true)
     },
   )
 })

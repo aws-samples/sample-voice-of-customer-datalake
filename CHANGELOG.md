@@ -17,6 +17,59 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.162.00] - 2026-11-29
+
+A feature: Create a workspace suggests an address from the name while the slug field is empty. Client only; no
+route, stack or stored data changes.
+
+### Added
+
+- **A suggested address in Create a workspace** (`pages/Settings/CreateWorkspaceForm.tsx`, the one form of the platform
+  console and the workspace gate's picker): while the slug field is empty, the form shows "Suggested: `<slug>`" under
+  it, from the name, with a "Use it" button (named by its visible words, described by the suggestion) that fills the
+  field and focuses it. A typed slug is never replaced: the suggestion is shown only while the field is empty. The suggestion
+  is part of the field's description (`aria-describedby`) while shown; nothing is announced as the name is typed.
+  The server's checks are unchanged: a slug another workspace took meanwhile is still refused with the slug-taken
+  message.
+- **`suggestWorkspaceSlug(name)`** (`workspace/workspacePath.ts`), a pure function: the letters NFKD keeps whole
+  spelled in ASCII first (ß as ss, ł as l, æ as ae, ø as o, đ as d, and their capitals), then NFKD, ASCII only, lower-cased;
+  each run of anything but `a-z` and `0-9` becomes one hyphen, none at either end; cut to 40, then trimmed again.
+  It answers null unless a create would take the result (`isNewWorkspaceSlug`): under 3 characters, a reserved
+  word, or a name with nothing ASCII suggests none. `SLUG_PATTERN` and a new `RESERVED_WORKSPACE_SLUGS` are exported
+  for the lockstep test with `lambda/shared/workspace_ids.py`.
+- Two strings in every locale (`workspaces.platform.slugSuggestion`, `useSuggestion`), in all nine languages.
+
+### Tests
+
+- `src/workspace/workspacePath.test.ts`, `suggestWorkspaceSlug`, one case per test: lower case and spaces, accents,
+  ß and ł (red before the folding table), an emoji-only name (null), a leading digit kept, a name with no ASCII
+  (null), punctuation runs, the 40-character cut, under 3 characters (null), each reserved word (null), and every
+  answer null or a slug a create takes (all red before the function existed).
+- `src/workspace/workspacePath.lockstep.test.ts`: `SLUG_PATTERN` is `WORKSPACE_SLUG` anchored, and
+  `RESERVED_WORKSPACE_SLUGS` is `PLATFORM_SLUGS` with `DEFAULT_WORKSPACE_SLUG`, read from `workspace_ids.py`.
+- `src/pages/Settings/CreateWorkspaceForm.suggestion.test.tsx`, one case per test: shown from the name; Use it named
+  by its words and described by the suggestion; Use it fills the field, and focuses it; Enter on it fills the field
+  and sends nothing; a slug typed first, or pasted, is never replaced; a cleared slug brings the suggestion back
+  without filling the field; a reserved-only name shows none; the field's description names it.
+- `e2e/tests/workspace-admin.spec.ts` (dev mock): "a platform admin creates a workspace at the address suggested
+  from its name" (`/workspace/cafe-field-ops/`) and "a slug typed before the name gets no suggestion"; each was red
+  with the form's suggestion broken (hidden; shown over a typed slug).
+- The three stack template hashes in `lib/test-support/baseline.json` move only with the version.
+
+### Tenet check
+
+Tenets touched: 4, 7, D8 (TENETS.md).
+
+- **4, headless by design** (held): the slug rule lives in the server (`shared/workspace_ids.py`), which still
+  checks and reserves every slug; the client only suggests one, by the same rule, held equal by a lockstep test.
+- **7, fully serverless, cost-optimised by default** (held): computed in the browser; no new request, route or
+  resource.
+- **D8, each workspace is its own boundary** (held): the slug is still checked and reserved by the server as before;
+  the suggestion only fills the field.
+
+What it is not: no server, mock or route change; the trial dialog's own slug field is unchanged (a later follow-up);
+a suggestion is not a check that the address is free (the create's 409 still says so).
+
 ## [7.149.01] - 2026-11-29
 
 Tooling only: the roadmap gate's validate.sh step runs all four of its parts and fails naming each failed one, and

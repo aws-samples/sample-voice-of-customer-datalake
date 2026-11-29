@@ -1,0 +1,109 @@
+---
+item: 7.162.00
+test: voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts::workspace administration > a platform admin creates a workspace at the address suggested from its name
+digest: 2c27a72a86e3b1413ce07bcac15539ce072eb240610f9146fa7ab88f25f5295f
+verdict: ACCEPT
+evaluator: voc-eval/53
+author: voc-mp-b/author
+sha: 9254e55a0
+tree: f7237da34fae5c816fdb50bf65aa82e2ae34cc0c
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+A platform admin types a workspace's name in Create a workspace, with the slug field empty. The form shows the
+suggested address, and "Use it" fills the field and puts the focus there. Create then makes the workspace at that
+address, and Enter takes the admin to `/workspace/<suggested>/`.
+
+## Command
+
+```bash
+bash scripts/pinned.sh env E2E_MOCK=1 npx --prefix voc-datalake/frontend/e2e playwright test -c voc-datalake/frontend/e2e/playwright.config.ts voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts -g '(^| )workspace administration a platform admin creates a workspace at the address suggested from its name$'
+```
+
+Run on the dev mock of a scratch tree: 4dc79ff10 plus the change's staged web-app files, each checked byte-equal
+with `cmp` (as in this item's vitest verdict). It used this evaluator's port pair:
+- the mock API: `PORT=3422 node mock-server.js`;
+- the app: `VITE_ENABLE_WORKSPACE_DELETE=true VITE_API_ENDPOINT=http://localhost:3422 npx vite --host 127.0.0.1 --port 5422 --strictPort`;
+- the tests: `E2E_MOCK=1 E2E_SITE=http://localhost:5422 E2E_API=http://localhost:3422 E2E_OUT=<tmp>` and the brief's
+  spec and `-g`.
+
+All three ran from the scratch tree's `voc-datalake/frontend` and its `e2e`. The servers were stopped afterwards.
+
+## Break
+
+In the page, "Use it" no longer moves the focus to the field it filled, in the scratch tree:
+
+```diff
+--- a/voc-datalake/frontend/src/pages/Settings/CreateWorkspaceForm.tsx
++++ b/voc-datalake/frontend/src/pages/Settings/CreateWorkspaceForm.tsx
+@@ -86,9 +86,8 @@
+   const suggestion = slug === '' ? suggestWorkspaceSlug(name) : null
+   const takeSuggestion = (address: string) => {
+     setSlug(address)
+     // The button goes with the suggestion; the field it filled takes the focus.
+-    slugRef.current?.focus()
+   }
+```
+
+## Red
+
+```
+Running 1 test using 1 worker
+  ✘  1 [admin] › tests/workspace-admin.spec.ts:207:3 › workspace administration › a platform admin creates a workspace at the address suggested from its name (18.3s)
+    Error: workspace-admin-01b-suggested-slug: <tmp>/screens/admin-dark-workspace-admin-01b-suggested-slug.png
+    expect(received).toEqual(expected) // deep equality
+    - Expected  - 1
+    + Received  + 3
+    - Array []
+    + Array [
+    +   "Error: expect(locator).toBeFocused() failed",
+    + ]
+  1 failed
+    [admin] › tests/workspace-admin.spec.ts:207:3 › workspace administration › a platform admin creates a workspace at the address suggested from its name
+```
+
+## Green
+
+Restored from a byte copy (`cmp` equal to the staged file; vite reloaded it), then three runs:
+
+```
+  ✓  1 [admin] › tests/workspace-admin.spec.ts:207:3 › workspace administration › a platform admin creates a workspace at the address suggested from its name (3.2s)
+  1 passed (3.8s)
+```
+
+```
+  ✓  1 [admin] › tests/workspace-admin.spec.ts:207:3 › workspace administration › a platform admin creates a workspace at the address suggested from its name (2.7s)
+  1 passed (3.3s)
+```
+
+```
+  ✓  1 [admin] › tests/workspace-admin.spec.ts:207:3 › workspace administration › a platform admin creates a workspace at the address suggested from its name (6.2s)
+  1 passed (6.7s)
+```
+
+## Reasons
+
+- **tests_item**: it drives the flow the item gives an admin. It types the name, then finds "Use it" by its role
+  and exact name with the suggestion as its description. That is the WCAG 2.5.3 fix: the visible label is the
+  accessible name, and the address is the description. It clicks it, and checks:
+  - the field holds the suggested address and has the focus;
+  - Create says "Created … You are its admin.";
+  - Enter lands on `/workspace/cafe-field-ops/`.
+- **real_path**: the real built web app runs in a browser against the dev mock API, the mock being the gate's e2e
+  edge for the platform routes.
+- **fails_on_break**: without the focus move, the step's own `toBeFocused` assertion fails, and the step reports
+  it.
+- **not_tautology**: the name, the address and the words are the spec's literals.
+- **stable_3x**: three green runs, 1 passed each, with no flaky or retry count. The waits are Playwright's own
+  locator assertions and `waitForURL`, not sleeps.
+- **runs_in_gate**: a test in the mock run's spec list, named exactly by `-g`. Its conditional skip did not fire on
+  the mock.
+- **Judged again** by voc-eval/53 on voc-lead's carry (tree f7237da3, recorded at 9254e55a0, on origin; the first record sat at 4dc79ff10, which is not): the same break, red at the field's focus check (`toBeFocused`), then green 3/3 (2.7, 2.5, 2.6 s; totals 3.2, 3.1, 3.1 s), with the brief's exact mock commands and a fresh mock each run.

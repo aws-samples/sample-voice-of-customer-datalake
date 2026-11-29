@@ -224,6 +224,8 @@
       "name": "Name",
       "slug": "Adresse (Slug)",
       "slugHint": "Der Arbeitsbereich öffnet sich unter /workspace/<slug>/; das lässt sich später nicht ändern.",
+      "slugSuggestion": "Vorschlag:",
+      "useSuggestion": "Übernehmen",
       "nameInvalid": "Geben Sie einen Namen mit 1 bis {{max, number}} Zeichen ein.",
       "slugInvalid": "Verwenden Sie 3 bis 40 Kleinbuchstaben, Ziffern und Bindestriche, ohne Bindestrich am Anfang oder Ende, und nicht admin, api, app, default, platform oder www.",
       "create": "Arbeitsbereich anlegen",

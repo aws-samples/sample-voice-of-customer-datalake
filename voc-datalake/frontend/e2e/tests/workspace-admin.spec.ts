@@ -5,6 +5,9 @@
  *
  * 1. The platform console (Administration → Workspaces → All workspaces, `/admin/workspaces/all`) creates "Acme Outfitters Field Team"
  *    (acme-field) and enters it: a full page load to `/workspace/acme-field/`, the header naming it with the Admin role.
+ *    Since 7.162.00 the form suggests an address from the name while the slug field is empty: "Café Field Ops" offers
+ *    "Use it" (described "Suggested: cafe-field-ops"), which fills the field and focuses it, and the create enters
+ *    `/workspace/cafe-field-ops/`; a slug typed before the name gets no suggestion.
  * 2. In acme, the members page adds editor@example.com as an Editor, makes them a Viewer, and the caller's own
  *    demotion (the only admin), confirmed first, is refused with the last-admin message.
  * 3. In juniper, where the caller is an editor, the list is read-only; Leave workspace, confirmed, loads `/`, which
@@ -72,7 +75,11 @@ const TEXT = {
   noImportFiles: 'No files found',
   defaultName: 'Default',
   slugRule: 'Use 3 to 40 lowercase letters, digits and hyphens, not starting or ending with a hyphen, and not admin, api, app, default, platform or www.',
+  cafe: 'Café Field Ops',
 } as const
+
+/** The address the create form suggests for TEXT.cafe (workspacePath.ts suggestWorkspaceSlug). */
+const CAFE_SLUG = 'cafe-field-ops'
 
 /** The workspace step 8 creates and deletes (mock-workspaces.js: platform admins create one). */
 const POPUP_SLUG = 'acme-popup'
@@ -194,6 +201,37 @@ test.describe('workspace administration', () => {
       await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: `Enter ${TEXT.field}` }).first().click()])
       await page.waitForURL(/\/workspace\/acme-field\/$/)
       await expect(page.getByRole('button', { name: `Workspace: ${TEXT.field}, Admin. Switch workspace` })).toBeVisible()
+    })
+  })
+
+  test('a platform admin creates a workspace at the address suggested from its name', async ({ page }, testInfo) => {
+    await assertStep(page, roleOf(testInfo), 'workspace-admin-01b-suggested-slug', async () => {
+      await page.goto(site(CONSOLE), { waitUntil: 'domcontentloaded' })
+      await expect(page.getByRole('heading', { name: 'Workspaces', level: 2 })).toBeVisible()
+      await page.getByLabel('Name', { exact: true }).fill(TEXT.cafe)
+      const useIt = page.getByRole('button', { name: 'Use it', exact: true })
+      await expect(useIt).toHaveAccessibleDescription(`Suggested: ${CAFE_SLUG}`)
+      await useIt.click()
+      // Filled and focused, so the next key edits the address.
+      const slug = page.getByLabel('Address (slug)')
+      await expect(slug).toHaveValue(CAFE_SLUG)
+      await expect(slug).toBeFocused()
+      await page.getByRole('button', { name: 'Create workspace' }).click()
+      await expect(page.getByRole('status').filter({ hasText: 'You are its admin.' })).toContainText(`Created ${TEXT.cafe}. You are its admin.`)
+      await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: `Enter ${TEXT.cafe}` }).first().click()])
+      await page.waitForURL(new RegExp(`/workspace/${CAFE_SLUG}/$`))
+    })
+  })
+
+  test('a slug typed before the name gets no suggestion', async ({ page }, testInfo) => {
+    await assertStep(page, roleOf(testInfo), 'workspace-admin-01c-typed-slug-kept', async () => {
+      await page.goto(site(CONSOLE), { waitUntil: 'domcontentloaded' })
+      await expect(page.getByRole('heading', { name: 'Workspaces', level: 2 })).toBeVisible()
+      const slug = page.getByLabel('Address (slug)')
+      await slug.fill('trail-ops')
+      await page.getByLabel('Name', { exact: true }).fill(TEXT.cafe)
+      await expect(page.getByRole('button', { name: 'Use it', exact: true })).toHaveCount(0)
+      await expect(slug).toHaveValue('trail-ops')
     })
   })
 

@@ -227,6 +227,8 @@
       "name": "Nome",
       "slug": "Endereço (slug)",
       "slugHint": "O espaço de trabalho abre em /workspace/<slug>/, que não pode ser alterado depois.",
+      "slugSuggestion": "Sugestão:",
+      "useSuggestion": "Usar",
       "nameInvalid": "Digite um nome de 1 a {{max, number}} caracteres.",
       "slugInvalid": "Use de 3 a 40 letras minúsculas, dígitos e hifens, sem hífen no início nem no fim, e que não seja admin, api, app, default, platform ou www.",
       "create": "Criar espaço de trabalho",

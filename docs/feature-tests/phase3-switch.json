@@ -1108,30 +1108,6 @@
           "runner": "vitest",
           "suite": "frontend",
           "file": "voc-datalake/frontend/src/workspace/defaultSlug.test.tsx",
-          "name": "the slug default, reserved for new workspaces > is a slug problem in the create check",
-          "written_by": "voc-lead-3h/m0b",
-          "accepted_by": "voc-eval/4",
-          "accepted_at": "ecce2e15e",
-          "digest": "443f78fcae26b465950c0284d3ab338dc5bee4c19cd67f65f4b4f6b4e4a3e1c8",
-          "verdict": "docs/test-verdicts/7.110.00/vitest-1690933484dc.md",
-          "rejections": []
-        },
-        {
-          "runner": "vitest",
-          "suite": "frontend",
-          "file": "voc-datalake/frontend/src/workspace/defaultSlug.test.tsx",
-          "name": "the slug default, reserved for new workspaces > is refused by the create form with the reserved slugs' words, and nothing is sent",
-          "written_by": "voc-lead-3h/m0b",
-          "accepted_by": "voc-eval/4",
-          "accepted_at": "ecce2e15e",
-          "digest": "443f78fcae26b465950c0284d3ab338dc5bee4c19cd67f65f4b4f6b4e4a3e1c8",
-          "verdict": "docs/test-verdicts/7.110.00/vitest-5d008bb1ad65.md",
-          "rejections": []
-        },
-        {
-          "runner": "vitest",
-          "suite": "frontend",
-          "file": "voc-datalake/frontend/src/workspace/defaultSlug.test.tsx",
           "name": "the slug default, reserved for new workspaces > is refused by the trial dialog before anything is sent",
           "written_by": "voc-lead-3h/m0b",
           "accepted_by": null,
@@ -1146,6 +1122,18 @@
               "reasons": "1. **The \"nothing is sent\" half can never fail.** The trial dialog sends only when `ready` is true\n   (`CreateTrialDialog.tsx`: `problems.length === 0 && drafts.every((draft) => isInviteEmail(draft.email)) &&\n   copy.ready`). The test leaves the dialog's one invite row empty, so the dialog would never send, whatever the slug\n   check does. I saw this on the break: with `isNewWorkspaceSlug` reverted to `isWorkspaceSlug`, the assertion read\n   `['false', false]`. The slug was no longer marked invalid, and `sentCreate()` was still `false`. Only the\n   `aria-invalid` half proves anything, so the test does not show the title's claim (\"before anything is sent\"). A\n   dialog that marked the field and sent anyway would pass it.\n   **Fix:** fill the invite row with a valid address (and anything else `ready` needs), so the slug is the only thing\n   that stops the send. Then check that, with the slug check reverted, the test fails on `sentCreate()` too.\n2. **The brief's pinned command selects no test on this frontend's vitest (5.1.0).** It joins the describe and test\n   titles with a space. Vitest 5.1 matches `-t` against the names joined by ` > `, so the command reports `Tests 5\n   skipped (5)` and runs nothing. With the titles joined by ` > ` the same test runs (`1 passed | 4 skipped`). This is\n   the gate program's fault, not the author's (`scripts/feature_gate/resolve.py` `command`, every vitest entry). It\n   is reported to the maintainers. It is why stable_3x and runs_in_gate are false here: no green run through the\n   pinned command is possible.\n\nThe break (in a scratch tree, product code only) went red at the test's own assertion, line 50:\n`AssertionError: expected [ 'false', false ] to strictly equal [ 'true', false ]`."
             }
           ]
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/defaultSlug.test.tsx",
+          "name": "the slug default, reserved for new workspaces > is refused by the create form with the reserved slugs' words, and nothing is sent",
+          "written_by": "voc-lead-3h/m0b",
+          "accepted_by": "voc-eval/4",
+          "accepted_at": "ecce2e15e",
+          "digest": "443f78fcae26b465950c0284d3ab338dc5bee4c19cd67f65f4b4f6b4e4a3e1c8",
+          "verdict": "docs/test-verdicts/7.110.00/vitest-5d008bb1ad65.md",
+          "rejections": []
         }
       ],
       "e2e": [
@@ -1154,9 +1142,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts",
           "title": "workspace administration > a platform admin cannot create a workspace with the reserved slug default",
           "written_by": "voc-lead-3h/m0b",
-          "accepted_by": "voc-eval/28",
-          "accepted_at": "a7c576ec6",
-          "digest": "59995c2430c72c72ae0abaa0f2b4af798ff7a57594c112d9e3a53f8737aa48c0",
+          "accepted_by": "voc-eval/53",
+          "accepted_at": "9254e55a0",
+          "digest": "2c27a72a86e3b1413ce07bcac15539ce072eb240610f9146fa7ab88f25f5295f",
           "verdict": "docs/test-verdicts/7.110.00/playwright-9ecf82deb291.md",
           "rejections": []
         }
@@ -2592,6 +2580,47 @@
         "reviewed_by": "voc-eval/48",
         "reviewed_at": "b652ae2a1"
       }
+    },
+    {
+      "id": "7.162.00",
+      "aliases": [
+        "7.162.0"
+      ],
+      "title": "A feature: Create a workspace suggests an address from the name while the slug field is empty.",
+      "source": {
+        "changelog": "7.162.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/workspacePath.test.ts",
+          "name": "suggestWorkspaceSlug > drops the accents (NFKD, ASCII only)",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/53",
+          "accepted_at": "9254e55a0",
+          "digest": "74d66ae018445b289273fc2649912202358b659b2868f379606c5a5ed393a704",
+          "verdict": "docs/test-verdicts/7.162.00/vitest-6cb652dac0b0.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts",
+          "title": "workspace administration > a platform admin creates a workspace at the address suggested from its name",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/53",
+          "accepted_at": "9254e55a0",
+          "digest": "2c27a72a86e3b1413ce07bcac15539ce072eb240610f9146fa7ab88f25f5295f",
+          "verdict": "docs/test-verdicts/7.162.00/playwright-a47709b01526.md",
+          "rejections": []
+        }
+      ],
+      "exemption": null
     }
   ]
 }

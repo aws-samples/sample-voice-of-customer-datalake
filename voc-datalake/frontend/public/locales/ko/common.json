@@ -224,6 +224,8 @@
       "name": "이름",
       "slug": "주소(슬러그)",
       "slugHint": "워크스페이스는 /workspace/<slug>/에서 열리며 나중에 바꿀 수 없습니다.",
+      "slugSuggestion": "추천:",
+      "useSuggestion": "사용",
       "nameInvalid": "1~{{max, number}}자의 이름을 입력하세요.",
       "slugInvalid": "소문자, 숫자, 하이픈으로 3~40자를 사용하세요. 하이픈으로 시작하거나 끝날 수 없으며 admin, api, app, default, platform, www는 사용할 수 없습니다.",
       "create": "워크스페이스 만들기",

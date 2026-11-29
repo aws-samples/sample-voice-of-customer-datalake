@@ -7,6 +7,8 @@
  * to 80 characters). The slug is the workspace's address, `/workspace/{slug}/`, fixed once made; the server answers
  * 409 when another workspace has it, said in words under the form (`PLATFORM_REFUSALS`). The caller becomes the new
  * workspace's admin; what follows is the caller's (`onCreated`): the console offers Enter, the gate enters it.
+ * While the slug field is empty, the form suggests an address from the name (`suggestWorkspaceSlug`, 7.162.00):
+ * "Use it" fills the field and focuses it; a typed slug is never replaced.
  *
  * @module pages/Settings/CreateWorkspaceForm
  */
@@ -19,7 +21,7 @@ import { myWorkspacesKey } from '../../api/workspacesApi'
 import { platformWorkspacesApi, platformWorkspacesKey, WORKSPACE_NAME_MAX } from '../../api/platformWorkspacesApi'
 import type { CreatedWorkspace } from '../../api/platformWorkspacesApi'
 import RefusalAlert from '../../workspace/RefusalAlert'
-import { SLUG_MAX_LENGTH } from '../../workspace/workspacePath'
+import { SLUG_MAX_LENGTH, suggestWorkspaceSlug } from '../../workspace/workspacePath'
 import { PLATFORM_REFUSALS } from '../../workspace/workspaceRefusals'
 import { workspaceDraftProblems } from './workspaceDraft'
 import type { DraftProblem } from './workspaceDraft'
@@ -52,7 +54,9 @@ function useCreateWorkspace() {
 export default function CreateWorkspaceForm({ onCreated }: CreateWorkspaceFormProps) {
   const { t } = useTranslation()
   const create = useCreateWorkspace()
-  const ids = { title: useId(), name: useId(), slug: useId(), slugHint: useId(), nameError: useId(), slugError: useId() }
+  const ids = {
+    title: useId(), name: useId(), slug: useId(), slugHint: useId(), slugSuggestion: useId(), nameError: useId(), slugError: useId(),
+  }
   const [name, setName] = useState('')
   const [slug, setSlug] = useState('')
   const [shown, setShown] = useState<DraftProblem[]>([])
@@ -79,8 +83,18 @@ export default function CreateWorkspaceForm({ onCreated }: CreateWorkspaceFormPr
     })
   }
 
+  // Only while the slug field is empty, so a typed slug is never replaced (7.162.00).
+  const suggestion = slug === '' ? suggestWorkspaceSlug(name) : null
+  const takeSuggestion = (address: string) => {
+    setSlug(address)
+    // The button goes with the suggestion; the field it filled takes the focus.
+    slugRef.current?.focus()
+  }
+
   const nameInvalid = shown.includes('name')
   const slugInvalid = shown.includes('slug')
+  const slugDescription = [slugInvalid ? ids.slugError : null, ids.slugHint, suggestion === null ? null : ids.slugSuggestion]
+    .filter((id) => id !== null).join(' ')
   return (
     <form className="space-y-3 rounded-lg border border-border p-4" noValidate aria-labelledby={ids.title}
       onSubmit={(event) => { event.preventDefault(); submit() }}>
@@ -97,9 +111,21 @@ export default function CreateWorkspaceForm({ onCreated }: CreateWorkspaceFormPr
           <label htmlFor={ids.slug}>{t('workspaces.platform.slug')}</label>
           <input ref={slugRef} id={ids.slug} className="input font-mono" value={slug} maxLength={SLUG_MAX_LENGTH} autoComplete="off"
             spellCheck={false} autoCapitalize="none"
-            aria-invalid={slugInvalid} aria-describedby={slugInvalid ? `${ids.slugError} ${ids.slugHint}` : ids.slugHint}
+            aria-invalid={slugInvalid} aria-describedby={slugDescription}
             onChange={(event) => setSlug(event.target.value)} />
           <span id={ids.slugHint} className="text-xs text-muted">{t('workspaces.platform.slugHint')}</span>
+          {suggestion === null ? null : (
+            <div className="flex flex-wrap items-center gap-2">
+              <span id={ids.slugSuggestion} className="text-xs text-muted">
+                {t('workspaces.platform.slugSuggestion')} <code className="font-mono">{suggestion}</code>
+              </span>
+              {/* Named by its visible words (WCAG 2.5.3), described by the suggestion it takes. */}
+              <button type="button" className="btn btn-ghost btn-sm" aria-describedby={ids.slugSuggestion}
+                onClick={() => takeSuggestion(suggestion)}>
+                {t('workspaces.platform.useSuggestion')}
+              </button>
+            </div>
+          )}
           {slugInvalid ? <span id={ids.slugError} className="text-xs text-danger">{t('workspaces.platform.slugInvalid')}</span> : null}
         </div>
       </div>
