@@ -277,9 +277,25 @@ PRODUCT_ROUTES: Final = frozenset({
 #: starts the PR/FAQ generation, a job of 3h-S8's.
 DECISION_ROUTES: Final = frozenset({('POST', f'{_P}/decisions'), ('PUT', f'{_P}/decisions/<document_id>')})
 
-#: The routes that act in the request's workspace (3h-S3a; the product routes since 3h-S3b, the decisions since
-#: 3h-S3c), as ``(method, Powertools route template)``: each passes the request's scope to every store and gate call it
-#: makes.
+#: The personas' evidence (3h-S3c, 7.118.00): the pack, its freshness and the refresh (shared/persona_grounding_routes.py)
+#: read the persona, the project's filters and the reviews in the request's scope, and the caller's category scope
+#: against that workspace's configuration.
+GROUNDING_ROUTES: Final = frozenset({
+    ('POST', f'{_P}/personas/evidence-pack'), ('GET', f'{_PERSONA}/evidence-freshness'),
+    ('POST', f'{_PERSONA}/evidence/refresh'),
+})
+
+#: The route families threaded after 3h-S3a, each proved by an isolation suite of its own (the file named), so the
+#: core routes' suite (test_project_routes_workspace.py) covers exactly ``THREADED_ROUTES`` minus these.
+THREADED_FAMILIES: Final[dict[str, frozenset[tuple[str, str]]]] = {
+    'test_product_routes_workspace.py': PRODUCT_ROUTES,
+    'test_decision_routes_workspace.py': DECISION_ROUTES,
+    'test_persona_grounding_workspace.py': GROUNDING_ROUTES,
+}
+
+#: The routes that act in the request's workspace (3h-S3a; the product routes since 3h-S3b, the decisions and the
+#: personas' evidence since 3h-S3c), as ``(method, Powertools route template)``: each passes the request's scope to
+#: every store and gate call it makes.
 THREADED_ROUTES: Final = frozenset({
     ('GET', '/projects'), ('POST', '/projects'), ('GET', _P), ('PUT', _P), ('POST', f'{_P}/chat-context'),
     ('PUT', f'{_P}/visibility'), ('POST', f'{_P}/owner'),
@@ -288,7 +304,7 @@ THREADED_ROUTES: Final = frozenset({
     ('POST', f'{_P}/documents'), ('PUT', _DOC), ('GET', f'{_DOC}/versions'),
     ('POST', f'{_DOC}/versions/<version_id>/restore'), ('POST', f'{_DOC}/duplicate'),
     ('PUT', _PERSONA), ('PUT', f'{_PERSONA}/protection'), ('POST', f'{_PERSONA}/notes'),
-}) | PRODUCT_ROUTES | DECISION_ROUTES
+}).union(*THREADED_FAMILIES.values())
 
 
 def _family(slice_id: str, *routes: tuple[str, str]) -> dict[tuple[str, str], str]:
@@ -300,7 +316,7 @@ def _family(slice_id: str, *routes: tuple[str, str]) -> dict[tuple[str, str], st
 #: deployment's rows; the flip (3h-S12) needs this map empty. The reviewer routes (``/review/…``) are here too, and
 #: never resolve a workspace (a reviewer is outside it: ``_resolves_its_own_scope``).
 NOT_YET: Final[dict[tuple[str, str], str]] = {
-    # The company persona library, the board, the persona copy and grounding, the validation and voice.
+    # The company persona library, the board, the persona copy, the validation and voice.
     **_family('3h-S3c', ('GET', '/company-personas'), ('POST', '/company-personas/generate'),
               ('POST', '/company-personas/import'), ('GET', '/company-personas/jobs'),
               ('GET', '/company-personas/jobs/<job_id>'), ('PUT', '/company-personas/<persona_id>'),
@@ -313,8 +329,6 @@ NOT_YET: Final[dict[tuple[str, str], str]] = {
               ('PATCH', '/projects/prioritization'), ('GET', '/projects/prioritization/config'),
               ('PUT', '/projects/prioritization/config'),
               ('POST', f'{_PERSONA}/promote'), ('GET', f'{_P}/personas/copy-sources'), ('POST', f'{_P}/personas/copy'),
-              ('POST', f'{_P}/personas/evidence-pack'), ('GET', f'{_PERSONA}/evidence-freshness'),
-              ('POST', f'{_PERSONA}/evidence/refresh'),
               ('GET', f'{_P}/validation'), ('POST', f'{_P}/validation/criteria'),
               ('PUT', f'{_P}/validation/criteria'), ('POST', f'{_P}/validation/plan'),
               ('POST', f'{_P}/validation/synthetic'), ('PUT', f'{_P}/validation/form'),

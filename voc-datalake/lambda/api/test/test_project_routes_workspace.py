@@ -17,6 +17,7 @@ import json
 import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -245,10 +246,12 @@ def _path(template: str, project_id: str) -> str:
 
 
 def test_every_threaded_project_route_has_its_isolation_case():
-    """The core routes' cases are here; the product routes' (3h-S3b) are test_product_routes_workspace.py's, the
-    decisions' (3h-S3c) test_decision_routes_workspace.py's."""
-    project_routes = {key for key in projects_handler.THREADED_ROUTES - projects_handler.PRODUCT_ROUTES
-                      - projects_handler.DECISION_ROUTES if key[1] != '/projects'}
+    """The core routes' cases are here; each later family's are in the suite ``THREADED_FAMILIES`` names for it (the
+    product routes, 3h-S3b; the decisions and the personas' evidence, 3h-S3c), which exists."""
+    families = projects_handler.THREADED_FAMILIES
+    assert all((Path(__file__).parent / name).is_file() for name in families)
+    project_routes = {key for key in projects_handler.THREADED_ROUTES.difference(*families.values())
+                      if key[1] != '/projects'}
     assert set(PROJECT_ROUTE_REQUESTS) == project_routes
 
 

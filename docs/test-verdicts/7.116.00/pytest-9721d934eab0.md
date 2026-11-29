@@ -1,12 +1,12 @@
 ---
 item: 7.116.00
 test: voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_with_the_seam_off_a_decision_is_created_in_the_deployments_project_whatever_the_header
-digest: dd4d84d0854cbac63a27a33b48b2c5d2acc48b5ac42c767ecc27ebe97a7f38dd
+digest: abe27cd7774f968cffac1836827b24f8a49833a73ed14b308697090069a3b3d3
 verdict: ACCEPT
-evaluator: voc-eval/7
+evaluator: voc-eval/16
 author: voc-mp-d/author
-sha: ecce2e15e525cb9a9979b95196802600d775a0a2
-tree: 34337a64dd73c2d2a252512b006ba9e17a428b9e
+sha: 328e8c631
+tree: ab7912eaf664392f30372d1dbe3191bb4c0fe0c0
 checks:
   tests_item: true
   real_path: true
@@ -27,7 +27,7 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 ```
 
 Every run below is this command, run from the root of a scratch tree whose files were written from the staged blobs
-of the change (tree 34337a64 on ecce2e15e, `git show :PATH`), on Python 3.15.2. The author's tree was not edited.
+of the change (tree 0c65aa10 on 6df974e61, after 7.118.00 changed the helper suite it imports, `git show :PATH`), on Python 3.15.2. The author's tree was not edited.
 
 ## Break
 
@@ -56,7 +56,7 @@ voc-datalake/lambda/api/test/test_decision_routes_workspace.py F         [100%]
 voc-datalake/lambda/api/test/test_decision_routes_workspace.py:231: in test_with_the_seam_off_a_decision_is_created_in_the_deployments_project_whatever_the_header
 E   assert 404 == 200
 FAILED voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_with_the_seam_off_a_decision_is_created_in_the_deployments_project_whatever_the_header
-========================= 1 failed, 1 warning in 0.76s =========================
+========================= 1 failed, 1 warning in 0.77s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `project_request_scope.py` was copied back and `cmp` showed it byte-identi
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_decision_routes_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_decision_routes_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.77s =========================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_decision_routes_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.77s =========================
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 (The one warning is the hypothesis plugin's note about `norecursedirs`, the same on every test of the suite.)
@@ -98,3 +98,4 @@ voc-datalake/lambda/api/test/test_decision_routes_workspace.py .         [100%]
 - **Stable.** Green 3/3 after the restore (and the whole file, 18 passed, before the breaks); moto, no clock or
   sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Re-recorded.** Moved to 328e8c631 (tree ab7912ea) when this release was carried onto origin: its test file, the suite it imports and every product file of the break are byte-identical to the tree judged (0c65aa10), so the break, the red and the greens above stand.

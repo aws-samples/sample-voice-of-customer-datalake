@@ -26,8 +26,12 @@ never rewritten (regenerating stays the generation's). The freshness count is ev
 the persona neither cites, was written from, nor took in a refresh, so a refresh that took 8 of 20 leaves 12 to
 count and to refresh again.
 
-Not per workspace yet: projects are the deployment's until phase 3 (docs/multi-workspace.md), so a ``workspace`` is
-refused (``require_deployment``) and every read is the deployment's feedback, as the project gate's.
+Per scope (since 7.118.00, 3h-S3c): ``workspace`` names whose project and feedback every read is (None: the
+deployment's): the persona, the project's filters and the refresh's write in the project's partition of that scope
+(``project_pk``), a review by id on its ``gsi4-by-feedback-id`` partition (``feedback_id_partition``) and the fresh
+walk on its by-date partitions (``date_partition``), so a pack never quotes another scope's review of the same id. The
+caller's category scope (``Reader.scope``) is read by the route against the same workspace's configuration. A saved
+focus group's lineage check (``visible_ids``) stays the deployment's with its store (``FOCUS_GROUPS_STORE``).
 """
 from __future__ import annotations
 
@@ -52,7 +56,7 @@ from shared.indexes import FEEDBACK_BY_DATE_INDEX, FEEDBACK_BY_ID_INDEX
 from shared.item_filters import NO_ITEM_FILTERS
 from shared.logging import logger
 from shared.persona_evidence import EVIDENCE_FEEDBACK_IDS_FIELD, listed_ids
-from shared.project_keys import PROJECT_GATE_STORE, project_pk, require_deployment
+from shared.project_keys import project_pk
 from shared.prompt_safety import WITHHELD, injection_findings
 from shared.source_profiles import PII_SUMMARY_ONLY
 from shared.text_clip import clip_words
@@ -152,19 +156,21 @@ def validated_pack_request(body: Mapping[str, Any]) -> tuple[list[str], str, int
 
 # ── Reading ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-def _persona_key(project_id: str, persona_id: str) -> dict[str, str]:
-    return {'pk': project_pk(project_id, workspace=None), 'sk': f'PERSONA#{persona_id}'}
+def _persona_key(project_id: str, persona_id: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
+    return {'pk': project_pk(project_id, workspace=workspace), 'sk': f'PERSONA#{persona_id}'}
 
 
-def _stored_persona(reader: Reader, project_id: str, persona_id: str) -> dict | None:
-    item = reader.projects_table.get_item(Key=_persona_key(project_id, persona_id), ConsistentRead=True).get('Item')
+def _stored_persona(reader: Reader, project_id: str, persona_id: str, *,
+                    workspace: WorkspaceScope | None) -> dict | None:
+    item = reader.projects_table.get_item(Key=_persona_key(project_id, persona_id, workspace=workspace),
+                                          ConsistentRead=True).get('Item')
     return item if isinstance(item, dict) else None
 
 
-def _project_filters(reader: Reader, project_id: str) -> dict[str, list[str]]:
+def _project_filters(reader: Reader, project_id: str, *, workspace: WorkspaceScope | None) -> dict[str, list[str]]:
     """The project's own feedback filters (``META.filters``): lists of strings only, anything else read as none."""
     meta = reader.projects_table.get_item(
-        Key={'pk': project_pk(project_id, workspace=None), 'sk': 'META'}, ProjectionExpression='filters',
+        Key={'pk': project_pk(project_id, workspace=workspace), 'sk': 'META'}, ProjectionExpression='filters',
     ).get('Item') or {}
     stored = meta.get('filters')
     filters: Mapping[str, Any] = stored if isinstance(stored, Mapping) else {}
@@ -191,7 +197,8 @@ def _refreshed_ids(persona: Mapping[str, Any]) -> list[str]:
     return [one for entry in reversed(evidence_update_entries(persona)) for one in listed_ids(entry.get('feedback_ids'))]
 
 
-def _cited_evidence(reader: Reader, persona: Mapping[str, Any], budget: WalkBudget) -> list[dict[str, Any]]:
+def _cited_evidence(reader: Reader, persona: Mapping[str, Any], budget: WalkBudget, *,
+                    workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
     """The persona's cited reviews the person may see, at most ``MAX_STORED_EVIDENCE`` of the first
     ``MAX_STORED_EXAMINED`` it lists."""
     kept: list[dict[str, Any]] = []
@@ -199,35 +206,35 @@ def _cited_evidence(reader: Reader, persona: Mapping[str, Any], budget: WalkBudg
         # The pack's one budget bounds these reads too (a later persona then gets fewer, never a slow answer).
         if len(kept) >= MAX_STORED_EVIDENCE or budget.exhausted():
             break
-        row = _by_id(reader, feedback_id)
+        row = _by_id(reader, feedback_id, workspace=workspace)
         if row is not None:
             kept.append(_quote(row))
     return kept
 
 
-def _row_by_id(reader: Reader, feedback_id: str) -> dict | None:
-    """One review by id (the deployment's ``gsi4-by-feedback-id``), whoever may see it: callers decide. Read once a
-    request."""
+def _row_by_id(reader: Reader, feedback_id: str, *, workspace: WorkspaceScope | None) -> dict | None:
+    """One review by id (``workspace``'s ``gsi4-by-feedback-id`` partition), whoever may see it: callers decide. Read
+    once a request (a request reads one scope, so the cache is that scope's)."""
     if feedback_id in reader.rows:
         return reader.rows[feedback_id]
     rows = reader.feedback_table.query(
         IndexName=FEEDBACK_BY_ID_INDEX, Limit=1,
-        KeyConditionExpression=Key(FEEDBACK_ID_INDEX_PARTITION).eq(feedback_id_partition(None, feedback_id)),
+        KeyConditionExpression=Key(FEEDBACK_ID_INDEX_PARTITION).eq(feedback_id_partition(workspace, feedback_id)),
     ).get('Items') or []
     row = rows[0] if rows else None
     reader.rows[feedback_id] = row if isinstance(row, dict) else None
     return reader.rows[feedback_id]
 
 
-def _by_id(reader: Reader, feedback_id: str) -> dict | None:
+def _by_id(reader: Reader, feedback_id: str, *, workspace: WorkspaceScope | None) -> dict | None:
     """One review by id, when the person may see it and it is a customer's (else None, as for an erased one: never
     the VoC app's own micro-feedback, shared/item_filters.py)."""
-    row = _row_by_id(reader, feedback_id)
+    row = _row_by_id(reader, feedback_id, workspace=workspace)
     admitted = row is not None and category_access.admits_item(reader.scope, row) and NO_ITEM_FILTERS.admits(row)
     return row if admitted else None
 
 
-def _persona_categories(reader: Reader, persona: Mapping[str, Any]) -> list[str]:
+def _persona_categories(reader: Reader, persona: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> list[str]:
     """The categories of the reviews the persona cites (else of those it was written from), most frequent first.
 
     A property of the persona, not of the person asking, so it is read whatever their scope: only the names are kept,
@@ -236,7 +243,7 @@ def _persona_categories(reader: Reader, persona: Mapping[str, Any]) -> list[str]
     """
     sample = listed_ids(persona.get(EVIDENCE_FEEDBACK_IDS_FIELD)) or listed_ids(persona.get('input_feedback_ids'))
     counts = Counter(category_access.item_category(row) for one in sample[:MAX_CATEGORY_SAMPLE]
-                     if (row := _row_by_id(reader, one)) is not None)
+                     if (row := _row_by_id(reader, one, workspace=workspace)) is not None)
     return [name for name, _ in counts.most_common(MAX_PERSONA_CATEGORIES)]
 
 
@@ -278,10 +285,11 @@ class _Match:
         )
 
 
-def _match_for(reader: Reader, persona: Mapping[str, Any], filters: Mapping[str, list[str]], since: str) -> _Match:
+def _match_for(reader: Reader, persona: Mapping[str, Any], filters: Mapping[str, list[str]], since: str, *,
+               workspace: WorkspaceScope | None) -> _Match:
     """The persona's categories within the project's filters, from ``since`` (at most ``MAX_FRESH_DAYS`` back)."""
     floor = (reader.today() - timedelta(days=MAX_FRESH_DAYS - 1)).strftime('%Y-%m-%d')
-    own = _persona_categories(reader, persona)
+    own = _persona_categories(reader, persona, workspace=workspace)
     project = set(filters.get('categories') or [])
     categories = [name for name in own if name in project] if project and own else own or sorted(project)
     if project and own and not categories:
@@ -307,13 +315,15 @@ class _Fresh:
     capped: bool
 
 
-def _fresh_rows(reader: Reader, match: _Match, skip: set[str], budget: WalkBudget, *, stop_after: int = 0) -> _Fresh:
-    """The matching reviews since ``match.day`` (projected), newest day first, without the ids in ``skip``.
+def _fresh_rows(reader: Reader, match: _Match, skip: set[str], budget: WalkBudget, *, workspace: WorkspaceScope | None,
+                stop_after: int = 0) -> _Fresh:
+    """The matching reviews of ``workspace`` since ``match.day`` (projected), newest day first, without the ids in
+    ``skip``.
 
     ``stop_after`` (0: never) ends the walk once that many matched: a pack needs its newest candidates only, a count
     needs them all.
     """
-    partitions = (Partition(FEEDBACK_BY_DATE_INDEX, Key('gsi1pk').eq(date_partition(None, day)), dated=True)
+    partitions = (Partition(FEEDBACK_BY_DATE_INDEX, Key('gsi1pk').eq(date_partition(workspace, day)), dated=True)
                   for day in _days(reader, match.day))
     pool = read_pool(reader.feedback_table, partitions, budget=budget, stop_after=stop_after,
                      admit=lambda row: match.admits(row, reader.scope) and row.get('feedback_id') not in skip)
@@ -343,40 +353,43 @@ def _quote(item: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def _refreshed_rows(reader: Reader, persona: Mapping[str, Any], skip: set[str], budget: WalkBudget) -> list[dict]:
+def _refreshed_rows(reader: Reader, persona: Mapping[str, Any], skip: set[str], budget: WalkBudget, *,
+                    workspace: WorkspaceScope | None) -> list[dict]:
     """The reviews the persona's refreshes took (newest refresh first) that the person may see, at most
     ``MAX_STORED_EXAMINED`` looked at: fresh candidates whatever their age (7.71.00)."""
     found: list[dict] = []
     for feedback_id in [one for one in dict.fromkeys(_refreshed_ids(persona)) if one not in skip][:MAX_STORED_EXAMINED]:
         if budget.exhausted():
             break
-        row = _by_id(reader, feedback_id)
+        row = _by_id(reader, feedback_id, workspace=workspace)
         if row is not None:
             found.append(row)
     return found
 
 
 def _fresh_items(reader: Reader, match: _Match, persona: Mapping[str, Any], question: str, limit: int,
-                 budget: WalkBudget) -> tuple[list[dict], bool]:
+                 budget: WalkBudget, *, workspace: WorkspaceScope | None) -> tuple[list[dict], bool]:
     """The ``limit`` best fresh reviews in full (the refreshed ones among the candidates), and whether the read was
     cut short."""
     if limit == 0:
         return [], False
     skip = _held_ids(persona)
-    fresh = _fresh_rows(reader, match, skip, budget, stop_after=MAX_FRESH_CANDIDATES)
+    fresh = _fresh_rows(reader, match, skip, budget, workspace=workspace, stop_after=MAX_FRESH_CANDIDATES)
+    # The candidates' own keys: each full item is read from the row the scope's index gave, never another scope's.
     candidates = fetch_full(reader.feedback_table, fresh.rows[:MAX_FRESH_CANDIDATES])
     # Re-checked on the full items: a review re-categorised since the (eventually consistent) index read.
     admitted = [item for item in candidates if match.admits(item, reader.scope)]
     seen = {item.get('feedback_id') for item in admitted}
-    admitted += [row for row in _refreshed_rows(reader, persona, skip, budget) if row.get('feedback_id') not in seen]
+    admitted += [row for row in _refreshed_rows(reader, persona, skip, budget, workspace=workspace)
+                 if row.get('feedback_id') not in seen]
     return _ranked(admitted, question, limit), fresh.capped
 
 
 def _persona_pack(reader: Reader, project_id: str, persona: Mapping[str, Any], filters: Mapping[str, list[str]],
-                  question: str, limit: int, budget: WalkBudget) -> dict[str, Any]:
-    cited = _cited_evidence(reader, persona, budget)
-    match = _match_for(reader, persona, filters, _since(persona))
-    fresh, capped = _fresh_items(reader, match, persona, question, limit, budget)
+                  question: str, limit: int, budget: WalkBudget, *, workspace: WorkspaceScope | None) -> dict[str, Any]:
+    cited = _cited_evidence(reader, persona, budget, workspace=workspace)
+    match = _match_for(reader, persona, filters, _since(persona), workspace=workspace)
+    fresh, capped = _fresh_items(reader, match, persona, question, limit, budget, workspace=workspace)
     logger.info('Persona evidence pack read', extra={
         'project_id': project_id, 'cited': len(cited), 'fresh': len(fresh), 'capped': capped})
     return {
@@ -388,8 +401,9 @@ def _persona_pack(reader: Reader, project_id: str, persona: Mapping[str, Any], f
 
 def visible_ids(reader: Reader, feedback_ids: Sequence[str]) -> list[str]:
     """The ``feedback_ids`` that name a review the person may see, in order, each once (a saved focus group's lineage:
-    never an id they could not open)."""
-    return [one for one in dict.fromkeys(feedback_ids) if _by_id(reader, one) is not None]
+    never an id they could not open). The deployment's reviews: a focus group's save is refused in a workspace
+    (api/projects.py ``FOCUS_GROUPS_STORE``) until its transcript moves."""
+    return [one for one in dict.fromkeys(feedback_ids) if _by_id(reader, one, workspace=None) is not None]
 
 
 def evidence_pack(reader: Reader, project_id: str, persona_ids: Sequence[str], question: str, limit: int, *,
@@ -397,44 +411,46 @@ def evidence_pack(reader: Reader, project_id: str, persona_ids: Sequence[str], q
     """``{personas: [...], missing_persona_ids}``: each persona's cited and fresh evidence, as the person may see it.
 
     The personas come back in request order; an id the project does not have is in ``missing_persona_ids``. One walk
-    budget covers the whole pack, so a pack of six personas answers within it (a cut fresh read is logged).
+    budget covers the whole pack, so a pack of six personas answers within it (a cut fresh read is logged). Every read
+    is ``workspace``'s (None: the deployment's).
     """
-    require_deployment(workspace, PROJECT_GATE_STORE)
-    filters = _project_filters(reader, project_id)
+    filters = _project_filters(reader, project_id, workspace=workspace)
     budget = WalkBudget(seconds=WALK_SECONDS)
     personas: list[dict[str, Any]] = []
     missing: list[str] = []
     for persona_id in persona_ids:
-        persona = _stored_persona(reader, project_id, persona_id)
+        persona = _stored_persona(reader, project_id, persona_id, workspace=workspace)
         if persona is None:
             missing.append(persona_id)
             continue
-        personas.append(_persona_pack(reader, project_id, persona, filters, question, limit, budget))
+        personas.append(_persona_pack(reader, project_id, persona, filters, question, limit, budget,
+                                      workspace=workspace))
     return {'personas': personas, 'missing_persona_ids': missing, 'limit': limit}
 
 
-def _required_persona(reader: Reader, project_id: str, persona_id: str) -> dict:
-    persona = _stored_persona(reader, project_id, persona_id)
+def _required_persona(reader: Reader, project_id: str, persona_id: str, *, workspace: WorkspaceScope | None) -> dict:
+    persona = _stored_persona(reader, project_id, persona_id, workspace=workspace)
     if persona is None:
         raise NotFoundError('Persona not found')
     return persona
 
 
-def _new_matches(reader: Reader, project_id: str, persona_id: str,
+def _new_matches(reader: Reader, project_id: str, persona_id: str, *,
                  workspace: WorkspaceScope | None) -> tuple[dict, _Match, _Fresh]:
     """The persona (or a 404), its match, and the matching reviews since its generation that it neither holds nor took
-    in a refresh (``_counted_ids``)."""
-    require_deployment(workspace, PROJECT_GATE_STORE)
-    persona = _required_persona(reader, project_id, persona_id)
-    match = _match_for(reader, persona, _project_filters(reader, project_id), _since(persona))
-    return persona, match, _fresh_rows(reader, match, _counted_ids(persona), WalkBudget(seconds=WALK_SECONDS))
+    in a refresh (``_counted_ids``), all of ``workspace``."""
+    persona = _required_persona(reader, project_id, persona_id, workspace=workspace)
+    match = _match_for(reader, persona, _project_filters(reader, project_id, workspace=workspace), _since(persona),
+                       workspace=workspace)
+    return persona, match, _fresh_rows(reader, match, _counted_ids(persona), WalkBudget(seconds=WALK_SECONDS),
+                                       workspace=workspace)
 
 
 def evidence_freshness(reader: Reader, project_id: str, persona_id: str, *,
                        workspace: WorkspaceScope | None) -> dict[str, Any]:
     """``GET …/personas/{pid}/evidence-freshness``: how many matching reviews arrived since the persona was generated
     that it does not hold yet, of those the person may see (``count_is_lower_bound`` when the read was cut)."""
-    persona, match, fresh = _new_matches(reader, project_id, persona_id, workspace)
+    persona, match, fresh = _new_matches(reader, project_id, persona_id, workspace=workspace)
     return {
         'persona_id': persona_id,
         'since': match.day,
@@ -458,7 +474,7 @@ def refresh_evidence(reader: Reader, project_id: str, persona_id: str, actor: Ma
     touched. Nothing new is no write (``added: 0``). A persona changed meanwhile (another refresh, or a regeneration
     under the same key) is a 409: nothing is written.
     """
-    persona, _match, fresh = _new_matches(reader, project_id, persona_id, workspace)
+    persona, _match, fresh = _new_matches(reader, project_id, persona_id, workspace=workspace)
     ids = [str(row['feedback_id']) for row in fresh.rows[:MAX_FRESH] if isinstance(row.get('feedback_id'), str)]
     previous = evidence_update_entries(persona)
     if not ids:
@@ -474,7 +490,7 @@ def refresh_evidence(reader: Reader, project_id: str, persona_id: str, actor: Ma
     same = '#created_at = :created' if isinstance(created, str) else 'attribute_not_exists(#created_at)'
     try:
         reader.projects_table.update_item(
-            Key=_persona_key(project_id, persona_id),
+            Key=_persona_key(project_id, persona_id, workspace=workspace),
             # The placeholders are the attributes' own names, so the export's static view reads them as stored.
             UpdateExpression='SET #evidence_updates = :updates, #evidence_refreshed_at = :at',
             # The same persona as read (its generation time) and the same refreshes: else another write came between.

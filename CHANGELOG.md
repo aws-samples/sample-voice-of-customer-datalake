@@ -17,6 +17,88 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.121.00] - 2026-11-28
+
+The personas' evidence takes its workspace through 7.103.00's seam (the second part of slice 3h-S3c of
+docs/multi-workspace.md's project plan; no production behaviour change): with the seam's `RESOLVE` off, as in every
+deployment until the flip (3h-S12), the projects API keeps ignoring `X-Workspace-Id` and the evidence pack, its
+freshness and the refresh read and write the deployment's persona and feedback exactly as before. Tests turn the seam
+on to prove the routes are ready.
+
+### Changed
+
+- **The routes threaded** (`api/projects_handler.py` `GROUNDING_ROUTES`, 3, now in `THREADED_ROUTES`): the evidence
+  pack (`POST /projects/{id}/personas/evidence-pack`), its freshness (`GET …/personas/{persona_id}/evidence-freshness`)
+  and the refresh (`POST …/personas/{persona_id}/evidence/refresh`). `shared/persona_grounding_routes.py` reads the
+  request's scope (`shared/project_request_scope.py` `held_scope`), passes its workspace to the store, and reads the
+  caller's category scope against that workspace's own categories and restricted sources. Two inputs of that scope
+  are still the deployment's, as for every route that reads it (`shared/category_gate.py`, 3h-S1c): a person's own
+  access row (their category and source grants) and the admin shortcut (the deployment's `admins` group sees every
+  category). Both are open points in docs/multi-workspace.md's 3h-S3c entry.
+- **The store reads one scope** (`shared/persona_grounding.py`; its two refusals of a workspace are gone): the persona,
+  the project's filters and the refresh's write in the workspace's project partition, a review by id on the
+  workspace's `gsi4-by-feedback-id` partition and the fresh reviews on its by-date partitions. A pack never quotes
+  another scope's review, even one with the same id, and a refresh writes only the workspace's persona. With no
+  workspace every key is exactly the deployment's.
+- **Still the deployment's**: a saved focus group's lineage check (`visible_ids`; the focus group's save is refused in
+  a workspace) and a voice persona's own pack (its sessions are a later part of 3h-S3c).
+- **Tests' bookkeeping**: `api/projects_handler.py` `THREADED_FAMILIES` names each route family threaded after 3h-S3a
+  with its own isolation suite, so the core routes' suite (`test_project_routes_workspace.py`) covers what is left and
+  no longer changes with each family.
+
+### Upgrade notes
+
+- Nothing to do: no workspace reaches these routes until the flip. A deployment's personas and feedback keep their
+  keys.
+
+### Tests
+
+- `lambda/api/test/test_persona_grounding_workspace.py` (new, 22 cases, each route its own case): with the seam on, in
+  moto, two workspaces and a deployment project, each with a persona citing review `f1` (stored in each scope with its
+  own text) and reviews since its generation (one in A, two in B and in the deployment): A's editor naming B's
+  workspace, a non-member on A's project's members map and the deployment's `admins` each get the one 404 of a
+  workspace id that names no workspace, before the gate, the store or the category scope is reached; B's member gets,
+  for A's project, the 404 of a project id that exists nowhere, with nothing written; A's pack quotes A's copy of `f1`
+  and A's review only; A's project's own filters decide its matches, and so do the categories of A's copy of the cited
+  review (the deployment's and B's copies are about something else); the caller's category scope is asked for A (a
+  call check only: the roadmap gate's evaluator rejected it as proof, so it is not in this release's registry, its
+  REJECT kept in the verdicts folder; a case where A's restricted sources and the deployment's differ is a
+  follow-up); A's
+  freshness counts A's review only; A's refresh writes A's persona only (the deployment's and B's unchanged); A's
+  viewer reads the pack and the count and cannot refresh (403); and with the seam off the pack and the refresh are the
+  deployment's whatever the header names. Seen red on 7.116.00's handler, routes and store: 11 of the 22 (every
+  grounding route refused in a workspace, `GROUNDING_ROUTES` missing); the other 11 are pins that held before and hold
+  after (the three 404s on each route, the seam off). The filters' and the categories' cases are also red with the
+  store reading the project's filters, or the cited review's categories, in the deployment.
+- `shared/test/test_persona_grounding.py`: the refusal case is now a scope case (in a workspace the deployment's
+  persona is missing, and the workspace's copy of a review is the one quoted); two stand-ins take the new keyword.
+- `test_project_routes_workspace.py`: the core routes' isolation list leaves each family in `THREADED_FAMILIES` to its
+  own suite, and checks that suite exists.
+- The keyword guard (`test_project_workspace_keyword.py`): the ratchet (`LITERAL_NONE`) goes down from 221 to 217
+  (`shared/persona_grounding_routes.py` 3 to 0, gone from the list; `shared/persona_grounding.py` 2 to 1).
+
+### Tenet check
+
+Tenets touched: D8, 1, D4, 4, 6, 7 (TENETS.md).
+
+- **D8, each workspace is its own boundary** (advanced): a workspace's personas answer only from that workspace's
+  feedback, proved on the three routes before any workspace can reach them, its categories and restricted sources read
+  in the workspace (a call check so far; the proof by result is a follow-up); another workspace's member and a non-member get the one 404 before any read. Not yet in
+  the boundary: a person's access row and the admin shortcut, still the deployment's (open points, above).
+- **1, data first** (held): a persona's evidence stays the stored reviews, as the person may see them; nothing is
+  generated.
+- **D4, full audit and lineage** (held): a refresh records its ids, actor, time and reason on the workspace's persona.
+- **4, headless by design** (held): the change is in the API; the stream's focus groups call the same route.
+- **6, build it as if it is already a service** (held): no new grant (the projects role's read of the feedback table,
+  `lib/stacks/api-projects-lambda.ts`, carries no partition condition, so it reaches a workspace's partitions as the
+  deployment's).
+- **7, fully serverless** (held): no new resource or fixed cost; the reads are the deployment's, on the workspace's own
+  partitions, under the same 8 s walk budget.
+
+What it is not: no workspace reaches these routes yet (the flip, 3h-S12); a focus group's save stays refused in a
+workspace by its own store (`FOCUS_GROUPS_STORE`), and the voice sessions are a later part of 3h-S3c; the rest of 3h-S3c (the company persona library, the board, the persona copy and
+promote, the Validate step) is still refused in a workspace.
+
 ## [7.120.00] - 2026-11-28
 
 An Understand run drafts its knowledge pack (KB-1 of the code knowledge base's phases): the Understand flow promised

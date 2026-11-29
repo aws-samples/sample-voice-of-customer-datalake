@@ -1,12 +1,12 @@
 ---
 item: 7.116.00
 test: voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_a_members_decision_lands_in_their_workspaces_project_and_is_edited_there
-digest: dd4d84d0854cbac63a27a33b48b2c5d2acc48b5ac42c767ecc27ebe97a7f38dd
+digest: abe27cd7774f968cffac1836827b24f8a49833a73ed14b308697090069a3b3d3
 verdict: ACCEPT
-evaluator: voc-eval/7
+evaluator: voc-eval/16
 author: voc-mp-d/author
-sha: ecce2e15e525cb9a9979b95196802600d775a0a2
-tree: 34337a64dd73c2d2a252512b006ba9e17a428b9e
+sha: 328e8c631
+tree: ab7912eaf664392f30372d1dbe3191bb4c0fe0c0
 checks:
   tests_item: true
   real_path: true
@@ -27,7 +27,7 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 ```
 
 Every run below is this command, run from the root of a scratch tree whose files were written from the staged blobs
-of the change (tree 34337a64 on ecce2e15e, `git show :PATH`), on Python 3.15.2. The author's tree was not edited.
+of the change (tree 0c65aa10 on 6df974e61, after 7.118.00 changed the helper suite it imports, `git show :PATH`), on Python 3.15.2. The author's tree was not edited.
 
 ## Break
 
@@ -37,14 +37,14 @@ The create passes no workspace again (`workspace=None`), as before this release.
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -1250,7 +1250,7 @@
+@@ -1264,7 +1264,7 @@
      """Create a decision document (edit access, enforced by the project middleware), in the request's scope."""
      workspace = _request_scope().workspace
      return decision_records.create_decision(get_projects_table(), project_id, json_object_body(app), _request_caller(),
 -                                            workspace=workspace)
 +                                            workspace=None)
-
-
+ 
+ 
  @app.put("/projects/<project_id>/decisions/<document_id>")
 ```
 
@@ -56,12 +56,18 @@ voc-datalake/lambda/api/test/test_decision_routes_workspace.py F         [100%]
 voc-datalake/lambda/api/test/test_decision_routes_workspace.py:158: in test_a_members_decision_lands_in_their_workspaces_project_and_is_edited_there
 E   assert 400 == 200
 FAILED voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_a_members_decision_lands_in_their_workspaces_project_and_is_edited_there
-========================= 1 failed, 1 warning in 0.78s =========================
+========================= 1 failed, 1 warning in 0.79s =========================
 ```
 
 ## Green
 
 After `projects_handler.py` was copied back and `cmp` showed it byte-identical to the staged blob:
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_decision_routes_workspace.py .         [100%]
+========================= 1 passed, 1 warning in 0.86s =========================
+```
 
 ```
 collected 1 item
@@ -72,13 +78,7 @@ voc-datalake/lambda/api/test/test_decision_routes_workspace.py .         [100%]
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_decision_routes_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.76s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_decision_routes_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 (The one warning is the hypothesis plugin's note about `norecursedirs`, the same on every test of the suite.)
@@ -98,3 +98,4 @@ voc-datalake/lambda/api/test/test_decision_routes_workspace.py .         [100%]
 - **Stable.** Green 3/3 after the restore (and the whole file, 18 passed, before the breaks); moto, no clock or
   sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Re-recorded.** Moved to 328e8c631 (tree ab7912ea) when this release was carried onto origin: its test file, the suite it imports and every product file of the break are byte-identical to the tree judged (0c65aa10), so the break, the red and the greens above stand.

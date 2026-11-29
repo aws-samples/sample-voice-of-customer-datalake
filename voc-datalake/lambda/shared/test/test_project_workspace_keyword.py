@@ -127,6 +127,10 @@ BUILTIN_METHODS: Final = frozenset(name for kind in (dict, list, set, str, bytes
 # api/product_context.py's routes (-8; it joined GUARDED) take the request's scope.
 #
 # 7.116.00 (3h-S3c, the decisions) lowered it by 2: api/projects_handler.py's decision create and edit.
+#
+# 7.118.00 (3h-S3c, the personas' evidence) lowered it by 4: shared/persona_grounding_routes.py's three (gone from
+# the list) and shared/persona_grounding.py's two project keys, which take the workspace; one new literal there names
+# the deployment for a focus group's lineage check (`visible_ids`, whose save is refused in a workspace).
 LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/agents/artifacts.py': 1,
     # +10 (3h-S1b): the ballots' row, project and session checks (`_existing_row`, `_project_gone`, the
@@ -192,9 +196,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +6 (3h-S1b): the promote route, the source project's META, its persona count, the library read and the two
     # copies (the copy's company-or-project kind is `source_kind`).
     'lambda/shared/persona_copy_routes.py': 7,
-    'lambda/shared/persona_grounding.py': 2,
-    # +3 (3h-S1b): the evidence pack, its freshness and its refresh.
-    'lambda/shared/persona_grounding_routes.py': 3,
+    # -2 +1 (3h-S3c, 7.118.00): the persona's and the META's keys take the workspace; a focus group's lineage check
+    # (`visible_ids`) names the deployment, its save refused in a workspace (api/projects.py FOCUS_GROUPS_STORE).
+    'lambda/shared/persona_grounding.py': 1,
     'lambda/shared/project_validation.py': 2,
     # +1 (3h-S1b): the validation assists' start.
     'lambda/shared/project_validation_routes.py': 8,

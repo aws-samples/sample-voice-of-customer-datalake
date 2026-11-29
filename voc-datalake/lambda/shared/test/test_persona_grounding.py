@@ -15,7 +15,6 @@ from moto import mock_aws
 from shared import persona_grounding as grounding
 from shared.category_access import UNRESTRICTED, CategoryScope
 from shared.exceptions import ConflictError, NotFoundError, ValidationError
-from shared.project_keys import NotPerWorkspaceError
 from shared.test.moto_tables import create_feedback_table_by_date_and_id, create_pk_sk_table
 from shared.test.walk_fixtures import unhurried_walks
 from shared.ws_repo import WorkspaceScope
@@ -250,9 +249,18 @@ class TestWhatThePersonMaySee:
         items = {item['feedback_id']: item for item in _pack(tables)['personas'][0]['evidence']}
         assert items['fresh_injection']['text'] == grounding.WITHHELD
 
-    def test_a_workspace_is_refused_until_projects_move(self, tables):
-        with pytest.raises(NotPerWorkspaceError):
-            grounding.evidence_pack(_reader(tables), PROJECT, [PERSONA], '', 8, workspace=WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
+    def test_a_workspace_reads_its_own_project_and_reviews_only(self, tables):
+        """Since 7.118.00 (3h-S3c): in a workspace the persona and every review are the workspace's; the deployment's
+        persona and reviews of the same ids are not read."""
+        scope = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+        assert grounding.evidence_pack(_reader(tables), PROJECT, [PERSONA], '', 8, workspace=scope) == {
+            'personas': [], 'missing_persona_ids': [PERSONA], 'limit': 8}
+        projects, feedback = tables
+        projects.put_item(Item={**_persona(), 'pk': f'WS#{scope.ws}#PROJECT#{PROJECT}'})
+        feedback.put_item(Item={**_review('cited1', 10, text='The workspace copy'), 'pk': f'WS#{scope.ws}#SOURCE#web',
+                                'gsi4pk': f'WS#{scope.ws}#FEEDBACK#cited1', 'gsi1pk': f'WS#{scope.ws}#DATE#{_day(10)}'})
+        pack = grounding.evidence_pack(_reader(tables), PROJECT, [PERSONA], '', 8, workspace=scope)
+        assert [item['text'] for item in pack['personas'][0]['evidence']] == ['The workspace copy']
 
 
 class TestFreshness:
@@ -347,8 +355,8 @@ class TestRefresh:
         projects, _ = tables
         real = grounding._stored_persona
 
-        def stale(reader, project_id, persona_id):
-            persona = real(reader, project_id, persona_id)
+        def stale(reader, project_id, persona_id, *, workspace):
+            persona = real(reader, project_id, persona_id, workspace=workspace)
             assert persona is not None
             # Another refresh lands between this one's read and its write.
             projects.put_item(Item={**persona, 'evidence_updates': [{'at': 'x', 'feedback_ids': ['other']}]})
@@ -363,8 +371,8 @@ class TestRefresh:
         projects, _ = tables
         real = grounding._stored_persona
 
-        def regenerated(reader, project_id, persona_id):
-            persona = real(reader, project_id, persona_id)
+        def regenerated(reader, project_id, persona_id, *, workspace):
+            persona = real(reader, project_id, persona_id, workspace=workspace)
             projects.put_item(Item=_persona(created_at=NOW.isoformat()))
             return persona
         monkeypatch.setattr(grounding, '_stored_persona', regenerated)
