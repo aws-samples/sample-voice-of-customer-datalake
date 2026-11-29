@@ -22,7 +22,10 @@ product-discovery tools use).
 - **Lineage labels.** A row shows whether its documents form one coherent chain, have missing lineage, or cross
   generations ([Keep both versions](#keep-both-versions-lineage-acknowledgement)). A locked row may be marked stale
   when a newer combination of the same document types exists; it stays scorable.
-- **Scoring setup.** **Scoring setup** (admins) edits the metrics; everyone else sees **How scoring works**.
+- **Scoring setup.** **Scoring setup** edits the metrics, offered to whoever may save them: the board's own answer
+  says so (`board_admin`, the save's own gate): the deployment's admins on its board, a workspace's admin on the
+  workspace's (never the deployment's admins group there). Everyone else sees **How scoring works**. A row's
+  **Delete** follows the same answer.
 
 ## The model
 
@@ -124,9 +127,9 @@ erasure path that accepts it (a gap, TENETS.md D5).
 
 | Method | Path | Who | Answers |
 |---|---|---|---|
-| GET | `/projects/prioritization` | signed-in | adds `axes` (as configured, archived ones included with `archived: true`) and `config_version`; `scores` and `aggregates` carry active metrics only; each aggregate has the per-metric means (top-level, keyed by id), `axis_counts`, `reviewer_count`, `score_spread`, `composite` (`null` when nothing weighted was scored) |
+| GET | `/projects/prioritization` | signed-in | adds `axes` (as configured, archived ones included with `archived: true`), `config_version` and `board_admin` (whether this caller administers the board: the setup save's and the row delete's own gate); `scores` and `aggregates` carry active metrics only; each aggregate has the per-metric means (top-level, keyed by id), `axis_counts`, `reviewer_count`, `score_spread`, `composite` (`null` when nothing weighted was scored) |
 | GET | `/projects/prioritization/config` | signed-in | `{axes, config_version, updated_at, updated_by}` |
-| PUT | `/projects/prioritization/config` | **admins** | body `{axes: AxisInput[], base_version}` (an axis without `builtin`; a new one without `id`) → 200 `{success, axes, config_version, updated_at, updated_by}`; 400 with a plain message (1–8 metrics in use, at least one with a weight above 0, at most 20 including archived, unknown id, a metric left out — "archive it instead", a name missing or too long, a bad weight or direction); 403 for a non-admin; 409 when `base_version` is not the stored version (someone else saved: reload) |
+| PUT | `/projects/prioritization/config` | **the board's admins** (the deployment's `admins` group on its board; a workspace's admin role on the workspace's) | body `{axes: AxisInput[], base_version}` (an axis without `builtin`; a new one without `id`) → 200 `{success, axes, config_version, updated_at, updated_by}`; 400 with a plain message (1–8 metrics in use, at least one with a weight above 0, at most 20 including archived, unknown id, a metric left out — "archive it instead", a name missing or too long, a bad weight or direction); 403 for anyone else; 409 when `base_version` is not the stored version (someone else saved: reload) |
 | PATCH | `/projects/prioritization` | signed-in | scores active metric ids only (1–5, clamped; 0/null = leave unchanged); an archived or unknown metric id → 400 |
 | GET | `/voting-sessions/{id}/config` | public | adds `axes: [{id, label, description, low_label, high_label, direction, builtin}]` — active metrics, no weights (`[]` for a closed or unknown room) |
 | POST | `/voting-sessions/{id}/submit` | public | scores active metric ids only; an archived or unknown id → 400 `reason: invalid` |

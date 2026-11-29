@@ -1,12 +1,12 @@
 ---
 item: 7.126.00
 test: voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_before_any_read[document-non-member]
-digest: 6a61290c5765f123d257185c6187fa89522788d0445c4c7e032d7b402159375e
+digest: 7e9b93fc27098e6e28f74f894d277ae382afe2e7880b116fed2e2943f5140d6a
 verdict: ACCEPT
-evaluator: voc-eval/29
+evaluator: voc-eval/73
 author: voc-mp-d/author
-sha: 18532f0bd
-tree: ebdb83af34524be0e0ad7ea3246206a6e212cb5f
+sha: a5c3253c3
+tree: b5fb145a15864d9d0768d5e310b2741ef82dba13
 checks:
   tests_item: true
   real_path: true
@@ -55,36 +55,39 @@ diff --git a/voc-datalake/lambda/shared/workspace.py b/voc-datalake/lambda/share
 
 ```
 collected 1 item
-voc-datalake/lambda/api/test/test_deletes_workspace.py F
+voc-datalake/lambda/api/test/test_deletes_workspace.py F                 [100%]
 voc-datalake/lambda/api/test/test_deletes_workspace.py:117: in test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_before_any_read
 E   AssertionError: assert [(404, {'succ... not found'})] == [(404, {'succ... not found'})]
+E     
+E     At index 0 diff: (404, {'success': False, 'error': 'Project not found'}) != (404, {'success': False, 'error': 'Workspace not found'})
+E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_before_any_read[document-non-member]
-========================= 1 failed, 1 warning in 0.82s =========================
+========================= 1 failed, 1 warning in 0.75s =========================
 ```
 
 ## Green
 
-After `workspace.py` was copied back and compared byte-identical to the staged blob:
+After `workspace.py` was copied back and compared byte-identical:
 
 ```
 collected 1 item
-voc-datalake/lambda/api/test/test_deletes_workspace.py .
-========================= 1 passed, 1 warning in 0.82s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_deletes_workspace.py .
-========================= 1 passed, 1 warning in 0.80s =========================
+voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
+========================= 1 passed, 1 warning in 0.72s =========================
 ```
 
 ```
 collected 1 item
-voc-datalake/lambda/api/test/test_deletes_workspace.py .
-========================= 1 passed, 1 warning in 0.80s =========================
+voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
-(The one warning is the hypothesis plugin's note about `norecursedirs`, the same on every test of the suite.)
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
+========================= 1 passed, 1 warning in 0.73s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -96,3 +99,4 @@ voc-datalake/lambda/api/test/test_deletes_workspace.py .
 - **Stable.** Green 3/3 after the restore (and the whole file, 17 passed, before the breaks); moto, no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** (voc-eval/29, tree ebdb83af: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/shared/workspace.py) red at line 117, green 3/3 (0.74, 0.74, 0.76 s).
+- **Judged again** by voc-eval/73 on tree b5fb145a (the test file or a suite it imports changed, so its digest moved): the Break, Red and Green above are that run's, made in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

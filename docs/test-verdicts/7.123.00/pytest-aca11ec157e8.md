@@ -1,12 +1,12 @@
 ---
 item: 7.123.00
 test: voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_with_the_seam_off_the_room_votes_ignore_a_header_naming_a_workspace
-digest: 25f0830909b70e5fe7435ef02af9e988b2e117a2fccc116e48dbb0e67f7b6243
+digest: b58b1dbb153a03d0e78546e646150348bfb277b9c19f818956e2ff292351b6cb
 verdict: ACCEPT
-evaluator: voc-eval/27
+evaluator: voc-eval/73
 author: voc-mp-d/author
-sha: 6f8c7adfb
-tree: aa58ee1ba56c35196f766033e2ce2af146c68cda
+sha: a5c3253c3
+tree: b5fb145a15864d9d0768d5e310b2741ef82dba13
 checks:
   tests_item: true
   real_path: true
@@ -38,10 +38,10 @@ The room votes' middleware refuses a request naming a workspace even with `RESOL
 diff --git a/voc-datalake/lambda/api/ballots_handler.py b/voc-datalake/lambda/api/ballots_handler.py
 --- a/voc-datalake/lambda/api/ballots_handler.py
 +++ b/voc-datalake/lambda/api/ballots_handler.py
-@@ -1657,7 +1657,7 @@
-     rows would act on another board. Decided by the projects seam's flag (shared/project_request_scope.py
-     ``RESOLVE``): off, as until the flip, a header changes nothing, as it never has; on, a request naming any workspace
-     is refused from its header alone, before any read (no membership lookup: there is nothing here it could serve)."""
+@@ -1659,7 +1659,7 @@
+     is refused from its header alone, before any read (no membership lookup: there is nothing here it could serve).
+     That holds for the public routes too (a session's config and a ballot's submit): a browser that sends the header
+     there gets this 500, not the page's own refusal, which the web app's side of the room votes (3h-S11) settles."""
 -    if app.current_event.http_method.upper() != 'OPTIONS' and project_request_scope.RESOLVE:
 +    if app.current_event.http_method.upper() != 'OPTIONS':
          named = request_header(app.current_event.raw_event, WORKSPACE_HEADER)
@@ -53,36 +53,39 @@ diff --git a/voc-datalake/lambda/api/ballots_handler.py b/voc-datalake/lambda/ap
 
 ```
 collected 1 item
-voc-datalake/lambda/api/test/test_board_routes_workspace.py F
-voc-datalake/lambda/api/test/test_board_routes_workspace.py:298: in test_with_the_seam_off_the_room_votes_ignore_a_header_naming_a_workspace
+voc-datalake/lambda/api/test/test_board_routes_workspace.py F            [100%]
+voc-datalake/lambda/api/test/test_board_routes_workspace.py:337: in test_with_the_seam_off_the_room_votes_ignore_a_header_naming_a_workspace
 E   assert 'The room vo...orkspace yet' not in "[call.error...space yet')]"
+E     
+E     'The room votes (ap...t per workspace yet' is contained here:
+E       [call.error('The room votes (api/ballots_handler.py) is not per workspace yet')]
 FAILED voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_with_the_seam_off_the_room_votes_ignore_a_header_naming_a_workspace
-========================= 1 failed, 1 warning in 0.76s =========================
+========================= 1 failed, 1 warning in 0.77s =========================
 ```
 
 ## Green
 
-After `ballots_handler.py` was copied back and compared byte-identical to the staged blob:
+After `ballots_handler.py` was copied back and compared byte-identical:
 
 ```
 collected 1 item
-voc-datalake/lambda/api/test/test_board_routes_workspace.py .
-========================= 1 passed, 1 warning in 0.70s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_board_routes_workspace.py .
-========================= 1 passed, 1 warning in 0.69s =========================
+voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 ```
 collected 1 item
-voc-datalake/lambda/api/test/test_board_routes_workspace.py .
+voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
 ========================= 1 passed, 1 warning in 0.72s =========================
 ```
 
-(The one warning is the hypothesis plugin's note about `norecursedirs`, the same on every test of the suite.)
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
+========================= 1 passed, 1 warning in 0.72s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -94,3 +97,4 @@ voc-datalake/lambda/api/test/test_board_routes_workspace.py .
 - **Stable.** Green 3/3 after the restore (and the whole file, 44 passed, before the breaks); moto, no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** (voc-eval/27, tree aa58ee1b: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/api/ballots_handler.py) red at line 298, green 3/3 (0.87, 0.89, 0.92 s).
+- **Judged again** by voc-eval/73 on tree b5fb145a (the test file or a suite it imports changed, so its digest moved): the Break, Red and Green above are that run's, made in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.126.00
 test: voc-datalake/lambda/api/test/test_deletes_workspace.py::test_with_the_seam_off_a_document_delete_is_the_deployments_whatever_the_header
-digest: 6a61290c5765f123d257185c6187fa89522788d0445c4c7e032d7b402159375e
+digest: 7e9b93fc27098e6e28f74f894d277ae382afe2e7880b116fed2e2943f5140d6a
 verdict: ACCEPT
-evaluator: voc-eval/29
+evaluator: voc-eval/73
 author: voc-mp-d/author
-sha: 18532f0bd
-tree: ebdb83af34524be0e0ad7ea3246206a6e212cb5f
+sha: a5c3253c3
+tree: b5fb145a15864d9d0768d5e310b2741ef82dba13
 checks:
   tests_item: true
   real_path: true
@@ -53,36 +53,36 @@ diff --git a/voc-datalake/lambda/shared/project_request_scope.py b/voc-datalake/
 
 ```
 collected 1 item
-voc-datalake/lambda/api/test/test_deletes_workspace.py F
+voc-datalake/lambda/api/test/test_deletes_workspace.py F                 [100%]
 voc-datalake/lambda/api/test/test_deletes_workspace.py:207: in test_with_the_seam_off_a_document_delete_is_the_deployments_whatever_the_header
 E   assert 404 == 200
 FAILED voc-datalake/lambda/api/test/test_deletes_workspace.py::test_with_the_seam_off_a_document_delete_is_the_deployments_whatever_the_header
-========================= 1 failed, 1 warning in 0.80s =========================
+========================= 1 failed, 1 warning in 0.76s =========================
 ```
 
 ## Green
 
-After `project_request_scope.py` was copied back and compared byte-identical to the staged blob:
+After `project_request_scope.py` was copied back and compared byte-identical:
 
 ```
 collected 1 item
-voc-datalake/lambda/api/test/test_deletes_workspace.py .
-========================= 1 passed, 1 warning in 0.80s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_deletes_workspace.py .
-========================= 1 passed, 1 warning in 0.89s =========================
+voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 ```
 collected 1 item
-voc-datalake/lambda/api/test/test_deletes_workspace.py .
-========================= 1 passed, 1 warning in 0.77s =========================
+voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
-(The one warning is the hypothesis plugin's note about `norecursedirs`, the same on every test of the suite.)
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
+========================= 1 passed, 1 warning in 0.74s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -94,3 +94,4 @@ voc-datalake/lambda/api/test/test_deletes_workspace.py .
 - **Stable.** Green 3/3 after the restore (and the whole file, 17 passed, before the breaks); moto, no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** (voc-eval/29, tree ebdb83af: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/shared/project_request_scope.py) red at line 207, green 3/3 (0.75, 0.75, 0.77 s).
+- **Judged again** by voc-eval/73 on tree b5fb145a (the test file or a suite it imports changed, so its digest moved): the Break, Red and Green above are that run's, made in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -112,7 +112,12 @@ export function projectsApiModule() {
 
 function clientApiStubs() {
   return {
-    getPrioritizationScores: () => prioritizationMocks.getPrioritizationScores(),
+    // The board's `board_admin` follows `isAdmin()` (what the server would answer for this caller), unless a test's
+    // read names its own.
+    getPrioritizationScores: async () => {
+      const read = await prioritizationMocks.getPrioritizationScores()
+      return { board_admin: prioritizationMocks.isAdmin(), ...(typeof read === 'object' && read !== null ? read : {}) }
+    },
     patchPrioritizationScores: (scores: Record<string, Record<string, unknown>>) =>
       prioritizationMocks.patchPrioritizationScores(scores),
     createPrioritizationRow: (projectId: string) => prioritizationMocks.createPrioritizationRow(projectId),

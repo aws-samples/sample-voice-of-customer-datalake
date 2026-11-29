@@ -17,6 +17,56 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.172.00] - 2026-11-29
+
+A fix to the prioritization board's admin controls: the page offers the scoring setup's editor and a row's delete
+exactly to whoever their routes accept. Before, it guessed from the deployment's `admins` group, which on a
+workspace's board is not the rule.
+
+### Fixed
+
+- **The board admin's controls offered by the wrong rule** (`frontend/src/pages/Prioritization/Prioritization.tsx`,
+  `ScoringSetupButton.tsx`). The page read the caller's Cognito `admins` group (`useIsAdmin`) for **Scoring setup**
+  and a row's **Delete**, while both routes (`PUT /projects/prioritization/config`,
+  `DELETE /projects/prioritization/rows/{id}`) use `_require_board_admin`, a two-path gate: the `admins` group on the
+  deployment's board, and only that workspace's admin role on a workspace's. So on a workspace's board:
+  - a workspace admin outside `admins` got neither control: only **How scoring works**, a dead end (and 7.171.00's
+    erasure review list asks an admin to re-save a setup there);
+  - an `admins` member who does not administer that workspace was offered both, and each answered 403.
+- **One rule, the server's** (`api/projects_handler.py` `is_board_admin`): it runs `_require_board_admin` itself and
+  says whether the caller got through, never a second reading of the claims. `GET /projects/prioritization` answers
+  it as `board_admin`; the page reads it (`prioritizationRead.ts` `boardAdmin`, `isBoardAdmin`) and offers both
+  controls only on an explicit `true`, and no longer reads the admins group at all. While the board loads, after a
+  failed read, or from an older handler that sends none: neither control (the routes still refuse either way). The
+  dev mock answers it for its admin caller.
+- docs/prioritization.md says who administers a board and the new field.
+
+### Tests
+
+- `lambda/api/test/test_board_routes_workspace.py`, red before the fix (no such field): for five callers on both kinds
+  of board (a workspace's admin outside `admins`, its editor, an `admins` member who is its viewer, the deployment's
+  admin and a user on the deployment's board), `board_admin` equals whether the setup's save is accepted; and for
+  four of them, whether a composed row's delete is.
+- Web app, red before the fix: `Prioritization.boardAdmin.test.tsx` (the page offers **Scoring setup** to a board admin
+  outside the admins group, and only the read-only view to an admins member the board does not let administer it;
+  the read takes only an explicit `true`) and `ScoringSetup.test.tsx` (the button follows its `canEdit`). The page's
+  fixtures now answer `board_admin` from their admin mock, so the delete tests keep their meaning.
+- E2E: `frontend/e2e/tests/prioritization.spec.ts` "the setup button follows the board's own answer", on the dev mock
+  (the board's answer intercepted to say `false`), run by the independent evaluator on the dev mock: red with the
+  client ignoring the board's answer, green 3/3.
+
+### Tenet check
+
+Tenets touched: 4, 6, D8 (TENETS.md).
+
+- **4, the API is the product** (advanced): who administers a board is on the API's answer, so every client offers
+  the same controls the routes accept.
+- **6, build it as if it is already a service** (held): one gate, run, never a second copy of its rule.
+- **D8, each workspace is its own boundary** (held): a workspace's own admin administers its board; the deployment's
+  group is not offered its controls there.
+
+What it is not: no change to who may save or delete (the gate is as it was), no new route, nothing stored.
+
 ## [7.171.00] - 2026-11-29
 
 A fix to 7.170.00's erasure of the prioritization boards (TENETS.md D4, D5): an erasure by email no longer rewrites a

@@ -1,0 +1,111 @@
+---
+item: 7.172.00
+test: voc-datalake/frontend/e2e/tests/prioritization.spec.ts::prioritization and room voting > the setup button follows the board's own answer: the editor only to whom the save accepts
+digest: be5045dd7fa90f026ee31d4a59848e4d84381d80bf68618d41c44fd21743c106
+verdict: ACCEPT
+evaluator: voc-eval/73
+author: voc-mp-c/author
+sha: a5c3253c3
+tree: b5fb145a15864d9d0768d5e310b2741ef82dba13
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+## Item
+
+The prioritization board answers `board_admin` from the routes' own gate, and the page follows it. "Scoring setup"
+(the editor) is offered only to a caller the setup's save would accept. Anyone else is offered only "How scoring
+works", read-only, with no "Save setup".
+
+## Command
+
+```bash
+bash scripts/pinned.sh env E2E_MOCK=1 npx --prefix voc-datalake/frontend/e2e playwright test -c voc-datalake/frontend/e2e/playwright.config.ts voc-datalake/frontend/e2e/tests/prioritization.spec.ts -g '(^| )prioritization and room voting the setup button follows the board'"'"'s own answer: the editor only to whom the save accepts$'
+```
+
+Run on the dev mock of a scratch tree whose `voc-datalake/frontend/src`, `public` and mock files were made equal to
+the author's staged tree (6b5f0775; the tree above adds only this test's registry entry, and the spec and the web app
+are unchanged), with the brief's exact commands:
+- the mock API: `PORT=3418 node mock-server.js`, a fresh one for each run;
+- the app: `VITE_ENABLE_WORKSPACE_DELETE=true VITE_API_ENDPOINT=http://localhost:3418 npx vite --host 127.0.0.1 --port 5418 --strictPort`;
+- the tests: `E2E_MOCK=1 E2E_SITE=http://localhost:5418 E2E_API=http://localhost:3418 E2E_OUT=<tmp>` and the brief's
+  spec with `-g "setup button follows"`, from the author's `e2e` folder (one test matched).
+
+The author's tree was not edited. The servers were stopped afterwards. Recorded at 15c51a36e, where this item's other
+records are.
+
+## Break
+
+In the board's read, the page ignores the board's answer and always takes the caller for the board's admin, in the
+scratch tree:
+
+```diff
+--- a/voc-datalake/frontend/src/pages/Prioritization/prioritizationRead.ts
++++ b/voc-datalake/frontend/src/pages/Prioritization/prioritizationRead.ts
+@@ -69,7 +69,7 @@
+     /** Whether the board says this caller administers it (`board_admin`, the setup save's and the row delete's
+      *  gate): only an explicit `true`. An older handler sends none, which offers neither control; the server still
+      *  refuses either way. */
+-    boardAdmin: data.board_admin === true,
++    boardAdmin: true,
+     scores: normalizeScores(data.scores, axes),
+     aggregates: normalizeAggregates(data.aggregates, axes),
+   }
+```
+
+## Red
+
+```
+  ✘  1 [admin] › tests/prioritization.spec.ts:117:3 › prioritization and room voting › the setup button follows the board's own answer: the editor only to whom the save accepts (23.4s)
+    Error: <tmp>/screens/admin-light-p3-prioritization-setup-gate.png
+    expect(received).toEqual(expected) // deep equality
+    - Expected  - 1
+    + Received  + 3
+    + Array [
+    +   "Error: expect(locator).toHaveCount(expected) failed",
+    + ]
+  1 failed
+```
+
+With the board answering `board_admin: false`, "Scoring setup" was still offered, so the step's own `toHaveCount(0)`
+failed, and the step reported it.
+
+## Green
+
+Restored from a byte copy (compared equal to the staged file; vite reloaded it), then three runs, each on a fresh mock:
+
+```
+  ✓  1 [admin] › tests/prioritization.spec.ts:117:3 › prioritization and room voting › the setup button follows the board's own answer: the editor only to whom the save accepts (8.1s)
+  1 passed (8.5s)
+```
+
+```
+  ✓  1 [admin] › tests/prioritization.spec.ts:117:3 › prioritization and room voting › the setup button follows the board's own answer: the editor only to whom the save accepts (8.1s)
+  1 passed (8.5s)
+```
+
+```
+  ✓  1 [admin] › tests/prioritization.spec.ts:117:3 › prioritization and room voting › the setup button follows the board's own answer: the editor only to whom the save accepts (8.2s)
+  1 passed (8.7s)
+```
+
+## Reasons
+
+- **tests_item**: on the mock's own answer (`board_admin: true`) it opens "Scoring setup" and sees the editor. With the
+  board's read intercepted to answer `board_admin: false` (the same admins-group caller on a board whose save would
+  refuse them), it checks that "Scoring setup" is not offered, and that "How scoring works" opens read-only with no
+  "Save setup".
+- **real_path**: the real built web app runs in a browser against the dev mock API, the mock being the gate's e2e
+  edge for the board routes. The one intercept changes only the field under test in the mock's real answer.
+- **fails_on_break**: with the answer ignored, the editor is offered on `false`, and the step's own `toHaveCount(0)`
+  fails.
+- **not_tautology**: the buttons' and dialogs' names are the spec's literals, and `false` is the intercept's.
+- **stable_3x**: three green runs, 1 passed each, with no flaky or retry count. The waits are Playwright's own
+  locator assertions and the suite's settle helper.
+- **runs_in_gate**: a test in the mock run's spec list, named exactly by `-g`. Its skip (not the mock, not the admin)
+  did not fire.
+- **Judged again** by voc-eval/73 on voc-lead's carry of 7.172.00 (tree b5fb145a, at a5c3253c3; the spec or a file it imports moved, so its digest did): the same break, red at toHaveCount (23.1s), then green 3/3 (8.2 s, 8.3 s, 8.3 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.

@@ -221,6 +221,45 @@ def test_only_the_workspaces_admin_saves_its_scoring_setup(world):
     assert _board(world, BOARD_A) == []
 
 
+@pytest.mark.parametrize(('name', 'claims', 'ws', 'can'), [
+    ('the workspace admin, outside the admins group', ADA, WS_A, True),
+    ("the workspace's editor", ED, WS_A, False),
+    ("an admins-group member who is only the workspace's viewer", VI, WS_A, False),
+    ("the deployment's admin on the deployment's board", DAN, None, True),
+    ("a user on the deployment's board", ADA, None, False),
+], ids=['ws-admin-outside-admins', 'ws-editor', 'admins-viewer-in-ws', 'deployment-admin', 'deployment-user'])
+def test_the_board_offers_the_setup_editor_exactly_to_whom_its_save_accepts(world, name, claims, ws, can):
+    """One rule: the board's answer says ``board_admin`` by the very check the setup's save refuses on, so the page
+    never offers an editor whose save would be refused, nor hides it from an admin whose save would land."""
+    status, board = world('GET', '/projects/prioritization', claims, ws=ws)
+    assert status == 200, (name, board)
+    assert board['board_admin'] is can, name
+    config = world('GET', '/projects/prioritization/config', claims, ws=ws)[1]
+    status, _answer = world('PUT', '/projects/prioritization/config', claims, ws=ws,
+                            body={'axes': config['axes'], 'base_version': config['config_version']})
+    assert (status == 200) is can, (name, status)
+
+
+@pytest.mark.parametrize(('name', 'claims', 'ws', 'can'), [
+    ('the workspace admin, outside the admins group', ADA, WS_A, True),
+    ("an admins-group member who is only the workspace's viewer", VI, WS_A, False),
+    ("the deployment's admin on the deployment's board", DAN, None, True),
+    ("a user on the deployment's board", ADA, None, False),
+], ids=['ws-admin-outside-admins', 'admins-viewer-in-ws', 'deployment-admin', 'deployment-user'])
+def test_the_board_offers_a_rows_delete_exactly_to_whom_its_route_accepts(world, name, claims, ws, can):
+    """The row's delete is the board admin's too (``_require_board_admin``): the same ``board_admin`` offers it."""
+    project, owner = (P_A, ADA) if ws == WS_A else (P_DEP, DAN)
+    _row_id(world, owner, project, ws)   # the default row stays, so a composed one may be deleted
+    status, composed = world('POST', '/projects/prioritization/rows/compose', owner, ws=ws,
+                             body={'project_id': project, 'document_ids': ['prd1']})
+    assert status == 200, composed
+    row_id = composed['row']['row_id']
+    board = world('GET', '/projects/prioritization', claims, ws=ws)[1]
+    assert board['board_admin'] is can, name
+    status, _answer = world('DELETE', f'/projects/prioritization/rows/{row_id}', claims, ws=ws)
+    assert (status == 200) is can, (name, status)
+
+
 def test_a_members_board_hides_the_rows_of_projects_they_cannot_view(world):
     """Ada (A's admin) sees the row of her private project; Ed (an editor) does not; nor does Vi, A's viewer, though
     the deployment's ``admins`` group holds her: only the workspace admin role sees every row."""

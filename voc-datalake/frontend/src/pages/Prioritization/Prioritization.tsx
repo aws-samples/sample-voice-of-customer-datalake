@@ -16,7 +16,6 @@ import { useUnsavedChangesGuard } from '../../components/UnsavedChangesGuard/use
 import LoadFailed from '../../components/LoadFailed/LoadFailed'
 import { failedReads } from '../../utils/failedReads'
 import { usePrototypeLinkRefresh } from '../../components/usePrototypeLinkRefresh'
-import { useIsAdmin } from '../../store/authStore'
 import { useConfigStore } from '../../store/configStore'
 import { buildLinkedFormsByDocument, collectProjectDocumentIds, normalizeLinkedForms } from './formLinkUtils'
 import { EnsureRefusalPanel, RowActionFailurePanel, RowDeletedPanel } from './RowStatePanels'
@@ -40,7 +39,7 @@ import { ScoringSetupButton } from './ScoringSetupButton'
 import { SCORING_CONFIG_KEY } from '../../api/prioritizationConfigApi'
 import { PRIORITIZATION_SCORES_KEY } from './prioritizationKeys'
 import type { Project, PrioritizationRow } from '../../api/projectTypes'
-import { axesOfRead, selectPrioritization, rowCountSettled } from './prioritizationRead'
+import { axesOfRead, isBoardAdmin, rowCountSettled, selectPrioritization } from './prioritizationRead'
 import { StatsCards } from './StatsCards'
 import { SortControls } from './SortControls'
 import { PRFAQList } from './PRFAQList'
@@ -62,11 +61,6 @@ export default function Prioritization() {
   const { t } = useTranslation('prioritization')
   const { config } = useConfigStore()
   const queryClient = useQueryClient()
-  // Whether the DELETE control is offered. The refusal itself is the server's
-  // (`require_admin` answers 403 before anything is read), so this is the courtesy
-  // half — a reviewer who may not delete is not invited to press a button that
-  // cannot work.
-  const isAdmin = useIsAdmin()
   /**
    * The page heading, as somewhere a dismissed panel can put focus when the control it
    * came from no longer exists. See `PrioritizationHeader.headingRef`.
@@ -171,6 +165,11 @@ export default function Prioritization() {
     select: selectPrioritization,
     enabled: config.apiEndpoint.length > 0,
   })
+
+  // The board's own answer: who administers it (its setup's editor, a row's delete), never the admins group.
+  // The refusal itself is the routes' (`_require_board_admin` answers 403 before anything is read), so this is
+  // the courtesy half: a reviewer who may not act is not offered a control that cannot work.
+  const boardAdmin = isBoardAdmin(savedScores)
 
   // One list read to learn WHICH forms validate which document. The expensive
   // part — each form's collected ratings — is fetched per form when a row is
@@ -536,8 +535,8 @@ export default function Prioritization() {
    * Adding a row, changing an un-frozen row's documents, and deleting a row with its
    * ballots — plus what a reader has to be told afterwards. See `useRowLifecycle`.
    *
-   * `canDelete` is the caller's admin group, and it decides only whether the control is
-   * OFFERED: the refusal is `require_admin`'s, server-side, before anything is read.
+   * `canDelete` is the board's own answer (`board_admin`, the route's `_require_board_admin`), and it
+   * decides only whether the control is OFFERED: the refusal is the route's, server-side, before anything is read.
    *
    * `onRowDeleted` DROPS THE PENDING EDIT on the row that is gone, and that is not
    * housekeeping. `api_patch_prioritization_scores` checks every named row exists before
@@ -552,7 +551,7 @@ export default function Prioritization() {
     candidatesByProject,
     rowsByProject,
     rowCountSettled: countSettled,
-    canDelete: isAdmin,
+    canDelete: boardAdmin,
     // Where a dismissal lands when its own control is gone — which is EVERY dismissal of
     // the delete receipt, since a landed delete takes the button that issued it. See
     // `useRowLifecycle.restoreFocus`.
@@ -637,7 +636,7 @@ export default function Prioritization() {
         // the reads `isLoading` tracks have landed. See `rowCount` there.
         rowCount={sortedRows.length}
         headingRef={pageHeading}
-        scoringAction={<ScoringSetupButton onSaved={refreshAfterSetupSave} />}
+        scoringAction={<ScoringSetupButton canEdit={boardAdmin} onSaved={refreshAfterSetupSave} />}
         onReset={handleReset}
         onSave={() => saveMutation.mutate()}
       />

@@ -638,6 +638,18 @@ def _require_board_admin() -> None:
         _require_workspace_board_admin()
 
 
+def is_board_admin() -> bool:
+    """Whether ``_require_board_admin`` lets the caller through: the gate itself, run, never a second reading of the
+    claims. The board's answer says it as ``board_admin``, so the page offers the board admin's controls (the scoring
+    setup's editor, a row's delete) exactly to whom their routes accept (test_board_routes_workspace.py pins them
+    together, role by role)."""
+    try:
+        _require_board_admin()
+    except AuthorizationError:
+        return False
+    return True
+
+
 def _require_workspace_board_admin() -> None:
     """403 unless the caller is the request's workspace's admin (shared/project_access.py ``admin_bypass``)."""
     if not project_access.admin_bypass(_request_caller(), _request_scope().membership):
@@ -4275,6 +4287,8 @@ def api_get_prioritization_scores():
         # page can label every metric a stored score names.
         'axes': axes_mod.wire_axes(setup['axes']),
         'config_version': setup['config_version'],
+        # Whether this caller administers the board (``is_board_admin``, the setup save's and the row delete's gate).
+        'board_admin': is_board_admin(),
     }
 
 

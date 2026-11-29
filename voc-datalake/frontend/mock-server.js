@@ -1207,7 +1207,8 @@ function prioritizationRead() {
   const aggregates = Object.fromEntries(Object.keys(mockPrioritizationRows)
     .map((rowId) => [rowId, aggregateFor(rowId)])
     .filter(([, agg]) => agg !== null));
-  return { rows, scores, aggregates, ...axesPayload() };
+  // `board_admin`: the board's own gate (projects_handler.py is_board_admin), the mock caller's admin flag.
+  return { rows, scores, aggregates, ...axesPayload(), board_admin: MOCK_CALLER.isAdmin };
 }
 
 /** Validate one ballot's axes/notes like ballots_handler: ints 0..5, notes ≤ 2000. */

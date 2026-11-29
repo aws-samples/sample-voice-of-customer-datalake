@@ -514,6 +514,9 @@ export const api = {
       /** The scoring setup (`api/prioritizationAxes`); absent on a deployment predating it. */
       axes?: unknown
       config_version?: unknown
+      /** Whether this caller administers the board (the setup save's and the row delete's own gate); absent on an
+       *  older handler. */
+      board_admin?: unknown
     }>('/projects/prioritization'),
 
   /**

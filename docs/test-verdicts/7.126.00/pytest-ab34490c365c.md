@@ -1,12 +1,12 @@
 ---
 item: 7.126.00
 test: voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_workspace_deletes_record_names_its_workspace
-digest: 6a61290c5765f123d257185c6187fa89522788d0445c4c7e032d7b402159375e
+digest: 7e9b93fc27098e6e28f74f894d277ae382afe2e7880b116fed2e2943f5140d6a
 verdict: ACCEPT
-evaluator: voc-eval/29
+evaluator: voc-eval/73
 author: voc-mp-d/author
-sha: 18532f0bd
-tree: ebdb83af34524be0e0ad7ea3246206a6e212cb5f
+sha: a5c3253c3
+tree: b5fb145a15864d9d0768d5e310b2741ef82dba13
 checks:
   tests_item: true
   real_path: true
@@ -31,8 +31,6 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 ## Break
 
 A delete's `AUDIT#delete` target no longer names the workspace (`delete_target` returns the ids only).
-
-The 7.129.00 carry moved api/projects.py's `_delete_target` into `shared/delete_audit.py` as `delete_target` (one shared copy, behaviour unchanged), so the break is made there, in the function that lands.
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/delete_audit.py b/voc-datalake/lambda/shared/delete_audit.py
@@ -60,7 +58,7 @@ E
 E     At index 0 diff: ('document', None) != ('document', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_workspace_deletes_record_names_its_workspace
-========================= 1 failed, 1 warning in 0.87s =========================
+========================= 1 failed, 1 warning in 0.94s =========================
 ```
 
 ## Green
@@ -76,13 +74,13 @@ voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+========================= 1 passed, 1 warning in 0.79s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 0.81s =========================
+========================= 1 passed, 1 warning in 0.79s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -98,3 +96,4 @@ voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** (voc-eval/29, tree ebdb83af: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/shared/delete_audit.py) red at line 169, green 3/3 (0.80, 0.80, 0.79 s).
 - **Judged again** by voc-eval/29 on 7.132.00's carried tree (ebdb83af, at 18532f0bd): the suite it imports changed with part 2, so its digest moved. The Break, Red and Green above are this run's, against `shared/delete_audit.py` `delete_target` (the function moved since this verdict was first written); the Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/73 on tree b5fb145a (the test file or a suite it imports changed, so its digest moved): the Break, Red and Green above are that run's, made in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

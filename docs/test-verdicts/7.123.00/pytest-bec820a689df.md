@@ -1,12 +1,12 @@
 ---
 item: 7.123.00
 test: voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_members_board_hides_the_rows_of_projects_they_cannot_view
-digest: 25f0830909b70e5fe7435ef02af9e988b2e117a2fccc116e48dbb0e67f7b6243
+digest: b58b1dbb153a03d0e78546e646150348bfb277b9c19f818956e2ff292351b6cb
 verdict: ACCEPT
-evaluator: voc-eval/27
+evaluator: voc-eval/73
 author: voc-mp-d/author
-sha: 6f8c7adfb
-tree: aa58ee1ba56c35196f766033e2ce2af146c68cda
+sha: a5c3253c3
+tree: b5fb145a15864d9d0768d5e310b2741ef82dba13
 checks:
   tests_item: true
   real_path: true
@@ -38,7 +38,7 @@ Seeing every row is the deployment's `admins` group again (`_board_admin` is `ca
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -594,7 +594,7 @@
+@@ -620,7 +620,7 @@
  def _board_admin(caller: Caller) -> bool:
      """Whether ``caller`` sees every row of the board: the deployment's ``admins`` group on the deployment's board,
      only the workspace's admin role on a workspace's (shared/project_access.py ``admin_bypass``), as the gate."""
@@ -53,36 +53,40 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 
 ```
 collected 1 item
-voc-datalake/lambda/api/test/test_board_routes_workspace.py F
-voc-datalake/lambda/api/test/test_board_routes_workspace.py:231: in test_a_members_board_hides_the_rows_of_projects_they_cannot_view
+voc-datalake/lambda/api/test/test_board_routes_workspace.py F            [100%]
+voc-datalake/lambda/api/test/test_board_routes_workspace.py:270: in test_a_members_board_hides_the_rows_of_projects_they_cannot_view
 E   AssertionError: assert {'row_proj_20...2222_default'} == {'row_proj_20...0000_default'}
+E     
+E     Extra items in the left set:
+E     'row_proj_20261127090000_aaaa2222_default'
+E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_members_board_hides_the_rows_of_projects_they_cannot_view
-========================= 1 failed, 1 warning in 0.82s =========================
+========================= 1 failed, 1 warning in 0.86s =========================
 ```
 
 ## Green
 
-After `projects_handler.py` was copied back and compared byte-identical to the staged blob:
+After `projects_handler.py` was copied back and compared byte-identical:
 
 ```
 collected 1 item
-voc-datalake/lambda/api/test/test_board_routes_workspace.py .
-========================= 1 passed, 1 warning in 0.71s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_board_routes_workspace.py .
-========================= 1 passed, 1 warning in 0.73s =========================
+voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 ```
 collected 1 item
-voc-datalake/lambda/api/test/test_board_routes_workspace.py .
-========================= 1 passed, 1 warning in 0.75s =========================
+voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
 
-(The one warning is the hypothesis plugin's note about `norecursedirs`, the same on every test of the suite.)
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
+========================= 1 passed, 1 warning in 0.76s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -94,3 +98,4 @@ voc-datalake/lambda/api/test/test_board_routes_workspace.py .
 - **Stable.** Green 3/3 after the restore (and the whole file, 44 passed, before the breaks); moto, no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** (voc-eval/27, tree aa58ee1b: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/api/projects_handler.py) red at line 231, green 3/3 (1.69, 1.24, 1.46 s).
+- **Judged again** by voc-eval/73 on tree b5fb145a (the test file or a suite it imports changed, so its digest moved): the Break, Red and Green above are that run's, made in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

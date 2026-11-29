@@ -1,12 +1,12 @@
 ---
 item: 7.123.00
 test: voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_ballot_is_cast_on_the_workspaces_board_only
-digest: 25f0830909b70e5fe7435ef02af9e988b2e117a2fccc116e48dbb0e67f7b6243
+digest: b58b1dbb153a03d0e78546e646150348bfb277b9c19f818956e2ff292351b6cb
 verdict: ACCEPT
-evaluator: voc-eval/27
+evaluator: voc-eval/73
 author: voc-mp-d/author
-sha: 6f8c7adfb
-tree: aa58ee1ba56c35196f766033e2ce2af146c68cda
+sha: a5c3253c3
+tree: b5fb145a15864d9d0768d5e310b2741ef82dba13
 checks:
   tests_item: true
   real_path: true
@@ -38,7 +38,7 @@ The board's partition is the deployment's again (`_board_pk` returns `PRIORITIZA
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -588,7 +588,7 @@
+@@ -614,7 +614,7 @@
      """The board's partition in voc-aggregates for the request's scope: the deployment's ``PRIORITIZATION``, or the
      workspace's own copy of it (``WS#{ws}#PRIORITIZATION``, 3h-S3c), which holds that workspace's rows, ballots,
      scoring setup and legacy scores, and nothing else."""
@@ -53,36 +53,39 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 
 ```
 collected 1 item
-voc-datalake/lambda/api/test/test_board_routes_workspace.py F
+voc-datalake/lambda/api/test/test_board_routes_workspace.py F            [100%]
 voc-datalake/lambda/api/test/test_board_routes_workspace.py:189: in test_a_ballot_is_cast_on_the_workspaces_board_only
 E   assert [] == [(True, 4)]
+E     
+E     Right contains one more item: (True, 4)
+E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_ballot_is_cast_on_the_workspaces_board_only
-========================= 1 failed, 1 warning in 0.79s =========================
+========================= 1 failed, 1 warning in 0.88s =========================
 ```
 
 ## Green
 
-After `projects_handler.py` was copied back and compared byte-identical to the staged blob:
+After `projects_handler.py` was copied back and compared byte-identical:
 
 ```
 collected 1 item
-voc-datalake/lambda/api/test/test_board_routes_workspace.py .
-========================= 1 passed, 1 warning in 0.77s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_board_routes_workspace.py .
-========================= 1 passed, 1 warning in 0.75s =========================
+voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 ```
 collected 1 item
-voc-datalake/lambda/api/test/test_board_routes_workspace.py .
-========================= 1 passed, 1 warning in 0.74s =========================
+voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
+========================= 1 passed, 1 warning in 0.81s =========================
 ```
 
-(The one warning is the hypothesis plugin's note about `norecursedirs`, the same on every test of the suite.)
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
+========================= 1 passed, 1 warning in 0.83s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -94,3 +97,4 @@ voc-datalake/lambda/api/test/test_board_routes_workspace.py .
 - **Stable.** Green 3/3 after the restore (and the whole file, 44 passed, before the breaks); moto, no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** (voc-eval/27, tree aa58ee1b: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/api/projects_handler.py) red at line 189, green 3/3 (2.21, 2.02, 1.47 s).
+- **Judged again** by voc-eval/73 on tree b5fb145a (the test file or a suite it imports changed, so its digest moved): the Break, Red and Green above are that run's, made in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
