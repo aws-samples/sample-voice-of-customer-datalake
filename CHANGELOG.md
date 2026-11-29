@@ -17,6 +17,51 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.128.00] - 2026-11-29
+
+A test fix: the Product tab's "a second extract in the same minute is a 429" test stops the clock inside one minute, so
+it no longer fails under load. No product code changes.
+
+### Fixed
+
+- **`test_a_second_extract_in_the_same_minute_is_a_429_and_gives_the_lock_back` failed in full validates under load
+  and passed alone** (the second extract was a 202, not a 429). The route reads the clock (`datetime.now(UTC)` in
+  `shared/product_proposal_routes.py`'s precheck), and the per-minute limit counts in a key named by that UTC minute
+  (`shared/product_proposals.py` `extract_counter_keys`). The suite clock (`voc-datalake/conftest.py`) moves to 12:00
+  UTC once per session and keeps ticking, so alone the test runs a few seconds after noon, inside one minute, while
+  in a long, loaded run its worker's clock is minutes past noon and the two calls could straddle a minute: the
+  second counted a new minute's key and was allowed. The test assumed both calls share a minute without making it
+  so, so the fix is in the test: it now runs with the clock stopped 30 s into a minute
+  (`time_machine.travel(..., tick=False)`, the helper `_frozen_at`).
+
+### Tests
+
+- `lambda/api/test/test_product_proposal_routes.py`: the test's body moved into
+  `_second_extract_in_the_same_minute_is_a_429`, which the test runs at a stopped clock. It now compares
+  `(status, body.get('code'))`, so a 202 (whose body has no `code`) fails at the assertion rather than with a
+  `KeyError`. A new test, `test_the_429_holds_when_the_first_extract_starts_at_59_9_seconds`, pins the stopped clock
+  at a minute's last tenth of a second (59.9 s), so the fix holds at the minute's edge too. The file passes alone and
+  under `-n 32`.
+- The three stack template hashes in `lib/test-support/baseline.json` move only with the version.
+
+### Follow-up
+
+- The per-minute limit keys by calendar minute (`shared/product_proposals.py`'s extract counter,
+  `extract_counter_keys`), not by a rolling minute, so two extracts on either side of a minute boundary both pass;
+  the daily caps (10 per project, 20 per person) still bound them.
+
+### Tenet check
+
+Tenets touched: 6, 7 (TENETS.md).
+
+- **6, build it as if it is already a service** (held): the per-project limit of one extract a minute is pinned on
+  every run, at a minute's last tenth of a second too, instead of only when the run happened to stay inside a minute.
+- **7, fully serverless, cost-optimised by default** (held): the limit that caps how often an extract's model job
+  runs is the one the test pins; its value and its keys are unchanged. The calendar-minute window is written down as
+  a follow-up, bounded by the daily caps.
+
+What it is not: no change to the route, the limits, the lock or the suite clock, and no retry or sleep added.
+
 ## [7.126.00] - 2026-11-29
 
 A document's and a persona's delete take their workspace through 7.103.00's seam (the first part of slice 3h-S4 of

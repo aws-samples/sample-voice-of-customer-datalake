@@ -7,10 +7,12 @@ shared/test/test_product_proposals.py's."""
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import patch
 
 import pytest
+import time_machine
 from moto import mock_aws
 from moto_helpers import pk_sk_table
 from projects_handler_tables import handler_on_tables
@@ -79,6 +81,22 @@ def _jobs(tables: Any) -> list[dict[str, Any]]:
     return tables[1].scan()['Items']
 
 
+def _frozen_at(second: float) -> time_machine.travel:
+    """The clock stopped ``second`` seconds into a UTC minute (the route reads ``datetime.now(UTC)``): the per-minute
+    limit's counter is the same for every call inside it, however long the run takes between them."""
+    return time_machine.travel(datetime(2026, 11, 29, 12, 0, tzinfo=UTC) + timedelta(seconds=second), tick=False)
+
+
+def _second_extract_in_the_same_minute_is_a_429(call: Any, tables: Any) -> None:
+    assert call(EDITOR, 'POST', EXTRACT, {})[0] == 202
+    lock_id = _lock(tables[0])['lock_id']
+    from shared.product_proposals import release_lock
+    release_lock(tables[0], PROJECT, lock_id, workspace=None)
+    status, body, _invoke = call(EDITOR, 'POST', EXTRACT, {})
+    assert (status, body.get('code')) == (429, 'rate_limited')
+    assert 'lock_id' not in _lock(tables[0])
+
+
 @pytest.mark.usefixtures('project')
 class TestTheExtract:
     def test_an_editor_starts_one_job_on_the_document_generator(self, call, tables):
@@ -132,13 +150,15 @@ class TestTheExtract:
         assert len(_jobs(tables)) == 1
 
     def test_a_second_extract_in_the_same_minute_is_a_429_and_gives_the_lock_back(self, call, tables):
-        assert call(EDITOR, 'POST', EXTRACT, {})[0] == 202
-        lock_id = _lock(tables[0])['lock_id']
-        from shared.product_proposals import release_lock
-        release_lock(tables[0], PROJECT, lock_id, workspace=None)
-        status, body, _invoke = call(EDITOR, 'POST', EXTRACT, {})
-        assert (status, body['code']) == (429, 'rate_limited')
-        assert 'lock_id' not in _lock(tables[0])
+        with _frozen_at(30):
+            _second_extract_in_the_same_minute_is_a_429(call, tables)
+
+    def test_the_429_holds_when_the_first_extract_starts_at_59_9_seconds(self, call, tables):
+        """7.128.00: the suite clock ticks from noon for the whole session, so late in a loaded run the two calls
+        could straddle a minute and the second count a new minute (202). This pins the frozen clock at a minute's last
+        tenth of a second: both calls still count in the one minute."""
+        with _frozen_at(59.9):
+            _second_extract_in_the_same_minute_is_a_429(call, tables)
 
     def test_a_missing_project_is_a_404_before_anything_else(self, call, tables):
         tables[0].delete_item(Key={'pk': f'PROJECT#{PROJECT}', 'sk': 'META'})

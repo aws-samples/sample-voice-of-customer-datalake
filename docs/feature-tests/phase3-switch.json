@@ -1861,6 +1861,33 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.128.00",
+      "aliases": [
+        "7.128.0"
+      ],
+      "title": "A test fix: the Product tab's \"a second extract in the same minute is a 429\" test stops the clock inside one minute, so it no longer fails under load.",
+      "source": {
+        "changelog": "7.128.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_product_proposal_routes.py::TestTheExtract::test_the_429_holds_when_the_first_extract_starts_at_59_9_seconds",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "431b352de",
+          "digest": "c7beb46fe93e292dd4eda0f7047e2b07be7a78c29952e70fb34ea7d68f8ddc90",
+          "verdict": "docs/test-verdicts/7.128.00/pytest-74a0b116a4ee.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }
