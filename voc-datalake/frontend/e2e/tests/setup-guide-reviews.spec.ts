@@ -64,10 +64,10 @@ test.describe('the setup guide: review steps done, and who decided them', () => 
     test.skip(role !== 'admin', 'the guide is the admin\'s')
     await openGuide(page, '/agents/setup/tenets')
     await assertStep(page, role, 'setup-guide-reviews-02-tenets', async () => {
-      const review = page.getByRole('region', { name: 'Tenets' }).last()
-      await review.getByRole('combobox', { name: 'Version' }).selectOption('1')
-      await expect(review.getByText(new RegExp(`^Decided by ${NAME}, `))).toBeVisible()
-      await expect(review.getByText(new RegExp(`Decided by ${ADMIN_SUB}`))).toHaveCount(0)
+      // (the step's one Version select: the tenets review's, its accepted v1)
+      await page.getByRole('combobox', { name: 'Version' }).selectOption({ label: 'v1 · Accepted' })
+      await expect(page.getByText(new RegExp(`^Decided by ${NAME}, `))).toBeVisible()
+      await expect(page.getByText(new RegExp(`Decided by ${ADMIN_SUB}`))).toHaveCount(0)
     })
   })
 

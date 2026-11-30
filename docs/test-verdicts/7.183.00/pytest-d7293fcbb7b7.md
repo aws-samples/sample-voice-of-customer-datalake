@@ -1,12 +1,12 @@
 ---
 item: 7.183.00
 test: voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_whose_item_is_gone_links_the_rest_and_creates_nothing
-digest: 504561412b6577525a7ee920a8f61df64878e920184813d673737f5f7e3c4cdd
+digest: 6016bb35acaa48cf471294a035b7e20ba57d16e111aeb18100c9b9f04181909d
 verdict: ACCEPT
-evaluator: voc-eval/57
+evaluator: voc-eval/91
 author: voc-mp-b/author
-sha: c0f32e83c
-tree: 775aa44aaccc97d4f011e371ad2cd560f8a2ab41
+sha: 5f460b29c
+tree: b3a2c18365ecd89c7227c3855b8becebb375d385
 checks:
   tests_item: true
   real_path: true
@@ -68,13 +68,13 @@ After `raw_file_links.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/processor/test/test_csv_link_batches.py .            [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
+========================= 1 passed, 1 warning in 0.64s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/processor/test/test_csv_link_batches.py .            [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+========================= 1 passed, 1 warning in 0.61s =========================
 ```
 
 ```
@@ -94,3 +94,4 @@ voc-datalake/lambda/processor/test/test_csv_link_batches.py .            [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Run again by voc-eval/57 on tree 775aa44a (the test file changed). The test reads the item with .get now, so the created item shows in the comparison. Not recorded: its break is in shared/raw_file_links.py, which this release's base added after c0f32e83c (to be recorded once the gate takes such a break).
+- **Recorded again** by voc-eval/91 at voc-lead's carry of 7.164.00 as 7.184.00 (tree b3a2c183, at 5f460b29c; the `.get` edit to the test file moved its digest): the same break; the Break, Red and Green above are this run's.

@@ -17,6 +17,65 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.184.00] - 2026-11-29
+
+A paste is imported once (TENETS.md D5). This release also carries 7.183.00's evaluator records, a fix to one of
+7.183.00's tests and one to 7.182.00's mock e2e (below).
+
+### Fixed
+
+- **A second confirm of a paste wrote a file no item named.** `POST /scrapers/manual/confirm` never refused a job
+  imported already. A second confirm (a second click, a retry after a lost answer, two racing) archived the paste
+  again, on a later UTC day under a new key (`manual_import/{y}/{m}/{d}/{job_id}.json`), and queued messages every one
+  of which was skipped as a duplicate (the same `manual-{job_id}-{n}` ids): a file kept and not said. Now the confirm
+  claims the job with one conditional write (`confirming_at`, refused once the job is imported or another confirm
+  holds it) before anything is archived or queued. A second confirm is refused with 409: `paste_imported`, with the
+  latest import's count and time (`imported`, from the job's row), or `paste_importing` while another confirm runs.
+  A confirm that fails before it writes anything lets its claim go, so it can be tried at once; one that may have
+  archived or queued keeps it (any failure from the archive step on counts as one, the safe side), so a retry within
+  15 minutes is refused rather than writing a second file. Past 15 minutes (`CLAIM_STALE_MINUTES`) the claim of a
+  confirm that stopped mid-way (a timeout, a crash) is taken over, and that retry may archive again: still open in
+  TENETS.md D5. A review the queue refused leaves the paste confirmable: it is not marked imported, so confirming it again
+  sends the refused reviews (the ones queued already are skipped as duplicates, each naming the file it came with).
+  When the queue refused every review, no item names that confirm's file, and a confirm on a later UTC day archives
+  under a new key: also still open in TENETS.md D5.
+- **The dialog says it as information.** On `paste_imported` the paste dialog goes back to the paste step and says
+  "This paste was imported already, on <when> (reviews queued: N). To import a new copy, paste the reviews again.",
+  the figures the 409 carries (the API client keeps `imported` from an error body: `ApiError.imported`; without them
+  when the answer gives none); never an error. Nine
+  locales; the dev mock refuses a second confirm the same way.
+
+### Tests
+
+- `api/test/test_paste_confirm_once.py` (moto, the workspace import world): a second confirm is 409 `paste_imported`
+  with the job's `run_id` and writes no second file and no second message; a confirm while another holds the job is
+  409 `paste_importing` and writes nothing; a claim past its time is taken over; one that fails before it writes can
+  be tried again at once, one that may have written keeps its claim; a review the queue refused leaves the paste
+  confirmable, and each confirm is its own import run (none overwrites another). `test_manual_import_handler_mutation.py`'s mark test now reads the claim, then the mark.
+- `api/test/test_paste_files_named.py`, on the real paste message (`_confirmed_review_message`) and the real
+  processor: the same review pasted twice is two items, each naming its own paste file, never a duplicate of the
+  other, and an erasure of either lists that item's own file (`retention.whole_upload_key`); a redelivered paste
+  message adds no item and no link. Red when the ids stop carrying the job (`manual-{n}`).
+- `ManualImportModal.already.test.tsx`: the notice with the first import's count, as a status, not an alert; still
+  said when the answer gives no figures; any other refusal stays an error. `api/client.imported.test.ts`: the client
+  keeps `imported` from an error body, and drops a malformed one.
+- Carried: 7.183.00's evaluator records (docs/test-verdicts/7.183.00/, the registry's acceptances); 7.183.00's
+  `test_csv_link_batches.py` item-gone test reads `.get('source_id')`, so an item a broken write created shows in
+  its comparison (the evaluator's ask); 7.182.00's `setup-guide-reviews.spec.ts` chooses the Tenets step's version
+  through the page's one Version select by its label (the region locator timed out on the dev mock).
+
+### Tenet check
+
+- **D5, customer data is never removed** (advanced): a paste imported in full is never archived again; a paste the
+  queue refused stays confirmable, and its next confirm archives again for the reviews it then queues (the two open
+  cases above remain); TENETS.md D5 lists the re-pasted review's paste file as closed, with the reason and the tests.
+- **D4, full audit and lineage** (held): every confirm writes its own import run (a random run id, as before), so a
+  second confirm of a paste the queue refused once never overwrites the first's record.
+- **D8** (held): the claim reads and writes the job row of the request's own workspace only (`_require_job` first).
+- **7** (held): one conditional write per confirm, and one read on a refusal.
+
+What it is not: no change to how a paste is parsed, archived the first time, queued or erased.
+
 ## [7.183.00] - 2026-11-29
 
 A follow-up to 7.179.00 (TENETS.md D5): a CSV dataset upload's unchanged rows now link the file it archived, so an

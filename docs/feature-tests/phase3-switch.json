@@ -3224,9 +3224,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_links_every_stored_item_to_its_file",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/90",
-          "accepted_at": "b60246511",
-          "digest": "b31e38b9490054276400ddf142b1c1b7b701ee5f6e59358e51e26f0c1064718e",
+          "accepted_by": "voc-eval/91",
+          "accepted_at": "5f460b29c",
+          "digest": "6016bb35acaa48cf471294a035b7e20ba57d16e111aeb18100c9b9f04181909d",
           "verdict": "docs/test-verdicts/7.183.00/pytest-5f1bd0aad8f5.md",
           "rejections": []
         },
@@ -3234,19 +3234,19 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_whose_item_is_gone_links_the_rest_and_creates_nothing",
           "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "51b1c257fd35aa8035d06be4757b63298d7fb5fb855ba6b29434c7f2ddbec840",
-          "verdict": null,
+          "accepted_by": "voc-eval/91",
+          "accepted_at": "5f460b29c",
+          "digest": "6016bb35acaa48cf471294a035b7e20ba57d16e111aeb18100c9b9f04181909d",
+          "verdict": "docs/test-verdicts/7.183.00/pytest-d7293fcbb7b7.md",
           "rejections": []
         },
         {
           "runner": "pytest",
           "node": "voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_redelivered_batch_writes_nothing_twice",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/90",
-          "accepted_at": "b60246511",
-          "digest": "b31e38b9490054276400ddf142b1c1b7b701ee5f6e59358e51e26f0c1064718e",
+          "accepted_by": "voc-eval/91",
+          "accepted_at": "5f460b29c",
+          "digest": "6016bb35acaa48cf471294a035b7e20ba57d16e111aeb18100c9b9f04181909d",
           "verdict": "docs/test-verdicts/7.183.00/pytest-57e26b01cc17.md",
           "rejections": []
         },
@@ -3254,9 +3254,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_never_writes_another_scopes_item_nor_a_file_that_is_no_upload_of_its_own",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/90",
-          "accepted_at": "b60246511",
-          "digest": "b31e38b9490054276400ddf142b1c1b7b701ee5f6e59358e51e26f0c1064718e",
+          "accepted_by": "voc-eval/91",
+          "accepted_at": "5f460b29c",
+          "digest": "6016bb35acaa48cf471294a035b7e20ba57d16e111aeb18100c9b9f04181909d",
           "verdict": "docs/test-verdicts/7.183.00/pytest-f972be3992ac.md",
           "rejections": []
         },
@@ -3264,9 +3264,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_failed_link_write_fails_the_message_after_trying_every_id",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/90",
-          "accepted_at": "b60246511",
-          "digest": "b31e38b9490054276400ddf142b1c1b7b701ee5f6e59358e51e26f0c1064718e",
+          "accepted_by": "voc-eval/91",
+          "accepted_at": "5f460b29c",
+          "digest": "6016bb35acaa48cf471294a035b7e20ba57d16e111aeb18100c9b9f04181909d",
           "verdict": "docs/test-verdicts/7.183.00/pytest-cf24dc3b64d2.md",
           "rejections": []
         },
@@ -3326,9 +3326,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_workspace_batch_links_the_workspaces_item_to_its_own_upload_file",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/90",
-          "accepted_at": "b60246511",
-          "digest": "b31e38b9490054276400ddf142b1c1b7b701ee5f6e59358e51e26f0c1064718e",
+          "accepted_by": "voc-eval/91",
+          "accepted_at": "5f460b29c",
+          "digest": "6016bb35acaa48cf471294a035b7e20ba57d16e111aeb18100c9b9f04181909d",
           "verdict": "docs/test-verdicts/7.183.00/pytest-db2ec29d0109.md",
           "rejections": []
         },
@@ -3376,6 +3376,139 @@
           "rejections": []
         }
       ],
+      "exemption": null
+    },
+    {
+      "id": "7.184.00",
+      "aliases": [
+        "7.184.0"
+      ],
+      "title": "A paste is imported once (TENETS.md D5).",
+      "source": {
+        "changelog": "7.184.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_paste_files_named.py::test_the_same_review_pasted_twice_is_two_items_each_naming_its_own_paste_file",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/91",
+          "accepted_at": "5f460b29c",
+          "digest": "cc46530fb4c808226e8877c19d82e8ae74c93f1d91824408b248924d08ea6d52",
+          "verdict": "docs/test-verdicts/7.184.00/pytest-27f3d0796bce.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_paste_files_named.py::test_a_redelivered_paste_adds_no_item_and_no_link",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/91",
+          "accepted_at": "5f460b29c",
+          "digest": "cc46530fb4c808226e8877c19d82e8ae74c93f1d91824408b248924d08ea6d52",
+          "verdict": "docs/test-verdicts/7.184.00/pytest-a3f397ce4bca.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_paste_confirm_once.py::test_a_second_confirm_is_refused_and_writes_no_second_file",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b5b11c4eda84e9df06ec8163256250717f79fbebf0c6a2606c5ee7e5420a630b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_paste_confirm_once.py::test_a_confirm_while_another_is_running_is_refused",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b5b11c4eda84e9df06ec8163256250717f79fbebf0c6a2606c5ee7e5420a630b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_paste_confirm_once.py::test_a_confirm_that_fails_before_it_writes_can_be_tried_again_at_once",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/91",
+          "accepted_at": "5f460b29c",
+          "digest": "5457961328b40b7bd2e284ea95cff6420ac14dc99f3c4352a9fb8fb5eaab2344",
+          "verdict": "docs/test-verdicts/7.184.00/pytest-d669560b9441.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lambda/api/test/test_paste_confirm_once.py::test_a_confirm_that_fails_after_its_claim_can_be_tried_again"
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Scrapers/ManualImportModal.already.test.tsx",
+          "name": "a paste imported already > says so with the first import's count, as information, and how to import a new copy",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/91",
+          "accepted_at": "5f460b29c",
+          "digest": "e92a63b5903c50fd953802c3894a199b358f4653a0206510ea69ee545674e7ce",
+          "verdict": "docs/test-verdicts/7.184.00/vitest-5f3b4826c329.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_paste_confirm_once.py::test_a_confirm_that_fails_after_it_may_have_written_keeps_its_claim",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5d4fc87c5be758b092058c73814761aa3602fca4ab41bd971f4f88be3f145604",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_paste_confirm_once.py::test_a_review_the_queue_refused_leaves_the_paste_confirmable",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/91",
+          "accepted_at": "5f460b29c",
+          "digest": "5457961328b40b7bd2e284ea95cff6420ac14dc99f3c4352a9fb8fb5eaab2344",
+          "verdict": "docs/test-verdicts/7.184.00/pytest-0b677bd8134f.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_paste_confirm_once.py::test_a_claim_past_its_time_is_taken_over",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/91",
+          "accepted_at": "5f460b29c",
+          "digest": "5457961328b40b7bd2e284ea95cff6420ac14dc99f3c4352a9fb8fb5eaab2344",
+          "verdict": "docs/test-verdicts/7.184.00/pytest-0881b622065e.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_paste_confirm_once.py::test_each_confirm_of_a_paste_the_queue_refused_once_is_its_own_run",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/91",
+          "accepted_at": "5f460b29c",
+          "digest": "5457961328b40b7bd2e284ea95cff6420ac14dc99f3c4352a9fb8fb5eaab2344",
+          "verdict": "docs/test-verdicts/7.184.00/pytest-5acd1dfb7b9c.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/api/client.imported.test.ts",
+          "name": "an error body's first import > is kept with its count and time",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/91",
+          "accepted_at": "5f460b29c",
+          "digest": "f42cff631cd3ae2a8878008fad0cdb474d6c9ae40844e5c3df6353a182f66e42",
+          "verdict": "docs/test-verdicts/7.184.00/vitest-0c747b47e669.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
       "exemption": null
     }
   ]

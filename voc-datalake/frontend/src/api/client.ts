@@ -7,6 +7,7 @@
 import { authService } from '../services/auth'
 import { endExpiredSession } from '../services/sessionExpiry'
 import { ApiError, AuthError } from '../lib/errors'
+import type { ImportedBefore } from '../lib/errors'
 import { getBaseUrl, getAuthHeaders, getDaysFromRange } from './baseUrl'
 import type { HeaderScope, RequestScope } from './baseUrl'
 import { buildSearchParams, del, patch, post, put, runScope } from './requestKit'
@@ -97,8 +98,8 @@ async function parseJsonResponse<T>(response: Response): Promise<T> {
  * "No feedback data found for the given filters") never reached the screen and
  * the user saw "API Error: 400". Besides it only a machine-readable `code` (a
  * snake_case word, `ApiError.code` in lambda/shared/exceptions.py), an engineering
- * start's `run_id` and an engineering Enable's failing readiness checks (`checks`)
- * are kept, and a reason longer than a sentence or two is not one meant for a screen.
+ * start's `run_id`, an engineering Enable's failing readiness checks (`checks`) and a
+ * repeated paste's first import (`imported`, 7.184.00) are kept, and a reason longer than a sentence or two is not one meant for a screen.
  */
 const MAX_SERVER_MESSAGE_CHARS = 300
 const reasonSchema = z.string().trim().min(1).max(MAX_SERVER_MESSAGE_CHARS)
@@ -112,6 +113,8 @@ const errorBodySchema = z.object({
   run_id: z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/).optional().catch(undefined),
   // An engineering Enable's 409 names its failing readiness checks (api/engineeringReadinessApi.ts parses them).
   checks: z.array(z.unknown()).max(MAX_FAILING_CHECKS).optional().catch(undefined),
+  // A paste confirmed again (7.184.00, manual_import_handler.py _claim_job): its first import's count and time.
+  imported: z.object({ count: z.number().int().nonnegative(), at: z.string().max(40) }).optional().catch(undefined),
 })
 
 interface ServerAnswer {
@@ -119,16 +122,17 @@ interface ServerAnswer {
   readonly code: string | undefined
   readonly runId: string | undefined
   readonly checks: unknown[] | undefined
+  readonly imported: ImportedBefore | undefined
 }
 
-const NO_ANSWER: ServerAnswer = { message: undefined, code: undefined, runId: undefined, checks: undefined }
+const NO_ANSWER: ServerAnswer = { message: undefined, code: undefined, runId: undefined, checks: undefined, imported: undefined }
 
 async function serverAnswer(response: Response): Promise<ServerAnswer> {
   try {
     const parsed = errorBodySchema.safeParse(JSON.parse(await response.text()))
     return parsed.success
       ? { message: parsed.data.message ?? parsed.data.error, code: parsed.data.code, runId: parsed.data.run_id,
-        checks: parsed.data.checks }
+        checks: parsed.data.checks, imported: parsed.data.imported }
       : NO_ANSWER
   } catch {
     // No body, a non-JSON body (an API Gateway error page), or a body that was
@@ -145,9 +149,9 @@ async function serverAnswer(response: Response): Promise<ServerAnswer> {
  * `fetchApi` for a board session (its 401 path ends the APP session).
  */
 export async function apiErrorFor(response: Response): Promise<ApiError> {
-  const { message, code, runId, checks } = await serverAnswer(response)
+  const { message, code, runId, checks, imported } = await serverAnswer(response)
   // An absent message takes ApiError's default (`API Error: {status}`).
-  return new ApiError(response.status, message, code, runId, checks)
+  return new ApiError(response.status, message, code, runId, checks, imported)
 }
 
 async function handleUnauthorized<T>(

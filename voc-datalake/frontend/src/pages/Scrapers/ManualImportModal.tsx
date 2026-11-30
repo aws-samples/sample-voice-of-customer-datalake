@@ -9,6 +9,9 @@ import { ApiError } from '../../lib/errors'
 import { MANUAL_IMPORT_MAX_CHARACTERS as MAX_CHARACTERS, useManualImportStore } from '../../store/manualImportStore'
 import ParsedReviewCard from './ParsedReviewCard'
 import LeftOutNotice from './ManualImportLeftOut'
+import AlreadyImportedNotice from './ManualImportAlready'
+import { alreadyImportedOf } from './pasteImportedAlready'
+import type { AlreadyImported } from './pasteImportedAlready'
 import type { LeftOut } from './ManualImportLeftOut'
 import { countDefaultedDates, countMissingDates, leftOutNames } from './scraper-helpers'
 import ModalShell from '../../components/ModalShell/ModalShell'
@@ -66,7 +69,7 @@ function SourceUrlField({ id }: Readonly<{ id: string }>) {
   )
 }
 
-function InputStep({ leftOut }: Readonly<{ leftOut: LeftOut | null }>) {
+function InputStep({ leftOut, already }: Readonly<{ leftOut: LeftOut | null; already: AlreadyImported | null }>) {
   const { t, i18n } = useTranslation('scrapers')
   const id = useId()
   const { rawText, setRawText, processingError, draftDropped } = useManualImportStore()
@@ -77,6 +80,7 @@ function InputStep({ leftOut }: Readonly<{ leftOut: LeftOut | null }>) {
   return (
     <div className="space-y-4">
       {leftOut === null ? null : <LeftOutNotice leftOut={leftOut} />}
+      {already === null ? null : <AlreadyImportedNotice already={already} />}
       {draftDropped ? <p role="status" className="p-3 rounded-lg border border-warn/30 bg-warn-subtle text-sm text-text">
         {t('manualImport.draftDropped', { max })}
       </p> : null}
@@ -290,6 +294,7 @@ export default function ManualImportModal() {
   // the in-flight state silently never showed.
   const [isConfirming, setIsConfirming] = useState(false)
   const [leftOut, setLeftOut] = useState<LeftOut | null>(null)
+  const [already, setAlready] = useState<AlreadyImported | null>(null)
 
   const stopPolling = useCallback(() => {
     if (pollIntervalRef.current != null) {
@@ -336,6 +341,7 @@ export default function ManualImportModal() {
   const handleClose = () => {
     stopPolling()
     setLeftOut(null)
+    setAlready(null)
     resetModal()
   }
 
@@ -357,6 +363,7 @@ export default function ManualImportModal() {
 
     setProcessingError(null)
     setLeftOut(null)
+    setAlready(null)
     setStep('processing')
 
     try {
@@ -400,7 +407,15 @@ export default function ManualImportModal() {
         setProcessingError(result.error ?? t('manualImport.importFailed'))
       }
     } catch (error) {
-      setProcessingError(confirmErrorText(error, t('manualImport.importFailed')))
+      // (7.184.00) a paste imported already: said as information on the paste step, its draft cleared
+      const first = alreadyImportedOf(error)
+      if (first === null) {
+        setProcessingError(confirmErrorText(error, t('manualImport.importFailed')))
+      } else {
+        clearDraft()
+        setSourceUrl(sourceUrl)
+        setAlready(first)
+      }
     } finally {
       setIsConfirming(false)
     }
@@ -417,7 +432,7 @@ export default function ManualImportModal() {
         <SourceDialogHeader titleId={titleId} title={t('manualImport.title')} icon={ClipboardPaste} onClose={handleClose} />
 
         <div className="dialog-body">
-          {step === 'input' && <InputStep leftOut={leftOut} />}
+          {step === 'input' && <InputStep leftOut={leftOut} already={already} />}
           {step === 'processing' && <ProcessingStep />}
           {step === 'preview' && <PreviewStep onConfirm={() => void handleConfirm()} isConfirming={isConfirming} />}
         </div>

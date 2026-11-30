@@ -19,6 +19,12 @@ export class ConfigError extends Error {
   }
 }
 
+/** A refused repeat's account of the import it repeats (`ApiError.imported`): how many it queued, and when (ISO 8601). */
+export interface ImportedBefore {
+  readonly count: number
+  readonly at: string
+}
+
 /** Thrown when an API request fails with a non-OK status. */
 export class ApiError extends Error {
   readonly status: number
@@ -30,14 +36,19 @@ export class ApiError extends Error {
   /** The readiness checks an engineering Enable's 409 names as failing (`checks`), as sent:
    *  api/engineeringReadinessApi.ts reads them. */
   readonly checks: unknown[] | undefined
+  /** What a refused repeat already did (`imported`: a paste confirmed again, 7.184.00: its first import's queued
+   *  reviews and when), if the body said. */
+  readonly imported: ImportedBefore | undefined
 
-  constructor(status: number, message = `API Error: ${String(status)}`, code?: string, runId?: string, checks?: unknown[]) {
+  constructor(status: number, message = `API Error: ${String(status)}`, code?: string, runId?: string, checks?: unknown[],
+    imported?: ImportedBefore) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
     this.runId = runId
     this.checks = checks
+    this.imported = imported
   }
 }
 

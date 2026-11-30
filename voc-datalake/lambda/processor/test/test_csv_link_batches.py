@@ -48,7 +48,8 @@ def test_a_batch_whose_item_is_gone_links_the_rest_and_creates_nothing() -> None
         deliver(csv_message(s3_raw_uri=FIRST))
         deliver(links([OTHER_ROW, ROW_ID]))
         stored = items(feedback)
-    assert [(item['source_id'], item.get('also_in_files')) for item in stored] == [(ROW_ID, {AGAIN})]
+    # (read with .get: an item a broken write created has no source_id, and must show in the comparison)
+    assert [(item.get('source_id'), item.get('also_in_files')) for item in stored] == [(ROW_ID, {AGAIN})]
 
 
 def test_a_redelivered_batch_writes_nothing_twice() -> None:

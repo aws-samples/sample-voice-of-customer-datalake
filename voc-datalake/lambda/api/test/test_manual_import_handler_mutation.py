@@ -39,7 +39,7 @@ from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 import pytest
 from botocore.exceptions import BotoCoreError, ClientError
@@ -596,7 +596,10 @@ class TestConfirmImport:
 
     def test_the_job_is_marked_imported_with_the_count_and_time(self, api_gateway_event, lambda_context):
         _confirm(api_gateway_event, lambda_context, {'job_id': JOB_ID, 'reviews': TWO_REVIEWS})
-        self.table.update_item.assert_called_once_with(
+        # (7.184.00: the job is claimed first, then marked imported once the import is done)
+        claim, mark = self.table.update_item.call_args_list
+        assert claim.kwargs['UpdateExpression'] == 'SET confirming_at = :at'
+        assert mark == call(
             Key=JOB_KEY,
             UpdateExpression='SET #status = :status, imported_count = :count, imported_at = :at',
             ExpressionAttributeNames={'#status': 'status'},

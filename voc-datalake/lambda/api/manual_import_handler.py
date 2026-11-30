@@ -35,7 +35,7 @@ import unicodedata
 import uuid
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlparse
 
@@ -44,12 +44,19 @@ from botocore.exceptions import BotoCoreError, ClientError
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from shared.api import api_handler, create_api_resolver, decimal_default, get_caller_subject
-from shared.aws import get_dynamodb_resource, get_s3_client, get_sqs_client, invoke_lambda_async
+from shared.aws import (
+    get_dynamodb_resource,
+    get_s3_client,
+    get_sqs_client,
+    invoke_lambda_async,
+    is_conditional_check_failure,
+)
 from shared.csv_columns import ColumnPlan, bounded_metadata, plan_columns
 from shared.csv_content_digest import csv_row_digest
 from shared.csv_dataset_plan import CsvDatasetPlan, StoredRowsUnreadable, plan_dataset_rows, preview_view
 from shared.csv_datasets import csv_row_id_v2, dataset_key
 from shared.csv_links import CSV_LINKS, link_messages
+from shared.dynamo_values import as_count
 from shared.exceptions import (
     ConfigurationError,
     ConflictError,
@@ -371,7 +378,8 @@ def _confirmed_review_message(review: dict, idx: int, job: dict, job_id: str, s3
     }
 
 
-def _import_confirmed_reviews(job: dict, job_id: str, reviews: list[dict], context: WorkspaceContext | None = None) -> dict:
+def _import_confirmed_reviews(job: dict, job_id: str, reviews: list[dict], context: WorkspaceContext | None = None,
+                              progress: dict[str, bool] | None = None) -> dict:
     """Apply the source policy, archive, enqueue one message per review, mark the job imported (in ``context``'s
     workspace, when the request names one)."""
     now = datetime.now(UTC)
@@ -379,6 +387,8 @@ def _import_confirmed_reviews(job: dict, job_id: str, reviews: list[dict], conte
     profile = upload_profile(aggregates_table, DEFAULT_UPLOAD_SOURCE, scope)
     unreadable: list[str] = []
     built = [_confirmed_review_message(review, idx, job, job_id, None) for idx, review in enumerate(reviews)]
+    if progress is not None:
+        progress['written'] = True   # (from here on a raw copy or a message may exist: the claim is kept)
     messages, mode = prepare_messages(
         s3, RAW_DATA_BUCKET, built, profile, now, connector_id=_PASTE_WRITER, scope=scope, unreadable=unreadable,
     )
@@ -398,16 +408,23 @@ def _import_confirmed_reviews(job: dict, job_id: str, reviews: list[dict], conte
 
     if aggregates_table is None:
         raise ConfigurationError('Table not configured')
-    aggregates_table.update_item(
-        Key=_job_key(job_id),
-        UpdateExpression='SET #status = :status, imported_count = :count, imported_at = :at',
-        ExpressionAttributeNames={'#status': 'status'},
-        ExpressionAttributeValues={
-            ':status': 'imported',
-            ':count': imported_count,
-            ':at': now.isoformat()
-        }
-    )
+    if errors:
+        # (7.184.00) a review the queue refused: the paste stays confirmable, so confirming it again sends it (the
+        # reviews queued already are skipped as duplicates, each naming the file it was queued with)
+        aggregates_table.update_item(
+            Key=_job_key(job_id), UpdateExpression='SET imported_count = :count, imported_at = :at REMOVE confirming_at',
+            ExpressionAttributeValues={':count': imported_count, ':at': now.isoformat()})
+    else:
+        aggregates_table.update_item(
+            Key=_job_key(job_id),
+            UpdateExpression='SET #status = :status, imported_count = :count, imported_at = :at',
+            ExpressionAttributeNames={'#status': 'status'},
+            ExpressionAttributeValues={
+                ':status': 'imported',
+                ':count': imported_count,
+                ':at': now.isoformat()
+            }
+        )
 
     result = {
         'success': True,
@@ -422,6 +439,60 @@ def _import_confirmed_reviews(job: dict, job_id: str, reviews: list[dict], conte
         skipped=len(reviews) - len(messages), failed=len(messages) - imported_count,
     ), scope, source_id=profile['id'], errors=errors, raw_s3_key=s3_uri)
     return result
+
+
+#: A confirm of a paste imported already (7.184.00): the 409's sentence (its ``code`` and the first import beside it).
+PASTE_IMPORTED_ALREADY = 'This paste was imported already. To import a new copy, paste the reviews again.'
+PASTE_IMPORTING = 'This paste is being imported, or its import stopped. Try again in a few minutes.'
+#: How long a confirm holds its paste (minutes): past it the claim of a confirm that stopped mid-way (a timeout, a
+#: crash) is taken over by the next confirm, far past the function's own 30-second limit.
+CLAIM_STALE_MINUTES = 15
+
+
+def _claim_job(job_id: str, now: datetime) -> None:
+    """(7.184.00, TENETS.md D5) Claim the job for this confirm before anything is archived or queued: one conditional
+    write, refused once the job is imported or another confirm holds it, so a paste is imported (and its file
+    written) once. A second confirm before, a retry after a lost answer, or two racing: 409, with the first import's
+    count and time (``imported``) once it is imported. A claim older than ``CLAIM_STALE_MINUTES`` (a confirm that
+    stopped mid-way) is taken over."""
+    if aggregates_table is None:
+        raise ConfigurationError('Table not configured')
+    stale = now - timedelta(minutes=CLAIM_STALE_MINUTES)
+    try:
+        aggregates_table.update_item(
+            Key=_job_key(job_id), UpdateExpression='SET confirming_at = :at',
+            ConditionExpression=('attribute_exists(pk) AND (attribute_not_exists(confirming_at) OR confirming_at < :stale) '
+                                 'AND (attribute_not_exists(#status) OR #status <> :imported)'),
+            ExpressionAttributeNames={'#status': 'status'},
+            ExpressionAttributeValues={':at': now.isoformat(), ':stale': stale.isoformat(), ':imported': 'imported'})
+    except ClientError as e:
+        if not is_conditional_check_failure(e):
+            raise
+        job = aggregates_table.get_item(Key=_job_key(job_id), ConsistentRead=True).get('Item') or {}
+        if job.get('status') == 'imported':
+            raise ConflictError(PASTE_IMPORTED_ALREADY, code='paste_imported',
+                                details={'imported': _first_import(job)}) from e
+        raise ConflictError(PASTE_IMPORTING, code='paste_importing') from e
+
+
+def _first_import(job: Mapping[str, Any]) -> dict[str, Any]:
+    """A paste's import as the job row keeps it (its latest confirm's): how many reviews it queued, and when."""
+    at = job.get('imported_at')
+    return {'count': as_count(job.get('imported_count')), 'at': at if isinstance(at, str) else ''}
+
+
+def _release_job(job_id: str) -> None:
+    """A confirm that failed after its claim, before it wrote anything, lets it go (best effort), so the paste can be
+    confirmed again at once."""
+    if aggregates_table is None:
+        raise ConfigurationError('Table not configured')
+    try:
+        aggregates_table.update_item(
+            Key=_job_key(job_id), UpdateExpression='REMOVE confirming_at',
+            ConditionExpression='attribute_exists(pk) AND (attribute_not_exists(#status) OR #status <> :imported)',
+            ExpressionAttributeNames={'#status': 'status'}, ExpressionAttributeValues={':imported': 'imported'})
+    except _AWS_WRITE_ERRORS as e:
+        logger.warning(f"A paste's claim was not let go: {type(e).__name__}")
 
 
 @app.post("/scrapers/manual/confirm")
@@ -446,14 +517,25 @@ def confirm_import():
         raise ConfigurationError('Table not configured')
 
     context = _request.context()
+    # (a confirm that failed before it wrote lets its claim go; one that may have archived or queued keeps it, so a
+    # retry is refused until the claim is stale: never a second paste file for reviews queued with the first)
+    progress = {'claimed': False, 'written': False}
     try:
-        result = _import_confirmed_reviews(_require_job(job_id, 'Job not found', context), job_id, reviews, context)
+        job = _require_job(job_id, 'Job not found', context)
+        _claim_job(job_id, datetime.now(UTC))
+        progress['claimed'] = True
+        return _import_confirmed_reviews(job, job_id, reviews, context, progress)
+    except ConflictError:
+        raise
     except (ValidationError, ConfigurationError, NotFoundError):
+        if progress['claimed'] and not progress['written']:
+            _release_job(job_id)
         raise
     except Exception as e:
         logger.exception(f"Failed to confirm import: {e}")
+        if progress['claimed'] and not progress['written']:
+            _release_job(job_id)
         raise ServiceError('Failed to import reviews') from e
-    return result
 
 
 # Max rows per CSV/JSON upload. Rows are pushed to SQS in batches of 10 (see

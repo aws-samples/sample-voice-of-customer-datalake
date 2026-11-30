@@ -730,6 +730,11 @@ function confirmImport(ctx, body) {
   if (datesError) return fail(400, datesError);
   const job = parseJobs.get(String(jobId));
   if (!job) return fail(404, 'Job not found');
+  // (7.184.00) a paste is imported once: a second confirm is a 409 with the first import's count and time
+  if (job.status === 'imported') {
+    return [409, { success: false, error: 'This paste was imported already. To import a new copy, paste the reviews again.',
+      code: 'paste_imported', ...(job.imported ? { imported: job.imported } : {}) }];
+  }
   const key = importArchiveRoot(ctx) + rawKey('manual_import', `${jobId}.json`);
   const finalReviews = reviews.map((r) => pick(r, ['text', 'rating', 'author', 'date', 'title']));
   putRawObject(shared, key, JSON.stringify({
@@ -746,6 +751,7 @@ function confirmImport(ctx, body) {
     });
   }
   job.status = 'imported';
+  job.imported = { count: kept.length, at: new Date().toISOString() };
   recordImportRun({
     method: 'paste', source: job.source_origin,
     counts: { received: finalReviews.length, imported: kept.length, skipped: leftOut.length },
