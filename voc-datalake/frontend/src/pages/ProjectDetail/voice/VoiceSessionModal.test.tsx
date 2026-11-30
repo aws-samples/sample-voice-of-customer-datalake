@@ -7,7 +7,7 @@
  * keepalive.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { render } from '@test/test-utils'
 import { fakeXhrPerTest } from '@test/fakeXhr'
@@ -139,6 +139,16 @@ describe('VoiceSessionModal', () => {
     renderSession()
     act(() => { globalThis.dispatchEvent(new Event('pagehide')) })
     expect(fetchApi.mock.calls.filter(([path]) => path === `${SESSION}/end`)).toStrictEqual([])
+  })
+
+  it('asks the relay to end a live session when the dialog goes away', async () => {
+    serve()
+    const view = render(<VoiceSessionModal target={{ projectId: 'proj_1', subject: { kind: 'persona', personaId: 'p1' }, started: STARTED, audio: fakeAudio() }} name="Ada" onClose={vi.fn()} />)
+    const socket = FakeSocket.last()
+    act(() => { socket.open() })
+    view.unmount()
+    // (the test double closes what a test left open only once the test has finished: this End is the dialog's own)
+    await waitFor(() => { expect(socket.controls()).toStrictEqual([{ type: 'end' }]) })
   })
 
   it('sends the end with keepalive when the page goes away after the session ended, before the end was recorded', async () => {

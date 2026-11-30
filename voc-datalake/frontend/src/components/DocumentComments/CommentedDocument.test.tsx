@@ -96,6 +96,21 @@ describe('a quoted thread', () => {
     const heading = await screen.findByText('Not found in this version')
     expect(heading.closest('section')).toHaveTextContent('Which method?')
   })
+
+  it('notices a change made the moment its bubble shows, before it watches the content', async () => {
+    render(<Harness />)
+    const content = screen.getByTestId('content')
+    // When the bubble shows, the layout has been measured, and React has not yet run the effect that watches the
+    // content: a change made right then is the one the layout used to miss.
+    const watcher = new MutationObserver(() => {
+      if (!document.body.textContent.includes('Which method?')) return
+      watcher.disconnect()
+      within(content).getByText(/Customers wait/).textContent = 'Customers wait for a refund.'
+    })
+    watcher.observe(document.body, { subtree: true, childList: true, characterData: true })
+
+    expect(await screen.findByText('Not found in this version')).toBeInTheDocument()
+  })
 })
 
 /** Renders the harness with its handle and selects the quote. */

@@ -2,7 +2,7 @@
  * Test doubles for a voice session (spec support): a WebSocket the test drives by hand (`FakeSocket.last`) and an
  * audio engine that records what it was asked to do. No real microphone, audio context or network.
  */
-import { vi } from 'vitest'
+import { onTestFinished, vi } from 'vitest'
 import type { VoiceAudio } from '../pages/ProjectDetail/voice/voiceAudio'
 
 export class FakeSocket extends EventTarget {
@@ -56,10 +56,18 @@ export class FakeSocket extends EventTarget {
   }
 }
 
-/** Install FakeSocket as the global WebSocket for one test (vi.unstubAllGlobals undoes it). */
+/**
+ * Install FakeSocket as the global WebSocket for one test (vi.unstubAllGlobals undoes it). When the test has finished
+ * (after its hooks: the host is unmounted by then), every socket it opened is closed, as the relay closes one at a
+ * session's end, so a session the test left open ends inside the test and leaves no timer to fire after the file's
+ * environment is gone.
+ */
 export function stubWebSocket(): void {
   FakeSocket.opened.length = 0
   vi.stubGlobal('WebSocket', FakeSocket)
+  onTestFinished(() => {
+    for (const socket of FakeSocket.opened) socket.close()
+  })
 }
 
 export interface FakeAudio extends VoiceAudio {

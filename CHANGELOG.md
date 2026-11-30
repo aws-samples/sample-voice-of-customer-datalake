@@ -17,6 +17,73 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.192.00] - 2026-11-29
+
+The comment rail notices a change of the document's text that comes while it is starting to watch it, and three
+specs that sometimes failed in a full validate have their causes fixed, not retried: since then they passed every
+run made of them (twice 20 in a row, and a full validate).
+
+### Fixed
+
+- **A comment could stay beside a passage that had just changed** (`frontend/src/components/DocumentComments/useCommentLayout.ts`).
+  - The rail measures where each thread's quote is, then starts watching the content for changes, one React effect
+    later. A change in between (the editor building its text, or the text replaced while the rail starts) was
+    never seen: the thread stayed placed instead of moving to "Not found in this version".
+  - The watch now measures once more when it starts.
+  - Found as a flake: CommentedDocument.test.tsx's "moves to 'Not found in this version'…" failed even alone when
+    its change landed in that window.
+- **A voice session left its timers running after it closed** (`frontend/src/pages/ProjectDetail/voice/voiceConnection.ts`).
+  - End starts a 5 s grace before the browser closes the socket itself, and a release (the window unmounting) a
+    next-tick check. Neither was cleared, so a session that closed sooner, or a window that came straight back,
+    left a timer behind.
+  - The connection now keeps both and clears them when the session closes. `connect` clears a pending release check,
+    and a second End clears the first one's grace before it starts its own.
+  - Found as a flake: a timer from VoiceSessionModal.test.tsx fired after the file's test environment was gone, an
+    unhandled `TypeError … dispatchEvent` that turned full validates red with every test passed.
+
+### Tests
+
+- `CommentedDocument.test.tsx` › "notices a change made the moment its bubble shows, before it watches the content":
+  the change is made in the bubble's own MutationObserver callback, before React's effect. Red before the fix.
+- `voiceConnection.test.ts` › "leaves no timer behind once the session closes during the end's grace, or on a remount
+  after a release". Red before the fix ("expected 2 to be +0").
+- `DocumentSurface.test.tsx` › "edits Markdown on the canvas, the text readable until the editor's chunk arrives"
+  loads the editor's chunk while the file is collected, the same cause and fix as the canvas editor's drag-handle
+  specs. Its loosened 8 s wait and 15 s timeout are back to the defaults. With a 12 s delay put into the editor's
+  module on purpose, it fails without the preload and passes with it.
+- The voice test double (`src/test/voiceDoubles.ts`) closes every socket a test opened once the test has finished,
+  as the relay closes one at a session's end, so no session a spec leaves open outlives it. This, with the
+  connection's own clears, is what ends the modal file's flake: a spec whose relay double never answers left the
+  5 s grace running past the file.
+- `VoiceSessionModal.test.tsx` › "asks the relay to end a live session when the dialog goes away": after the dialog
+  unmounts, End reaches the relay before the test ends, so the double's close cannot hide a dialog that never ends
+  its session. Red with the dialog's release taken out of its effect.
+- `DocumentSurface.test.tsx`'s spec also checks that no editor shows on the first render (red with the editor
+  imported eagerly instead of lazily).
+- Proof: these files, with the preview window's and the canvas editor's specs, passed 20 runs in a row twice, each
+  run with no unhandled error.
+  - The first 20 ran on the shared build machine at a 1-minute load of about 66, beside the end of another full
+    validate.
+  - The second 20 ran right after this release's own full validate, at about 125, beside the other work on the
+    machine.
+  - The full validate's three vitest suites passed too.
+- 7.191.00's verdict record (`docs/test-verdicts/7.191.00/`) now names the command its red run used (it selected
+  both of the file's timer specs).
+
+### Tenet check
+
+Tenets touched: 6 (TENETS.md).
+
+- **6, build it as if it is already a service** (advanced): a red run has something to fix. Each flake's cause is
+  fixed. None is retried, quarantined or given a longer timeout, and one loosened timeout is removed.
+- No data, route, stack or stored-data change. In the CDK baseline only the template hashes move: the Lambda code
+  assets and the version.
+
+What it is not: no change to how comments look or are placed. A voice session still ends after its grace when the
+relay does not answer; the one change there is that a second End restarts the 5 s grace instead of keeping the
+first one's. The vitest worker crash (SIGSEGV as a worker starts) is not
+fixed here; it is being investigated on its own.
+
 ## [7.191.00] - 2026-11-29
 
 A second test for 7.137.00's preview-window fix, for the half of it that had none: a new resize clears the one

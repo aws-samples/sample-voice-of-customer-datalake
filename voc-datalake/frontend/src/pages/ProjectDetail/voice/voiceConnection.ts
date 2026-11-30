@@ -53,11 +53,18 @@ export function createVoiceConnection(url: string, audio: VoiceAudio, events: Vo
   const held: { socket: WebSocket | null; mounted: boolean; closed: boolean; reason: VoiceEndReason | null } = {
     socket: null, mounted: false, closed: false, reason: null,
   }
+  // The end's grace and the release's next-tick check, while pending: a session that closes, or a host that comes
+  // back, clears them, so no timer outlives the session.
+  const timers: { grace: ReturnType<typeof setTimeout> | undefined; release: ReturnType<typeof setTimeout> | undefined } = {
+    grace: undefined, release: undefined,
+  }
   const isOpen = () => held.socket !== null && held.socket.readyState === WebSocket.OPEN
 
   const finish = (reason: VoiceEndReason) => {
     if (held.closed) return
     held.closed = true
+    globalThis.clearTimeout(timers.grace)
+    globalThis.clearTimeout(timers.release)
     const ended = held.reason ?? reason
     if (held.socket !== null && held.socket.readyState <= WebSocket.OPEN) held.socket.close(VOICE_CLOSE.normal)
     audio.close(GOODBYE_REASONS.has(ended) ? GOODBYE_DRAIN_MS : 0)
@@ -88,12 +95,14 @@ export function createVoiceConnection(url: string, audio: VoiceAudio, events: Vo
       return
     }
     held.socket?.send(JSON.stringify({ type: 'end' }))
-    globalThis.setTimeout(() => finish('ended_by_person'), END_GRACE_MS)
+    globalThis.clearTimeout(timers.grace)
+    timers.grace = globalThis.setTimeout(() => finish('ended_by_person'), END_GRACE_MS)
   }
 
   return {
     connect: () => {
       held.mounted = true
+      globalThis.clearTimeout(timers.release)
       if (held.socket !== null || held.closed) return
       const socket = new WebSocket(url)
       socket.binaryType = 'arraybuffer'
@@ -107,7 +116,8 @@ export function createVoiceConnection(url: string, audio: VoiceAudio, events: Vo
     end,
     release: () => {
       held.mounted = false
-      globalThis.setTimeout(() => { if (!held.mounted) end() }, 0)
+      globalThis.clearTimeout(timers.release)
+      timers.release = globalThis.setTimeout(() => { if (!held.mounted) end() }, 0)
     },
   }
 }

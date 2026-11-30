@@ -3755,6 +3755,71 @@
       "e2e": [],
       "exemption": null,
       "uncertain": "the words \"tests only\" suggest no-behaviour: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.192.00",
+      "aliases": [
+        "7.192.0"
+      ],
+      "title": "The comment rail notices a change of the document's text that comes while it is starting to watch it, and three specs that sometimes failed in a full validate have their causes fixed, not retried: si…",
+      "source": {
+        "changelog": "7.192.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/DocumentComments/CommentedDocument.test.tsx",
+          "name": "a quoted thread > notices a change made the moment its bubble shows, before it watches the content",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/44",
+          "accepted_at": "a7c576ec6",
+          "digest": "cf217b4054900f2fecdc46817175cef532d069a871a91f6b5d1f1e35e50de8f3",
+          "verdict": "docs/test-verdicts/7.192.00/vitest-3dde8e0dc095.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/ProjectDetail/voice/voiceConnection.test.ts",
+          "name": "createVoiceConnection > leaves no timer behind once the session closes during the end's grace, or on a remount after a release",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/44",
+          "accepted_at": "a7c576ec6",
+          "digest": "98e1c6462a4f81a21a334ec9f691ddce3ae91619f8a47009de23f2ada34f59f8",
+          "verdict": "docs/test-verdicts/7.192.00/vitest-a464335a1755.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/Document/DocumentSurface.test.tsx",
+          "name": "DocumentSurface: edit > edits Markdown on the canvas, the text readable until the editor's chunk arrives",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/44",
+          "accepted_at": "a7c576ec6",
+          "digest": "6e108c2fb32f937be0ba6a3d993301b10f4d49975afc91912491070f4b4684fd",
+          "verdict": "docs/test-verdicts/7.192.00/vitest-f872e67bfa1a.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/ProjectDetail/voice/VoiceSessionModal.test.tsx",
+          "name": "VoiceSessionModal > asks the relay to end a live session when the dialog goes away",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/44",
+          "accepted_at": "a7c576ec6",
+          "digest": "95ca0bb31fca359700631d741c22b7c7b5bc6c833ad50efae497c1e95dcf8d2a",
+          "verdict": "docs/test-verdicts/7.192.00/vitest-9de1791e6ca7.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

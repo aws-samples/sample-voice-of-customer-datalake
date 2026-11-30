@@ -229,6 +229,9 @@ export function useCommentLayout(
     if (root === null) return noCleanup
     const scheduler = frameScheduler(measure)
     const stop = observeChanges(root, marginRef.current, scheduler.schedule)
+    // The content can change between the measure that found the root and this watch (the editor building its DOM):
+    // measure once more, so that change is not missed.
+    scheduler.schedule()
     return () => {
       stop()
       scheduler.cancel()

@@ -93,6 +93,18 @@ describe('createVoiceConnection', () => {
     expect([...ends, dropped.audio.closed.drains]).toStrictEqual([[10_000], [10_000], [10_000], [0], [0], [0], [0]])
   })
 
+  it('leaves no timer behind once the session closes during the end\'s grace, or on a remount after a release', () => {
+    const { connection, socket } = connected()
+    connection.end()
+    connection.end()
+    socket.receive({ type: 'ended', reason: 'ended_by_person' })
+    const remounted = connected()
+    remounted.connection.release()
+    remounted.connection.connect()
+    // (a timer left pending fires after the page, or a spec's environment, is gone)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('ends at once when the socket never opened', () => {
     const { events, connection, socket } = created()
     connection.end()

@@ -15,6 +15,12 @@ import DocumentSurface from './DocumentSurface'
 import type { DocumentSurfaceProps } from './DocumentSurface'
 import type { ContentType, DocumentAdapter, DocumentPermissions } from './types'
 
+// The canvas editor's chunk (MarkdownEdit's lazy CanvasEditor: tiptap, ProseMirror, the canvas) is loaded here, while
+// the file is collected, where no timeout runs. In a full run its modules go through the one Vite server behind every
+// other worker's, for longer than a findBy waits. React.lazy still shows the readable text first: it suspends on the
+// first render even when the module is already loaded.
+await import('./edit/editor/CanvasEditor')
+
 interface Doc { readonly title: string; readonly content: string; readonly rev: number }
 
 function adapterOf(overrides: Partial<DocumentAdapter<Doc>> = {}, edit: DocumentPermissions['edit'] = true,
@@ -134,9 +140,10 @@ describe('DocumentSurface: edit', () => {
     onTestFinished(stubRangeLayout())
     renderSurface({ mode: 'edit' })
 
-    expect(screen.getByRole('heading', { name: 'Plan' })).toBeInTheDocument()
-    expect(await screen.findByRole('textbox', { name: 'Launch plan' }, { timeout: 8000 })).toHaveTextContent('PlanShip it.')
-  }, 15_000)
+    // The text as read, and no editor yet: the editor's chunk is loaded, but React.lazy shows it a render later.
+    expect([screen.getByRole('heading', { name: 'Plan' }), screen.queryByRole('textbox')]).toStrictEqual([expect.anything(), null])
+    expect(await screen.findByRole('textbox', { name: 'Launch plan' })).toHaveTextContent('PlanShip it.')
+  })
 
   it('edits a prompt as written, counts it against its limit, and waits to save past it', async () => {
     const user = userEvent.setup()
