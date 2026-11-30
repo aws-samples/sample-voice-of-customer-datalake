@@ -208,7 +208,7 @@ behind its newest release, so the work starts from current versions.
   it is never skipped; CI runs it again on the pull request.
 
 ### How validate.sh runs
-The steps run in six parallel lanes: `py` (ruff, vulture, pyright, pytest with pytest-xdist), `tsc` (type checks,
+The steps run in seven parallel lanes (the seventh, `e2e`, is the opt-in dev-mock e2e run, `--only e2e-mock`, 7.185.00, not run in CI): `py` (ruff, vulture, pyright, pytest with pytest-xdist), `tsc` (type checks,
 knip, small node checks, most code-audit detectors), `lint` (ESLint on worker threads, `--concurrency $VALIDATE_ESLINT_CONCURRENCY`: half the CPUs, at most 8, jscpd, gitleaks, `ts_reachability`), `test` (vite build, the synth-based audit detectors, then the CDK
 and stream vitest suites), `web` (the frontend vitest suite), `sec` (CodeQL). CI runs each lane except `sec` as its own job on its own
 runner (`--lane <name>`; the repository's CodeQL code scanning stands in for `sec`), and a final `scripts/validate.sh` job is green only when every lane is. The first failing step stops the other lanes and its log tail is printed; every run ends with a table

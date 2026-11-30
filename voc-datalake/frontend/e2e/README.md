@@ -150,6 +150,11 @@ cd e2e && E2E_MOCK=1 E2E_SITE=http://localhost:5417 E2E_API=http://localhost:341
   npx playwright test -c playwright.config.ts            # or name spec files to run only those
 ```
 
+The same run as one command (7.185.00): `bash scripts/mock-e2e.sh` from the repo root starts the mock and Vite on
+ports the OS hands out on 127.0.0.1, runs every mock spec, and stops what it started (`--plan` prints what it would
+run). It is also validate.sh's `e2e: dev mock` step (lane `e2e`, group `e2e-mock`), opt-in for now:
+`bash scripts/validate.sh --only e2e-mock`. A full run takes about 70 minutes on its one worker.
+
 `sharing.spec.ts` skips there (it needs two real users), as does the `/mcp/global` call of `connect.spec.ts` (the mock does not serve it).
 
 `workspaces.spec.ts` (6.12.00, [docs/multi-workspace.md](../../../docs/multi-workspace.md)) runs ONLY there: it turns on the mock's two workspaces (`PUT /__mock/workspaces`, `mock-workspaces.js`; off again afterwards, so the other mock specs keep the app without workspaces), then checks that `/` shows the picker with both, that choosing Acme Outfitters from `/dashboard` lands on `/workspace/acme/dashboard` with acme's id in every call's `X-Workspace-Id`, that the header's workspace menu switches to `/workspace/juniper/dashboard` with a full page load and juniper's id, and that an unknown slug shows "Workspace not found". It needs the mock's two fictional workspaces, which a deployment does not have.

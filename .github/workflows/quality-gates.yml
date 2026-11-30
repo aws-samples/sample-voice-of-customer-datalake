@@ -2,7 +2,7 @@
 # main. CI calls that script and nothing else, so a green local `npm run validate` is a
 # green run here. Gates not enforced yet are counted by scripts/quality-baseline.sh instead.
 #
-# One job per validate.sh lane (`--lane <name>`; validate.sh's six lanes partition every step), so the lanes run
+# One job per validate.sh lane (`--lane <name>`; validate.sh's seven lanes partition every step; `e2e`, the opt-in dev-mock e2e run, is not run here yet), so the lanes run
 # on separate runners instead of sharing one 4-vCPU machine: the run takes as long as its slowest lane
 # (~25 min) instead of the sum (~50 min). The `sec` lane (CodeQL) is not run here: its one step already skipped
 # itself on GitHub Actions (`GITHUB_ACTIONS` set; no CodeQL CLI on the runner), and the repository's

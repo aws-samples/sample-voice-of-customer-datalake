@@ -17,6 +17,56 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.185.00] - 2026-11-29
+
+Tooling only: the dev-mock e2e run as one command and a validate.sh step, opt-in for now. This release also carries
+7.184.00's evaluator records and a fix to three of its tests (below).
+
+### Added
+
+- **`scripts/mock-e2e.sh`**: starts the dev mock and Vite (with the flags the mock serves: workspace delete,
+  engineering) on two ports the OS hands out on 127.0.0.1, waits for each (at most `MOCK_E2E_START_SECONDS`, 90 s;
+  past it the step fails naming the server and its log), runs every spec of the mock run (`MOCK_SPEC_NAMES`) with
+  Playwright, and exits with Playwright's code; a server that exits before it answers (a port taken in the moment
+  before it binds, among others) fails the step at once, named. On every exit it stops only the processes it started,
+  each in a process group of its own (TERM, then KILL after 10 s, so a server that ignores TERM never holds the exit);
+  a missing Playwright browser is said with the command that installs it. `--plan` prints
+  the ports, the commands and the output folder, and starts nothing. Output: `.cache/mock-e2e/<time>/`.
+- **validate.sh's `e2e: dev mock` step**, a lane of its own (`e2e`) and a group (`e2e-mock`), so `--only e2e-mock`,
+  `--lane e2e` and `--failed` take it. **Opt-in for now**: only a run that names it (its lane or its group) takes it,
+  and `--failed` after such a run reruns it when it was red; every other run, a default full validate among them,
+  leaves it out. Why: its first
+  run (20:03 UTC, 301 tests on the mock project's one worker, the specs sharing the mock's state) reached test 73 in
+  17 minutes, so a full run takes about 70 minutes, and 43 of those 73 failed, in four specs (document-canvas 22,
+  document-canvas-a11y 17, concurrency 2, document-canvas-perf 2), not yet told apart into the step's environment
+  (engineering on, 127.0.0.1) and reds nobody ran. It becomes default-on once those reds are triaged and fixed and the
+  run is sharded (several mock and Vite pairs, the spec files split among them) to well under 15 minutes. Not in CI
+  yet. validate-affected does not select it.
+
+### Tests
+
+- `scripts/mock-e2e.test.mjs` (in the `node: validate.sh scheduling` step), with the servers and Playwright stubbed:
+  the plan names two distinct free 127.0.0.1 ports and the mock run, and starts nothing; a port another process holds
+  is never planned; Playwright's exit code is the step's (a failing spec fails it); a server that does not answer in
+  time fails it, named, and one that exits fails it at once; only its own processes are stopped (another process stays
+  alive; a server's children go with it; a TERM mid-run stops both servers); a missing browser is said; the step is
+  its own lane and group, opt-in (left out unless named; run when named; `--lane e2e` takes it), and rerun by
+  `--failed` after a red run of it, and left out by `--failed` after a red default run (red when `--failed` takes
+  it whatever ran before); a TERM stops the run at once; a server that ignores TERM is killed after its stop time.
+- CONTRIBUTING.md and the quality-gates workflow's comment name the seventh lane (by hand: no test reads them).
+- Carried, by voc-lead's decision (the gate needs a clean tree): 7.184.00's evaluator records (voc-eval/63:
+  docs/test-verdicts/7.184.00/, the registry's acceptances), and its `test_paste_confirm_once.py` reads `code` with
+  `.get` in three tests, so a refusal that broke shows in the comparison (voc-eval's ask).
+
+### Tenet check
+
+- **6, build it as if it is already a service** (advanced): the whole mock e2e run is one command with a bounded wait
+  and a clean stop, a step of the gate anyone can run.
+- **7, fully serverless, cost-optimised** (held): no infrastructure; local processes only, stopped on every exit.
+- D1-D8 untouched: no route, stack or stored data.
+
+What it is not: not yet a gate (opt-in), not in CI, and no fix of the four specs' reds.
+
 ## [7.184.00] - 2026-11-29
 
 A paste is imported once (TENETS.md D5). This release also carries 7.183.00's evaluator records, a fix to one of

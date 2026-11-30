@@ -10,12 +10,12 @@
 # writes its own log. The first failing step stops the run (the other lanes are stopped too) and its
 # log tail is printed; a table of every step's status and duration ends each run.
 #
-#   bash scripts/validate.sh                  every step, lanes in parallel, fail fast
+#   bash scripts/validate.sh                  every step but the opt-in e2e one, lanes in parallel, fail fast
 #   bash scripts/validate.sh --serial         every step one after another (the old behaviour)
 #   bash scripts/validate.sh --keep-going     do not stop the other lanes when a step fails
 #   bash scripts/validate.sh --only python,cdk   only the steps tagged with one of these groups
 #   bash scripts/validate.sh --lane py,tsc    only the steps of these lanes (CI runs one lane per job)
-#   bash scripts/validate.sh --list           print the steps (lane, groups, name) and exit
+#   bash scripts/validate.sh --list           print the steps a run takes (lane, groups, name) and exit
 #   bash scripts/validate.sh --pytest-first   run the pytest step alone, then every other lane (for a loaded machine)
 #   bash scripts/validate.sh --dry-run        schedule and report every step with its command replaced by a no-op
 #   bash scripts/validate.sh --failed         only the steps that did not pass in the last run (FAIL, stopped, not-run)
@@ -26,7 +26,8 @@
 # roadmap gate alone: scripts/feature_gate.py check, its tests and lint; docs/feature-tests/README.md); codeql; tenets, commit (the
 # local AI reviews, scripts/ai-review/: against TENETS.md, and of the whole change; need kiro-cli or claude, else skipped);
 # audit = every code-audit detector step, or one family: audit-py-synth, audit-callers, audit-patterns,
-# audit-clones-py, audit-clones-ts, audit-ts, audit-unions, audit-locale, audit-tools (docs/code-audit.md).
+# audit-clones-py, audit-clones-ts, audit-ts, audit-unions, audit-locale, audit-tools (docs/code-audit.md); e2e-mock (the
+# dev-mock e2e run, scripts/mock-e2e.sh, 7.185.00).
 # Env: VALIDATE_PYTEST_WORKERS (pytest-xdist workers; default: CPUs - 4, at least 2, at most 32),
 #      VALIDATE_ESLINT_CONCURRENCY (eslint's worker threads; default half the CPUs, 1-8), VALIDATE_CPUS (the CPU count; default
 #      `nproc`, the CPUs this run may use: taskset's affinity counts, `getconf` would count every core),
@@ -148,7 +149,8 @@ export VALIDATE_CDK_VITEST_WORKERS VALIDATE_AUDIT_TEST_WORKERS VALIDATE_POOL
 # tsc (type checks, knip, small node checks, most code-audit detectors), lint (eslint — typed, on
 # `--concurrency $VALIDATE_ESLINT_CONCURRENCY` (half the CPUs, at most 8) worker threads — jscpd, gitleaks, ts_reachability), test (vite build, the
 # synth-based audit detectors, then the CDK and stream vitest suites: the CDK stacks and the audit synth
-# stage frontend/dist as an asset), web (the frontend vitest suite, which needs no build); sec (CodeQL).
+# stage frontend/dist as an asset), web (the frontend vitest suite, which needs no build); sec (CodeQL); e2e (the
+# dev-mock e2e run, 7.185.00: one browser-bound step).
 # CI runs each lane as its own job (.github/workflows/quality-gates.yml, `--lane <name>`), so a lane's
 # steps never share a runner with another lane's.
 S_LANE=(); S_GROUPS=(); S_NAME=(); S_CMD=(); S_NEEDS=()
@@ -198,7 +200,7 @@ def tsc  tenets                             "tenets: AI review"                 
 def lint commit                             "commit: AI review"                  'cd "$ROOT" && node scripts/ai-review/review.mjs --kind commit'
 def tsc  repo                               "node: dependency scripts tests"     'cd "$ROOT" && node --test scripts/dependency-audit.test.mjs scripts/dependency-freshness.test.mjs scripts/dependency-overrides.test.mjs scripts/scheduled-failure-watch.test.mjs'
 def tsc  repo                               "node: git hook tests"               'cd "$ROOT" && node --test scripts/git-hooks/*.test.mjs'
-def tsc  repo                               "node: validate.sh scheduling"      'cd "$ROOT" && node --test scripts/validate.test.mjs scripts/validate-ram.test.mjs scripts/codeql.test.mjs scripts/pinned.test.mjs scripts/load-wait.test.mjs scripts/feature-gate-step.test.mjs'
+def tsc  repo                               "node: validate.sh scheduling"      'cd "$ROOT" && node --test scripts/validate.test.mjs scripts/validate-ram.test.mjs scripts/codeql.test.mjs scripts/pinned.test.mjs scripts/load-wait.test.mjs scripts/feature-gate-step.test.mjs scripts/mock-e2e.test.mjs'
 # The roadmap gate (docs/feature-tests/README.md): every CHANGELOG release has a registry item, every named test
 # resolves and runs, every acceptance holds against its verdict, and the gaps only shrink (static, seconds); then the
 # program's own tests, ruff and pyright on it, each part run whatever the others return (scripts/feature-gate-step.sh,
@@ -266,6 +268,12 @@ def test audit,audit-tools                  "audit: detector tests"             
 def test cdk,cdk-tests                      "vitest: CDK app"                    'cd "$CDK" && npx vitest run --testTimeout "$VALIDATE_VITEST_TIMEOUT_MS" --hookTimeout "$VALIDATE_VITEST_TIMEOUT_MS" ${VALIDATE_CDK_VITEST_WORKERS:+--maxWorkers "$VALIDATE_CDK_VITEST_WORKERS"}'
 def test stream,stream-tests                "vitest: stream Lambda"              'cd "$STREAM" && rm -rf "$ROOT/.cache/coverage/stream" && npx vitest run ${VALIDATE_POOL:+--testTimeout "$VALIDATE_VITEST_TIMEOUT_MS" --hookTimeout "$VALIDATE_VITEST_TIMEOUT_MS"} --coverage.enabled --coverage.reporter=json-summary --coverage.reportsDirectory="$ROOT/.cache/coverage/stream" && cd "$ROOT" && node scripts/coverage/check-per-file-coverage.mjs $COVERAGE_PRUNE --suite stream'
 def web  frontend,frontend-tests            "vitest: frontend"                   'cd "$FRONTEND" && rm -rf "$ROOT/.cache/coverage/frontend" && npx vitest run --testTimeout "$VALIDATE_VITEST_TIMEOUT_MS" --coverage.enabled --coverage.reporter=json-summary --coverage.reportsDirectory="$ROOT/.cache/coverage/frontend" && cd "$ROOT" && node scripts/coverage/check-per-file-coverage.mjs $COVERAGE_PRUNE --suite frontend'
+# The dev-mock e2e run (7.185.00, scripts/mock-e2e.sh): every MOCK_SPEC_NAMES spec against the mock and Vite it starts on
+# OS-chosen 127.0.0.1 ports, and stops; a lane of its own (one Playwright worker, browser-bound). OPT-IN for now: it runs
+# only when asked for by name (`--only e2e-mock`, `--lane e2e`; `--failed` after such a run), since a full run takes
+# about 70 min on its one worker and its first run had 43 reds in its first 73 tests (CHANGELOG 7.185.00); any other
+# run leaves it out (selected() below). Not in CI.
+def e2e  e2e-mock                           "e2e: dev mock"                      'cd "$ROOT" && bash scripts/mock-e2e.sh'
 # The test lane's orders, for the pool: the synth step and the CDK suite stage frontend/dist; the detector tests read
 # the synth cache (.cache/audit/) that the synth step writes, so no two synths write it at once. Nothing else in
 # any lane depends on an earlier step of its lane.
@@ -318,6 +326,14 @@ selected() {  # step index -> 0 when it runs in this invocation
   if [[ "$FAILED_ONLY" -eq 1 ]]; then
     grep -qxF "${S_NAME[$1]}" <<<"$RERUN" || return 1
   fi
+  # (7.185.00) the opt-in lane: only a run that names it (its lane or a group of its), or --failed after one, takes it
+  if [[ "${S_HOME[$1]}" == e2e && "$FAILED_ONLY" -eq 0 && ",$LANE_ONLY," != *,e2e,* ]]; then
+    local named=1
+    for want in ${ONLY//,/ }; do
+      for have in ${S_GROUPS[$1]//,/ }; do [[ "$want" == "$have" ]] && named=0; done
+    done
+    [[ "$named" -eq 0 ]] || return 1
+  fi
   [[ -z "$ONLY" ]] && return 0
   for want in ${ONLY//,/ }; do
     for have in ${S_GROUPS[$1]//,/ }; do [[ "$want" == "$have" ]] && return 0; done
@@ -326,7 +342,7 @@ selected() {  # step index -> 0 when it runs in this invocation
 }
 if [[ -n "$ONLY" ]]; then
   for want in ${ONLY//,/ }; do
-    case "$want" in python|frontend|cdk|stream|tenets|commit|python-static|frontend-static|cdk-static|stream-static|python-tests|frontend-tests|cdk-tests|stream-tests|bridge|repo|features|codeql|audit|audit-py-synth|audit-callers|audit-patterns|audit-clones-py|audit-clones-ts|audit-ts|audit-unions|audit-locale|audit-tools) ;; *) printf 'validate: unknown group %s\n' "$want" >&2; exit 2 ;; esac
+    case "$want" in python|frontend|cdk|stream|tenets|commit|python-static|frontend-static|cdk-static|stream-static|python-tests|frontend-tests|cdk-tests|stream-tests|bridge|repo|features|codeql|audit|audit-py-synth|audit-callers|audit-patterns|audit-clones-py|audit-clones-ts|audit-ts|audit-unions|audit-locale|audit-tools|e2e-mock) ;; *) printf 'validate: unknown group %s\n' "$want" >&2; exit 2 ;; esac
   done
 fi
 # --failed: the step names whose last status was not ok, from the newest earlier run's timings.tsv. That run's own
@@ -355,7 +371,7 @@ if [[ "$FAILED_ONLY" -eq 1 ]]; then
 fi
 if [[ -n "$LANE_ONLY" ]]; then
   for want in ${LANE_ONLY//,/ }; do
-    case "$want" in py|tsc|lint|test|web|sec) ;; *) printf 'validate: unknown lane %s\n' "$want" >&2; exit 2 ;; esac
+    case "$want" in py|tsc|lint|test|web|sec|e2e) ;; *) printf 'validate: unknown lane %s\n' "$want" >&2; exit 2 ;; esac
   done
 fi
 if [[ "$LIST" -eq 1 ]]; then

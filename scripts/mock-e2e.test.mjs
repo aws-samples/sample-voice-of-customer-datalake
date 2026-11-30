@@ -1,0 +1,192 @@
+// scripts/mock-e2e.sh (7.185.00): the dev-mock e2e step. Its plan (--plan) names two distinct OS-chosen ports on
+// 127.0.0.1 and the commands with the mock's flags, and starts nothing; a run starts its two servers, waits for each
+// (a bounded wait, a clear message), runs Playwright and exits with its code; on every exit it stops only what it
+// started. The servers and Playwright are stubs (MOCK_E2E_*_CMD), so nothing heavy runs.
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { after, describe, it } from 'node:test';
+
+const SCRIPT = join(dirname(new URL(import.meta.url).pathname), 'mock-e2e.sh');
+const work = mkdtempSync(join(tmpdir(), 'mock-e2e-test-'));
+after(() => rmSync(work, { recursive: true, force: true }));
+
+/** A stub server: listens on 127.0.0.1:$<portVar> until it is stopped. */
+const server = (portVar) => `exec node -e "require('net').createServer().listen(Number(process.env.${portVar}),'127.0.0.1')"`;
+const STUBS = { MOCK_E2E_MOCK_CMD: server('MOCK_E2E_API_PORT'), MOCK_E2E_VITE_CMD: server('MOCK_E2E_SITE_PORT') };
+
+function run(env, args = []) {
+  return spawnSync('/bin/bash', [SCRIPT, ...args], {
+    encoding: 'utf8', timeout: 60_000, env: { ...process.env, MOCK_E2E_OUT: mkdtempSync(join(work, 'out-')), ...env },
+  });
+}
+
+/** Whether 127.0.0.1:<port> accepts a connection now. */
+function answers(port) {
+  return spawnSync('node', ['-e', `require('net').connect(${port},'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))`]).status === 0;
+}
+
+/** Whether the OS lets us bind 127.0.0.1:<port> now (it is free). */
+function bindable(port) {
+  return new Promise((resolve) => {
+    const s = createServer();
+    s.once('error', () => resolve(false));
+    s.listen(port, '127.0.0.1', () => s.close(() => resolve(true)));
+  });
+}
+
+const planned = (stdout) => Object.fromEntries([...stdout.matchAll(/^ {2}(\w+) +(.*)$/gm)].map((m) => [m[1], m[2]]));
+
+describe('mock-e2e.sh --plan', () => {
+  it('names two distinct free ports on 127.0.0.1 and the mock run, and starts nothing', async () => {
+    const { status, stdout } = run({}, ['--plan']);
+    const plan = planned(stdout);
+    const [api, site] = [plan.api, plan.site].map((address) => Number(address.replace('127.0.0.1:', '')));
+    assert.equal(status, 0);
+    assert.notEqual(api, site);
+    assert.deepEqual([await bindable(api), await bindable(site)], [true, true]);
+    assert.match(plan.vite, /VITE_ENABLE_ENGINEERING=true .*--host 127\.0\.0\.1 --port \d+ --strictPort/);
+    assert.match(plan.run, /E2E_MOCK=1 E2E_SITE=http:\/\/127\.0\.0\.1:\d+ E2E_API=http:\/\/127\.0\.0\.1:\d+ /);
+  });
+
+  it('takes the ports the OS hands out: a port held by another process is never planned', async () => {
+    const held = createServer();
+    await new Promise((resolve) => { held.listen(0, '127.0.0.1', resolve); });
+    const port = held.address().port;
+    const plans = Array.from({ length: 5 }, () => planned(run({}, ['--plan']).stdout));
+    held.close();
+    assert.equal(plans.some((plan) => [plan.api, plan.site].includes(`127.0.0.1:${port}`)), false);
+  });
+});
+
+describe('the validate.sh step', () => {
+  it('is its own lane and group, so --only e2e-mock and --lane e2e select it alone', () => {
+    const validate = join(dirname(SCRIPT), 'validate.sh');
+    const { status, stdout } = spawnSync('/bin/bash', [validate, '--list', '--lane', 'e2e'], { encoding: 'utf8' });
+    const rows = stdout.split('\n').filter((line) => /\be2e-mock\b|^e2e /.test(line));
+    assert.equal(status, 0);
+    assert.deepEqual(rows.map((line) => line.split(/\s{2,}/)), [['e2e', 'e2e-mock', 'e2e: dev mock']]);
+  });
+
+  it('is opt-in: a run that does not name it leaves it out; its group or its lane takes it', () => {
+    const validate = join(dirname(SCRIPT), 'validate.sh');
+    const dry = (args) => spawnSync('/bin/bash', [validate, '--dry-run', ...args], { encoding: 'utf8', timeout: 120_000,
+      env: { ...process.env, VOC_VALIDATE_JOBS: '', VOC_VALIDATE_RAM: 'off', VALIDATE_LOG_DIR: mkdtempSync(join(work, 'vlog-')) } }).stdout;
+    const starts = (out) => /\] start +e2e: dev mock$/m.test(out);
+    assert.deepEqual([starts(dry([])), starts(dry(['--only', 'repo'])), starts(dry(['--only', 'e2e-mock'])),
+      starts(dry(['--lane', 'e2e']))], [false, false, true, true]);
+    const named = spawnSync('/bin/bash', [validate, '--only', 'e2e-mock'], { encoding: 'utf8', timeout: 120_000,
+      env: { ...process.env, ...STUBS, MOCK_E2E_PLAYWRIGHT_CMD: 'exit 0', VOC_VALIDATE_JOBS: '',
+        VOC_VALIDATE_RAM: 'off', VALIDATE_LOG_DIR: mkdtempSync(join(work, 'vlog-')), MOCK_E2E_OUT: mkdtempSync(join(work, 'o-')) } });
+    assert.equal(named.status, 0, named.stdout + named.stderr);
+    assert.match(named.stdout, /ok +\d+ +e2e +e2e: dev mock/);
+  });
+
+  it('is rerun by --failed after a red run, never passed as skipped', () => {
+    const validate = join(dirname(SCRIPT), 'validate.sh');
+    const logs = mkdtempSync(join(work, 'vroot-'));
+    const env = (playwright) => ({ ...process.env, ...STUBS, MOCK_E2E_PLAYWRIGHT_CMD: playwright, VOC_VALIDATE_JOBS: '',
+      VOC_VALIDATE_RAM: 'off', VALIDATE_LOG_ROOT: logs, VALIDATE_LOG_DIR: '',
+      MOCK_E2E_OUT: mkdtempSync(join(work, 'o-')) });
+    const red = spawnSync('/bin/bash', [validate, '--only', 'e2e-mock'], { encoding: 'utf8', timeout: 120_000, env: env('exit 1') });
+    const again = spawnSync('/bin/bash', [validate, '--failed'], { encoding: 'utf8', timeout: 120_000, env: env('exit 1') });
+    assert.equal(red.status, 1);
+    assert.equal(again.status, 1, again.stdout);
+    assert.match(again.stdout, /FAIL +\d+ +e2e +e2e: dev mock/);
+  });
+
+  it('is left out by --failed after a red default run, which never took it', () => {
+    const validate = join(dirname(SCRIPT), 'validate.sh');
+    const env = { ...process.env, VOC_VALIDATE_JOBS: '', VOC_VALIDATE_RAM: 'off',
+      VALIDATE_LOG_ROOT: mkdtempSync(join(work, 'vroot-')), VALIDATE_LOG_DIR: '' };
+    // (--serial: the steps after the red one are left not-run, as a fail-fast default run leaves them)
+    const red = spawnSync('/bin/bash', [validate, '--dry-run', '--serial'], { encoding: 'utf8', timeout: 120_000,
+      env: { ...env, VALIDATE_DRY_RUN_FAIL: 'node: validate.sh scheduling' } });
+    const again = spawnSync('/bin/bash', [validate, '--failed', '--dry-run'], { encoding: 'utf8', timeout: 120_000, env });
+    assert.equal(red.status, 1, red.stdout);
+    assert.match(again.stdout, /\] start +node: validate\.sh scheduling$/m);
+    assert.doesNotMatch(again.stdout, /e2e: dev mock/);
+  });
+});
+
+describe('mock-e2e.sh run', () => {
+  it('exits with Playwright\'s code: a failing spec fails the step, a passing run passes', () => {
+    assert.equal(run({ ...STUBS, MOCK_E2E_PLAYWRIGHT_CMD: 'exit 1' }).status, 1);
+    assert.equal(run({ ...STUBS, MOCK_E2E_PLAYWRIGHT_CMD: 'exit 0' }).status, 0);
+  });
+
+  it('fails, naming the server, when one does not answer in time', () => {
+    const { status, stderr } = run({ ...STUBS, MOCK_E2E_VITE_CMD: 'exec sleep 30', MOCK_E2E_START_SECONDS: '2',
+      MOCK_E2E_PLAYWRIGHT_CMD: 'exit 0' });
+    assert.equal(status, 1);
+    assert.match(stderr, /the vite did not answer on 127\.0\.0\.1:\d+ in 2 s/);
+  });
+
+  it('stops only what it started: its servers are gone, another process is still alive', () => {
+    const other = spawn('sleep', ['60'], { detached: true, stdio: 'ignore' });
+    try {
+      const { status, stdout } = run({ ...STUBS, MOCK_E2E_PLAYWRIGHT_CMD: 'echo "PORTS $MOCK_E2E_API_PORT $MOCK_E2E_SITE_PORT"' });
+      const [, api, site] = /PORTS (\d+) (\d+)/.exec(stdout) ?? [];
+      assert.equal(status, 0);
+      assert.deepEqual([answers(Number(api)), answers(Number(site))], [false, false]);
+      assert.equal(spawnSync('kill', ['-0', String(other.pid)]).status, 0);
+    } finally {
+      other.kill();
+    }
+  });
+
+  it('stops a server\'s children too, and the servers on a TERM mid-run', () => {
+    // (a server that forks a grandchild, as npx forks vite: the group goes, the grandchild with it)
+    const forking = (portVar) => `node -e "require('net').createServer().listen(Number(process.env.${portVar}),'127.0.0.1')" & wait`;
+    const child = spawn('/bin/bash', [SCRIPT], { env: { ...process.env, MOCK_E2E_OUT: mkdtempSync(join(work, 'out-')),
+      MOCK_E2E_MOCK_CMD: forking('MOCK_E2E_API_PORT'), MOCK_E2E_VITE_CMD: forking('MOCK_E2E_SITE_PORT'),
+      MOCK_E2E_PLAYWRIGHT_CMD: 'echo "PORTS $MOCK_E2E_API_PORT $MOCK_E2E_SITE_PORT"; sleep 30' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const began = Date.now();
+    return new Promise((resolve, reject) => {
+      let out = '';
+      child.stdout.on('data', (data) => {
+        out += String(data);
+        const ports = /PORTS (\d+) (\d+)/.exec(out);
+        if (ports !== null) child.kill('SIGTERM');
+      });
+      child.on('exit', (code) => {
+        try {
+          const [, api, site] = /PORTS (\d+) (\d+)/.exec(out) ?? [];
+          assert.equal(code, 143);
+          assert.deepEqual([answers(Number(api)), answers(Number(site))], [false, false]);
+          assert.ok(Date.now() - began < 15_000, 'the TERM stopped the run at once, not after Playwright\'s 30 s');
+          resolve();
+        } catch (error) { reject(error); }
+      });
+    });
+  });
+
+  it('kills a server that ignores TERM once its stop time is up', () => {
+    const stubborn = `exec node -e "process.on('SIGTERM',()=>{});require('net').createServer().listen(Number(process.env.MOCK_E2E_API_PORT),'127.0.0.1')"`;
+    const started = Date.now();
+    const { status, stdout } = run({ ...STUBS, MOCK_E2E_MOCK_CMD: stubborn, MOCK_E2E_STOP_SECONDS: '1',
+      MOCK_E2E_PLAYWRIGHT_CMD: 'echo "PORTS $MOCK_E2E_API_PORT"' });
+    const [, api] = /PORTS (\d+)/.exec(stdout) ?? [];
+    assert.equal(status, 0);
+    assert.equal(answers(Number(api)), false);
+    assert.ok(Date.now() - started < 8_000, 'killed after its 1 s stop time, not the default 10 s');
+  });
+
+  it('fails at once, naming the server, when one exits before it answers', () => {
+    const started = Date.now();
+    const { status, stderr } = run({ ...STUBS, MOCK_E2E_MOCK_CMD: 'exit 3', MOCK_E2E_PLAYWRIGHT_CMD: 'exit 0' });
+    assert.equal(status, 1);
+    assert.match(stderr, /the mock exited before it answered on 127\.0\.0\.1:\d+/);
+    assert.ok(Date.now() - started < 20_000);
+  });
+
+  it('says how to install a missing Playwright browser', () => {
+    const { status, stderr } = run({ ...STUBS,
+      MOCK_E2E_PLAYWRIGHT_CMD: 'echo "browserType.launch: Executable doesn\'t exist at /x/chrome"; exit 1' });
+    assert.equal(status, 1);
+    assert.match(stderr, /npx playwright install chromium/);
+  });
+});

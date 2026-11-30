@@ -37,7 +37,8 @@ def test_a_second_confirm_is_refused_and_writes_no_second_file(world, lambda_con
     _parsed(world)
     assert _confirm(lambda_context)[0] == 200
     status, body = _confirm(lambda_context)
-    assert (status, body['code'], body['imported']['count']) == (409, 'paste_imported', 1)
+    # (read with .get: a confirm no longer refused answers 200 without them, and must show in the comparison)
+    assert (status, body.get('code'), body.get('imported', {}).get('count')) == (409, 'paste_imported', 1)
     assert body['imported']['at'].startswith(datetime.now(UTC).date().isoformat())
     assert 'paste the reviews again' in body['error']
     assert len(world.keys()) == 1
@@ -51,7 +52,7 @@ def _claimed(minutes_ago: int) -> str:
 def test_a_confirm_while_another_is_running_is_refused(world, lambda_context) -> None:
     _parsed(world, confirming_at=_claimed(1))
     status, body = _confirm(lambda_context)
-    assert (status, body['code']) == (409, 'paste_importing')
+    assert (status, body.get('code')) == (409, 'paste_importing')
     assert (world.keys(), world.sqs.send_message.call_count) == ([], 0)
 
 
@@ -74,7 +75,7 @@ def test_a_confirm_that_fails_after_it_may_have_written_keeps_its_claim(world, l
     with patch.object(h, 'stamp_file_archive', side_effect=RuntimeError('archive down')):
         assert _confirm(lambda_context)[0] == 500
     status, body = _confirm(lambda_context)
-    assert (status, body['code'], world.sqs.send_message.call_count) == (409, 'paste_importing', 0)
+    assert (status, body.get('code'), world.sqs.send_message.call_count) == (409, 'paste_importing', 0)
 
 
 def test_a_review_the_queue_refused_leaves_the_paste_confirmable(world, lambda_context) -> None:

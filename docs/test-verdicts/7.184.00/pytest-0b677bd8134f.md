@@ -1,12 +1,12 @@
 ---
 item: 7.184.00
 test: voc-datalake/lambda/api/test/test_paste_confirm_once.py::test_a_review_the_queue_refused_leaves_the_paste_confirmable
-digest: 5457961328b40b7bd2e284ea95cff6420ac14dc99f3c4352a9fb8fb5eaab2344
+digest: 2567833bbc3678e628ec09e3c065ba756c16d61d40567e0c7450211b51c48d27
 verdict: ACCEPT
-evaluator: voc-eval/91
+evaluator: voc-eval/92
 author: voc-mp-b/author
-sha: 5f460b29c
-tree: b3a2c18365ecd89c7227c3855b8becebb375d385
+sha: 7cc46c459
+tree: 4cc0667cb996a99b66167f1e19640e3538663a55
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ diff --git a/voc-datalake/lambda/api/manual_import_handler.py b/voc-datalake/lam
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_paste_confirm_once.py F                [100%]
-voc-datalake/lambda/api/test/test_paste_confirm_once.py:86: in test_a_review_the_queue_refused_leaves_the_paste_confirmable
+voc-datalake/lambda/api/test/test_paste_confirm_once.py:87: in test_a_review_the_queue_refused_leaves_the_paste_confirmable
 E   assert 409 == 200
 FAILED voc-datalake/lambda/api/test/test_paste_confirm_once.py::test_a_review_the_queue_refused_leaves_the_paste_confirmable
 ========================= 1 failed, 1 warning in 0.73s =========================
@@ -77,7 +77,7 @@ voc-datalake/lambda/api/test/test_paste_confirm_once.py .                [100%]
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_paste_confirm_once.py .                [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
+========================= 1 passed, 1 warning in 0.68s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ voc-datalake/lambda/api/test/test_paste_confirm_once.py .                [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval/65 on tree a5775f83 (the test file or a suite it imports changed, so its digest moved): the Break, Red and Green above are that run's, made in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Recorded** by voc-eval/91 at voc-lead's carry of 7.164.00 as 7.184.00 (tree b3a2c183, at 5f460b29c): the same break; the Break, Red and Green above are this run's.
+- **Recorded** by voc-eval/92 at voc-lead's carry of 7.167.00 as 7.185.00 (tree 4cc0667c, at 7cc46c459; the test's `.get('code')` edit came with it): the same break, red at the test's comparison; the Break, Red and Green above are this run's.

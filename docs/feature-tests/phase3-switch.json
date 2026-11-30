@@ -3415,29 +3415,29 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_paste_confirm_once.py::test_a_second_confirm_is_refused_and_writes_no_second_file",
           "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "b5b11c4eda84e9df06ec8163256250717f79fbebf0c6a2606c5ee7e5420a630b",
-          "verdict": null,
+          "accepted_by": "voc-eval/92",
+          "accepted_at": "7cc46c459",
+          "digest": "2567833bbc3678e628ec09e3c065ba756c16d61d40567e0c7450211b51c48d27",
+          "verdict": "docs/test-verdicts/7.184.00/pytest-9f6d474a1c65.md",
           "rejections": []
         },
         {
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_paste_confirm_once.py::test_a_confirm_while_another_is_running_is_refused",
           "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "b5b11c4eda84e9df06ec8163256250717f79fbebf0c6a2606c5ee7e5420a630b",
-          "verdict": null,
+          "accepted_by": "voc-eval/92",
+          "accepted_at": "7cc46c459",
+          "digest": "2567833bbc3678e628ec09e3c065ba756c16d61d40567e0c7450211b51c48d27",
+          "verdict": "docs/test-verdicts/7.184.00/pytest-7935059f8369.md",
           "rejections": []
         },
         {
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_paste_confirm_once.py::test_a_confirm_that_fails_before_it_writes_can_be_tried_again_at_once",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/91",
-          "accepted_at": "5f460b29c",
-          "digest": "5457961328b40b7bd2e284ea95cff6420ac14dc99f3c4352a9fb8fb5eaab2344",
+          "accepted_by": "voc-eval/92",
+          "accepted_at": "7cc46c459",
+          "digest": "2567833bbc3678e628ec09e3c065ba756c16d61d40567e0c7450211b51c48d27",
           "verdict": "docs/test-verdicts/7.184.00/pytest-d669560b9441.md",
           "rejections": [],
           "replaced_by": "voc-mp-b/author",
@@ -3459,19 +3459,19 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_paste_confirm_once.py::test_a_confirm_that_fails_after_it_may_have_written_keeps_its_claim",
           "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "5d4fc87c5be758b092058c73814761aa3602fca4ab41bd971f4f88be3f145604",
-          "verdict": null,
+          "accepted_by": "voc-eval/92",
+          "accepted_at": "7cc46c459",
+          "digest": "2567833bbc3678e628ec09e3c065ba756c16d61d40567e0c7450211b51c48d27",
+          "verdict": "docs/test-verdicts/7.184.00/pytest-2a4b69d7df88.md",
           "rejections": []
         },
         {
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_paste_confirm_once.py::test_a_review_the_queue_refused_leaves_the_paste_confirmable",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/91",
-          "accepted_at": "5f460b29c",
-          "digest": "5457961328b40b7bd2e284ea95cff6420ac14dc99f3c4352a9fb8fb5eaab2344",
+          "accepted_by": "voc-eval/92",
+          "accepted_at": "7cc46c459",
+          "digest": "2567833bbc3678e628ec09e3c065ba756c16d61d40567e0c7450211b51c48d27",
           "verdict": "docs/test-verdicts/7.184.00/pytest-0b677bd8134f.md",
           "rejections": []
         },
@@ -3479,9 +3479,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_paste_confirm_once.py::test_a_claim_past_its_time_is_taken_over",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/91",
-          "accepted_at": "5f460b29c",
-          "digest": "5457961328b40b7bd2e284ea95cff6420ac14dc99f3c4352a9fb8fb5eaab2344",
+          "accepted_by": "voc-eval/92",
+          "accepted_at": "7cc46c459",
+          "digest": "2567833bbc3678e628ec09e3c065ba756c16d61d40567e0c7450211b51c48d27",
           "verdict": "docs/test-verdicts/7.184.00/pytest-0881b622065e.md",
           "rejections": []
         },
@@ -3489,9 +3489,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_paste_confirm_once.py::test_each_confirm_of_a_paste_the_queue_refused_once_is_its_own_run",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/91",
-          "accepted_at": "5f460b29c",
-          "digest": "5457961328b40b7bd2e284ea95cff6420ac14dc99f3c4352a9fb8fb5eaab2344",
+          "accepted_by": "voc-eval/92",
+          "accepted_at": "7cc46c459",
+          "digest": "2567833bbc3678e628ec09e3c065ba756c16d61d40567e0c7450211b51c48d27",
           "verdict": "docs/test-verdicts/7.184.00/pytest-5acd1dfb7b9c.md",
           "rejections": []
         },
@@ -3510,6 +3510,29 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.185.00",
+      "aliases": [
+        "7.185.0"
+      ],
+      "title": "Tooling only: the dev-mock e2e run as one command and a validate.sh step, opt-in for now.",
+      "source": {
+        "changelog": "7.185.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tooling only (scripts/mock-e2e.sh and its validate.sh step): its tests are node:test files (scripts/mock-e2e.test.mjs, run by the 'node: validate.sh scheduling' step), a runner the registry does not take (pytest, vitest, Playwright only); there is no product behaviour for a unit or e2e test to pin.",
+        "proposed_by": "voc-mp-b/author",
+        "reviewed_by": "voc-eval/92",
+        "reviewed_at": "7cc46c459"
+      }
     }
   ]
 }
