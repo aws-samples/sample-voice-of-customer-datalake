@@ -45,6 +45,7 @@ from shared.avatar_failure import AvatarGenerationFailed
 from shared.aws import CONDITION_FAILED, cancellation_codes, get_s3_client
 from shared.aws import get_cognito_idp_client as _get_cognito_client
 from shared.batch_get import batch_get_all
+from shared.comment_series_delete import delete_deployment_series, deployment_series_ids
 from shared.company_personas import is_company_container
 from shared.converse import ConverseResult, answering_model, converse_chain, converse_detailed
 from shared.decision_records import DECISION_DOCUMENT_TYPE
@@ -1515,15 +1516,19 @@ def _commented_series_ids(project_id: str, project_key: str) -> set[str]:
 
 
 def _delete_project_review_links(project_id: str, project_key: str, actor: Mapping[str, str] | None) -> None:
-    """Every review link of the deployment's project, deleted (shared/document_share.py
+    """The deployment project's review data: every review link, deleted (shared/document_share.py
     ``delete_deployment_link``), each recorded BEFORE its delete as a ``review_link`` delete naming the project and the
     link (``record_delete_once``: one row per link however often the delete is retried, and a record that cannot be
-    written stops the delete while the link can still be found)."""
+    written stops the delete while the link can still be found); then, since 7.200.00 (TENETS.md D5), the comment
+    threads of every series the project's documents name or the series registry lists for it, each series recorded
+    once, its comment partition, then its registry row last (shared/comment_series_delete.py)."""
     series_ids = _commented_series_ids(project_id, project_key)
     for link in document_share.deployment_project_links(projects_table, project_id, series_ids=series_ids):
         record_delete_once(projects_table, kind='review_link', record_id=link.digest,
                            target=link.audit_target(project_id), actor=actor)
         document_share.delete_deployment_link(projects_table, project_id, link)
+    delete_deployment_series(projects_table, project_id,
+                             series_ids | deployment_series_ids(projects_table, project_id), actor=actor)
 
 
 #: The reason a finished delete's audit row says it was written late (7.199.00): its ``deleted_at`` is the delete's
@@ -1618,8 +1623,9 @@ def delete_project(project_id: str, *, actor: Mapping[str, str] | None = None) -
     one row (``project#{id}``), written right after the fence and before any
     sweep, so a delete that cannot write it deletes nothing and one that stops
     later keeps the first attempt's actor. The project's review links go next,
-    each with its own audit row (``_delete_project_review_links``); its comment
-    threads stay. A finished delete (``status: deleted``) is never reopened: its
+    each with its own audit row (``_delete_project_review_links``), then, since
+    7.200.00, its comment threads, recorded per series with their registry row
+    last (``shared.comment_series_delete``). A finished delete (``status: deleted``) is never reopened: its
     retry writes only a lost audit row (``_record_a_finished_delete``).
     """
     if not projects_table:
@@ -1646,8 +1652,8 @@ def delete_project(project_id: str, *, actor: Mapping[str, str] | None = None) -
                        actor=actor, reason=RESUMED_DELETE_RECORD_REASON if resumed else None,
                        deleted_at=(now_iso(began) if began else UNKNOWN_DELETE_TIME) if resumed else None)
     # The review links before any other sweep: a link outliving its project would still take a reviewer's reply into
-    # the deleted series. Each link's audit row first, then its rows; the series' comment threads stay (an erasure
-    # by email finds them, shared/project_keys.py ``deployment_series_registry_key``).
+    # the deleted series. Each link's audit row first, then its rows; then the series' comment threads (7.200.00),
+    # before the documents that name a series go with the partition below.
     _delete_project_review_links(project_id, project_key, actor)
 
     # Keep tombstoned META forever. Guarded writers either committed before the

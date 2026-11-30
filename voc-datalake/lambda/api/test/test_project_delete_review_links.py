@@ -5,8 +5,8 @@ the link row (``DOCSHARE#{id}``), the series' pointer and the link's registry ro
 reviewer's reply (``POST /review/{id}/comments/{comment_id}/replies``), which read only the link and the reviewer's own
 thread, still wrote into the deleted project's series until the link expired. Now the delete removes every link of the
 project, revoked ones too, with an ``AUDIT#delete`` row each, and every reviewer route checks the shared document, so a
-link outliving its document answers the same 404 too. The series' comment threads stay (kept for an erasure by email:
-shared/project_keys.py ``deployment_series_registry_key``).
+link outliving its document answers the same 404 too. Since 7.200.00 the series' comment threads go as well
+(test_project_delete_threads.py).
 
 The cases drive the real handler through test_document_review_routes.py's world (project ``p1`` with a PR/FAQ series,
 its owner, a reviewer on the board pool) and call ``delete_project`` itself for the delete, its object and job sweeps
@@ -100,9 +100,9 @@ def test_the_delete_removes_the_link_its_pointer_and_its_registry_row_and_record
     assert [row['target'] for row in audits] == [{'project_id': 'p1', 'link_digest': _digest(share_id)}]
     # Never the id itself, the secret the link's URL carries.
     assert share_id not in str(_rows(table, 'AUDIT#delete'))
-    # The series' threads stay, for an erasure by email (the module docstring).
+    # Since 7.200.00 the series' threads go too (test_project_delete_threads.py).
     assert [row['comment_id'] for row in table.scan(ConsistentRead=True)['Items']
-            if row.get('comment_id') == thread['comment_id'] and row['sk'].startswith('C#')] == [thread['comment_id']]
+            if row.get('comment_id') == thread['comment_id'] and row['sk'].startswith('C#')] == []
 
 
 def test_a_revoked_link_of_the_project_is_deleted_too(call, table):

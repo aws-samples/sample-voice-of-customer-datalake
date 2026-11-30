@@ -17,6 +17,120 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.200.00] - 2026-11-29
+
+A change (the owner's D5 answer to 7.148.00's question): a deployment project's delete takes its documents' comment
+threads with it, and a one-off sweep removes what projects deleted before left.
+
+### Changed
+
+- **A project's delete deletes its comment threads** (`lambda/api/projects.py` `_delete_project_review_links`, then
+  `lambda/shared/comment_series_delete.py`). After its review links (7.148.00), every series the project's documents
+  name or the deployment's series registry lists for it (a strongly consistent Query of `COMMENT_SERIES_IDS` by the
+  `{project}#` sort-key prefix) goes, each in this order:
+  - its `AUDIT#delete` row first, once (`record_delete_once`, kind `comment_series`, the project and series ids and
+    `threads_deleted`, the threads it is about to delete; never a comment's words, a name or an address); a record
+    that cannot be written stops the delete with the series' threads still there;
+  - every row of its comment partition (`DCOMMENTS#{project}#{series}`: the threads, their replies, a link's pointer);
+  - its registry row last, so a delete stopped before finds the series again on its retry, and an erasure by email
+    meanwhile still reaches what is left.
+  Before 7.200.00 the threads and their registry rows stayed, kept for an erasure by email.
+- **A deployment thread is put only while its project has no delete begun** (`lambda/shared/document_comments.py`
+  `put_thread`): the put and a check of the project's `META` (no `deletion_started_at`, neither terminal status) in
+  one transaction. The delete sets its fence before it reads a series' partition, so a thread committed before is
+  deleted with it and one after is refused (`NotFoundError`, the route's 404): a writer that read the registry row
+  just before the delete removed it can no longer leave a thread no erasure lists. A persona review that listed its
+  series once and files threads for minutes is refused the same way. A project the check finds no `META` for is not
+  refused by it (its route's gate answers for it, as before); a workspace's thread keeps its scoped put. A put that
+  meets another write of the project's `META` at that moment (`TransactionConflict`, nothing written) is tried up to
+  3 times; any other cancellation is raised as it came.
+- `TENETS.md` D5's row, `docs/document-review.md`, `docs/source-policies.md`, `docs/multi-workspace.md` (3g-p, done
+  for the delete) and the registry docstrings (`shared/project_keys.py`, `shared/review_registries.py`) say so.
+  7.148.00's upgrade note and its "threads stay" line point here.
+
+### Added
+
+- **`voc-datalake/scripts/projects/sweep_deleted_project_reviews.py`**, a one-off sweep. It reads both registries
+  (`DOCSHARE_IDS`, `COMMENT_SERIES_IDS`) and each named project's `META`. For every project whose `META` is missing
+  or a tombstone, it lists the links (and whether each link row is still there) and each series with its thread
+  count; with `--apply` it removes a tombstoned project's as the delete does, each recorded (reason `SWEEP_REASON`,
+  actor `system`). A project with no `META` at all is only listed unless `--include-missing-meta` (a project bundle's
+  import lists a project's series before it writes its `META`, so it may be one being imported): with the flag, it
+  first gets a tombstone `META` (put only if absent: the fence that refuses a late thread), then its leftovers go.
+  Dry run by default; idempotent (a second run removes nothing more; a run stopped midway and run again writes no second
+  row). It finds what the registries name, so a deployment made before 7.48.00 runs the registries' backfill first.
+  Running `--apply` on a real deployment is the owner's call.
+
+### Upgrade notes
+
+- The threads and links of projects deleted before this release stay until the sweep's `--apply` (or an erasure by
+  email). The dry run is read-only: `.venv/bin/python scripts/projects/sweep_deleted_project_reviews.py` from
+  `voc-datalake/`, with the operator's credentials.
+
+### Tests
+
+- `lambda/api/test/test_project_delete_threads.py` (new, through test_document_review_routes.py's world):
+  - the delete removes every thread, the partition's other rows and the series' registry row;
+  - each series is recorded once, with its thread count and no content;
+  - a series only the registry names goes too, and a neighbour project's (`p10`) stays;
+  - a series only the documents name (no registry row) goes too;
+  - a delete stopped before the registry row finds the series again and records it once;
+  - a series whose record cannot be written keeps its threads;
+  - a thread written in the window between a series' partition read and its registry row's delete (a reviewer's, and
+    a persona review's that listed its series already) is refused, and nothing is left unlisted;
+  - a thread of a project with no `META` row is still written (the check is the fence alone);
+  - a put meeting a `META` write is tried again (twice then written; every try raised), and another cancellation is
+    raised at once.
+- `lambda/shared/test/test_document_comments_workspace.py`: the deployment's pinned requests, the thread's put now
+  the transaction with its project check. `test_comment_series_listed.py` names the new writer
+  (`comment_series_delete.py`: it deletes, never writes a thread); `test_ws_raw_access.py` counts the check's one
+  deployment key and the series' batch delete; `test_project_workspace_keyword.py` counts the new deployment-only
+  calls (each says why on its line where a scope is held), and the workspace export's `test_project_fields.py` lists
+  `comment_series_delete.py` as a module that writes no project row.
+- `lambda/shared/test/test_sweep_deleted_project_reviews_script.py` (new, moto):
+  - the dry run lists a tombstoned project's and a META-less project's leftovers and writes nothing;
+  - `--apply` removes them and leaves a live project and the persona library's container alone;
+  - each removal is recorded once by the sweep, without the link's id;
+  - a second run (with the flag) finds nothing; a run stopped midway and run again records each removal once;
+  - without the flag, the totals count only what was swept, and a line counts the projects with no `META` listed;
+  - the fence is a finished delete with its time and its one `project` audit row (7.199.00's promise), which the next
+    run writes when a run stopped between the tombstone and its row; a project skipped as live is not counted;
+  - a project with no `META` is only listed without `--include-missing-meta`; with it, it is fenced first, so a late
+    thread is refused; a `META` written between the read and the fence is never replaced.
+- `lambda/api/test/test_project_delete_review_links.py`: 7.148.00's "the series' threads stay" pin is reversed
+  (they go).
+- The sweep's tests also cover its table name (the flag, else the core stack's output, else it stops), its summary
+  (counts, never a link's id) and its report of each project as it is done.
+- Seen on 7.199.00's code (9f0dbd847): 11 of the new delete file's 12 cases red, each at its own assertion (green
+  there: a thread of a project with no `META` row is written, the behaviour kept), and the reversed pin red.
+- 28 mutants, each turning a named case red (the 23 below, and in the sweep a live `META` swept after the fence, the
+  fence unrecorded, no row on the run after a stopped fence, a skipped project or a listed-only one counted as
+  removed): the registry row deleted first, no series record, no registry row
+  delete, every partition row counted as a thread, the registry or the documents not read, no thread delete, the
+  prefix loosened, no project check on a thread's put, the check also requiring `META`, the refusal not a 404, no
+  conflict retry, every cancellation retried; in the sweep a tombstone ignored, a missing `META` kept, a missing
+  `META` swept without the flag, no fence, the fence replacing a `META`, the container swept, no reason, `--apply`
+  ignored, a dry run that writes, the links left.
+- No e2e layer: a proposed `no-user-flow` exemption (nothing a person sees changes: the delete is the same request
+  and answer, and a deleted project's threads were already unreachable on every route since 7.148.00).
+
+### Tenet check
+
+- **Advances:** Trust (D5: a deleted project no longer keeps its reviewers' names, addresses and words, and every
+  removal is recorded).
+- **Trust T1-T6:** they hold; the delete removes only the project's own series (by its ids), records each before
+  it goes, and never touches a workspace's partitions; the sweep acts only on projects whose `META` is missing or
+  tombstoned, and its `--apply` is the owner's.
+- **Scale S1-S7:** a delete adds one Query of the series registry bounded by the project's prefix, then per series
+  one Query of its own partition, a DeleteItem per row and one conditional put: the project's own keys, no
+  whole-partition read. A deployment thread's put becomes a two-item transaction (twice its write cost), its check on
+  the project's own `META`, not on a shared partition; the registry read stays as it was. The sweep reads both
+  registry partitions whole, once, by an operator.
+- **One suite O1-O4:** untouched.
+- **What it is not:** not a workspace project's delete (its hard delete already removes its comment partitions),
+  not the pruning of a live project's expired link registry rows (3g-p, still planned), and not a run of the sweep
+  on any deployment.
+
 ## [7.199.00] - 2026-11-29
 
 A fix, the follow-up 7.198.00 named: a project's delete always has its one audit row, and a finished delete that

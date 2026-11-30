@@ -120,7 +120,8 @@ deployment's projects have none). Since 7.93.00 (3g-d2) the walk trusts the regi
 such an erasure there, by name, before it deletes anything), and no Scan finds the rows instead. Its links and
 commented series come first, from the
 deployment's link registry (``DOCSHARE_IDS``) and series registry (``COMMENT_SERIES_IDS``) by Query. Every link is
-scrubbed, then every series' threads (a deleted project's too: its delete leaves them), then every project the
+scrubbed, then every series' threads (a project deleted before 7.200.00 too: its delete left them, until the sweep
+removes them; since 7.200.00 a project's delete removes its own, its series' registry rows last), then every project the
 deployment's project registry lists (``PROJECT_IDS``, put at a project's create and never removed by its delete,
 shared/project_walk.py ``registry_page``: the delete's fence takes a deleted or half-deleted project off
 ``gsi1-by-type``, so no index names it), its ``META``, product documents and personas, then the persona library. A

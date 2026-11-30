@@ -29,8 +29,10 @@ a writer left unlisted, never an unlisted review link, an unlisted series or an 
 after (a thread on a series already walked) is the next erasure's, as in a workspace.
 
 The series registry is deployment-wide, not in each project's partition as a workspace's list is: the deployment's
-project delete (api/projects.py ``delete_project``) empties the project's partition and leaves its comment partitions,
-so a list kept there would lose the threads of a deleted project, which still hold their reviewers' addresses.
+project delete (api/projects.py ``delete_project``) empties the project's partition, and until 7.200.00 left its
+comment partitions, so a list kept there would have lost the threads of a deleted project. Since 7.200.00 that delete
+removes each series' threads, then its registry row, last (shared/comment_series_delete.py), so a delete stopped
+midway leaves the series listed for the erasure.
 """
 from __future__ import annotations
 

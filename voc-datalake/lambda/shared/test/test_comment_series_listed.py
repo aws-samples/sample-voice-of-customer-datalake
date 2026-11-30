@@ -32,9 +32,15 @@ WRITERS: Final = {
     'lambda/shared/document_share.py': "create_share lists the series in the link's own transaction",
     'lambda/jobs/retention/project_people.py': 'updates existing threads only (de-identification)',
     'lambda/jobs/workspace_delete/sweeps.py': "deletes a workspace's threads only",
+    # 7.200.00: a deployment project's delete (and the sweep of what older deletes left) removes a series' threads,
+    # then its registry row last; it never writes a thread.
+    'lambda/shared/comment_series_delete.py': "deletes a deleted project's threads, its series' registry row last",
     # 7.93.00 (3g-d2): the series' Scan moved here from shared/review_registries.py; its writes are registry rows and
     # the marker, never a thread.
     'scripts/projects/backfill_review_registries.py': 'puts the series registry rows the Scan finds, never a thread',
+    # 7.200.00: the one-off sweep of what deleted projects left; its own write is a tombstone META (the fence that
+    # refuses a late thread), its deletes go through shared/comment_series_delete.py.
+    'scripts/projects/sweep_deleted_project_reviews.py': "deletes a deleted project's threads, never writes one",
 }
 #: The generic copiers of stored rows, which list every copied comment partition's series and the copied project.
 COPIERS: Final = {'scripts/project_bundle/importer.py': ('list_copied_series', 'list_imported_project')}

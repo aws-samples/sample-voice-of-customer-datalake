@@ -1,12 +1,12 @@
 ---
 item: 7.148.00
 test: voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_series_pointer_naming_another_link_is_kept
-digest: 04ea34fea64dd17b73bf8f377efcd93bbed5c0f3311077b16b0c2f96e14bda4c
+digest: 84d1ae45565fad3fb1642f225c8a9e1840433130650a6964193728e1f06f79e8
 verdict: ACCEPT
-evaluator: voc-eval/102
+evaluator: voc-eval/103
 author: voc-mp-d/author
-sha: 747e4d4af
-tree: cfad9b02cbae661eae4c82d54ae160e63d4ab803
+sha: cccce378b
+tree: bfe275fe48133fd9afabe0da794451e8b265cdc5
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ A privacy fix (P1, from a live check): a project's delete takes its review links
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_series_pointer_naming_another_link_is_kept
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 747e4d4af, the carry's base.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at cccce378b, the carry's base.
 
 ## Break
 
@@ -55,12 +55,12 @@ collected 1 item
 voc-datalake/lambda/api/test/test_project_delete_review_links.py F       [100%]
 voc-datalake/lambda/api/test/test_project_delete_review_links.py:206: in test_a_series_pointer_naming_another_link_is_kept
 E   AssertionError: assert None == {'pk': 'DCOMMENTS#p1#ser_000000000000000000000001', 'sk': 'SHARE', 'share_id': 'shr_newer'}
-E    +  where None = <built-in method get of dict object at 0xfd4db982f440>('Item')
-E    +    where <built-in method get of dict object at 0xfd4db982f440> = {'ResponseMetadata': {'RequestId': '4pexe5LTlpaYPCumYhCPG6zFYhZmKzy12fRE34Tx4iFQnsNYURpS', 'HTTPStatusCode': 200, 'HTT...n, 30 Nov 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}.get
-E    +      where {'ResponseMetadata': {'RequestId': '4pexe5LTlpaYPCumYhCPG6zFYhZmKzy12fRE34Tx4iFQnsNYURpS', 'HTTPStatusCode': 200, 'HTT...n, 30 Nov 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}} = get_item(Key={'pk': 'DCOMMENTS#p1#ser_000000000000000000000001', 'sk': 'SHARE'})
+E    +  where None = <built-in method get of dict object at 0xfe48991e7200>('Item')
+E    +    where <built-in method get of dict object at 0xfe48991e7200> = {'ResponseMetadata': {'RequestId': 'vEEV7nzkqS66t8dLHp68cTGTODjdbdimsyILNj4n6W7Vf2qXA9FH', 'HTTPStatusCode': 200, 'HTT...n, 30 Nov 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}.get
+E    +      where {'ResponseMetadata': {'RequestId': 'vEEV7nzkqS66t8dLHp68cTGTODjdbdimsyILNj4n6W7Vf2qXA9FH', 'HTTPStatusCode': 200, 'HTT...n, 30 Nov 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}} = get_item(Key={'pk': 'DCOMMENTS#p1#ser_000000000000000000000001', 'sk': 'SHARE'})
 E    +        where get_item = dynamodb.Table(name='projects').get_item
 FAILED voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_series_pointer_naming_another_link_is_kept
-========================= 1 failed, 1 warning in 0.62s =========================
+========================= 1 failed, 1 warning in 0.76s =========================
 ```
 
 ## Green
@@ -70,19 +70,19 @@ After `document_share.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
-========================= 1 passed, 1 warning in 1.23s =========================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
-========================= 1 passed, 1 warning in 0.59s =========================
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/102 on voc-lead's carry of 7.163.00 as 7.199.00 (tree cfad9b02, at 747e4d4af; this release moved the test's digest, or carried it): the same behaviour break; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval/103 on voc-lead's carry of 7.166.00 as 7.200.00 (tree bfe275fe, at cccce378b; this release moved the test's digest, or carried it): the same behaviour break; the Break, Red and Green above are this run's.

@@ -584,8 +584,8 @@ How it works:
   (`lambda/jobs/retention/project_people.py`).
 - **The deployment's own projects** (since 7.48.00; [multi-workspace.md](multi-workspace.md#the-project-plan-phase-3),
   3g-d). The deployment's `email` erasure without a source reaches its own projects first, the same way and by the
-  same code: every review link (a revoked one too), every comment thread and reply (a deleted project's too: its
-  delete leaves its threads), every project `META` and persona research note, each change recorded before and after
+  same code: every review link (a revoked one too), every comment thread and reply (a project deleted before
+  7.200.00 too: its delete left its threads; since 7.200.00 the delete removes them), every project `META` and persona research note, each change recorded before and after
   in `AUDIT#tombstone#deployment_projects` (the deployment's projects have no export to close). The projects, links
   and comment partitions are found through three registries the stores write since this release (`PROJECT_IDS`,
   which a project's delete keeps, `DOCSHARE_IDS`, `COMMENT_SERIES_IDS`); the backfill lists what was made before
@@ -620,8 +620,10 @@ How it works:
   import bundles only from a 7.48.00 or later checkout, whose importer lists the project and its series; 3g-bundle); a
   prototype pin whose prototype row and pin form were both deleted (3g-pin2); an id cited inside a document's `derivation` (3g-lin1) and a persona job's
   `result` in voc-jobs (lineage ids, until the job row's 7-day `ttl`; 3g-lin2); a deleted project's product
-  documents folder is listed as not checked (an object its delete could not remove outlives its record); and a deleted project's threads and links stay
-  until an erasure or the planned delete sweep (multi-workspace.md, 3g-p).
+  documents folder is listed as not checked (an object its delete could not remove outlives its record); and the threads and links of a project deleted
+  before 7.148.00 (its links) or 7.200.00 (its threads) stay until an erasure or the one-off sweep
+  (`voc-datalake/scripts/projects/sweep_deleted_project_reviews.py`, multi-workspace.md, 3g-p); a project deleted
+  since takes them with it.
 - **Prototype pins' replies** (since 7.98.00; [multi-workspace.md](multi-workspace.md#the-project-plan-phase-3),
   3g-pin). Until 7.48.00 a member's reply to a tester's pin named them by their username, else their address. The same
   erasure by email without a source (the deployment's, and a workspace's own in its own scope) walks, as part of the

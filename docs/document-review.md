@@ -218,10 +218,14 @@ All in the projects table:
 | Series' current link | `DCOMMENTS#{project}#{series}` / `SHARE` | Points at the link |
 | Link | `DOCSHARE#{share_id}` / `META` | Audience, expiry, revoked; `ttl` 30 days past expiry |
 | The deployment's link registry (7.48.00) | `DOCSHARE_IDS` / `{share_id}` | Every deployment link, a revoked one too, with its `project_id`, `series_id` and `created_at`, written in the link create's transaction, so an erasure by email finds every audience. No `ttl`: it keeps the link's raw id, the secret its URL carries, after the link expires and its row is gone, until its project's delete removes it (since 7.148.00; the audit row of that delete names a digest of the id) |
-| The deployment's series registry (7.48.00) | `COMMENT_SERIES_IDS` / `{project}#{series}` | Every commented series, a deleted project's too (its delete leaves its threads), with its ids and `listed_at`; put if absent by the link create and a series' first thread; no `ttl` |
+| The deployment's series registry (7.48.00) | `COMMENT_SERIES_IDS` / `{project}#{series}` | Every commented series (a project deleted before 7.200.00 too; since then its delete removes its threads, then this row), with its ids and `listed_at`; put if absent by the link create and a series' first thread; no `ttl` |
 | Reviewer's daily writes | `DCRATE#{share_id}#{email digest}` / `{day}` | `ttl` 2 days |
 
-Deleting a document or a project does not delete its threads. They are unreachable once the
-series has no version left: every reviewer route, a reply too, answers the link-gone 404 (since 7.148.00). A
-project's delete also deletes its review links (each link row, its series' pointer and its registry row, each
-recorded), and no link can be made once that delete has begun.
+Deleting a document does not delete its threads. They are unreachable once the series has no version left: every
+reviewer route, a reply too, answers the link-gone 404 (since 7.148.00). A project's delete deletes its review
+links (each link row, its series' pointer and its registry row, each recorded), and no link can be made once that
+delete has begun; since 7.200.00 (the owner's D5 answer) it then deletes its threads too: each series the project's
+documents or the series registry name, recorded once (`AUDIT#delete` kind `comment_series`, the project and series
+ids and `threads_deleted`, never content), its comment partition, then its registry row last
+(`voc-datalake/lambda/shared/comment_series_delete.py`). A project deleted before keeps what it left until the
+one-off sweep (`voc-datalake/scripts/projects/sweep_deleted_project_reviews.py`) or an erasure by email.

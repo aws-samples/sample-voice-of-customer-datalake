@@ -938,8 +938,9 @@ The rest, in order, each slice plumbing with no change in behaviour until the sw
   maker of a project to it (`lambda/shared/test/test_comment_series_listed.py`; the verification fixture's project,
   which holds no person's data and expires by its `ttl`, is the one exception). The series registry is one
   deployment-wide partition, not a list in each project's partition as a workspace's is: the deployment's project
-  delete empties the project's partition and leaves its comment partitions, so a list kept there would lose a deleted
-  project's threads, which still hold their reviewers' addresses. What was made before is listed by a one-time
+  delete empties the project's partition, and until 7.200.00 left its comment partitions, so a list kept there would
+  have lost a deleted project's threads, which held their reviewers' addresses (since 7.200.00 the delete removes the
+  threads, then their registry rows, last: 3g-p). What was made before is listed by a one-time
   backfill (`voc-datalake/scripts/projects/backfill_review_registries.py`: three Scans of voc-projects, the links, the
   comment partitions, then the projects' `META` rows, a put if absent each, then a marker, `DOCSHARE_IDS` /
   `MIGRATION#review-registries`, with when, the counts and the release it was taken under; dry run by default,
@@ -1018,16 +1019,20 @@ The rest, in order, each slice plumbing with no change in behaviour until the sw
   (`-c performanceTier=true`, every plugin) is 425, the gate itself (`api-engagement-budget.test.ts`), so it waits
   until the stack gives five back. The release that moves it deletes the marker twice (the new resource's create, the
   old one's delete), so its upgrade note must say to run the backfill again after it.
-- **3g-p, a deployment project's delete reaches its comment partitions and links** (planned; older than workspaces,
-  a D5 gap): `delete_project` empties the project's partition and keeps its tombstoned `META`, but leaves its comment
-  threads (`DCOMMENTS#{project}#{series}`, reviewers' addresses, no `ttl`) and its links' rows. The fix: the delete
-  sweeps the comment partitions `COMMENT_SERIES_IDS` names for the project (a Query of the registry by its
-  `{project}#` sort-key prefix) and revokes, then deletes, the links `DOCSHARE_IDS` names for it, then prunes those
-  registry rows, last, so a delete stopped anywhere resumes from them. `DOCSHARE_IDS` keeps each link's raw id, the
-  secret its URL carries, after the link expires: the same fix prunes an expired link's registry row once its row is
-  gone. Once registry rows can be pruned, a thread's read of its series' row (`list_deployment_series`, eventually
-  consistent today, which costs at most a repeated put) must become strongly consistent, or a thread written just
-  after a prune could find a stale row and leave its series unlisted.
+- **3g-p, a deployment project's delete reaches its comment partitions and links** (done for the delete: the links
+  since 7.148.00, the threads since 7.200.00, the owner's D5 answer; the expired link's registry row still planned):
+  `delete_project` deletes the links `DOCSHARE_IDS` names for the project (each recorded, its row, its series'
+  pointer, its registry row last), then every comment partition the project's documents or `COMMENT_SERIES_IDS`
+  name for it (a Query of the registry by its `{project}#` sort-key prefix): each series recorded once (kind
+  `comment_series`, with `threads_deleted`), its partition, then its registry row last, so a delete stopped anywhere
+  resumes from them (`lambda/shared/comment_series_delete.py`). A thread written while the delete runs never outlives
+  its registry row: since 7.200.00 a deployment thread is put in a transaction that checks its project's `META` has no
+  delete begun (`lambda/shared/document_comments.py` `put_thread`), and the delete sets its fence before it reads a
+  series' partition, so a thread committed before is deleted with it and one after is refused (the route answers
+  404). A persona review that listed its series once and files threads for minutes is refused the same way. What projects deleted before left is removed once by
+  `voc-datalake/scripts/projects/sweep_deleted_project_reviews.py` (a dry run by default; `--apply` on a real
+  deployment is the owner's call). Still planned: `DOCSHARE_IDS` keeps each link's raw id, the secret its URL
+  carries, after the link expires on a live project; pruning an expired link's registry row once its row is gone.
 - **3g-lin1, the ids inside a document's `derivation`** (planned; older than workspaces, a D5 gap): a document's
   `derivation` map holds its own `input_feature_request_ids`, which the lineage marks never read (their filter and
   update name the top-level lists only), so an erased board request's id stays there. The fix: the lineage pass

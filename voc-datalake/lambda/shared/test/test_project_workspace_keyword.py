@@ -221,6 +221,12 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +1 (7.148.00): a deployment project's delete removes its review links (`delete_deployment_link`, the link row's
     # key); a workspace's project delete is refused until 3h-S4 part 2, whose link revocation takes the scope.
     'lambda/shared/document_share.py': 1,
+    # +1 (7.200.00): a deployment project's delete removes its series' comment partitions (`comments_pk`); a
+    # workspace's go through its hard delete.
+    'lambda/shared/comment_series_delete.py': 1,
+    # +2 (7.200.00): a deployment thread's put checks its project's META (no delete begun) in one transaction; a
+    # workspace's thread keeps its scoped put (marked on the lines).
+    'lambda/shared/document_comments.py': 2,
     # +1 (3h-S1b): the promote's project gate (beside the board viewer's `BoardScope`, `board_scope`).
     'lambda/shared/feature_requests_routes.py': 1,
     # A credential's pin, the deployment's until 3h-S9 (marked on the line).
@@ -257,6 +263,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     'scripts/project_bundle/exporter.py': 1,
     'scripts/project_bundle/remap.py': 1,
     'scripts/projects/backfill_review_registries.py': 1,
+    # +5 (7.200.00): the one-off sweep of what deleted deployment projects left (their META, a link's row, a series'
+    # partition): the deployment's registries name only the deployment's projects.
+    'scripts/projects/sweep_deleted_project_reviews.py': 5,
 }
 
 

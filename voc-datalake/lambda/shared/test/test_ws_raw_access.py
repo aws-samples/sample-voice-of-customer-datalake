@@ -405,6 +405,12 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/design_logo.py': (3, {'put_object': 2}),
     # Its transaction goes through `transact_project_writes` since 7.27.00 (`ws_table` in a workspace); left: the
     # deployment's batch delete of a document's revisions (a workspace's go through `WorkspaceTable.batch_delete`).
+    # 7.200.00: a deployment project's delete removes each series' comment partition in batches (the deployment's
+    # only; a workspace's threads go through its hard delete, jobs/workspace_delete/sweeps.py).
+    'lambda/shared/comment_series_delete.py': (3, {'batch': 1}),
+    # 7.200.00: a deployment thread's put checks its project's META (no delete begun) in its transaction, which goes
+    # through `transact_project_writes`; the one key is the deployment's (a workspace's thread keeps its scoped put).
+    'lambda/shared/document_comments.py': (3, {'project accessor(workspace=None)': 1}),
     'lambda/shared/document_history.py': (3, {'batch': 1}),
     'lambda/shared/earliest_date.py': (2, {'METRIC#': 1}),
     'lambda/shared/engagement_config.py': (3, {'cached_table': 1, 'get_aggregates_table': 1}),

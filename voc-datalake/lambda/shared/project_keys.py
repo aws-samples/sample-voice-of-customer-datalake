@@ -355,8 +355,9 @@ def deployment_link_registry_key(share_id: str) -> dict[str, str]:
 def deployment_series_registry_key(project_id: str, series_id: str) -> dict[str, str]:
     """A deployment's commented series in the deployment's series registry, ``COMMENT_SERIES_IDS`` /
     ``{project}#{series}`` (since 7.48.00, 3g-d). Deployment-wide, not in the project's partition (a workspace's list
-    is, ``comment_series_key``): the deployment's project delete empties the project's partition and leaves the
-    series' comment partitions, so a list kept there would lose them; this one keeps naming them."""
+    is, ``comment_series_key``): the deployment's project delete empties the project's partition, and until 7.200.00
+    left the series' comment partitions, so a list kept there would have lost them. Since 7.200.00 the delete removes
+    each series' partition, then this row, last (shared/comment_series_delete.py)."""
     if not project_id or not series_id or '#' in project_id or '#' in series_id:
         raise ValueError('a series registry row names a project id and a series id')
     return {'pk': DEPLOYMENT_SERIES_REGISTRY_PK, 'sk': f'{project_id}#{series_id}'}

@@ -11,6 +11,7 @@ in every scope (shared/document_series.py ``series_id``: project ids are unique 
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -172,6 +173,9 @@ class Recording:
 
     def __init__(self, table: Any) -> None:
         self.table, self.calls = table, []
+        self.name = table.name
+        # A transaction goes through the table's client (shared/project_writes.py ``transact_project_writes``).
+        self.meta = SimpleNamespace(client=_RecordingClient(self))
 
     def __getattr__(self, method: str) -> Any:
         def call(**request: Any) -> Any:
@@ -180,9 +184,21 @@ class Recording:
         return call
 
 
+class _RecordingClient:
+    """The recording table's client: records each transaction, then sends it."""
+
+    def __init__(self, recording: Recording) -> None:
+        self.recording = recording
+
+    def transact_write_items(self, **request: Any) -> Any:
+        self.recording.calls.append(('transact_write_items', request))
+        return self.recording.table.meta.client.transact_write_items(**request)
+
+
 def test_the_deployments_requests_are_the_ones_sent_before(table):
     """Each request the one sent before; since 7.48.00 (3g-d) a new thread first lists its series in the deployment's
-    series registry (read, then put if absent), the requests it adds."""
+    series registry (read, then put if absent), the requests it adds; since 7.200.00 the thread's put is a
+    transaction that first checks no delete has begun on its project (its META's fence and status)."""
     recording = Recording(table)
     item = dc.thread_item(project_id=PROJECT, series_id=SERIES, document=DOCUMENT, author={'kind': 'user'},
                           text='x', anchor=None, workspace=None)
@@ -197,7 +213,14 @@ def test_the_deployments_requests_are_the_ones_sent_before(table):
         ('put_item', {'Item': {'pk': 'COMMENT_SERIES_IDS', 'sk': f'{PROJECT}#{SERIES}', 'project_id': PROJECT,
                                'series_id': SERIES, 'listed_at': listed_at},
                       'ConditionExpression': 'attribute_not_exists(pk)'}),
-        ('put_item', {'Item': item, 'ConditionExpression': 'attribute_not_exists(sk)'}),
+        ('transact_write_items', {'TransactItems': [
+            {'ConditionCheck': {'TableName': table.name, 'Key': {'pk': f'PROJECT#{PROJECT}', 'sk': 'META'},
+                                'ConditionExpression': dc.NO_DELETE_BEGUN,
+                                'ExpressionAttributeNames': {'#deleting': 'deletion_started_at', '#status': 'status'},
+                                'ExpressionAttributeValues': {':deleting_status': 'deleting',
+                                                              ':deleted_status': 'deleted'}}},
+            {'Put': {'TableName': table.name, 'Item': item, 'ConditionExpression': 'attribute_not_exists(sk)'}},
+        ]}),
         ('get_item', {'Key': key, 'ConsistentRead': True}),
         ('query', {'KeyConditionExpression': Key('pk').eq(key['pk']) & Key('sk').begins_with('C#'),
                    'ConsistentRead': True}),
