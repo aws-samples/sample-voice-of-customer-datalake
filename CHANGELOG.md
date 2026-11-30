@@ -17,6 +17,45 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.202.01] - 2026-11-30
+
+Tooling only: the roadmap gate lets a reviewed `live-only` exemption close an item's e2e layer once a live verdict
+names the live check that ran the item's flow and the run's own output. A change of the gate program, no product
+change.
+
+### Changed
+
+- **A reviewed `live-only` exemption can now close the e2e layer, and only with a live verdict.** Until now a
+  `live-only` exemption was "checked elsewhere": listed, closing nothing, so an item whose only real end-to-end
+  proof is a run on a live deployment kept an e2e gap however often that run passed. A new record,
+  `docs/test-verdicts/<item>/live-verdict.md`, written by `python3 scripts/feature_gate.py live-verdict --item X
+  --run R --sha S --time T --evidence P --reason "…"`, names the live run: its id, the deployed commit (40 hex
+  digits, a commit of this repository on any line, since the deploy may be of the landing branch), the time
+  (`YYYY-MM-DDTHH:MM:SSZ`, UTC), the run's output, `result: pass` and who recorded it. The output must be the run's
+  own: a file under `docs/live-checks/<item>/`, on disk and never through a link, that git holds in its index
+  (tracked or staged, so a local check and a clean checkout agree), and whose text names the record's run id and
+  deployed sha, so CHANGELOG.md or another deploy's log is no evidence.
+  Its `change` line is the exemption's own words (`exemption <layer> <kind> <reason digest>`), so a verdict holds
+  for exactly the exemption it was written for, and an exemption edited after it stops counting.
+- **What it closes, and what it does not.** Only the e2e layer, and only of a `live-only` exemption of the e2e layer
+  (or all) whose review holds. A unit gap stays open, a `platform-only` exemption still closes nothing, and a fix's
+  regression layer is not closed by it. Without a live verdict, a `live-only` exemption behaves exactly as before.
+- **A wrong record is a problem, never a pass.** A live verdict that does not hold (its words, sha, time, evidence
+  or result) or that sits beside no reviewed `live-only` exemption is reported on the item as `live verdict: …`.
+  The `live-verdict` command runs the same checks before it writes, and refuses an item without a reviewed
+  `live-only` exemption. `stats` counts an item closed by its live verdict as exempt, not as checked elsewhere.
+
+### Not yet
+
+- **What it cannot prove.** That the run really passed, that it was the release's `b-` live check (that is a
+  convention: the gate does not check whose run it was), or that the deployed commit held the item's code: the sha
+  check proves only that the commit exists. The run's log is what a reviewer reads.
+- **Allowed for now, pending the owner** (the code answers each the permissive way until the owner decides): any
+  session may record a live verdict, the exemption's own proposer or reviewer too, so one session can close a gap
+  once another has reviewed the exemption; a live check that ran before the exemption's review counts, and its time
+  is checked for its form only, a time in the future included; any commit of the repository counts as the deployed
+  sha, one from before the item's code existed too; and nothing checks that the run was the `b-` check.
+
 ## [7.202.00] - 2026-11-29
 
 Tooling for operators, and no behaviour change in the API: a one-off backfill of the audit row of each finished

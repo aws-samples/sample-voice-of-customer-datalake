@@ -1263,3 +1263,305 @@ def test_a_write_holds_the_registry_lock(repo: Path):
     with cli.registry_lock(repo):
         assert (repo / '.cache/feature-gate/registry.lock').exists()
     assert json.loads((repo / 'docs/feature-tests/phase1-2.json').read_text())['slice'] == 'phase1-2'
+
+
+# ---- live verdicts: a reviewed live-only exemption's e2e layer, closed by the release's live check ----
+
+LIVE_REL = verdict.record_path('7.76.00', records.LIVE_VERDICT)
+SHRUNK = '7.76.00: e2e is no longer a gap; run'
+
+
+def live_only(repo: Path, kind: str = 'live-only', layer: str = 'e2e', reviewed: bool = True) -> str:
+    """Baselined, 7.76.00 exempted (live-only of the e2e layer unless told), reviewed unless told not, and the live
+    run's evidence in the tree: the exemption's change words."""
+    assert run(repo, 'baseline', '--init') == 0
+    assert exempt(repo, kind=kind, layer=layer) == 0
+    if reviewed:
+        assert review(repo) == 0
+    planted.write(repo, planted.LIVE_EVIDENCE, f'b-live-41 on {planted.BASE_SHA}: the 7.76.00 flow passed on the '
+                                               'deployed stack\n')
+    return records.exemption_change(registry.load(repo).by_id['7.76.00']['exemption'])
+
+
+def live_file(repo: Path, change: str, **front: str) -> None:
+    planted.write(repo, LIVE_REL, planted.live_text(item_id='7.76.00', change=change, **front))
+
+
+def record_live(repo: Path, session: str = 'live-b/1', **over: str) -> int:
+    args = {'--item': '7.76.00', '--run': 'b-live-41', '--sha': planted.BASE_SHA, '--time': planted.LIVE_TIME,
+            '--evidence': planted.LIVE_EVIDENCE, '--reason': 'The b- live check passed.'}
+    args |= {f'--{key}': value for key, value in over.items()}
+    return run(repo, 'live-verdict', *[word for pair in args.items() for word in pair], '--session', session)
+
+
+def test_a_live_verdict_closes_the_e2e_gap_of_a_reviewed_live_only_exemption(repo: Path,
+                                                                             capsys: pytest.CaptureFixture[str]):
+    change = live_only(repo)
+    assert run(repo, 'check') == 0   # reviewed, no live verdict yet: checked elsewhere, the gap stays
+    live_file(repo, change)
+    capsys.readouterr()
+    assert run(repo, 'check') == 1
+    assert SHRUNK in out_of(capsys)
+    assert run(repo, 'baseline', '--shrink') == 0
+    assert planted.load_json(repo / 'docs/feature-tests/allowed-gaps.json')['gaps']['7.76.00'] == ['unit']
+    capsys.readouterr()
+    assert run(repo, 'check') == 0, out_of(capsys)
+
+
+def test_a_live_verdict_of_an_all_layers_exemption_closes_only_e2e(repo: Path, capsys: pytest.CaptureFixture[str]):
+    live_file(repo, live_only(repo, layer='all'))
+    capsys.readouterr()
+    assert run(repo, 'check') == 1
+    out = out_of(capsys)
+    assert SHRUNK in out
+    assert '7.76.00: unit is no longer a gap' not in out
+
+
+def test_a_live_verdict_without_the_exemptions_review_closes_nothing(repo: Path, capsys: pytest.CaptureFixture[str]):
+    live_file(repo, live_only(repo, reviewed=False))
+    capsys.readouterr()
+    assert run(repo, 'check') == 1
+    out = out_of(capsys)
+    assert ("7.76.00: live verdict: 7.76.00's live-only exemption is not reviewed, or its review does not hold: it "
+            'closes nothing until another session reviews it (review-exemption)') in out
+    assert SHRUNK not in out
+
+
+@pytest.mark.parametrize(('kind', 'layer'), [('platform-only', 'all'), ('platform-only', 'e2e'), ('live-only', 'unit'),
+                                             ('no-user-flow', 'e2e')])
+def test_a_live_verdict_beside_another_exemption_is_a_problem_and_closes_nothing(
+        repo: Path, capsys: pytest.CaptureFixture[str], kind: str, layer: str):
+    live_file(repo, live_only(repo, kind=kind, layer=layer))
+    capsys.readouterr()
+    assert run(repo, 'check') == 1
+    out = out_of(capsys)
+    assert ('7.76.00: live verdict: a live verdict closes only a reviewed live-only exemption of the e2e layer (or '
+            f'all); 7.76.00 has exemption {layer} {kind}') in out
+    if kind != 'no-user-flow':   # (a reviewed no-user-flow closes e2e on its own)
+        assert SHRUNK not in out
+
+
+def test_a_live_verdict_with_no_exemption_is_a_problem(repo: Path, capsys: pytest.CaptureFixture[str]):
+    run(repo, 'baseline', '--init')
+    live_file(repo, 'exemption e2e live-only 000000000000')
+    capsys.readouterr()
+    assert run(repo, 'check') == 1
+    assert ('7.76.00: live verdict: a live verdict closes only a reviewed live-only exemption of the e2e layer (or '
+            'all); 7.76.00 has no exemption') in out_of(capsys)
+
+
+def test_a_live_verdict_holds_for_the_exemption_it_was_recorded_for(repo: Path, capsys: pytest.CaptureFixture[str]):
+    old = live_only(repo)
+    live_file(repo, old)
+    reg = registry.load(repo)
+    reg.by_id['7.76.00']['exemption']['reason'] = 'Another reason.'   # edited after the live check, then reviewed again
+    registry.save(repo, reg)
+    assert review(repo) == 0
+    new = records.exemption_change(registry.load(repo).by_id['7.76.00']['exemption'])
+    capsys.readouterr()
+    assert run(repo, 'check') == 1
+    out = out_of(capsys)
+    assert (f"7.76.00: live verdict: the record {LIVE_REL} says {old!r}, not {new!r}: it holds for the exemption it "
+            'was recorded for (run the live check again and record it)') in out
+    assert SHRUNK not in out
+
+
+@pytest.mark.parametrize(('front', 'message'), [
+    ({'sha': 'abc1234'}, "the sha 'abc1234' is not a full commit sha (40 hex digits: the deployed commit)"),
+    ({'sha': 'a' * 40}, f"the sha {'a' * 40} is not a commit of this repository (fetch the deployed commit)"),
+    ({'time': '2026-11-30 08:15'}, "the time '2026-11-30 08:15' is not an ISO-8601 UTC time (YYYY-MM-DDTHH:MM:SSZ)"),
+    ({'time': '2026-11-30T08:15:00+01:00'},
+     "the time '2026-11-30T08:15:00+01:00' is not an ISO-8601 UTC time (YYYY-MM-DDTHH:MM:SSZ)"),
+    ({'time': '2026-13-01T00:00:00Z'}, "the time '2026-13-01T00:00:00Z' is not an ISO-8601 UTC time"),
+    ({'evidence': 'docs/live-checks/7.76.00/missing.txt'},
+     ('the evidence docs/live-checks/7.76.00/missing.txt is not a file of the tree that git holds as a regular file '
+      '(track or stage it)')),
+    ({'evidence': 'CHANGELOG.md'},
+     "the evidence CHANGELOG.md is not under docs/live-checks/7.76.00/ (keep the run's output with the item)"),
+    ({'run': 'b-live-99'},
+     ("the evidence docs/live-checks/7.76.00/run-41.txt does not name the run b-live-99 (it must be the run's own "
+      'output)')),
+    ({'evidence': '../outside/run-41.txt'},
+     "the evidence '../outside/run-41.txt' is not a repository path (relative, no .., ./, // or leading /)"),
+    ({'evidence': '/tmp/run-41.txt'},  # noqa: S108 — a path the record names, never read
+     "the evidence '/tmp/run-41.txt' is not a repository path (relative, no .., ./, // or leading /)"),
+    ({'result': 'fail'}, "the result is 'fail': only a passing live check (result: pass) closes the e2e layer"),
+    ({'recorded_by': 'not a session'}, "recorded_by 'not a session' is not a session id"),
+    ({'run': ''}, f'{LIVE_REL}: missing run'),
+    ({'item': '7.75.01'}, f'the record {LIVE_REL} names 7.75.01, not 7.76.00'),
+    ({'reasons': ''}, f'{LIVE_REL}: Reasons: empty'),
+])
+def test_a_live_verdict_that_does_not_hold_is_a_problem_and_closes_nothing(
+        repo: Path, capsys: pytest.CaptureFixture[str], front: dict[str, str], message: str):
+    live_file(repo, live_only(repo), **front)
+    capsys.readouterr()
+    assert run(repo, 'check') == 1
+    out = out_of(capsys)
+    assert f'7.76.00: live verdict: {message}' in out
+    assert SHRUNK not in out
+
+
+def test_a_live_verdicts_sha_may_be_off_heads_line(repo: Path, capsys: pytest.CaptureFixture[str]):
+    """The deploy may be of the landing branch: its commit is known here, not an ancestor of HEAD."""
+    landing = 'c' * 40
+    live_file(repo, live_only(repo), sha=landing)
+    planted.write(repo, planted.LIVE_EVIDENCE, f'b-live-41 on {landing}: the flow passed\n')
+    code, out = check_with(repo, planted.FakeGit(base={}, forks={landing: planted.BASE_SHA}), capsys)
+    assert (code, SHRUNK in out, 'live verdict' in out) == (1, True, False)
+
+
+def test_a_live_verdicts_evidence_must_name_the_deployed_sha(repo: Path, capsys: pytest.CaptureFixture[str]):
+    """The run's output names the commit it ran on: evidence of another deploy is no evidence of this one."""
+    landing = 'c' * 40
+    live_file(repo, live_only(repo), sha=landing)   # the planted evidence names BASE_SHA, not this one
+    code, out = check_with(repo, planted.FakeGit(base={}, forks={landing: planted.BASE_SHA}), capsys)
+    assert code == 1
+    assert (f"live verdict: the evidence docs/live-checks/7.76.00/run-41.txt does not name the sha {landing} (it must "
+            "be the run's own output)") in out
+    assert SHRUNK not in out
+
+
+def test_a_live_verdicts_evidence_must_be_on_disk_and_never_a_staged_link(repo: Path,
+                                                                           capsys: pytest.CaptureFixture[str]):
+    """Its text is read from the tree, so a file only in the index (deleted on disk) counts for nothing, and neither
+    does one the index holds as a link."""
+    live_file(repo, live_only(repo))
+    code, out = check_with(repo, planted.FakeGit(base={}, staged={planted.LIVE_EVIDENCE: '120000'}), capsys)
+    assert (code, SHRUNK in out) == (1, False)
+    assert 'live verdict: the evidence docs/live-checks/7.76.00/run-41.txt is not a file of the tree' in out
+    (repo / planted.LIVE_EVIDENCE).unlink()
+    code, out = check_with(repo, planted.FakeGit(base={}, staged={planted.LIVE_EVIDENCE: '100644'}), capsys)
+    assert (code, SHRUNK in out) == (1, False)
+    assert 'live verdict: the evidence docs/live-checks/7.76.00/run-41.txt is not a file of the tree' in out
+
+
+def test_a_live_verdicts_untracked_evidence_never_counts(repo: Path, capsys: pytest.CaptureFixture[str]):
+    """An evidence file present in the working tree but not in git's index would pass here and fail on a clean
+    checkout: it is no evidence."""
+    live_file(repo, live_only(repo))
+    assert (repo / planted.LIVE_EVIDENCE).is_file()
+    code, out = check_with(repo, planted.FakeGit(base={}, staged={}), capsys)
+    assert code == 1
+    assert ('live verdict: the evidence docs/live-checks/7.76.00/run-41.txt is not a file of the tree that git holds as '
+            'a regular file (track or stage it)') in out
+    assert SHRUNK not in out
+
+
+def test_a_live_verdicts_evidence_staged_as_a_file_but_a_link_on_disk_never_counts(
+        repo: Path, capsys: pytest.CaptureFixture[str], tmp_path_factory: pytest.TempPathFactory):
+    """The index says a regular file, but the working tree now holds a link (to a file outside the repository): the
+    index alone would pass it, so the link on disk is refused."""
+    live_file(repo, live_only(repo))
+    outside = tmp_path_factory.mktemp('elsewhere') / 'run-41.txt'
+    outside.write_text('a run log kept outside the repository\n')
+    evidence = repo / planted.LIVE_EVIDENCE
+    evidence.unlink()
+    evidence.symlink_to(outside)
+    code, out = check_with(repo, planted.FakeGit(base={}, staged={planted.LIVE_EVIDENCE: '100644'}), capsys)
+    assert code == 1
+    assert 'live verdict: the evidence docs/live-checks/7.76.00/run-41.txt' in out
+    assert SHRUNK not in out
+
+
+def test_a_live_verdict_is_never_read_through_a_link(repo: Path, capsys: pytest.CaptureFixture[str],
+                                                     tmp_path_factory: pytest.TempPathFactory):
+    change = live_only(repo)
+    real = tmp_path_factory.mktemp('elsewhere') / 'live-verdict.md'
+    real.write_text(planted.live_text(item_id='7.76.00', change=change))
+    (repo / LIVE_REL).parent.mkdir(parents=True, exist_ok=True)
+    (repo / LIVE_REL).symlink_to(real)
+    capsys.readouterr()
+    assert run(repo, 'check') == 1
+    assert f'7.76.00: live verdict: {LIVE_REL} is a link' in out_of(capsys)
+
+
+def test_live_verdict_writes_the_record_and_the_ratchet_reports_the_gap_closed(repo: Path,
+                                                                               capsys: pytest.CaptureFixture[str]):
+    change = live_only(repo)
+    assert record_live(repo) == 0
+    assert f'recorded the live verdict of run b-live-41 on {planted.BASE_SHA} for 7.76.00 ({LIVE_REL})' in out_of(capsys)
+    written = verdict.parse((repo / LIVE_REL).read_text())
+    assert written.front == {'item': '7.76.00', 'change': change, 'run': 'b-live-41', 'sha': planted.BASE_SHA,
+                             'time': planted.LIVE_TIME, 'evidence': planted.LIVE_EVIDENCE, 'result': 'pass',
+                             'recorded_by': 'live-b/1'}
+    assert written.sections['Reasons'] == 'The b- live check passed.'
+    assert run(repo, 'check') == 1
+    assert SHRUNK in out_of(capsys)
+
+
+def test_live_verdict_takes_the_session_from_the_environment(repo: Path, monkeypatch: pytest.MonkeyPatch):
+    live_only(repo)
+    monkeypatch.setenv('FEATURE_GATE_SESSION', 'live-b/env')
+    args = ['live-verdict', '--item', '7.76.00', '--run', 'b-live-41', '--sha', planted.BASE_SHA, '--time',
+            planted.LIVE_TIME, '--evidence', planted.LIVE_EVIDENCE, '--reason', 'Passed.']
+    assert run(repo, *args) == 0
+    assert verdict.parse((repo / LIVE_REL).read_text()).front['recorded_by'] == 'live-b/env'
+
+
+def test_live_verdict_refuses_without_a_reviewed_live_only_exemption(repo: Path, capsys: pytest.CaptureFixture[str]):
+    live_only(repo, reviewed=False)
+    assert record_live(repo) == 2
+    assert ("7.76.00's live-only exemption is not reviewed, or its review does not hold: another session reviews it "
+            'first (review-exemption)') in out_of(capsys)
+    assert not (repo / LIVE_REL).exists()
+
+
+@pytest.mark.parametrize(('kind', 'layer'), [('platform-only', 'all'), ('live-only', 'unit'), ('no-user-flow', 'e2e')])
+def test_live_verdict_refuses_beside_another_exemption(repo: Path, capsys: pytest.CaptureFixture[str], kind: str,
+                                                       layer: str):
+    live_only(repo, kind=kind, layer=layer)
+    assert record_live(repo) == 2
+    assert '7.76.00 has no live-only exemption of the e2e layer (or all): a live verdict closes only that' in out_of(
+        capsys)
+    assert not (repo / LIVE_REL).exists()
+
+
+def test_live_verdict_refuses_an_item_with_no_exemption(repo: Path, capsys: pytest.CaptureFixture[str]):
+    assert record_live(repo) == 2
+    assert '7.76.00 has no live-only exemption of the e2e layer (or all)' in out_of(capsys)
+    assert record_live(repo, item='../../x') == 2
+    assert "'../../x' is not an item id" in out_of(capsys)
+
+
+@pytest.mark.parametrize(('over', 'message'), [
+    ({'sha': 'a' * 40}, f"the sha {'a' * 40} is not a commit of this repository"),
+    ({'sha': 'HEAD'}, "the sha 'HEAD' is not a full commit sha"),
+    ({'time': 'yesterday'}, "the time 'yesterday' is not an ISO-8601 UTC time"),
+    ({'evidence': '../x.txt'}, "the evidence '../x.txt' is not a repository path"),
+    ({'evidence': 'docs/live-checks/none.txt'},
+     'the evidence docs/live-checks/none.txt is not under docs/live-checks/7.76.00/'),
+    ({'evidence': 'docs/live-checks/7.76.00/none.txt'},
+     'the evidence docs/live-checks/7.76.00/none.txt is not a file of the tree'),
+    ({'run': ''}, f'{LIVE_REL}: missing run'),
+    ({'reason': ' '}, f'{LIVE_REL}: Reasons: empty'),
+])
+def test_live_verdict_refuses_a_record_that_would_not_hold(repo: Path, capsys: pytest.CaptureFixture[str],
+                                                           over: dict[str, str], message: str):
+    live_only(repo)
+    assert record_live(repo, **over) == 2
+    out = out_of(capsys)
+    assert 'the live verdict does not hold:' in out
+    assert message in out
+    assert not (repo / LIVE_REL).exists()
+
+
+@pytest.mark.parametrize('flag', ['run', 'time', 'evidence', 'reason'])
+def test_live_verdict_words_take_no_newline_or_control_character(repo: Path, capsys: pytest.CaptureFixture[str],
+                                                                 flag: str):
+    live_only(repo)
+    assert record_live(repo, **{flag: 'x\nresult: pass'}) == 2
+    assert f'--{flag} holds a newline or a control character' in out_of(capsys)
+    assert not (repo / LIVE_REL).exists()
+
+
+def test_stats_counts_a_live_only_item_closed_by_its_verdict_as_exempt(repo: Path, capsys: pytest.CaptureFixture[str]):
+    live_only(repo)
+    capsys.readouterr()
+    run(repo, 'stats')
+    rows = {line.split()[0]: line.split()[1:] for line in out_of(capsys).splitlines()}
+    assert rows['feature'] == ['2', '0', '4', '0', '1', '0']   # checked elsewhere while it has no live verdict
+    assert record_live(repo) == 0
+    capsys.readouterr()
+    run(repo, 'stats')
+    rows = {line.split()[0]: line.split()[1:] for line in out_of(capsys).splitlines()}
+    assert rows['feature'] == ['2', '0', '3', '1', '0', '0']   # its e2e closed: exempt, not elsewhere

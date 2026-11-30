@@ -137,6 +137,12 @@ def descends(git: Git, older: str, newer: str) -> bool:
     return git(['merge-base', '--is-ancestor', older, newer]) is not None
 
 
+def is_commit(git: Git, sha: str) -> bool:
+    """The sha names a commit of this repository, on any line (a live check's deploy may be of another branch than
+    HEAD's: it need not be HEAD or an ancestor of it). ``<sha>^{commit}`` can never be read as an option."""
+    return registry.is_sha(sha) and git(['cat-file', '-e', f'{sha}^{{commit}}']) is not None
+
+
 def sha_problems(git: Git, sha: str) -> list[str]:
     """Why a recorded sha does not hold: not a commit here, or not HEAD or one of its ancestors."""
     if not registry.is_sha(sha):

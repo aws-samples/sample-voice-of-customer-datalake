@@ -3,7 +3,7 @@
 A verdict lives at docs/test-verdicts/<item>/<runner>-<hash>.md, ``<hash>`` the first 12 hex digits of sha256 of the
 test id, so one test of one item has one verdict file (a later verdict replaces it; git keeps the earlier ones, and
 the registry keeps every REJECT's evaluator, sha and reasons). The same folder holds the item's decision record
-(decision.md) and exemption record (exemption.md), in the same format (records.py).
+(decision.md), exemption record (exemption.md) and live verdict (live-verdict.md), in the same format (records.py).
 
 An ACCEPT holds its evidence: every check true; the exact pinned command; a ```diff block whose every file is product
 code with at least one changed line that is not a comment (the break the evaluator applied in a scratch tree); a Red
@@ -75,7 +75,7 @@ def reject_files(root: Path, item_id: str, runner: str, test_id: str) -> list[st
 
 
 def record_path(item_id: str, name: str) -> str:
-    """An item's decision.md or exemption.md."""
+    """An item's decision.md, exemption.md or live-verdict.md."""
     return _under(f'{VERDICT_DIR}/{item_id}/{name}')
 
 
@@ -222,7 +222,8 @@ def _is_code(line: str) -> bool:
     return bool(text) and not text.startswith(COMMENT_STARTS)
 
 
-def _normal_path(path: str) -> bool:
+def normal_path(path: str) -> bool:
+    """A normal repository path: relative, no ``..``, ``./``, ``//`` (a break's files, a live verdict's evidence)."""
     return not path.startswith('/') and '..' not in path.split('/') and os.path.normpath(path) == path
 
 
@@ -232,7 +233,7 @@ def _abnormal(path: str) -> str:
 
 def _reject_break_problems(body: str) -> list[str]:
     """A REJECT's break, when it has one, names normal repository paths too (nothing reads it, nothing may abuse it)."""
-    return [_abnormal(f.path) for d in fences(body, 'diff') for f in diff_files(d) if not _normal_path(f.path)]
+    return [_abnormal(f.path) for d in fences(body, 'diff') for f in diff_files(d) if not normal_path(f.path)]
 
 
 def _break_problems(body: str) -> list[str]:
@@ -242,7 +243,7 @@ def _break_problems(body: str) -> list[str]:
         return ['Break: no ```diff block (the break the evaluator applied)']
     out = []
     for f in files:
-        if not _normal_path(f.path):
+        if not normal_path(f.path):
             out.append(_abnormal(f.path))
         elif not is_product_path(f.path):
             out.append(f'Break: {f.path} is not product code (voc-datalake/lambda, frontend/src, lib, the operator '

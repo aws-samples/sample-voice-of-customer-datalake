@@ -126,6 +126,16 @@ def test_a_no_behaviour_exemption_fits_only_an_item_without_behaviour():
         'exemption no-behaviour fits only a no-behaviour or plumbing item']
 
 
+@pytest.mark.parametrize(('change', 'live'), [
+    ({'kind': 'live-only', 'layer': 'e2e'}, True), ({'kind': 'live-only', 'layer': 'all'}, True),
+    ({'kind': 'live-only', 'layer': 'unit'}, False), ({'kind': 'live-only', 'layer': 'regression'}, False),
+    ({'kind': 'platform-only', 'layer': 'e2e'}, False), ({'kind': 'no-user-flow', 'layer': 'e2e'}, False),
+])
+def test_only_a_live_only_exemption_of_e2e_or_all_takes_a_live_verdict(change: dict[str, Any], live: bool):
+    assert registry.live_exemption(exemption(**change)) is live
+    assert registry.live_exemption(None) is False
+
+
 def test_kinds_are_ranked():
     assert [registry.KIND_RANK[k] for k in ('feature', 'fix', 'plumbing', 'no-behaviour')] == [3, 2, 1, 0]
 

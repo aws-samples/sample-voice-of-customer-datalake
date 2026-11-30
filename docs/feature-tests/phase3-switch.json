@@ -5006,6 +5006,29 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.202.01",
+      "aliases": [
+        "7.202.1"
+      ],
+      "title": "Tooling only: the roadmap gate lets a reviewed live-only exemption close an item's e2e layer once a live verdict names the passing live check that proved it.",
+      "source": {
+        "changelog": "7.202.01",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "The change touches no product root: only the gate program (scripts/feature_gate/), its tests (scripts/feature_gate/test/), docs/feature-tests/README.md, the CHANGELOG and the versions. Its tests run in the features: roadmap gate step: the live-verdict section of test_cli.py (the record closes e2e for a reviewed live-only exemption; it does not close for an unreviewed one, for platform-only or for a unit layer; each broken field is a problem; untracked evidence never counts; the command writes it and refuses without the reviewed exemption), and the new cases in test_ratchet.py, test_registry.py and test_verdict.py. With the closing rule removed from ratchet._closed, 8 of them fail.",
+        "proposed_by": "voc-lead-3h/gate-a",
+        "reviewed_by": "voc-eval/106",
+        "reviewed_at": "c4e6dc5f5"
+      }
     }
   ]
 }

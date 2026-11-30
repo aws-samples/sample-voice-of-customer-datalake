@@ -1,12 +1,15 @@
 """The ratchet: the layers each kind of done item needs, its gaps, and docs/feature-tests/allowed-gaps.json.
 
 What a done item needs (docs/feature-tests/README.md, "What each kind needs"):
-  feature       an accepted unit (pytest or vitest) AND an accepted e2e (Playwright)
+  feature       an accepted unit (pytest or vitest) AND an accepted e2e (Playwright, or the live verdict below)
   fix           an accepted regression test (unit or e2e)
   plumbing      an accepted unit
   no-behaviour  a review: an accepted test or a reviewed exemption
 A reviewed exemption of a closing kind (no-user-flow, no-behaviour) closes its own layer (``all``: every layer;
-``review`` is closed by any). A ``platform-only`` or ``live-only`` one is "checked elsewhere": listed, it closes nothing.
+``review`` is closed by any). A ``platform-only`` one is "checked elsewhere": listed, it closes nothing. A
+``live-only`` one of the e2e layer (or ``all``) closes the e2e layer, and only that one, once its live verdict holds
+(live-verdict.md, records.py: the release's live check, its run, sha, time and evidence, for exactly that exemption);
+without one it is checked elsewhere too and closes nothing.
 A planned item needs nothing yet.
 
 The allowed list only shrinks: a gap that is not on it fails (a new gap), a listed gap that is closed fails until
@@ -28,6 +31,7 @@ SHRINK = '`python3 scripts/feature_gate.py baseline --shrink`'
 Gaps = dict[str, list[str]]
 Accepted = Callable[[str, dict[str, Any]], bool]   # (item id, test entry) -> its acceptance holds
 Exempted = Callable[[dict[str, Any]], bool]        # item -> its exemption's review holds
+Live = Callable[[dict[str, Any]], bool]            # item -> its live verdict holds
 
 
 def needs(kind: str) -> list[str]:
@@ -44,8 +48,13 @@ def _exemption_closes(item: dict[str, Any], layer: str, exempted: Exempted) -> b
             and (ex.get('layer') in (layer, 'all') or layer == 'review'))
 
 
-def _closed(layer: str, item: dict[str, Any], accepted: Accepted, exempted: Exempted) -> bool:
-    if _exemption_closes(item, layer, exempted):
+def _live_closes(item: dict[str, Any], layer: str, exempted: Exempted, live: Live) -> bool:
+    """The e2e layer of an item whose live-only exemption (e2e or all) is reviewed and whose live verdict holds."""
+    return layer == 'e2e' and registry.live_exemption(item.get('exemption')) and exempted(item) and live(item)
+
+
+def _closed(layer: str, item: dict[str, Any], accepted: Accepted, exempted: Exempted, live: Live) -> bool:
+    if _exemption_closes(item, layer, exempted) or _live_closes(item, layer, exempted, live):
         return True
     item_id = str(item.get('id'))
     units = any(accepted(item_id, e) for e in item.get('unit', []))
@@ -53,21 +62,24 @@ def _closed(layer: str, item: dict[str, Any], accepted: Accepted, exempted: Exem
     return {'unit': units, 'e2e': e2es}.get(layer, units or e2es)
 
 
-def item_gaps(item: dict[str, Any], accepted: Accepted, exempted: Exempted = _not_reviewed) -> list[str]:
+def item_gaps(item: dict[str, Any], accepted: Accepted, exempted: Exempted = _not_reviewed,
+              live: Live = _not_reviewed) -> list[str]:
     if item.get('status') != 'done':
         return []
-    return [layer for layer in needs(str(item.get('kind'))) if not _closed(layer, item, accepted, exempted)]
+    return [layer for layer in needs(str(item.get('kind'))) if not _closed(layer, item, accepted, exempted, live)]
 
 
 def elsewhere(item: dict[str, Any]) -> str | None:
-    """``platform-only`` / ``live-only`` when the item is checked elsewhere, else None."""
+    """``platform-only`` / ``live-only`` when the item is checked elsewhere, else None (a live-only item closed by its
+    live verdict is counted as closed by the caller, report.py)."""
     ex = item.get('exemption')
     kind = ex.get('kind') if isinstance(ex, dict) else None
     return kind if kind in registry.ELSEWHERE else None
 
 
-def all_gaps(items: list[dict[str, Any]], accepted: Accepted, exempted: Exempted = _not_reviewed) -> Gaps:
-    return {str(it['id']): gaps for it in items if (gaps := item_gaps(it, accepted, exempted))}
+def all_gaps(items: list[dict[str, Any]], accepted: Accepted, exempted: Exempted = _not_reviewed,
+             live: Live = _not_reviewed) -> Gaps:
+    return {str(it['id']): gaps for it in items if (gaps := item_gaps(it, accepted, exempted, live))}
 
 
 def count(gaps: Gaps) -> int:

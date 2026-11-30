@@ -11,6 +11,8 @@
   accept|reject <item> <test> --verdict <file>        an evaluator records a verdict
   exempt <item> --layer L --kind K --reason R         propose an exemption
   review-exemption <item> --record <file>             another session reviews it
+  live-verdict --item X --run R --sha S --time T --evidence P --reason R
+                                          record the live check that closes a reviewed live-only exemption's e2e layer
   run --sha <sha>                         every registered test on one build (a stub: report.py)
 
 A session is ``--session <id>``, else ``$FEATURE_GATE_SESSION``. The base branch is ``$FEATURE_GATE_BASE_REF``
@@ -189,7 +191,7 @@ def cmd_stats(ctx: Ctx, args: argparse.Namespace) -> int:
             chosen = ev.registry.in_slice(registry.slice_by_file(args.section))
         except ValueError as err:
             raise Refused(str(err)) from err
-    for line in report.stats_lines(chosen, ev.gaps(), ev.exempted):
+    for line in report.stats_lines(chosen, ev.gaps(), ev.exempted, ev.live):
         ctx.say(line)
     return 0
 
@@ -406,16 +408,53 @@ def cmd_review_exemption(ctx: Ctx, args: argparse.Namespace) -> int:
     return 0
 
 
+def _plain(args: argparse.Namespace, names: tuple[str, ...]) -> None:
+    """A record line takes one plain line: no newline or control character in any of these arguments."""
+    for name in names:
+        value = getattr(args, name, None) or ''
+        if any(ord(c) < 32 or ord(c) == 127 for c in value):
+            raise Refused(f'--{name} holds a newline or a control character: a record line takes one plain line')
+
+
+def cmd_live_verdict(ctx: Ctx, args: argparse.Namespace) -> int:
+    """Records the live check (by convention the release's `b-` live run: its id, the deployed sha, its time and its
+    evidence) that closes the e2e layer of the item's reviewed live-only exemption; refused without that review, or when the record would not
+    hold (check's own rule, before anything is written)."""
+    session = _session(args)
+    if not registry.ID_RE.fullmatch(args.item):
+        raise Refused(f'{args.item!r} is not an item id')
+    _plain(args, ('run', 'sha', 'time', 'evidence', 'reason'))
+    with registry_lock(ctx.root):
+        item = _item(registry.load(ctx.root), args.item)
+        ex = item.get('exemption')
+        if not registry.live_exemption(ex):
+            raise Refused(f'{args.item} has no live-only exemption of the e2e layer (or all): a live verdict closes only '
+                          'that (exempt --kind live-only, then another session review-exemption)')
+        base = _read_base(ctx)
+        base_item = base.registry.by_id.get(args.item) if base.registry else None
+        why, reviewed = checks.exemption_review(ctx, item, base_item, base.fork if base.registry is not None else None)
+        if not reviewed:
+            raise Refused('\n  '.join([(f"{args.item}'s live-only exemption is not reviewed, or its review does not "
+                                        'hold: another session reviews it first (review-exemption)'), *why]))
+        rel = verdict.record_path(args.item, records.LIVE_VERDICT)
+        front = {'item': args.item, 'change': records.exemption_change(ex), 'run': args.run, 'sha': args.sha,
+                 'time': args.time, 'evidence': args.evidence, 'result': records.LIVE_RESULT, 'recorded_by': session}
+        problems = checks.live_verdict_problems(ctx, args.item, ex, front, args.reason)
+        if problems:
+            raise Refused('\n  '.join(['the live verdict does not hold:', *problems]))
+        records.write_live(ctx.root, rel, front, args.reason)
+    ctx.say(f'recorded the live verdict of run {args.run} on {args.sha} for {args.item} ({rel}): it closes the e2e '
+            f'layer of {front["change"]}')
+    return 0
+
+
 def _decision_of(args: argparse.Namespace) -> tuple[str, str]:
     """(the session, the record) of a propose-change / review-change: the item's decision.md, or with ``--retire``
     the record that lets that rejected test leave the registry."""
     session = _session(args)
     if not registry.ID_RE.fullmatch(args.item):
         raise Refused(f'{args.item!r} is not an item id')
-    for name in ('change', 'reason', 'tree', 'sha', 'retire', 'rewrite'):
-        value = getattr(args, name, None) or ''
-        if any(ord(c) < 32 or ord(c) == 127 for c in value):
-            raise Refused(f'--{name} holds a newline or a control character: a record line takes one plain line')
+    _plain(args, ('change', 'reason', 'tree', 'sha', 'retire', 'rewrite'))
     if getattr(args, 'retire', None) and getattr(args, 'rewrite', None):
         raise Refused('a record is either --retire or --rewrite')
     if getattr(args, 'retire', None):
@@ -515,6 +554,14 @@ def _parser() -> argparse.ArgumentParser:
     rev.add_argument('item')
     rev.add_argument('--record', required=True)
     rev.add_argument('--session')
+    live = sub.add_parser('live-verdict', help="record the live check that closes a reviewed live-only exemption's e2e")
+    live.add_argument('--item', required=True)
+    live.add_argument('--run', required=True, help='the live run id')
+    live.add_argument('--sha', required=True, help='the deployed commit (40 hex digits)')
+    live.add_argument('--time', required=True, help='when it ran, YYYY-MM-DDTHH:MM:SSZ (UTC)')
+    live.add_argument('--evidence', required=True, help="the run's output, a repository path git holds (tracked or staged)")
+    live.add_argument('--reason', required=True)
+    live.add_argument('--session')
     run = sub.add_parser('run', help='every registered test on one build (stub)')
     run.add_argument('--sha', required=True)
     return p
@@ -522,8 +569,8 @@ def _parser() -> argparse.ArgumentParser:
 
 COMMANDS = {'check': cmd_check, 'seed': cmd_seed, 'baseline': cmd_baseline, 'stats': cmd_stats,
             'register': cmd_register, 'brief': cmd_brief, 'accept': cmd_accept, 'reject': cmd_reject,
-            'exempt': cmd_exempt, 'review-exemption': cmd_review_exemption, 'propose-change': cmd_propose_change,
-            'review-change': cmd_review_change, 'run': cmd_run}
+            'exempt': cmd_exempt, 'review-exemption': cmd_review_exemption, 'live-verdict': cmd_live_verdict,
+            'propose-change': cmd_propose_change, 'review-change': cmd_review_change, 'run': cmd_run}
 
 
 def main(argv: list[str], root: Path | None = None, git: gitio.Git | None = None) -> int:

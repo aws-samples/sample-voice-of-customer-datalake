@@ -263,3 +263,11 @@ def test_the_verdict_path_follows_the_convention():
     with pytest.raises(ValueError, match='under docs/test-verdicts'):
         verdict.verdict_path('../../etc', 'pytest', planted.PYTEST_ID)
     assert verdict.record_path('7.76.00', 'decision.md') == 'docs/test-verdicts/7.76.00/decision.md'
+
+
+@pytest.mark.parametrize(('path', 'normal'), [
+    ('docs/live-checks/run-1.txt', True), ('../x.txt', False), ('docs/../x.txt', False), ('/etc/x', False),
+    ('./docs/x.txt', False), ('docs//x.txt', False),
+])
+def test_a_normal_repository_path(path: str, normal: bool):
+    assert verdict.normal_path(path) is normal

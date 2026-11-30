@@ -28,20 +28,23 @@ def _row(name: str, values: list[int]) -> str:
     return f'{name:<14} ' + ' '.join(f'{v:>{len(c)}}' for v, c in zip(values, COLUMNS, strict=True))
 
 
-def stats_lines(items: list[dict[str, Any]], gaps: dict[str, list[str]], exempted: set[str]) -> list[str]:
-    """Per kind: items, proven (done, no gap), gaps (layers), exempt (a reviewed exemption that closes a layer),
-    elsewhere (a reviewed platform-only / live-only exemption: checked elsewhere, closing nothing), uncertain kinds."""
+def stats_lines(items: list[dict[str, Any]], gaps: dict[str, list[str]], exempted: set[str],
+                live: frozenset[str] | set[str] = frozenset()) -> list[str]:
+    """Per kind: items, proven (done, no gap), gaps (layers), exempt (a reviewed exemption that closes a layer: a
+    live-only one closed by its live verdict too), elsewhere (a reviewed platform-only / live-only exemption with no
+    live verdict that holds: checked elsewhere, closing nothing), uncertain kinds."""
     rows = [f'{"kind":<14} ' + ' '.join(COLUMNS)]
     totals = [0] * len(COLUMNS)
     for kind in registry.KINDS:
         of_kind = [it for it in items if it.get('kind') == kind]
         reviewed = [it for it in of_kind if str(it['id']) in exempted]
+        closing = [it for it in reviewed if not ratchet.elsewhere(it) or str(it['id']) in live]
         row = [
             len(of_kind),
             sum(1 for it in of_kind if it.get('status') == 'done' and str(it['id']) not in gaps),
             sum(len(gaps.get(str(it['id']), [])) for it in of_kind),
-            sum(1 for it in reviewed if not ratchet.elsewhere(it)),
-            sum(1 for it in reviewed if ratchet.elsewhere(it)),
+            len(closing),
+            len(reviewed) - len(closing),
             sum(1 for it in of_kind if it.get('uncertain')),
         ]
         totals = [a + b for a, b in zip(totals, row, strict=True)]

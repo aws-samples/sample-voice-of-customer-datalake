@@ -21,6 +21,10 @@ def reviewed(_item: dict[str, Any]) -> bool:
     return True
 
 
+def unreviewed(_item: dict[str, Any]) -> bool:
+    return False
+
+
 @pytest.mark.parametrize(('kind', 'needs'), [
     ('feature', ['unit', 'e2e']), ('fix', ['regression']), ('plumbing', ['unit']), ('no-behaviour', ['review']),
 ])
@@ -71,6 +75,37 @@ def test_checked_elsewhere_closes_no_gap(kind: str):
     item = planted.item('7.76.00', 'feature', exemption=ex(kind=kind, layer='all'))
     assert ratchet.item_gaps(item, never, reviewed) == ['unit', 'e2e']
     assert ratchet.elsewhere(item) == kind
+
+
+# ---- a live verdict ----
+
+def live(_item: dict[str, Any]) -> bool:
+    return True
+
+
+@pytest.mark.parametrize('layer', ['e2e', 'all'])
+def test_a_live_verdict_closes_the_e2e_layer_of_a_reviewed_live_only_exemption(layer: str):
+    item = planted.item('7.76.00', 'feature', exemption=ex(kind='live-only', layer=layer))
+    assert ratchet.item_gaps(item, never, reviewed, live) == ['unit']   # the unit layer stays: e2e only
+    assert ratchet.all_gaps([item], never, reviewed, live) == {'7.76.00': ['unit']}
+
+
+def test_a_live_verdict_closes_nothing_without_the_exemptions_review():
+    item = planted.item('7.76.00', 'feature', exemption=ex(kind='live-only'))
+    assert ratchet.item_gaps(item, never, unreviewed, live) == ['unit', 'e2e']
+
+
+@pytest.mark.parametrize(('kind', 'layer'), [('platform-only', 'e2e'), ('platform-only', 'all'), ('live-only', 'unit'),
+                                             ('live-only', 'regression')])
+def test_a_live_verdict_closes_nothing_beside_another_exemption(kind: str, layer: str):
+    item = planted.item('7.76.00', 'feature', exemption=ex(kind=kind, layer=layer))
+    assert ratchet.item_gaps(item, never, reviewed, live) == ['unit', 'e2e']
+
+
+@pytest.mark.parametrize(('kind', 'gap'), [('fix', 'regression'), ('no-behaviour', 'review'), ('plumbing', 'unit')])
+def test_a_live_verdict_closes_only_the_e2e_layer_never_another(kind: str, gap: str):
+    item = planted.item('7.76.00', kind, exemption=ex(kind='live-only', layer='all'))
+    assert ratchet.item_gaps(item, never, reviewed, live) == [gap]
 
 
 GAPS = {'6.05.00': ['unit', 'e2e'], '7.75.01': ['review']}

@@ -1,5 +1,5 @@
-"""The evaluation behind ``check``: every item, test entry, verdict, exemption, and the changes the base branch's
-registry would refuse without a reviewed decision record (docs/feature-tests/README.md)."""
+"""The evaluation behind ``check``: every item, test entry, verdict, exemption, live verdict, and the changes the base
+branch's registry would refuse without a reviewed decision record (docs/feature-tests/README.md)."""
 from __future__ import annotations
 
 import json
@@ -35,6 +35,7 @@ class Evaluation:
     problems: list[str] = field(default_factory=list)
     accepted: set[tuple[str, str]] = field(default_factory=set)   # (item id, test id) whose acceptance holds
     exempted: set[str] = field(default_factory=set)               # items whose exemption's review holds
+    live: set[str] = field(default_factory=set)                   # items whose live verdict holds (and closes e2e)
     refined: dict[str, list[str]] = field(default_factory=dict)   # an item -> the slice items a decision put in its place
     tests: int = 0
     base_commit: str | None = None                                # the base branch's commit, when there is one
@@ -46,8 +47,11 @@ class Evaluation:
     def is_exempted(self, item: dict[str, Any]) -> bool:
         return str(item.get('id')) in self.exempted
 
+    def is_live(self, item: dict[str, Any]) -> bool:
+        return str(item.get('id')) in self.live
+
     def gaps(self) -> ratchet.Gaps:
-        return ratchet.all_gaps(self.registry.items, self.is_accepted, self.is_exempted)
+        return ratchet.all_gaps(self.registry.items, self.is_accepted, self.is_exempted, self.is_live)
 
 
 def changelog(root: Path) -> str:
@@ -342,9 +346,9 @@ def exemption_problems(ctx: Ctx, item_id: str, ex: dict[str, Any], sha: str, bas
     return out
 
 
-def _exemption(ctx: Ctx, item: dict[str, Any], base_item: dict[str, Any] | None,
-               base_commit: str | None) -> tuple[list[str], bool]:
-    """The exemption's problems, and whether its review holds."""
+def exemption_review(ctx: Ctx, item: dict[str, Any], base_item: dict[str, Any] | None,
+                     base_commit: str | None) -> tuple[list[str], bool]:
+    """The exemption's problems, and whether its review holds (check's rule; live-verdict asks it too)."""
     ex = item['exemption']
     if not ex or ex['reviewed_by'] is None:
         return [], False
@@ -356,16 +360,82 @@ def _exemption(ctx: Ctx, item: dict[str, Any], base_item: dict[str, Any] | None,
     return [f'exemption: {p}' for p in out], not out
 
 
+LIVE_CHECKS = 'docs/live-checks'
+
+
+def _evidence_present(ctx: Ctx, path: str) -> bool:
+    """A regular file of the tree (never reached through a link) that git also holds as a regular file in its index,
+    tracked or staged: an untracked file would pass a local check and fail on a clean checkout, so it never counts."""
+    full = ctx.root / path
+    return registry.link_on_path(full, ctx.root) is None and full.is_file() and gitio.staged_file(ctx.git, path)
+
+
+def _evidence_problems(ctx: Ctx, item_id: str, evidence: str, run: str, sha: str) -> list[str]:
+    """The evidence is the run's own output for this item: under docs/live-checks/<item>/, a file of the tree and of
+    git's index, and its text names the run id and the deployed sha (so CHANGELOG.md or any other tracked file is no
+    evidence). It cannot prove the run passed: the reviewer reads the file."""
+    folder = f'{LIVE_CHECKS}/{item_id}/'
+    if not evidence.startswith(folder):
+        return [f'the evidence {evidence} is not under {folder} (keep the run\'s output with the item)']
+    if not _evidence_present(ctx, evidence):
+        return [(f'the evidence {evidence} is not a file of the tree that git holds as a regular file (track or '
+                 'stage it)')]
+    text = (ctx.root / evidence).read_text(encoding='utf-8', errors='replace')
+    return [f'the evidence {evidence} does not name the {what} {value} (it must be the run\'s own output)'
+            for what, value in (('run', run), ('sha', sha)) if value and value not in text]
+
+
+def live_verdict_problems(ctx: Ctx, item_id: str, ex: Any, front: dict[str, str], reasons: str) -> list[str]:
+    """Why a live verdict does not hold for the item's exemption: it sits beside a live-only exemption of the e2e layer
+    (or all), its words are of that exemption (records.live_problems), its sha is a commit of this repository (any line:
+    the deploy may be of another branch) and its evidence the run's own output (``_evidence_problems``). Whether the
+    exemption's review holds is the caller's (check: exemption_review)."""
+    if not registry.live_exemption(ex):
+        what = f'exemption {ex.get("layer")} {ex.get("kind")}' if isinstance(ex, dict) else 'no exemption'
+        return [(f'a live verdict closes only a reviewed live-only exemption of the e2e layer (or all); {item_id} has '
+                 f'{what}: remove {verdict.record_path(item_id, records.LIVE_VERDICT)}, or exempt it --kind live-only '
+                 '--layer e2e and have another session review it')]
+    rel = verdict.record_path(item_id, records.LIVE_VERDICT)
+    out = records.live_problems(front, reasons, rel=rel, item_id=item_id, change=records.exemption_change(ex))
+    sha = front.get('sha', '')
+    if registry.TREE_RE.fullmatch(sha) and not gitio.is_commit(ctx.git, sha):
+        out.append(f'the sha {sha} is not a commit of this repository (fetch the deployed commit)')
+    evidence = front.get('evidence', '')
+    if evidence and verdict.normal_path(evidence):
+        out += _evidence_problems(ctx, item_id, evidence, front.get('run', ''), sha)
+    return out
+
+
+def _live_verdict(ctx: Ctx, item: dict[str, Any], reviewed: bool) -> tuple[list[str], bool]:
+    """The item's live verdict's problems, and whether it closes the e2e layer (no file: nothing to say, it closes
+    nothing). A record that does not hold, or one with no reviewed live-only exemption, is a problem."""
+    item_id = str(item['id'])
+    rel = verdict.record_path(item_id, records.LIVE_VERDICT)
+    path = ctx.root / rel
+    if not path.exists() and not path.is_symlink():
+        return [], False
+    front, reasons, error = records.read_live(ctx.root, rel)
+    out = [error] if error else live_verdict_problems(ctx, item_id, item['exemption'], front, reasons)
+    if not out and not reviewed:
+        out = [(f"{item_id}'s live-only exemption is not reviewed, or its review does not hold: it closes nothing "
+                'until another session reviews it (review-exemption)')]
+    return [f'live verdict: {p}' for p in out], not out
+
+
 def _item_problems(ctx: Ctx, ev: Evaluation, item: dict[str, Any], released: set[str],
                    base_item: dict[str, Any] | None) -> list[str]:
     shape = registry.item_problems(item)
     if shape:
         return shape
     out = _placement(ev.registry, item, released)
-    exemption, reviewed = _exemption(ctx, item, base_item, ev.base_commit)
+    exemption, reviewed = exemption_review(ctx, item, base_item, ev.base_commit)
     out += exemption
     if reviewed:
         ev.exempted.add(str(item['id']))
+    live, closes = _live_verdict(ctx, item, reviewed)
+    out += live
+    if closes:
+        ev.live.add(str(item['id']))
     seen: set[str] = set()
     keys: dict[tuple[str, str], str] = {}
     for layer in ('unit', 'e2e'):

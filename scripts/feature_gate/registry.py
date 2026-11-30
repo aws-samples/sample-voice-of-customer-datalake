@@ -3,6 +3,11 @@
 An item: {id, aliases[], title, source{changelog, doc}, kind, status, unit[], e2e[], exemption}, plus optional
 ``uncertain`` (why its kind is a guess). Test entries are checked by cli.py; this module checks the item's own shape.
 docs/feature-tests/README.md is the schema's prose.
+
+What a reviewed exemption closes is its kind's: ``no-user-flow`` and ``no-behaviour`` close their own layer
+(CLOSING_EXEMPTIONS); ``platform-only`` closes nothing (checked elsewhere); ``live-only`` of the e2e layer or all
+closes the e2e layer once its live verdict holds (records.py's live-verdict.md, by convention the release's `b-`
+live check), and nothing without one.
 """
 from __future__ import annotations
 
@@ -11,7 +16,7 @@ import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeGuard
 
 REGISTRY_DIR = 'docs/feature-tests'
 KINDS = ('feature', 'plumbing', 'fix', 'no-behaviour')
@@ -20,7 +25,9 @@ STATUSES = ('done', 'planned')
 LAYERS = ('unit', 'e2e', 'regression', 'all')
 EXEMPTION_KINDS = ('no-user-flow', 'no-behaviour', 'platform-only', 'live-only')
 CLOSING_EXEMPTIONS = ('no-user-flow', 'no-behaviour')    # a reviewed one closes its layer
-ELSEWHERE = ('platform-only', 'live-only')                   # checked elsewhere: listed, closes nothing
+ELSEWHERE = ('platform-only', 'live-only')                   # checked elsewhere: listed, closes nothing on its own
+LIVE_ONLY = 'live-only'
+LIVE_LAYERS = ('e2e', 'all')   # a reviewed live-only exemption of these closes e2e once its live verdict holds
 EXEMPTION_KEYS = ('layer', 'kind', 'reason', 'proposed_by', 'reviewed_by', 'reviewed_at')
 ITEM_KEYS = ('id', 'aliases', 'title', 'source', 'kind', 'status', 'unit', 'e2e', 'exemption')
 OPTIONAL_KEYS = ('uncertain',)
@@ -37,6 +44,11 @@ def is_session(value: object) -> bool:
 
 def is_sha(value: object) -> bool:
     return isinstance(value, str) and SHA_RE.fullmatch(value) is not None
+
+
+def live_exemption(ex: object) -> TypeGuard[dict[str, Any]]:
+    """A live-only exemption whose e2e layer a live verdict may close: of the e2e layer, or all."""
+    return isinstance(ex, dict) and ex.get('kind') == LIVE_ONLY and ex.get('layer') in LIVE_LAYERS
 
 
 @dataclass(frozen=True)

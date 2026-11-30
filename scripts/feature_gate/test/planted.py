@@ -205,7 +205,9 @@ class FakeGit:
                  missing: tuple[str, ...] = (), forks: dict[str, str] | None = None,
                  head2: str | None = None, history: tuple[str, ...] = (),
                  staged: dict[str, str] | None = None) -> None:
-        self.staged = staged or {}    # the index: path -> mode ('100644', '120000', …); empty: nothing staged
+        # The index: path -> mode ('100644', '120000', …). None: the planted live check's evidence is tracked (as a
+        # real repository's would be); {}: nothing is in the index.
+        self.staged = {LIVE_EVIDENCE: '100644'} if staged is None else staged
         self.head2 = head2            # HEAD's second parent (a PR's merge ref: the PR's own head), None: no merge
         self.history = history        # the versions package.json held on the first-parent line, newest first
         self.boots: dict[str, str] = {}   # tip -> its bootstrap commit (empty: the oldest history commit, any tip)
@@ -339,6 +341,18 @@ def record_text(*, item_id: str, change: str, proposed_by: str = 'h2/a', reviewe
     front = [f'item: {item_id}', f'change: {change}', f'proposed_by: {proposed_by}', f'reviewer: {reviewer}',
              f'sha: {sha}', f'tree: {TREE}']
     return document(front, {'Reasons': reasons})
+
+
+LIVE_EVIDENCE = 'docs/live-checks/7.76.00/run-41.txt'
+LIVE_TIME = '2026-11-30T08:15:00Z'
+
+
+def live_text(*, item_id: str, change: str, **front: str) -> str:
+    """A live verdict (docs/test-verdicts/<item>/live-verdict.md); ``front`` replaces a field (``reasons`` the body)."""
+    fields = {'item': item_id, 'change': change, 'run': 'b-live-41', 'sha': BASE_SHA, 'time': LIVE_TIME,
+              'evidence': LIVE_EVIDENCE, 'result': 'pass', 'recorded_by': 'live-b/1'} | front
+    reasons = fields.pop('reasons', 'The b- live check ran the flow on the deployed stack and passed.')
+    return document([f'{key}: {value}' for key, value in fields.items()], {'Reasons': reasons})
 
 
 def verdict_file(root: Path, item_id: str, runner: str, test: str, text: str) -> str:

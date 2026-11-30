@@ -113,7 +113,7 @@ A released version can never be `planned`.
 
 | Kind | A done item needs |
 |---|---|
-| feature | an accepted unit test (pytest or vitest) and an accepted e2e test (Playwright) |
+| feature | an accepted unit test (pytest or vitest) and an accepted e2e test (Playwright), or for the e2e layer a reviewed `live-only` exemption (e2e or all layers) with a live verdict that holds |
 | fix | an accepted regression test, of either layer |
 | plumbing | an accepted unit test, or a reviewed `no-behaviour` exemption (unit or all layers) |
 | no-behaviour | a review: an accepted test, or a reviewed exemption |
@@ -122,7 +122,8 @@ Each layer a done item lacks is a **gap** (`unit`, `e2e`, `regression`, `review`
 gaps allowed today, and `check` fails on a gap not in it (a new release that is not proven), on a listed gap that
 closed (run `python3 scripts/feature_gate.py baseline --shrink`, which only drops lines), and on a listed gap that the
 base branch's own list does not hold. `baseline --init` wrote the list once, on 7.105.00, when no test was registered:
-every done item's every layer.
+every done item's every layer. A live verdict closes the `e2e` layer and only that one: never `unit`, nor a fix's
+`regression` or a no-behaviour item's `review`, whatever the exemption's layer.
 
 ## The seeded kind and the base branch
 
@@ -290,10 +291,42 @@ run, such as a desktop build) or `live-only`. An exemption goes through
 the same flow as a test: `exempt` proposes it (`proposed_by`, `reviewed_by` and `reviewed_at` null), and another
 session reviews it with `review-exemption` and the record `docs/test-verdicts/<item>/exemption.md` (written like a
 decision record, `change: exemption <layer> <kind> <first 12 hex digits of sha256 of its reason>`, so a changed
-reason is a new exemption). Only a reviewed `no-user-flow` or `no-behaviour` exemption
-closes a gap. **`platform-only` and `live-only` are "checked elsewhere"**: listed by `stats`, they close nothing, since
-nothing in this gate runs them. An exemption changed after its review no longer matches its record and fails
-`check` until it is reviewed again. Exemptions are rare.
+reason is a new exemption). A reviewed `no-user-flow` or `no-behaviour` exemption closes a gap.
+**`platform-only` and `live-only` are "checked elsewhere"**: listed by `stats`, they close nothing on their own, since
+nothing in this gate runs them. The one way out is a **live verdict** (below): a reviewed `live-only` exemption of the
+`e2e` layer (or `all`) closes the `e2e` layer once its live verdict holds, and `stats` then counts it as exempt, not
+elsewhere. `platform-only` never closes anything. An exemption changed after its review no longer matches its record
+and fails `check` until it is reviewed again. Exemptions are rare.
+
+### A live verdict
+
+`docs/test-verdicts/<item>/live-verdict.md` names the live check that ran the item's flow on a deployment (by
+convention the release's `b-` live check; the gate does not check whose run it was): written like a verdict, front
+matter `item`, `change` (the item's exemption's own words above,
+exactly, so the record holds for that exemption and no other: an exemption edited after the live check is a new one,
+and its live verdict no longer holds), `run` (the live run's id), `sha` (the deployed commit, 40 hex digits; it must be
+a commit of this repository, on any line: the deploy may be of the landing branch, so it need not be HEAD or an
+ancestor of it; this proves only that the commit exists), `time` (when it ran, `YYYY-MM-DDTHH:MM:SSZ`, UTC; checked
+for its form only), `evidence` (the run's own output: a file under `docs/live-checks/<item>/`, a regular file of the
+tree never reached through a link, that git also holds in its index, tracked or staged, since an untracked file
+would pass a local check and fail on a clean checkout; and its text names the record's `run` and `sha`, so another
+tracked file, or the output of another deploy, is no evidence),
+`result` (`pass`: nothing else closes anything) and `recorded_by` (a session id), then `## Reasons`.
+
+```
+python3 scripts/feature_gate.py live-verdict --item 7.101.00 --run b-live-41 --sha <deployed commit> \
+  --time 2026-11-30T08:15:00Z --evidence docs/live-checks/7.101.00/run-41.txt --reason "…"
+```
+
+writes it, with `recorded_by` the session (`--session`, else `$FEATURE_GATE_SESSION`). It refuses when the item has no
+`live-only` exemption of the `e2e` layer (or `all`), when that exemption's review does not hold, and when the record
+would not hold (`check`'s own rule, before anything is written); a later live check replaces the record (git keeps
+the earlier). In `check`, a live verdict that does not hold is a problem on its item (`live verdict: …`), and so is
+one beside any other exemption or beside an exemption whose review does not hold: it closes nothing, never silently.
+What it does not prove: that the run really passed, that it was the `b-` check, or that the deploy held the item's
+code. Like a verdict's evidence, the record and its evidence file are checked as written; the run's own log is the
+evidence a reviewer reads. Allowed for now, pending the owner: any session may record it (the exemption's proposer
+too), a run before the exemption's review counts, and so does any commit of the repository as the deployed sha.
 
 ## The verdicts
 
@@ -351,16 +384,18 @@ saw), not checked against anything.
 | `reject <item> <test> --verdict <file>` | records a REJECT (its file `<runner>-<hash>.reject-<n>.md`); the second one marks the test for a rewrite |
 | `exempt <item> --layer L --kind K --reason R` | proposes an exemption |
 | `review-exemption <item> --record <file>` | another session reviews it |
+| `live-verdict --item X --run R --sha S --time T --evidence P --reason "…"` | records the live check that closes a reviewed `live-only` exemption's `e2e` layer (`live-verdict.md`); refused without that reviewed exemption or when the record would not hold |
 | `run --sha <sha>` | the full run per build: a stub for now (TODO, `scripts/feature_gate/report.py`) |
 
 Run from the repository root: `bash scripts/pinned.sh python scripts/feature_gate.py <command>`. The package:
 `scripts/feature_gate/registry.py` (the files and the item schema), `scripts/feature_gate/items.py` (the CHANGELOG's
 releases, the kinds and the seed), `scripts/feature_gate/resolve.py`, `scripts/feature_gate/pytest_static.py` and
 `scripts/feature_gate/jsscan.py` (a test's static resolution, digest and command), `scripts/feature_gate/verdict.py`
-(the verdict files), `scripts/feature_gate/records.py` (decision and exemption records), `scripts/feature_gate/gitio.py`
-(the base branch and the recorded shas), `scripts/feature_gate/ratchet.py` (the gaps and the allowed list),
-`scripts/feature_gate/checks.py` (the evaluation behind `check`), `scripts/feature_gate/report.py` (stats, the brief,
-the run), `scripts/feature_gate/lock.py` (`scripts/suite-lock.sh`) and `scripts/feature_gate/cli.py`. Its tests:
+(the verdict files), `scripts/feature_gate/records.py` (decision and exemption records, and the live verdict),
+`scripts/feature_gate/gitio.py` (the base branch and the recorded shas), `scripts/feature_gate/ratchet.py` (the gaps
+and the allowed list), `scripts/feature_gate/checks.py` (the evaluation behind `check`), `scripts/feature_gate/report.py`
+(stats, the brief, the run), `scripts/feature_gate/lock.py` (`scripts/suite-lock.sh`) and
+`scripts/feature_gate/cli.py`. Its tests:
 `bash scripts/pinned.sh python -m pytest -q -c scripts/feature_gate/pytest.ini scripts/feature_gate/test`.
 
 ### The full run per build (TODO)
