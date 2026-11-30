@@ -139,7 +139,7 @@ class TestDeleteProject:
     def test_the_fence_and_the_tombstone_share_one_utc_reading(self):
         table, batch = _table_with_batch()
         with patch.object(projects, 'projects_table', table), \
-                patch.object(projects, '_start_project_deletion') as fence, \
+                patch.object(projects, '_start_project_deletion', return_value=None) as fence, \
                 patch.object(projects, '_iter_partition_keys', return_value=iter(())), \
                 patch.object(projects, '_delete_project_job_rows'), \
                 patch.object(projects, '_sweep_project_objects'):
@@ -513,7 +513,7 @@ class TestDeleteProjectSweepsBothPartitionsAndCollectsPersonaIds:
     def _delete(self, project_keys: list[dict], version_keys: list[dict]):
         table, batch = _table_with_batch()
         with patch.object(projects, 'projects_table', table), \
-                patch.object(projects, '_start_project_deletion'), \
+                patch.object(projects, '_start_project_deletion', return_value=None), \
                 patch.object(projects, '_iter_partition_keys',
                              side_effect=[iter(project_keys), iter(version_keys)]) as keys, \
                 patch.object(projects, '_delete_project_job_rows') as jobs, \

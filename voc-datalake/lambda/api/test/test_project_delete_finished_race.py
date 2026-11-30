@@ -1,0 +1,104 @@
+"""A retry of a stopped delete never puts a delete another run finished back to ``deleting``.
+
+Two runs of a project's delete: A reads the project's ``META`` (a stopped delete, status ``deleting``), then B finishes
+the delete (status ``deleted``) before A's fence. Before this fix A's fence (``_start_project_deletion``'s
+``mark_existing``, conditioned only on the ``META`` existing) set the status back to ``deleting``, so a stop of A after
+it lost the finished state: the project read as a delete still running, and its finished delete's lost audit row
+could never be written (api/projects.py ``_record_a_finished_delete`` answers only a finished one). Now the fence
+refuses a finished ``META`` and A takes the finished delete's path (only a missing audit row, else nothing).
+"""
+from __future__ import annotations
+
+import contextlib
+from collections.abc import Iterator
+from typing import Any
+from unittest.mock import patch
+
+import pytest
+from moto import mock_aws
+from moto_helpers import projects_module_world
+
+BUCKET = 'test-raw-data-bucket'
+ADMIN = {'sub': 'sub-dan', 'kind': 'admin'}
+STOPPED = {'pk': 'PROJECT#p1', 'sk': 'META', 'project_id': 'p1', 'status': 'deleting',
+           'deletion_started_at': '2026-11-20T10:00:00+00:00'}
+
+
+@pytest.fixture
+def table() -> Iterator[Any]:
+    with mock_aws(), projects_module_world(BUCKET) as (projects, _jobs, _s3):
+        yield projects
+
+
+def _meta(table: Any) -> dict:
+    return table.get_item(Key={'pk': 'PROJECT#p1', 'sk': 'META'}, ConsistentRead=True)['Item']
+
+
+def _b_finishes(table: Any) -> None:
+    """B's finish of the delete: its META marked ``deleted``, with B's time."""
+    table.update_item(Key={'pk': 'PROJECT#p1', 'sk': 'META'},
+                      UpdateExpression='SET #status = :deleted, deleted_at = :at',
+                      ExpressionAttributeNames={'#status': 'status'},
+                      ExpressionAttributeValues={':deleted': 'deleted', ':at': '2026-11-20T10:05:00+00:00'})
+
+
+def _finish_in_between(table: Any) -> Any:
+    """B finishes the delete between A's read of META and A's fence (its row written at its decision)."""
+    import projects
+
+    real = projects._start_project_deletion
+
+    def b_then_a(*args: Any, **kwargs: Any) -> Any:
+        _b_finishes(table)
+        table.put_item(Item={'pk': 'AUDIT#delete', 'sk': 'project#p1', 'kind': 'project',
+                             'target': {'project_id': 'p1'}, 'actor': ADMIN,
+                             'deleted_at': '2026-11-20T10:00:00+00:00'})
+        return real(*args, **kwargs)
+
+    return patch.object(projects, '_start_project_deletion', side_effect=b_then_a)
+
+
+def test_a_retry_that_stops_after_its_fence_leaves_a_finished_delete_finished(table):
+    """A's stop after its fence (here in its review links' sweep) leaves B's finished delete as B left it."""
+    import projects
+
+    table.put_item(Item=STOPPED)
+    with _finish_in_between(table), \
+            patch.object(projects, '_delete_project_review_links', side_effect=RuntimeError('A stopped')) as links, \
+            contextlib.suppress(RuntimeError):
+        projects.delete_project('p1', actor=ADMIN)
+    meta = _meta(table)
+    # Since the fix A never reaches its sweeps (the stop there is the old code's path).
+    assert (meta['status'], meta['deleted_at'], links.call_count) == ('deleted', '2026-11-20T10:05:00+00:00', 0)
+
+
+def test_b_finishing_after_as_fence_leaves_bs_time_and_one_row(table):
+    """B finishes between A's fence and A's own finish: A's sweeps find only leftovers, its row is B's (one key), and
+    its finish keeps B's ``deleted_at`` (``if_not_exists``)."""
+    import projects
+
+    table.put_item(Item=STOPPED)
+    real = projects._delete_project_review_links
+
+    def b_finishes_then_a_sweeps(*args: Any, **kwargs: Any) -> Any:
+        _b_finishes(table)
+        return real(*args, **kwargs)
+
+    with patch.object(projects, '_delete_project_review_links', side_effect=b_finishes_then_a_sweeps):
+        assert projects.delete_project('p1', actor=ADMIN) == {'success': True}
+    rows = [row for row in table.scan(ConsistentRead=True)['Items'] if row['pk'] == 'AUDIT#delete']
+    meta = _meta(table)
+    assert (meta['status'], meta['deleted_at'], [row['sk'] for row in rows]) == (
+        'deleted', '2026-11-20T10:05:00+00:00', ['project#p1'])
+
+
+def test_a_retry_that_finds_the_delete_finished_writes_nothing_more(table):
+    """A takes the finished delete's path: B's row is there, so nothing is written and no sweep runs again."""
+    import projects
+
+    table.put_item(Item=STOPPED)
+    swept: list[str] = []
+    with _finish_in_between(table), \
+            patch.object(projects, '_delete_project_review_links', side_effect=lambda *_a, **_k: swept.append('links')):
+        answer = projects.delete_project('p1', actor=ADMIN)
+    assert (answer, swept, _meta(table)['status']) == ({'success': True, 'recorded': False}, [], 'deleted')

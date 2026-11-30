@@ -17,6 +17,52 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.201.00] - 2026-11-29
+
+A fix (a bug in the project delete, found in 7.199.00's review): a retry of a stopped delete could put a delete
+another run had finished back to `deleting`.
+
+### Fixed
+
+- **A finished delete set back to `deleting`.** Two runs of a project's delete: A reads the project's `META` (a
+  stopped delete, status `deleting`), then B finishes the delete (status `deleted`, its audit row written) before A's
+  fence. A's fence (`lambda/api/projects.py` `_start_project_deletion`'s mark, conditioned only on the `META`
+  existing) set the status back to `deleting`, and A re-ran every sweep; a stop of A after its fence then left the
+  project reading as a delete still running, its finished state lost (and a lost audit row of it could no longer be
+  written: `_record_a_finished_delete` answers only a finished delete). Now the mark refuses a `deleted` `META`; when
+  both the mark and the marker's put are refused, the fence reads the `META` again (strongly consistent) and hands a
+  finished one back (else, a `META` that raced into existence, it tries again), and `delete_project` takes the
+  finished delete's path with it (only a missing audit row, else nothing, which the route answers with the project's
+  404). A finished delete is never reopened. The finished path is now one: `delete_project`'s own early check of a
+  `META` already `deleted` (7.199.00) is gone, and the fence answers both cases (finished before this run read the
+  `META`, or since), so one break of it (the fence's answer not taken, or not given) turns 7.199.00's
+  finished-delete tests red as well as this release's. B finishing after A's fence was already safe and is pinned too: A's
+  sweeps find only leftovers, its row is B's (one key) and its finish keeps B's `deleted_at`.
+
+### Tests
+
+- `lambda/api/test/test_project_delete_finished_race.py` (new, moto): B finishes between A's read and A's fence;
+  A stopping after its fence leaves B's finished delete as B left it (never reaching its sweeps), and A finishing
+  writes nothing more and sweeps nothing. Both red on 7.200.00's code (6b3037df5) at their own assertions. A third
+  case pins B finishing after A's fence (green there: it was already safe).
+- `lambda/api/test/test_projects_mutation_1_1265.py`: the mark's exact request (its new condition), and a finished
+  `META` is handed back after one try; `test_projects_mutation_1266_2671.py`'s mocked fences answer None (the fence
+  installed).
+- 4 mutants, each turning a named case red: the mark reopening a finished delete, a finished `META` not noticed, the
+  finished path not taken, an eventually consistent re-read.
+
+### Tenet check
+
+- **Advances:** Trust (a finished delete stays finished; its audit trail cannot be orphaned by a racing retry).
+- **Trust T1-T6:** they hold; no new write, one write refused more often.
+- **Scale S1-S7:** a delete that fences as before costs the same. The fence's one extra strongly consistent GetItem of
+  the project's own `META` comes only when both its writes are refused: in a race, and on every retry of an already
+  finished delete, which now costs two GetItems and two refused conditional writes (each billed as a write) where it
+  cost one GetItem, the price of one finished path (an admin's rare retry, on the project's own key); no new key, no
+  hot key.
+- **One suite O1-O4:** untouched.
+- **What it is not:** not the audit backfill (next), not a workspace project's delete.
+
 ## [7.200.00] - 2026-11-29
 
 A change (the owner's D5 answer to 7.148.00's question): a deployment project's delete takes its documents' comment

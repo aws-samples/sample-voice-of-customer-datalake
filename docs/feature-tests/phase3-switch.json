@@ -4810,6 +4810,55 @@
         "reviewed_by": "voc-eval/103",
         "reviewed_at": "cccce378b"
       }
+    },
+    {
+      "id": "7.201.00",
+      "aliases": [
+        "7.201.0"
+      ],
+      "title": "A fix (a bug in the project delete, found in 7.163.00's review): a retry of a stopped delete could put a delete another run had finished back to deleting.",
+      "source": {
+        "changelog": "7.201.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_delete_finished_race.py::test_a_retry_that_stops_after_its_fence_leaves_a_finished_delete_finished",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/77",
+          "accepted_at": "d2d85fd36",
+          "digest": "5919af9d073871174e20c9174dfb01f9df526cdc6de3129b9775b6d33a205f87",
+          "verdict": "docs/test-verdicts/7.201.00/pytest-26154fa0e26e.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_delete_finished_race.py::test_a_retry_that_finds_the_delete_finished_writes_nothing_more",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/77",
+          "accepted_at": "d2d85fd36",
+          "digest": "5919af9d073871174e20c9174dfb01f9df526cdc6de3129b9775b6d33a205f87",
+          "verdict": "docs/test-verdicts/7.201.00/pytest-551043e1e040.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py::TestStartProjectDeletion::test_a_finished_meta_is_answered_after_one_try",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/104",
+          "accepted_at": "a77548637",
+          "digest": "a63fd9df5bbe1b343eacf7334d4140a58bf750d3d9ad378375fc4a9e4a965dca",
+          "verdict": "docs/test-verdicts/7.201.00/pytest-af2f562f9294.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-d/author",
+          "replaces": "voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py::TestStartProjectDeletion::test_a_finished_meta_answers_true_after_one_try"
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

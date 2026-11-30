@@ -1116,18 +1116,30 @@ class TestStartProjectDeletion:
     META_KEY: ClassVar[dict[str, str]] = {'pk': 'PROJECT#proj_1', 'sk': 'META'}
 
     def test_an_existing_meta_is_marked_with_the_exact_update(self, table):
-        projects._start_project_deletion('proj_1', self.META_KEY, 'NOW')
+        assert projects._start_project_deletion('proj_1', self.META_KEY, 'NOW') is None
         table.update_item.assert_called_once_with(
             Key=self.META_KEY,
             UpdateExpression=(
                 'SET #deleting = if_not_exists(#deleting, :now), #status = :deleting_status '
                 'REMOVE gsi1pk, gsi1sk'
             ),
-            ConditionExpression='attribute_exists(pk) AND attribute_exists(sk)',
+            # Never a finished delete back to ``deleting`` (a retry racing the run that finished it).
+            ConditionExpression=('attribute_exists(pk) AND attribute_exists(sk) '
+                                 'AND (attribute_not_exists(#status) OR #status <> :deleted_status)'),
             ExpressionAttributeNames={'#deleting': 'deletion_started_at', '#status': 'status'},
-            ExpressionAttributeValues={':now': 'NOW', ':deleting_status': 'deleting'},
+            ExpressionAttributeValues={':now': 'NOW', ':deleting_status': 'deleting', ':deleted_status': 'deleted'},
         )
         table.put_item.assert_not_called()
+
+    def test_a_finished_meta_is_answered_after_one_try(self, table):
+        """The finished META itself, after one try (the caller's finished path reads no second time)."""
+        table.update_item.side_effect = _client_error('ConditionalCheckFailedException')
+        table.put_item.side_effect = _client_error('ConditionalCheckFailedException')
+        finished = {**self.META_KEY, 'status': 'deleted'}
+        table.get_item.return_value = {'Item': finished}
+        assert projects._start_project_deletion('proj_1', self.META_KEY, 'NOW') == finished
+        assert (table.update_item.call_count, table.put_item.call_count) == (1, 1)
+        table.get_item.assert_called_once_with(Key=self.META_KEY, ConsistentRead=True)
 
     def test_a_vanished_meta_gets_a_marker_row(self, table):
         table.update_item.side_effect = _client_error('ConditionalCheckFailedException')

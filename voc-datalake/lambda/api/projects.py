@@ -1318,11 +1318,15 @@ def _conditional_write(write: Callable[[], object]) -> bool:
 @tracer.capture_method
 def _start_project_deletion(
     project_id: str, meta_key: dict[str, str], now: str,
-) -> None:
+) -> dict[str, Any] | None:
     """Atomically install the deletion marker before any destructive sweep.
 
     Marks an existing META, or — when META vanished in between — creates the
     marker row; the pair is retried while the two conditions race each other.
+    Answers None once the fence is down, or the finished ``META`` when another
+    run finished the delete meanwhile: the mark refuses a ``deleted`` META
+    (never set back to ``deleting``), and the caller takes the finished
+    delete's path with it.
     """
     def mark_existing() -> object:
         return projects_table.update_item(
@@ -1332,7 +1336,8 @@ def _start_project_deletion(
                 '#status = :deleting_status '
                 'REMOVE gsi1pk, gsi1sk'
             ),
-            ConditionExpression='attribute_exists(pk) AND attribute_exists(sk)',
+            ConditionExpression=('attribute_exists(pk) AND attribute_exists(sk) '
+                                 'AND (attribute_not_exists(#status) OR #status <> :deleted_status)'),
             ExpressionAttributeNames={
                 '#deleting': PROJECT_DELETION_ATTRIBUTE,
                 '#status': 'status',
@@ -1340,6 +1345,7 @@ def _start_project_deletion(
             ExpressionAttributeValues={
                 ':now': now,
                 ':deleting_status': 'deleting',
+                ':deleted_status': PROJECT_DELETED_STATUS,
             },
         )
 
@@ -1356,7 +1362,11 @@ def _start_project_deletion(
 
     for _attempt in range(PROJECT_DELETE_FENCE_ATTEMPTS):
         if _conditional_write(mark_existing) or _conditional_write(create_marker):
-            return
+            return None
+        # Both refused: a META is there now. A finished one is answered; any other raced into existence: try again.
+        meta = projects_table.get_item(Key=meta_key, ConsistentRead=True).get('Item') or {}
+        if meta.get('status') == PROJECT_DELETED_STATUS:
+            return meta
     raise ServiceError('Could not establish the project deletion fence. Please retry.')
 
 
@@ -1594,8 +1604,10 @@ def _record_a_finished_delete(project_id: str, meta: Mapping[str, Any], actor: M
     """A retry of a delete that finished (``status: deleted``, ``meta``): the one missing audit row, and nothing else
     (``recorded`` True); nothing at all when the row is there (``recorded`` False), a concurrent retry's included (the
     row's key is deterministic, put only if absent), which the route answers with the project's 404. Reached by a
-    deployment admin only (the gate refuses a deleted project to anyone else, and lets the project's own delete through
-    to here). A finished META always has ``deleted_at`` (the finish writes it); one without a usable time (never
+    deployment admin's retry of a finished delete (the gate refuses a deleted project to anyone else, and lets the
+    project's own delete through to here), and since 7.201.00 by any run of the delete that another run finished
+    between its read of META and its fence (``_start_project_deletion``): its row is the finishing run's, written at
+    the decision, so that run writes nothing. A finished META always has ``deleted_at`` (the finish writes it); one without a usable time (never
     written so) is looked up in every timestamped key, logged, and its late row's ``deleted_at`` is ``unknown``."""
     finished = _finish_time(meta)
     if finished is None:
@@ -1633,12 +1645,13 @@ def delete_project(project_id: str, *, actor: Mapping[str, str] | None = None) -
 
     project_key = project_pk(project_id, workspace=None)
     meta_key = project_meta_key(project_id, workspace=None)
+    # Read for ``resumed`` below (a delete begun before this run); whether the delete is finished is the fence's answer.
     meta = projects_table.get_item(Key=meta_key, ConsistentRead=True).get('Item') or {}
-    if meta.get('status') == PROJECT_DELETED_STATUS:
-        # A finished delete: only its audit row, if that was lost (7.199.00); the fence must not reopen it.
-        return _record_a_finished_delete(project_id, meta, actor)
     now = now_iso()
-    _start_project_deletion(project_id, meta_key, now)
+    if finished := _start_project_deletion(project_id, meta_key, now):
+        # A finished delete (7.199.00), found by the fence (7.201.00: one path, whether it was finished before this run
+        # read META or another run finished it since): only its audit row, if that was lost; never reopened.
+        return _record_a_finished_delete(project_id, finished, actor)
     # The audit row at the decision (7.199.00): after the fence, before any sweep, once only (``record_delete_once``,
     # a deterministic key). A delete that cannot write it stops with nothing deleted; one that stops later has its
     # row while META says ``deleting``, and its retry finishes it without a second row, the first actor kept.
