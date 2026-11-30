@@ -1,12 +1,12 @@
 ---
 item: 7.137.00
 test: voc-datalake/frontend/src/pages/FeedbackForms/preview/window/previewWindow.test.ts::the preview window > leaves no timer behind when it is torn down while a resize settles
-digest: a137d54680238739cc612742462d6533f64fded254814194bd645f9725879f60
+digest: cf8162aea7c9855e5321e87eea00c17010cc25dc4ee670399b32230803c1c691
 verdict: ACCEPT
-evaluator: voc-eval/33
+evaluator: voc-eval/42
 author: voc-mp-e/author
 sha: a7c576ec6
-tree: 47f026a3d4c18b5d8a21097ec2280738a1d12c35
+tree: dd4b1d910dfc1affd7ca0f9117b5b205b16abf47
 checks:
   tests_item: true
   real_path: true
@@ -73,21 +73,21 @@ One timer is left pending after the teardown, at the test's one assertion.
 After `previewWindow.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/pages/FeedbackForms/preview/window/previewWindow.test.ts > the preview window > leaves no timer behind when it is torn down while a resize settles 19ms
+ ✓ src/pages/FeedbackForms/preview/window/previewWindow.test.ts > the preview window > leaves no timer behind when it is torn down while a resize settles 27ms
  Test Files  1 passed (1)
-      Tests  1 passed | 7 skipped (8)
+      Tests  1 passed | 8 skipped (9)
 ```
 
 ```
- ✓ src/pages/FeedbackForms/preview/window/previewWindow.test.ts > the preview window > leaves no timer behind when it is torn down while a resize settles 18ms
+ ✓ src/pages/FeedbackForms/preview/window/previewWindow.test.ts > the preview window > leaves no timer behind when it is torn down while a resize settles 23ms
  Test Files  1 passed (1)
-      Tests  1 passed | 7 skipped (8)
+      Tests  1 passed | 8 skipped (9)
 ```
 
 ```
- ✓ src/pages/FeedbackForms/preview/window/previewWindow.test.ts > the preview window > leaves no timer behind when it is torn down while a resize settles 17ms
+ ✓ src/pages/FeedbackForms/preview/window/previewWindow.test.ts > the preview window > leaves no timer behind when it is torn down while a resize settles 48ms
  Test Files  1 passed (1)
-      Tests  1 passed | 7 skipped (8)
+      Tests  1 passed | 8 skipped (9)
 ```
 
 ## Reasons
@@ -104,3 +104,5 @@ After `previewWindow.ts` was copied back and compared byte-identical to the stag
 - **Follow-up (not blocking).** The clear before the next resize is not pinned on its own: two resizes within
   `RESIZE_SETTLE_MS`, then a teardown, would leave the first timer behind, the same bug, and this test makes one. A
   case with two address changes before the teardown would pin it.
+- **Judged again** by voc-eval/42 on tree d896cdaf (7.144.00 added a test to this file, so its digest moved; the whole file 9 passed there): the same break, run selecting this test and 7.144.00's together ("2 failed | 7 skipped (9)"), was red at the same line, `expected 1 to be +0` at previewWindow.test.ts:124:32; the Red above is the first run's. The greens above are this run's. The follow-up above is answered by 7.144.00's test, which fails with the clear in `resize` removed.
+- **Judged again** by voc-eval/42 on tree dd4b1d91 (7.144.00's jscpd fix moved this file's digest again; this test unchanged): the same break, in a run selecting both tests ("2 failed | 7 skipped (9)"), red at the same line, previewWindow.test.ts:124:32; the greens above are this run's.

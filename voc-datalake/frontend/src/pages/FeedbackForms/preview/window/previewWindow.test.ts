@@ -124,6 +124,19 @@ describe('the preview window', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
+  it('keeps only the latest resize check when a second resize starts before the first settles', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    await boot(`#s=${SESSION}&ui=en&p=phone`)
+    // Two new addresses inside the settle time: the second resize clears the first one's check, and the teardown
+    // the second's, so nothing is left behind.
+    for (const preset of ['tablet', 'desktop']) {
+      window.location.hash = `#s=${SESSION}&ui=en&p=${preset}`
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+    }
+    for (const teardown of teardowns.splice(0)) teardown()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('says where it opens from when its address has no session', async () => {
     await boot('#p=phone')
     expect(document.body.textContent).toBe('Open this preview from the form builder.')

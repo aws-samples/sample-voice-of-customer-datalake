@@ -17,6 +17,32 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.191.00] - 2026-11-29
+
+A second test for 7.137.00's preview-window fix, for the half of it that had none: a new resize clears the one
+still settling. Tests only: no change to the app.
+
+### Tests
+
+- `previewWindow.test.ts` › "the preview window › keeps only the latest resize check when a second resize starts
+  before the first settles" (`frontend/src/pages/FeedbackForms/preview/window/`).
+  - 7.137.00's fix does two things. Each resize clears the check of the resize before it, and the teardown clears
+    the last one. Its test made one resize, so it pinned only the teardown: with the first clear removed, it stayed
+    green. 7.137.00's evaluator pointed this out.
+  - The new spec makes two address changes inside the 600 ms settle, then tears the page down, and expects no timer
+    left. With only the clear in `resize` removed it is red ("expected 1 to be +0"): the first check outlives the
+    page. With the fix it is green.
+
+### Tenet check
+
+Tenets touched: 6 (TENETS.md).
+
+- **6, build it as if it is already a service** (held): each half of a fix has a test that fails without it.
+- No data, route, stack or stored-data change. In the CDK baseline only the template hashes move: the Lambda code
+  assets and the version.
+
+What it is not: no change to the preview window or its timers.
+
 ## [7.190.00] - 2026-11-29
 
 The canvas editor's two drag-handle specs wait for the menus' code to load before their timers start, so a slow
