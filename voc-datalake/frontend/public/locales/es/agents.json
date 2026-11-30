@@ -3027,6 +3027,7 @@
     "inUse": "En uso",
     "byAgent": "Escrito por un agente",
     "written": "Escrito {{at}}",
+    "approvedBy": "Aprobado por {{who}}, {{at}}",
     "builtFrom": "desde {{commit}}",
     "view": {
       "label": "Mostrar",

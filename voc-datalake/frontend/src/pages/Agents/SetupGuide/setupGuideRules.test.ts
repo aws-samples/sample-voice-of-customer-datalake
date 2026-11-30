@@ -49,11 +49,9 @@ const on = (made: Agent): Agent => ({ ...made, enabled: true })
 
 /** The progress with every step pending but those `chosen`. */
 function choices(chosen: Partial<Record<SetupStepId, StepChoice>> = {}): Pick<SetupProgress, 'steps'> {
-  const steps: Record<SetupStepId, StepChoice> = {
-    prerequisites: 'pending', understand: 'pending', tenets: 'pending', triage: 'pending', bug_fixer: 'pending',
-    feature_builder: 'pending', ready: 'pending',
-  }
-  return { steps: { ...steps, ...chosen } }
+  const all: Record<SetupStepId, StepChoice> = { prerequisites: 'pending', understand: 'pending', tenets: 'pending',
+    triage: 'pending', bug_fixer: 'pending', feature_builder: 'pending', ready: 'pending' }
+  return { steps: { ...all, ...chosen } }
 }
 
 /** Every step at `status`. */
@@ -227,8 +225,8 @@ describe('the recommended order', () => {
     expect([canSkip('triage', 'review'), canSkip('triage', 'done'), canSkip('triage', 'skipped')]).toStrictEqual([true, false, false])
   })
 
-  it('counts the steps that can be done in this release', () => {
-    expect(progressCount(statuses({ prerequisites: 'done', understand: 'done', triage: 'done' }))).toStrictEqual({ done: 2, total: 4 })
+  it('counts every step but the last, the review steps too', () => {
+    expect(progressCount(statuses({ prerequisites: 'done', understand: 'done', triage: 'done' }))).toStrictEqual({ done: 3, total: 6 })
   })
 })
 

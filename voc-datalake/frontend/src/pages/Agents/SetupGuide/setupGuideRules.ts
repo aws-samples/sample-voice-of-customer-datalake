@@ -26,9 +26,9 @@ import type { SetupProgress, SetupStepId } from '../../../api/engineeringSetupAp
 export const GUIDE_STEPS: readonly SetupStepId[] = SETUP_STEP_IDS
 
 /**
- * The review steps (Understand the repository, Tenets): each a draft to review whenever its run has made one, not
- * something set up once, so the guide finds neither done; shown, skippable, and left out of the count. (Until
- * 7.149.00 they said "Arrives in 7.52", long after both shipped.)
+ * The review steps (Understand the repository, Tenets): each a draft to review whenever its run has made one. Each is
+ * found done once any connection has its pack approved or its tenets accepted (`GuideFacts.reviews`, the KB-1 P3), and
+ * shows `review` until then; both count. (Until 7.149.00 they said "Arrives in 7.52", long after both shipped.)
  */
 const REVIEW_STEPS: ReadonlySet<SetupStepId> = new Set<SetupStepId>(['understand', 'tenets'])
 
@@ -72,6 +72,24 @@ export interface GuideFacts {
   readonly issues: IssuesSourceView | null
   /** Each automation's readiness checks, once read (an automation not found, or not read yet, has none). */
   readonly readiness: Readonly<Partial<Record<AutomationStep, readonly ReadinessCheck[]>>>
+  /**
+   * The review steps' outcomes (the KB-1 P3): `understand` whether any connection has an approved knowledge pack,
+   * `tenets` whether any has an accepted tenets version; null (or absent) until read, which never reads as done.
+   */
+  readonly reviews?: Readonly<{ understand: boolean | null; tenets: boolean | null }>
+}
+
+/** The most connections whose reviews the guide reads (its button reads them on every Agents page). */
+export const MAX_REVIEW_READS = 10
+
+/**
+ * A review step's outcome (`GuideFacts.reviews`) from the reads of the first `MAX_REVIEW_READS` connections: true once
+ * one says so (`found`); false once every connection was read (`connections`, its count; undefined until known) and
+ * every read answered (`answered`); else null, not known: a pending or failed read, or connections past the cap.
+ */
+export function reviewOutcome(found: boolean, connections: number | undefined, answered: boolean): boolean | null {
+  if (found) return true
+  return connections !== undefined && connections <= MAX_REVIEW_READS && answered ? false : null
 }
 
 /** Where a step stands: done (found set up, or the guide finished), skipped for now, to do, or a review step. */
@@ -177,6 +195,7 @@ const automationDone = (agent: Agent | null): boolean => agent?.enabled === true
 
 function detected(step: SetupStepId, facts: GuideFacts): boolean {
   if (step === 'prerequisites') return prerequisitesMet(facts)
+  if (step === 'understand' || step === 'tenets') return facts.reviews?.[step] === true
   return isAutomationStep(step) && automationDone(findAutomations(facts.agents)[step])
 }
 
@@ -243,8 +262,8 @@ export function issueRunner(automations: Automations): Agent | null {
   return [automations.triage, automations.bug_fixer].find((agent) => agent?.enabled === true) ?? null
 }
 
-/** How many steps are done, out of the steps set up once (the review steps left out). */
+/** How many steps are done, out of every step but the last (the review steps too, since they can be found done). */
 export function progressCount(statuses: StepStatuses): { done: number; total: number } {
-  const counted = GUIDE_STEPS.filter((step) => !REVIEW_STEPS.has(step) && step !== 'ready')
+  const counted = GUIDE_STEPS.filter((step) => step !== 'ready')
   return { done: counted.filter((step) => statuses[step] === 'done').length, total: counted.length }
 }

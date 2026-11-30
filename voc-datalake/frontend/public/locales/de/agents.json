@@ -3008,6 +3008,7 @@
     "inUse": "In Verwendung",
     "byAgent": "Von einem Agenten geschrieben",
     "written": "Geschrieben {{at}}",
+    "approvedBy": "Freigegeben von {{who}}, {{at}}",
     "builtFrom": "aus {{commit}}",
     "view": {
       "label": "Anzeigen",

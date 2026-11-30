@@ -54,6 +54,8 @@ const PackVersionSchema = z.object({
   base_version: count,
   created_at: text,
   approved_by: maybeText,
+  /** The approver's name as the user pool holds it now (the KB-1 P3: read, never stored); null for none known. */
+  approved_by_name: maybeText,
   approved_at: maybeText,
   rendering_digest: maybeText,
 })
@@ -108,6 +110,8 @@ const TenetsVersionSchema = z.object({
   base_version: count,
   created_at: text,
   decided_by: maybeText,
+  /** Who decided, by the name the user pool holds now (the KB-1 P3: read, never stored); null for none known. */
+  decided_by_name: maybeText,
   decided_at: maybeText,
   reason: maybeText,
 })

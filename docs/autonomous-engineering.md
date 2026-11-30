@@ -1210,7 +1210,9 @@ library only, so the Agents API and the broker render the same bytes, and its di
   rendering_digest, rendering}`. `<package>` is in the workspace layout's encoding (`=2E` for the root,
   `packages=2Fweb`).
 - **Read**: `GET /agents/engineering/knowledge/<connection>` (each package's versions, its approved one, the recorded
-  rendering) and `…/<package>/versions/<version>` (the version, its seven documents).
+  rendering) and `…/<package>/versions/<version>` (the version, its seven documents). Since 7.182.00 each version
+  also carries `approved_by_name`, the approver's name as the user pool holds it at answer time (never stored; null
+  for none known, the screen then shows `approved_by`).
 - **Preview** (`GET /agents/engineering/docs/<connection>/preview?kind=knowledge|tenets`): the files the approved
   docs render to now (`{path, sha256, bytes, text}`: since 7.52.00's integration each file's text, so the app reads
   each as a document, while the texts fit 2 MB, else `text: null` and `texts_truncated`), their digest and the
@@ -1259,7 +1261,8 @@ The versions are in the connection's partition beside its packs (`WS#default#REP
 (its record, author, run, status) and a create-only `TENETSLOG#<v:06d>#<event>` per event (drafted, accepted,
 rejected: who, when, why), and `TENETSRUN#<run>`, the run that drafted one. The runtime's role writes a draft's
 attributes alone (an IAM `dynamodb:Attributes` pin), so it never accepts or rejects one. An administrator reads them
-(`GET /agents/engineering/tenets/<connection>[/versions/<v>]`) and accepts (`POST …/versions/<v>/accept
+(`GET /agents/engineering/tenets/<connection>[/versions/<v>]`; since 7.182.00 each version with `decided_by_name`, the
+decider's name as the user pool holds it at answer time, never stored, null for none known) and accepts (`POST …/versions/<v>/accept
 {expected_accepted, reason?}`: never a version older than the accepted one) or rejects (`…/reject {expected_accepted,
 reason?}`) a draft; a rejected one stays. `expected_accepted` (7.52.00's integration) is the accepted version the
 screen showed (0 for none), the one the draft was read and compared against: another one now is 409 "read it again"

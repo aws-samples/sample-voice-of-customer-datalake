@@ -3008,6 +3008,7 @@
     "inUse": "使用中",
     "byAgent": "由智能体编写",
     "written": "编写于 {{at}}",
+    "approvedBy": "由 {{who}} 批准，{{at}}",
     "builtFrom": "来自 {{commit}}",
     "view": {
       "label": "显示",

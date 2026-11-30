@@ -125,6 +125,9 @@ function VersionLine({ version, approvedVersion }: Readonly<{ version: PackVersi
       {version.version === approvedVersion && <span className="badge badge-accent">{t('knowledge.inUse')}</span>}
       {version.author_kind === 'agent' && <span className="badge badge-aim">{t('knowledge.byAgent')}</span>}
       <span>{t('knowledge.written', { at: format.at(version.created_at) })}</span>
+      {version.approved_by !== null && version.approved_at !== null && (
+        <span>{t('knowledge.approvedBy', { who: version.approved_by_name ?? version.approved_by, at: format.at(version.approved_at) })}</span>
+      )}
       {version.built_from !== '' && <span className="font-mono">{t('knowledge.builtFrom', { commit: version.built_from.slice(0, 12) })}</span>}
     </p>
   )

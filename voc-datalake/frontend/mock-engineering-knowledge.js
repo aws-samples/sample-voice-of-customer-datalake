@@ -20,6 +20,8 @@ const VERSION = /^[1-9]\d{0,5}$/;
 const KINDS = ['architecture', 'convention', 'review-guide', 'test-strategy', 'ci', 'glossary', 'how-we-work'];
 const daysAgo = (n) => new Date(Date.now() - n * 86_400_000).toISOString();
 const sha = (text) => createHash('sha256').update(text).digest('hex');
+/** The demo administrator's name, as the routes answer it beside the sub (the KB-1 P3: read, never stored). */
+const ADMIN_NAME = 'Demo Admin';
 const READ_AGAIN = 'the version or the approved one changed meanwhile: read it again';
 
 const documentsOf = (pkg, version) => Object.fromEntries(KINDS.map((kind) => [kind,
@@ -28,7 +30,7 @@ const documentsOf = (pkg, version) => Object.fromEntries(KINDS.map((kind) => [ki
 const packVersion = (pkg, version, status, extra = {}) => ({
   package: pkg, version, status, author: 'understander-1', author_kind: 'agent', reason: '', built_from: 'a'.repeat(40),
   base_version: version > 1 ? version - 1 : 0, created_at: daysAgo(10 - version), approved_by: status === 'approved' ? 'admin-demo' : null,
-  approved_at: status === 'approved' ? daysAgo(8) : null, rendering_digest: null, ...extra,
+  approved_by_name: status === 'approved' ? ADMIN_NAME : null, approved_at: status === 'approved' ? daysAgo(8) : null, rendering_digest: null, ...extra,
 });
 
 /** Each connection's packages: their versions (oldest first) and the approved one. */
@@ -48,11 +50,11 @@ const TENETS = {
       { version: 1, status: 'accepted', record: { summary: 'What the storefront values.', tenets: [
         tenet('api-compat', 'Keep the public API compatible', 'A change never breaks a published endpoint.'),
         tenet('old-style', 'Use tabs', 'Indent with tabs.')] }, base_version: 0, created_at: daysAgo(9), decided_by: 'admin-demo',
-        decided_at: daysAgo(8), reason: null, run_id: 'RUN-T1' },
+        decided_by_name: ADMIN_NAME, decided_at: daysAgo(8), reason: null, run_id: 'RUN-T1' },
       { version: 2, status: 'draft', record: { summary: 'What the storefront values, read again.', tenets: [
         tenet('api-compat', 'Keep the public API compatible', 'A change never breaks a published endpoint, nor its error codes.'),
         tenet('tests', 'Every fix comes with a test', 'A bug fix lands with a test that fails without it.')] }, base_version: 1,
-        created_at: daysAgo(1), decided_by: null, decided_at: null, reason: null, run_id: 'RUN-T2' },
+        created_at: daysAgo(1), decided_by: null, decided_by_name: null, decided_at: null, reason: null, run_id: 'RUN-T2' },
     ],
     log: { 1: [{ event: 'drafted', by: 'understander-1', at: daysAgo(9), reason: null }, { event: 'accepted', by: 'admin-demo', at: daysAgo(8), reason: null }],
       2: [{ event: 'drafted', by: 'understander-1', at: daysAgo(1), reason: null }] },
@@ -150,7 +152,7 @@ function approve(connection, segment, raw) {
   if (!version) return [404, { error: 'no such version' }];
   if (version.status === 'approved') return [200, { connection, version, rendering_digest: null, rendering: RENDERING[connection] ?? null }];
   if (version.version < (pkg.approved ?? 0)) return [409, { error: READ_AGAIN }];
-  Object.assign(version, { status: 'approved', approved_by: 'admin-demo', approved_at: new Date().toISOString() });
+  Object.assign(version, { status: 'approved', approved_by: 'admin-demo', approved_by_name: ADMIN_NAME, approved_at: new Date().toISOString() });
   pkg.approved = version.version;
   RENDERING[connection] = { kind: 'knowledge', version: (RENDERING[connection]?.version ?? 0) + 1, approved_by: 'admin-demo', approved_at: version.approved_at };
   return [200, { connection, version, rendering_digest: 'c'.repeat(64), rendering: RENDERING[connection] }];
@@ -165,7 +167,7 @@ function decide(connection, raw, decision, body) {
     return [409, { error: `the accepted version was ${body.expected_accepted} and is ${store.accepted ?? 0} now: read it again` }];
   }
   const at = new Date().toISOString();
-  Object.assign(version, { status: decision === 'accept' ? 'accepted' : 'rejected', decided_by: 'admin-demo', decided_at: at,
+  Object.assign(version, { status: decision === 'accept' ? 'accepted' : 'rejected', decided_by: 'admin-demo', decided_by_name: ADMIN_NAME, decided_at: at,
     reason: typeof body.reason === 'string' && body.reason !== '' ? body.reason : null });
   if (decision === 'accept' && version.version > (store.accepted ?? 0)) store.accepted = version.version;
   store.log[version.version] = [...(store.log[version.version] ?? []), { event: version.status, by: 'admin-demo', at, reason: version.reason }];

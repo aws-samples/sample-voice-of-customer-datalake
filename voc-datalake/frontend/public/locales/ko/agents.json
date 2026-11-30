@@ -3008,6 +3008,7 @@
     "inUse": "사용 중",
     "byAgent": "에이전트가 작성",
     "written": "작성 {{at}}",
+    "approvedBy": "{{who}}이(가) 승인, {{at}}",
     "builtFrom": "{{commit}}에서",
     "view": {
       "label": "보기",

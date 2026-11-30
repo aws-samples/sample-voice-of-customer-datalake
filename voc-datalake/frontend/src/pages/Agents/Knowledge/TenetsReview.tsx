@@ -110,7 +110,7 @@ function VersionLine({ version }: Readonly<{ version: TenetsVersion }>) {
       {version.author_kind === 'agent' && <span className="badge badge-aim">{t('tenets.byAgent')}</span>}
       <span>{t('tenets.drafted', { at: format.at(version.created_at) })}</span>
       {version.decided_by !== null && version.decided_at !== null && (
-        <span>{t('tenets.decided', { who: version.decided_by, at: format.at(version.decided_at) })}</span>
+        <span>{t('tenets.decided', { who: version.decided_by_name ?? version.decided_by, at: format.at(version.decided_at) })}</span>
       )}
     </p>
   )

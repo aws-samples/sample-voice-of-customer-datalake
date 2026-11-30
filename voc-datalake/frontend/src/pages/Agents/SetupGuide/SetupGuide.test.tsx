@@ -363,3 +363,59 @@ describe('the first visit\'s offer', () => {
     expect(screen.queryByRole('button', { name: 'Start the setup guide' })).toBeNull()
   })
 })
+
+describe('the review steps found done (KB-1 P3)', () => {
+  const KNOWLEDGE = 'GET /agents/engineering/knowledge/storefront'
+  const TENETS = 'GET /agents/engineering/tenets/storefront'
+  const pack = (approved: number | null) => ({
+    packages: [{ package: '.', segment: '=2E', approved_version: approved, versions: [] }], rendering: null })
+  const tenets = (accepted: number | null) => ({
+    head: { versions: 1, accepted_version: accepted, accepted_ids: [], accepted_by: null, accepted_at: null }, versions: [] })
+
+  /** The nav's step links once the tenets overview has been read. */
+  async function reviewLinks(extra: Record<string, RouteHandler>): Promise<string[]> {
+    routes(extra)
+    renderGuide()
+    const nav = await screen.findByRole('navigation', { name: 'Setup steps' })
+    await waitFor(() => { expect(fetchApi.mock.calls.some(([path]) => path === '/agents/engineering/tenets/storefront')).toBe(true) })
+    return within(nav).getAllByRole('link').slice(1, 3).map((link) => link.textContent)
+  }
+
+  it('shows Understand and Tenets done once a pack is approved and tenets accepted, counted in x of 6', async () => {
+    await reviewLinks({ [KNOWLEDGE]: () => pack(2), [TENETS]: () => tenets(1) })
+    expect(await screen.findByText('2 of 6 steps done')).toBeInTheDocument()
+    expect(await reviewLinksNow()).toStrictEqual(['1. Understand the repositoryDone', '2. TenetsDone'])
+  })
+
+  it('keeps them review steps while nothing is approved', async () => {
+    await reviewLinks({ [KNOWLEDGE]: () => pack(null), [TENETS]: () => tenets(null) })
+    expect(await screen.findByText('0 of 6 steps done')).toBeInTheDocument()
+    expect(await reviewLinksNow()).toStrictEqual(['1. Understand the repositoryReview', '2. TenetsReview'])
+  })
+
+  it('never shows a step done whose read failed, and still shows the one whose read said so', async () => {
+    await reviewLinks({ [KNOWLEDGE]: () => pack(1), [TENETS]: () => { throw new ApiError(500, 'unavailable') } })
+    expect(await screen.findByText('1 of 6 steps done')).toBeInTheDocument()
+    expect(await reviewLinksNow()).toStrictEqual(['1. Understand the repositoryDone', '2. TenetsReview'])
+  })
+
+  it('reads the reviews of the first 10 connections only', async () => {
+    const connections = Array.from({ length: 11 }, (_, index) => ({ ...CONNECTION, connection_id: `c${String(index)}` }))
+    routes({
+      'GET /agents/engineering/connections': () => ({ connections, limit: 20 }),
+      'GET /agents/engineering/knowledge/c10': () => pack(1),
+      'GET /agents/engineering/tenets/c10': () => tenets(1),
+    })
+    renderGuide()
+    await screen.findByRole('navigation', { name: 'Setup steps' })
+    const asked = (kind: string) => fetchApi.mock.calls.map(([path]) => path).filter((path) => path.startsWith(`/agents/engineering/${kind}/`))
+    await waitFor(() => { expect([asked('knowledge').length, asked('tenets').length]).toStrictEqual([10, 10]) })
+    expect([...asked('knowledge'), ...asked('tenets')].some((path) => path.endsWith('/c10'))).toBe(false)
+    expect(await reviewLinksNow()).toStrictEqual(['1. Understand the repositoryReview', '2. TenetsReview'])
+  })
+
+  async function reviewLinksNow(): Promise<string[]> {
+    const nav = await screen.findByRole('navigation', { name: 'Setup steps' })
+    return within(nav).getAllByRole('link').slice(1, 3).map((link) => link.textContent)
+  }
+})

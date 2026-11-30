@@ -77,6 +77,9 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   'retention-windows',
   // 7.170.00: an erasure by email's prioritization ballots outcome in the panel (starts erasure jobs; mock only).
   'erasure-board-ballots',
+  // 7.182.00, the KB-1 P3: the setup guide's review steps done and who decided them by name (the mock's approvals;
+  // mock only).
+  'setup-guide-reviews',
 ]
 
 /** Matches a path of one of `MOCK_SPEC_NAMES` (Playwright `testMatch`). */

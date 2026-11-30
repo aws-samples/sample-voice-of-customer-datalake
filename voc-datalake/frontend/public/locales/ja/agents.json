@@ -3008,6 +3008,7 @@
     "inUse": "使用中",
     "byAgent": "エージェントが作成",
     "written": "作成 {{at}}",
+    "approvedBy": "{{who}} が承認、{{at}}",
     "builtFrom": "{{commit}} から",
     "view": {
       "label": "表示",

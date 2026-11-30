@@ -1,12 +1,12 @@
 ---
 item: 7.122.00
 test: voc-datalake/frontend/e2e/tests/source-default-pii.spec.ts::sources without a profile: redact by default > mock: the legacy hint, Add at Redact, switch the default, save, reload; the contact notice
-digest: 4c6bbf2bb768eb70a77475bc6b6872b0755f68d0a011b897a93ae777ad46257e
+digest: 001d19631a146888e42418c9e05c31276e6f1a1f0a69dd31917cff8a18bc6b46
 verdict: ACCEPT
-evaluator: voc-eval/67
+evaluator: voc-eval/88
 author: voc-p7110-00/author
-sha: 521b43e37
-tree: 804db9ffa2660b9e906d4d265d2e03e53062077b
+sha: b8936e74e
+tree: 3b498d625de0966832d287b5994e771823a060f4
 checks:
   tests_item: true
   real_path: true
@@ -106,3 +106,4 @@ each run):
 - **Runs in the gate.** `brief` resolved the title; the spec is in the mock list (`e2e/lib/env.ts`).
 - **Judged again** by voc-eval/28 on 7.133.00's committed tree (494f2e2d; its digest moved with e2e/lib/env.ts): the same break, the save dropping the changed default, red at the PUT body check, then green 3/3 (8.3, 8.4, 8.5 s), a fresh mock for each run.
 - **Judged again** by voc-eval/67 on voc-lead's carry of 7.170.00 (tree 804db9ff, at 521b43e37; the spec or a file it imports moved, so its digest did): the same break, red at the step's own `PUT /settings/sources body` check (4.2s), then green 3/3 (7.7 s, 7.6 s, 7.5 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
+- **Judged again** by voc-eval/88 on voc-lead's carry of 7.158.00 as 7.182.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 3b498d62, at b8936e74e; the spec or a file it imports moved, so its digest did): the same break, red at the step's own `PUT /settings/sources body` check (4.2s), then green 3/3 (7.7 s, 7.5 s, 7.6 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.

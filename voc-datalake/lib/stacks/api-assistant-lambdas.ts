@@ -38,6 +38,7 @@ import {
 import { appTokensFunctionName, grantAppTokensInvoke } from './engineering-app-tokens';
 import { grantEngineeringReadiness } from './api-engineering-readiness';
 import { grantPrdProjectCheck } from './api-engineering-prd-check';
+import { grantApproverNames } from './api-approver-names';
 import { grantIssuesSourceFollow } from './api-engineering-issues-sync';
 import { grantEngineeringRunReads } from './api-engineering-run-reads';
 import { agentsApiRole, grantEngineeringVoice } from './api-engineering-voice';
@@ -204,9 +205,12 @@ function engineeringReads(ctx: ApiStackContext, role: iam.Role): Record<string, 
   const voice = grantEngineeringVoice(ctx, role);
   // A PRD's project, one of the deployment's own (7.80.00, api-engineering-prd-check.ts).
   const prdCheck = grantPrdProjectCheck(role, ctx.props.projectsTable);
+  // Who approved a pack or decided a tenets version, by name (the KB-1 P3, api-approver-names.ts).
+  const approverNames = grantApproverNames(role, ctx.props.userPool);
   return {
     ...readiness,
     ...prdCheck,
+    ...approverNames,
     ...issues,
     ...voice,
     ENGINEERING_AGENTS: 'on',

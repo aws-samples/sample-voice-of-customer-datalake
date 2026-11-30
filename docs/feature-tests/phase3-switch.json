@@ -1142,9 +1142,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts",
           "title": "workspace administration > a platform admin cannot create a workspace with the reserved slug default",
           "written_by": "voc-lead-3h/m0b",
-          "accepted_by": "voc-eval/67",
-          "accepted_at": "521b43e37",
-          "digest": "606efad60225cd4f3011ca17f894fd9641d0fa227263cabc635cb1ccc57efb34",
+          "accepted_by": "voc-eval/88",
+          "accepted_at": "b8936e74e",
+          "digest": "d11d5371edd7c9a8d8edd2e6dee815c2100c43dfc58c6316b10ef41204495d8b",
           "verdict": "docs/test-verdicts/7.110.00/playwright-9ecf82deb291.md",
           "rejections": []
         }
@@ -1552,9 +1552,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/source-default-pii.spec.ts",
           "title": "sources without a profile: redact by default > mock: the legacy hint, Add at Redact, switch the default, save, reload; the contact notice",
           "written_by": "voc-p7110-00/author",
-          "accepted_by": "voc-eval/67",
-          "accepted_at": "521b43e37",
-          "digest": "4c6bbf2bb768eb70a77475bc6b6872b0755f68d0a011b897a93ae777ad46257e",
+          "accepted_by": "voc-eval/88",
+          "accepted_at": "b8936e74e",
+          "digest": "001d19631a146888e42418c9e05c31276e6f1a1f0a69dd31917cff8a18bc6b46",
           "verdict": "docs/test-verdicts/7.122.00/playwright-3ad9fa37269f.md",
           "rejections": []
         }
@@ -2192,9 +2192,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/retention-windows.spec.ts",
           "title": "retention windows: the platform row > saving a window writes the platform row first, then profiles without windows",
           "written_by": "voc-m0c/author",
-          "accepted_by": "voc-eval/67",
-          "accepted_at": "521b43e37",
-          "digest": "aabe6589f2a5b64ea477d00b50f109b11928eb9e1bae45498ad72b35ace36dca",
+          "accepted_by": "voc-eval/88",
+          "accepted_at": "b8936e74e",
+          "digest": "1419438abcc8647dcbc8749226dbbc008c49019530b8fb601cc91f7be11328c6",
           "verdict": "docs/test-verdicts/7.133.00/playwright-c44bb215d057.md",
           "rejections": []
         }
@@ -2613,9 +2613,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts",
           "title": "workspace administration > a platform admin creates a workspace at the address suggested from its name",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/67",
-          "accepted_at": "521b43e37",
-          "digest": "606efad60225cd4f3011ca17f894fd9641d0fa227263cabc635cb1ccc57efb34",
+          "accepted_by": "voc-eval/88",
+          "accepted_at": "b8936e74e",
+          "digest": "d11d5371edd7c9a8d8edd2e6dee815c2100c43dfc58c6316b10ef41204495d8b",
           "verdict": "docs/test-verdicts/7.162.00/playwright-a47709b01526.md",
           "rejections": []
         }
@@ -2750,9 +2750,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/erasure-board-ballots.spec.ts",
           "title": "erasure by email: the prioritization ballots > the verified account's ballots are erased and the row says how many",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/67",
-          "accepted_at": "521b43e37",
-          "digest": "e18e0747c4099279a6cfad4255b8fc382507253e89fafb7320d12a7fd092c3fa",
+          "accepted_by": "voc-eval/88",
+          "accepted_at": "b8936e74e",
+          "digest": "9bff8bc93e7001cf869094cb562decb30983574c57c82acdafbcb01ff68ef7c5",
           "verdict": "docs/test-verdicts/7.170.00/playwright-766062cdfb0c.md",
           "rejections": []
         }
@@ -2846,9 +2846,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/prioritization.spec.ts",
           "title": "prioritization and room voting > the setup button follows the board's own answer: the editor only to whom the save accepts",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/73",
-          "accepted_at": "a5c3253c3",
-          "digest": "be5045dd7fa90f026ee31d4a59848e4d84381d80bf68618d41c44fd21743c106",
+          "accepted_by": "voc-eval/88",
+          "accepted_at": "b8936e74e",
+          "digest": "c72db6f86121e62f48f61b4dc80afc8e36a17be12dab48acfed634726c9e54fc",
           "verdict": "docs/test-verdicts/7.172.00/playwright-b7eb52081033.md",
           "rejections": []
         }
@@ -3057,6 +3057,155 @@
         "reviewed_by": "voc-eval/86",
         "reviewed_at": "bbd5775da"
       }
+    },
+    {
+      "id": "7.182.00",
+      "aliases": [
+        "7.182.0"
+      ],
+      "title": "The engineering setup guide's two review steps are found done, and the people who approved a knowledge pack or decided a tenets version are shown by name (the KB-1 P3, from a check of the knowledge f…",
+      "source": {
+        "changelog": "7.182.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_engineering_knowledge_names.py::test_who_decided_is_named_in_every_answer",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/50",
+          "accepted_at": "c0f32e83c",
+          "digest": "3031c80d0b618e5c8aeed59f75dd7d6cd02e10f086a0ab5a5f31b995910ff614",
+          "verdict": "docs/test-verdicts/7.182.00/pytest-014b0d528b45.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_engineering_knowledge_names.py::test_no_name_leaves_the_sub_and_the_answer_stands[a failed look-up]",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/50",
+          "accepted_at": "c0f32e83c",
+          "digest": "3031c80d0b618e5c8aeed59f75dd7d6cd02e10f086a0ab5a5f31b995910ff614",
+          "verdict": "docs/test-verdicts/7.182.00/pytest-3e3fcc1b6245.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_engineering_knowledge_names.py::test_the_stores_keep_the_sub_alone",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/50",
+          "accepted_at": "c0f32e83c",
+          "digest": "3031c80d0b618e5c8aeed59f75dd7d6cd02e10f086a0ab5a5f31b995910ff614",
+          "verdict": "docs/test-verdicts/7.182.00/pytest-45a1cfe52d83.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_person_names.py::test_a_name_is_kept_for_the_ttl_then_read_again",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/88",
+          "accepted_at": "b8936e74e",
+          "digest": "2fbe1e7366b2bfc23c4c64837af704170384dec86bea98fe59f59c8818d59bed",
+          "verdict": "docs/test-verdicts/7.182.00/pytest-cff6e46458f1.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_person_names.py::test_one_answer_asks_for_at_most_max_names_people",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/88",
+          "accepted_at": "b8936e74e",
+          "digest": "2fbe1e7366b2bfc23c4c64837af704170384dec86bea98fe59f59c8818d59bed",
+          "verdict": "docs/test-verdicts/7.182.00/pytest-0ff34a321374.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/api-approver-names.test.ts",
+          "name": "the approver names' grant on the agents API > lists the one pool's users and nothing else of Cognito, with the engineering module on",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/88",
+          "accepted_at": "b8936e74e",
+          "digest": "b3b15028b72801da176420aae31581c17231b4cbbce69fb359e2fbfb1f4b1ead",
+          "verdict": "docs/test-verdicts/7.182.00/vitest-947ac2adbfdd.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Agents/SetupGuide/setupGuideRules.reviews.test.ts",
+          "name": "the review steps > are done once a pack is approved and a tenets version accepted",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/88",
+          "accepted_at": "b8936e74e",
+          "digest": "049c4dcb3ff3e2bd285d67b42fb4c0408bce4033e46b0add017e4a13d06b8743",
+          "verdict": "docs/test-verdicts/7.182.00/vitest-611fd2196c3f.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Agents/SetupGuide/SetupGuide.test.tsx",
+          "name": "the review steps found done (KB-1 P3) > shows Understand and Tenets done once a pack is approved and tenets accepted, counted in x of 6",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/50",
+          "accepted_at": "c0f32e83c",
+          "digest": "524e82b34693e6da347ba83f4a12f36c61efc47e9f1b6377d246f2b3c241ff5f",
+          "verdict": "docs/test-verdicts/7.182.00/vitest-86c595329aa2.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Agents/Knowledge/reviewNames.test.tsx",
+          "name": "who approved and who decided > are named as the user pool names them",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/88",
+          "accepted_at": "b8936e74e",
+          "digest": "502b31cb6b74a86096982d30d345137c109b90f93288158f23a16f3600c23066",
+          "verdict": "docs/test-verdicts/7.182.00/vitest-039cd1c6a4b0.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/setup-guide-reviews.spec.ts",
+          "title": "the setup guide: review steps done, and who decided them > Understand and Tenets are done and counted",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "89d0d5a7f9c89afb91731de09eca12a19fc4ecdaf6fb453f979d12416b62037f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/setup-guide-reviews.spec.ts",
+          "title": "the setup guide: review steps done, and who decided them > the Tenets step names who decided",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "89d0d5a7f9c89afb91731de09eca12a19fc4ecdaf6fb453f979d12416b62037f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/setup-guide-reviews.spec.ts",
+          "title": "the setup guide: review steps done, and who decided them > the pack's line names who approved",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "89d0d5a7f9c89afb91731de09eca12a19fc4ecdaf6fb453f979d12416b62037f",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "exemption": null
     }
   ]
 }

@@ -3105,6 +3105,7 @@
     "inUse": "Używana",
     "byAgent": "Napisane przez agenta",
     "written": "Napisano {{at}}",
+    "approvedBy": "Zatwierdził(a) {{who}}, {{at}}",
     "builtFrom": "z {{commit}}",
     "view": {
       "label": "Pokaż",

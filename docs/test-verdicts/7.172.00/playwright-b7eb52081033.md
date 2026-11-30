@@ -1,12 +1,12 @@
 ---
 item: 7.172.00
 test: voc-datalake/frontend/e2e/tests/prioritization.spec.ts::prioritization and room voting > the setup button follows the board's own answer: the editor only to whom the save accepts
-digest: be5045dd7fa90f026ee31d4a59848e4d84381d80bf68618d41c44fd21743c106
+digest: c72db6f86121e62f48f61b4dc80afc8e36a17be12dab48acfed634726c9e54fc
 verdict: ACCEPT
-evaluator: voc-eval/73
+evaluator: voc-eval/88
 author: voc-mp-c/author
-sha: a5c3253c3
-tree: b5fb145a15864d9d0768d5e310b2741ef82dba13
+sha: b8936e74e
+tree: 3b498d625de0966832d287b5994e771823a060f4
 checks:
   tests_item: true
   real_path: true
@@ -109,3 +109,4 @@ Restored from a byte copy (compared equal to the staged file; vite reloaded it),
 - **runs_in_gate**: a test in the mock run's spec list, named exactly by `-g`. Its skip (not the mock, not the admin)
   did not fire.
 - **Judged again** by voc-eval/73 on voc-lead's carry of 7.172.00 (tree b5fb145a, at a5c3253c3; the spec or a file it imports moved, so its digest did): the same break, red at toHaveCount (23.1s), then green 3/3 (8.2 s, 8.3 s, 8.3 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
+- **Judged again** by voc-eval/88 on voc-lead's carry of 7.158.00 as 7.182.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 3b498d62, at b8936e74e; the spec or a file it imports moved, so its digest did): the same break, red at toHaveCount (23.2s), then green 3/3 (9.2 s, 9.2 s, 8.3 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.

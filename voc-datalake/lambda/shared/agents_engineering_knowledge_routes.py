@@ -176,6 +176,21 @@ def _person(caller: Caller) -> Any:
     return Actor(caller.subject, 'person', admin=True)
 
 
+def _named(views: list[dict[str, Any]], key: str) -> list[dict[str, Any]]:
+    """Each view with ``<key>_name``: the user pool's name now for the sub it holds (the KB-1 P3,
+    shared/person_names.py), None for none (no decision, an unknown or erased person, a failed look-up). Read for the
+    answer alone: the stores keep the sub."""
+    from shared.person_names import resolver
+    try:
+        names = resolver().names(view.get(key) for view in views)
+    except Exception:  # noqa: BLE001 - a name is never worth an answer: an approval or acceptance is saved already
+        logger.warning('Left approver names out: the names could not be read')
+        names = {}
+    for view in views:
+        view[f'{key}_name'] = names.get(view.get(key) or '')
+    return views
+
+
 def _reason(body: Mapping[str, Any]) -> str:
     if set(body) - {'reason'}:
         raise ValidationError('the body is {reason?}')
@@ -217,6 +232,7 @@ def pack_overview(client: Any, table: str, connection: str) -> list[dict[str, An
             'package': version.package, 'segment': segment, 'approved_version': approved.get(segment) or None,
             'versions': []})
         entry['versions'].append(version.view())
+    _named([view for entry in packages.values() for view in entry['versions']], 'approved_by')
     return sorted(packages.values(), key=lambda entry: (entry['package'] != '.', entry['package']))
 
 
@@ -241,7 +257,8 @@ def get_engineering_knowledge_version(connection_id: str, package: str, version:
     _admin()
     connection, path, number = _connection(connection_id), _package(package), _version(version)
     loaded = _call(lambda: _packs().load(WS, connection, path, number))
-    return {'connection': connection, 'version': loaded.version.view(), 'documents': dict(loaded.documents),
+    return {'connection': connection, 'version': _named([loaded.version.view()], 'approved_by')[0],
+            'documents': dict(loaded.documents),
             'flagged': len(loaded.pack.flagged)}
 
 
@@ -261,7 +278,7 @@ def approve_engineering_knowledge_version(connection_id: str, package: str, vers
                                 NOT_SAVED)
     logger.info('engineering: a knowledge pack version approved', extra={
         'connection_id': connection, 'version': number, 'rendering': rendering.version if rendering else None})
-    return {'connection': connection, 'version': approved.view(), 'rendering_digest': approved.rendering_digest or None,
+    return {'connection': connection, 'version': _named([approved.view()], 'approved_by')[0], 'rendering_digest': approved.rendering_digest or None,
             'rendering': None if rendering is None else rendering.view()}
 
 
@@ -282,12 +299,14 @@ def get_engineering_tenets(connection_id: str):
     head = _call(lambda: store.head(WS, connection))
     versions = _call(lambda: store.versions(WS, connection))
     return {'connection': connection, 'head': head.view(),
-            'versions': [_summary(v.view(head.accepted_version)) for v in reversed(versions[-MAX_LISTED:])]}
+            'versions': _named([_summary(v.view(head.accepted_version)) for v in reversed(versions[-MAX_LISTED:])],
+                               'decided_by')}
 
 
 def _tenets_version(store: Any, connection: str, number: int) -> dict[str, Any]:
     head = store.head(WS, connection)
-    return {'connection': connection, 'version': store.version(WS, connection, number).view(head.accepted_version),
+    version = store.version(WS, connection, number).view(head.accepted_version)
+    return {'connection': connection, 'version': _named([version], 'decided_by')[0],
             'log': store.log(WS, connection, number)}
 
 

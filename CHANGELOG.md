@@ -17,6 +17,78 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.182.00] - 2026-11-29
+
+The engineering setup guide's two review steps are found done, and the people who approved a knowledge pack or decided
+a tenets version are shown by name (the KB-1 P3, from a check of the knowledge flows on a deployment).
+
+### Fixed
+
+- **Understand the repository and Tenets are found done** (`pages/Agents/SetupGuide/`). Before, neither was ever done:
+  after a pack was approved and tenets were accepted, the guide still showed them as review steps and "2 of 4 steps
+  done". Now the guide reads each connection's knowledge and tenets overviews (the review steps' own reads, so the
+  cache is shared). Understand is done once any connection has an approved pack, and Tenets once any has an accepted
+  version. While those reads are pending, or if they fail, the steps stay review steps and are never shown done. Both
+  steps count: "x of 6 steps done".
+- **Who decided is shown by name, not by their user id.** The Tenets step showed its decider as the raw account id.
+  The knowledge routes now answer `approved_by_name` (a pack version) and `decided_by_name` (a tenets version) beside
+  the stored id. The Tenets step reads "Decided by <name>", and a pack version now says "Approved by <name>". The name
+  is the user pool's display name, or the address when the account has no name.
+  - **The name is never stored.** The pack and tenets stores keep the id alone. The name is read when the route
+    answers (`shared/person_names.py`, through `shared/workspace_members.py` `account_by_sub`, now public): one
+    `ListUsers` per person, kept 5 minutes per function container, at most 20 people an answer.
+  - A deleted account, an unknown id or a failed look-up answers no name, and the screen shows the id. The look-up
+    never fails the answer, and holds it up about 3 seconds at most (a broken network can make the one call in flight
+    longer: the connect timeout is per address and name resolution has none): its own client has 1-second timeouts
+    and no retry, a call starts only while it can end within the 3 seconds, and the first failed look-up ends the
+    answer's asking and pauses every look-up of that function container for 30 seconds (names already read are
+    still shown), so a throttled pool is not asked again by every answer. Because no name is stored, an erasure has nothing new to
+    remove: within 5 minutes of an account's deletion its name is gone from every new answer.
+  - Named: a pack version's approver and a tenets version's decider, the two the screens show. The docs rendering's
+    `approved_by` and the tenets counter's `accepted_by`, which no screen shows, stay ids.
+  - The guide reads the reviews of at most 10 connections, each answer kept a minute; past 10, a step none of them
+    shows done stays a review step.
+
+### Infrastructure
+
+- The Agents API's role gets `cognito-idp:ListUsers` on the deployment's user pool, and nothing else of Cognito, with
+  the engineering module on (`lib/stacks/api-approver-names.ts` `grantApproverNames`). The pool's id is passed as
+  `APPROVER_NAMES_USER_POOL_ID`, set only beside that grant. `ListUsers` cannot be held to one filter, so the role can
+  list every account of the pool (as the projects API's already can); the code asks only by the stored sub, on
+  administrators' routes. docs/deployment.md and docs/autonomous-engineering.md say so, and name the new fields.
+
+### Tests
+
+- `shared/test/test_person_names.py`: a known id named; an unknown one not; a failed look-up names nobody and is asked
+  again; the cache's life, its size and the per-answer cap; Cognito's name, else the address; an id that could escape
+  the filter never sent; no pool, nobody named.
+- `api/test/test_agents_engineering_knowledge_names.py`: every answer names who decided; an undecided version names
+  nobody; an unknown person and a failed look-up leave the id, and the answer stands; the table holds no name.
+- `lib/stacks/api-approver-names.test.ts`: the grant and the variable only with the engineering module on, and
+  exactly `ListUsers` on the pool.
+- Frontend: `setupGuideRules.reviews.test.ts`, the count test, `SetupGuide.test.tsx` (done, and "x of 6"), and
+  `Knowledge/reviewNames.test.tsx` (the name shown, else the id).
+- e2e on the dev mock: `setup-guide-reviews.spec.ts` (the steps done, "x of 6", no "Arrives in"; "Decided by Demo
+  Admin" and "Approved by Demo Admin"). The mock's Vite now starts with `VITE_ENABLE_ENGINEERING=true`
+  (`scripts/dev-with-mock.mjs`, the e2e README). Without it the spec fails rather than skips.
+
+### Tenet check
+
+- **D8, each workspace is its own boundary** (held): the names are read for the deployment's administrators' own
+  routes; no workspace's data is read. An approver without a name is shown to the other administrators by their
+  address, which those administrators already see on the users page.
+- **D5, customer data is never removed** (held), and no personal data is added to a store, so no erasure phase is
+  needed.
+- **6, build it as if it is already a service** (advanced): the guide's progress reflects what the deployment has
+  actually done.
+- **7, fully serverless, cost-optimised** (held): at most 20 Cognito reads an overview, cached 5 minutes, and bounded
+  in time; the guide's reads at most 2 per connection for 10 connections, kept a minute. The burst: one Agents page
+  view on cold function containers can send up to 20 overview reads at once, each container asking the pool once per
+  approver (`ListUsers` shares the pool's request quota with the users and members pages); a failure pauses that
+  container's asking for 30 seconds. Written down as a follow-up: a summary route for the guide, without names.
+
+What it is not: no new stored field, no change to who may approve or decide.
+
 ## [7.181.01] - 2026-11-29
 
 Tooling only: the roadmap gate counts the operator scripts under `voc-datalake/scripts/` as product code, so a break

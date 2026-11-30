@@ -2954,6 +2954,7 @@
     "inUse": "In use",
     "byAgent": "Written by an agent",
     "written": "Written {{at}}",
+    "approvedBy": "Approved by {{who}}, {{at}}",
     "builtFrom": "from {{commit}}",
     "view": {
       "label": "Show",

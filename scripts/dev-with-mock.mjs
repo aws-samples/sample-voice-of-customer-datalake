@@ -12,6 +12,9 @@
  *   serves) unless the environment sets it: `VITE_ENABLE_WORKSPACE_DELETE=false npm run dev` hides it.
  * - Vite gets VITE_ENABLE_VOICE=true too (a persona offers Talk, and the mock plays a fake voice session over its own
  *   WebSocket, frontend/mock-voice.js) unless the environment sets it: `VITE_ENABLE_VOICE=false npm run dev` hides it.
+ * - Vite gets VITE_ENABLE_ENGINEERING=true too (the engineering agents' pages, the setup guide and the knowledge reviews,
+ *   which the mock serves; the e2e mock run's setup-guide-reviews.spec.ts fails without it) unless the environment sets
+ *   it: `VITE_ENABLE_ENGINEERING=false npm run dev` hides them.
  *
  * Stdlib only, so it adds no dependency.
  */
@@ -47,6 +50,7 @@ const DEV_ENV = {
   ...process.env,
   VITE_ENABLE_WORKSPACE_DELETE: process.env.VITE_ENABLE_WORKSPACE_DELETE ?? 'true',
   VITE_ENABLE_VOICE: process.env.VITE_ENABLE_VOICE ?? 'true',
+  VITE_ENABLE_ENGINEERING: process.env.VITE_ENABLE_ENGINEERING ?? 'true',
 }
 
 function start(label, args) {

@@ -1,12 +1,12 @@
 ---
 item: 7.162.00
 test: voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts::workspace administration > a platform admin creates a workspace at the address suggested from its name
-digest: 606efad60225cd4f3011ca17f894fd9641d0fa227263cabc635cb1ccc57efb34
+digest: d11d5371edd7c9a8d8edd2e6dee815c2100c43dfc58c6316b10ef41204495d8b
 verdict: ACCEPT
-evaluator: voc-eval/67
+evaluator: voc-eval/88
 author: voc-mp-b/author
-sha: 521b43e37
-tree: 804db9ffa2660b9e906d4d265d2e03e53062077b
+sha: b8936e74e
+tree: 3b498d625de0966832d287b5994e771823a060f4
 checks:
   tests_item: true
   real_path: true
@@ -107,3 +107,4 @@ Restored from a byte copy (`cmp` equal to the staged file; vite reloaded it), th
   the mock.
 - **Judged again** by voc-eval/53 on voc-lead's carry (tree f7237da3, recorded at 9254e55a0, on origin; the first record sat at 4dc79ff10, which is not): the same break, red at the field's focus check (`toBeFocused`), then green 3/3 (2.7, 2.5, 2.6 s; totals 3.2, 3.1, 3.1 s), with the brief's exact mock commands and a fresh mock each run.
 - **Judged again** by voc-eval/67 on voc-lead's carry of 7.170.00 (tree 804db9ff, at 521b43e37; the spec or a file it imports moved, so its digest did): the same break, red at toBeFocused (17.2s), then green 3/3 (2.6 s, 2.5 s, 2.6 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
+- **Judged again** by voc-eval/88 on voc-lead's carry of 7.158.00 as 7.182.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 3b498d62, at b8936e74e; the spec or a file it imports moved, so its digest did): the same break, red at toBeFocused (17.2s), then green 3/3 (2.6 s, 2.5 s, 2.5 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.

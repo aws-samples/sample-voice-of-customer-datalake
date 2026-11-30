@@ -221,7 +221,10 @@ def find_or_create_account(cognito: Any, user_pool_id: str, email: str, *, may_c
     return _account(response.get('User', {}), created=True)
 
 
-def _account_by_sub(cognito: Any, user_pool_id: str, sub: str) -> Account | None:
+def account_by_sub(cognito: Any, user_pool_id: str, sub: str) -> Account | None:
+    """The account whose sub is ``sub`` (``ListUsers`` filtered on it), or None; a sub that cannot be one (outside
+    ``_SUB``, so the filter cannot be escaped) is never sent. Also the knowledge routes' approver names
+    (shared/person_names.py, the KB-1 P3)."""
     if not _SUB.fullmatch(sub):
         return None
     found = cognito.list_users(UserPoolId=user_pool_id, Filter=f'sub = "{sub}"', Limit=1).get('Users', [])
@@ -243,7 +246,7 @@ def _fill_from_cognito(members: list[dict[str, str]], cognito: Any, user_pool_id
     failed = 0
     for member in [m for m in members if not m['email']][:MAX_COGNITO_FILLS]:
         try:
-            account = _account_by_sub(cognito, user_pool_id, member['sub'])
+            account = account_by_sub(cognito, user_pool_id, member['sub'])
         except (ClientError, BotoCoreError, MemberAccountError):
             failed += 1
             continue
