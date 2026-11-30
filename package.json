@@ -1,6 +1,6 @@
 {
   "name": "voice-of-customer-datalake",
-  "version": "7.188.00",
+  "version": "7.190.00",
   "description": "Voice of the Customer Data Lake - Unified customer feedback intelligence platform",
   "private": true,
   "scripts": {

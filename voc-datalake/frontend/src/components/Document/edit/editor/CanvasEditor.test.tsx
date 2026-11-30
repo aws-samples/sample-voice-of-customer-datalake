@@ -7,6 +7,12 @@ import { indexText } from '../../../DocumentComments/anchors'
 import CanvasEditor, { type CanvasEditorHandle, type CanvasEditorProps } from './CanvasEditor'
 import * as noCollaboration from './noCollaboration'
 
+// The menus' chunk (CanvasEditor's lazy CanvasChrome, with the block handle) is loaded here, while the file is
+// collected, where no timeout runs. Its modules (the drag handle among them) go through the one Vite server, and in
+// a full run they queue there behind every other worker's for longer than a waitFor: the handle's specs failed with
+// the editor drawn and no chrome at all after 5 s. The specs then wait only for React to show a loaded chunk.
+await import('./CanvasChrome')
+
 // ProseMirror measures the DOM (coordsAtPos, scrollIntoView); jsdom has no layout, so every box is empty.
 beforeAll(() => {
   const empty = () => new DOMRect(0, 0, 0, 0)

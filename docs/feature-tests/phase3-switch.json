@@ -3683,6 +3683,48 @@
         }
       ],
       "exemption": null
+    },
+    {
+      "id": "7.190.00",
+      "aliases": [
+        "7.190.0"
+      ],
+      "title": "The canvas editor's two drag-handle specs wait for the menus' code to load before their timers start, so a slow full run no longer fails them.",
+      "source": {
+        "changelog": "7.190.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/Document/edit/editor/CanvasEditor.test.tsx",
+          "name": "CanvasEditor > runs the drag handle on the stand-in for Yjs, as the dev server and the build do (canvasResolve.ts)",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/34",
+          "accepted_at": "a7c576ec6",
+          "digest": "af585ead1836f97bdf6863c8c0e22e23074abeeb49c7e235eb4a9ee040bbab55",
+          "verdict": "docs/test-verdicts/7.190.00/vitest-08d4245ba2ec.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/Document/edit/editor/CanvasEditor.test.tsx",
+          "name": "CanvasEditor > notes the pointer over the text, so a block handle mounted later shows where the pointer already is",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/34",
+          "accepted_at": "a7c576ec6",
+          "digest": "af585ead1836f97bdf6863c8c0e22e23074abeeb49c7e235eb4a9ee040bbab55",
+          "verdict": "docs/test-verdicts/7.190.00/vitest-b4dac0441b98.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null,
+      "uncertain": "the words \"tests only\" suggest no-behaviour: a reviewed decision lets it stand"
     }
   ]
 }

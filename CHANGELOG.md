@@ -17,6 +17,35 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.190.00] - 2026-11-29
+
+The canvas editor's two drag-handle specs wait for the menus' code to load before their timers start, so a slow
+full run no longer fails them. Tests only: no change to the app.
+
+### Tests
+
+- **The drag-handle specs timed out under load** (`frontend/src/components/Document/edit/editor/CanvasEditor.test.tsx`).
+  - "runs the drag handle on the stand-in for Yjs" and "notes the pointer over the text, so a block handle mounted
+    later shows where the pointer already is" failed in some full `validate.sh` runs and passed alone. The failed
+    runs show the editor drawn and no menus at all after the 5 s `waitFor`.
+  - The editor loads its menus (`CanvasChrome`, with the block handle) lazily. In a full run their modules most
+    likely queue behind every other worker's in the one Vite server, for longer than a `waitFor`.
+  - The spec file now loads that module at its top level, while vitest collects the file, where no timeout runs.
+    It is the same module instance the editor's lazy load waits on, so the specs then wait only for React to show it.
+  - The 5 s timeout is unchanged. With a 12 s delay put into `CanvasChrome`'s module on purpose, the two specs fail
+    without the preload and all 50 pass with it.
+
+### Tenet check
+
+- **6, build it as if it is already a service** (held): a red full run means something to fix, not a slow machine.
+  The specs still check the same behaviour, under the same timeout.
+- No data, route, stack or stored-data change. In the CDK baseline only the template hashes move: the Lambda code
+  assets and the version.
+
+What it is not: no change to the canvas editor, its menus or the drag handle, and no longer timeout.
+
+Tenets touched: 6 (TENETS.md).
+
 ## [7.188.00] - 2026-11-29
 
 A fix to the erasure panel's review list (TENETS.md D5): each kind of kept key now has a label that is true of it and
