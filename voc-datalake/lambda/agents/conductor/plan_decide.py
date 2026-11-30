@@ -23,7 +23,7 @@ from typing import Any, Final
 from agents import plan_identity, plan_waits
 from agents.conductor import plan_state
 from agents.conductor.plan_state import PlanState
-from shared import agents_store
+from shared import agents_store, project_request_scope
 from shared import plans_store as ps
 from shared.agents_store import iso
 from shared.timestamps import parse_iso
@@ -66,10 +66,15 @@ def _older_than(value: object, state: PlanState, age: timedelta) -> bool:
 def _wait_workspace(state: PlanState, wait: Mapping[str, Any]) -> WorkspaceScope | None:
     """Where a wait's row is: for a source or a scraper run, the plan's own workspace (its META's ``workspace_id``, the
     workspace its approval named and its approver was a member of, api/agents_handler.py ``_approval_workspace``),
-    where a workspace's run writes it; None for a plan of the deployment and for every other kind. ValueError
+    where a workspace's run writes it; for a project job the plan's workspace once the projects seam resolves it (the
+    step sends the plan's workspace as its header, so its job's row is there: ``plan_waits.SEAM_KINDS``, 3h-S8), the
+    deployment's before; None for a plan of the deployment and for every other kind. ValueError
     (shared/ws_repo.py ``scope_from_message``) when the META's field names no workspace: never read deployment-wide
     instead."""
-    if wait.get('for') not in plan_waits.WORKSPACE_KINDS or WORKSPACE_FIELD not in state.meta:
+    kind = wait.get('for')
+    in_workspace = kind in plan_waits.WORKSPACE_KINDS or (kind in plan_waits.SEAM_KINDS
+                                                          and project_request_scope.RESOLVE)
+    if not in_workspace or WORKSPACE_FIELD not in state.meta:
         return None
     return scope_from_message(state.meta)
 

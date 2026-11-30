@@ -21,7 +21,7 @@ from shared.exceptions import (
     TooManyRequestsError,
     ValidationError,
 )
-from shared.project_keys import NotPerWorkspaceError, project_pk
+from shared.project_keys import PRODUCT_EXTRACT_SK, project_pk
 from shared.test.moto_tables import create_pk_sk_table
 from shared.test.product_extract_fixtures import PROJECT, World
 from shared.test.product_extract_fixtures import world as extract_world
@@ -495,33 +495,32 @@ class TestADeletedSource:
 class TestTheWorkspace:
     """The store's scope (docs/multi-workspace.md 3h): every key takes the workspace, a required keyword. Since
     7.106.00 (3h-S3b) the context, the latest proposal, an accept, a dismiss and ``forget_source`` act in it (the
-    routes' cases: lambda/api/test/test_product_routes_workspace.py); the extract's own stores refuse one
-    (``PRODUCT_EXTRACT_STORE``) before they read or write anything, until its job moves (3h-S8)."""
+    routes' cases: lambda/api/test/test_product_routes_workspace.py), and since 3h-S8 the extract's own stores too
+    (its cases: lambda/api/test/test_jobs_workspace.py)."""
 
     SCOPE = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
-    REFUSALS: ClassVar[dict[str, Callable[[Any, WorkspaceScope], object]]] = {
-        'put_proposal': lambda table, ws: proposals.put_proposal(table, PROJECT, {'sk': 'x'}, workspace=ws),
-        'take_lock': lambda table, ws: proposals.take_lock(table, PROJECT, 'lock-1', 'sub', NOW, workspace=ws),
-        'note_lock_job': lambda table, ws: proposals.note_lock_job(table, PROJECT, 'lock-1', 'job_1', workspace=ws),
-        'release_lock': lambda table, ws: proposals.release_lock(table, PROJECT, 'lock-1', workspace=ws),
-        'count_extract': lambda table, ws: proposals.count_extract(table, PROJECT, 'sub', NOW, workspace=ws),
-    }
-    #: The functions that act in the workspace they are given (3h-S3b), and the key builders.
+    #: The functions that act in the workspace they are given (3h-S3b; the extract's lock, proposal and counters since
+    #: 3h-S8), and the key builders.
     SCOPED: ClassVar[frozenset[str]] = frozenset({'context_state', 'latest_row', 'dismiss', 'write_context', 'accept',
-                                                  'forget_source', 'new_proposal_key'})
+                                                  'forget_source', 'new_proposal_key', 'put_proposal', 'take_lock',
+                                                  'note_lock_job', 'release_lock', 'count_extract'})
 
-    @pytest.mark.parametrize('name', sorted(REFUSALS))
-    def test_the_extracts_stores_refuse_a_workspace_before_any_read_or_write(self, name):
+    @pytest.mark.parametrize('name', ['take_lock', 'note_lock_job', 'release_lock'])
+    def test_the_extracts_lock_is_the_workspace_projects_row(self, name):
         table = MagicMock()
-        with pytest.raises(NotPerWorkspaceError, match=r'^The product extract is not per workspace yet$'):
-            self.REFUSALS[name](table, self.SCOPE)
-        assert table.mock_calls == []
+        calls: dict[str, Callable[[], object]] = {
+            'take_lock': lambda: proposals.take_lock(table, PROJECT, 'lock-1', 'sub', NOW, workspace=self.SCOPE),
+            'note_lock_job': lambda: proposals.note_lock_job(table, PROJECT, 'lock-1', 'job_1', workspace=self.SCOPE),
+            'release_lock': lambda: proposals.release_lock(table, PROJECT, 'lock-1', workspace=self.SCOPE),
+        }
+        calls[name]()
+        assert table.update_item.call_args.kwargs['Key'] == {'pk': project_pk(PROJECT, workspace=self.SCOPE),
+                                                             'sk': PRODUCT_EXTRACT_SK}
 
-    def test_every_public_function_that_takes_a_workspace_is_scoped_or_refuses_it(self):
+    def test_every_public_function_that_takes_a_workspace_is_scoped(self):
         takes = {name for name in proposals.__all__ if callable(getattr(proposals, name))
                  and 'workspace' in inspect.signature(getattr(proposals, name)).parameters}
-        assert takes == set(self.REFUSALS) | self.SCOPED
-        assert set(self.REFUSALS).isdisjoint(self.SCOPED)
+        assert takes == self.SCOPED
 
     def test_the_accepts_audit_partition_is_one_the_audit_row_guard_denies_changing(self):
         """7.106.00: the deployment's ``AUDIT#…`` and a workspace's ``WS#{one id}#AUDIT#…``, the two patterns of

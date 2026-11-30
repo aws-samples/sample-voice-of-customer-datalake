@@ -88,8 +88,8 @@ FAMILIES: Final = {
     'file_read_counters': ('TTL: voc-aggregates WS#{ws}#PRODUCTFILE#USER#{sub}#{day} counters hold a count only and '
                            'expire two days after their day'),
     'extract_counter_keys': ('TTL: voc-aggregates WS#{ws}#PRODUCTX#… counters hold a count or the last extract\'s '
-                             'time only and expire two days after they were written; no extract counts one in a '
-                             'workspace yet (3h-S8)'),
+                             'time only and expire two days after they were written (an extract started in a '
+                             'workspace counts them there, since 3h-S8)'),
     # A workspace's people and lists in voc-participants (7.31.00, shared/participants_keys.py): every LIST#, PERSON#
     # and EMAIL# partition and the gsi1 LISTS and PEOPLE partitions (participants_partition), found through the
     # workspace's index WS#{ws}#PARTICIPANTS. A project's links to them are in its own partition (projects, above).

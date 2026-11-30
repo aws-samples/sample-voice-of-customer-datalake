@@ -1,12 +1,12 @@
 ---
 item: 7.112.00
 test: voc-datalake/lambda/shared/test/test_product_extract.py::TestTheProposal::test_an_answer_asked_for_without_the_schema_may_key_its_fields_by_field
-digest: 4d46f3fcd9db0bec00043ea87f2562815c853e0d3c296a889b59aded0833ed6e
+digest: 6e293234181f54cb213239722bb796639a8b05df3a20c1341222e75b37dd2fba
 verdict: ACCEPT
-evaluator: voc-eval/6
+evaluator: voc-eval/30
 author: voc-p7109-02/author
-sha: ecce2e15e525cb9a9979b95196802600d775a0a2
-tree: a3bbc5b2335459ff601460b268423f6663e88b18
+sha: 6f8c7adfb
+tree: 26ea026fdfb67be834328a5633154dc10c6a2259
 checks:
   tests_item: true
   real_path: true
@@ -102,3 +102,5 @@ voc-datalake/lambda/shared/test/test_product_extract.py .                [100%]
 - **Fails on the break.** Read as an array only, the keyed answer is all gaps: line 417, `('gap', '')`.
 - **Stable.** Green 3/3 after the restore; no clock, sleep or randomness in the asserted values.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged again** (voc-eval/30, tree 26ea026f: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/shared/product_extract.py) red at line 443, green 3/3 (0.51, 0.46, 0.47 s).
+- **Judged again** (voc-eval/30, tree 26ea026f: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/shared/product_extract.py) red at line 447, green 3/3 (0.59, 0.55, 0.56 s).

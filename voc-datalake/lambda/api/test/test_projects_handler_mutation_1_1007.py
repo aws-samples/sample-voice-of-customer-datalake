@@ -552,13 +552,13 @@ class TestTheJobsList:
             {'Items': [_job(n) for n in range(999)], 'LastEvaluatedKey': cursor},
             {'Items': [_job(999)], 'LastEvaluatedKey': cursor},
         ]
-        assert len(projects_handler._project_job_rows('p1')) == 50
+        assert len(projects_handler._project_job_rows('p1', workspace=None)) == 50
         assert jobs_table.query.call_count == 2
 
     def test_newest_first_undated_last_and_at_most_fifty(self, jobs_table):
         rows = [_job(n, f'2026-01-01T00:{n:02d}') for n in range(51)] + [_job(99)]
         jobs_table.query.side_effect = [{'Items': list(reversed(rows))}]
-        listed = projects_handler._project_job_rows('p1')
+        listed = projects_handler._project_job_rows('p1', workspace=None)
         assert [row['sk'] for row in listed] == [f'JOB#j{n:04d}' for n in range(50, 0, -1)]
 
 

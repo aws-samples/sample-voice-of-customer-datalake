@@ -1,12 +1,12 @@
 ---
 item: 7.109.01
 test: voc-datalake/lambda/shared/test/test_product_extract.py::TestThePrompt::test_the_schema_stays_small_enough_for_bedrock_to_compile
-digest: 4d46f3fcd9db0bec00043ea87f2562815c853e0d3c296a889b59aded0833ed6e
+digest: 6e293234181f54cb213239722bb796639a8b05df3a20c1341222e75b37dd2fba
 verdict: ACCEPT
-evaluator: voc-eval/6
+evaluator: voc-eval/30
 author: voc-p7109-01/author
-sha: ecce2e15e525cb9a9979b95196802600d775a0a2
-tree: a3bbc5b2335459ff601460b268423f6663e88b18
+sha: 6f8c7adfb
+tree: 26ea026fdfb67be834328a5633154dc10c6a2259
 checks:
   tests_item: true
   real_path: true
@@ -122,3 +122,5 @@ voc-datalake/lambda/shared/test/test_product_extract.py .                [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark. Its body is the one the
   earlier ACCEPT judged; only the file's fixtures moved, which is why the digest changed and this verdict replaces
   the earlier one.
+- **Judged again** (voc-eval/30, tree 26ea026f: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/shared/product_extract.py) red at line 285, green 3/3 (0.34, 0.32, 0.35 s).
+- **Judged again** (voc-eval/30, tree 26ea026f: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/shared/product_extract.py) red at line 289, green 3/3 (0.38, 0.41, 0.40 s).

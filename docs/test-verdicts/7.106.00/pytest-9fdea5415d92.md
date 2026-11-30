@@ -1,12 +1,12 @@
 ---
 item: 7.106.00
 test: voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_the_twin_reads_only_the_workspace_its_event_names
-digest: 28abe39af28c5bbddbd3c758a305520f931c744794b89c2929ebd7a5b3a7d99e
+digest: 7ff37f9738f1ab66c4052db3493bad53f2044ed906db06d0e3fdc6df06d6aa10
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-lead-3h/s3b
-sha: 431b352de
-tree: 449212805cd82954d39ea16c43ef780d9d677533
+sha: 5d114b8f9
+tree: 49953510d5275323eb1bbd0a3bfd2e285b99d4b3
 checks:
   tests_item: true
   real_path: true
@@ -27,10 +27,11 @@ extract, reads only the workspace its event names, never another workspace's or 
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_the_twin_reads_only_the_workspace_its_event_names
 ```
 
-A re-evaluation: the test's file changed in 7.137.00 (one assertion of another test names the counter key `#LAST`),
-which moved this test's digest. The command was run on a scratch tree at 74efdaecb plus 7.137.00's staged lambda
-files, each checked byte-equal with `cmp`. `-c`, `--rootdir` and the node id point into that tree (`<scratch>`).
-Interpreter: CPython 3.15.2.
+A re-evaluation: the test's file changed in 7.194.00 (3h-S8 threads the extract, so two tests that pinned its refusal
+in a workspace are gone and one assertion now names `JOB_ROUTES`), which moved this test's digest. The command was run
+on a scratch tree at 5d114b8f9 whose `voc-datalake/lambda` was made equal to 7.194.00's carried staged tree (`diff -rq`
+empty, caches aside). `-c`, `--rootdir` and the node id point into that tree (`<scratch>`). Interpreter: CPython
+3.15.2.
 
 ## Break
 
@@ -53,35 +54,33 @@ The twin's claim drops the workspace its event names, in the scratch tree:
 ## Red
 
 ```
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-collected 1 item
 ____________ test_the_twin_reads_only_the_workspace_its_event_names ____________
-<scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py:479: in test_the_twin_reads_only_the_workspace_its_event_names
+<scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py:469: in test_the_twin_reads_only_the_workspace_its_event_names
+    assert product_source_worker.run({**event, 'workspace_id': WS_A}) == {'status': 'done'}
 E   AssertionError: assert {'status': 'skipped'} == {'status': 'done'}
 E     
 E     Differing items:
 E     {'status': 'skipped'} != {'status': 'done'}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_the_twin_reads_only_the_workspace_its_event_names
+============================== 1 failed in 0.74s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (no diff against the tree's HEAD for that file), then three runs:
+Restored from a byte copy (`cmp` equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_the_twin_reads_only_the_workspace_its_event_names
-============================== 1 passed in 0.77s ===============================
+============================== 1 passed in 0.72s ===============================
 ```
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_the_twin_reads_only_the_workspace_its_event_names
-============================== 1 passed in 0.78s ===============================
+============================== 1 passed in 0.71s ===============================
 ```
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py::test_the_twin_reads_only_the_workspace_its_event_names
-============================== 1 passed in 0.77s ===============================
+============================== 1 passed in 0.71s ===============================
 ```
 
 ## Reasons
@@ -92,5 +91,5 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_product_routes_workspace.py::
 - **fails_on_break**: with the claim's scope dropped, the twin skips the workspace's document (`skipped`, not
   `done`). That is red at its own assertion.
 - **not_tautology**: the expected outcomes are the test's literals.
-- **stable_3x**: three green runs, 1 passed each, with no clock or sleep.
+- **stable_3x**: three green runs, with no clock or sleep.
 - **runs_in_gate**: a module-level `test_` function in `api/test/` under the testpaths, with no skip mark.

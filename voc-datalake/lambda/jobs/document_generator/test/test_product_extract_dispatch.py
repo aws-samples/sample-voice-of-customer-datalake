@@ -3,10 +3,15 @@ bundle's projects table, the raw bucket and the Bedrock client; an extract that 
 ``error_code`` ``timed_out``."""
 from __future__ import annotations
 
+from typing import Final
 from unittest.mock import MagicMock, call, patch
+
+import pytest
 
 from jobs.document_generator import handler as H
 from shared import product_extract
+from shared.exceptions import ServiceError
+from shared.ws_repo import WorkspaceScope
 
 EVENT = {'project_id': 'p1', 'job_id': 'job_1', 'doc_config': {'doc_type': 'product_extract', 'lock_id': 'l1'}}
 
@@ -44,3 +49,36 @@ def test_an_extract_that_timed_out_fails_its_job_with_the_word():
     assert result == {'success': False, 'error': f'Document generation failed: {product_extract.TIMED_OUT}',
                       'error_code': 'timed_out'}
     assert status.call_args.kwargs['error_code'] == 'timed_out'
+
+
+# ── In a workspace (3h-S8, part 1) ──────────────────────────────────────────────────────────────────────────────────
+
+WS: Final = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+
+
+def test_a_workspaces_extract_job_runs_in_its_workspace():
+    """The event names A (the route's resolved workspace): the extract runs with ``ctx.workspace`` A and its row is
+    completed in A."""
+    with patch.object(H, 'get_dynamodb_resource', return_value=_resource()), \
+            patch.object(H, 'get_s3_client'), patch.object(H, 'get_bedrock_client'), \
+            patch.object(product_extract, 'run', return_value={'proposal_id': 'pp_1'}) as run, \
+            patch('shared.jobs.update_job_status') as status, patch('shared.jobs.notify_project_job') as notice:
+        assert H.handle_job({**EVENT, 'workspace_id': WS}) == {'success': True, 'proposal_id': 'pp_1'}
+    assert run.call_args.args[0].workspace == WorkspaceScope(WS)
+    assert status.call_args.kwargs['workspace'] == WorkspaceScope(WS)
+    assert notice.call_args.kwargs['workspace'] == WorkspaceScope(WS)
+
+
+@pytest.mark.parametrize('doc_type', ['prd', 'prfaq', 'product_report', 'build_prototype', 'prototype_draft'])
+def test_every_other_work_of_a_workspaces_job_is_refused_before_it_runs(doc_type):
+    """Only the extract takes a workspace (``_per_workspace_work``): any other work fails its own row in A, named,
+    before anything of it runs (its tables are never opened)."""
+    resource = _resource()
+    event = {'project_id': 'p1', 'job_id': 'job_1', 'doc_config': {'doc_type': doc_type}, 'workspace_id': WS}
+    with patch.object(H, 'get_dynamodb_resource', return_value=resource), \
+            patch('shared.jobs.update_job_status') as status, patch('shared.jobs.notify_project_job'), \
+            pytest.raises(ServiceError):
+        H.handle_job(event)
+    resource.Table.assert_not_called()
+    assert (status.call_args.args[2], status.call_args.kwargs['workspace']) == ('failed', WorkspaceScope(WS))
+    assert status.call_args.kwargs['error'] == 'Document generation failed: Project job work is not per workspace yet'

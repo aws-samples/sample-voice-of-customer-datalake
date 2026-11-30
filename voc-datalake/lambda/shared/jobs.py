@@ -9,20 +9,21 @@ A job's row is ``JOB#{job_id}`` in its project's partition of voc-jobs, listed o
 (shared/ingest_tables.py ``table_view``, shared/workspace_config.py ``get_scoped_item``), which refuses a key or an
 index partition outside it; without one (None, spelled out at every call since 7.102.00, 3h-S1b: no default) every
 request is the one sent before. ``job_handler``
-reads the workspace from the job's event (shared/ws_repo.py ``event_scope``) and hands it to every job-row call, but
-the work itself is not per workspace yet (shared/project_keys.py ``PROJECT_JOB_WORK_STORE``): a job event that names
-a workspace marks its own row failed and does nothing else. No route passes a workspace yet. Nothing reads
+reads the workspace from the job's event (shared/ws_repo.py ``event_scope``) and hands it to every job-row call; a
+work is per workspace only when its handler names it (``per_workspace``, since 3h-S8: the product extract), and any
+other job event that names a workspace marks its own row failed and does nothing else
+(shared/project_keys.py ``PROJECT_JOB_WORK_STORE``). Nothing reads
 ``gsi1-by-status``, so no sweeper or lister has to fan out over the workspaces' status partitions.
 """
 
 import math
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from functools import wraps
-from typing import Any
+from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
@@ -385,7 +386,24 @@ class JobContext:
                           unless_finished=True)
 
 
-def job_handler(error_message: str = 'Job execution failed'):
+#: The event fields a job's config may arrive under, the first present wins.
+_CONFIG_KEYS: Final = ('filters', 'doc_config', 'merge_config', 'import_config', 'research_config', 'config')
+
+
+def _job_config(event: Mapping[str, Any]) -> Any:
+    """The job's config: the first of ``_CONFIG_KEYS`` the event carries, else None."""
+    return next((event[key] for key in _CONFIG_KEYS if key in event), None)
+
+
+def _require_work_in_scope(workspace: WorkspaceScope | None,
+                           per_workspace: Callable[[Mapping[str, Any]], bool] | None, config: Any) -> None:
+    """Refuse a workspace's job (``NotPerWorkspaceError``) unless ``per_workspace`` names its work."""
+    if per_workspace is None or not per_workspace(config if isinstance(config, Mapping) else {}):
+        require_deployment(workspace, PROJECT_JOB_WORK_STORE)
+
+
+def job_handler(error_message: str = 'Job execution failed', *,
+                per_workspace: Callable[[Mapping[str, Any]], bool] | None = None):
     """Decorator for async job handlers that standardizes error handling and status updates.
 
     The decorated function receives a JobContext as its first argument, followed by
@@ -394,11 +412,14 @@ def job_handler(error_message: str = 'Job execution failed'):
 
     Args:
         error_message: Error message to use when the job fails
+        per_workspace: Which of the handler's works take the workspace (``config`` -> True), each one only once
+            every store its work reaches does (docs/multi-workspace.md, 3h-S8); None: none of them.
 
     Workspace (since 7.29.00): the event's ``workspace_id`` (shared/ws_repo.py ``event_scope``; a field that names
     no workspace raises ValueError before any row is touched) keys every job-row call: the claim, the redelivery,
-    the progress, the outcome and the notice. The work is not per workspace yet: with a workspace the job fails
-    (``NotPerWorkspaceError``, the 5xx path below) before the decorated function runs.
+    the progress, the outcome and the notice. A work ``per_workspace`` does not name fails in a workspace
+    (``NotPerWorkspaceError``, the 5xx path below) before the decorated function runs; one it names runs with
+    ``ctx.workspace`` set (since 3h-S8: the product extract).
 
     Failure contract:
         - An ApiError with a 4xx status (ValidationError, NotFoundError,
@@ -439,16 +460,11 @@ def job_handler(error_message: str = 'Job execution failed'):
             # Create context for progress updates
             ctx = JobContext(project_id, job_id, workspace=workspace, lambda_context=lambda_context)
 
-            # Extract config - look for common config key patterns
-            config = None
-            for key in ['filters', 'doc_config', 'merge_config', 'import_config', 'research_config', 'config']:
-                if key in event:
-                    config = event[key]
-                    break
+            config = _job_config(event)
 
             try:
                 logger.info(f"[JOB] Starting {func.__name__} for project={project_id}, job={job_id}")
-                require_deployment(workspace, PROJECT_JOB_WORK_STORE)
+                _require_work_in_scope(workspace, per_workspace, config)
 
                 # Call the handler with context, IDs, and config
                 if config is not None:

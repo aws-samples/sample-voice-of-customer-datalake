@@ -10,20 +10,27 @@ import { z } from 'zod';
 
 import { claudeRoleGrantOf, missingModelGrants, statementsWithoutStream } from '../test-support/bedrock-grants';
 import { pythonIntConstant } from '../test-support/cross-language-invariants';
-import { roleStatements } from '../test-support/iam-statements';
+import { allowedWithConditions, roleStatements } from '../test-support/iam-statements';
 import { apiTemplate } from '../test-support/api-stack-template';
 import { itemAt } from '../test-support/guards';
 import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { byCodeUnit } from '../utils/compare';
 import { ALLOWED_MODEL_IDS } from '../utils/model-allowlist';
-import { PRODUCT_SOURCE_IMAGE_READ, PRODUCT_SOURCE_TEXT_READ } from './api-job-lambdas';
+import { ANY_SCOPE_PRODUCT_SOURCE_TEXT_READ, PRODUCT_SOURCE_IMAGE_READ, PRODUCT_SOURCE_TEXT_READ } from './api-job-lambdas';
 
 beforeAll(() => {
   apiTemplate();
 }, SYNTH_TIMEOUT_MS);
 
 const ROLE = 'DocumentGeneratorRole';
-const statements = () => roleStatements(apiTemplate(), ROLE, { byIdPrefix: true });
+/** A role's logical id (its construct id and a hash): the generator's unless another construct id is named. */
+const roleId = (prefix: string = ROLE): string => {
+  const id = Object.keys(apiTemplate().findResources('AWS::IAM::Role')).find((logical) => logical.startsWith(prefix));
+  expect(id).toBeDefined();
+  return id ?? '';
+};
+/** Its inline policy's statements and those of the customer-managed policies attached to it (the product reads). */
+const statements = () => roleStatements(apiTemplate(), roleId());
 const s3Reads = (fragment: string) => statements()
   .filter((s) => s.effect === 'Allow' && s.resource.includes(fragment))
   .flatMap((s) => s.actions);
@@ -53,6 +60,30 @@ describe('the document generator streams the product extract', () => {
     expect(shape).toStrictEqual([{ actions: ['s3:GetObject'], text: true, image: true, wider: false }]);
     expect(s3Reads('product_docs/source/')).toStrictEqual([]);
   });
+
+  it("reads a workspace's sources' text through the same one pattern (3h-S8: the extract runs in its job's workspace)", () => {
+    const product = statements().filter((s) => s.effect === 'Allow' && s.resource.includes('/product_docs/'));
+    expect(product).toHaveLength(1);
+    // `*projects/*/product_docs/extracted/*`: `projects/{id}/…` and `ws/{ws}/projects/{id}/…`, the text only (an image is
+    // refused at upload in a workspace until the model picks move, decision 6, so only the deployment's raw/ is read).
+    expect(ANY_SCOPE_PRODUCT_SOURCE_TEXT_READ).toBe(`*${PRODUCT_SOURCE_TEXT_READ}`);
+    expect(itemAt(product, 0).resource).toContain(`/${ANY_SCOPE_PRODUCT_SOURCE_TEXT_READ}"`);
+    expect(itemAt(product, 0).resource).toContain(`/${PRODUCT_SOURCE_IMAGE_READ}"`);
+  });
+
+  // The job row of a workspace is WS#{ws}#PROJECT#{id} / JOB#… and its index partition WS#{ws}#STATUS#… (lambda/shared/
+  // jobs.py): a LeadingKeys condition on either role would have to name them before a job could run in one.
+  it.each([
+    [ROLE, ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem']],
+    ['ProjectsLambdaRole', ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query']],
+  ])("%s reaches a workspace's job rows: its voc-jobs grants name no partition (3h-S8, the plan's CDK check)",
+    (role, needed) => {
+      const jobs = allowedWithConditions(apiTemplate(), roleId(role)).filter((s) => /Jobs/.test(s.resource));
+      expect(jobs.length).toBeGreaterThan(0);
+      expect(jobs.filter((s) => JSON.stringify(s.condition ?? {}).includes('LeadingKeys'))).toStrictEqual([]);
+      const actions = new Set(jobs.flatMap((s) => s.actions));
+      expect(needed.filter((action) => !actions.has(action))).toStrictEqual([]);
+    });
 });
 
 describe("the document generator's timeout covers the extract's deadline", () => {

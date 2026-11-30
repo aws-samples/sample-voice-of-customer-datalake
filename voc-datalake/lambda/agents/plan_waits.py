@@ -15,9 +15,10 @@ In a workspace (``poll``'s keyword-only ``workspace``, since 7.29.00) a source r
 workspace's, ``WS#{ws}#SOURCE_RUN#{source}`` and ``WS#{ws}#SCRAPER_RUN#{scraper_id}`` (shared/run_rows.py), read
 through shared/workspace_config.py ``get_scoped_item``: the conductor passes a plan's own workspace (its META's) for
 these two kinds, where a workspace's run writes them, after it has re-checked that the plan's approver is still a
-member there (agents/plan_identity.py; the approval required it too, api/agents_handler.py). A project job's wait
-refuses a workspace: a workspace plan's project jobs are still the deployment's until the switch (3h), so the
-conductor passes none for it. Without a workspace the request is the one sent before.
+member there (agents/plan_identity.py; the approval required it too, api/agents_handler.py). A project job's row is
+``WS#{ws}#PROJECT#{id}`` / ``JOB#{job_id}`` when its route ran in a workspace (3h-S8), which the projects seam decides:
+the conductor passes the plan's workspace for it only while the seam resolves one (``SEAM_KINDS``), the deployment's
+before the flip, as the job's row is then. Without a workspace the request is the one sent before.
 """
 from __future__ import annotations
 
@@ -30,7 +31,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared.logging import logger
 from shared.plan_schema import CONTRACT
-from shared.project_keys import project_pk, require_deployment
+from shared.project_keys import project_pk
 from shared.run_rows import scraper_run_partition, source_run_partition
 from shared.tables import get_aggregates_table, get_jobs_table
 from shared.workspace_config import get_scoped_item
@@ -44,14 +45,9 @@ DEFAULT_TIMEOUT_MINUTES: Final = 60
 _REFERENCE_RE: Final = re.compile(CONTRACT['patterns']['reference'], re.ASCII)
 
 
-#: What a project job's wait refuses in a workspace (shared/project_keys.py ``require_deployment``).
-_PROJECT_JOB_WAIT_STORE: Final = 'A project job wait'
-
-
 def _project_job_partition(workspace: WorkspaceScope | None, project_id: str) -> str:
-    """A project job's partition, the deployment's only: a workspace plan's project jobs are still the deployment's
-    (the project routes move at the switch, 3h), so a workspace is refused (``NotPerWorkspaceError``)."""
-    require_deployment(workspace, _PROJECT_JOB_WAIT_STORE)
+    """A project job's partition in voc-jobs: the workspace's when given (3h-S8: a project route started in a workspace
+    keeps its job row there, api/projects_handler.py ``_job_event``), else the deployment's."""
     return project_pk(project_id, workspace=workspace)
 
 
@@ -80,6 +76,10 @@ _TARGETS: Final[dict[str, _Target]] = {
 #: The kinds whose rows a workspace's run writes in that workspace (``WS#{ws}#SOURCE_RUN#…``, ``…#SCRAPER_RUN#…``): a
 #: plan approved in a workspace waits on them there (agents/conductor/plan_decide.py).
 WORKSPACE_KINDS: Final = frozenset({'source_run', 'scraper_run'})
+#: The kinds whose rows follow the projects seam (shared/project_request_scope.py ``RESOLVE``, 3h-S8): a project job
+#: started in a workspace plan's workspace has its row there once the seam resolves the workspace, and the
+#: deployment's until then (agents/conductor/plan_decide.py ``_wait_workspace``).
+SEAM_KINDS: Final = frozenset({'project_job'})
 
 
 @dataclass(frozen=True)

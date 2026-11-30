@@ -17,6 +17,85 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.194.00] - 2026-11-29
+
+A project's jobs and the Product tab's extract take their workspace (the first part of slice 3h-S8 of
+docs/multi-workspace.md's project plan; no production behaviour change): with the seam's `RESOLVE` off, as in every
+deployment until the flip (3h-S12), every job row, job event and extract is the deployment's exactly as before. Tests
+turn the seam on to prove the routes and the worker are ready.
+
+### Changed
+
+- **The routes threaded** (`api/projects_handler.py` `JOB_ROUTES`): a project's job list, a job's status and the
+  extract's start (`POST …/product-extract`).
+- **A job starts in the request's scope**: `_started_job` checks the project and writes the job row in it
+  (`WS#{ws}#PROJECT#{id}` / `JOB#…` in voc-jobs, listed at `WS#{ws}#STATUS#…`), and `_job_event` names its workspace
+  in the worker's event (`workspace_id`, from the request's resolved membership). Every other job route stays refused
+  in a workspace by name (`NOT_YET` 3h-S8).
+- **A worker runs a work in a workspace only when it says so**: `shared/jobs.py` `job_handler` takes `per_workspace`,
+  which names the works of a handler that take the workspace; any other work of a workspace's job still fails its own
+  row, named (`PROJECT_JOB_WORK_STORE`), before it runs. The document generator names only the extract
+  (`_per_workspace_work`): its sources, context, proposal, lock and counters are the job's scope's, and
+  `PRODUCT_EXTRACT_STORE`, the extract stores' refusal, is gone. Its model call still asks the deployment's pick for
+  the extract's surface (`get_active_model_id`): the same exception the twin's scanned-PDF read has until the model
+  picks move (docs/multi-workspace.md, decision 6).
+- **A plan's project-job wait follows the seam** (`agents/plan_waits.py` `SEAM_KINDS`, `agents/conductor/plan_decide.py`):
+  a plan step sends its plan's workspace as its header, so once the seam resolves workspaces its job's row is there;
+  the wait reads the plan's workspace then, the deployment's before (the refusal it had is gone). Not yet, for the
+  flip (3h-S12): a workspace plan's project-job wait started before the flip would poll its workspace after it, for a
+  job the deployment holds, until its timeout; the flip lets such plans finish first, or a wait records its job's
+  scope when it starts (the plan's S12 row says so).
+- **The generator's reads** (`lib/stacks/api-job-lambdas.ts`): its one GetObject on the product sources' text now
+  names every scope's, `*projects/*/product_docs/extracted/*` (`ANY_SCOPE_PRODUCT_SOURCE_TEXT_READ`: the deployment's
+  `projects/…` and a workspace's `ws/{id}/projects/…`; no other prefix of the bucket holds a `product_docs/` folder),
+  beside the deployment's images; no workspace image, which is refused at upload in a workspace until the model picks
+  move. One pattern because a second resource put the role's inline policy past its 70% and a policy of its own put
+  the API stack past its resource budget. IAM reaches any workspace's text there, so only the code keeps an extract
+  to its own workspace's sources: TENETS.md's tenet 6 row lists it with the other soft-isolation grants (decision 1).
+
+### Upgrade notes
+
+- Nothing to do: the generator's role gains a read of a workspace's product sources; no workspace's job runs until the
+  flip.
+
+### Tests
+
+- `lambda/api/test/test_jobs_workspace.py` (new, 20 cases): with the seam on, in moto, on 7.106.00's product world
+  and voc-jobs: B's admin and A's editor naming the other workspace, and the deployment's `admins`, get the one 404 of
+  a workspace id that names no workspace on every job route, before the gate reads anything, nothing started; B's
+  admin gets, for A's project, the 404 of a project that exists nowhere; A's list and a job's status are A's rows; an
+  extract started in A writes its job row, lock and counters in A and hands the generator an event naming A, nothing
+  of B or the deployment changed; A's viewer reads the jobs and starts no extract; with the seam off the list, a job's
+  status and an extract are the deployment's whatever the header names. Seen red on 7.132.00's code: 8 of the 20.
+- `jobs/document_generator/test/test_product_extract_dispatch.py`: a workspace's extract runs with its workspace and
+  completes its row there; every other work of a workspace's job (PRD, PR/FAQ, product report, prototype, draft)
+  fails its own row, named, before any table is opened.
+- `agents/test/test_plan_workspace_waits.py`: the seam pin (`SEAM_KINDS` moves with `_job_event`); a workspace plan's
+  project-job wait reads the deployment's job with the seam off and the plan's workspace's with it on.
+- `shared/test/test_product_extract.py`: a workspace's job reads only its own workspace's sources, and with one ready
+  there writes its proposal in the workspace's project, releases the workspace's lock and reads only its `ws/` object.
+  `shared/test/test_product_proposals.py`: the extract's lock is the workspace project's row, every function that
+  takes a workspace acts in it.
+- `lib/stacks/api-product-extract.test.ts`: the generator reads every scope's sources' text through the one pattern, in
+  the same one statement; `api-stack-webhook-env.test.ts` reads the status projection where 7.132.00 put its one home;
+  the generator's and the projects API's voc-jobs grants name no partition (the plan's CDK check).
+- The keyword guard's ratchet (`LITERAL_NONE`) goes down by 3 for `api/projects_handler.py` (30 to 27).
+
+### Tenet check
+
+Tenets touched: D8, D4, 4, 6, 7 (TENETS.md).
+
+- **D8, each workspace is its own boundary** (advanced): a workspace's jobs are its own rows; the extract reads its
+  own sources and writes its own proposal, lock and counters; a worker refuses any other work of a workspace's job.
+- **D4, full audit and lineage** (held): a job keeps who started it; a proposal its sources and model.
+- **4, headless by design** (held): API, worker and conductor only.
+- **6, build it as if it is already a service** (held): the generator's new read names the product sources' text and
+  images only (a workspace's text through the same one pattern: soft isolation, listed in TENETS.md).
+- **7, fully serverless** (held): no new resource.
+
+What it is not: the PRD / PR-FAQ, the product report, the personas, the research, the merges and the assists stay
+refused in a workspace (3h-S8's later parts); the agent runs are 3g3-r's.
+
 ## [7.193.00] - 2026-11-29
 
 Tooling only: `VALIDATE_SAMPLE=1` makes a full validate record, every 5 s, the memory left, the swap in use, the live

@@ -189,10 +189,12 @@ from shared.prototypes import prototype_draft_signed_url
 from shared.request_body import json_body_value, json_object_body
 from shared.row_ids import MAX_KEY_SEGMENT_ID_LEN, is_clampable_number, validated_row_id
 from shared.scoped_keys import scoped_pk
+from shared.scoped_query import iter_partition
 from shared.tables import get_aggregates_table, get_jobs_table, get_projects_table
 from shared.timestamps import now_iso
 from shared.voting_session_close import close_project_sessions, close_row_sessions
 from shared.warm_init import warm_at_init
+from shared.workspace_config import get_scoped_item
 from shared.workspace_routing import workspace_payload
 from shared.ws_repo import WorkspaceScope
 
@@ -326,6 +328,14 @@ REVIEWER_ROUTES: Final = frozenset({
     ('POST', '/review/<share_id>/comments/<comment_id>/replies'),
 })
 
+#: A project's jobs and the first job that runs in a workspace (3h-S8, part 1): the job list and a job's status read
+#: the request's scope's rows (``WS#{ws}#PROJECT#{id}`` / ``JOB#…`` in voc-jobs), and the Product tab's extract starts
+#: its document-generator job there, its event naming the workspace (``_job_event``). Every other job's start stays
+#: refused here by name, and its worker refuses the work too (shared/jobs.py ``job_handler``).
+JOB_ROUTES: Final = frozenset({
+    ('GET', f'{_P}/jobs'), ('GET', f'{_P}/jobs/<job_id>'), ('POST', f'{_P}/product-extract'),
+})
+
 #: The route families threaded after 3h-S3a, each proved by an isolation suite of its own (the file named), so the
 #: core routes' suite (test_project_routes_workspace.py) covers exactly ``THREADED_ROUTES`` minus these.
 THREADED_FAMILIES: Final[dict[str, frozenset[tuple[str, str]]]] = {
@@ -336,6 +346,7 @@ THREADED_FAMILIES: Final[dict[str, frozenset[tuple[str, str]]]] = {
     'test_deletes_workspace.py': DELETE_ROUTES,
     'test_comment_routes_workspace.py': COMMENT_ROUTES,
     'test_review_links_workspace.py': LINK_ROUTES | REVIEWER_ROUTES,
+    'test_jobs_workspace.py': JOB_ROUTES,
 }
 
 #: The routes that act in the request's workspace (3h-S3a; the product routes since 3h-S3b, the decisions, the
@@ -396,17 +407,14 @@ NOT_YET: Final[dict[tuple[str, str], str]] = {
               ('DELETE', f'{_PROTO}/drafts/<draft_id>'), ('GET', f'{_PROTO}/outline'),
               ('GET', f'{_PROTO}/walkthrough'), ('PUT', f'{_PROTO}/walkthrough'),
               ('POST', f'{_PROTO}/walkthrough/draft'), ('POST', f'{_P}/build-prototype')),
-    # The jobs and the assists. The Product tab's extract (7.104.00) is one since 3h-S3b threaded its sources and
-    # proposals: its route passes the request's scope to its own stores, which refuse a workspace until its
-    # document-generator job (the job row and its work) moves here. A decision's Pursue (since 3h-S3c threaded the
-    # decisions' create and edit) starts the PR/FAQ generation, the same job.
-    **_family('3h-S8', ('POST', f'{_P}/product-extract'), ('POST', f'{_P}/decisions/<document_id>/pursue'),
+    # The jobs and the assists (the job list and status and the Product tab's extract since 3h-S8's part 1). A
+    # decision's Pursue (since 3h-S3c threaded the decisions' create and edit) starts the PR/FAQ generation.
+    **_family('3h-S8', ('POST', f'{_P}/decisions/<document_id>/pursue'),
               # A job's delete (its row is the deployment's job work until the jobs move).
               ('DELETE', f'{_P}/jobs/<job_id>'),
               ('POST', f'{_P}/personas/import'), ('POST', f'{_P}/feedback-preview'),
               ('POST', f'{_P}/personas/generate'), ('POST', f'{_P}/research'), ('POST', f'{_P}/document'),
-              ('POST', f'{_P}/documents/merge'), ('GET', f'{_P}/jobs/<job_id>'), ('GET', f'{_P}/jobs'),
-              ('POST', f'{_P}/prfaq-autofill'), ('POST', f'{_P}/research/suggest-questions'),
+              ('POST', f'{_P}/documents/merge'), ('POST', f'{_P}/prfaq-autofill'), ('POST', f'{_P}/research/suggest-questions'),
               ('POST', f'{_P}/documents/suggest-brief'), ('POST', f'{_P}/product-report'),
               ('POST', f'{_DOC}/persona-review'), ('POST', f'{_DOC}/revise-from-comments')),
 }
@@ -715,33 +723,34 @@ def _started_job(
     synchronous "would this job only fail?" check (F1, the no-feedback 400), so
     a missing project still answers 404 rather than 400.
 
-    The deployment's project and job row only: every job route is refused in a workspace (3h-S8).
+    The project and the job row are the request's scope's (3h-S8): the deployment's until the flip, a workspace's
+    for the job routes threaded there (``JOB_ROUTES``; every other job route is refused there by name, and its worker
+    refuses the work too, shared/jobs.py ``job_handler``).
     """
-    _require_project_exists(project_id, None)
+    workspace = _request_scope().workspace
+    _require_project_exists(project_id, workspace)
     if precheck is not None:
         precheck()
     # The job config carries the starter's model profile (and never a client-sent one), so the job
     # Lambda / every Step Functions step runs on the same models as the request (shared/model_profile.py).
     model_profile.stamp_config(config)
-    # The deployment's job row, as `_job_event` names no workspace (the switch passes the route's scope to both).
+    # The request's scope's job row, as `_job_event` names the same workspace.
     job_id, _ = create_job(
         project_id, job_type, config_key, config,
-        initiated_by=_request_caller().subject, workspace=None, **kwargs,
+        initiated_by=_request_caller().subject, workspace=workspace, **kwargs,
     )
     return job_id
 
 
 def _job_event(fields: dict[str, Any]) -> dict[str, Any]:
     """A project job's worker event or state machine input: ``fields``, its workspace named only by
-    shared/workspace_routing.py ``workspace_payload`` (since 7.29.00). No route resolves a workspace for its project
-    yet (the switch, docs/multi-workspace.md 3h, passes the request's resolved membership here), so the event is
-    exactly ``fields``, as before.
+    shared/workspace_routing.py ``workspace_payload`` (since 7.29.00), from the request's resolved membership (3h-S8:
+    the deployment's until the flip, so exactly ``fields`` as before).
 
-    The seam with assistant plans: a workspace plan's project-job wait reads the deployment's job row
-    (agents/plan_waits.py, agents/conductor/plan_decide.py) because these jobs are the deployment's. Passing a workspace
-    here moves the job's row into it, so the switch moves that wait too, in the same change;
-    agents/test/test_plan_workspace_waits.py fails until both move."""
-    return workspace_payload(fields, None)
+    The seam with assistant plans: a plan's project-job wait reads the job row where this event puts it, so the wait
+    follows the same seam (agents/plan_waits.py ``SEAM_KINDS``, agents/conductor/plan_decide.py);
+    agents/test/test_plan_workspace_waits.py pins that the two move together."""
+    return workspace_payload(fields, _request_scope().context)
 
 
 def _started_assist(project_id: str, job_type: str, config: dict) -> Response:
@@ -1457,7 +1466,7 @@ def api_update_document(project_id: str, document_id: str):
         require_deployment(workspace, REVISE_FROM_COMMENTS_STORE)
     _require_autonomous_edit_allowed(project_id, document_id, workspace)
     proposal = None if revise_job_id is None else document_revision.ProposalSave(
-        job_id=revise_job_id, job=_project_job_row(project_id, revise_job_id),
+        job_id=revise_job_id, job=_project_job_row(project_id, revise_job_id, workspace=workspace),
         caller_sub=_request_caller().subject, actor=actor_from_event(app.current_event.raw_event))
     return update_document(project_id, document_id, body, proposal=proposal, workspace=workspace)
 
@@ -1520,18 +1529,17 @@ def api_get_job_status(project_id: str, job_id: str):
     return _job_status(project_id, job_id)
 
 
-def _project_job_row(project_id: str, job_id: str) -> dict | None:
-    """The project's job row (config included: never answered as is), or None."""
+def _project_job_row(project_id: str, job_id: str, *, workspace: WorkspaceScope | None) -> dict | None:
+    """The project's job row in ``workspace`` (config included: never answered as is), or None."""
     # Consistent: an assist's first poll lands milliseconds after its start wrote the row.
-    response = get_jobs_table().get_item(
-        Key={'pk': project_pk(project_id, workspace=None), 'sk': f'JOB#{job_id}'}, ConsistentRead=True,
-    )
-    item = response.get('Item')
-    return item if isinstance(item, dict) else None
+    item = get_scoped_item(get_jobs_table(), {'pk': project_pk(project_id, workspace=workspace), 'sk': f'JOB#{job_id}'},
+                           workspace, ConsistentRead=True)
+    return item or None
 
 
 def _job_status(project_id: str, job_id: str) -> dict:
-    item = _project_job_row(project_id, job_id)
+    """A job's status in the request's scope (3h-S8)."""
+    item = _project_job_row(project_id, job_id, workspace=_request_scope().workspace)
     if not item:
         raise NotFoundError('Job not found')
     return {
@@ -1550,27 +1558,19 @@ JOBS_LIST_LIMIT = 50
 JOBS_LIST_SCAN_CAP = 1000
 
 
-def _project_job_rows(project_id: str) -> list[dict]:
-    """The project's job rows, newest ``created_at`` first, at most JOBS_LIST_LIMIT.
+def _project_job_rows(project_id: str, *, workspace: WorkspaceScope | None) -> list[dict]:
+    """The project's job rows in ``workspace``, newest ``created_at`` first, at most JOBS_LIST_LIMIT.
 
     The sort key orders by a random job id, so a key-ordered page of 50 was neither
     the newest 50 nor in time order. Every row is read (bounded by the scan cap) and
     sorted by its creation time; a row without one sorts last. Assist rows
     (``assist_*``) are request plumbing, not work a user started, so they are left
-    out before the limit.
+    out before the limit. In a workspace (3h-S8) every page is read through its view of voc-jobs
+    (shared/scoped_query.py ``iter_partition``; without one the Query sent before).
     """
-    query: dict[str, Any] = {'KeyConditionExpression': Key('pk').eq(project_pk(project_id, workspace=None))}
-    rows: list[dict] = []
-    scanned = 0
-    while scanned < JOBS_LIST_SCAN_CAP:
-        response = get_jobs_table().query(**query)
-        items = response.get('Items', [])
-        scanned += len(items)
-        rows.extend(row for row in items if not assist_jobs.is_assist_job_type(row.get('job_type')))
-        cursor = response.get('LastEvaluatedKey')
-        if not cursor:
-            break
-        query['ExclusiveStartKey'] = cursor
+    items = iter_partition(workspace, get_jobs_table(), 'pk', project_pk(project_id, workspace=workspace),
+                           max_items=JOBS_LIST_SCAN_CAP)
+    rows = [row for row in items if not assist_jobs.is_assist_job_type(row.get('job_type'))]
     rows.sort(key=lambda row: str(row.get('created_at') or ''), reverse=True)
     return rows[:JOBS_LIST_LIMIT]
 
@@ -1589,7 +1589,7 @@ def _job_list(project_id: str) -> dict:
         'created_at': i.get('created_at'), 'updated_at': i.get('updated_at'),
         'completed_at': i.get('completed_at'), 'error': i.get('error'), 'error_code': i.get('error_code'),
         'result': i.get('result'), 'initiated_by': i.get('initiated_by'),
-    } for i in _project_job_rows(project_id)]
+    } for i in _project_job_rows(project_id, workspace=_request_scope().workspace)]
     return {'success': True, 'jobs': jobs}
 
 
@@ -5299,7 +5299,7 @@ def resolve_addressed_prototype_pins(project_id: str, document_id: str):
 def _draft_job(project_id: str, document_id: str, draft_id: str) -> tuple[dict, dict, dict]:
     """``(job row, its draft detail, the draft's base)``, the base a version of ``document_id``'s series; or a 404."""
     document = projects.prototype_document(project_id, document_id)
-    job = _project_job_row(project_id, draft_id)
+    job = _project_job_row(project_id, draft_id, workspace=None)
     draft = prototype_drafts.usable_draft(job, now_epoch=int(time.time()))
     if job is None or draft is None:
         raise NotFoundError(prototype_drafts.DRAFT_NOT_FOUND)
@@ -5372,7 +5372,7 @@ def api_discard_prototype_draft(project_id: str, document_id: str, draft_id: str
     SPA's job DELETE stays; this is the one the MCP tool calls.
     """
     document = projects.prototype_document(project_id, document_id)
-    job = _project_job_row(project_id, draft_id)
+    job = _project_job_row(project_id, draft_id, workspace=None)
     base_id = prototype_drafts.drafted_base_id(job)
     if job is None or base_id is None:
         raise NotFoundError(prototype_drafts.DRAFT_NOT_FOUND)

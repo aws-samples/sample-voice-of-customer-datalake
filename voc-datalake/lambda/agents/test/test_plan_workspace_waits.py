@@ -6,7 +6,8 @@ are ``WS#{ws}#SOURCE_RUN#{source}`` / ``WS#{ws}#SCRAPER_RUN#{id}`` (api/integrat
 Before this release the conductor polled the deployment's ``SOURCE_RUN#{source}``, which a workspace's run never writes,
 so the wait timed out after its run had succeeded. Before every poll the conductor re-checks the approver (still
 enabled, still a member of the plan's workspace: agents/plan_identity.py); a refused approver stops the plan, and
-nothing is read. A project job's wait still reads the deployment's job row (the project routes move at the switch, 3h).
+nothing is read. A project job's wait reads the job row where the projects seam put it (3h-S8): the plan's
+workspace's once the seam resolves workspaces, the deployment's before.
 Moto: the deployment's rows say ``error``, so a wait that read one would fail.
 """
 from __future__ import annotations
@@ -24,7 +25,6 @@ from moto import mock_aws
 from agents import plan_identity, plan_waits
 from agents.conductor import plan_decide, plan_state
 from shared import plans_store as ps
-from shared.project_keys import NotPerWorkspaceError
 from shared.test.moto_tables import create_pk_sk_table
 from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope
 
@@ -184,18 +184,36 @@ def _job_event_names_a_workspace() -> bool:
 
 
 def test_project_jobs_and_their_plan_waits_move_into_a_workspace_together():
-    """The 3h seam. While project jobs are the deployment's (``_job_event`` names no workspace), a workspace plan's
-    project-job wait reads the deployment's job; once a job's event names its workspace, its row is the workspace's,
-    and a wait still on the deployment's row would time out as the run waits did before 7.29.00. So the switch must
-    move both: this fails until ``plan_waits``' project-job target and ``plan_decide`` read the plan's workspace."""
-    waits_in_workspace = 'project_job' in plan_waits.WORKSPACE_KINDS
-    assert _job_event_names_a_workspace() == waits_in_workspace
+    """The 3h seam. A project job's row is where its event puts it (``_job_event``: the request's resolved workspace,
+    3h-S8), so a workspace plan's project-job wait must follow the same seam, or it would time out as the run waits
+    did before 7.29.00: the wait's kind is one of ``SEAM_KINDS`` exactly when the event names the request's workspace."""
+    assert _job_event_names_a_workspace() == ('project_job' in plan_waits.SEAM_KINDS)
+    assert 'project_job' not in plan_waits.WORKSPACE_KINDS
 
 
-def test_a_workspace_plans_project_job_wait_reads_the_deployments_job():
-    """The project routes do not resolve a workspace yet, so the job a step started is the deployment's."""
-    job_wait = {'for': 'project_job', 'project_id': 'proj_1', 'job_id': 'job_7'}
-    assert plan_decide._wait_workspace(_state(job_wait, **{WORKSPACE_FIELD: WS}), job_wait) is None
-    with pytest.raises(NotPerWorkspaceError, match=r'^A project job wait is not per workspace yet$'), \
-            patch.object(plan_waits, 'get_jobs_table', return_value=MagicMock()):
-        plan_waits.poll(job_wait, {}, workspace=WorkspaceScope(WS))
+JOB_WAIT: Final = {'for': 'project_job', 'project_id': 'proj_1', 'job_id': 'job_7'}
+
+
+def test_with_the_seam_off_a_workspace_plans_project_job_wait_reads_the_deployments_job(monkeypatch):
+    """Before the flip a step's project route acts in the deployment whatever its header names, so its job is there."""
+    from shared import project_request_scope
+
+    monkeypatch.setattr(project_request_scope, 'RESOLVE', False)
+    assert plan_decide._wait_workspace(_state(JOB_WAIT, **{WORKSPACE_FIELD: WS}), JOB_WAIT) is None
+
+
+def test_with_the_seam_on_a_workspace_plans_project_job_wait_reads_its_workspaces_job(monkeypatch):
+    """The step sends the plan's workspace as its header, so its job's row is the workspace's; the deployment's row
+    of the same id says ``failed``, so a wait that read it would fail."""
+    from shared import project_request_scope
+
+    monkeypatch.setattr(project_request_scope, 'RESOLVE', True)
+    assert plan_decide._wait_workspace(_state(JOB_WAIT, **{WORKSPACE_FIELD: WS}), JOB_WAIT) == WorkspaceScope(WS)
+    assert plan_decide._wait_workspace(_state(JOB_WAIT), JOB_WAIT) is None
+    with mock_aws():
+        jobs = create_pk_sk_table('test-jobs')
+        jobs.put_item(Item={'pk': f'WS#{WS}#PROJECT#proj_1', 'sk': 'JOB#job_7', 'status': 'completed'})
+        jobs.put_item(Item={'pk': 'PROJECT#proj_1', 'sk': 'JOB#job_7', 'status': 'failed'})
+        with patch.object(plan_waits, 'get_jobs_table', return_value=jobs):
+            assert plan_waits.poll(JOB_WAIT, {}, workspace=WorkspaceScope(WS)).status == plan_waits.WAIT_DONE
+            assert plan_waits.poll(JOB_WAIT, {}, workspace=None).status == plan_waits.WAIT_FAILED

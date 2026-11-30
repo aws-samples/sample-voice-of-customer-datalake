@@ -37,7 +37,7 @@ import os
 import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 if TYPE_CHECKING:
     from mypy_boto3_s3.type_defs import ObjectIdentifierTypeDef
@@ -1833,7 +1833,14 @@ def _product_extract(ctx: JobContext, projects_table, project_id: str, job_id: s
     return product_extract.run(ctx, project_id, job_id, doc_config, clients=clients)
 
 
-@job_handler(error_message='Document generation failed')
+def _per_workspace_work(doc_config: Mapping[str, Any]) -> bool:
+    """The works of this handler that take a workspace (shared/jobs.py ``job_handler``): the product extract only, since
+    3h-S8 (its sources, proposal, lock and objects are the job's scope's). The PRD / PR-FAQ, the product report, the
+    prototype and its drafts still read the deployment's feedback, context or objects, so they stay refused."""
+    return doc_config.get('doc_type') == 'product_extract'
+
+
+@job_handler(error_message='Document generation failed', per_workspace=_per_workspace_work)
 def handle_job(ctx: JobContext, project_id: str, job_id: str, doc_config: dict) -> dict:
     """Handle async document generation job (PRD/PRFAQ).
 

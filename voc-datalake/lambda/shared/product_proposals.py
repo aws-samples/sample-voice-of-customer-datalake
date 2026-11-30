@@ -5,9 +5,8 @@ Rows in the project's partition (shared/project_keys.py ``project_pk``): every k
 keyword (3h-S1b's rule, shared/test/test_project_workspace_keyword.py ``GUARDED``). Since 7.106.00 (3h-S3b) the context's
 reader and writer, the latest proposal, an accept, a dismiss and a deleted source's ``forget_source`` act in the
 workspace they are given (its project's partition, ``WS#{ws}#PROJECT#{id}``; an accept's audit row is in
-``WS#{ws}#AUDIT#product_context`` and names it, ``workspace``); the extract's own stores (``put_proposal``, the lock, ``count_extract``, whose counters take
-``WS#{ws}#`` already) still refuse one (``PRODUCT_EXTRACT_STORE``, NotPerWorkspaceError) until the extract's job moves
-(3h-S8):
+``WS#{ws}#AUDIT#product_context`` and names it, ``workspace``); since 3h-S8 so do the extract's own stores
+(``put_proposal``, the lock, ``count_extract``, whose counters are ``WS#{ws}#PRODUCTX#…`` in voc-aggregates):
 
 * ``PRODUCT_CONTEXT``: the product context (shared/product_fields.py's 12 fields), with ``field_meta.{field}`` =
   ``{by, sub, at}`` (and an accept's ``proposal_id`` and ``source_ids``): who last wrote each field, ``by`` one of
@@ -78,10 +77,8 @@ from shared.product_fields import ALL_FIELDS, FIELD_LABELS, STRING_FIELDS, clean
 from shared.project_keys import (
     PRODUCT_CONTEXT_SK,
     PRODUCT_EXTRACT_SK,
-    PRODUCT_EXTRACT_STORE,
     PRODUCT_PROPOSAL_SK_PREFIX,
     project_pk,
-    require_deployment,
 )
 from shared.project_writes import NEW_ROW_CONDITION, projects_table_name, transact_project_actions
 from shared.scoped_keys import scoped_pk
@@ -226,9 +223,8 @@ def person_typed(state: ContextState, name: str) -> bool:
 
 
 def put_proposal(table: Any, project_id: str, item: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> None:
-    """Put a new proposal (refused for a deleted project) and supersede every open one before it. The extract's
-    (refused in a workspace until its job moves, 3h-S8)."""
-    require_deployment(workspace, PRODUCT_EXTRACT_STORE)
+    """Put a new proposal (refused for a deleted project) and supersede every open one before it (the extract's,
+    in ``workspace``'s project)."""
     transact_project_actions(table, project_id, [{'Put': {
         'TableName': projects_table_name(table), 'Item': dict(item), 'ConditionExpression': NEW_ROW_CONDITION}}],
         workspace=workspace)
@@ -688,7 +684,6 @@ def forget_source(table: Any, project_id: str, doc_id: str, *, workspace: Worksp
 def take_lock(table: Any, project_id: str, lock_id: str, started_by: str, now: datetime, *,
               workspace: WorkspaceScope | None) -> bool:
     """Hold the project's extract lock as ``lock_id``: False while another extract holds it (and is not stale)."""
-    require_deployment(workspace, PRODUCT_EXTRACT_STORE)
     epoch = int(now.timestamp())
     return update_unless_condition_fails(
         table, Key=_lock_key(project_id, workspace=workspace),
@@ -701,7 +696,6 @@ def take_lock(table: Any, project_id: str, lock_id: str, started_by: str, now: d
 
 def note_lock_job(table: Any, project_id: str, lock_id: str, job_id: str, *, workspace: WorkspaceScope | None) -> None:
     """Name the job holding the lock (best effort: the lock holds either way)."""
-    require_deployment(workspace, PRODUCT_EXTRACT_STORE)
     update_unless_condition_fails(table, Key=_lock_key(project_id, workspace=workspace),
                                   UpdateExpression='SET job_id = :job',
                                   ConditionExpression='lock_id = :id',
@@ -710,7 +704,6 @@ def note_lock_job(table: Any, project_id: str, lock_id: str, job_id: str, *, wor
 
 def release_lock(table: Any, project_id: str, lock_id: str, *, workspace: WorkspaceScope | None) -> None:
     """Release the lock if ``lock_id`` still holds it (a stale one taken over is the new holder's)."""
-    require_deployment(workspace, PRODUCT_EXTRACT_STORE)
     update_unless_condition_fails(table, Key=_lock_key(project_id, workspace=workspace),
                                   UpdateExpression='REMOVE lock_id SET released_at = :now',
                                   ConditionExpression='lock_id = :id',
@@ -734,9 +727,7 @@ def count_extract(aggregates: Any, project_id: str, subject: str, now: datetime,
                   workspace: WorkspaceScope | None) -> None:
     """Count one extract against each limit, all three at once or none (shared/aws.py ``count_once``), or 429
     ``rate_limited`` when one is reached (nothing counted): the first a rolling window (none in the 60 s before
-    ``now``), the day's two counts. Refused in a workspace until the extract's job moves (3h-S8), before anything is
-    counted."""
-    require_deployment(workspace, PRODUCT_EXTRACT_STORE)
+    ``now``), the day's two counts, in ``workspace``'s counters."""
     message = (f'Too many extracts: at most {ONE_PER_WINDOW} a minute and {PROJECT_EXTRACTS_PER_DAY} a day per '
                f'project, {PERSON_EXTRACTS_PER_DAY} a day per person. Try again later.')
     windows = (EXTRACT_WINDOW, None, None)

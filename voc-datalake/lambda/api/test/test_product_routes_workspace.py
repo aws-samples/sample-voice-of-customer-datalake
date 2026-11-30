@@ -213,8 +213,8 @@ def test_the_product_routes_are_threaded_and_the_extract_waits_for_its_job_slice
     assert frozenset(projects_handler.PRODUCT_ROUTES) == PRODUCT_ROUTES
     assert PRODUCT_ROUTES <= projects_handler.THREADED_ROUTES
     assert PRODUCT_ROUTES.isdisjoint(projects_handler.NOT_YET)
-    # The extract starts a document-generator job, whose row and work are 3h-S8's (shared/jobs.py, job_handler).
-    assert projects_handler.NOT_YET[('POST', f'{_P}/product-extract')] == '3h-S8'
+    # The extract starts a document-generator job: threaded with the jobs since 3h-S8 (test_jobs_workspace.py).
+    assert ('POST', f'{_P}/product-extract') in projects_handler.JOB_ROUTES
     assert '3h-S3b' not in projects_handler.NOT_YET.values()
 
 
@@ -442,16 +442,6 @@ def test_a_workspace_accepts_audit_row_is_in_its_transaction_so_a_refused_accept
         row for row in before if row['pk'] == f'WS#{WS_A}#PROJECT#{P_A}' and row['sk'] == 'PRODUCT_CONTEXT')
 
 
-def test_the_extract_is_still_refused_by_name_in_a_workspace_and_reads_nothing(world):
-    before = world.state()
-    with patch('projects_handler.project_gate.read_gate_meta', side_effect=AssertionError('read')), \
-            patch('projects_handler.logger') as log:
-        assert world('POST', f'/projects/{P_A}/product-extract', ED, ws=WS_A, body={})[0] == 500
-    assert 'The projects route POST /projects/<project_id>/product-extract (3h-S8) is not per workspace yet' in str(
-        log.exception.call_args)
-    assert world.state() == before
-
-
 # ── The twin takes its scope from its event ───────────────────────────────────────────────────────────────────────
 
 def _claimed(world: World, ws: str | None, project_id: str, doc_id: str) -> None:
@@ -536,23 +526,6 @@ def test_every_key_and_counter_takes_the_workspace_and_none_is_exactly_the_deplo
         assert product_sources.product_doc_raw_key(P_A, 'd1', 'md', workspace=workspace) == f'{folder}/raw/d1.md'
         assert product_sources.product_doc_source_key(P_A, 'd1', 'pdf', workspace=workspace) == f'{folder}/source/d1.pdf'
         assert product_sources.product_doc_extracted_key(P_A, 'd1', workspace=workspace) == f'{folder}/extracted/d1.txt'
-
-
-def test_the_extracts_stores_still_refuse_a_workspace_until_its_job_moves():
-    """The lock, the proposal's put and the extract's counters are reached only by the extract (3h-S8): refused."""
-    from shared import product_proposals
-    from shared.project_keys import NotPerWorkspaceError
-    from shared.ws_repo import WorkspaceScope
-
-    scope, now, table = WorkspaceScope(WS_A), datetime(2026, 11, 28, 9, 30, tzinfo=UTC), MagicMock()
-    for attempt in (lambda: product_proposals.take_lock(table, P_A, 'l1', 'sub-ed', now, workspace=scope),
-                    lambda: product_proposals.note_lock_job(table, P_A, 'l1', 'j1', workspace=scope),
-                    lambda: product_proposals.release_lock(table, P_A, 'l1', workspace=scope),
-                    lambda: product_proposals.put_proposal(table, P_A, {}, workspace=scope),
-                    lambda: product_proposals.count_extract(table, P_A, 'sub-ed', now, workspace=scope)):
-        with pytest.raises(NotPerWorkspaceError):
-            attempt()
-    assert table.mock_calls == []
 
 
 # ── With the seam off (production), nothing changes ───────────────────────────────────────────────────────────────

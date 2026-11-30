@@ -33,6 +33,12 @@ import type { ProjectsLambda } from './api-projects-lambda';
 /** What the document generator reads of a project's product sources (7.104.00): every source's text, and an image upload. */
 export const PRODUCT_SOURCE_TEXT_READ = 'projects/*/product_docs/extracted/*';
 export const PRODUCT_SOURCE_IMAGE_READ = 'projects/*/product_docs/raw/*';
+/** The text of every scope's projects' sources, the deployment's (`projects/…`) and a workspace's
+ *  (`ws/{id}/projects/…`), in one pattern (3h-S8: the extract runs in its job's workspace): a second resource put the
+ *  role's inline policy past its 70% (api-stack-mcp.test.ts), and a policy of its own past the stack's resource
+ *  budget. No other prefix of the bucket holds a `product_docs/` folder (core-buckets.ts), so it reaches nothing else.
+ *  No workspace image: one is refused at upload in a workspace until the model picks move (decision 6). */
+export const ANY_SCOPE_PRODUCT_SOURCE_TEXT_READ = `*${PRODUCT_SOURCE_TEXT_READ}`;
 
 export interface JobLambdas {
   /** Builds prototypes too, so it holds the pin-form submit base URL (wired once the RestApi exists). */
@@ -215,10 +221,12 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
   // whose text extracted/* already grants): naming the four image extensions instead (raw/*.png, *.jpg, *.gif,
   // *.webp, lambda/shared/image_limits.py) puts three more resources in this statement and the policy at 7,451 of
   // 10,240 characters, past that 70% (7,168), and the code reads raw/ only by a key it derives with an image's
-  // extension (product_doc_raw_key).
+  // extension (product_doc_raw_key). Since 3h-S8 the text pattern reaches a workspace's projects too
+  // (ANY_SCOPE_PRODUCT_SOURCE_TEXT_READ: the extract runs in its job's workspace; no image there yet).
   documentGeneratorRole.addToPrincipalPolicy(new iam.PolicyStatement({
     actions: ['s3:GetObject'],
-    resources: [PRODUCT_SOURCE_TEXT_READ, PRODUCT_SOURCE_IMAGE_READ].map((key) => rawDataBucket.arnForObjects(key)),
+    resources: [ANY_SCOPE_PRODUCT_SOURCE_TEXT_READ, PRODUCT_SOURCE_IMAGE_READ]
+      .map((key) => rawDataBucket.arnForObjects(key)),
   }));
   // Prototype HTML: write new prototypes + read prior ones (feedback-driven
   // regeneration reads the prior prototype's HTML back out of S3). Scoped to

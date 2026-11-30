@@ -9,6 +9,7 @@
  * IAM is scoped to the concrete gateway ARN), and the use-case half carries its own resource-scoped
  * acknowledgements inside AnthropicUseCaseSubmission.
  */
+import { ANY_SCOPE_PRODUCT_SOURCE_TEXT_READ } from '../stacks/api-job-lambdas';
 import type { VocApiStack } from '../stacks/api-stack';
 import type { VocCoreStack } from '../stacks/core-stack';
 import type { VocIngestionStack } from '../stacks/ingestion-stack';
@@ -99,14 +100,19 @@ export function acknowledgeStackFindings({ core, ingestion, processing, api }: C
       // below for the deployment's (7.106.00, 3h-S3b: the projects API's presigned uploads, the twin's reading and
       // text, the deletes; lambda/shared/product_sources.py).
       raw.arnForObjects(WORKSPACE_PRODUCT_DOCS_OBJECTS),
+      // *projects/*/product_docs/extracted/*: the document generator's read of every scope's product sources' text,
+      // the deployment's and a workspace's (3h-S8: the extract runs in its job's workspace; api-job-lambdas.ts says
+      // why one pattern).
+      raw.arnForObjects(ANY_SCOPE_PRODUCT_SOURCE_TEXT_READ),
       ingestion.s3ImportBucket.arnForObjects('*'),
       core.websiteBucket.arnForObjects('*'),
     ]),
     ...rawDataPrefixSuppressions(raw, [
       'avatars/*', 'company-context/*', 'company-context/design/logo_preview_*', 'company-context/design/icons_*',
       'library/*', 'memory-imports/*', 'projects/*/product_docs/*',
-      // The document generator's read of the product sources (7.104.00): their text and an image upload, never source/.
-      'projects/*/product_docs/extracted/*', 'projects/*/product_docs/raw/*',
+      // The document generator's read of an image upload (7.104.00), never source/; its text read is every scope's
+      // since 3h-S8 (ANY_SCOPE_PRODUCT_SOURCE_TEXT_READ, above).
+      'projects/*/product_docs/raw/*',
       'prototypes/*', 'raw/github_issues/*', 'raw/feedback_form/*', 'raw/feature_requests/*', 'scratch/document_jobs/*',
       // With -c voicePersonas=true (7.69.00): the projects API's voice sessions' scratch files.
       'scratch/voice/*',

@@ -4,16 +4,18 @@ refusal, timeout and cut, and the proposal it writes. The answer's validation is
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from typing import Any
 from unittest.mock import patch
 
 import pytest
 
 from shared import product_extract as extract
+from shared import product_proposals as proposals
 from shared.jobs import JobContext
 from shared.model_profile import E2E_PROFILE, model_profile_scope
 from shared.product_extract_model import ModelAnswer, ModelTimedOut, Refusal
-from shared.test.product_extract_fixtures import BEGIN, END, NOTICE, PROJECT, World, fenced_block
+from shared.test.product_extract_fixtures import BEGIN, END, FOLDER, NOTICE, PROJECT, World, fenced_block
 from shared.test.product_extract_fixtures import world as extract_world
 from shared.ws_repo import WorkspaceScope
 
@@ -73,27 +75,55 @@ def _proposals(world: World) -> list[dict[str, Any]]:
 
 
 class WorkspaceCtx(Ctx):
-    """A job context naming a workspace (the extract is the deployment's until its job moves, 3h-S8)."""
+    """A job context naming a workspace (an extract started in one runs there since 3h-S8)."""
 
     def __init__(self) -> None:
         super().__init__(workspace=WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
 
 
-def test_a_workspace_job_is_refused_before_any_read_or_model_call(world):
-    """7.106.00 (review S-1): the extract refuses a workspace at its start: no source read, no Bedrock call, no lock
-    touched, nothing written."""
-    from shared.project_keys import NotPerWorkspaceError
-
+def test_a_workspace_job_reads_its_own_workspaces_sources_only(world):
+    """Since 3h-S8 the extract runs in its job's workspace: the deployment's ready source of the same project id is
+    never read, so a workspace project with none answers that none is ready; no Bedrock call, nothing written."""
     world.source('d1')
     before = world.table.scan()['Items']
-    with patch('shared.product_extract.stream_answer') as ask, patch.object(world.table, 'query') as query, \
-            pytest.raises(NotPerWorkspaceError, match=r'^The product extract is not per workspace yet$'):
-        extract.run(WorkspaceCtx(), PROJECT, 'job_1', {'lock_id': 'lock-1'},
-                    clients=extract.Clients(table=world.table, s3=world.s3, bucket='raw-bucket', bedrock='bedrock'))
-    ask.assert_not_called()
-    query.assert_not_called()
+    clients = extract.Clients(table=world.table, s3=world.s3, bucket='raw-bucket', bedrock='bedrock')
+    with patch('shared.product_extract.read_sources', wraps=extract.read_sources) as read, \
+            patch('shared.product_extract.stream_answer', side_effect=AssertionError('the model was asked')):
+        try:
+            extract.run(WorkspaceCtx(), PROJECT, 'job_1', {}, clients=clients)
+        except (extract.ValidationError, AssertionError) as error:  # the refusal, or the model asked after a wrong read
+            refused = str(error)
+        else:
+            refused = ''
+        # The rows handed to the source reader, checked before anything else: none of the deployment's.
+        assert [row['pk'] for row in read.call_args.args[0]] == []
+    assert refused.startswith('No product source is ready to read')
     assert world.s3.reads == []
     assert world.table.scan()['Items'] == before
+
+
+def test_a_workspace_job_reads_writes_and_releases_in_its_workspace_only(world):
+    """A ready source in A's project (its text under ``ws/{A}/``) and A's lock held: the proposal is A's row, the lock
+    is released in A, the only object read is A's, and every deployment row is as it was."""
+    scope = WorkspaceCtx().workspace
+    assert scope is not None
+    pk, folder = f'WS#{scope.ws}#PROJECT#{PROJECT}', f'ws/{scope.ws}/{FOLDER}'
+    world.table.put_item(Item={'pk': pk, 'sk': 'META', 'project_id': PROJECT, 'name': 'Orbit in A'})
+    world.s3.objects[f'{folder}/extracted/a1.txt'] = b'Orbit in A turns meetings into decisions.'
+    world.table.put_item(Item={'pk': pk, 'sk': 'PRODUCT_DOC#a1', 'doc_id': 'a1', 'status': 'ready',
+                               'source_kind': 'file', 'content_type': 'text/markdown', 'filename': 'a1.md',
+                               'created_at': '2026-11-01T00:00:00+00:00',
+                               's3_extracted_key': f'{folder}/extracted/a1.txt'})
+    assert proposals.take_lock(world.table, PROJECT, 'lock-1', 'sub', datetime.now(UTC), workspace=scope)
+    deployment = [item for item in world.table.scan()['Items'] if not item['pk'].startswith('WS#')]
+    result, ask = _run(world, ctx=WorkspaceCtx())
+    assert ask.call_count == 1
+    [proposal] = [item for item in world.table.scan()['Items'] if item['sk'].startswith('PRODUCT_PROPOSAL#')]
+    assert (proposal['pk'], proposal['proposal_id']) == (pk, result['proposal_id'])
+    lock = world.table.get_item(Key={'pk': pk, 'sk': 'PRODUCT_EXTRACT'})['Item']
+    assert 'lock_id' not in lock
+    assert world.s3.reads == [f'{folder}/extracted/a1.txt']
+    assert [item for item in world.table.scan()['Items'] if not item['pk'].startswith('WS#')] == deployment
 
 
 class TestTheSources:

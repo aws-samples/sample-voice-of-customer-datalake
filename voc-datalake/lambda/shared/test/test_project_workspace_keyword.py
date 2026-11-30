@@ -176,7 +176,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # -2 (3h-S3c, 7.116.00): a decision's create and edit pass the request's scope; Pursue's two (the decision's read
     # and the seeded job's note) stay the deployment's with its job (3h-S8).
     # -1 (3h-S3c, the board): a row's project documents are read in the request's scope (`_project_documents`).
-    'lambda/api/projects_handler.py': 30,
+    # -3 (3h-S8, part 1): a job's row is the request's scope's (`_started_job`'s create, the job list's and a job's
+    # status' reads); the prototype drafts' job reads name the deployment through the new keyword (3h-S7).
+    'lambda/api/projects_handler.py': 27,
     # +3 each (3h-S1b): the caller's own assists outside any project (`start_owned`, `owner_pk`, `get`).
     'lambda/api/scrapers_handler.py': 3,
     'lambda/api/settings_handler.py': 3,

@@ -24,9 +24,9 @@ here or a PUT …/product-context, only for people working AI-driven (``writer_o
 
 Every route acts in the request's scope (since 7.106.00, 3h-S3b, docs/multi-workspace.md 3h): the one the handler's
 middleware resolved (shared/project_request_scope.py ``held_scope``; the deployment's until the flip, 3h-S12), passed to
-every store, the owner's ``META`` an autonomous writer is checked against included. The extract's route passes it too,
-but stays refused in a workspace by the middleware (api/projects_handler.py ``NOT_YET``, 3h-S8: its document-generator
-job is the deployment's), and its own stores refuse one (shared/product_proposals.py ``PRODUCT_EXTRACT_STORE``).
+every store, the owner's ``META`` an autonomous writer is checked against included. The extract's route passes it
+too, and since 3h-S8 its document-generator job runs in it (api/projects_handler.py ``JOB_ROUTES``: the job row and
+the event name the request's workspace; shared/jobs.py ``job_handler``'s ``per_workspace``).
 """
 from __future__ import annotations
 
