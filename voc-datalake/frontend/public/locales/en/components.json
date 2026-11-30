@@ -745,7 +745,9 @@
     "emailReachesWorkspaces": "An erasure by email also deletes this person's reviews in every workspace. The other fields reach this deployment's own reviews only.",
     "reachesThisWorkspace": "Inside this workspace, the erasure deletes this workspace's reviews only, an erasure by email included.",
     "reviewFolders": "S3 import originals folders kept that may hold erased rows: {{folders, number}}. Review them:",
-    "reviewFiles": "Uploaded files kept because they also hold rows that were not erased: {{files, number}}. Review them:",
+    "reviewFiles": "Uploaded files kept, because they also hold rows that were not erased (nothing was deleted from them): {{files, number}}. Review them:",
+    "reviewCopies": "Stored copies kept, because the erasure could not tell whether they hold only this person's rows (nothing was deleted): {{files, number}}. Review them: delete every version of one that holds only this person's rows; a copy that also holds others' rows cannot be edited in place, so delete every version and upload it again without this person's rows; then record what you did, with this job's ID, in the erasure request's own records:",
+    "reviewUploadFolders": "Upload folders kept, because an item of this person was in more files there than it could record (nothing was deleted): {{folders, number}}. Review the files in them for this person's rows:",
     "status": {
       "queued": "Queued",
       "running": "Running",

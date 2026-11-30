@@ -39,11 +39,13 @@ describe('reviewGroups', () => {
       `ws/${WS}/library/li_1/original`,
     ])).toStrictEqual({
       uploads: ['raw/csv_upload/2026/01/01/j.csv'],
+      uploadFolders: [],
       folders: [`ws/${WS}/raw/s3_import/`],
       documents: [`ws/${WS}/projects/p_1/product_docs/brief.md`, 'projects/p_2/product_docs/notes.txt',
         `ws/${WS}/library/li_1/original`],
       product: [],
       setups: [],
+      copies: [],
     })
   })
 
@@ -55,13 +57,23 @@ describe('reviewGroups', () => {
     ['the deployment\'s proposal', 'projects/proj_1/product-proposals/pp_20261126T120000000000Z_aaaaaaaaaaaa'],
     ['a workspace\'s proposal', `ws/${WS}/projects/proj_1/product-proposals/pp_20261126T120000000000Z_aaaaaaaaaaaa`],
   ])('reads %s as a product entry, never an upload', (_case, key) => {
-    expect(reviewGroups([key])).toStrictEqual({ uploads: [], folders: [], documents: [], product: [key], setups: [] })
+    expect(reviewGroups([key])).toStrictEqual({ uploads: [], uploadFolders: [], folders: [], documents: [], product: [key], setups: [], copies: [] })
   })
 
-  it('reads a key that only starts like a product entry as an upload', () => {
+  it('reads a key that only starts like a product entry as a stored copy, never a product entry', () => {
     const keys = ['projects/proj_1/product-context/extra', 'projects/proj_1/product-proposals/', 'raw/projects/p/product-context']
     expect(reviewGroups(keys)).toStrictEqual({
-      uploads: [keys[0], keys[2]], folders: [keys[1]], documents: [], product: [], setups: [],
+      uploads: [], uploadFolders: [], folders: [keys[1]], documents: [], product: [], setups: [],
+      copies: [keys[0], keys[2]],
+    })
+  })
+
+  it.each([
+    ['the deployment\'s CSV upload folder', 'raw/csv_upload/'],
+    ['a workspace\'s form import folder', `ws/${WS}/raw/feedback_form/import/`],
+  ])('reads %s as an upload folder, never an S3 import originals folder (7.179.00 linked_files_more)', (_case, key) => {
+    expect(reviewGroups([key])).toStrictEqual({
+      uploads: [], uploadFolders: [key], folders: [], documents: [], product: [], setups: [], copies: [],
     })
   })
 
@@ -73,16 +85,39 @@ describe('reviewGroups', () => {
     ['the deployment\'s scoring setup', 'prioritization/config'],
     ['a workspace\'s scoring setup', `ws/${WS}/prioritization/config`],
   ])('reads %s as a setup to check, never an upload (7.171.00)', (_case, key) => {
-    expect(reviewGroups([key])).toStrictEqual({ uploads: [], folders: [], documents: [], product: [], setups: [key] })
+    expect(reviewGroups([key])).toStrictEqual({ uploads: [], uploadFolders: [], folders: [], documents: [], product: [], setups: [key], copies: [] })
   })
 
-  it('reads a key that only ends like a scoring setup as an upload', () => {
+  it('reads a key that only ends like a scoring setup as a stored copy', () => {
     const keys = ['raw/prioritization/config', 'prioritization/config/x']
     expect(reviewGroups(keys).setups).toStrictEqual([])
+    expect(reviewGroups(keys).copies).toStrictEqual(keys)
   })
 
-  it('reads an upload of a source named library as an upload, not a library item', () => {
-    expect(reviewGroups(['raw/library/2026/01/01/a.csv']).uploads).toStrictEqual(['raw/library/2026/01/01/a.csv'])
+  it('reads a copy of a source named library as a stored copy, not a library item', () => {
+    expect(reviewGroups(['raw/library/2026/01/01/a.csv']).copies).toStrictEqual(['raw/library/2026/01/01/a.csv'])
+  })
+
+  // 7.178.00 lists any copy under an item's raw root that is not its own archive: it may hold only the erased row, so
+  // it must never read as an upload "that also holds rows that were not erased".
+  it.each([
+    ['a copy named after another item', 'raw/web_reviews/r-1.json'],
+    ['a workspace item\'s versioned copy', `ws/${WS}/raw/web_reviews/2026/01/01/x/0123456789abcdef.json`],
+    ['a paste file (its key cannot say it is a whole file)', 'raw/manual_import/p.csv'],
+    ['a key that only starts like a whole-file folder', 'raw/csv_upload_x/2026/01/01/j.csv'],
+    ['a whole-file folder below no raw root', 'projects/raw/csv_upload/j.csv'],
+    ['a versioned per-item copy in a whole-file folder', `ws/${WS}/raw/csv_upload/s/0123456789abcdef.json`],
+    ['the deployment\'s versioned copy in a whole-file folder', 'raw/csv_upload/2026/01/01/s/0123456789abcdef.json'],
+  ])('reads %s as a stored copy, never an upload', (_case, key) => {
+    expect(reviewGroups([key])).toStrictEqual({ uploads: [], uploadFolders: [], folders: [], documents: [], product: [], setups: [], copies: [key] })
+  })
+
+  it.each([
+    ['a CSV upload', 'raw/csv_upload/2026/01/01/j.csv'],
+    ['a workspace\'s JSON upload', `ws/${WS}/raw/json_upload/2026/01/01/j.json`],
+    ['a form import\'s original', 'raw/feedback_form/import/f_1/run_1.csv'],
+  ])('reads %s as an upload that also holds rows that were not erased', (_case, key) => {
+    expect(reviewGroups([key])).toStrictEqual({ uploads: [key], uploadFolders: [], folders: [], documents: [], product: [], setups: [], copies: [] })
   })
 })
 

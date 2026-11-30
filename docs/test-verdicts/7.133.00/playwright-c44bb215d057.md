@@ -1,12 +1,12 @@
 ---
 item: 7.133.00
 test: voc-datalake/frontend/e2e/tests/retention-windows.spec.ts::retention windows: the platform row > saving a window writes the platform row first, then profiles without windows
-digest: 1419438abcc8647dcbc8749226dbbc008c49019530b8fb601cc91f7be11328c6
+digest: d13057513c68484fe4479a2c31b3befec1889a13b68b986eb0ea34c996608b6f
 verdict: ACCEPT
-evaluator: voc-eval/88
+evaluator: voc-eval/95
 author: voc-m0c/author
-sha: b8936e74e
-tree: 3b498d625de0966832d287b5994e771823a060f4
+sha: a6f0f548a
+tree: 1932f7f5a2ecb945af5873f23d7faa2baa6904f3
 checks:
   tests_item: true
   real_path: true
@@ -106,3 +106,4 @@ run):
 - **Moved at M0c's carry** by voc-eval/32: recorded at d8e375dab on the carried tree 1884a770 (voc-mp-work), not rerun. Everything this test runs is byte-identical to the tree judged above: voc-datalake/frontend/src, frontend/e2e/tests and the frontend's top-level files (the dev mock among them) compared with cmp against d0d5f4874's tree, 0 differ. The break's file, SourcesManager.tsx, exists at d8e375dab.
 - **Judged again** by voc-eval/67 on voc-lead's carry of 7.170.00 (tree 804db9ff, at 521b43e37; the spec or a file it imports moved, so its digest did): the same break, red at the step's own order check ("the windows first, then the profiles") (4.1s), then green 3/3 (5.9 s, 5.9 s, 5.9 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/88 on voc-lead's carry of 7.158.00 as 7.182.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 3b498d62, at b8936e74e; the spec or a file it imports moved, so its digest did): the same break, red at the step's own order check (4.1s), then green 3/3 (6.0 s, 5.9 s, 5.8 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
+- **Judged again** by voc-eval/95 on voc-lead's carry of 7.188.00 onto 7.186.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 1932f7f5, at a6f0f548a; the spec or a file it imports moved, so its digest did): the same break, red at the step's own order check (4.7s), then green 3/3 (6.3 s, 6.3 s, 6.0 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.

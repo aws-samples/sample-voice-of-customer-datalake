@@ -769,7 +769,9 @@
     "emailReachesWorkspaces": "Um apagamento por e-mail também exclui as avaliações desta pessoa em todos os espaços de trabalho. Os outros campos alcançam apenas as avaliações desta implantação.",
     "reachesThisWorkspace": "Dentro deste espaço de trabalho, a eliminação apaga apenas as avaliações deste espaço de trabalho, inclusive uma eliminação por e-mail.",
     "reviewFolders": "Pastas de originais de importação S3 mantidas que podem conter linhas apagadas: {{folders, number}}. Revise-as:",
-    "reviewFiles": "Arquivos enviados mantidos porque também contêm linhas não apagadas: {{files, number}}. Revise-os:",
+    "reviewFiles": "Arquivos enviados mantidos porque também contêm linhas não apagadas (nada foi apagado deles): {{files, number}}. Revise-os:",
+    "reviewCopies": "Cópias armazenadas mantidas porque a eliminação não pôde saber se contêm apenas linhas desta pessoa (nada foi apagado): {{files, number}}. Revise-as: apague todas as versões das que contêm apenas linhas desta pessoa; uma cópia que também contém linhas de outras pessoas não pode ser editada no local, então apague todas as versões e envie-a de novo sem as linhas desta pessoa; depois registre o que fez, com o ID desta tarefa, nos registros do pedido de eliminação:",
+    "reviewUploadFolders": "Pastas de envio mantidas porque um item desta pessoa estava em mais arquivos do que podia registrar (nada foi apagado): {{folders, number}}. Revise os arquivos nelas em busca de linhas desta pessoa:",
     "status": {
       "queued": "Na fila",
       "running": "Em execução",

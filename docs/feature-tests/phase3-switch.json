@@ -1142,9 +1142,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts",
           "title": "workspace administration > a platform admin cannot create a workspace with the reserved slug default",
           "written_by": "voc-lead-3h/m0b",
-          "accepted_by": "voc-eval/88",
-          "accepted_at": "b8936e74e",
-          "digest": "d11d5371edd7c9a8d8edd2e6dee815c2100c43dfc58c6316b10ef41204495d8b",
+          "accepted_by": "voc-eval/95",
+          "accepted_at": "a6f0f548a",
+          "digest": "e624f3c757b9fabf33954dae820efd2c8b77bc96a985c39cf2a58dbd4e69ad91",
           "verdict": "docs/test-verdicts/7.110.00/playwright-9ecf82deb291.md",
           "rejections": []
         }
@@ -1552,9 +1552,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/source-default-pii.spec.ts",
           "title": "sources without a profile: redact by default > mock: the legacy hint, Add at Redact, switch the default, save, reload; the contact notice",
           "written_by": "voc-p7110-00/author",
-          "accepted_by": "voc-eval/88",
-          "accepted_at": "b8936e74e",
-          "digest": "001d19631a146888e42418c9e05c31276e6f1a1f0a69dd31917cff8a18bc6b46",
+          "accepted_by": "voc-eval/95",
+          "accepted_at": "a6f0f548a",
+          "digest": "0fe6e6cd73f23172173c475958fd5b73a36bee0d9010111e328ddd971e39baa9",
           "verdict": "docs/test-verdicts/7.122.00/playwright-3ad9fa37269f.md",
           "rejections": []
         }
@@ -2192,9 +2192,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/retention-windows.spec.ts",
           "title": "retention windows: the platform row > saving a window writes the platform row first, then profiles without windows",
           "written_by": "voc-m0c/author",
-          "accepted_by": "voc-eval/88",
-          "accepted_at": "b8936e74e",
-          "digest": "1419438abcc8647dcbc8749226dbbc008c49019530b8fb601cc91f7be11328c6",
+          "accepted_by": "voc-eval/95",
+          "accepted_at": "a6f0f548a",
+          "digest": "d13057513c68484fe4479a2c31b3befec1889a13b68b986eb0ea34c996608b6f",
           "verdict": "docs/test-verdicts/7.133.00/playwright-c44bb215d057.md",
           "rejections": []
         }
@@ -2613,9 +2613,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts",
           "title": "workspace administration > a platform admin creates a workspace at the address suggested from its name",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/88",
-          "accepted_at": "b8936e74e",
-          "digest": "d11d5371edd7c9a8d8edd2e6dee815c2100c43dfc58c6316b10ef41204495d8b",
+          "accepted_by": "voc-eval/95",
+          "accepted_at": "a6f0f548a",
+          "digest": "e624f3c757b9fabf33954dae820efd2c8b77bc96a985c39cf2a58dbd4e69ad91",
           "verdict": "docs/test-verdicts/7.162.00/playwright-a47709b01526.md",
           "rejections": []
         }
@@ -2750,9 +2750,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/erasure-board-ballots.spec.ts",
           "title": "erasure by email: the prioritization ballots > the verified account's ballots are erased and the row says how many",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/88",
-          "accepted_at": "b8936e74e",
-          "digest": "9bff8bc93e7001cf869094cb562decb30983574c57c82acdafbcb01ff68ef7c5",
+          "accepted_by": "voc-eval/95",
+          "accepted_at": "a6f0f548a",
+          "digest": "4eb294d5fb8d5711fb4c3168cbe7b72dd5f536ec082e89d36490258c88b4f369",
           "verdict": "docs/test-verdicts/7.170.00/playwright-766062cdfb0c.md",
           "rejections": []
         }
@@ -2846,9 +2846,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/prioritization.spec.ts",
           "title": "prioritization and room voting > the setup button follows the board's own answer: the editor only to whom the save accepts",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/88",
-          "accepted_at": "b8936e74e",
-          "digest": "c72db6f86121e62f48f61b4dc80afc8e36a17be12dab48acfed634726c9e54fc",
+          "accepted_by": "voc-eval/95",
+          "accepted_at": "a6f0f548a",
+          "digest": "de5d7b1ba5ab793cbc1fef2a16f4b1c2627b8694e66f69b0aca23979cb2fb25c",
           "verdict": "docs/test-verdicts/7.172.00/playwright-b7eb52081033.md",
           "rejections": []
         }
@@ -3369,9 +3369,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/csv-dataset-update.spec.ts",
           "title": "csv dataset update > the same file again links its unchanged rows to it, in the answer and the history",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/90",
-          "accepted_at": "b60246511",
-          "digest": "e62816af223ee4a2b7e5f6ff51afc53f009742754b1c6f21fa218cac26a89d72",
+          "accepted_by": "voc-eval/95",
+          "accepted_at": "a6f0f548a",
+          "digest": "66c28847dc863523cbea9d201b0f0af2f5d28977da462a34323e411a8b7d1c77",
           "verdict": "docs/test-verdicts/7.183.00/playwright-40f65cb074e0.md",
           "rejections": []
         }
@@ -3629,6 +3629,59 @@
         }
       ],
       "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.188.00",
+      "aliases": [
+        "7.188.0"
+      ],
+      "title": "A fix to the erasure panel's review list (TENETS.md D5): a stored copy the erasure kept no longer reads as an upload \"that also holds rows that were not erased\", which is untrue of a copy that may ho…",
+      "source": {
+        "changelog": "7.188.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasureParts.test.tsx",
+          "name": "ErasureJobDetails > lists a stored copy apart from uploads: kept because it may hold only this person's rows, nothing deleted",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/89",
+          "accepted_at": "265072766",
+          "digest": "02e09c36d638bc10eeaf237bb17b4017000c315776796e0e9bbbd23bd863ea0d",
+          "verdict": "docs/test-verdicts/7.188.00/vitest-dba9c3f5642f.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasureParts.test.tsx",
+          "name": "ErasureJobDetails > lists a linked_files_more item's upload folders apart, never as S3 import originals",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/89",
+          "accepted_at": "265072766",
+          "digest": "02e09c36d638bc10eeaf237bb17b4017000c315776796e0e9bbbd23bd863ea0d",
+          "verdict": "docs/test-verdicts/7.188.00/vitest-6fdedcb782c1.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/erasure-review-copies.spec.ts",
+          "title": "erasure review list: uploads and stored copies > a stored copy is listed apart from uploads, saying why it was kept and that nothing was deleted",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/95",
+          "accepted_at": "a6f0f548a",
+          "digest": "487e1b0dfa7ae37af041f26bec216d3ffc452f30ec6ed324f8a399723e2bf2e9",
+          "verdict": "docs/test-verdicts/7.188.00/playwright-3fb0a32a5447.md",
+          "rejections": []
+        }
+      ],
       "exemption": null
     }
   ]

@@ -769,7 +769,9 @@
     "emailReachesWorkspaces": "Un borrado por correo también elimina las reseñas de esta persona en todos los espacios de trabajo. Los demás campos solo alcanzan las reseñas propias de esta implementación.",
     "reachesThisWorkspace": "Dentro de este espacio de trabajo, el borrado elimina solo las opiniones de este espacio de trabajo, también un borrado por correo electrónico.",
     "reviewFolders": "Carpetas de originales de importación S3 conservadas que pueden contener filas borradas: {{folders, number}}. Revíselas:",
-    "reviewFiles": "Archivos subidos que se conservaron porque también contienen filas no borradas: {{files, number}}. Revíselos:",
+    "reviewFiles": "Archivos subidos que se conservaron porque también contienen filas no borradas (no se borró nada de ellos): {{files, number}}. Revíselos:",
+    "reviewCopies": "Copias almacenadas que se conservaron porque el borrado no pudo saber si solo contienen filas de esta persona (no se borró nada): {{files, number}}. Revíselas: borre todas las versiones de las que solo contienen filas de esta persona; una copia que también contiene filas de otros no se puede editar en su sitio, así que borre todas sus versiones y vuelva a subirla sin las filas de esta persona; luego anote lo que hizo, con el ID de este trabajo, en los registros de la solicitud de borrado:",
+    "reviewUploadFolders": "Carpetas de subidas conservadas porque un elemento de esta persona estaba en más archivos de los que podía registrar (no se borró nada): {{folders, number}}. Revise los archivos que contienen en busca de filas de esta persona:",
     "status": {
       "queued": "En cola",
       "running": "En curso",

@@ -745,7 +745,9 @@
     "emailReachesWorkspaces": "Eine Löschung per E-Mail entfernt die Bewertungen dieser Person auch in jedem Workspace. Die anderen Felder erreichen nur die eigenen Bewertungen dieser Bereitstellung.",
     "reachesThisWorkspace": "In diesem Arbeitsbereich löscht die Löschung nur die Bewertungen dieses Arbeitsbereichs, auch eine Löschung per E-Mail.",
     "reviewFolders": "Behaltene Ordner mit S3-Import-Originalen, die gelöschte Zeilen enthalten können: {{folders, number}}. Prüfen Sie sie:",
-    "reviewFiles": "Hochgeladene Dateien, die behalten wurden, weil sie auch nicht gelöschte Zeilen enthalten: {{files, number}}. Prüfen Sie sie:",
+    "reviewFiles": "Hochgeladene Dateien, die behalten wurden, weil sie auch nicht gelöschte Zeilen enthalten (nichts wurde daraus gelöscht): {{files, number}}. Prüfen Sie sie:",
+    "reviewCopies": "Gespeicherte Kopien, die behalten wurden, weil die Löschung nicht erkennen konnte, ob sie nur Zeilen dieser Person enthalten (nichts wurde gelöscht): {{files, number}}. Prüfen Sie sie: Löschen Sie jede Version einer Kopie, die nur Zeilen dieser Person enthält; eine Kopie, die auch Zeilen anderer enthält, lässt sich nicht direkt bearbeiten, also löschen Sie jede Version und laden Sie sie ohne die Zeilen dieser Person neu hoch; vermerken Sie dann Ihr Vorgehen mit der ID dieses Auftrags in den Unterlagen des Löschantrags:",
+    "reviewUploadFolders": "Upload-Ordner, die behalten wurden, weil ein Eintrag dieser Person dort in mehr Dateien stand, als er erfassen konnte (nichts wurde gelöscht): {{folders, number}}. Prüfen Sie die Dateien darin auf Zeilen dieser Person:",
     "status": {
       "queued": "In der Warteschlange",
       "running": "Läuft",

@@ -163,7 +163,7 @@ describe('ErasurePanel', () => {
     routeSettings([{ ...job, files_needing_review: files }])
     renderWithQueryClient(<SourcesManager />)
     const panel = await screen.findByRole('region', { name: "Erase one person's feedback" })
-    expect(await within(panel).findByText(/^Uploaded files kept because they also hold rows/)).toHaveTextContent(': 1. Review them:')
+    expect(await within(panel).findByText(/^Uploaded files kept, because they also hold rows that were not erased \(nothing was deleted from them\)/)).toHaveTextContent(': 1. Review them:')
     expect(within(panel).getByText('raw/csv_upload/2026/01/01/job.csv')).toBeInTheDocument()
   })
 

@@ -769,7 +769,9 @@
     "emailReachesWorkspaces": "Un effacement par e-mail supprime aussi les avis de cette personne dans chaque espace de travail. Les autres champs n'atteignent que les avis propres à ce déploiement.",
     "reachesThisWorkspace": "Dans cet espace de travail, l’effacement supprime uniquement les avis de cet espace de travail, y compris un effacement par e-mail.",
     "reviewFolders": "Dossiers d'originaux d'import S3 conservés pouvant contenir des lignes effacées : {{folders, number}}. Vérifiez-les :",
-    "reviewFiles": "Fichiers importés conservés parce qu'ils contiennent aussi des lignes non effacées : {{files, number}}. Vérifiez-les :",
+    "reviewFiles": "Fichiers importés conservés parce qu'ils contiennent aussi des lignes non effacées (rien n'en a été supprimé) : {{files, number}}. Vérifiez-les :",
+    "reviewCopies": "Copies stockées conservées, car l'effacement n'a pas pu savoir si elles ne contiennent que des lignes de cette personne (rien n'a été supprimé) : {{files, number}}. Vérifiez-les : supprimez toutes les versions de celles qui ne contiennent que ses lignes ; une copie qui contient aussi les lignes d'autres personnes ne peut pas être modifiée sur place, supprimez donc toutes ses versions et importez-la de nouveau sans les lignes de cette personne ; notez ensuite ce que vous avez fait, avec l'ID de cette tâche, dans le dossier de la demande d'effacement :",
+    "reviewUploadFolders": "Dossiers d'import conservés, car un élément de cette personne figurait dans plus de fichiers qu'il ne pouvait en enregistrer (rien n'a été supprimé) : {{folders, number}}. Vérifiez leurs fichiers à la recherche des lignes de cette personne :",
     "status": {
       "queued": "En file d'attente",
       "running": "En cours",

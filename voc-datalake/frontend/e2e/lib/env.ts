@@ -80,6 +80,8 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   // 7.182.00, the KB-1 P3: the setup guide's review steps done and who decided them by name (the mock's approvals;
   // mock only).
   'setup-guide-reviews',
+  // 7.188.00: the erasure review list's uploads and stored copies, apart (the mock's seeded job; mock only).
+  'erasure-review-copies',
 ]
 
 /** Matches a path of one of `MOCK_SPEC_NAMES` (Playwright `testMatch`). */

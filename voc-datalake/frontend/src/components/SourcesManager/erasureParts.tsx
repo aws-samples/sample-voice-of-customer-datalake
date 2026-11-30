@@ -220,11 +220,13 @@ function ReviewLists({ job }: Readonly<{ job: ErasureJob }>) {
   const { t } = useTranslation('components', { keyPrefix: 'erasure' })
   const noteId = useId()
   const review = job.files_needing_review
-  const { uploads, folders, documents, product, setups } = reviewGroups(review?.keys ?? [])
+  const { uploads, uploadFolders, folders, documents, product, setups, copies } = reviewGroups(review?.keys ?? [])
   const cut = review?.more === true ? noteId : undefined
   // Each kind's list, in the panel's order, with its own label (and that label's count placeholder).
   const lists = [
     { keys: uploads, text: t('reviewFiles', { files: uploads.length }) },
+    { keys: copies, text: t('reviewCopies', { files: copies.length }) },
+    { keys: uploadFolders, text: t('reviewUploadFolders', { folders: uploadFolders.length }) },
     { keys: folders, text: t('reviewFolders', { folders: folders.length }) },
     { keys: documents, text: t('reviewDocuments', { files: documents.length }) },
     { keys: product, text: t('reviewProduct', { entries: product.length }) },
@@ -268,10 +270,12 @@ function NotCheckedList({ job }: Readonly<{ job: ErasureJob }>) {
  * every other counter its row holds, its review registries check and lineage, what it still
  * needs (its `report`, computed once per row by the caller; alone, of the job by itself), and
  * what it kept for review (keys only; an admin reviews them): the uploaded files that also hold
- * rows it did not erase, the S3 import originals folders of the items it deleted (no row says
- * which file in them an item came from), the documents that hold the address, the product
- * descriptions and proposals that do (edited on the project's Product tab), and the documents it
- * could not check.
+ * rows it did not erase, the stored copies it could not tell hold only this person's rows
+ * (7.188.00), the upload folders of an item in more files than it records, the S3 import
+ * originals folders of the items it deleted (no row says which file in them an item came from),
+ * the documents that hold the address, the product descriptions and proposals that do (edited on
+ * the project's Product tab), the scoring setups whose label may be the person's, and the
+ * documents it could not check.
  */
 export function ErasureJobDetails({ job, report }: Readonly<{ job: ErasureJob; report: JobReport }>) {
   const { t } = useTranslation('components', { keyPrefix: 'erasure' })

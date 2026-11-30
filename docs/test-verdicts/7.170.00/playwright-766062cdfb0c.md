@@ -1,12 +1,12 @@
 ---
 item: 7.170.00
 test: voc-datalake/frontend/e2e/tests/erasure-board-ballots.spec.ts::erasure by email: the prioritization ballots > the verified account's ballots are erased and the row says how many
-digest: 9bff8bc93e7001cf869094cb562decb30983574c57c82acdafbcb01ff68ef7c5
+digest: 4eb294d5fb8d5711fb4c3168cbe7b72dd5f536ec082e89d36490258c88b4f369
 verdict: ACCEPT
-evaluator: voc-eval/88
+evaluator: voc-eval/95
 author: voc-mp-c/author
-sha: b8936e74e
-tree: 3b498d625de0966832d287b5994e771823a060f4
+sha: a6f0f548a
+tree: 1932f7f5a2ecb945af5873f23d7faa2baa6904f3
 checks:
   tests_item: true
   real_path: true
@@ -108,3 +108,4 @@ After `erasureParts.tsx` was copied back and compared byte-identical to the stag
 - **Judged again** by voc-eval/46 on the settled tree 085924a5 (the owner chose delete; the step renamed `-01-erased`, the assertions unchanged, so the digest moved): the same break, red at the counter's wait (50.5 s), and the Red and Green above are this run's.
 - **Judged again** by voc-eval/67 on voc-lead's carry of 7.170.00 (tree 804db9ff, at 521b43e37; the spec or a file it imports moved, so its digest did): the same break, red at toBeVisible (49.7s), then green 3/3 (8.6 s, 8.5 s, 8.6 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/88 on voc-lead's carry of 7.158.00 as 7.182.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 3b498d62, at b8936e74e; the spec or a file it imports moved, so its digest did): the same break, red at toBeVisible (49.3s), then green 3/3 (8.6 s, 8.4 s, 8.4 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
+- **Judged again** by voc-eval/95 on voc-lead's carry of 7.188.00 onto 7.186.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 1932f7f5, at a6f0f548a; the spec or a file it imports moved, so its digest did): the same break, red at toBeVisible (49.5s), then green 3/3 (8.8 s, 9.3 s, 9.1 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.

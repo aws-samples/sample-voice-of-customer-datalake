@@ -108,7 +108,11 @@ const state = {
       + "deployment's operator to run scripts/projects/backfill_review_registries.py --apply; then the next erasure "
       + 'of the deployment, or the next daily retention window, makes them on its own',
     lineage_owed_reason: 'not_backfilled', lineage_owed_mode: 'erase',
-    files_needing_review: { count: 1, keys: ['raw/csv_upload/2026/01/05/survey.csv'], more: false },
+    // An upload (it holds others' rows too) and a stored copy (7.178.00: under an item's raw root, not its own
+    // archive; it may hold only the erased row): the panel lists each apart.
+    files_needing_review: {
+      count: 2, keys: ['raw/csv_upload/2026/01/05/survey.csv', 'raw/web_reviews/2026/01/05/r-17.json'], more: false,
+    },
   }],
 };
 

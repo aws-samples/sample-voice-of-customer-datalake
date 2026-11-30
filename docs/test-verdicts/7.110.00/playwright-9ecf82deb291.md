@@ -1,12 +1,12 @@
 ---
 item: 7.110.00
 test: voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts::workspace administration > a platform admin cannot create a workspace with the reserved slug default
-digest: d11d5371edd7c9a8d8edd2e6dee815c2100c43dfc58c6316b10ef41204495d8b
+digest: e624f3c757b9fabf33954dae820efd2c8b77bc96a985c39cf2a58dbd4e69ad91
 verdict: ACCEPT
-evaluator: voc-eval/88
+evaluator: voc-eval/95
 author: voc-lead-3h/m0b
-sha: b8936e74e
-tree: 3b498d625de0966832d287b5994e771823a060f4
+sha: a6f0f548a
+tree: 1932f7f5a2ecb945af5873f23d7faa2baa6904f3
 checks:
   tests_item: true
   real_path: true
@@ -103,3 +103,4 @@ After `workspacePath.ts` was copied back and `cmp` showed it byte-identical to t
 - **Judged again** by voc-eval/53 on voc-lead's carry of 7.162.00 (tree f7237da3, recorded at 9254e55a0): the spec and workspacePath.ts both changed with 7.162.00, so the digest moved. The rule is the same, written now as `SLUG_PATTERN.test(slug) && !RESERVED_WORKSPACE_SLUGS.has(slug)`, and the break was the same rule in that form (the reserved check dropped: `return SLUG_PATTERN.test(slug)`). It was red at the slug field's attribute check, then green 3/3 (2.2, 2.0, 2.1 s; totals 2.7, 2.5, 2.6 s), with the brief's exact mock commands and a fresh mock each run.
 - **Judged again** by voc-eval/67 on voc-lead's carry of 7.170.00 (tree 804db9ff, at 521b43e37; the spec or a file it imports moved, so its digest did): the same break, red at toHaveAttribute (17.3s), then green 3/3 (2.2 s, 1.9 s, 2.0 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks. The Break above is that run's.
 - **Judged again** by voc-eval/88 on voc-lead's carry of 7.158.00 as 7.182.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 3b498d62, at b8936e74e; the spec or a file it imports moved, so its digest did): the same break, red at toHaveAttribute (18.2s), then green 3/3 (2.2 s, 2.0 s, 2.0 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
+- **Judged again** by voc-eval/95 on voc-lead's carry of 7.188.00 onto 7.186.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 1932f7f5, at a6f0f548a; the spec or a file it imports moved, so its digest did): the same break, red at toHaveAttribute (18.2s), then green 3/3 (2.5 s, 2.1 s, 2.1 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.

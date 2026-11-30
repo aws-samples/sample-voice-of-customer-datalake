@@ -82,7 +82,9 @@ describe('dev mock: erasure jobs by scope', () => {
     assert.ok(seeded)
     assert.deepEqual([seeded.status, seeded.lineage_owed, seeded.lineage_owed_reason, seeded.lineage_owed_mode,
       seeded.review_registries], ['completed', true, 'not_backfilled', 'erase', 'not_backfilled'])
-    assert.equal(seeded.files_needing_review.keys.length, 1)
+    // An upload and (7.188.00) a stored copy, which the panel lists apart.
+    assert.deepEqual(seeded.files_needing_review.keys,
+      ['raw/csv_upload/2026/01/05/survey.csv', 'raw/web_reviews/2026/01/05/r-17.json'])
     const [, inside] = await call('GET', WS)
     assert.equal(inside.jobs.some((j) => j.job_id === 'er_mockowed0001'), false)
   })

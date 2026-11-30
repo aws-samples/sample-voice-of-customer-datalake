@@ -39,15 +39,21 @@
  */
 import type { ErasureJob } from '../../api/sourceProfilesApi'
 
-/** A kept key's kind: an upload kept, an import's originals folder, a document (product document, library item), a
- *  project's product description or proposal (7.109.01: rows of the project, edited on its Product tab), or a board's
- *  scoring setup whose label may be the person's (7.171.00: saved before editors were recorded, left unchanged). */
+/** A kept key's kind: an upload kept (a whole file of an upload, which also holds others' rows), an import's
+ *  originals folder, a document (product document, library item), a project's product description or proposal
+ *  (7.109.01: rows of the project, edited on its Product tab), a board's scoring setup whose label may be the person's
+ *  (7.171.00: saved before editors were recorded, left unchanged), or any other stored copy the erasure kept because it
+ *  could not tell whether it holds only this person's rows (7.178.00's copies under an item's raw root, among them). */
 interface ReviewGroups {
   uploads: string[]
+  /** The whole-file folders themselves (`…/csv_upload/` …): an item in more upload files than it records
+   *  (7.179.00 `linked_files_more`), so the job lists its scope's upload folders. Never an S3 import's. */
+  uploadFolders: string[]
   folders: string[]
   documents: string[]
   product: string[]
   setups: string[]
+  copies: string[]
 }
 
 /** A project's product documents (`projects/<id>/product_docs/`, `ws/<ws>/…` in a workspace) or a library item
@@ -61,15 +67,31 @@ const PRODUCT_KEY = /^(ws\/[^/]+\/)?projects\/[^/]+\/(product-context|product-pr
  *  lambda/jobs/retention/board_ballots.py `SETUP_ROUTE` lists it by when its label, saved before editors were recorded,
  *  matches the erased name (7.171.00). */
 const SETUP_KEY = /^(ws\/[^/]+\/)?prioritization\/config$/
+/** A whole file of an upload, below either scope's raw root (`raw/`, `ws/<ws>/raw/`): a CSV / JSON upload or a form
+ *  import's original, the folders lambda/shared/retention.py `_WHOLE_UPLOAD_FOLDERS` names. It holds every row of its
+ *  upload, so "it also holds rows that were not erased" is true of it. A paste's file under `manual_import/` is a whole
+ *  file too, but its key cannot be told apart from a per-item copy's there, so it is listed as a copy ("could not
+ *  tell" stays true of it). */
+const WHOLE_FILE_KEY = /^(ws\/[^/]+\/)?raw\/(csv_upload|json_upload|feedback_form\/import)\//
+/** A versioned per-item copy (`{stem}/{sha16}.{ext}`, retention.py `_versioned_archive`): one item's row, which a
+ *  whole-file folder can hold for a source stored under a reserved id before 7.109.00. Never a whole file. */
+const VERSIONED_COPY_KEY = /\/[0-9a-f]{16}\.[^/.]+$/
+/** A whole-file folder itself (`raw/csv_upload/`, `ws/<ws>/raw/json_upload/` …): lambda/shared/retention.py
+ *  `upload_folders`, which an erasure lists for an item marked `linked_files_more`. */
+const UPLOAD_FOLDER_KEY = /^(ws\/[^/]+\/)?raw\/(csv_upload|json_upload|feedback_form\/import)\/$/
 
 export function reviewGroups(keys: readonly string[]): ReviewGroups {
-  const groups: ReviewGroups = { uploads: [], folders: [], documents: [], product: [], setups: [] }
+  const groups: ReviewGroups = {
+    uploads: [], uploadFolders: [], folders: [], documents: [], product: [], setups: [], copies: [],
+  }
   for (const key of keys) {
     if (DOCUMENT_KEY.test(key)) groups.documents.push(key)
     else if (PRODUCT_KEY.test(key)) groups.product.push(key)
     else if (SETUP_KEY.test(key)) groups.setups.push(key)
+    else if (UPLOAD_FOLDER_KEY.test(key)) groups.uploadFolders.push(key)
     else if (key.endsWith('/')) groups.folders.push(key)
-    else groups.uploads.push(key)
+    else if (WHOLE_FILE_KEY.test(key) && !VERSIONED_COPY_KEY.test(key)) groups.uploads.push(key)
+    else groups.copies.push(key)
   }
   return groups
 }

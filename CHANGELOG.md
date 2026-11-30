@@ -17,6 +17,64 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.188.00] - 2026-11-29
+
+A fix to the erasure panel's review list (TENETS.md D5): each kind of kept key now has a label that is true of it and
+says what to do. A stored copy the erasure kept no longer reads as an upload "that also holds rows that were not
+erased", and an upload folder no longer reads as an S3 import's originals folder.
+
+### Fixed
+
+- **Labels chosen by key shape that were untrue** (`frontend/src/components/SourcesManager/erasureOutcome.ts`
+  `reviewGroups`, `erasureParts.tsx`).
+  - Every kept non-folder key that was not a document, a product entry or a setup was listed under "Uploaded files
+    kept because they also hold rows that were not erased". Since 7.178.00 the list also holds any copy under an
+    item's raw root that is not its own archive (a copy named after another item, a versioned copy of another stem,
+    an archive under an older name), which may hold only the erased row.
+  - Every kept folder was listed under "S3 import originals folders kept that may hold erased rows". Since 7.179.00
+    an item in more upload files than it records (`linked_files_more`) gets its scope's upload folders listed
+    (`raw/csv_upload/` and the like), which are not an S3 import's.
+- **Uploads** are now only the files in a whole-file folder below either scope's raw root (`raw/` or `ws/<ws>/raw/`,
+  then `csv_upload/`, `json_upload/` or `feedback_form/import/`: `shared/retention.py` `_WHOLE_UPLOAD_FOLDERS`), never a
+  versioned per-item copy there (`{stem}/{sha16}.{ext}`, which a source stored under a reserved id before 7.109.00
+  writes). Each holds every row
+  of its upload, so their label stays true; it now also says nothing was deleted from them.
+- **Stored copies** (`copies`, new) are every other non-folder key, a paste file among them (its key cannot say it is a
+  whole file). Their label says why they were kept and what to do: "Stored copies kept, because the erasure could not
+  tell whether they hold only this person's rows (nothing was deleted): N. Review them: delete every version of one
+  that holds only this person's rows; a copy that also holds others' rows cannot be edited in place, so delete every
+  version and upload it again without this person's rows; then record what you did, with this job's ID, in the
+  erasure request's own records" (the raw bucket keeps old versions, so a single delete leaves the row, and its copies
+  are write-once). The product has no place to record a hand deletion beside the job: a D5 follow-up.
+- **Upload folders** (`uploadFolders`, new): "Upload folders kept, because an item of this person was in more files
+  there than it could record (nothing was deleted): N. Review the files in them for this person's rows". S3 import
+  originals folders keep their label.
+- All three in the nine languages. The dev mock's seeded erasure job keeps a stored copy beside its upload, so the
+  panel's preview shows both lists.
+
+### Tests
+
+- Web app, red before the fix: `erasureOutcome.test.ts` (six kinds of copy read as copies, never uploads, a versioned
+  copy in a whole-file folder among them; three whole-file folders' files read as uploads; two upload folders read as
+  upload folders, never S3 import ones; the earlier cases' keys outside a whole-file folder move to copies) and
+  `erasureParts.test.tsx` (a copy and an upload listed apart, each with its own label; a `linked_files_more` item's
+  upload folder never under the S3 import label).
+- E2E: `frontend/e2e/tests/erasure-review-copies.spec.ts` on the dev mock (read only, the seeded job; listed in
+  `e2e/lib/env.ts` `MOCK_SPEC_NAMES`): the copies and uploads lists and their labels. Green on the dev mock; red on the
+  old grouping (no copies list).
+
+### Tenet check
+
+Tenets touched: D5 (TENETS.md).
+
+- **D5, customer data is never removed, a legal obligation the only exception** (held): each kind of key the erasure
+  kept for review is labelled truly, with what to do by hand, every version included; nothing new is deleted. Left,
+  as D5 follow-ups: the panel groups by key shape, a second spelling of the worker's rules (`retention.py`), which the
+  worker could state per key instead (it knows each kind when it lists it; a paste file's shape cannot say it); and a
+  hand deletion has no record beside the job.
+
+What it is not: no change to what an erasure deletes or lists; no new field on the job.
+
 ## [7.186.00] - 2026-11-29
 
 A refresh's draft keeps what the refresh did not learn again: a knowledge-pack document that the refresh's notes do not

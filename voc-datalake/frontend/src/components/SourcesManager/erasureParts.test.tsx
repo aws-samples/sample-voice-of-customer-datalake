@@ -46,9 +46,35 @@ describe('ErasureJobDetails', () => {
     render(<Details job={jobWith({ files_needing_review: {
       count: 2, keys: ['raw/csv_upload/2026/01/01/j.csv', 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/raw/s3_import/'],
     } })} />)
-    expect(screen.getByText(/Uploaded files kept because they also hold rows that were not erased: 1/)).toBeInTheDocument()
+    expect(screen.getByText(/Uploaded files kept, because they also hold rows that were not erased \(nothing was deleted from them\): 1/)).toBeInTheDocument()
     expect(screen.getByText(/S3 import originals folders kept that may hold erased rows: 1/)).toBeInTheDocument()
     expect(screen.getByText('ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/raw/s3_import/')).toBeInTheDocument()
+  })
+
+  it('lists a linked_files_more item\'s upload folders apart, never as S3 import originals', () => {
+    // 7.179.00: an item in more upload files than it records gets its scope's upload folders listed for review.
+    render(<Details job={jobWith({ files_needing_review: {
+      count: 2, keys: ['raw/csv_upload/', 'ws/ws_1/raw/s3_import/'],
+    } })} />)
+    const uploadFolders = screen.getByRole('list', { name: /^Upload folders kept, because an item of this person was in more files there/ })
+    expect(within(uploadFolders).getAllByRole('listitem').map((item) => item.textContent)).toStrictEqual(['raw/csv_upload/'])
+    const s3 = screen.getByRole('list', { name: /^S3 import originals folders kept/ })
+    expect(within(s3).getAllByRole('listitem').map((item) => item.textContent)).toStrictEqual(['ws/ws_1/raw/s3_import/'])
+  })
+
+  it('lists a stored copy apart from uploads: kept because it may hold only this person\'s rows, nothing deleted', () => {
+    // 7.178.00 lists a copy under an item's raw root that is not its own archive; it may hold only the erased row.
+    render(<Details job={jobWith({ files_needing_review: {
+      count: 2, keys: ['raw/csv_upload/2026/01/01/j.csv', 'raw/web_reviews/r-1.json'],
+    } })} />)
+    const copies = screen.getByRole('list', { name: "Stored copies kept, because the erasure could not tell whether "
+      + "they hold only this person's rows (nothing was deleted): 1. Review them: delete every version of one that holds "
+      + "only this person's rows; a copy that also holds others' rows cannot be edited in place, so delete every version "
+      + "and upload it again without this person's rows; then record what you did, with this job's ID, in the erasure "
+      + "request's own records:" })
+    expect(within(copies).getAllByRole('listitem').map((item) => item.textContent)).toStrictEqual(['raw/web_reviews/r-1.json'])
+    const uploads = screen.getByRole('list', { name: /^Uploaded files kept, because they also hold rows that were not erased \(nothing was deleted from them\): 1/ })
+    expect(within(uploads).getAllByRole('listitem').map((item) => item.textContent)).toStrictEqual(['raw/csv_upload/2026/01/01/j.csv'])
   })
 
   it('lists the documents that hold the address apart from uploads and folders, and says when the list is cut', () => {
@@ -57,7 +83,7 @@ describe('ErasureJobDetails', () => {
     } })} />)
     const documents = screen.getByRole('list', { name: /^Documents that hold the address \(product documents, library items\): 1/ })
     expect(within(documents).getByText('ws/ws_1/projects/p_1/product_docs/brief.md')).toBeInTheDocument()
-    expect(screen.getByText(/^Uploaded files kept because they also hold rows that were not erased: 1/)).toBeInTheDocument()
+    expect(screen.getByText(/^Uploaded files kept, because they also hold rows that were not erased \(nothing was deleted from them\): 1/)).toBeInTheDocument()
     // The cut note describes each list it cuts (q-13).
     expect(documents).toHaveAccessibleDescription('Only the first 2 items to review are listed: the job holds more. Check the rest by hand.')
   })

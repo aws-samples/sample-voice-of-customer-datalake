@@ -793,7 +793,9 @@
     "emailReachesWorkspaces": "Usunięcie według adresu e-mail usuwa też opinie tej osoby w każdej przestrzeni roboczej. Pozostałe pola obejmują tylko własne opinie tego wdrożenia.",
     "reachesThisWorkspace": "W tym obszarze roboczym usunięcie obejmuje tylko opinie tego obszaru roboczego, także usunięcie według adresu e-mail.",
     "reviewFolders": "Zachowane foldery oryginałów importu S3, które mogą zawierać usunięte wiersze: {{folders, number}}. Sprawdź je:",
-    "reviewFiles": "Przesłane pliki zachowane, bo zawierają też wiersze, których nie usunięto: {{files, number}}. Sprawdź je:",
+    "reviewFiles": "Przesłane pliki zachowane, bo zawierają też wiersze, których nie usunięto (nic z nich nie usunięto): {{files, number}}. Sprawdź je:",
+    "reviewCopies": "Przechowywane kopie zachowane, bo usuwanie nie mogło ustalić, czy zawierają tylko wiersze tej osoby (nic nie usunięto): {{files, number}}. Sprawdź je: usuń każdą wersję kopii zawierającej tylko wiersze tej osoby; kopii, która zawiera też wiersze innych osób, nie da się edytować na miejscu, więc usuń każdą jej wersję i prześlij ją ponownie bez wierszy tej osoby; potem zapisz, co zrobiono, z identyfikatorem tego zadania w dokumentacji wniosku o usunięcie:",
+    "reviewUploadFolders": "Foldery przesyłania zachowane, bo element tej osoby był w większej liczbie plików, niż mógł zapisać (nic nie usunięto): {{folders, number}}. Sprawdź pliki w nich pod kątem wierszy tej osoby:",
     "status": {
       "queued": "W kolejce",
       "running": "W toku",
