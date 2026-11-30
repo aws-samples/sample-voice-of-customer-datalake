@@ -17,6 +17,55 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.197.00] - 2026-11-29
+
+A fix (P3, from a live check): a deleted or never-made project answers the deployment's admins the same 404 as
+everyone else on every `/projects/{id}/…` route.
+
+### Fixed
+
+- **A deleted project's sub-routes answered an admin 200 with empty results** (`…/product-docs` `{docs: []}`,
+  `…/jobs` `{jobs: []}`, `…/personas/copy-sources`), while `GET /projects/{id}` answered 404. The gate decides a
+  deployment admin without reading the project's `META` (`shared/project_gate.py` `require_project_level`). Nothing
+  leaked, but the answer said the project was there. The projects API's middleware now reads `META` for a deployment
+  admin too (`api/projects_handler.py` `_require_live_for_admin`, the gate's own projected read) and answers the
+  project's 404 when it is missing or a tombstone.
+- The project's own delete (`DELETE /projects/{id}`) still reaches a project whose delete began and stopped (its
+  `META` carries `deletion_started_at` with status `deleting`), so an admin's retry finishes it; a finished delete
+  (`status: deleted`) answers 404 there too. An admin's `DELETE` of an id with no `META` now answers 404 as well,
+  where it used to put a `deleting` marker and an audit row for a project that never was; a partition whose `META`
+  is lost can no longer be swept through the API (an operator's job, as before for everyone else).
+
+### Not changed
+
+- The board's row compose and recompose (`_board_admin`), the ballots API and the persona copy's source id still
+  decide a deployment admin without reading `META`; none answers anything of a deleted project (they are admin-only
+  or read the rows themselves). They are follow-ups, the cleaner fix being the read in `require_project_level` itself.
+- A Lambda timeout between a delete's last write (`status: deleted`) and its audit row leaves that delete without
+  its row, which no retry can now add: the audit write never raises and counts `DeleteRecordFailures`, so the
+  exposure is a metric.
+
+### Tests
+
+- `lambda/api/test/test_admin_deleted_project_404.py` (new, on test_document_review_routes.py's moto world through
+  the real handler): the three reported sub-routes, a document read and a write answer an admin 404 for a project being
+  deleted, a deleted one and a never-made id, writing nothing; a live project's route still answers 200; an admin's
+  `DELETE` finishes a delete that began and stopped, and answers 404 for a finished one and for a never-made id; a
+  sub-route's `DELETE` is not the project's own (404 on a project being deleted); an admin's request reads `META` once,
+  as an owner's does.
+
+### Tenet check
+
+- **Advances:** Trust (a deleted project is gone for everyone, its routes' answers included).
+- **Trust T1-T6:** they hold; no new grant, read of another scope or write.
+- **Scale S1-S7:** one more strongly consistent GetItem of the project's `META` (the gate's own projection,
+  `project_access.meta_gate_read`) per deployment-admin request on a project route, the read every other caller's
+  gate already makes (the job and prototype routes make their second existence read as before): no new key, no hot
+  key (one row per project).
+- **One suite O1-O4:** untouched.
+- **What it is not:** it is not a change for a workspace's callers (decided on the read `META` already, 3h-S2) nor
+  for the routes outside `/projects/{id}`.
+
 ## [7.196.00] - 2026-11-29
 
 A document's persona review and "Revise from comments" take their workspace (the third part of slice 3h-S8 of

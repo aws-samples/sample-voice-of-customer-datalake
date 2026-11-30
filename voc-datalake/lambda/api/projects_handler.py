@@ -179,6 +179,7 @@ from shared.project_keys import (
 )
 from shared.project_request_scope import DEPLOYMENT, ProjectScope
 from shared.project_writes import (
+    PROJECT_DELETED_STATUS,
     PROJECT_DELETION_ATTRIBUTE,
     is_project_tombstone,
     is_verification_fixture,
@@ -244,6 +245,23 @@ def _gate_meta(project_id: str, workspace: WorkspaceScope | None) -> dict | None
     if not table:
         raise ConfigurationError('Projects table not configured')
     return project_gate.read_gate_meta(table, project_id, workspace=workspace)
+
+
+def _require_live_for_admin(project_id: str, workspace: WorkspaceScope | None, *, finishing_a_delete: bool) -> None:
+    """The one 404 of a project that does not exist, or is deleted, for the deployment's admins too (since 7.197.00).
+
+    The gate decides a deployment admin without reading META (shared/project_gate.py ``require_project_level``), so
+    before this a deleted or never-made project's sub-routes answered an admin 200 with empty results. One projected
+    read of META, the gate's own. The project's own delete (``DELETE /projects/{id}``) still reaches a project whose
+    delete began and stopped (its tombstone carries ``deletion_started_at``; the retry finishes it: api/projects.py
+    ``delete_project``); a finished delete (``status: deleted``) is gone for it too.
+    """
+    meta = _gate_meta(project_id, workspace)
+    if not meta:
+        raise NotFoundError(project_gate.PROJECT_NOT_FOUND)
+    gone = meta.get('status') == PROJECT_DELETED_STATUS if finishing_a_delete else is_project_tombstone(meta)
+    if gone:
+        raise NotFoundError(project_gate.PROJECT_NOT_FOUND)
 
 
 def _project_access_for(project_id: str, caller: Caller, level: str, scope: ProjectScope) -> ProjectAccess:
@@ -495,6 +513,8 @@ def project_access_middleware(app, next_middleware):
         project_id, rest = route
         level = project_access.required_level(method, rest)
         access = _project_access_for(project_id, caller, level, scope)
+        if scope.membership is None and access.role == project_access.ROLE_ADMIN:
+            _require_live_for_admin(project_id, scope.workspace, finishing_a_delete=method == 'DELETE' and not rest)
     app.append_context(**{_CALLER_CONTEXT_KEY: caller, _ACCESS_CONTEXT_KEY: access, _SCOPE_CONTEXT_KEY: scope})
     return next_middleware(app)
 
@@ -686,11 +706,10 @@ def _require_row_project_edit(project_id: str) -> None:
 def _require_project_exists(project_id: str, workspace: WorkspaceScope | None) -> None:
     """404 unless the project's META exists in ``workspace`` and is not a tombstone.
 
-    The gate decides an ADMIN without reading META (`require_project_level`), so
-    on an admin request a route that writes a record keyed to the project before
-    it looks the project up would write it for a project that does not exist. The
-    routes that do that call this first; for a non-admin it is a second, cheap read
-    of a META the gate has already confirmed.
+    The projects API's middleware has already read META for every caller of a project route (for a deployment
+    admin since 7.197.00, ``_require_live_for_admin``); this second, cheap read stays for the routes that write a
+    record keyed to the project before they look it up, and for a caller whose project is not the route's (a
+    duplicate's target), so none of them writes for a project that does not exist.
 
     The company persona library's container is reached only through ``/company-personas``,
     whose admin-only writes create its META first (``ensure_company_personas_meta``); the
@@ -724,10 +743,10 @@ def _started_job(
 
     * The project EXISTS before any JOB row is written. The access gate has
       already refused a non-admin who cannot view the project (and so a missing
-      project, as 404); an admin skips that read, so without this an admin hitting
-      a mistyped id left a JOB row — and an async Lambda invocation — behind for a
-      project that was never there, and only then met the route's own 404 (or no
-      404 at all, for the routes that never read the project).
+      project, as 404); this read was added when the gate still decided a deployment admin without reading META, so
+      an admin hitting a mistyped id left a JOB row (and an async Lambda invocation) behind for a project that was
+      never there. Since 7.197.00 the middleware reads it for an admin too; this one stays as the job store's own
+      guard.
     * The job carries `initiated_by`: the subject of the caller whose request was
       gated. Jobs run later, under the Lambda's role, on behalf of someone; the
       membership that allowed the start can change before the job finishes, and

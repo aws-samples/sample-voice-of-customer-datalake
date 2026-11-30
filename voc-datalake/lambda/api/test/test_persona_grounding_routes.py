@@ -11,6 +11,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+from admin_live import a_live_project_for_admins  # noqa: F401  (autouse: a live project for admins, 7.197.00)
 from test_project_permissions import EDITOR, OWNER, STRANGER, VIEWER, _member
 
 PACK_PATH = '/projects/p1/personas/evidence-pack'

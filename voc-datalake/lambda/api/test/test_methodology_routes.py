@@ -7,6 +7,8 @@ import json
 from typing import Any
 from unittest.mock import MagicMock, patch
 
+from admin_live import a_live_project_for_admins  # noqa: F401  (autouse: a live project for admins, 7.197.00)
+
 from shared.category_access import CategoryScope
 
 SCOPE = CategoryScope(all=True, categories=frozenset())

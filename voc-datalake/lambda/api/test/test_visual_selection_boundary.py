@@ -24,6 +24,7 @@ invoke) tuple, so the two files' assertions mean the same thing.
 import json
 
 import pytest
+from admin_live import a_live_project_for_admins  # noqa: F401  (autouse: a live project for admins, 7.197.00)
 from build_prototype_fixtures import build_prototype_against
 
 PROJECT = 'proj_1'

@@ -353,15 +353,18 @@ class TestGateRefusalsReachTheExceptionHandlers:
         assert call(STRANGER, 'DELETE', '/projects/p1') == (403, CANNOT_MANAGE)
 
     @pytest.mark.usefixtures('private_project', 'table')
-    def test_admins_skip_the_gate_read(self, call):
+    def test_an_admin_is_decided_without_a_role_but_reads_meta_once_for_its_existence(self, call):
+        """The gate still decides a deployment admin without the project's roles; since 7.197.00 the middleware reads
+        its META once, the gate's own read, so a missing or deleted project answers an admin 404 too
+        (test_admin_deleted_project_404.py)."""
         import projects_handler
 
-        with patch.object(projects_handler, '_gate_meta') as gate_read:
+        with patch.object(projects_handler, '_gate_meta', wraps=projects_handler._gate_meta) as gate_read:
             status, _ = call(ADMIN, 'POST', '/projects/p1/chat-context',
                              body={'selected_document_ids': []})
 
         assert status == 200
-        gate_read.assert_not_called()
+        assert gate_read.call_count == 1
 
 
 # ---------------------------------------------------------------------------

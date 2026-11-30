@@ -29,6 +29,7 @@ from typing import Any
 from unittest.mock import MagicMock, call, patch
 
 import pytest
+from admin_live import a_live_project_for_admins  # noqa: F401  (autouse: a live project for admins, 7.197.00)
 from boto3.dynamodb.conditions import Key
 from handler_events_fixtures import keyed_get_item, project_meta_table
 from module_reload_fixtures import reload_cycle

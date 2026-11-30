@@ -6,6 +6,7 @@ import os
 from unittest.mock import ANY, patch
 
 import pytest
+from admin_live import a_live_project_for_admins  # noqa: F401  (autouse: a live project for admins, 7.197.00)
 from handler_events_fixtures import call_route
 
 from projects_handler import lambda_handler

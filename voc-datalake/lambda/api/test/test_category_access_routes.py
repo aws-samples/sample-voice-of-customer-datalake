@@ -6,6 +6,7 @@ from typing import Any, ClassVar
 from unittest.mock import MagicMock, patch
 
 import pytest
+from admin_live import a_live_project_for_admins  # noqa: F401  (autouse: a live project for admins, 7.197.00)
 from category_access_fixtures import (
     CATEGORIES_CONFIG,
     RESTRICTED_CLAIMS,
