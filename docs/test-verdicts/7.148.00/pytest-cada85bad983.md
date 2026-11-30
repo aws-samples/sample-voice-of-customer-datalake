@@ -1,12 +1,12 @@
 ---
 item: 7.148.00
 test: voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_delete_run_twice_removes_nothing_more_and_records_no_link_twice
-digest: 662a14924cbfd2c0e1a6da64232d9b71ade9fa836c6d650555623543f9d2c8ce
+digest: 76030b50b403f8be48e38522d37514d62b361590465d7a0280655cbe924d0de7
 verdict: ACCEPT
-evaluator: voc-eval/39
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: d2d85fd36
-tree: 680b683dfa58daefbd92f47f16b3fa6227e7a86d
+sha: e47b74861
+tree: aa1cb7fd51fd98c0428bf6f0d1922a75d80aa24d
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Each link's delete record is written by `record_delete` (a new row each attempt)
 diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/projects.py
 --- a/voc-datalake/lambda/api/projects.py
 +++ b/voc-datalake/lambda/api/projects.py
-@@ -1509,8 +1509,8 @@
+@@ -1520,8 +1520,8 @@
      written stops the delete while the link can still be found)."""
      series_ids = _commented_series_ids(project_id, project_key)
      for link in document_share.deployment_project_links(projects_table, project_id, series_ids=series_ids):
@@ -52,40 +52,33 @@ diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/proje
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_project_delete_review_links.py F       [100%]
-voc-datalake/lambda/api/test/test_project_delete_review_links.py:267: in test_a_delete_run_twice_removes_nothing_more_and_records_no_link_twice
-E   AssertionError: assert ['405883c4c88...83e79983e9ff'] == ['405883c4c88683e79983e9ff']
+____ test_a_delete_run_twice_removes_nothing_more_and_records_no_link_twice ____
+<scratch>/voc-datalake/lambda/api/test/test_project_delete_review_links.py:267: in test_a_delete_run_twice_removes_nothing_more_and_records_no_link_twice
+    assert [row['target']['link_digest'] for row in audits] == [_digest(share['share_id'])]
+E   AssertionError: assert ['0f90f78b307...d6e8c027ea5d'] == ['0f90f78b307cd6e8c027ea5d']
 E     
-E     Left contains one more item: '405883c4c88683e79983e9ff'
+E     Left contains one more item: '0f90f78b307cd6e8c027ea5d'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_delete_run_twice_removes_nothing_more_and_records_no_link_twice
-========================= 1 failed, 1 warning in 1.25s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_delete_run_twice_removes_nothing_more_and_records_no_link_twice
+============================== 1 failed in 0.80s ===============================
 ```
 
 ## Green
 
-After `projects.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
-========================= 1 passed, 1 warning in 1.12s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
-========================= 1 passed, 1 warning in 0.98s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_delete_run_twice_removes_nothing_more_and_records_no_link_twice
+============================== 1 passed in 0.77s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
-========================= 1 passed, 1 warning in 1.22s =========================
+============================== 1 passed in 0.74s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.74s ===============================
+```
 
 ## Reasons
 
@@ -95,3 +88,4 @@ voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
 - **Fails on the break.** With each attempt writing its own record (`record_delete` instead of `record_delete_once`), the retries write a second row (line 267).
 - **Stable.** Green 3/3 after the restore (and its file, 17 passed, before the breaks); no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

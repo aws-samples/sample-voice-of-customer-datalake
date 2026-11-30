@@ -1,12 +1,12 @@
 ---
 item: 7.132.00
 test: voc-datalake/lambda/api/test/test_review_links_workspace.py::test_a_link_of_a_workspace_not_active_is_gone_before_its_row_is_read[deleting]
-digest: 0f731c3b6d8bc32daa13a5ce55309563c0976c6a7f0783a81479aa7a06919b4b
+digest: 9a41a11df9fbc4926edbb88cd92ec048391b0786c8fd4e1f1a37291758d8cbeb
 verdict: ACCEPT
-evaluator: voc-eval/26
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 6f8c7adfb
-tree: aa58ee1ba56c35196f766033e2ce2af146c68cda
+sha: e47b74861
+tree: aa1cb7fd51fd98c0428bf6f0d1922a75d80aa24d
 checks:
   tests_item: true
   real_path: true
@@ -38,7 +38,7 @@ on Python 3.15.2. Recorded at 6f8c7adfb as the author asked. The author's tree w
 diff --git a/voc-datalake/lambda/shared/document_share.py b/voc-datalake/lambda/shared/document_share.py
 --- a/voc-datalake/lambda/shared/document_share.py
 +++ b/voc-datalake/lambda/shared/document_share.py
-@@ -242,7 +242,7 @@
+@@ -329,7 +329,7 @@
          raise NotFoundError(LINK_GONE)
      share, workspace = read_share_route(table, share_id)
      if workspace is not None:
@@ -52,37 +52,33 @@ diff --git a/voc-datalake/lambda/shared/document_share.py b/voc-datalake/lambda/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_review_links_workspace.py F
-voc-datalake/lambda/api/test/test_review_links_workspace.py:200: in test_a_link_of_a_workspace_not_active_is_gone_before_its_row_is_read
+_ test_a_link_of_a_workspace_not_active_is_gone_before_its_row_is_read[deleting] _
+<scratch>/voc-datalake/lambda/api/test/test_review_links_workspace.py:201: in test_a_link_of_a_workspace_not_active_is_gone_before_its_row_is_read
+    assert _review(world, share_id) == LINK_GONE
 E   AssertionError: assert (500, {'error...r occurred.'}) == (404, {'succe... turned off'})
-FAILED voc-datalake/lambda/api/test/test_review_links_workspace.py::test_a_link_of_a_workspace_not_active_is_gone_before_its_row_is_read[deleting]
-========================= 1 failed, 1 warning in 0.85s =========================
+E     
+E     At index 0 diff: 500 != 404
+E     Use -v to get more diff
+FAILED <scratch>/voc-datalake/lambda/api/test/test_review_links_workspace.py::test_a_link_of_a_workspace_not_active_is_gone_before_its_row_is_read[deleting]
+============================== 1 failed in 0.78s ===============================
 ```
 
 ## Green
 
-After `document_share.py` was copied back and compared byte-identical to voc-mp-i's working-tree file:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_review_links_workspace.py .
-========================= 1 passed, 1 warning in 0.76s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_review_links_workspace.py .
-========================= 1 passed, 1 warning in 0.78s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_review_links_workspace.py::test_a_link_of_a_workspace_not_active_is_gone_before_its_row_is_read[deleting]
+============================== 1 passed in 0.76s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_review_links_workspace.py .
-========================= 1 passed, 1 warning in 0.83s =========================
+============================== 1 passed in 0.88s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note about `norecursedirs`, the same on every test of the suite.)
+```
+============================== 1 passed in 0.75s ===============================
+```
 
 ## Reasons
 
@@ -93,3 +89,4 @@ voc-datalake/lambda/api/test/test_review_links_workspace.py .
 - **Stable.** Green 3/3 after the restore (and the seven suites of this change, 200 passed, before the breaks); no
   clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

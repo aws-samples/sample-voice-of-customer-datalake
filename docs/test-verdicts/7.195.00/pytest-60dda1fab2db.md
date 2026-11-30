@@ -1,12 +1,12 @@
 ---
 item: 7.195.00
 test: voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_members_assist_starts_its_job_in_their_workspace[questions]
-digest: 31e286f4b2e3a9ead50f030af87198bb57797d85957d4847be78e157fc36e3d6
+digest: 8dae729639424cb3cbccd8c32829fbe6c3b4d887fbddaf6ef2993cd1ed5b157f
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: b25731f33
-tree: 1a5bc75d93f88480f8af3c73408bcd8aa81487ab
+sha: e47b74861
+tree: aa1cb7fd51fd98c0428bf6f0d1922a75d80aa24d
 checks:
   tests_item: true
   real_path: true
@@ -47,7 +47,7 @@ its event naming no workspace), in the scratch tree:
 ```diff
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -780,5 +780,5 @@
+@@ -782,5 +782,5 @@
      started = assist_jobs.start(
 -        project_pk(project_id, workspace=scope.workspace), job_type, config,
 +        project_pk(project_id, workspace=None), job_type, config,
@@ -66,29 +66,29 @@ the deployment's key for A's context and the route answers 500. That is red at t
 ______ test_a_members_assist_starts_its_job_in_their_workspace[questions] ______
 <scratch>/voc-datalake/lambda/api/test/test_assists_workspace.py:152: in test_a_members_assist_starts_its_job_in_their_workspace
     assert (row['pk'], row['sk']) == (f'WS#{WS_A}#PROJECT#{P_A}', f'JOB#{answer["job_id"]}')
-E   AssertionError: assert ('PROJECT#pro...aa003b8d410c') == ('WS#ws_01JC3...aa003b8d410c')
+E   AssertionError: assert ('PROJECT#pro...2b1780cf42b5') == ('WS#ws_01JC3...2b1780cf42b5')
 E     
 E     At index 0 diff: 'PROJECT#proj_20261128090000_aaaa0000' != 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PROJECT#proj_20261128090000_aaaa0000'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_members_assist_starts_its_job_in_their_workspace[questions]
-============================== 1 failed in 0.90s ===============================
+============================== 1 failed in 0.81s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (`cmp` equal to the staged file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_members_assist_starts_its_job_in_their_workspace[questions]
-============================== 1 passed in 0.98s ===============================
+============================== 1 passed in 0.79s ===============================
 ```
 
 ```
-============================== 1 passed in 0.95s ===============================
+============================== 1 passed in 0.76s ===============================
 ```
 
 ```
-============================== 1 passed in 0.95s ===============================
+============================== 1 passed in 0.77s ===============================
 ```
 
 ## Reasons
@@ -102,3 +102,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_
 - **not_tautology**: the expected key and workspace are literals.
 - **stable_3x**: three green runs, with no clock or sleep.
 - **runs_in_gate**: a parametrized module-level `test_` function in `api/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

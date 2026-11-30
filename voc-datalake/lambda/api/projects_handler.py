@@ -173,7 +173,6 @@ from shared.prioritization_row_batch import batch_project_ids, ensure_rows_batch
 from shared.project_access import Caller, ProjectAccess
 from shared.project_keys import (
     PROTOTYPE_SK_PREFIX,
-    REVISE_FROM_COMMENTS_STORE,
     project_id_of,
     project_pk,
     require_deployment,
@@ -346,6 +345,9 @@ ASSIST_ROUTES: Final = frozenset({
     ('POST', f'{_P}/prfaq-autofill'), ('POST', f'{_P}/documents/suggest-brief'),
     ('POST', f'{_P}/research/suggest-questions'),
 })
+#: A document's two assists (3h-S8, part 3): its persona review and "Revise from comments" (with a pass's proposal
+#: saved through the document's PUT, already threaded).
+DOC_ASSIST_ROUTES: Final = frozenset({('POST', f'{_DOC}/persona-review'), ('POST', f'{_DOC}/revise-from-comments')})
 
 #: The route families threaded after 3h-S3a, each proved by an isolation suite of its own (the file named), so the
 #: core routes' suite (test_project_routes_workspace.py) covers exactly ``THREADED_ROUTES`` minus these.
@@ -359,6 +361,7 @@ THREADED_FAMILIES: Final[dict[str, frozenset[tuple[str, str]]]] = {
     'test_review_links_workspace.py': LINK_ROUTES | REVIEWER_ROUTES,
     'test_jobs_workspace.py': JOB_ROUTES,
     'test_assists_workspace.py': ASSIST_ROUTES,
+    'test_document_assists_workspace.py': DOC_ASSIST_ROUTES,
 }
 
 #: The routes that act in the request's workspace (3h-S3a; the product routes since 3h-S3b, the decisions, the
@@ -420,15 +423,14 @@ NOT_YET: Final[dict[tuple[str, str], str]] = {
               ('GET', f'{_PROTO}/walkthrough'), ('PUT', f'{_PROTO}/walkthrough'),
               ('POST', f'{_PROTO}/walkthrough/draft'), ('POST', f'{_P}/build-prototype')),
     # The jobs and the assists (the job list and status and the Product tab's extract since 3h-S8's part 1, the three
-    # feedback assists since its part 2). A
+    # feedback assists since its part 2, a document's persona review and "Revise from comments" since its part 3). A
     # decision's Pursue (since 3h-S3c threaded the decisions' create and edit) starts the PR/FAQ generation.
     **_family('3h-S8', ('POST', f'{_P}/decisions/<document_id>/pursue'),
               # A job's delete (its row is the deployment's job work until the jobs move).
               ('DELETE', f'{_P}/jobs/<job_id>'),
               ('POST', f'{_P}/personas/import'), ('POST', f'{_P}/feedback-preview'),
               ('POST', f'{_P}/personas/generate'), ('POST', f'{_P}/research'), ('POST', f'{_P}/document'),
-              ('POST', f'{_P}/documents/merge'), ('POST', f'{_P}/product-report'),
-              ('POST', f'{_DOC}/persona-review'), ('POST', f'{_DOC}/revise-from-comments')),
+              ('POST', f'{_P}/documents/merge'), ('POST', f'{_P}/product-report')),
 }
 #: The reads that resolve fresh anyway: the member picker answers addresses, so a member removed a moment ago in
 #: another container must not list them.
@@ -1474,10 +1476,6 @@ def api_update_document(project_id: str, document_id: str):
     body = json_object_body(app)
     revise_job_id = document_history.validated_revise_job_id(body.get('revise_job_id'))
     workspace = _request_scope().workspace
-    if revise_job_id is not None:
-        # Refused here, before the pass's job row is read: that row and its proposal are the deployment's (Revise
-        # from comments, 3h-S8). update_document refuses it again for any other caller that hands it a proposal.
-        require_deployment(workspace, REVISE_FROM_COMMENTS_STORE)
     _require_autonomous_edit_allowed(project_id, document_id, workspace)
     proposal = None if revise_job_id is None else document_revision.ProposalSave(
         job_id=revise_job_id, job=_project_job_row(project_id, revise_job_id, workspace=workspace),
@@ -5688,7 +5686,7 @@ def _avatar_assist_work(config: dict) -> dict:
 # Reviews, never writes: allowed in every way of working with AI (no _require_ai_writing).
 # EDIT on the project (the gate's default for a POST): it spends up to six model calls.
 # The project's own personas review; a project without any is reviewed by the company personas of its
-# own scope (document_review.reviewers; the deployment's, as every project route is until the switch, 3h).
+# own scope (document_review.reviewers; the request's scope, the deployment's while RESOLVE is off).
 
 ASSIST_PERSONA_REVIEW = 'assist_persona_review'
 
@@ -5702,27 +5700,32 @@ def start_persona_review(project_id: str, document_id: str):
     table = get_projects_table()
     if not table:
         raise ConfigurationError('Projects table not configured')
-    document_series.series_of(project_id, document_series.find_document(table, project_id, document_id, workspace=None))
-    document_review.require_reviewers(document_review.reviewers(table, project_id, persona_ids, workspace=None))
+    workspace = _request_scope().workspace
+    document_series.series_of(project_id, document_series.find_document(table, project_id, document_id,
+                                                                        workspace=workspace))
+    document_review.require_reviewers(document_review.reviewers(table, project_id, persona_ids, workspace=workspace))
     return _started_assist(project_id, ASSIST_PERSONA_REVIEW, {
         'project_id': project_id, 'document_id': document_id, 'body_json': json.dumps({'persona_ids': persona_ids}),
     })
 
 
-def _assist_document(config: dict) -> tuple[Any, str, dict, dict]:
-    """A document assist job's projects table, project id, document and its series, from the job config."""
+def _assist_document(config: dict, *, workspace: WorkspaceScope | None) -> tuple[Any, str, dict, dict]:
+    """A document assist job's projects table, project id, document and its series, from the job config, read in the
+    job's ``workspace`` (3h-S8, part 3)."""
     table = get_projects_table()
     project_id = config['project_id']
-    document = document_series.find_document(table, project_id, config['document_id'], workspace=None)
+    document = document_series.find_document(table, project_id, config['document_id'], workspace=workspace)
     return table, project_id, document, document_series.series_of(project_id, document)
 
 
-def _persona_review_work(config: dict) -> dict:
-    table, project_id, document, series = _assist_document(config)
-    chosen = document_review.reviewers(table, project_id, _assist_body(config).get('persona_ids'), workspace=None)
+def _persona_review_work(config: dict, workspace: WorkspaceScope | None) -> dict:
+    """The persona review in its job's workspace: the project's own personas there (else that workspace's company
+    library) review the document, and their comments are filed in its series' partition there."""
+    table, project_id, document, series = _assist_document(config, workspace=workspace)
+    chosen = document_review.reviewers(table, project_id, _assist_body(config).get('persona_ids'), workspace=workspace)
     return document_review.run_review(
         table, project_id=project_id, series_id=series['series_id'], document=document,
-        document_type=series['document_type'], personas=chosen.personas, source=chosen.source, workspace=None)
+        document_type=series['document_type'], personas=chosen.personas, source=chosen.source, workspace=workspace)
 
 
 # ---- Revise a PR/FAQ / PRD from its comments (shared/document_revision.py, docs/document-review.md) ----
@@ -5739,7 +5742,7 @@ def _revise_outcome(project_id: str, doc_type: str) -> str:
     (a refusal recommends only); then the caller's mode, as the gate read it, decides. A mode that
     could not be read fails the start, as it fails every other AI-writing route."""
     try:
-        caller_mode = _require_ai_writing(project_id, doc_type, None)  # Revise from comments: the deployment's (3h-S8)
+        caller_mode = _require_ai_writing(project_id, doc_type, _request_scope().workspace)
     except ai_writing.ModeUnreadableError:
         raise
     except AuthorizationError:
@@ -5755,10 +5758,11 @@ def start_revise_from_comments(project_id: str, document_id: str):
     table = get_projects_table()
     if not table:
         raise ConfigurationError('Projects table not configured')
-    document = document_series.find_document(table, project_id, document_id, workspace=None)
+    workspace = _request_scope().workspace
+    document = document_series.find_document(table, project_id, document_id, workspace=workspace)
     series = document_series.series_of(project_id, document)
     threads = document_revision.select_threads(
-        document_comments.list_threads(table, project_id, series['series_id'], workspace=None), document, wanted)
+        document_comments.list_threads(table, project_id, series['series_id'], workspace=workspace), document, wanted)
     document_revision.require_revisable(document, threads)
     return _started_assist(project_id, ASSIST_REVISE_FROM_COMMENTS, {
         'project_id': project_id, 'document_id': document_id,
@@ -5771,15 +5775,17 @@ def start_revise_from_comments(project_id: str, document_id: str):
     })
 
 
-def _revise_work(config: dict) -> dict:
-    table, project_id, document, series = _assist_document(config)
+def _revise_work(config: dict, workspace: WorkspaceScope | None) -> dict:
+    """The pass in its job's workspace: the document, its threads and its evidence there, and an applied version and
+    the threads' addressed marks written there."""
+    table, project_id, document, series = _assist_document(config, workspace=workspace)
     evidence = document_revision.read_evidence(
-        projects.feedback_table, document, config.get(category_access.SCOPE_CONFIG_KEY), workspace=None)
+        projects.feedback_table, document, config.get(category_access.SCOPE_CONFIG_KEY), workspace=workspace)
     return document_revision.run_revision(
         table, project_id=project_id, series_id=series['series_id'], document=document,
         document_type=series['document_type'], wanted=_assist_body(config).get('thread_ids'),
         outcome=str(config.get('outcome')), revise_id=str(config['revise_id']),
-        actor=dict(config.get('actor') or {}), evidence=evidence, workspace=None)
+        actor=dict(config.get('actor') or {}), evidence=evidence, workspace=workspace)
 
 
 ASSIST_WORK = {
@@ -5793,9 +5799,11 @@ ASSIST_WORK = {
         per_workspace=True, in_scope=True),
     # The message the route already answered when the model call failed.
     ASSIST_PERSONA_AVATAR: assist_jobs.Work(_avatar_assist_work, 'Avatar generation failed'),
-    ASSIST_PERSONA_REVIEW: assist_jobs.Work(_persona_review_work, 'The persona review failed. Please try again.'),
+    # A document's two assists run in their job's workspace too (3h-S8, part 3).
+    ASSIST_PERSONA_REVIEW: assist_jobs.Work(_persona_review_work, 'The persona review failed. Please try again.',
+                                            per_workspace=True, in_scope=True),
     ASSIST_REVISE_FROM_COMMENTS: assist_jobs.Work(
-        _revise_work, 'Revising from comments failed. Please try again.'),
+        _revise_work, 'Revising from comments failed. Please try again.', per_workspace=True, in_scope=True),
     ASSIST_WALKTHROUGH_DRAFT: assist_jobs.Work(
         _walkthrough_draft_work, 'Could not draft the walkthrough. Please try again.'),
     # The Validate step's criteria, plan, synthetic run and report (shared/project_validation_routes.py, 7.68.00).

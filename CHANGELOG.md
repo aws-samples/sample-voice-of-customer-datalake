@@ -17,6 +17,65 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.196.00] - 2026-11-29
+
+A document's persona review and "Revise from comments" take their workspace (the third part of slice 3h-S8 of
+docs/multi-workspace.md's project plan; no production behaviour change): with the seam's `RESOLVE` off, as in every
+deployment until the flip (3h-S12), both are the deployment's exactly as before. Tests turn the seam on to prove the
+routes and the worker are ready.
+
+### Changed
+
+- **The routes threaded** (`api/projects_handler.py` `DOC_ASSIST_ROUTES`, their own isolation suite in
+  `THREADED_FAMILIES`): `POST /projects/{id}/documents/{document_id}/persona-review` and `…/revise-from-comments`.
+  Each start reads its document, its reviewers (the project's own personas, else the workspace's own company library)
+  or its threads in the request's scope, and starts its assist job there (the job row in the workspace's project
+  partition, its event naming the workspace); "Revise from comments"' outcome reads the caller's and the project
+  owner's way of working with the project read in that scope.
+- **Their works run in the job's workspace** (`assist_jobs.Work(per_workspace=True, in_scope=True)`): the persona
+  review consults that workspace's personas and files its comments in the series' partition there; the pass reads the
+  document, its threads and its evidence there (`shared/document_revision.py` `read_evidence`: by id on the
+  workspace's `gsi4-by-feedback-id` partition) and writes an applied version and the threads' addressed marks there.
+- **A pass's proposal saved through the document's edit** (`PUT …/documents/{id}` with `revise_job_id`) reads the
+  pass's job row in the request's scope; the route's and `projects.update_document`'s refusals are gone.
+  `REVISE_FROM_COMMENTS_STORE` is retired.
+- The model calls still ask the deployment's pick for their surfaces (decision 6's exception, as the other assists').
+
+### Upgrade notes
+
+- Nothing to do: no workspace reaches these routes until the flip.
+
+### Tests
+
+- `lambda/api/test/test_document_assists_workspace.py` (new, 22 cases, with the seam on, in moto, on
+  test_comment_routes_workspace.py's world, with a persona `pe1` and the cited review `f1` in each scope): an
+  outsider naming A gets the one 404 of a workspace id that names no workspace, nothing read; B's admin gets, for A's
+  project, the 404 of a project that exists nowhere; A's viewer starts none; an assist started in A writes its job row
+  in A and hands the worker an event naming A; A's persona review asks A's persona about A's document and files only
+  in A's series, and a project of A without personas is reviewed by A's company library, never the deployment's; a
+  persona comment on the same quote in another scope's series does not stop A's; A's pass prompts with A's document,
+  thread and evidence only, and an applied pass writes its version and its addressed mark in A only; a proposal pass
+  saved through the document's edit in A is recorded as that revise, and a pass only in the deployment's partition is
+  not found in A; with the seam off both are the deployment's whatever the header names. Seen red on 7.195.00's code:
+  14 of the 22 (the 8 green there are the outsiders' 404s, the middleware's, and the seam off).
+- `lambda/shared/test/test_document_builder_workspace.py`: the evidence's and the pass's refusals leave its list;
+  `lambda/api/test/test_project_routes_workspace.py`: a proposal's save leaves its "not per workspace yet" case
+  (now proved by test_document_assists_workspace.py's
+  `test_a_proposal_pass_saved_in_its_workspace_is_recorded_as_that_revise`).
+- `lambda/api/test/test_document_review_routes.py`: the two works take their job's scope (None, the deployment's).
+- The ratchets move: `LITERAL_NONE` for `api/projects_handler.py` 25 to 16; test_ws_raw_access.py's accessor count 5
+  to 3.
+
+### Tenet check
+
+- **Advances:** Trust (a workspace's document assists read and write that workspace's rows only).
+- **Trust T1-T6:** they hold; the outsider's 404 comes before any read, and the seam stays off in production.
+- **Scale S1-S7:** the same reads and writes as the deployment's, on the workspace's own partitions (one document,
+  its threads, at most six personas, at most the evidence's ids by key): no new hot key.
+- **One suite O1-O4:** untouched.
+- **What it is not:** not the focus groups (`FOCUS_GROUPS_STORE`), not the heavy jobs (3h-S8's next parts), not the
+  flip.
+
 ## [7.195.00] - 2026-11-29
 
 The three feedback assists take their workspace (the second part of slice 3h-S8 of docs/multi-workspace.md's

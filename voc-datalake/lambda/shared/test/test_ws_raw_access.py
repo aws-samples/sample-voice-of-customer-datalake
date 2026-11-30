@@ -287,8 +287,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/api/projects.py': (3, {'batch': 3, 'copy_object': 1, 'get_aggregates_table': 1, 'get_feedback_table': 1, 'get_jobs_table': 1, 'get_projects_table': 1, 'meta.client': 2, 'project accessor(workspace=None)': 10, 'transact': 2}),
     # 3h-S1b: +2 accessor calls, the job row (`create_job` in `_started_job`) and the project assist
     # (`assist_jobs.start`). 3h-S8, part 1: -1, the job row (`create_job`) takes the request's scope; part 2: -1,
-    # the project assist's start (`assist_jobs.start`) takes it too.
-    'lambda/api/projects_handler.py': (3, {'batch': 1, 'get_aggregates_table': 12, 'get_jobs_table': 3, 'get_projects_table': 16, 'meta.client': 3, 'project accessor(workspace=None)': 5, 'transact': 2}),
+    # the project assist's start (`assist_jobs.start`) takes it too; part 3: -2, a document's persona review and
+    # "Revise from comments" read their document in the request's and the job's scope (`find_document`).
+    'lambda/api/projects_handler.py': (3, {'batch': 1, 'get_aggregates_table': 12, 'get_jobs_table': 3, 'get_projects_table': 16, 'meta.client': 3, 'project accessor(workspace=None)': 3, 'transact': 2}),
     'lambda/api/radar_handler.py': (3, {'cached_table': 1, 'get_aggregates_table': 1}),
     # Both paths since the S3 import learned workspaces: its object calls name `ws/{ws}/…` keys built from the
     # resolved scope (`_bucket_key`, ws_repo.s3_prefix); its run rows go through shared/s3_import_runs.py's views.

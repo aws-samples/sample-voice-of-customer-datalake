@@ -1,12 +1,12 @@
 ---
 item: 7.195.00
 test: voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_workspaces_assist_prompts_with_its_own_feedback_and_product_context_only[autofill]
-digest: 31e286f4b2e3a9ead50f030af87198bb57797d85957d4847be78e157fc36e3d6
+digest: 8dae729639424cb3cbccd8c32829fbe6c3b4d887fbddaf6ef2993cd1ed5b157f
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: b25731f33
-tree: 1a5bc75d93f88480f8af3c73408bcd8aa81487ab
+sha: e47b74861
+tree: aa1cb7fd51fd98c0428bf6f0d1922a75d80aa24d
 checks:
   tests_item: true
   real_path: true
@@ -46,7 +46,7 @@ The PR/FAQ autofill samples the deployment's feedback whatever its workspace, in
 ```diff
 --- a/voc-datalake/lambda/api/projects.py
 +++ b/voc-datalake/lambda/api/projects.py
-@@ -2905,3 +2905,3 @@
+@@ -2904,3 +2904,3 @@
 -    feedback_items = get_scoped_feedback_context(filters, FEEDBACK_LIMIT_AUTOFILL, category_scope, workspace=workspace)
 +    feedback_items = get_scoped_feedback_context(filters, FEEDBACK_LIMIT_AUTOFILL, category_scope, workspace=None)
      labels = load_prompt_labels(workspace=workspace)
@@ -64,24 +64,24 @@ E
 E     At index 0 diff: False != True
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_workspaces_assist_prompts_with_its_own_feedback_and_product_context_only[autofill]
-============================== 1 failed in 0.95s ===============================
+============================== 1 failed in 0.85s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (`cmp` equal to the staged file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_workspaces_assist_prompts_with_its_own_feedback_and_product_context_only[autofill]
-============================== 1 passed in 0.96s ===============================
+============================== 1 passed in 0.82s ===============================
 ```
 
 ```
-============================== 1 passed in 0.94s ===============================
+============================== 1 passed in 0.82s ===============================
 ```
 
 ```
-============================== 1 passed in 0.96s ===============================
+============================== 1 passed in 0.79s ===============================
 ```
 
 ## Reasons
@@ -96,3 +96,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_
 - **not_tautology**: the expected phrases are the fixture's literals, distinct per scope.
 - **stable_3x**: three green runs. The fixture's day is today's, read once, with no sleep.
 - **runs_in_gate**: a parametrized module-level `test_` function in `api/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

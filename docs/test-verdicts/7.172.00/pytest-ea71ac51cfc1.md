@@ -1,12 +1,12 @@
 ---
 item: 7.172.00
 test: voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_the_board_offers_a_rows_delete_exactly_to_whom_its_route_accepts[ws-admin-outside-admins]
-digest: b58b1dbb153a03d0e78546e646150348bfb277b9c19f818956e2ff292351b6cb
+digest: bfcede38de111dcb6e3c2a64820c6cc04bc64f703d1e9144dc3cdfb23338a103
 verdict: ACCEPT
-evaluator: voc-eval/52
+evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 15c51a36e
-tree: 8de516ac799da4850ede44aad4e732b7b3926611
+sha: e47b74861
+tree: aa1cb7fd51fd98c0428bf6f0d1922a75d80aa24d
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The board's read answers no one as its admin (`board_admin` false whatever `_req
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -4288,7 +4288,7 @@
+@@ -4300,7 +4300,7 @@
          'axes': axes_mod.wire_axes(setup['axes']),
          'config_version': setup['config_version'],
          # Whether this caller administers the board (``is_board_admin``, the setup save's and the row delete's gate).
@@ -50,38 +50,31 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_board_routes_workspace.py F            [100%]
-voc-datalake/lambda/api/test/test_board_routes_workspace.py:258: in test_the_board_offers_a_rows_delete_exactly_to_whom_its_route_accepts
+_ test_the_board_offers_a_rows_delete_exactly_to_whom_its_route_accepts[ws-admin-outside-admins] _
+<scratch>/voc-datalake/lambda/api/test/test_board_routes_workspace.py:258: in test_the_board_offers_a_rows_delete_exactly_to_whom_its_route_accepts
+    assert board['board_admin'] is can, name
 E   AssertionError: the workspace admin, outside the admins group
 E   assert False is True
-FAILED voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_the_board_offers_a_rows_delete_exactly_to_whom_its_route_accepts[ws-admin-outside-admins]
-========================= 1 failed, 1 warning in 1.01s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_the_board_offers_a_rows_delete_exactly_to_whom_its_route_accepts[ws-admin-outside-admins]
+============================== 1 failed in 0.78s ===============================
 ```
 
 ## Green
 
-After `projects_handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 1.03s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.87s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_the_board_offers_a_rows_delete_exactly_to_whom_its_route_accepts[ws-admin-outside-admins]
+============================== 1 passed in 0.73s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.93s =========================
+============================== 1 passed in 0.72s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.71s ===============================
+```
 
 ## Reasons
 
@@ -91,3 +84,4 @@ voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
 - **Fails on the break.** With `board_admin` false, the board hides the delete from an admin whose delete would land (line 258).
 - **Stable.** Green 3/3 after the restore (and its file, 53 passed, before the break); no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

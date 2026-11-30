@@ -1,12 +1,12 @@
 ---
 item: 7.195.00
 test: voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_started_assist_completes_in_the_worker_in_its_workspace[questions]
-digest: 31e286f4b2e3a9ead50f030af87198bb57797d85957d4847be78e157fc36e3d6
+digest: 8dae729639424cb3cbccd8c32829fbe6c3b4d887fbddaf6ef2993cd1ed5b157f
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: b25731f33
-tree: 1a5bc75d93f88480f8af3c73408bcd8aa81487ab
+sha: e47b74861
+tree: aa1cb7fd51fd98c0428bf6f0d1922a75d80aa24d
 checks:
   tests_item: true
   real_path: true
@@ -47,7 +47,7 @@ scratch tree:
 ```diff
 --- a/voc-datalake/lambda/shared/assist_jobs.py
 +++ b/voc-datalake/lambda/shared/assist_jobs.py
-@@ -332,2 +332,2 @@
+@@ -334,2 +334,2 @@
      config = dict(row.get('config') or {})
 -    return work.run(config, workspace) if work.in_scope else work.run(config)
 +    return work.run(config, None) if work.in_scope else work.run(config)
@@ -56,7 +56,7 @@ scratch tree:
 ## Red
 
 ```
-_ test_a_started_assist_completes_in_the_worker_in_its_workspace[questions] _
+__ test_a_started_assist_completes_in_the_worker_in_its_workspace[questions] ___
 <scratch>/voc-datalake/lambda/api/test/test_assists_workspace.py:174: in test_a_started_assist_completes_in_the_worker_in_its_workspace
     assert assist_jobs.run(event, projects_handler.ASSIST_WORK) == {'status': assist_jobs.COMPLETED}
 E   AssertionError: assert {'status': 'failed'} == {'status': 'completed'}
@@ -65,24 +65,24 @@ E     Differing items:
 E     {'status': 'failed'} != {'status': 'completed'}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_started_assist_completes_in_the_worker_in_its_workspace[questions]
-============================== 1 failed in 0.89s ===============================
+============================== 1 failed in 0.81s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (`cmp` equal to the staged file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_started_assist_completes_in_the_worker_in_its_workspace[questions]
-============================== 1 passed in 0.97s ===============================
+============================== 1 passed in 0.82s ===============================
 ```
 
 ```
-============================== 1 passed in 0.93s ===============================
+============================== 1 passed in 0.81s ===============================
 ```
 
 ```
-============================== 1 passed in 0.96s ===============================
+============================== 1 passed in 0.80s ===============================
 ```
 
 ## Reasons
@@ -96,3 +96,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_assists_workspace.py::test_a_
 - **not_tautology**: the expected status, workspace, key and phrase are literals.
 - **stable_3x**: three green runs, with no sleep.
 - **runs_in_gate**: a parametrized module-level `test_` function in `api/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

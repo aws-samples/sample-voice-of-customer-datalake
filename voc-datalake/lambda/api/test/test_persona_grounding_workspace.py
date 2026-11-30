@@ -230,7 +230,7 @@ def test_a_members_refresh_writes_their_workspaces_persona_only(world):
     deployment_before = _persona(world, f'PROJECT#{P_DEP}')
     b_before = _persona(world, f'WS#{WS_B}#PROJECT#{P_B}')
     status, answer = _call(world, 'refresh', ED, P_A, WS_A)
-    assert (status, answer['added']) == (200, 1)
+    assert (status, answer.get('added')) == (200, 1)
     stored = _persona(world, f'WS#{WS_A}#PROJECT#{P_A}')
     assert [entry['feedback_ids'] for entry in stored['evidence_updates']] == [['fresh_alderbrook']]
     assert stored['evidence_updates'][0]['by'] == {'sub': 'sub-ed', 'kind': 'user'}

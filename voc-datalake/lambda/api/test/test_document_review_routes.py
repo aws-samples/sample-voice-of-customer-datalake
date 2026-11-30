@@ -379,7 +379,7 @@ def _review_work(reply='{"stance": "mixed", "verdict": "Fine.", "comments": []}'
 
     with patch('shared.document_review.converse', return_value=reply) as converse:
         result = projects_handler._persona_review_work({'project_id': 'p1', 'document_id': 'd1',
-                                                        'body_json': json.dumps({'persona_ids': None})})
+                                                        'body_json': json.dumps({'persona_ids': None})}, None)
     return result, converse
 
 
@@ -443,7 +443,7 @@ def test_the_persona_review_work_files_verbatim_comments_on_the_document(table):
         {'quote': 'First draft of the launch.', 'comment': 'Clear'}, {'quote': 'Not in the text at all', 'comment': 'x'}]})
     with patch('shared.document_review.converse', return_value=reply) as converse:
         result = projects_handler._persona_review_work({'project_id': 'p1', 'document_id': 'd1',
-                                                        'body_json': json.dumps({'persona_ids': None})})
+                                                        'body_json': json.dumps({'persona_ids': None})}, None)
     assert converse.call_count == 1
     assert converse.call_args.kwargs['surface'] == 'documents'
     assert (result['filed'], result['personas'][0]['dropped']) == (2, 1)
@@ -621,7 +621,7 @@ def _revise_work(config, reply):
     answered = ConverseResult(text=json.dumps(reply), model_id=REVISE_MODEL)
     with patch('shared.document_review.converse'), patch('shared.document_revision.converse_detailed',
                                                          return_value=answered) as converse:
-        result = projects_handler._revise_work(config)
+        result = projects_handler._revise_work(config, None)
     return result, converse
 
 

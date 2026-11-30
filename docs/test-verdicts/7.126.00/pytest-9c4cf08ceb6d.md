@@ -1,12 +1,12 @@
 ---
 item: 7.126.00
 test: voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_prototypes_delete_is_refused_in_a_workspace_by_name_and_deletes_nothing
-digest: 7e9b93fc27098e6e28f74f894d277ae382afe2e7880b116fed2e2943f5140d6a
+digest: a66236b61596ea5256cb8e242503a02caf9aafdfd54c46623d196e52a29b02db
 verdict: ACCEPT
-evaluator: voc-eval/73
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: a5c3253c3
-tree: b5fb145a15864d9d0768d5e310b2741ef82dba13
+sha: e47b74861
+tree: aa1cb7fd51fd98c0428bf6f0d1922a75d80aa24d
 checks:
   tests_item: true
   real_path: true
@@ -38,7 +38,7 @@ A prototype's delete is no longer refused in a workspace.
 diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/projects.py
 --- a/voc-datalake/lambda/api/projects.py
 +++ b/voc-datalake/lambda/api/projects.py
-@@ -3366,7 +3366,7 @@
+@@ -3368,7 +3368,7 @@
      ))
      sk = _stored_document_sort_key(document)
      if sk.startswith('PROTOTYPE#'):
@@ -52,37 +52,30 @@ diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/proje
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_deletes_workspace.py F                 [100%]
-voc-datalake/lambda/api/test/test_deletes_workspace.py:194: in test_a_prototypes_delete_is_refused_in_a_workspace_by_name_and_deletes_nothing
+_ test_a_prototypes_delete_is_refused_in_a_workspace_by_name_and_deletes_nothing _
+<scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py:194: in test_a_prototypes_delete_is_refused_in_a_workspace_by_name_and_deletes_nothing
+    assert status == 500
 E   assert 200 == 500
-FAILED voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_prototypes_delete_is_refused_in_a_workspace_by_name_and_deletes_nothing
-========================= 1 failed, 1 warning in 0.84s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_prototypes_delete_is_refused_in_a_workspace_by_name_and_deletes_nothing
+============================== 1 failed in 1.00s ===============================
 ```
 
 ## Green
 
-After `projects.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 0.77s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_prototypes_delete_is_refused_in_a_workspace_by_name_and_deletes_nothing
+============================== 1 passed in 0.81s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+============================== 1 passed in 0.78s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.82s ===============================
+```
 
 ## Reasons
 
@@ -93,5 +86,4 @@ voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
 - **Not a tautology.** Statuses, texts and keys are literals or rows read back from the table.
 - **Stable.** Green 3/3 after the restore (and the whole file, 17 passed, before the breaks); moto, no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** (voc-eval/29, tree ebdb83af: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/api/projects.py) red at line 194, green 3/3 (0.79, 0.77, 0.77 s).
-- **Judged again** by voc-eval/73 on tree b5fb145a (the test file or a suite it imports changed, so its digest moved): the Break, Red and Green above are that run's, made in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

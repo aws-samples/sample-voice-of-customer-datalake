@@ -1,12 +1,12 @@
 ---
 item: 7.132.00
 test: voc-datalake/lambda/api/test/test_review_links_workspace.py::test_a_link_made_in_a_workspace_is_its_own_row_routed_from_the_deployment
-digest: 0f731c3b6d8bc32daa13a5ce55309563c0976c6a7f0783a81479aa7a06919b4b
+digest: 9a41a11df9fbc4926edbb88cd92ec048391b0786c8fd4e1f1a37291758d8cbeb
 verdict: ACCEPT
-evaluator: voc-eval/26
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 6f8c7adfb
-tree: aa58ee1ba56c35196f766033e2ce2af146c68cda
+sha: e47b74861
+tree: aa1cb7fd51fd98c0428bf6f0d1922a75d80aa24d
 checks:
   tests_item: true
   real_path: true
@@ -46,43 +46,42 @@ diff --git a/voc-datalake/lambda/shared/document_review_routes.py b/voc-datalake
 +    return None
  
  
- def _delete_target(workspace: WorkspaceScope | None, **ids: str) -> dict[str, str]:
+ def _caller() -> Caller:
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_review_links_workspace.py F
-voc-datalake/lambda/api/test/test_review_links_workspace.py:121: in test_a_link_made_in_a_workspace_is_its_own_row_routed_from_the_deployment
-E   KeyError: 'created'
-FAILED voc-datalake/lambda/api/test/test_review_links_workspace.py::test_a_link_made_in_a_workspace_is_its_own_row_routed_from_the_deployment
-========================= 1 failed, 1 warning in 0.87s =========================
+__ test_a_link_made_in_a_workspace_is_its_own_row_routed_from_the_deployment ___
+<scratch>/voc-datalake/lambda/api/test/test_review_links_workspace.py:121: in test_a_link_made_in_a_workspace_is_its_own_row_routed_from_the_deployment
+    share_id = _made(world, ED, P_A, WS_A)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<scratch>/voc-datalake/lambda/api/test/test_review_links_workspace.py:75: in _made
+    assert (status, answer.get('created')) == (200, True)
+E   assert (404, None) == (200, True)
+E     
+E     At index 0 diff: 404 != 200
+E     Use -v to get more diff
+FAILED <scratch>/voc-datalake/lambda/api/test/test_review_links_workspace.py::test_a_link_made_in_a_workspace_is_its_own_row_routed_from_the_deployment
+============================== 1 failed in 0.77s ===============================
 ```
 
 ## Green
 
-After `document_review_routes.py` was copied back and compared byte-identical to voc-mp-i's working-tree file:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_review_links_workspace.py .
-========================= 1 passed, 1 warning in 0.78s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_review_links_workspace.py .
-========================= 1 passed, 1 warning in 0.79s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_review_links_workspace.py::test_a_link_made_in_a_workspace_is_its_own_row_routed_from_the_deployment
+============================== 1 passed in 0.75s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_review_links_workspace.py .
-========================= 1 passed, 1 warning in 0.79s =========================
+============================== 1 passed in 0.75s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note about `norecursedirs`, the same on every test of the suite.)
+```
+============================== 1 passed in 0.76s ===============================
+```
 
 ## Reasons
 
@@ -93,3 +92,4 @@ voc-datalake/lambda/api/test/test_review_links_workspace.py .
 - **Stable.** Green 3/3 after the restore (and the seven suites of this change, 200 passed, before the breaks); no
   clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

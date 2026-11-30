@@ -117,7 +117,6 @@ from shared.persona_knowledge import PERSONA_KNOWLEDGE_STEP, persona_knowledge_f
 from shared.project_access import Caller
 from shared.project_keys import (
     PROTOTYPE_BUILDER_STORE,
-    REVISE_FROM_COMMENTS_STORE,
     document_keys,
     document_listing,
     persona_keys,
@@ -3231,15 +3230,11 @@ def update_document(project_id: str, document_id: str, body: dict, *,
     "Revise from comments" pass whose proposal it holds (``revise_job_id``); it is recorded
     as a revise only when ``shared.document_revision.verify_saved_proposal`` says so (else
     400), with the pass's model and prompt version. Answers the
-    saved document. Saved in ``workspace`` (the deployment's when None); a
-    proposal is refused there (Revise from comments is the deployment's yet).
+    saved document. Saved in ``workspace`` (the deployment's when None), a proposal's pass read there too (its job
+    row, the route's ``_project_job_row`` in the request's scope; since 3h-S8 part 3).
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
-    if proposal is not None:
-        # A revise pass's proposal is the deployment's (3h-S8); the route refuses it first, before it reads the pass's
-        # job row, and this holds for any other caller that hands one in.
-        require_deployment(workspace, REVISE_FROM_COMMENTS_STORE)
 
     document = _source_document_item(project_id, document_id, workspace)
     _refuse_decision_edit(document)

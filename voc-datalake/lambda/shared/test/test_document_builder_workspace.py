@@ -4,9 +4,9 @@ The merge brought Revise from comments, the Prototype builder's drafts, feedback
 canvas's series checks. What reads or writes a project through the version stores is threaded (a keyword-only
 ``workspace``, None giving the request sent before): ``series_head_version``, ``require_series_head``,
 ``revise_document``, ``prototype_drafts.series_head`` / ``drafted_base`` and the draft's object key. What reads the
-deployment's feedback, pin forms, job rows or prototype objects refuses a workspace (``NotPerWorkspaceError``) before
-anything is sent, under ``REVISE_FROM_COMMENTS_STORE`` or ``PROTOTYPE_BUILDER_STORE``, until the switch (3h).
-No route passes a workspace yet.
+deployment's pin forms, job rows or prototype objects refuses a workspace (``NotPerWorkspaceError``) before anything is
+sent, under ``PROTOTYPE_BUILDER_STORE``, until its slice (3h-S7). Revise from comments' evidence and pass take the
+workspace since 3h-S8 part 3 (api/test/test_document_assists_workspace.py).
 """
 from __future__ import annotations
 
@@ -19,7 +19,6 @@ from moto import mock_aws
 
 from shared import (
     document_history,
-    document_revision,
     document_versions,
     prototype_drafts,
     prototype_feedback,
@@ -29,7 +28,6 @@ from shared import (
 from shared.exceptions import ConflictError, NotFoundError
 from shared.project_keys import (
     PROTOTYPE_BUILDER_STORE,
-    REVISE_FROM_COMMENTS_STORE,
     NotPerWorkspaceError,
     document_listing,
     project_pk,
@@ -109,18 +107,11 @@ def test_a_drafts_object_key_is_under_its_workspace_and_never_signed():
     assert prototype_draft_signed_url('p1', 'job_1', 'https://cdn.example/prototypes', workspace=A) is None
 
 
-# ── Refused: the deployment's feedback, pin forms, job rows and objects ─────
+# ── Refused: the deployment's pin forms, job rows and objects ─────
 
 def _refusals() -> list[tuple[str, str, Callable[[Any], Any]]]:
     document = {'document_id': 'doc_1', 'version': 1}
     return [
-        ('read_evidence', REVISE_FROM_COMMENTS_STORE,
-         lambda handle: document_revision.read_evidence(handle, {'input_feedback_ids': ['f1']}, None, workspace=A)),
-        ('run_revision', REVISE_FROM_COMMENTS_STORE,
-         lambda handle: document_revision.run_revision(
-             handle, project_id=PROJECT, series_id='ser_1', document=document, document_type='prd', wanted=None,
-             outcome=document_revision.OUTCOME_APPLIED, revise_id='r1', actor=ACTOR, evidence=[],
-             invoke=handle, workspace=A)),
         ('PrototypeStore', PROTOTYPE_BUILDER_STORE,
          lambda handle: prototype_versions.PrototypeStore(table=handle, pins_table=handle, s3=handle, bucket='b',
                                                           api_base=None, workspace=A)),

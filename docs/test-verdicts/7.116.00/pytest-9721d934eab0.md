@@ -1,12 +1,12 @@
 ---
 item: 7.116.00
 test: voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_with_the_seam_off_a_decision_is_created_in_the_deployments_project_whatever_the_header
-digest: 2cfdbea5d9308e2c1a740e425a29f3bb331e3fc4db3ed4618ed148b6a8a854f2
+digest: 02ac370f87f9da97c2d2a88f8ee9745674e6cb9ed8b8c9edc6889e2ae4653110
 verdict: ACCEPT
-evaluator: voc-eval/27
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 6f8c7adfb
-tree: aa58ee1ba56c35196f766033e2ce2af146c68cda
+sha: e47b74861
+tree: aa1cb7fd51fd98c0428bf6f0d1922a75d80aa24d
 checks:
   tests_item: true
   real_path: true
@@ -51,37 +51,30 @@ diff --git a/voc-datalake/lambda/shared/project_request_scope.py b/voc-datalake/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_decision_routes_workspace.py F         [100%]
-voc-datalake/lambda/api/test/test_decision_routes_workspace.py:231: in test_with_the_seam_off_a_decision_is_created_in_the_deployments_project_whatever_the_header
+_ test_with_the_seam_off_a_decision_is_created_in_the_deployments_project_whatever_the_header _
+<scratch>/voc-datalake/lambda/api/test/test_decision_routes_workspace.py:231: in test_with_the_seam_off_a_decision_is_created_in_the_deployments_project_whatever_the_header
+    assert status == 200
 E   assert 404 == 200
-FAILED voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_with_the_seam_off_a_decision_is_created_in_the_deployments_project_whatever_the_header
-========================= 1 failed, 1 warning in 0.77s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_with_the_seam_off_a_decision_is_created_in_the_deployments_project_whatever_the_header
+============================== 1 failed in 0.73s ===============================
 ```
 
 ## Green
 
-After `project_request_scope.py` was copied back and `cmp` showed it byte-identical to the staged blob:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_decision_routes_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.71s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_decision_routes_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_with_the_seam_off_a_decision_is_created_in_the_deployments_project_whatever_the_header
+============================== 1 passed in 0.74s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_decision_routes_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.71s =========================
+============================== 1 passed in 0.74s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note about `norecursedirs`, the same on every test of the suite.)
+```
+============================== 1 passed in 0.72s ===============================
+```
 
 ## Reasons
 
@@ -99,4 +92,4 @@ voc-datalake/lambda/api/test/test_decision_routes_workspace.py .         [100%]
   sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Re-recorded.** Moved to 328e8c631 (tree ab7912ea) when this release was carried onto origin: its test file, the suite it imports and every product file of the break are byte-identical to the tree judged (0c65aa10), so the break, the red and the greens above stand.
-- **Judged again** (voc-eval/27, tree aa58ee1b: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/shared/project_request_scope.py) red at line 231, green 3/3 (0.94, 1.05, 0.90 s).
+- **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

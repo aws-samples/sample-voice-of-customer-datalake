@@ -72,7 +72,7 @@ def _share(world: World, method: str, claims: dict, project_id: str, ws: str | N
 def _made(world: World, claims: dict, project_id: str, ws: str | None) -> str:
     """A link made on ``project_id``'s `pr1` as ``claims``, naming ``ws``: its id."""
     status, answer = _share(world, 'POST', claims, project_id, ws)
-    assert (status, answer['created']) == (200, True)
+    assert (status, answer.get('created')) == (200, True)
     return str(answer['share']['share_id'])
 
 
@@ -163,7 +163,8 @@ def test_a_reviewer_of_a_workspaces_link_reads_its_document_and_comments_there_o
     share_id = _made(world, ED, P_A, WS_A)
     b_and_deployment = [_rows_of(world, name) for name in ('B', 'deployment')]
     status, answer = _review(world, share_id)
-    assert (status, answer['document']['content'], answer['threads']) == (200, 'alderbrook launch draft', [])
+    assert (status, (answer.get('document') or {}).get('content'), answer.get('threads')) == \
+        (200, 'alderbrook launch draft', [])
     status, answer = _review(world, share_id, 'POST', '/comments', {'text': 'Looks right'})
     assert status == 200
     thread_id = answer['thread']['comment_id']

@@ -1,12 +1,12 @@
 ---
 item: 7.148.00
 test: voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_no_link_is_made_once_the_projects_delete_has_begun
-digest: 662a14924cbfd2c0e1a6da64232d9b71ade9fa836c6d650555623543f9d2c8ce
+digest: 76030b50b403f8be48e38522d37514d62b361590465d7a0280655cbe924d0de7
 verdict: ACCEPT
-evaluator: voc-eval/39
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: d2d85fd36
-tree: 680b683dfa58daefbd92f47f16b3fa6227e7a86d
+sha: e47b74861
+tree: aa1cb7fd51fd98c0428bf6f0d1922a75d80aa24d
 checks:
   tests_item: true
   real_path: true
@@ -49,37 +49,31 @@ diff --git a/voc-datalake/lambda/shared/document_share.py b/voc-datalake/lambda/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_project_delete_review_links.py F       [100%]
-voc-datalake/lambda/api/test/test_project_delete_review_links.py:208: in test_no_link_is_made_once_the_projects_delete_has_begun
+___________ test_no_link_is_made_once_the_projects_delete_has_begun ____________
+<scratch>/voc-datalake/lambda/api/test/test_project_delete_review_links.py:208: in test_no_link_is_made_once_the_projects_delete_has_begun
+    with pytest.raises(ConflictError, match='being deleted'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE ConflictError
-FAILED voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_no_link_is_made_once_the_projects_delete_has_begun
-========================= 1 failed, 1 warning in 1.51s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_no_link_is_made_once_the_projects_delete_has_begun
+============================== 1 failed in 0.72s ===============================
 ```
 
 ## Green
 
-After `document_share.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
-========================= 1 passed, 1 warning in 1.99s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
-========================= 1 passed, 1 warning in 1.31s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_no_link_is_made_once_the_projects_delete_has_begun
+============================== 1 passed in 0.68s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
-========================= 1 passed, 1 warning in 1.99s =========================
+============================== 1 passed in 0.68s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.72s ===============================
+```
 
 ## Reasons
 
@@ -89,4 +83,4 @@ voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
 - **Fails on the break.** With the create no longer carrying the delete's fence, the link is made (line 208).
 - **Stable.** Green 3/3 after the restore (and its file, 17 passed, before the breaks); no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/39 after the author fixed two other cases of this file (its digest moved), and document_share.py's cancellation read moved to shared/aws.py: the Break, Red and Green above are this run's, the same break as before.
+- **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

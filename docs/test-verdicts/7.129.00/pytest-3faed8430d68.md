@@ -1,12 +1,12 @@
 ---
 item: 7.129.00
 test: voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_a_new_thread_lands_in_its_workspaces_series_listed_in_its_project
-digest: 5fbad41c8564f49c109caba97701646dd5c7386ffa03db51f63b74c4e5ba895b
+digest: 0addb1ba239842cd8157c5c02892c2bcd99248f257e700d9a7e44a2b2353057a
 verdict: ACCEPT
-evaluator: voc-eval/27
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 6f8c7adfb
-tree: aa58ee1ba56c35196f766033e2ce2af146c68cda
+sha: e47b74861
+tree: aa1cb7fd51fd98c0428bf6f0d1922a75d80aa24d
 checks:
   tests_item: true
   real_path: true
@@ -41,51 +41,43 @@ The comment routes' scope is the deployment's again (`_project_scope` returns No
 diff --git a/voc-datalake/lambda/shared/document_review_routes.py b/voc-datalake/lambda/shared/document_review_routes.py
 --- a/voc-datalake/lambda/shared/document_review_routes.py
 +++ b/voc-datalake/lambda/shared/document_review_routes.py
-@@ -70,7 +70,7 @@
+@@ -70,6 +70,6 @@
      (shared/project_request_scope.py ``held_scope``; the deployment's until the flip, 3h-S12), whose gate decided the
-     project in it with the caller's membership there. In a workspace the middleware serves the comment routes only
-     (3h-S5, part 1); the review link's routes stay refused there by name until part 2."""
+     project in it with the caller's membership there."""
 -    return held_scope(app.context).workspace
 +    return None
  
  
- def _delete_target(workspace: WorkspaceScope | None, **ids: str) -> dict[str, str]:
+ def _caller() -> Caller:
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_comment_routes_workspace.py F
-voc-datalake/lambda/api/test/test_comment_routes_workspace.py:202: in test_a_new_thread_lands_in_its_workspaces_series_listed_in_its_project
+____ test_a_new_thread_lands_in_its_workspaces_series_listed_in_its_project ____
+<scratch>/voc-datalake/lambda/api/test/test_comment_routes_workspace.py:218: in test_a_new_thread_lands_in_its_workspaces_series_listed_in_its_project
+    assert status == 200
 E   assert 404 == 200
-FAILED voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_a_new_thread_lands_in_its_workspaces_series_listed_in_its_project
-========================= 1 failed, 1 warning in 1.64s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_a_new_thread_lands_in_its_workspaces_series_listed_in_its_project
+============================== 1 failed in 1.00s ===============================
 ```
 
 ## Green
 
-After `document_review_routes.py` was copied back and compared byte-identical to voc-mp-i's working-tree file:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_comment_routes_workspace.py .
-========================= 1 passed, 1 warning in 1.03s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_comment_routes_workspace.py .
-========================= 1 passed, 1 warning in 0.96s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_a_new_thread_lands_in_its_workspaces_series_listed_in_its_project
+============================== 1 passed in 0.79s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_comment_routes_workspace.py .
-========================= 1 passed, 1 warning in 0.99s =========================
+============================== 1 passed in 0.80s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note about `norecursedirs`, the same on every test of the suite.)
+```
+============================== 1 passed in 0.80s ===============================
+```
 
 ## Reasons
 
@@ -96,4 +88,4 @@ voc-datalake/lambda/api/test/test_comment_routes_workspace.py .
 - **Not a tautology.** Statuses, texts and keys are literals or rows read back from the table.
 - **Stable.** Green 3/3 after the restore (and the whole file, 44 passed, before the breaks); moto, no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** (voc-eval/27, tree aa58ee1b: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/shared/document_review_routes.py) red at line 218, green 3/3 (0.95, 0.93, 0.95 s).
+- **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

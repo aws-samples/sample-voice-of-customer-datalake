@@ -136,7 +136,9 @@ class Work:
     ``in_scope``: the work is handed the job's own scope with its config (``run(config, scope)``, the scope None for
     the deployment's job) and reads or writes in that scope only: since 7.63.00 a form report's summary,
     shared/forms_report_routes.py, written to that scope's forms partition; since 7.195.00 a project's feedback
-    assists, which read that scope's project, feedback, labels and product context and write nothing but the outcome.
+    assists, which read that scope's project, feedback, labels and product context and write nothing but the outcome;
+    since 7.196.00 a document's persona review and "Revise from comments", which read that scope's document, threads,
+    personas and evidence and write its comments, versions and addressed marks there.
 
     ``forget_config``: the row's ``config`` is removed when the job ends, completed or failed, so what the request
     carried is kept no longer than the work needs it (since 7.63.00: a form report's summary, whose config holds the

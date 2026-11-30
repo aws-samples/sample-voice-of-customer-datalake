@@ -71,7 +71,6 @@ from shared.indexes import FEEDBACK_BY_ID_INDEX
 from shared.item_filters import NO_ITEM_FILTERS
 from shared.logging import logger
 from shared.memory_store import parse_json_object
-from shared.project_keys import REVISE_FROM_COMMENTS_STORE, require_deployment
 from shared.prompt_safety import DATA_NOTICE, WITHHELD, data_block, injection_findings
 from shared.text_clip import stripped_head
 from shared.timestamps import now_iso
@@ -192,11 +191,10 @@ def read_evidence(feedback_table: Any, document: Mapping[str, Any], scope_config
                   workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
     """The document's input reviews the starter may see, at most ``MAX_EVIDENCE_ITEMS``.
 
-    One keyed query per id on the by-id index (no partition read). An erased review is simply
-    absent; a starter whose scope hides a review's category never sends it to the model. The
-    deployment's feedback only: a workspace is refused (``REVISE_FROM_COMMENTS_STORE``) until the switch (3h).
+    One keyed query per id on the by-id index (no partition read), ``workspace``'s partition of it
+    (``feedback_id_partition``; the deployment's when None, since 3h-S8 part 3). An erased review is simply
+    absent; a starter whose scope hides a review's category never sends it to the model.
     """
-    require_deployment(workspace, REVISE_FROM_COMMENTS_STORE)
     stored = received_input_feedback_ids(document.get('input_feedback_ids')) or []
     ids = list(dict.fromkeys(stored))[:MAX_EVIDENCE_ITEMS]
     if not ids or feedback_table is None:
@@ -204,10 +202,10 @@ def read_evidence(feedback_table: Any, document: Mapping[str, Any], scope_config
     scope = category_access.scope_from_config(scope_config)
     found = []
     for feedback_id in ids:
-        # gsi4's partition (gsi4pk, since 7.00.00), the deployment's: projects are not per workspace yet.
+        # gsi4's partition (gsi4pk, since 7.00.00), the scope's own.
         rows = feedback_table.query(
             IndexName=FEEDBACK_BY_ID_INDEX, Limit=1,
-            KeyConditionExpression=Key(FEEDBACK_ID_INDEX_PARTITION).eq(feedback_id_partition(None, feedback_id)),
+            KeyConditionExpression=Key(FEEDBACK_ID_INDEX_PARTITION).eq(feedback_id_partition(workspace, feedback_id)),
         ).get('Items') or []
         # (never the VoC app's own micro-feedback, a document generated before 7.66.00 may cite: shared/item_filters.py)
         if rows and (scope is None or category_access.admits_item(scope, rows[0])) and NO_ITEM_FILTERS.admits(rows[0]):
@@ -411,11 +409,9 @@ def run_revision(table: Any, *, project_id: str, series_id: str, document: Mappi
                  workspace: WorkspaceScope | None) -> dict[str, Any]:
     """One pass over ``document``; the job's ``result`` (shape in docs/document-review.md).
 
-    The deployment's projects only: a workspace is refused (``REVISE_FROM_COMMENTS_STORE``) before anything is read,
-    until the switch (3h) gives the pass a workspace's evidence. Every store below is passed the same ``workspace``
-    already, so lifting the refusal leaves no call on the deployment's keys.
+    In ``workspace`` (the deployment's when None; since 3h-S8 part 3): every store below is passed it, the threads,
+    the series' head, the revised version and the addressed marks.
     """
-    require_deployment(workspace, REVISE_FROM_COMMENTS_STORE)
     if outcome not in OUTCOMES:
         raise ValidationError('Unknown revise outcome')
     threads = select_threads(comments.list_threads(table, project_id, series_id, workspace=workspace), document,
@@ -490,7 +486,8 @@ class ProposalSave:
     """What a save that names its pass (``revise_job_id``) brings to the check."""
 
     job_id: str
-    #: The job row in the project's own partition (``PROJECT#{id}``), None when there is none.
+    #: The job row in the project's own partition (``PROJECT#{id}``, ``WS#{ws}#PROJECT#{id}`` in a workspace), None
+    #: when there is none.
     job: Mapping[str, Any] | None
     #: The caller's subject (compared with the job's ``initiated_by``) and their ``{sub, kind}``.
     caller_sub: str

@@ -245,8 +245,8 @@ def run_review(table: Any, *, project_id: str, series_id: str, document: Mapping
                workspace: WorkspaceScope | None, source: str = SOURCE_PROJECT) -> dict[str, Any]:
     """Consult ``personas`` on ``document`` and file their comments; the job's ``result``, which names where the
     personas came from (``source``, ``reviewers``). The threads are read and filed in ``workspace``'s series
-    partition when given (shared/document_comments.py, since 7.37.00), the deployment's otherwise; no assist runs its
-    work in a workspace yet (shared/assist_jobs.py ``ASSIST_WORK_STORE``)."""
+    partition when given (shared/document_comments.py, since 7.37.00), the deployment's otherwise (the persona
+    review's assist runs in its job's workspace since 3h-S8 part 3)."""
     text = plain_text(document.get('content'))[:MAX_DOCUMENT_CHARS]
     if not text:
         raise ValidationError('The document is empty; write something to review first')

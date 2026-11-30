@@ -1,12 +1,12 @@
 ---
 item: 7.121.00
 test: voc-datalake/lambda/api/test/test_persona_grounding_workspace.py::test_a_members_refresh_writes_their_workspaces_persona_only
-digest: 9892c94662e21f7e07a86578c4c293ef06c4294cb894030e5722e200eb245824
+digest: 8835967dfa349ff7e771fbbf656b9405695f2f2fc0f2241f3f709e7a43fffffe
 verdict: ACCEPT
-evaluator: voc-eval/27
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 6f8c7adfb
-tree: aa58ee1ba56c35196f766033e2ce2af146c68cda
+sha: e47b74861
+tree: aa1cb7fd51fd98c0428bf6f0d1922a75d80aa24d
 checks:
   tests_item: true
   real_path: true
@@ -51,37 +51,33 @@ diff --git a/voc-datalake/lambda/shared/persona_grounding.py b/voc-datalake/lamb
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_persona_grounding_workspace.py F       [100%]
-voc-datalake/lambda/api/test/test_persona_grounding_workspace.py:233: in test_a_members_refresh_writes_their_workspaces_persona_only
-E   KeyError: 'added'
-FAILED voc-datalake/lambda/api/test/test_persona_grounding_workspace.py::test_a_members_refresh_writes_their_workspaces_persona_only
-========================= 1 failed, 1 warning in 0.92s =========================
+_________ test_a_members_refresh_writes_their_workspaces_persona_only __________
+<scratch>/voc-datalake/lambda/api/test/test_persona_grounding_workspace.py:233: in test_a_members_refresh_writes_their_workspaces_persona_only
+    assert (status, answer.get('added')) == (200, 1)
+E   assert (409, None) == (200, 1)
+E     
+E     At index 0 diff: 409 != 200
+E     Use -v to get more diff
+FAILED <scratch>/voc-datalake/lambda/api/test/test_persona_grounding_workspace.py::test_a_members_refresh_writes_their_workspaces_persona_only
+============================== 1 failed in 0.79s ===============================
 ```
 
 ## Green
 
-After `persona_grounding.py` was copied back and compared byte-identical to the staged blob:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_persona_grounding_workspace.py .       [100%]
-========================= 1 passed, 1 warning in 0.71s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_persona_grounding_workspace.py .       [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_persona_grounding_workspace.py::test_a_members_refresh_writes_their_workspaces_persona_only
+============================== 1 passed in 0.74s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_persona_grounding_workspace.py .       [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
+============================== 1 passed in 0.75s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note about `norecursedirs`, the same on every test of the suite.)
+```
+============================== 1 passed in 0.73s ===============================
+```
 
 ## Reasons
 
@@ -93,4 +89,4 @@ voc-datalake/lambda/api/test/test_persona_grounding_workspace.py .       [100%]
 - **Stable.** Green 3/3 after the restore (and the whole file, 22 passed, before the breaks); moto, no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Re-recorded.** Moved to 328e8c631 (tree ab7912ea) when this release was carried onto origin: its test file, the suite it imports and every product file of the break are byte-identical to the tree judged (0c65aa10), so the break, the red and the greens above stand.
-- **Judged again** (voc-eval/27, tree aa58ee1b: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/shared/persona_grounding.py) red at line 233, green 3/3 (0.99, 0.90, 0.88 s).
+- **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

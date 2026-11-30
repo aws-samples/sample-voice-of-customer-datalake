@@ -1,12 +1,12 @@
 ---
 item: 7.126.00
 test: voc-datalake/lambda/api/test/test_deletes_workspace.py::test_with_the_seam_off_a_persona_delete_is_the_deployments_whatever_the_header
-digest: 7e9b93fc27098e6e28f74f894d277ae382afe2e7880b116fed2e2943f5140d6a
+digest: a66236b61596ea5256cb8e242503a02caf9aafdfd54c46623d196e52a29b02db
 verdict: ACCEPT
-evaluator: voc-eval/73
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: a5c3253c3
-tree: b5fb145a15864d9d0768d5e310b2741ef82dba13
+sha: e47b74861
+tree: aa1cb7fd51fd98c0428bf6f0d1922a75d80aa24d
 checks:
   tests_item: true
   real_path: true
@@ -52,37 +52,30 @@ diff --git a/voc-datalake/lambda/shared/project_request_scope.py b/voc-datalake/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_deletes_workspace.py F                 [100%]
-voc-datalake/lambda/api/test/test_deletes_workspace.py:219: in test_with_the_seam_off_a_persona_delete_is_the_deployments_whatever_the_header
+_ test_with_the_seam_off_a_persona_delete_is_the_deployments_whatever_the_header _
+<scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py:219: in test_with_the_seam_off_a_persona_delete_is_the_deployments_whatever_the_header
+    assert status == 200
 E   assert 404 == 200
-FAILED voc-datalake/lambda/api/test/test_deletes_workspace.py::test_with_the_seam_off_a_persona_delete_is_the_deployments_whatever_the_header
-========================= 1 failed, 1 warning in 0.74s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py::test_with_the_seam_off_a_persona_delete_is_the_deployments_whatever_the_header
+============================== 1 failed in 0.84s ===============================
 ```
 
 ## Green
 
-After `project_request_scope.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py::test_with_the_seam_off_a_persona_delete_is_the_deployments_whatever_the_header
+============================== 1 passed in 0.85s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 0.76s =========================
+============================== 1 passed in 0.84s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.82s ===============================
+```
 
 ## Reasons
 
@@ -93,5 +86,4 @@ voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
 - **Not a tautology.** Statuses, texts and keys are literals or rows read back from the table.
 - **Stable.** Green 3/3 after the restore (and the whole file, 17 passed, before the breaks); moto, no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** (voc-eval/29, tree ebdb83af: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/shared/project_request_scope.py) red at line 219, green 3/3 (0.77, 0.77, 0.77 s).
-- **Judged again** by voc-eval/73 on tree b5fb145a (the test file or a suite it imports changed, so its digest moved): the Break, Red and Green above are that run's, made in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

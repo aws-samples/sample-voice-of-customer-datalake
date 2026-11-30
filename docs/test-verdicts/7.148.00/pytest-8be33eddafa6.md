@@ -1,12 +1,12 @@
 ---
 item: 7.148.00
 test: voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_revoked_link_of_the_project_is_deleted_too
-digest: 662a14924cbfd2c0e1a6da64232d9b71ade9fa836c6d650555623543f9d2c8ce
+digest: 76030b50b403f8be48e38522d37514d62b361590465d7a0280655cbe924d0de7
 verdict: ACCEPT
-evaluator: voc-eval/39
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: d2d85fd36
-tree: 680b683dfa58daefbd92f47f16b3fa6227e7a86d
+sha: e47b74861
+tree: aa1cb7fd51fd98c0428bf6f0d1922a75d80aa24d
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The project's delete no longer sweeps its review links (`_delete_project_review_
 diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/projects.py
 --- a/voc-datalake/lambda/api/projects.py
 +++ b/voc-datalake/lambda/api/projects.py
-@@ -1537,7 +1537,7 @@
+@@ -1548,7 +1548,7 @@
      # The review links before any other sweep: a link outliving its project would still take a reviewer's reply into
      # the deleted series. Each link's audit row first, then its rows; the series' comment threads stay (an erasure
      # by email finds them, shared/project_keys.py ``deployment_series_registry_key``).
@@ -50,42 +50,35 @@ diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/proje
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_project_delete_review_links.py F       [100%]
-voc-datalake/lambda/api/test/test_project_delete_review_links.py:115: in test_a_revoked_link_of_the_project_is_deleted_too
-E   AssertionError: assert {'pk': 'DOCSHARE#shr_48cffbc1612c4cb58256751cb6705571', 'sk': 'META', 'share_id': 'shr_48cffbc1612c4cb58256751cb6705571', 'project_id': 'p1', ...} is None
-E    +  where {'pk': 'DOCSHARE#shr_48cffbc1612c4cb58256751cb6705571', 'sk': 'META', 'share_id': 'shr_48cffbc1612c4cb58256751cb6705571', 'project_id': 'p1', ...} = <built-in method get of dict object at 0xe6871b9e2b40>('Item')
-E    +    where <built-in method get of dict object at 0xe6871b9e2b40> = {'Item': {'pk': 'DOCSHARE#shr_48cffbc1612c4cb58256751cb6705571', 'sk': 'META', 'share_id': 'shr_48cffbc1612c4cb5825675...n, 29 Nov 2026 12:00:01 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}.get
-E    +      where {'Item': {'pk': 'DOCSHARE#shr_48cffbc1612c4cb58256751cb6705571', 'sk': 'META', 'share_id': 'shr_48cffbc1612c4cb5825675...n, 29 Nov 2026 12:00:01 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}} = get_item(Key={'pk': 'DOCSHARE#shr_48cffbc1612c4cb58256751cb6705571', 'sk': 'META'}, ConsistentRead=True)
+______________ test_a_revoked_link_of_the_project_is_deleted_too _______________
+<scratch>/voc-datalake/lambda/api/test/test_project_delete_review_links.py:115: in test_a_revoked_link_of_the_project_is_deleted_too
+    assert table.get_item(Key=review_link_key(share['share_id'], workspace=None),
+E   AssertionError: assert {'pk': 'DOCSHARE#shr_da1290189b980f7f17c71e375096d0c4', 'sk': 'META', 'share_id': 'shr_da1290189b980f7f17c71e375096d0c4', 'project_id': 'p1', ...} is None
+E    +  where {'pk': 'DOCSHARE#shr_da1290189b980f7f17c71e375096d0c4', 'sk': 'META', 'share_id': 'shr_da1290189b980f7f17c71e375096d0c4', 'project_id': 'p1', ...} = <built-in method get of dict object at 0xe5276b036000>('Item')
+E    +    where <built-in method get of dict object at 0xe5276b036000> = {'Item': {'pk': 'DOCSHARE#shr_da1290189b980f7f17c71e375096d0c4', 'sk': 'META', 'share_id': 'shr_da1290189b980f7f17c71e...n, 30 Nov 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}.get
+E    +      where {'Item': {'pk': 'DOCSHARE#shr_da1290189b980f7f17c71e375096d0c4', 'sk': 'META', 'share_id': 'shr_da1290189b980f7f17c71e...n, 30 Nov 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}} = get_item(Key={'pk': 'DOCSHARE#shr_da1290189b980f7f17c71e375096d0c4', 'sk': 'META'}, ConsistentRead=True)
 E    +        where get_item = dynamodb.Table(name='projects').get_item
-E    +        and   {'pk': 'DOCSHARE#shr_48cffbc1612c4cb58256751cb6705571', 'sk': 'META'} = review_link_key('shr_48cffbc1612c4cb58256751cb6705571', workspace=None)
-FAILED voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_revoked_link_of_the_project_is_deleted_too
-========================= 1 failed, 1 warning in 1.74s =========================
+E    +        and   {'pk': 'DOCSHARE#shr_da1290189b980f7f17c71e375096d0c4', 'sk': 'META'} = review_link_key('shr_da1290189b980f7f17c71e375096d0c4', workspace=None)
+FAILED <scratch>/voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_revoked_link_of_the_project_is_deleted_too
+============================== 1 failed in 0.76s ===============================
 ```
 
 ## Green
 
-After `projects.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
-========================= 1 passed, 1 warning in 1.15s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
-========================= 1 passed, 1 warning in 2.50s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_revoked_link_of_the_project_is_deleted_too
+============================== 1 passed in 0.75s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
-========================= 1 passed, 1 warning in 1.33s =========================
+============================== 1 passed in 0.74s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.73s ===============================
+```
 
 ## Reasons
 
@@ -95,4 +88,4 @@ voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
 - **Fails on the break.** With the delete no longer sweeping the links, the revoked link's row is still there (line 115).
 - **Stable.** Green 3/3 after the restore (and its file, 17 passed, before the breaks); no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/39 after the author fixed two other cases of this file (its digest moved), and document_share.py's cancellation read moved to shared/aws.py: the Break, Red and Green above are this run's, the same break as before.
+- **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

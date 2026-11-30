@@ -1,12 +1,12 @@
 ---
 item: 7.132.00
 test: voc-datalake/lambda/api/test/test_review_links_workspace.py::test_a_revoke_turns_off_its_own_workspaces_link_only
-digest: 0f731c3b6d8bc32daa13a5ce55309563c0976c6a7f0783a81479aa7a06919b4b
+digest: 9a41a11df9fbc4926edbb88cd92ec048391b0786c8fd4e1f1a37291758d8cbeb
 verdict: ACCEPT
-evaluator: voc-eval/26
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 6f8c7adfb
-tree: aa58ee1ba56c35196f766033e2ce2af146c68cda
+sha: e47b74861
+tree: aa1cb7fd51fd98c0428bf6f0d1922a75d80aa24d
 checks:
   tests_item: true
   real_path: true
@@ -38,7 +38,7 @@ The revoke turns off a link in the deployment's scope again (the revoke's `works
 diff --git a/voc-datalake/lambda/shared/document_review_routes.py b/voc-datalake/lambda/shared/document_review_routes.py
 --- a/voc-datalake/lambda/shared/document_review_routes.py
 +++ b/voc-datalake/lambda/shared/document_review_routes.py
-@@ -265,7 +265,7 @@
+@@ -259,7 +259,7 @@
      workspace = _project_scope()
      _, series = _series(project_id, document_id, workspace=workspace)
      revoked = document_share.revoke_share(_table(), project_id, series['series_id'], _member_author()['name'],
@@ -52,37 +52,33 @@ diff --git a/voc-datalake/lambda/shared/document_review_routes.py b/voc-datalake
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_review_links_workspace.py F
-voc-datalake/lambda/api/test/test_review_links_workspace.py:145: in test_a_revoke_turns_off_its_own_workspaces_link_only
+_____________ test_a_revoke_turns_off_its_own_workspaces_link_only _____________
+<scratch>/voc-datalake/lambda/api/test/test_review_links_workspace.py:145: in test_a_revoke_turns_off_its_own_workspaces_link_only
+    assert _share(world, 'DELETE', ED, P_A, WS_A) == (200, {'success': True, 'revoked': True})
 E   AssertionError: assert (200, {'succe...oked': False}) == (200, {'succe...voked': True})
-FAILED voc-datalake/lambda/api/test/test_review_links_workspace.py::test_a_revoke_turns_off_its_own_workspaces_link_only
-========================= 1 failed, 1 warning in 0.85s =========================
+E     
+E     At index 1 diff: {'success': True, 'revoked': False} != {'success': True, 'revoked': True}
+E     Use -v to get more diff
+FAILED <scratch>/voc-datalake/lambda/api/test/test_review_links_workspace.py::test_a_revoke_turns_off_its_own_workspaces_link_only
+============================== 1 failed in 0.80s ===============================
 ```
 
 ## Green
 
-After `document_review_routes.py` was copied back and compared byte-identical to voc-mp-i's working-tree file:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_review_links_workspace.py .
-========================= 1 passed, 1 warning in 0.75s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_review_links_workspace.py .
-========================= 1 passed, 1 warning in 0.79s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_review_links_workspace.py::test_a_revoke_turns_off_its_own_workspaces_link_only
+============================== 1 passed in 0.77s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_review_links_workspace.py .
-========================= 1 passed, 1 warning in 0.79s =========================
+============================== 1 passed in 0.76s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note about `norecursedirs`, the same on every test of the suite.)
+```
+============================== 1 passed in 0.77s ===============================
+```
 
 ## Reasons
 
@@ -93,3 +89,4 @@ voc-datalake/lambda/api/test/test_review_links_workspace.py .
 - **Stable.** Green 3/3 after the restore (and the seven suites of this change, 200 passed, before the breaks); no
   clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

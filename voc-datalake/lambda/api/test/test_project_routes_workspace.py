@@ -448,8 +448,9 @@ def test_the_documents_library_resolves_its_own_scope(world):
 
 
 def test_a_threaded_route_reaching_another_slices_store_refuses_it_by_name(world):
-    """A focus group's transcript (checked against the deployment's feedback), a revise pass and a prototype's
-    restore or duplicate are not per workspace yet: refused, nothing written."""
+    """A focus group's transcript (checked against the deployment's feedback) and a prototype's restore or duplicate
+    are not per workspace yet: refused, nothing written. (A revise pass's proposal saved through the document's edit
+    is threaded since 3h-S8 part 3: test_document_assists_workspace.py.)"""
     target = world('POST', '/projects', ED, ws=WS_A, body={'name': 'Target'})[1]['project']['project_id']
     world.table.put_item(Item={'pk': f'WS#{WS_A}#PROJECT#{P_A}', 'sk': 'PROTOTYPE#pr1', 'document_id': 'pr1',
                                'document_type': 'prototype', 'title': 'Proto v1', 'base_title': 'Proto',
@@ -457,7 +458,6 @@ def test_a_threaded_route_reaching_another_slices_store_refuses_it_by_name(world
     before = _rows(world.table)
     for method, rest, body in (
             ('POST', '/documents', {'document_type': 'focus_group', 'title': 'FG', 'content': 'x'}),
-            ('PUT', '/documents/d1', {'content': 'x', 'revise_job_id': 'job_20261127090000_abcd1234'}),
             ('POST', '/documents/pr1/duplicate', {'target_project_id': target}),
             ('POST', '/documents/pr1/versions/v1/restore', {})):
         with patch('projects_handler.logger') as log:

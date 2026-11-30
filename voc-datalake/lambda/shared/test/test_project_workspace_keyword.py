@@ -192,7 +192,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # status' reads); the prototype drafts' job reads name the deployment through the new keyword (3h-S7).
     # -2 (3h-S8, part 2): the project assist's start takes the request's scope (the job's key, `project_pk`, and
     # `assist_jobs.start`'s workspace).
-    'lambda/api/projects_handler.py': 25,
+    # -9 (3h-S8, part 3): a document's persona review and "Revise from comments" read and write in the request's and
+    # the job's scope (the starts' document, reviewers and threads, the works' document, reviewers, evidence and pass).
+    'lambda/api/projects_handler.py': 16,
     # +3 each (3h-S1b): the caller's own assists outside any project (`start_owned`, `owner_pk`, `get`).
     'lambda/api/scrapers_handler.py': 3,
     'lambda/api/settings_handler.py': 3,

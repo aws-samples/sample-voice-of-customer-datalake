@@ -53,7 +53,7 @@ __all__ = ['AGENT_RUNS_STORE', 'ASSIST_JOB_PREFIX', 'COMMENT_PARTITION_PREFIX', 
            'PRODUCT_DOC_SK_PREFIX', 'PRODUCT_EXTRACT_SK', 'PRODUCT_PROPOSAL_SK_PREFIX',
            'PROJECT_GATE_STORE', 'PROJECT_JOB_WORK_STORE',
            'PROJECT_TYPE_PK', 'PROTOTYPE_BUILDER_STORE', 'PROTOTYPE_SK_PREFIX',
-           'REVIEW_REGISTRIES_MARKER_KEY', 'REVIEW_REGISTRIES_MARKER_SK', 'REVISE_FROM_COMMENTS_STORE', 'SERIES_ID_RE', 'NotPerWorkspaceError',
+           'REVIEW_REGISTRIES_MARKER_KEY', 'REVIEW_REGISTRIES_MARKER_SK', 'SERIES_ID_RE', 'NotPerWorkspaceError',
            'ProjectPartition', 'comment_partition_ids', 'comment_series_item', 'comments_pk',
            'deployment_link_registry_key', 'deployment_project_item', 'deployment_series_item',
            'document_keys', 'document_listing', 'document_revision_key',
@@ -113,11 +113,6 @@ PROJECT_JOB_WORK_STORE: Final = 'Project job work'
 #: deployment's, and a plan takes its workspace from its own META, so a state that names one is refused (since 7.29.00),
 #: but for the failure states, which mark the run's or the plan's own row failed.
 AGENT_RUNS_STORE: Final = 'Agent runs'
-#: "Revise from comments" (shared/document_revision.py; its series-head check and its next version,
-#: shared/document_history.py ``require_series_head`` / ``revise_document``): it reads the deployment's feedback as
-#: evidence and writes the series' next version on the deployment's version keys, so a workspace is refused (since the
-#: merge in 7.37.00) until the switch (3h) threads it.
-REVISE_FROM_COMMENTS_STORE: Final = 'Revise from comments'
 #: The Prototype builder (docs/prototype-builder.md: shared/prototype_versions.py ``PrototypeStore`` and its HTML
 #: objects, shared/prototype_drafts.py, shared/prototype_feedback.py, shared/prototype_incorporation.py; the series
 #: head of shared/document_versions.py ``series_head_version``): its version rows, draft job rows, pin-form reads and
