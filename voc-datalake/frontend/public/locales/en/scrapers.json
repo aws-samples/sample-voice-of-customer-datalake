@@ -532,6 +532,7 @@
       "finished": "Finished",
       "rawFile": "Raw file",
       "noRawFile": "Not archived (the source policy keeps no raw file)",
+      "linksQueued": "Unchanged rows queued to link to this file",
       "errors": "Errors",
       "warnings": "Warnings",
       "noMessages": "This import returned no warnings or errors.",

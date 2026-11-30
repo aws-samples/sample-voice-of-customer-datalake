@@ -562,6 +562,7 @@
       "finished": "Terminé le",
       "rawFile": "Fichier brut",
       "noRawFile": "Non archivé (la politique de la source ne conserve pas le fichier brut)",
+      "linksQueued": "Lignes inchangées en file pour être liées à ce fichier",
       "errors": "Erreurs",
       "warnings": "Avertissements",
       "noMessages": "Cet import n’a renvoyé ni avertissement ni erreur.",

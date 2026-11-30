@@ -146,7 +146,9 @@ deterministic pattern set (`shared/pii_redaction.py`).
 2. `csv-row-v2` applies only to rows with an id under a dataset name; everything else keeps
    `csv-row-v1` exactly, and nothing stored is migrated.
 3. Reusing a dataset with different content is a visible update: a preview first, then an
-   explicit confirmation (`apply_updates`); unchanged rows are skipped.
+   explicit confirmation (`apply_updates`); unchanged rows are skipped. Since 7.183.00 each unchanged row's stored
+   item links the file this upload archived (`links_queued` in the answer and the import history), so an erasure of
+   the item lists that file too ([processing-pipeline.md](processing-pipeline.md)).
 4. The form says how many rows cannot be updated later (no id, or no dataset name).
 
 ## Not covered

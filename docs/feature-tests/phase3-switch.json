@@ -3206,6 +3206,177 @@
         }
       ],
       "exemption": null
+    },
+    {
+      "id": "7.183.00",
+      "aliases": [
+        "7.183.0"
+      ],
+      "title": "A follow-up to 7.154.00 (TENETS.md D5): a CSV dataset upload's unchanged rows now link the file it archived, so an erasure of their items lists that file.",
+      "source": {
+        "changelog": "7.183.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_links_every_stored_item_to_its_file",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/90",
+          "accepted_at": "b60246511",
+          "digest": "b31e38b9490054276400ddf142b1c1b7b701ee5f6e59358e51e26f0c1064718e",
+          "verdict": "docs/test-verdicts/7.183.00/pytest-5f1bd0aad8f5.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_whose_item_is_gone_links_the_rest_and_creates_nothing",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "51b1c257fd35aa8035d06be4757b63298d7fb5fb855ba6b29434c7f2ddbec840",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_redelivered_batch_writes_nothing_twice",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/90",
+          "accepted_at": "b60246511",
+          "digest": "b31e38b9490054276400ddf142b1c1b7b701ee5f6e59358e51e26f0c1064718e",
+          "verdict": "docs/test-verdicts/7.183.00/pytest-57e26b01cc17.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_never_writes_another_scopes_item_nor_a_file_that_is_no_upload_of_its_own",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/90",
+          "accepted_at": "b60246511",
+          "digest": "b31e38b9490054276400ddf142b1c1b7b701ee5f6e59358e51e26f0c1064718e",
+          "verdict": "docs/test-verdicts/7.183.00/pytest-f972be3992ac.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_failed_link_write_fails_the_message_after_trying_every_id",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/90",
+          "accepted_at": "b60246511",
+          "digest": "b31e38b9490054276400ddf142b1c1b7b701ee5f6e59358e51e26f0c1064718e",
+          "verdict": "docs/test-verdicts/7.183.00/pytest-cf24dc3b64d2.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_csv_dataset_links.py::test_a_250_row_upload_with_no_change_sends_3_link_messages",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/90",
+          "accepted_at": "b60246511",
+          "digest": "2b4aa83af882dfcd8e3c5048821808f58ef6e77bc2296edd1509b75590c6ca91",
+          "verdict": "docs/test-verdicts/7.183.00/pytest-f98ab58c4b16.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_csv_dataset_links.py::test_a_batch_the_queue_refuses_is_left_out_of_the_count_and_said",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/90",
+          "accepted_at": "b60246511",
+          "digest": "2b4aa83af882dfcd8e3c5048821808f58ef6e77bc2296edd1509b75590c6ca91",
+          "verdict": "docs/test-verdicts/7.183.00/pytest-9b65c6b06022.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_import_runs_links.py::test_a_dataset_upload_keeps_its_queued_links_on_both_rows_and_answers_them",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/90",
+          "accepted_at": "b60246511",
+          "digest": "f67afd08fb13f70b8cce4155288129bc1ec950516b80c72fe4224038df891d45",
+          "verdict": "docs/test-verdicts/7.183.00/pytest-bc7f51627e34.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_sqs_batches_failed.py::test_failed_names_every_message_the_queue_did_not_take",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/90",
+          "accepted_at": "b60246511",
+          "digest": "ee11d66b49d2c4a296fbef98770b993233dd7224c5a670d8aa6b280f5d5c502c",
+          "verdict": "docs/test-verdicts/7.183.00/pytest-4c0953e7c124.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Scrapers/ImportRunDetail.links.test.tsx",
+          "name": "an import run's links > says how many unchanged rows were linked to the file",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/90",
+          "accepted_at": "b60246511",
+          "digest": "36e9f5d92ff5cc21aee283e108f274ba4f478b708244005108a925fda2d6145e",
+          "verdict": "docs/test-verdicts/7.183.00/vitest-ef4139a46964.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_workspace_batch_links_the_workspaces_item_to_its_own_upload_file",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/90",
+          "accepted_at": "b60246511",
+          "digest": "b31e38b9490054276400ddf142b1c1b7b701ee5f6e59358e51e26f0c1064718e",
+          "verdict": "docs/test-verdicts/7.183.00/pytest-db2ec29d0109.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_csv_links_end_to_end.py::test_a_re_upload_of_the_same_file_links_its_stored_rows_to_the_new_file",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/90",
+          "accepted_at": "b60246511",
+          "digest": "01ec9ee36ab01cd9cc01ee1310fadb413f2d8d040f062b15385ebe3210e22145",
+          "verdict": "docs/test-verdicts/7.183.00/pytest-fedb34e8d378.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_csv_links_workspace.py::test_a_workspace_re_upload_queues_its_links_in_the_workspace_for_its_own_file",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/90",
+          "accepted_at": "b60246511",
+          "digest": "209b158dfbc9f5bc6fcd630b4afba0c2ac55333a347e00e237d8bcfa808a0976",
+          "verdict": "docs/test-verdicts/7.183.00/pytest-35643632b09b.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_csv_links_no_queue.py::test_with_no_queue_the_unchanged_rows_are_reported_queued_and_nothing_is_sent",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/90",
+          "accepted_at": "b60246511",
+          "digest": "f0679f4e6aac58ccb51f4a969f64e93eb07e886ca5b9cd05b07b7c8e1fa10038",
+          "verdict": "docs/test-verdicts/7.183.00/pytest-f9c05870590d.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/csv-dataset-update.spec.ts",
+          "title": "csv dataset update > the same file again links its unchanged rows to it, in the answer and the history",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/90",
+          "accepted_at": "b60246511",
+          "digest": "e62816af223ee4a2b7e5f6ff51afc53f009742754b1c6f21fa218cac26a89d72",
+          "verdict": "docs/test-verdicts/7.183.00/playwright-40f65cb074e0.md",
+          "rejections": []
+        }
+      ],
+      "exemption": null
     }
   ]
 }

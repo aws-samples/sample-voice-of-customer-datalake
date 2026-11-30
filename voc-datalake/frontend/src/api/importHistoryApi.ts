@@ -38,6 +38,8 @@ const ImportRunSummarySchema = z.object({
   truncated: z.boolean().catch(false),
   raw_s3_key: optionalText,
   radar_brand: optionalText,
+  /** A CSV dataset upload's unchanged rows linked to its file (7.183.00); null for every other run. */
+  links_queued: z.number().int().nonnegative().nullable().catch(null),
 })
 export type ImportRunSummary = z.output<typeof ImportRunSummarySchema>
 

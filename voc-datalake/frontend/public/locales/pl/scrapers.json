@@ -592,6 +592,7 @@
       "finished": "Zakończono",
       "rawFile": "Plik źródłowy",
       "noRawFile": "Nie zarchiwizowano (zasady źródła nie przechowują pliku źródłowego)",
+      "linksQueued": "Niezmienione wiersze w kolejce do powiązania z tym plikiem",
       "errors": "Błędy",
       "warnings": "Ostrzeżenia",
       "noMessages": "Ten import nie zwrócił ostrzeżeń ani błędów.",

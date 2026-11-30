@@ -1014,10 +1014,12 @@ function importCsvPlan(shared, { csvText, sourceId, defaultSource, radar, plan, 
   }
   const queued = fresh.length + plan.changed.length;
   const result = { success: true, imported_count: queued, total_rows: items.length, s3_uri: `s3://${MOCK_RAW_BUCKET}/${key}`, ...unredacted(leftOut) };
-  if (dataset) result.counts = planCounts(plan);
+  // (7.183.00) The unchanged rows' items link this file: the server queues them in batches; the mock counts them.
+  if (dataset) Object.assign(result, { counts: planCounts(plan), links_queued: plan.unchanged.length });
   if (warnings.length) result.warnings = warnings.slice(0, 20);
   recordImportRun({
     method: 'csv', source: defaultSource, source_id: sourceId, warnings, raw_s3_key: result.s3_uri, radar_brand: radar.brand,
+    ...(dataset ? { links_queued: plan.unchanged.length } : {}),
     counts: csvUploadCounts(items.length - leftOut.length, { ...drops, skipped: drops.skipped + leftOut.length }),
   });
   return result;

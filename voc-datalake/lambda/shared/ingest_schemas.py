@@ -550,6 +550,53 @@ class IngestMessage(BaseModel):
         return self
 
 
+#: The most ids one ``csv_links`` message carries (7.183.00, shared/csv_links.py): 100 ids of at most
+#: ``MAX_ID_LENGTH`` characters stay far under SQS's 256 KiB message limit.
+MAX_LINK_BATCH_IDS = 100
+
+
+class CsvLinkBatch(BaseModel):
+    """A CSV dataset upload's unchanged rows, for their stored items to link the file archived with them (7.183.00):
+    the source (the key's partition, normalised as an ``IngestMessage``'s is), the rows' ids, and that file's URI. It
+    carries no key and no text: the processor derives each key itself and only links."""
+    model_config = {"extra": "forbid"}
+
+    source_platform: str = Field(..., min_length=1, max_length=MAX_SOURCE_PLATFORM_LENGTH)
+    ids: list[str] = Field(..., min_length=1, max_length=MAX_LINK_BATCH_IDS)
+    s3_raw_uri: str = Field(..., min_length=1, max_length=512)
+
+    @field_validator("source_platform")
+    def normalize_source_platform(cls, v: str) -> str:
+        return _normalized_source_platform(_strip_control_chars(v))
+
+    @field_validator("ids")
+    def clean_ids(cls, v: list[str]) -> list[str]:
+        cleaned = [_strip_control_chars(each) for each in v]
+        if any(not each or len(each) > MAX_ID_LENGTH for each in cleaned):
+            raise ValueError(f"every id is 1-{MAX_ID_LENGTH} characters")
+        return cleaned
+
+
+class CsvLinksMessage(BaseModel):
+    """A ``csv_links`` queue message: the batch and the workspace the API set (``workspace_payload``), nothing else."""
+    model_config = {"extra": "forbid"}
+
+    csv_links: CsvLinkBatch
+    workspace_id: str | None = None
+
+
+def _error_lines(e: ValidationError) -> list[str]:
+    return [f"{'.'.join(str(x) for x in err['loc'])}: {err['msg']}" for err in e.errors()]
+
+
+def validate_link_batch(raw: dict) -> CsvLinkBatch:
+    """The batch of a ``csv_links`` message; ``MessageValidationError`` for anything else in or around it."""
+    try:
+        return CsvLinksMessage.model_validate(raw).csv_links
+    except ValidationError as e:
+        raise MessageValidationError(_error_lines(e)) from e
+
+
 # ============================================
 # Validation Functions
 # ============================================
@@ -570,8 +617,7 @@ def validate_message(raw: dict) -> IngestMessage:
     try:
         return IngestMessage.model_validate(raw)
     except ValidationError as e:
-        errors = [f"{'.'.join(str(x) for x in err['loc'])}: {err['msg']}" for err in e.errors()]
-        raise MessageValidationError(errors) from e
+        raise MessageValidationError(_error_lines(e)) from e
 
 
 def safe_validate_message(raw: dict) -> tuple[IngestMessage | None, list[str]]:

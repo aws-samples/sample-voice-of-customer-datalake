@@ -49,6 +49,7 @@ from shared.csv_columns import ColumnPlan, bounded_metadata, plan_columns
 from shared.csv_content_digest import csv_row_digest
 from shared.csv_dataset_plan import CsvDatasetPlan, StoredRowsUnreadable, plan_dataset_rows, preview_view
 from shared.csv_datasets import csv_row_id_v2, dataset_key
+from shared.csv_links import CSV_LINKS, link_messages
 from shared.exceptions import (
     ConfigurationError,
     ConflictError,
@@ -948,24 +949,46 @@ def csv_upload():
     s3_uri = stamp_file_archive(messages, mode, lambda: _archive_csv_file(
         csv_text, job_id, user_id, default_source, profile['id'], now, scope))
     imported_count, send_errors = _send_items_to_sqs(messages, context=context)
+    links_queued, link_errors = _queue_links(plan, profile['id'], s3_uri, context)
 
     result: dict = {
         'success': True,
         'imported_count': imported_count,
         'total_rows': len(items),
         's3_uri': s3_uri,
+        **({'links_queued': links_queued} if dataset else {}),
         **({'radar_brand': radar['radar_brand_key']} if radar else {}),
         **({'counts': plan.counts()} if dataset else {}),
         **_unredacted(_refused_rows(((item['row'], item) for item in queued), unreadable)),
     }
     if warnings:
         result['warnings'] = warnings[:20]
-    if send_errors:
-        result['errors'] = send_errors
+    if send_errors or link_errors:
+        result['errors'] = [*send_errors, *link_errors]
     _record_run('csv', default_source, now, _csv_counts(items, messages, drops, imported_count), scope,
-                run_id=job_id, source_id=profile['id'], warnings=warnings, errors=send_errors,
-                raw_s3_key=s3_uri, radar_brand=_radar_key(radar))
+                run_id=job_id, source_id=profile['id'], warnings=[*warnings, *link_errors], errors=send_errors,
+                raw_s3_key=s3_uri, radar_brand=_radar_key(radar), links_queued=links_queued if dataset else None)
     return result
+
+
+def _queue_links(plan: CsvDatasetPlan, source_id: str, s3_uri: str | None,
+                 context: WorkspaceContext | None) -> tuple[int, list[str]]:
+    """(7.183.00, shared/csv_links.py) The unchanged rows' items link the file this upload archived: one ``csv_links``
+    message per batch of their ids, under the request's workspace. ``(ids queued, one line per batch that failed)``;
+    nothing without unchanged rows or without a whole-file archive (no file holds them). A failed send fails no row:
+    each is stored already, only its link to this file is missing: said in the answer's errors and kept among the
+    import run's warnings (not its errors, so a run whose rows all stored is never marked failed for a link)."""
+    if not plan.unchanged or s3_uri is None:
+        return 0, []
+    if not PROCESSING_QUEUE_URL:
+        # (no queue configured, local or a test: reported queued, as `_send_items_to_sqs` reports its rows)
+        return len(plan.unchanged), []
+    batches = link_messages(source_id, [str(item['id']) for item in plan.unchanged], s3_uri)
+    failed: list[int] = []
+    _sent, errors = send_batches(sqs, PROCESSING_QUEUE_URL, [_queued(batch, context) for batch in batches],
+                                 label='link batch', failed=failed)
+    lost = sum(len(batches[index][CSV_LINKS]['ids']) for index in failed)
+    return len(plan.unchanged) - lost, errors
 
 
 def _unredacted(rows: list[int]) -> dict[str, Any]:

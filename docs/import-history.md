@@ -49,6 +49,7 @@ reason, because nobody sees a response for it. A file with an unsupported extens
 | `warnings`, `errors` | Detail only. At most 200 of each, each at most 300 characters; `warning_count` / `error_count` are the full counts and `truncated` is true when anything was cut |
 | `raw_s3_key` | The archived input (`s3://…`), which has every row; empty when the source policy keeps no raw file (redaction, summary-only, or a retention period) |
 | `radar_brand` | Set when the upload went to a [Radar](radar.md) brand instead of our own feedback |
+| `links_queued` | A CSV dataset upload's unchanged rows whose link to the archived file was queued (7.183.00): what an erasure of their items will find. Null for any other run; 0 when the upload archived no whole file |
 
 A CSV upload's response shows the first 20 warnings; the record keeps up to 200.
 

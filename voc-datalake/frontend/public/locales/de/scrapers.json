@@ -532,6 +532,7 @@
       "finished": "Beendet",
       "rawFile": "Rohdatei",
       "noRawFile": "Nicht archiviert (die Quellrichtlinie behält keine Rohdatei)",
+      "linksQueued": "Unveränderte Zeilen, zur Verknüpfung mit dieser Datei eingereiht",
       "errors": "Fehler",
       "warnings": "Warnungen",
       "noMessages": "Dieser Import hat keine Warnungen oder Fehler gemeldet.",

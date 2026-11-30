@@ -562,6 +562,7 @@
       "finished": "Concluída em",
       "rawFile": "Arquivo bruto",
       "noRawFile": "Não arquivado (a política da origem não guarda o arquivo bruto)",
+      "linksQueued": "Linhas sem alterações na fila para vincular a este arquivo",
       "errors": "Erros",
       "warnings": "Avisos",
       "noMessages": "Esta importação não retornou avisos nem erros.",

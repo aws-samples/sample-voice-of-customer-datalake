@@ -119,6 +119,17 @@ unit, no change and no stream record), and the stream MODIFY it emits costs the 
 changed). A 10x re-upload burst is 10x those writes on the feedback table's partition of the source, spread across
 items: no hot key.
 
+A CSV dataset upload's unchanged rows (7.183.00) are never queued as records, but the file the upload archived holds
+them too, so their items link it: the API queues one `csv_links` message per 100 of their ids
+(`MAX_LINK_BATCH_IDS`, shared/csv_links.py; the source, the ids and the file's URI, no key and no text), and the
+processor runs the same conditional link write per id, the key derived from the workspace the message names, the
+source and the id (`_link_batch`). It creates nothing (an item erased meanwhile stays gone) and writes nothing
+twice: a redelivered batch is refused by the condition id by id. A write that fails for any other reason fails the
+message after the batch's other ids, so SQS delivers that batch again; a malformed batch goes to the dead-letter
+queue. Cost per re-upload of an N-row file with no change: ceil(N / 100) messages and at most as many processor
+invocations (the queue hands several messages to one; 500 for 50,000 rows, against 50,000 one-row messages) and N conditional `UpdateItem`s, spread across the items; the upload's
+answer and its import run count them (`links_queued`).
+
 ## Step 4: Language processing
 
 - **Language detection:** Amazon Comprehend detects the original language.

@@ -60,7 +60,7 @@ export function recordImportRun(run) {
     started_at: run.started_at ?? now, finished_at: run.finished_at ?? now, counts, status: runStatus(counts, (run.errors ?? []).length > 0),
     warning_count: (run.warnings ?? []).length, error_count: (run.errors ?? []).length,
     truncated: warnings.cut || errors.cut, raw_s3_key: run.raw_s3_key ?? null, radar_brand: run.radar_brand ?? null,
-    warnings: warnings.kept, errors: errors.kept,
+    links_queued: run.links_queued ?? null, warnings: warnings.kept, errors: errors.kept,
   };
   runs.push(record);
   runs.sort((a, b) => `${b.started_at}#${b.run_id}`.localeCompare(`${a.started_at}#${a.run_id}`));

@@ -68,6 +68,7 @@ from shared.categorization import (
 )
 from shared.converse import BedrockThrottlingError, converse_detailed
 from shared.csv_datasets import is_csv_replace
+from shared.csv_links import CSV_LINKS
 from shared.csv_updates import csv_update, csv_update_decision, needs_reenrichment
 from shared.data_version import BatchBump, bump_radar_version
 from shared.dimension_config import load_dimensions_config, with_builtin_dimensions
@@ -96,7 +97,13 @@ from shared.idempotency import (
 # ran with validation silently off. The schema now lives in the bundled `shared/`
 # tree, and a failure to import it fails the cold start — loud, alarmed by the
 # function's error metric, and impossible to mistake for a healthy processor.
-from shared.ingest_schemas import MAX_SOURCE_PLATFORM_LENGTH, IngestMessage, safe_validate_message
+from shared.ingest_schemas import (
+    MAX_SOURCE_PLATFORM_LENGTH,
+    IngestMessage,
+    MessageValidationError,
+    safe_validate_message,
+    validate_link_batch,
+)
 from shared.ingest_tables import table_view, update_with_key
 from shared.logging import logger, metrics, tracer
 from shared.model_profile import PAYLOAD_KEY, model_profile_scope, profile_from_payload
@@ -213,6 +220,14 @@ class MessageRejectedError(Exception):
         super().__init__(
             f"Message {source_platform}/{message_id} failed validation: {'; '.join(errors)}"
         )
+
+
+class LinkBatchError(Exception):
+    """A ``csv_links`` batch's link write failed for some of its ids (not a refused condition): the record fails, so
+    SQS delivers the batch again (its writes are idempotent: the ids already linked write nothing)."""
+
+    def __init__(self, failed: int, total: int):
+        super().__init__(f"{failed} of {total} upload file links failed")
 
 
 # `LOGS#validation#…` / `LOGS#processing#…` rows are read back by `GET /logs/*`,
@@ -778,28 +793,63 @@ def _link_reupload(raw_record: dict, key: dict, scope: WorkspaceScope | None) ->
     file) adds nothing, and one refused because the set is full marks the item ``linked_files_more`` instead (a
     second conditional write, once), so its erasure reviews its upload folders. Best effort: a failed write is
     logged, and the record is still a duplicate."""
-    uri = raw_record.get('s3_raw_uri')
+    try:
+        _link_file(raw_record.get('s3_raw_uri'), key, scope)
+    except ClientError:
+        logger.warning('An upload file was not linked to its stored item', extra={'error_type': 'ClientError'})
+    except BotoCoreError as error:
+        logger.warning('An upload file was not linked to its stored item', extra={'error_type': type(error).__name__})
+
+
+def _link_file(uri: object, key: dict, scope: WorkspaceScope | None) -> None:
+    """``uri`` joins the stored item's (``key``) ``also_in_files`` when it is an upload file of the item's scope: one
+    conditional write, never creating the item; a refused condition (no item, linked already, its own file) adds
+    nothing, one refused because the set is full marks the item ``linked_files_more`` (a second conditional write,
+    once). Any other failure raises (``ClientError``, ``BotoCoreError``)."""
     if not isinstance(uri, str) or not raw_file_links.linkable(key, uri, os.environ.get('RAW_DATA_BUCKET', '')):
         return
     view = table_view(scope, feedback_table)
     try:
-        try:
-            view.update_item(key, **raw_file_links.link_kwargs(uri), ReturnValuesOnConditionCheckFailure='ALL_OLD')
-            count_metric('UploadFileLinked')
-        except ClientError as error:
-            if not is_conditional_check_failure(error):
-                raise
-            # (the refused item as it was: the second write only when the refusal was the cap, so a redelivered copy
-            # of a linked file costs one write, not two)
-            if not raw_file_links.refused_for_the_cap(error.response.get('Item'), uri):
-                return
-            view.update_item(key, **raw_file_links.more_kwargs(uri))
-            count_metric('UploadFilesPastTheCap')
+        view.update_item(key, **raw_file_links.link_kwargs(uri), ReturnValuesOnConditionCheckFailure='ALL_OLD')
+        count_metric('UploadFileLinked')
     except ClientError as error:
         if not is_conditional_check_failure(error):
-            logger.warning('An upload file was not linked to its stored item', extra={'error_type': 'ClientError'})
-    except BotoCoreError as error:
-        logger.warning('An upload file was not linked to its stored item', extra={'error_type': type(error).__name__})
+            raise
+        # (the refused item as it was: the second write only when the refusal was the cap, so a redelivered copy
+        # of a linked file costs one write, not two)
+        if not raw_file_links.refused_for_the_cap(error.response.get('Item'), uri):
+            return
+        try:
+            view.update_item(key, **raw_file_links.more_kwargs(uri))
+        except ClientError as again:
+            if not is_conditional_check_failure(again):
+                raise
+            return
+        count_metric('UploadFilesPastTheCap')
+
+
+def _link_batch(raw_record: dict, scope: WorkspaceScope | None) -> dict:
+    """(7.183.00, shared/csv_links.py) A ``csv_links`` message: each id's stored item links the batch's file, the key
+    derived here (``scope``: the workspace the message names; the source and the id, as ``process_feedback`` keys a
+    row), never read from the message. Every id is tried; any write that failed (not a refused condition) fails the
+    record after the rest (``LinkBatchError``), so SQS delivers the batch again. A malformed batch is rejected
+    (``MessageRejectedError``: the dead-letter queue)."""
+    try:
+        batch = validate_link_batch(raw_record)
+    except MessageValidationError as error:
+        count_metric("ValidationFailures")
+        raise MessageRejectedError(CSV_LINKS, 'batch', error.errors) from error
+    failed = 0
+    for source_id in batch.ids:
+        key = item_key(scope, batch.source_platform, feedback_item_id(batch.source_platform, source_id))
+        try:
+            _link_file(batch.s3_raw_uri, key, scope)
+        except (ClientError, BotoCoreError) as error:
+            failed += 1
+            logger.warning('An upload file was not linked to its stored item', extra={'error_type': type(error).__name__})
+    if failed:
+        raise LinkBatchError(failed, len(batch.ids))
+    return {"status": "linked", "ids": len(batch.ids)}
 
 
 @tracer.capture_method
@@ -1226,6 +1276,21 @@ def is_test_message(raw_record: object) -> bool:
     return raw_record.get('is_test') is True or (isinstance(metadata, dict) and metadata.get('is_test') is True)
 
 
+def _active_scope(raw_record: dict) -> tuple[WorkspaceScope | None, dict | None]:
+    """The workspace the message names (docs/multi-workspace.md), and the answer that drops it when that workspace is
+    not active (else None). One that names none is processed deployment-wide as before; a ``workspace_id`` that is not
+    a workspace id is rejected, never processed deployment-wide instead (the schema refuses a malformed string too;
+    this also catches an explicit null, which the schema would read as "none")."""
+    refused, scope = message_scope(raw_record)
+    if refused:
+        logger.warning(f"Workspace refused for {raw_record.get('source_platform', 'unknown')}/"
+                       f"{raw_record.get('id', 'unknown')}: not a workspace id")
+        raise _refuse_invalid_workspace(raw_record)
+    if scope is not None and not workspace_active(scope):
+        return scope, _drop_for_an_inactive_workspace(scope)
+    return scope, None
+
+
 def _process_record(raw_record: dict) -> dict:
     """
     Process a single SQS record with idempotency protection.
@@ -1239,17 +1304,11 @@ def _process_record(raw_record: dict) -> dict:
     """
     source_platform = raw_record.get('source_platform', 'unknown')
     source_id = raw_record.get('id', 'unknown')
-
-    # The workspace the message names (docs/multi-workspace.md): one that names none is processed
-    # deployment-wide as before; a `workspace_id` that is not a workspace id is rejected, never
-    # processed deployment-wide instead (the schema refuses a malformed string too; this also
-    # catches an explicit null, which the schema would read as "none").
-    refused, scope = message_scope(raw_record)
-    if refused:
-        logger.warning(f"Workspace refused for {source_platform}/{source_id}: not a workspace id")
-        raise _refuse_invalid_workspace(raw_record)
-    if scope is not None and not workspace_active(scope):
-        return _drop_for_an_inactive_workspace(scope)
+    scope, dropped = _active_scope(raw_record)
+    if dropped is not None:
+        return dropped
+    if CSV_LINKS in raw_record:
+        return _link_batch(raw_record, scope)
 
     # Validate the message before processing
     validated_record, validation_errors = validate_sqs_message(raw_record, scope)

@@ -517,9 +517,11 @@ describe('processor bundle ships the validation schema it imports (#249)', () =>
 
   it('the handler imports the schema from shared/, unconditionally', () => {
     const lines = readFileSync(join(lambdaRoot, 'processor', 'handler.py'), 'utf8').split('\n');
-    const schemaImport = 'from shared.ingest_schemas import ';
-    const importedNames = lines.filter((line) => line.startsWith(schemaImport))
-      .flatMap((line) => line.slice(schemaImport.length).split(', '));
+    // The names a top-level `from shared.ingest_schemas import …` brings in, on one line or in a parenthesised block.
+    const source = lines.join('\n');
+    const importedNames = [...source.matchAll(/^from shared\.ingest_schemas import (\(([^)]*)\)|.*)$/gm)]
+      .flatMap((match) => (match[2] ?? match[1] ?? '').split(/[\s,]+/))
+      .filter((name) => name !== '');
     expect(importedNames).toContain('safe_validate_message');
     // The #249 failure mode: a plugins/ import the bundle cannot satisfy,
     // swallowed by `except ImportError` into a disabled-validation flag.

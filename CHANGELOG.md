@@ -17,6 +17,67 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.183.00] - 2026-11-29
+
+A follow-up to 7.179.00 (TENETS.md D5): a CSV dataset upload's unchanged rows now link the file it archived, so an
+erasure of their items lists that file.
+
+### Fixed
+
+- **A dataset upload's unchanged rows named their file nowhere.** A CSV dataset upload (`csv-row-v2`, issue #411)
+  queues only its new and changed rows; its unchanged rows' items are stored already. The whole file the upload
+  archives holds those rows too, but no item named it, so an erasure of one of them never listed it: a file kept and
+  not said. Now each such item links the file (`also_in_files`, as a re-upload the processor skips does since
+  7.179.00).
+  - The API queues one `csv_links` message per 100 of the unchanged rows' ids (`shared/csv_links.py`; the source, the
+    ids and the file's URI, no key and no text), under the request's workspace. Nothing is queued when the upload
+    archived no whole file (no file holds the rows).
+  - The processor (`processor/handler.py` `_link_batch`) runs the conditional link write per id, the key derived from
+    the workspace the message names, the source and the id, never read from the message
+    (`ingest_schemas.CsvLinksMessage`: nothing else in or around the batch). It creates nothing (an item erased
+    meanwhile stays gone) and writes nothing twice (a redelivered batch is refused by the condition, id by id). A
+    write that fails for any other reason fails the message after the batch's other ids, so SQS delivers that batch
+    again; a malformed batch goes to the dead-letter queue.
+  - The upload's answer and its import run say how many were queued (`links_queued`; the run's detail shows
+    "Unchanged rows queued to link to this file": queued, not yet written). A batch the queue refused is left out of
+    the count and said in the answer's `errors` and the run's warnings (not its errors: every row is stored already,
+    so the run is never marked failed for a link). A batch that keeps failing to write ends in the processing
+    dead-letter queue: still open in TENETS.md D5.
+
+### Tests
+
+- `processor/test/test_csv_link_batches.py` (on moto, through `record_handler`): a batch links every stored item; one
+  whose item is gone links the rest and creates nothing; a redelivered batch writes nothing twice; another scope's file
+  or workspace writes nothing; a malformed batch is rejected (no ids, past 100, no file, a key of its own, a record
+  riding along); a failed write fails the message after trying every id; a workspace's batch links the workspace's
+  item to its own upload file under `ws/<ws>/` (red with the key derived deployment-wide).
+- `api/test/test_csv_links_end_to_end.py`: the real upload handler and processor on one table: a re-upload of the same
+  file queues one batch, and both stored rows link the new file.
+- `api/test/test_csv_links_workspace.py`: a re-upload in a workspace queues its batch with the request's workspace
+  (never the body's) and the URI of the file archived under `ws/<ws>/raw/csv_upload/`.
+- `api/test/test_csv_links_no_queue.py`: with no processing queue configured (a local run, a test) the unchanged rows
+  are reported queued and nothing is sent, as the upload's rows are.
+- `api/test/test_csv_dataset_links.py`: a 250-row upload with no change sends 3 messages (100, 100, 50) carrying no
+  row content, and the import run records 250; only the unchanged rows are linked; no archive, no links; a refused
+  batch is left out of the count and said; an upload without a dataset says nothing of links.
+- `shared/test/test_import_runs_links.py`, `shared/test/test_sqs_batches_failed.py` (`send_batches`' new `failed`:
+  the index of every message the queue did not take), and `ImportRunDetail.links.test.tsx`.
+- e2e on the dev mock: `csv-dataset-update.spec.ts` "the same file again links its unchanged rows to it, in the answer
+  and the history".
+- `setupGuideRules.test.ts`'s progress helper is written so it no longer clones 7.182.00's review-steps test (jscpd).
+
+### Tenet check
+
+- **D5, customer data is never removed** (advanced): an erasure's review list now names the file a dataset upload's
+  unchanged rows came in; nothing new is deleted.
+- **D8, each workspace is its own boundary** (held): a batch acts in the workspace its message names, and links only a
+  file under that scope's raw root (`raw_file_links.linkable`).
+- **7, fully serverless, cost-optimised** (held): ceil(N / 100) messages and N conditional writes per re-upload of an
+  N-row file with no change (500 messages for 50,000 rows), spread across items: no hot key
+  (docs/processing-pipeline.md).
+
+What it is not: no back-fill for uploads before this release, and no change to what is imported or deleted.
+
 ## [7.182.00] - 2026-11-29
 
 The engineering setup guide's two review steps are found done, and the people who approved a knowledge pack or decided

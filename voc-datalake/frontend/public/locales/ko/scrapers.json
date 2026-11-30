@@ -532,6 +532,7 @@
       "finished": "종료",
       "rawFile": "원본 파일",
       "noRawFile": "보관되지 않음(소스 정책상 원본 파일을 보관하지 않음)",
+      "linksQueued": "이 파일에 연결하도록 대기 중인 변경되지 않은 행",
       "errors": "오류",
       "warnings": "경고",
       "noMessages": "이 가져오기는 경고나 오류를 반환하지 않았습니다.",

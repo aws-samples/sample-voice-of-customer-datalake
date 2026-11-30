@@ -49,6 +49,12 @@ function RunFacts({ run }: Readonly<{ run: RunDetail }>) {
         <dt className="text-muted">{t('importHistory.detail.rawFile')}</dt>
         <dd className="font-mono break-all">{run.raw_s3_key ?? t('importHistory.detail.noRawFile')}</dd>
       </div>
+      {run.links_queued !== null && (
+        <div className="col-span-2 sm:col-span-5">
+          <dt className="text-muted">{t('importHistory.detail.linksQueued')}</dt>
+          <dd>{formatCount(run.links_queued, i18n.language)}</dd>
+        </div>
+      )}
     </dl>
   )
 }

@@ -532,6 +532,7 @@
       "finished": "完成时间",
       "rawFile": "原始文件",
       "noRawFile": "未归档(该来源的策略不保留原始文件)",
+      "linksQueued": "排队关联到此文件的未更改行",
       "errors": "错误",
       "warnings": "警告",
       "noMessages": "此次导入没有返回警告或错误。",

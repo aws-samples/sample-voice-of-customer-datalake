@@ -562,6 +562,7 @@
       "finished": "Finalizada",
       "rawFile": "Archivo original",
       "noRawFile": "No archivado (la política de la fuente no guarda el archivo original)",
+      "linksQueued": "Filas sin cambios en cola para vincularse a este archivo",
       "errors": "Errores",
       "warnings": "Avisos",
       "noMessages": "Esta importación no devolvió avisos ni errores.",

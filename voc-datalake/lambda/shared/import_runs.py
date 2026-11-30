@@ -95,6 +95,9 @@ class ImportRun:
     errors: Iterable[object] = ()
     raw_s3_key: str | None = None
     radar_brand: str = ''
+    # A CSV dataset upload's unchanged rows whose link to the archived file was queued (7.183.00, shared/csv_links.py):
+    # what an erasure of their items will find; None for any other run (the attribute is then not written).
+    links_queued: int | None = None
     # Warnings the entry point counted but stopped collecting (a long file keeps at most MAX_MESSAGES in memory).
     warnings_not_kept: int = 0
     run_id: str = field(default_factory=lambda: str(uuid.uuid4()))
@@ -168,6 +171,7 @@ def _rows(run: ImportRun, now: datetime, scope: WorkspaceScope | None = None) ->
         'truncated': warnings_cut or errors_cut,
         'raw_s3_key': run.raw_s3_key or '',
         'radar_brand': run.radar_brand,
+        **({} if run.links_queued is None else {'links_queued': max(0, run.links_queued)}),
     }
     detail_pk = f'{LIST_PK}#{run.run_id}' if scope is None else scope.key(LIST_PK, run.run_id)
     detail = {**summary, 'pk': detail_pk, 'sk': DETAIL_SK, 'warnings': warnings, 'errors': errors}
@@ -244,6 +248,8 @@ def run_view(item: Mapping[str, Any], *, detail: bool = False) -> dict[str, Any]
         'truncated': item.get('truncated') is True,
         'raw_s3_key': optional['raw_s3_key'] or None,
         'radar_brand': optional['radar_brand'] or None,
+        # (7.183.00) a CSV dataset upload's unchanged rows linked to its file; null for every other run
+        'links_queued': as_count(item['links_queued']) if 'links_queued' in item else None,
     }
     if detail:
         view['warnings'] = _messages(item.get('warnings'))
