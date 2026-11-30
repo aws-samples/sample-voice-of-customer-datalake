@@ -17,6 +17,57 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.203.00] - 2026-11-30
+
+The document generator's read of the product sources names each scope's key shape: no leading wildcard.
+
+### Changed
+
+- **The generator's product-source read** (voc-eval2's note on 7.194.00). Since 3h-S8 the document generator's
+  GetObject read `*projects/*/product_docs/extracted/*`. That pattern reaches the deployment's and a workspace's
+  extracted text, and also any other prefix of the raw bucket that ends in `projects/…`: the grant rested on no other
+  prefix holding a `product_docs/` folder, not on its own resource. It now names each scope apart, in its one
+  statement (`lib/stacks/api-job-lambdas.ts`):
+  - the deployment's `projects/*/product_docs/extracted/*` (`PRODUCT_SOURCE_TEXT_READ`);
+  - a workspace's `ws/ws_<26 ?>/projects/*/product_docs/extracted/*` (`WORKSPACE_PRODUCT_SOURCE_TEXT_READ`: one
+    workspace id segment, the shape the bucket's other workspace grants use);
+  - the deployment's `projects/*/product_docs/raw/*` for an image, as before.
+
+  The cdk-nag acknowledgement names the two patterns. What the extract reads is unchanged.
+- **Room in its inline policy, without a split.** The second resource put the role's inline policy at 7,252 of
+  10,240 characters, past the 70% bar `api-stack-mcp.test.ts` holds (7,168). The role held two `kms:Decrypt` grants on
+  one key: its table grants' (`kms:Decrypt`, `kms:Encrypt`, `kms:GenerateDataKey`) and the shared memory recall's own
+  `kms:Decrypt` (`lib/utils/memory-recall-grant.ts` `grantSharedMemoryRecall`). The recall takes
+  `keyDecryptGranted: true` now, and only this role passes it: its table grants decrypt with the same key already.
+  The other recall users keep their own statement, because whether theirs do is not checked here, and the default is
+  the grant as before. The policy is 7,124 characters (under 70%). A test pins the role's one decrypt statement and
+  that it names the recall's own key (the one the persona generator's recall statement names, the memory table's), so
+  a key of voc-memory's own would turn it red.
+- `lib/test-support/baseline.json`: four stacks' template hashes only (the version, and VocApiStack's policy); no
+  physical name changed.
+
+### Tests
+
+- `lib/stacks/api-generator-source-read.test.ts` (3):
+  - the generator's one GetObject statement names exactly the deployment's and a workspace's extracted text and the
+    deployment's raw/ (the list of keys, nothing broader beside them);
+  - no key of it starts with a wildcard (`*` or `?`);
+  - the role decrypts through one statement, its table grants', naming the memory recall's own key.
+
+  The first two were red first at their assertions on b25731f33 (`--only cdk-tests`).
+- `lib/stacks/api-product-extract.test.ts`: its 3h-S8 case pins the two patterns in the one statement, not the
+  single one.
+- `--only cdk` green (3,197 tests): lint, types, knip and the policy sizes.
+
+### Tenet check
+
+- Advanced: 6 (least privilege: the role's read held to the deployment's and the workspaces' own key shapes, not to
+  a bucket layout convention; no new policy or stack resource).
+- Held: D8 (one pattern still reaches every workspace's text: the code keeps the boundary, as before), 7 (no new
+  resource), 4.
+- 1, 2, 3, 5, D1-D7 untouched.
+- What it is not: no deploy, no change to what the extract reads or to any other role's grant.
+
 ## [7.202.01] - 2026-11-30
 
 Tooling only: the roadmap gate lets a reviewed `live-only` exemption close an item's e2e layer once a live verdict

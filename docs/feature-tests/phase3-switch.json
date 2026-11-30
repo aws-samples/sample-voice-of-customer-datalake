@@ -5029,6 +5029,63 @@
         "reviewed_by": "voc-eval/106",
         "reviewed_at": "c4e6dc5f5"
       }
+    },
+    {
+      "id": "7.203.00",
+      "aliases": [
+        "7.203.0"
+      ],
+      "title": "The document generator's read of the product sources names each scope's key shape: no leading wildcard.",
+      "source": {
+        "changelog": "7.203.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/api-generator-source-read.test.ts",
+          "name": "the document generator's read of the product sources > names exactly the deployment's and a workspace's extracted text and the deployment's raw/, in one statement",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "2946933c0",
+          "digest": "041b9758ae81814e3e6848230149cfd0fbdc0d9886a0aee662e063571f60f1bf",
+          "verdict": "docs/test-verdicts/7.203.00/vitest-842a7d553afd.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lib/stacks/api-generator-source-read.test.ts::the document generator's read of the product sources > names the deployment's and a workspace's extracted text and the deployment's raw/, each by its own pattern"
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/api-generator-source-read.test.ts",
+          "name": "the document generator's read of the product sources > starts no key with a wildcard",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "2946933c0",
+          "digest": "041b9758ae81814e3e6848230149cfd0fbdc0d9886a0aee662e063571f60f1bf",
+          "verdict": "docs/test-verdicts/7.203.00/vitest-b0b5b12f8e4d.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/api-generator-source-read.test.ts",
+          "name": "the document generator's read of the product sources > decrypts with the memory recall's own key through one statement, its table grants'",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "2946933c0",
+          "digest": "041b9758ae81814e3e6848230149cfd0fbdc0d9886a0aee662e063571f60f1bf",
+          "verdict": "docs/test-verdicts/7.203.00/vitest-1a5983079bc6.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lib/stacks/api-generator-source-read.test.ts::the document generator's read of the product sources > still decrypts with the key its memory recall reads under, through its table grants, in one statement"
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

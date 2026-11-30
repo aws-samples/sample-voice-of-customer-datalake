@@ -28,6 +28,9 @@ export interface MemoryRecallProps {
   memoryTable: dynamodb.ITable;
   kmsKey: kms.IKey;
   region: string;
+  /** The role decrypts with `kmsKey` already (its table grants hold `kms:Decrypt` on that key), so no second
+   *  statement saying it again: what keeps the document generator's inline policy under its 70% (api-stack-mcp.test.ts). */
+  keyDecryptGranted?: boolean;
 }
 
 /** bedrock:InvokeModel on the Titan embedder, in-Region and invoked directly (no profile), so its exact ARN. */
@@ -40,7 +43,7 @@ export function grantEmbeddingModel(role: iam.IRole, region: string): void {
 
 export function grantSharedMemoryRecall(fn: lambda.Function, role: iam.IRole, props: MemoryRecallProps): void {
   props.memoryTable.grant(role, ...MEMORY_RECALL_ACTIONS);
-  props.kmsKey.grantDecrypt(role);
+  if (props.keyDecryptGranted !== true) props.kmsKey.grantDecrypt(role);
   grantEmbeddingModel(role, props.region);
   fn.addEnvironment(MEMORY_TABLE_ENV, props.memoryTable.tableName);
 }

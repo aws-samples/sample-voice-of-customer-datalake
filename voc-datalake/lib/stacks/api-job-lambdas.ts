@@ -29,16 +29,16 @@ import type { ApiStackContext } from './api-context';
 import { createDocumentStateMachine } from './api-document-workflow';
 import { grantMarketplaceSubscription } from './api-marketplace';
 import type { ProjectsLambda } from './api-projects-lambda';
+import { WORKSPACE_DATA_PREFIX, WORKSPACE_ID_PATTERN } from './core-buckets';
 
 /** What the document generator reads of a project's product sources (7.104.00): every source's text, and an image upload. */
 export const PRODUCT_SOURCE_TEXT_READ = 'projects/*/product_docs/extracted/*';
 export const PRODUCT_SOURCE_IMAGE_READ = 'projects/*/product_docs/raw/*';
-/** The text of every scope's projects' sources, the deployment's (`projects/…`) and a workspace's
- *  (`ws/{id}/projects/…`), in one pattern (3h-S8: the extract runs in its job's workspace): a second resource put the
- *  role's inline policy past its 70% (api-stack-mcp.test.ts), and a policy of its own past the stack's resource
- *  budget. No other prefix of the bucket holds a `product_docs/` folder (core-buckets.ts), so it reaches nothing else.
- *  No workspace image: one is refused at upload in a workspace until the model picks move (decision 6). */
-export const ANY_SCOPE_PRODUCT_SOURCE_TEXT_READ = `*${PRODUCT_SOURCE_TEXT_READ}`;
+/** The text of a workspace's projects' sources, `ws/{one workspace id}/projects/…` (3h-S8: the extract runs in its
+ *  job's workspace), beside the deployment's `PRODUCT_SOURCE_TEXT_READ`: each scope by its own key shape, one id
+ *  segment, never a leading `*` (voc-eval2's note on 7.194.00: that reached any prefix ending in `projects/…`). No
+ *  workspace image: one is refused at upload in a workspace until the model picks move (decision 6). */
+export const WORKSPACE_PRODUCT_SOURCE_TEXT_READ = `${WORKSPACE_DATA_PREFIX}${WORKSPACE_ID_PATTERN}/${PRODUCT_SOURCE_TEXT_READ}`;
 
 export interface JobLambdas {
   /** Builds prototypes too, so it holds the pin-form submit base URL (wired once the RestApi exists). */
@@ -221,11 +221,11 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
   // whose text extracted/* already grants): naming the four image extensions instead (raw/*.png, *.jpg, *.gif,
   // *.webp, lambda/shared/image_limits.py) puts three more resources in this statement and the policy at 7,451 of
   // 10,240 characters, past that 70% (7,168), and the code reads raw/ only by a key it derives with an image's
-  // extension (product_doc_raw_key). Since 3h-S8 the text pattern reaches a workspace's projects too
-  // (ANY_SCOPE_PRODUCT_SOURCE_TEXT_READ: the extract runs in its job's workspace; no image there yet).
+  // extension (product_doc_raw_key). Since 3h-S8 a workspace's projects' text too, by its own pattern
+  // (WORKSPACE_PRODUCT_SOURCE_TEXT_READ: the extract runs in its job's workspace; no image there yet).
   documentGeneratorRole.addToPrincipalPolicy(new iam.PolicyStatement({
     actions: ['s3:GetObject'],
-    resources: [ANY_SCOPE_PRODUCT_SOURCE_TEXT_READ, PRODUCT_SOURCE_IMAGE_READ]
+    resources: [PRODUCT_SOURCE_TEXT_READ, WORKSPACE_PRODUCT_SOURCE_TEXT_READ, PRODUCT_SOURCE_IMAGE_READ]
       .map((key) => rawDataBucket.arnForObjects(key)),
   }));
   // Prototype HTML: write new prototypes + read prior ones (feedback-driven
@@ -252,7 +252,9 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
       // per request (issue #229).
     },
   });
-  grantSharedMemoryRecall(documentGeneratorLambda, documentGeneratorRole, memoryRecall);
+  // (its table grants above decrypt with the same key: no second kms:Decrypt statement, which put its inline policy
+  // past 70% once the product sources' read named the deployment's and a workspace's patterns apart)
+  grantSharedMemoryRecall(documentGeneratorLambda, documentGeneratorRole, { ...memoryRecall, keyDecryptGranted: true });
   // Board requests as a separate evidence source (`data_sources.feature_requests`, read-only).
   wireFeatureRequestEvidence(featureRequestsTable, documentGeneratorRole, [documentGeneratorLambda]);
 
