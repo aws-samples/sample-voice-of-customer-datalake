@@ -3820,6 +3820,29 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.193.00",
+      "aliases": [
+        "7.193.0"
+      ],
+      "title": "Tooling only: `VALIDATE_SAMPLE=1` makes a full validate record, every 5 s, the memory left, the swap in use, the live vitest workers and the load, as context for the time a vitest worker died as it s…",
+      "source": {
+        "changelog": "7.193.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tooling only (scripts/validate-sampler.mjs and its hook in scripts/validate.sh): no product code, so no unit, e2e or regression test of the product exists to register. Its tests are node --test specs, which the gate's runners (pytest, vitest, Playwright) cannot register: scripts/validate-sampler.test.mjs, 9 specs (reads memory and swap; counts only the forks workers; one row; header and rows, stopping once its parent is gone; stopping when the shell that started it exits; a zombie --parent counted as gone; bad arguments refused; validate.sh dry runs sample only with VALIDATE_SAMPLE=1 and leave no sampler running), run by validate.sh's 'node: validate.sh scheduling' step on every full validate. An evaluator breaks the sampler (the start block, the zombie check) to see a spec red.",
+        "proposed_by": "voc-mp-e/author",
+        "reviewed_by": "voc-eval/99",
+        "reviewed_at": "53b496ea7"
+      }
     }
   ]
 }

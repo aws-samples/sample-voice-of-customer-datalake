@@ -17,6 +17,60 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.193.00] - 2026-11-29
+
+Tooling only: `VALIDATE_SAMPLE=1` makes a full validate record, every 5 s, the memory left, the swap in use, the live
+vitest workers and the load, as context for the time a vitest worker died as it started. Off by default; no change
+to any step or result.
+
+### Added
+
+- **`scripts/validate-sampler.mjs`, an opt-in, read-only sampler for `scripts/validate.sh`.**
+  - With `VALIDATE_SAMPLE=1`, validate.sh starts it before its steps, naming its own process with `--parent`, and
+    stops it before its report. Every `VALIDATE_SAMPLE_SECONDS` (default 5, from 0.01 to 3600) it appends one row to
+    the run's `samples.tsv`: the time, `MemAvailable` in MB, the swap in use in MB, the vitest forks workers alive on
+    the whole machine (node running vitest's `dist/workers/forks.js`, other runs' too) and the 1-minute load.
+  - It reads `/proc` only, changes nothing and starts nothing; only counts reach the file. It stops by itself when the
+    run is gone, whichever comes first:
+    - the `--parent` is no longer running (an exited process not yet reaped, a zombie, counts as gone);
+    - it is handed to another parent;
+    - 6 hours have passed.
+  - Why: the vitest worker crash ("Worker exited unexpectedly with signal SIGSEGV during starting state") hit 10 of
+    611 suite runs in a week, every one beside a worker slow to exit. A fork storm of 20,000 node + jsdom starts
+    (10,000 at 32 at a time, 10,000 at 16) crashed none, even at a load of 186. So the crash needs more than forks.
+  - A row is context, not the crash: a worker dies within milliseconds of starting. The kernel's segfault line,
+    naming the library, is still the first thing to read. The rows show whether memory or swap ran short around that
+    time. A lower worker count is not a fix unless they show it.
+
+### Tests
+
+- `scripts/validate-sampler.test.mjs` (9 specs, in the "node: validate.sh scheduling" step), on a fake `/proc`. The
+  specs wait for a state (rows written, a process gone, a zombie seen, the header in validate.sh's samples.tsv), each
+  bounded at 20 s, rather than for a fixed time:
+  - reading memory and swap;
+  - counting only the forks workers, node options or not;
+  - one row;
+  - rows while its `--parent` runs, then stopping once it has gone;
+  - stopping when the shell that started it exits (red with that check taken out);
+  - an exited `--parent` not yet reaped (a zombie, made by a parent that never waits) counted as gone (red with that
+    check taken out);
+  - bad arguments refused (no `--parent`; an interval out of range);
+  - validate.sh dry runs: no file without `VALIDATE_SAMPLE=1`, a header with it, and this run's sampler gone after
+    it. Red with validate.sh's start block taken out.
+- Found before release:
+  - A run on the real `/proc` showed that a zombie parent kept the sampler alive. Fixed: the zombie check.
+  - The review found that a sampler whose starter exited before it read its own parent could never tell. Fixed:
+    `--parent` is required.
+
+### Tenet check
+
+Tenets touched: none (TENETS.md): tooling for the validate gate only.
+
+- No data, route, stack or stored-data change. In the CDK baseline only the template hashes move: the Lambda code
+  assets and the version.
+
+What it is not: not a fix of the worker crash, not on by default, and no change to how many workers vitest starts.
+
 ## [7.192.00] - 2026-11-29
 
 The comment rail notices a change of the document's text that comes while it is starting to watch it, and three

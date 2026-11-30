@@ -34,7 +34,9 @@
 #      VALIDATE_LOG_DIR (default $VALIDATE_LOG_ROOT/<timestamp>), PYTHON_BIN (default: voc-datalake/.venv, else the main checkout's, else python3),
 #      VALIDATE_SKIP_CODEQL=1 (skip the CodeQL step), CODEQL_THREADS (default: half the CPUs, at most 16), VOC_CODEQL_MAX_LOAD / VOC_CODEQL_MAX_WAIT (CodeQL waits while the 5-minute load is at or over it, default 0.85 x CPUs, at most that many minutes, default 60),
 #      AI_REVIEW=auto|kiro|claude|off (the AI reviews; scripts/ai-review/review.mjs),
-#      VALIDATE_LOG_ROOT (where runs are logged and --failed looks for the newest one; default .cache/validate/logs).
+#      VALIDATE_LOG_ROOT (where runs are logged and --failed looks for the newest one; default .cache/validate/logs),
+#      VALIDATE_SAMPLE=1 (off by default: a read-only sampler of memory, swap, vitest workers and load into the run's
+#      samples.tsv, every VALIDATE_SAMPLE_SECONDS, default 5; scripts/validate-sampler.mjs).
 # A big machine (one setting per machine, e.g. in its shell profile; unset on a laptop and in CI = the lanes above):
 #      VOC_VALIDATE_JOBS=N (N > 1): the POOL. Every step is a job of its own, up to N at once, the longest chain first
 #        (by the last run's timings); the few orders the lanes kept are kept (`needs` below). Same steps, same
@@ -200,7 +202,7 @@ def tsc  tenets                             "tenets: AI review"                 
 def lint commit                             "commit: AI review"                  'cd "$ROOT" && node scripts/ai-review/review.mjs --kind commit'
 def tsc  repo                               "node: dependency scripts tests"     'cd "$ROOT" && node --test scripts/dependency-audit.test.mjs scripts/dependency-freshness.test.mjs scripts/dependency-overrides.test.mjs scripts/scheduled-failure-watch.test.mjs'
 def tsc  repo                               "node: git hook tests"               'cd "$ROOT" && node --test scripts/git-hooks/*.test.mjs'
-def tsc  repo                               "node: validate.sh scheduling"      'cd "$ROOT" && node --test scripts/validate.test.mjs scripts/validate-ram.test.mjs scripts/codeql.test.mjs scripts/pinned.test.mjs scripts/load-wait.test.mjs scripts/feature-gate-step.test.mjs scripts/mock-e2e.test.mjs'
+def tsc  repo                               "node: validate.sh scheduling"      'cd "$ROOT" && node --test scripts/validate.test.mjs scripts/validate-ram.test.mjs scripts/codeql.test.mjs scripts/pinned.test.mjs scripts/load-wait.test.mjs scripts/feature-gate-step.test.mjs scripts/mock-e2e.test.mjs scripts/validate-sampler.test.mjs'
 # The roadmap gate (docs/feature-tests/README.md): every CHANGELOG release has a registry item, every named test
 # resolves and runs, every acceptance holds against its verdict, and the gaps only shrink (static, seconds); then the
 # program's own tests, ruff and pyright on it, each part run whatever the others return (scripts/feature-gate-step.sh,
@@ -437,6 +439,15 @@ fi
 mkdir -p "$LOG_DIR"
 [[ "$DRY_RUN" -eq 1 ]] || mkdir -p "$TSC_CACHE"   # a dry run needs no build info (and leaves a dangling link be)
 [[ "$DRY_RUN" -eq 1 ]] && : > "$LOG_DIR/dry-run"   # --failed ignores dry runs (outside a dry run itself)
+# VALIDATE_SAMPLE=1 (off by default): scripts/validate-sampler.mjs writes the machine's available memory, swap in use,
+# live vitest workers and 1-minute load to $LOG_DIR/samples.tsv every VALIDATE_SAMPLE_SECONDS (default 5), read-only,
+# so a worker that dies as it starts can be matched to what was left at that moment. It is stopped before the report,
+# and stops by itself if this run is killed. (A dry run samples too: it reads only, and its tests use one.)
+SAMPLER_PID=""
+if [[ "${VALIDATE_SAMPLE:-0}" = 1 ]]; then
+  node "$ROOT/scripts/validate-sampler.mjs" "$LOG_DIR/samples.tsv" "${VALIDATE_SAMPLE_SECONDS:-5}" --parent "$$" &
+  SAMPLER_PID=$!
+fi
 RESULTS="$LOG_DIR/results.tsv"   # index \t exit code \t seconds
 STARTED="$LOG_DIR/started.tsv"   # index
 : > "$RESULTS"; : > "$STARTED"
@@ -622,6 +633,7 @@ done
 trap - INT TERM
 fi
 TOTAL=$(( $(date +%s) - T_ALL ))
+if [[ -n "$SAMPLER_PID" ]]; then kill "$SAMPLER_PID" 2>/dev/null || true; wait "$SAMPLER_PID" 2>/dev/null || true; fi
 
 # ---- Report ----
 result_of() { awk -F'\t' -v i="$1" '$1 == i { print $2 "\t" $3 }' "$RESULTS"; }
