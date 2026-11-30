@@ -17,6 +17,64 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.198.00] - 2026-11-29
+
+A fix, the cause-level follow-up of 7.197.00: the deployment admin's existence check moves into the project gate
+itself, so every caller of the gate answers its admins the same 404 for a missing or deleted project.
+
+### Fixed
+
+- **The gate decided a deployment admin without reading the project** (`shared/project_gate.py`
+  `require_project_level`), so 7.197.00's check covered only the projects API's routes. It now reads the project's
+  `META` for a deployment admin too (`_require_live_for_admin`, the read the gate makes for everyone else) and
+  answers the caller's own missing message when it is missing or a tombstone. A keyword, `reach_a_stopped_delete`,
+  lets the project's own delete still reach a delete that began and stopped.
+  - The projects API's middleware now passes that keyword for `DELETE /projects/{id}`; its own
+    `_require_live_for_admin` (7.197.00) is gone, so an admin's request reads `META` once, in the gate.
+  - The ballots API: a deployment admin opening a vote on a deleted project's board row, or finding its open vote
+    (`GET /voting-sessions`), gets the missing-row 404, where it used to open or find one.
+  - The documents library's project links (`shared/library_routes.py`): a link to a deleted project is refused for an
+    admin too.
+  - An MCP credential's pin (`require_viewable_pin`): an admin's pin to a deleted project is refused too (only a
+    missing one was), and its second `META` read is gone.
+  - The participants' gate (`shared/engagement_identity.py`) read and checked `META` already: its own check gives
+    way to the gate's (one read, the same 404). A document's duplicate no longer reads its target twice.
+- **The clean-up routes keep the admin's pass** (`for_cleanup`): the board admin's delete of a deleted project's row
+  (`DELETE /projects/prioritization/rows/{id}`), a vote's close and its status read (the ballots API) still reach
+  what a project's delete leaves behind, as before.
+- `docs/project-workspace.md`'s "An admin still reads a deleted project's sub-routes" becomes "A deleted project is
+  gone for its admins too".
+
+### Tests
+
+- `lambda/shared/test/test_project_gate.py`: an admin is decided without roles but reads `META` once; an admin's
+  missing, deleted or being-deleted project is the 404; the project's own delete reaches a stopped delete, never a
+  finished one (the old pin, "admins skip the read", is replaced). `test_project_gate_workspace.py`'s deployment pin
+  says the same.
+- `lambda/shared/test/test_project_gate.py` also: a clean-up route keeps the admin's pass without a read; an admin's
+  MCP pin reads its project once and is refused for a deleted or missing one.
+- `lambda/api/test/test_ballots_project_access.py`: a deleted project's row answers the deployment's admin the
+  missing-row 404 and no vote opens; an admin still reads and closes a deleted project's vote.
+- `lambda/api/test/test_library_routes.py`: an admin's link to a deleted project is refused as for anyone.
+- `lambda/api/test/test_projects_prioritization_ballots.py`: with the gate's real read, an admin still deletes a row
+  whose project is gone; `test_ballots_handler_mutation.py` pins the status read's `for_cleanup` and opening's strict
+  gate (the close's pass is the behaviour case in `test_ballots_project_access.py`).
+- `lambda/api/test/test_projects_prioritization_ballots.py` takes `admin_live.py`'s stub (its admin cases run on
+  tables with no `META`), which now stubs the gate's step.
+- Seen on 7.197.00's code: 9 red: the gate's 7 new cases (the clean-up one by a TypeError, the keyword not yet there), the ballots'
+  admin case and the library's. Green there: the admin's vote read and close (the admin's pass was the old
+  behaviour, which it pins). Not runnable there: the board case (it restores a gate step 7.197.00 lacks).
+
+### Tenet check
+
+- **Advances:** Trust (a deleted project is gone for everyone on every route the gate guards).
+- **Trust T1-T6:** they hold; no new grant or write.
+- **Scale S1-S7:** one strongly consistent GetItem of the project's `META` per deployment-admin request on a gated
+  route (the ballots' and the library's too), the read every other caller's gate makes; no new key, no hot key.
+- **One suite O1-O4:** untouched.
+- **What it is not:** not the lost audit row of a finished delete (the next follow-up), not a workspace's callers
+  (decided on the read `META` already).
+
 ## [7.197.00] - 2026-11-29
 
 A fix (P3, from a live check): a deleted or never-made project answers the deployment's admins the same 404 as

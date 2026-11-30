@@ -4223,9 +4223,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_admin_deleted_project_404.py::test_a_deleted_projects_sub_routes_answer_an_admin_the_projects_404[deleted-jobs]",
           "written_by": "voc-mp-d/author",
-          "accepted_by": "voc-eval/100",
-          "accepted_at": "0974c6d95",
-          "digest": "f0de1a76976fba2ee11527ac438949924ca29a3bd596b4b5afa6f6cd99677d42",
+          "accepted_by": "voc-eval/101",
+          "accepted_at": "7c537f179",
+          "digest": "ee14750060461c26cafee75ad0b4d6cc678b8d5d32b4b0625cad23cf9d73dbf2",
           "verdict": "docs/test-verdicts/7.197.00/pytest-7eac9f0e17f0.md",
           "rejections": []
         },
@@ -4233,9 +4233,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_admin_deleted_project_404.py::test_a_never_made_projects_sub_routes_answer_an_admin_the_projects_404[copy-sources]",
           "written_by": "voc-mp-d/author",
-          "accepted_by": "voc-eval/100",
-          "accepted_at": "0974c6d95",
-          "digest": "f0de1a76976fba2ee11527ac438949924ca29a3bd596b4b5afa6f6cd99677d42",
+          "accepted_by": "voc-eval/101",
+          "accepted_at": "7c537f179",
+          "digest": "ee14750060461c26cafee75ad0b4d6cc678b8d5d32b4b0625cad23cf9d73dbf2",
           "verdict": "docs/test-verdicts/7.197.00/pytest-c542f905e3ab.md",
           "rejections": []
         },
@@ -4243,9 +4243,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_admin_deleted_project_404.py::test_an_admin_finishes_a_delete_that_began_and_stopped",
           "written_by": "voc-mp-d/author",
-          "accepted_by": "voc-eval/100",
-          "accepted_at": "0974c6d95",
-          "digest": "f0de1a76976fba2ee11527ac438949924ca29a3bd596b4b5afa6f6cd99677d42",
+          "accepted_by": "voc-eval/101",
+          "accepted_at": "7c537f179",
+          "digest": "ee14750060461c26cafee75ad0b4d6cc678b8d5d32b4b0625cad23cf9d73dbf2",
           "verdict": "docs/test-verdicts/7.197.00/pytest-5495b4684d78.md",
           "rejections": []
         },
@@ -4253,9 +4253,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_admin_deleted_project_404.py::test_a_finished_delete_answers_the_admin_404",
           "written_by": "voc-mp-d/author",
-          "accepted_by": "voc-eval/100",
-          "accepted_at": "0974c6d95",
-          "digest": "f0de1a76976fba2ee11527ac438949924ca29a3bd596b4b5afa6f6cd99677d42",
+          "accepted_by": "voc-eval/101",
+          "accepted_at": "7c537f179",
+          "digest": "ee14750060461c26cafee75ad0b4d6cc678b8d5d32b4b0625cad23cf9d73dbf2",
           "verdict": "docs/test-verdicts/7.197.00/pytest-bfedf0e9e40f.md",
           "rejections": []
         },
@@ -4263,9 +4263,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_admin_deleted_project_404.py::test_a_never_made_projects_delete_answers_the_admin_404_and_writes_nothing",
           "written_by": "voc-mp-d/author",
-          "accepted_by": "voc-eval/100",
-          "accepted_at": "0974c6d95",
-          "digest": "f0de1a76976fba2ee11527ac438949924ca29a3bd596b4b5afa6f6cd99677d42",
+          "accepted_by": "voc-eval/101",
+          "accepted_at": "7c537f179",
+          "digest": "ee14750060461c26cafee75ad0b4d6cc678b8d5d32b4b0625cad23cf9d73dbf2",
           "verdict": "docs/test-verdicts/7.197.00/pytest-85caaa6542b9.md",
           "rejections": []
         },
@@ -4273,13 +4273,120 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_admin_deleted_project_404.py::test_a_live_projects_route_reads_meta_once_for_an_admin_as_for_an_owner[deployment-admin]",
           "written_by": "voc-mp-d/author",
-          "accepted_by": "voc-eval/100",
-          "accepted_at": "0974c6d95",
-          "digest": "f0de1a76976fba2ee11527ac438949924ca29a3bd596b4b5afa6f6cd99677d42",
+          "accepted_by": "voc-eval/101",
+          "accepted_at": "7c537f179",
+          "digest": "ee14750060461c26cafee75ad0b4d6cc678b8d5d32b4b0625cad23cf9d73dbf2",
           "verdict": "docs/test-verdicts/7.197.00/pytest-170d5abdb928.md",
           "rejections": [],
           "replaced_by": "voc-mp-d/author",
           "replaces": "voc-datalake/lambda/api/test/test_admin_deleted_project_404.py::test_a_live_projects_route_reads_meta_once_for_an_admin_as_for_an_owner[owner]"
+        }
+      ],
+      "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.198.00",
+      "aliases": [
+        "7.198.0"
+      ],
+      "title": "A fix, the cause-level follow-up of 7.150.00: the deployment admin's existence check moves into the project gate itself, so every caller of the gate answers its admins the same 404 for a missing or d…",
+      "source": {
+        "changelog": "7.198.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_project_gate.py::TestRequireProjectLevel::test_an_admin_is_decided_without_roles_but_reads_meta_once_for_its_existence",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/101",
+          "accepted_at": "7c537f179",
+          "digest": "b2397c9670def7c0eabe0ecafb01e19cbfbc97734d6976cf7ed46d8ae5701b95",
+          "verdict": "docs/test-verdicts/7.198.00/pytest-6912e43f3ea7.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_project_gate.py::TestRequireProjectLevel::test_an_admins_missing_or_deleted_project_is_the_projects_404[deleted]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/101",
+          "accepted_at": "7c537f179",
+          "digest": "b2397c9670def7c0eabe0ecafb01e19cbfbc97734d6976cf7ed46d8ae5701b95",
+          "verdict": "docs/test-verdicts/7.198.00/pytest-daaf9138d86b.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_project_gate.py::TestRequireProjectLevel::test_the_projects_own_delete_reaches_a_stopped_delete_never_a_finished_one",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/101",
+          "accepted_at": "7c537f179",
+          "digest": "b2397c9670def7c0eabe0ecafb01e19cbfbc97734d6976cf7ed46d8ae5701b95",
+          "verdict": "docs/test-verdicts/7.198.00/pytest-d0c0d6e56808.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_ballots_project_access.py::test_a_tombstoned_project_reads_as_missing_for_the_deployments_admins_too",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/101",
+          "accepted_at": "7c537f179",
+          "digest": "0ff340268a9817529aa2832ddd3263f61527cdf546d481728f8bb77ab6337c98",
+          "verdict": "docs/test-verdicts/7.198.00/pytest-c757b618ef2c.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_project_gate.py::TestRequireProjectLevel::test_a_clean_up_route_keeps_the_admins_pass_without_a_read",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/101",
+          "accepted_at": "7c537f179",
+          "digest": "b2397c9670def7c0eabe0ecafb01e19cbfbc97734d6976cf7ed46d8ae5701b95",
+          "verdict": "docs/test-verdicts/7.198.00/pytest-27b6f618185c.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_project_gate.py::test_an_admins_pin_reads_its_project_once_and_never_names_a_deleted_one[deleted]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/101",
+          "accepted_at": "7c537f179",
+          "digest": "b2397c9670def7c0eabe0ecafb01e19cbfbc97734d6976cf7ed46d8ae5701b95",
+          "verdict": "docs/test-verdicts/7.198.00/pytest-39da4d606f27.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_library_routes.py::test_an_admins_link_to_a_deleted_project_is_refused_as_for_anyone",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/101",
+          "accepted_at": "7c537f179",
+          "digest": "3f4b16acdd74d4be32e7cdc0e8e42f5402f0c1c8d90ae103b7c5616562dd8bda",
+          "verdict": "docs/test-verdicts/7.198.00/pytest-31ac89f2789f.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_ballots_project_access.py::test_an_admin_still_reads_and_closes_a_deleted_projects_vote",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/101",
+          "accepted_at": "7c537f179",
+          "digest": "0ff340268a9817529aa2832ddd3263f61527cdf546d481728f8bb77ab6337c98",
+          "verdict": "docs/test-verdicts/7.198.00/pytest-6a571cfa8479.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_projects_prioritization_ballots.py::TestOnlyAnAdminDeletesARow::test_an_admin_still_deletes_a_row_whose_project_is_gone",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/101",
+          "accepted_at": "7c537f179",
+          "digest": "f96b1c49ffdab1aa0ae759a6b6b339fbacc1b9ffe824722908ae9e53a2207fd9",
+          "verdict": "docs/test-verdicts/7.198.00/pytest-4eb31f19fd0d.md",
+          "rejections": []
         }
       ],
       "e2e": [],

@@ -518,7 +518,7 @@ def _existing_row(row_id: str, *, workspace: 'WorkspaceScope | None') -> dict | 
 
 
 def _require_project_level(project_id: Any, level: str, missing_message: str, *,
-                           workspace: 'WorkspaceScope | None') -> None:
+                           workspace: 'WorkspaceScope | None', for_cleanup: bool = False) -> None:
     """The caller's access to ``project_id`` at ``level``, or the contract's refusal.
 
     A caller who cannot even VIEW the project gets ``missing_message`` as a 404 —
@@ -543,7 +543,7 @@ def _require_project_level(project_id: Any, level: str, missing_message: str, *,
         return project_gate.read_gate_meta(projects, project_id, workspace=workspace)
 
     project_gate.require_project_level(read_meta, caller, level, missing_message=missing_message,
-                                       workspace=workspace, membership=None)
+                                       workspace=workspace, membership=None, for_cleanup=for_cleanup)
 
 
 def _require_row_project_edit(row: dict, *, workspace: 'WorkspaceScope | None') -> None:
@@ -591,8 +591,9 @@ def _require_session_project_level(item: dict, level: str, *, workspace: 'Worksp
     (`BALLOT_ROWS_STORE`).
     """
     require_deployment(workspace, BALLOT_ROWS_STORE)
+    # Both callers (a vote's status read and its close) are the delete's clean-up: an admin keeps the pass (7.198.00).
     _require_project_level(_session_project_id(item, workspace=workspace), level, 'Voting session not found',
-                           workspace=workspace)
+                           workspace=workspace, for_cleanup=True)
 
 
 def _project_gone(project_id: Any, *, workspace: 'WorkspaceScope | None') -> bool:

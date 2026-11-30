@@ -3,7 +3,7 @@
 The gate decides a deployment admin without reading the project's META (shared/project_gate.py
 ``require_project_level``), so before 7.197.00 a deleted project's sub-routes (its product documents, its jobs, its
 persona copy sources) answered an admin 200 with empty results, where every other caller got the project's 404. Now
-the middleware reads META for an admin too (api/projects_handler.py ``_require_live_for_admin``). The project's own
+the gate reads META for an admin too (shared/project_gate.py ``_require_live_for_admin``, since 7.198.00). The project's own
 delete still reaches a project whose delete began and stopped, so an admin's retry finishes it.
 
 The cases drive the real handler through test_document_review_routes.py's moto world (project ``p1``, its owner, a

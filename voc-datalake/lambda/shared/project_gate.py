@@ -18,7 +18,7 @@ from shared.company_personas import is_company_container
 from shared.exceptions import AuthorizationError, NotFoundError, ValidationError
 from shared.gate_reads import read_gate_item
 from shared.project_access import Caller, ProjectAccess, WorkspaceMembership
-from shared.project_writes import PROJECT_DELETION_ATTRIBUTE, is_project_tombstone
+from shared.project_writes import PROJECT_DELETED_STATUS, PROJECT_DELETION_ATTRIBUTE, is_project_tombstone
 from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.ws_repo import WorkspaceScope
 
@@ -77,6 +77,20 @@ def read_gate_meta(table: Any, project_id: str, *, workspace: WorkspaceScope | N
     )
 
 
+def _require_live_for_admin(read_meta: Callable[[], dict | None], missing_message: str, *,
+                            reach_a_stopped_delete: bool) -> None:
+    """A deployment admin's project must exist (since 7.198.00; the projects API's routes since 7.197.00): its META,
+    read once, missing or a tombstone answers ``missing_message`` as everyone's 404. ``reach_a_stopped_delete``: the
+    project's own delete still reaches a project whose delete began and stopped (``deletion_started_at``, status
+    ``deleting``: its retry finishes it); a finished delete (``status: deleted``) is gone for it too."""
+    meta = read_meta()
+    if not meta:
+        raise NotFoundError(missing_message)
+    gone = meta.get('status') == PROJECT_DELETED_STATUS if reach_a_stopped_delete else is_project_tombstone(meta)
+    if gone:
+        raise NotFoundError(missing_message)
+
+
 def require_project_level(
     read_meta: Callable[[], dict | None],
     caller: Caller,
@@ -85,12 +99,18 @@ def require_project_level(
     missing_message: str = PROJECT_NOT_FOUND,
     workspace: WorkspaceScope | None,
     membership: WorkspaceMembership | None,
+    reach_a_stopped_delete: bool = False,
+    for_cleanup: bool = False,
 ) -> ProjectAccess:
     """The caller's access at ``level`` or above, else the prescribed refusal.
 
-    The deployment's project (``workspace`` None, no ``membership``): the deployment's admins are decided
-    without a read (``read_meta`` is not called), so every admin path costs what it did before per-project
-    permissions existed.
+    The deployment's project (``workspace`` None, no ``membership``): the deployment's admins are decided without
+    the project's roles, but since 7.198.00 their project's META is read once too (``_require_live_for_admin``), so
+    a missing or deleted project answers them the same 404 as everyone, on every caller of this gate (the projects
+    API, the ballots, the documents library's links, an MCP credential's pin). ``reach_a_stopped_delete`` is the
+    project's own delete's. ``for_cleanup``: a route that tidies what a project's delete leaves behind (the board
+    admin's delete of a deleted project's row, a vote's close and its status read) keeps the admin's pass without the
+    read, as before 7.198.00.
 
     A workspace's project (since 7.101.00, slice 3h-S2): decided from ``membership``, the caller's membership of
     that workspace as the route resolved it (shared/workspace.py ``membership_of``; any other, or none, is a
@@ -103,6 +123,8 @@ def require_project_level(
     project_access.require_membership(caller, workspace=workspace, membership=membership)
     if membership is None:
         if caller.is_admin:
+            if not for_cleanup:
+                _require_live_for_admin(read_meta, missing_message, reach_a_stopped_delete=reach_a_stopped_delete)
             return ProjectAccess(role=project_access.ROLE_ADMIN)
     elif not project_access.workspace_admits(caller, membership):
         raise NotFoundError(missing_message)
@@ -122,9 +144,9 @@ def require_viewable_pin(table: Any, project_id: object, caller: Caller, *,
                          membership: WorkspaceMembership | None) -> str | None:
     """The optional project pin of an MCP credential (token or OAuth grant), which ``caller`` must be able to view.
 
-    ``None`` / ``''`` = no pin. Checked for the deployment's admins too (who skip the access gate), so a pin
-    always names a project that exists. Raises ValidationError (malformed id), NotFoundError or
-    AuthorizationError. In a workspace, ``membership`` decides it as in ``require_project_level``, whose read
+    ``None`` / ``''`` = no pin. Checked for the deployment's admins too (the gate reads their project's META since
+    7.198.00), so a pin always names a project that exists and is not deleted. Raises ValidationError (malformed
+    id), NotFoundError or AuthorizationError. In a workspace, ``membership`` decides it as in ``require_project_level``, whose read
     already proves the project is there (a workspace admin's included).
     """
     project_access.require_membership(caller, workspace=workspace, membership=membership)
@@ -134,8 +156,6 @@ def require_viewable_pin(table: Any, project_id: object, caller: Caller, *,
         raise ValidationError('project_id is not a valid project id')
     require_project_level(lambda: read_gate_meta(table, project_id, workspace=workspace), caller,
                           project_access.LEVEL_VIEW, workspace=workspace, membership=membership)
-    if membership is None and caller.is_admin and not read_gate_meta(table, project_id, workspace=workspace):
-        raise NotFoundError(PROJECT_NOT_FOUND)
     return project_id
 
 

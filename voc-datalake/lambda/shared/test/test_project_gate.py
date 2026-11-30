@@ -105,15 +105,45 @@ class TestReadGateMeta:
 
 
 class TestRequireProjectLevel:
-    def test_admins_skip_the_read(self):
-        read = MagicMock()
+    def test_an_admin_is_decided_without_roles_but_reads_meta_once_for_its_existence(self):
+        """Since 7.198.00 a deployment admin's project must exist: its META is read once, and its roles never
+        decide the answer."""
+        read = MagicMock(return_value={'pk': 'PROJECT#p1', 'sk': 'META', 'visibility': 'private', 'members': {}})
 
         access = project_gate.require_project_level(
             read, Caller(subject='a', is_admin=True), project_access.LEVEL_MANAGE, workspace=None, membership=None,
         )
 
         assert access.role == project_access.ROLE_ADMIN
+        read.assert_called_once_with()
+
+    @pytest.mark.parametrize('meta', [None, {'pk': 'PROJECT#p1', 'sk': 'META', 'status': 'deleted'},
+                                      {'pk': 'PROJECT#p1', 'sk': 'META', 'deletion_started_at': 'x',
+                                       'status': 'deleting'}],
+                             ids=['missing', 'deleted', 'being-deleted'])
+    def test_an_admins_missing_or_deleted_project_is_the_projects_404(self, meta):
+        with pytest.raises(NotFoundError):
+            project_gate.require_project_level(lambda: meta, Caller(subject='a', is_admin=True),
+                                               project_access.LEVEL_VIEW, workspace=None, membership=None)
+
+    def test_a_clean_up_route_keeps_the_admins_pass_without_a_read(self):
+        read = MagicMock(return_value=None)
+        access = project_gate.require_project_level(read, Caller(subject='a', is_admin=True),
+                                                    project_access.LEVEL_EDIT, workspace=None, membership=None,
+                                                    for_cleanup=True)
+        assert access.role == project_access.ROLE_ADMIN
         read.assert_not_called()
+
+    def test_the_projects_own_delete_reaches_a_stopped_delete_never_a_finished_one(self):
+        stopped = {'pk': 'PROJECT#p1', 'sk': 'META', 'deletion_started_at': 'x', 'status': 'deleting'}
+        admin = Caller(subject='a', is_admin=True)
+        access = project_gate.require_project_level(lambda: stopped, admin, project_access.LEVEL_MANAGE,
+                                                    workspace=None, membership=None, reach_a_stopped_delete=True)
+        assert access.role == project_access.ROLE_ADMIN
+        with pytest.raises(NotFoundError):
+            project_gate.require_project_level(lambda: {**stopped, 'status': 'deleted'}, admin,
+                                               project_access.LEVEL_MANAGE, workspace=None, membership=None,
+                                               reach_a_stopped_delete=True)
 
     def test_owner_may_manage(self):
         access = project_gate.require_project_level(
@@ -135,3 +165,22 @@ class TestRequireProjectLevel:
                 lambda: None, Caller(subject=OWNER), project_access.LEVEL_VIEW,
                 missing_message='Board not found', workspace=None, membership=None,
             )
+
+
+@pytest.mark.parametrize(('stored', 'refused'), [
+    ({'pk': 'PROJECT#' + 'p' * 26, 'sk': 'META', 'visibility': 'private'}, False),
+    ({'pk': 'PROJECT#' + 'p' * 26, 'sk': 'META', 'status': 'deleted'}, True),
+    (None, True),
+], ids=['live', 'deleted', 'missing'])
+def test_an_admins_pin_reads_its_project_once_and_never_names_a_deleted_one(monkeypatch, stored, refused):
+    """An MCP credential's pin, for a deployment admin: the gate's one META read decides it (since 7.198.00 a
+    deleted project is refused too, not only a missing one), and nothing reads it a second time."""
+    read = MagicMock(return_value=stored)
+    monkeypatch.setattr(project_gate, 'read_gate_meta', read)
+    admin = Caller(subject='a', is_admin=True)
+    if refused:
+        with pytest.raises(NotFoundError):
+            project_gate.require_viewable_pin(object(), 'p' * 26, admin, workspace=None, membership=None)
+    else:
+        assert project_gate.require_viewable_pin(object(), 'p' * 26, admin, workspace=None, membership=None) == 'p' * 26
+    assert read.call_count == 1

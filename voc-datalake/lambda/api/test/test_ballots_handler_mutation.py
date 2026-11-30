@@ -800,6 +800,7 @@ class TestTheProjectGateIsConsultedExactlyWhenThereIsAProject:
         assert (caller, level) == (gate.caller_from_event.return_value, 'view')
         assert gate.require_project_level.call_args.kwargs == {
             'missing_message': 'Voting session not found', 'workspace': None, 'membership': None,
+            'for_cleanup': True,  # a vote's status read is the delete's clean-up (7.198.00)
         }
         gate.read_gate_meta.assert_called_once_with('projects', gated_on, workspace=None)
 
@@ -826,7 +827,7 @@ class TestTheProjectGateIsConsultedExactlyWhenThereIsAProject:
         assert gate.require_project_level.call_args.kwargs == {
             'missing_message': 'that prioritization row does not exist; reload the page and '
                                'reopen the vote',
-            'workspace': None, 'membership': None,
+            'workspace': None, 'membership': None, 'for_cleanup': False,
         }
         gate.read_gate_meta.assert_called_once_with('projects', 'p1', workspace=None)
 

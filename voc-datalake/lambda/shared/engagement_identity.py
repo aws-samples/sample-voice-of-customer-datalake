@@ -23,7 +23,6 @@ from shared.exceptions import AuthorizationError, ConfigurationError, NotFoundEr
 from shared.project_access import LEVEL_VIEW, claim_text, claims_from_event
 from shared.project_gate import PROJECT_NOT_FOUND, caller_from_event, read_gate_meta, require_project_level
 from shared.project_keys import PROJECT_GATE_STORE, require_deployment
-from shared.project_writes import is_project_tombstone
 from shared.row_ids import OPAQUE_ID_RE
 from shared.tables import get_projects_table
 from shared.ws_repo import WorkspaceScope
@@ -106,8 +105,6 @@ def verified_email(event: Mapping[str, Any]) -> str:
     return email
 
 
-
-
 def require_project_access(event: Mapping[str, Any], project_id: object, level: str, *,
                            workspace: WorkspaceScope | None) -> str:
     """The project id when the app caller has ``level`` on it (404 without view, 403 without the level).
@@ -121,11 +118,10 @@ def require_project_access(event: Mapping[str, Any], project_id: object, level: 
     table = get_projects_table()
     if table is None:
         raise ConfigurationError('PROJECTS_TABLE not configured')
-    # Read even for an admin (the gate skips the read for them): a missing project is never linked.
-    meta = read_gate_meta(table, project_id, workspace=workspace)
-    if meta is None or is_project_tombstone(meta):
-        raise NotFoundError(PROJECT_NOT_FOUND)
-    require_project_level(lambda: meta, caller_from_event(event), level, workspace=workspace, membership=None)
+    # The gate reads META for every caller, an admin included (since 7.198.00): a missing or deleted project is never
+    # linked.
+    require_project_level(lambda: read_gate_meta(table, project_id, workspace=workspace), caller_from_event(event),
+                          level, workspace=workspace, membership=None)
     return project_id
 
 

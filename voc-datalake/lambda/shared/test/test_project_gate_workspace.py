@@ -279,11 +279,12 @@ def test_the_deployments_path_takes_no_membership_and_is_unchanged():
     assert pa.resolve_access(meta, Caller(subject=STRANGER), workspace=None, membership=None).role == pa.ROLE_EDITOR
     assert pa.resolve_access(meta, Caller(subject=STRANGER, is_admin=True), workspace=None,
                              membership=None).role == pa.ROLE_ADMIN
-    read = MagicMock()
+    # Since 7.198.00 a deployment admin's project is read once for its existence; its roles still decide nothing.
+    read = MagicMock(return_value=meta)
     access = project_gate.require_project_level(read, Caller(subject=STRANGER, is_admin=True), pa.LEVEL_MANAGE,
                                                 workspace=None, membership=None)
     assert access.role == pa.ROLE_ADMIN
-    read.assert_not_called()
+    read.assert_called_once_with()
 
 
 @pytest.mark.parametrize('function', [pa.resolve_access, pa.sharing_summary, project_gate.require_project_level,

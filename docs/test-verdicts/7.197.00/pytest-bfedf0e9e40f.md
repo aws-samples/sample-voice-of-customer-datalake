@@ -1,12 +1,12 @@
 ---
 item: 7.197.00
 test: voc-datalake/lambda/api/test/test_admin_deleted_project_404.py::test_a_finished_delete_answers_the_admin_404
-digest: f0de1a76976fba2ee11527ac438949924ca29a3bd596b4b5afa6f6cd99677d42
+digest: ee14750060461c26cafee75ad0b4d6cc678b8d5d32b4b0625cad23cf9d73dbf2
 verdict: ACCEPT
-evaluator: voc-eval/100
+evaluator: voc-eval/101
 author: voc-mp-d/author
-sha: 0974c6d95
-tree: e7556987e5796f36dab32cd004871ff7c39cfc00
+sha: 7c537f179
+tree: 35dc5853f12e837a980be82eac8f4b5942b93c6e
 checks:
   tests_item: true
   real_path: true
@@ -26,24 +26,24 @@ A fix (P3, from a live check): a deleted or never-made project answers the deplo
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/api/test/test_admin_deleted_project_404.py::test_a_finished_delete_answers_the_admin_404
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 0974c6d95, the carry's base.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 7c537f179, the carry's base.
 
 ## Break
 
 A finished delete (`status: deleted`) is no longer gone for the project's own `DELETE`.
 
 ```diff
-diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
---- a/voc-datalake/lambda/api/projects_handler.py
-+++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -259,7 +259,7 @@
-     meta = _gate_meta(project_id, workspace)
+diff --git a/voc-datalake/lambda/shared/project_gate.py b/voc-datalake/lambda/shared/project_gate.py
+--- a/voc-datalake/lambda/shared/project_gate.py
++++ b/voc-datalake/lambda/shared/project_gate.py
+@@ -86,7 +86,7 @@
+     meta = read_meta()
      if not meta:
-         raise NotFoundError(project_gate.PROJECT_NOT_FOUND)
--    gone = meta.get('status') == PROJECT_DELETED_STATUS if finishing_a_delete else is_project_tombstone(meta)
-+    gone = False if finishing_a_delete else is_project_tombstone(meta)
+         raise NotFoundError(missing_message)
+-    gone = meta.get('status') == PROJECT_DELETED_STATUS if reach_a_stopped_delete else is_project_tombstone(meta)
++    gone = False if reach_a_stopped_delete else is_project_tombstone(meta)
      if gone:
-         raise NotFoundError(project_gate.PROJECT_NOT_FOUND)
+         raise NotFoundError(missing_message)
  
 ```
 
@@ -55,29 +55,29 @@ voc-datalake/lambda/api/test/test_admin_deleted_project_404.py F         [100%]
 voc-datalake/lambda/api/test/test_admin_deleted_project_404.py:93: in test_a_finished_delete_answers_the_admin_404
 E   assert 500 == 404
 FAILED voc-datalake/lambda/api/test/test_admin_deleted_project_404.py::test_a_finished_delete_answers_the_admin_404
-========================= 1 failed, 1 warning in 0.72s =========================
+========================= 1 failed, 1 warning in 0.74s =========================
 ```
 
 ## Green
 
-After `projects_handler.py` was copied back and compared byte-identical:
+After `project_gate.py` was copied back and compared byte-identical:
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_admin_deleted_project_404.py .         [100%]
-========================= 1 passed, 1 warning in 0.66s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_admin_deleted_project_404.py .         [100%]
-========================= 1 passed, 1 warning in 0.64s =========================
+========================= 1 passed, 1 warning in 0.67s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_admin_deleted_project_404.py .         [100%]
-========================= 1 passed, 1 warning in 0.64s =========================
+========================= 1 passed, 1 warning in 0.68s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_admin_deleted_project_404.py .         [100%]
+========================= 1 passed, 1 warning in 0.69s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -91,3 +91,4 @@ voc-datalake/lambda/api/test/test_admin_deleted_project_404.py .         [100%]
 - **Stable.** Green 3/3 after the restore (and its file, 24 passed, before the breaks); no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval/100 on voc-lead's carry of 7.150.00 as 7.197.00 (tree e7556987, at 0974c6d95): the same behaviour break, on the carried projects_handler.py; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval/101 on voc-lead's carry of 7.160.00 as 7.198.00 (tree 35dc5853, at 7c537f179; 7.160.00 moves the admin's existence check from the projects API's middleware into the project gate, so this test's digest moved): the same rule broken where it now lives; the Break, Red and Green above are this run's.

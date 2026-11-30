@@ -330,6 +330,16 @@ def test_a_project_link_must_name_a_project_the_caller_sees(library):
     assert (status, body['item']['project_id']) == (201, 'proj_open')
 
 
+def test_an_admins_link_to_a_deleted_project_is_refused_as_for_anyone(library):
+    """Since 7.198.00 the gate reads a deployment admin's project too: a link naming a deleted project is the same 404
+    for an admin as for anyone, and no item is made."""
+    library.table.put_item(Item={'pk': 'PROJECT#proj_gone', 'sk': 'META', 'project_id': 'proj_gone',
+                                 'visibility': 'public', 'status': 'deleted'})
+    status, _body = library.call('POST', '/projects/library', caller=ADMIN, body={
+        'filename': 'a.pdf', 'content_type': 'application/pdf', 'bytes': 10, 'project_id': 'proj_gone'})
+    assert status == 404
+
+
 def test_only_an_admin_or_the_uploader_deletes_and_every_trace_goes(library):
     item = library.upload(REPORT)
     item_id = item['item_id']

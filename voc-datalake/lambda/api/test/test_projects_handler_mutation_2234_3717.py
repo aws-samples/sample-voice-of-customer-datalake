@@ -172,7 +172,8 @@ class TestTheProjectRead:
         aggregates = FakeAggregatesTable()
         status, body = _compose_row(aggregates, projects, api_gateway_event, lambda_context,
                                     body=P1_PRD1)
-        assert (status, body['error']) == (404, 'Project p1 not found')
+        # The gate's 404 comes first since 7.198.00 (it reads a deployment admin's project too).
+        assert (status, body['error']) == (404, 'Project not found')
         assert aggregates.put_item_calls == []
 
 
@@ -278,7 +279,7 @@ class TestTheComposeRoute:
 
 def _gate_refusing(refused_project_id: str) -> MagicMock:
     """A `_project_access_for` double that 404s `refused_project_id` and admits the rest."""
-    def gate(project_id, _caller, _level, _scope):
+    def gate(project_id, _caller, _level, _scope, **_keywords):
         if project_id == refused_project_id:
             raise NotFoundError(f'gated: {project_id}')
 
@@ -638,7 +639,7 @@ class TestTheDeleteRoute:
         with patch('projects_handler._require_row_project_edit', gate):
             status, body = _delete_row(_seeded_row1(), api_gateway_event, lambda_context, 'row-1')
         assert (status, body['error']) == (404, 'gated')
-        gate.assert_called_once_with('p1')
+        gate.assert_called_once_with('p1', for_cleanup=True)
 
     def test_a_row_without_a_project_is_not_gated(self, api_gateway_event, lambda_context):
         aggregates = _seeded_row1()

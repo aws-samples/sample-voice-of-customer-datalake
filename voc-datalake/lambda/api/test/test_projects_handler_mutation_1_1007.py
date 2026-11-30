@@ -36,6 +36,7 @@ from module_reload_fixtures import reload_cycle
 
 import projects_handler
 from shared import methodology
+from shared import project_gate as _gate_module
 from shared.category_access import SCOPE_CONFIG_KEY, CategoryScope
 from shared.exceptions import AuthorizationError, ConfigurationError, ServiceError
 from shared.project_access import ROLE_ADMIN, Caller, ProjectAccess
@@ -429,6 +430,9 @@ class TestAJobForAMissingProject:
 # Duplicate: the target's validation and its own gate.
 # ---------------------------------------------------------------------------
 
+#: The gate's real admin existence read, before admin_live's autouse stub replaces it (7.198.00).
+_REAL_ADMIN_LIVE_CHECK = _gate_module._require_live_for_admin
+
 class TestTheDuplicateTarget:
     @pytest.mark.parametrize('target', [None, '', 7, ' p2', 'p2 ', 'p' * 129])
     def test_an_unusable_target_is_refused(self, world, target):
@@ -449,7 +453,10 @@ class TestTheDuplicateTarget:
         assert status == 200
         dup.assert_called_once_with('p1', 'd1', target, workspace=None)
 
-    def test_a_missing_target_is_404_for_an_admin(self, world):
+    def test_a_missing_target_is_404_for_an_admin(self, world, monkeypatch):
+        """The gate's own read of the target (an admin's since 7.198.00; this suite stubs it, admin_live.py), not a
+        second existence read, refuses a target that does not exist."""
+        monkeypatch.setattr(_gate_module, '_require_live_for_admin', _REAL_ADMIN_LIVE_CHECK)
         with patch.object(projects_handler, 'duplicate_document') as duplicate:
             status, body, _ = world.call('POST', '/projects/p1/documents/d1/duplicate',
                                          body={'target_project_id': 'nope'})

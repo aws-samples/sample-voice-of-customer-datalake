@@ -179,7 +179,6 @@ from shared.project_keys import (
 )
 from shared.project_request_scope import DEPLOYMENT, ProjectScope
 from shared.project_writes import (
-    PROJECT_DELETED_STATUS,
     PROJECT_DELETION_ATTRIBUTE,
     is_project_tombstone,
     is_verification_fixture,
@@ -247,35 +246,23 @@ def _gate_meta(project_id: str, workspace: WorkspaceScope | None) -> dict | None
     return project_gate.read_gate_meta(table, project_id, workspace=workspace)
 
 
-def _require_live_for_admin(project_id: str, workspace: WorkspaceScope | None, *, finishing_a_delete: bool) -> None:
-    """The one 404 of a project that does not exist, or is deleted, for the deployment's admins too (since 7.197.00).
-
-    The gate decides a deployment admin without reading META (shared/project_gate.py ``require_project_level``), so
-    before this a deleted or never-made project's sub-routes answered an admin 200 with empty results. One projected
-    read of META, the gate's own. The project's own delete (``DELETE /projects/{id}``) still reaches a project whose
-    delete began and stopped (its tombstone carries ``deletion_started_at``; the retry finishes it: api/projects.py
-    ``delete_project``); a finished delete (``status: deleted``) is gone for it too.
-    """
-    meta = _gate_meta(project_id, workspace)
-    if not meta:
-        raise NotFoundError(project_gate.PROJECT_NOT_FOUND)
-    gone = meta.get('status') == PROJECT_DELETED_STATUS if finishing_a_delete else is_project_tombstone(meta)
-    if gone:
-        raise NotFoundError(project_gate.PROJECT_NOT_FOUND)
-
-
-def _project_access_for(project_id: str, caller: Caller, level: str, scope: ProjectScope) -> ProjectAccess:
+def _project_access_for(project_id: str, caller: Caller, level: str, scope: ProjectScope, *,
+                        reach_a_stopped_delete: bool = False, for_cleanup: bool = False) -> ProjectAccess:
     """The caller's access, or the refusal the HTTP contract prescribes, decided in the request's ``scope`` (the
     deployment's projects, or a workspace's from the caller's membership there: shared/project_request_scope.py).
 
     The company persona library's reserved container (shared/company_personas.py) is not a
-    project: every ``/projects/{id}/...`` route answers it 404, admins included.
+    project: every ``/projects/{id}/...`` route answers it 404, admins included. A deployment admin's missing or
+    deleted project is the same 404 (the gate reads its META, since 7.197.00 here and 7.198.00 in the gate itself);
+    ``reach_a_stopped_delete``: the project's own delete still reaches a delete that began and stopped;
+    ``for_cleanup``: a route that tidies what a delete left (the board admin's row delete) keeps the admin's pass.
     """
     if is_company_container(project_id):
         raise NotFoundError(project_gate.PROJECT_NOT_FOUND)
     return project_gate.require_project_level(
         lambda: _gate_meta(project_id, scope.workspace), caller, level,
-        workspace=scope.workspace, membership=scope.membership,
+        workspace=scope.workspace, membership=scope.membership, reach_a_stopped_delete=reach_a_stopped_delete,
+        for_cleanup=for_cleanup,
     )
 
 
@@ -512,9 +499,8 @@ def project_access_middleware(app, next_middleware):
         # the gate and the route address one project.
         project_id, rest = route
         level = project_access.required_level(method, rest)
-        access = _project_access_for(project_id, caller, level, scope)
-        if scope.membership is None and access.role == project_access.ROLE_ADMIN:
-            _require_live_for_admin(project_id, scope.workspace, finishing_a_delete=method == 'DELETE' and not rest)
+        access = _project_access_for(project_id, caller, level, scope,
+                                     reach_a_stopped_delete=method == 'DELETE' and not rest)
     app.append_context(**{_CALLER_CONTEXT_KEY: caller, _ACCESS_CONTEXT_KEY: access, _SCOPE_CONTEXT_KEY: scope})
     return next_middleware(app)
 
@@ -698,18 +684,20 @@ def _require_workspace_board_admin() -> None:
         raise AuthorizationError('Admin access required')
 
 
-def _require_row_project_edit(project_id: str) -> None:
-    """EDIT on the project a row is composed from; 404 without view, 403 view-only."""
-    _project_access_for(project_id, _request_caller(), project_access.LEVEL_EDIT, _request_scope())
+def _require_row_project_edit(project_id: str, *, for_cleanup: bool = False) -> None:
+    """EDIT on the project a row is composed from; 404 without view, 403 view-only. ``for_cleanup``: the board
+    admin's delete of a row whose project was deleted still passes (7.198.00)."""
+    _project_access_for(project_id, _request_caller(), project_access.LEVEL_EDIT, _request_scope(),
+                        for_cleanup=for_cleanup)
 
 
 def _require_project_exists(project_id: str, workspace: WorkspaceScope | None) -> None:
     """404 unless the project's META exists in ``workspace`` and is not a tombstone.
 
     The projects API's middleware has already read META for every caller of a project route (for a deployment
-    admin since 7.197.00, ``_require_live_for_admin``); this second, cheap read stays for the routes that write a
-    record keyed to the project before they look it up, and for a caller whose project is not the route's (a
-    duplicate's target), so none of them writes for a project that does not exist.
+    admin since 7.197.00, in the gate since 7.198.00: shared/project_gate.py ``_require_live_for_admin``); this
+    second, cheap read stays for the routes that write a record keyed to the project before they look it up, so none
+    of them writes for a project that does not exist.
 
     The company persona library's container is reached only through ``/company-personas``,
     whose admin-only writes create its META first (``ensure_company_personas_meta``); the
@@ -1545,8 +1533,8 @@ def api_duplicate_document(project_id: str, document_id: str):
     ):
         raise ValidationError('target_project_id is required')
     scope = _request_scope()
+    # The gate reads the target's META for every caller (an admin's since 7.198.00): a missing target is its 404.
     _project_access_for(target, _request_caller(), project_access.LEVEL_EDIT, scope)
-    _require_project_exists(target, scope.workspace)
     return duplicate_document(project_id, document_id, target, workspace=scope.workspace)
 
 
@@ -3980,11 +3968,11 @@ def api_delete_prioritization_row(row_id: str):
     row = _fetched_row(table, path_row_id)
     if row is None:
         raise NotFoundError('That prioritization row does not exist')
-    # A no-op today (the route is admin-only and admins hold every project), kept so
-    # relaxing `require_admin` cannot silently open private projects' rows.
+    # The route is admin-only and admins hold every project; kept so relaxing `require_admin` cannot silently open
+    # private projects' rows. A deleted project's row is still the admin's to delete (for_cleanup, 7.198.00).
     row_project = row.get('project_id')
     if isinstance(row_project, str) and row_project:
-        _require_row_project_edit(row_project)
+        _require_row_project_edit(row_project, for_cleanup=True)
 
     # Only a DEFAULT row needs a sibling, and only a default row pays the query that
     # looks for one: a row somebody composed is never the reason a project has a row
