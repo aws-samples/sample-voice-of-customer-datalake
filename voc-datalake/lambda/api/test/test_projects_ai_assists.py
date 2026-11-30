@@ -49,7 +49,7 @@ class _Assists:
                 p.start()
             try:
                 import projects
-                result = getattr(projects, func_name)('proj-1', body, category_scope=None)
+                result = getattr(projects, func_name)('proj-1', body, category_scope=None, workspace=None)
             finally:
                 for p in patches:
                     p.stop()
@@ -99,7 +99,7 @@ class TestSuggestResearchQuestions(_Assists):
         with patch('projects.projects_table', None):
             import projects
             with pytest.raises(ConfigurationError):
-                projects.suggest_research_questions('proj-1', {}, category_scope=None)
+                projects.suggest_research_questions('proj-1', {}, category_scope=None, workspace=None)
 
 
 class TestSuggestDocumentBrief(_Assists):
@@ -128,7 +128,7 @@ class TestSuggestDocumentBrief(_Assists):
         with patch('projects.projects_table', None):
             import projects
             with pytest.raises(ConfigurationError):
-                projects.suggest_document_brief('proj-1', {}, category_scope=None)
+                projects.suggest_document_brief('proj-1', {}, category_scope=None, workspace=None)
 
     def test_typed_title_and_description_reach_the_prompt_as_the_authors_intent(self):
         raw = json.dumps({'title': 'Offline mode', 'feature_idea': 'Expanded.'})
@@ -229,7 +229,7 @@ class TestAutofillPrfaqQuestions(_Assists):
         with patch('projects.projects_table', None):
             import projects
             with pytest.raises(ConfigurationError):
-                projects.autofill_prfaq_questions('proj-1', {}, category_scope=None)
+                projects.autofill_prfaq_questions('proj-1', {}, category_scope=None, workspace=None)
 
 
 class TestStrictJsonTokenHeadroom(_Assists):

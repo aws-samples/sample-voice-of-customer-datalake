@@ -792,7 +792,7 @@ def generate_report(project_id: str, body: dict) -> dict:
             'Add at least one product context field or upload an internal document before generating a report.'
         )
 
-    context_block = build_product_context_block(project_id, docs=docs)
+    context_block = build_product_context_block(project_id, docs=docs, workspace=None)
 
     from shared.prompts import get_response_language_instruction
     language_instruction = get_response_language_instruction(response_language)
@@ -869,7 +869,8 @@ def generate_report(project_id: str, body: dict) -> dict:
     return {'success': True, 'document': item}
 
 
-def build_product_context_block(project_id: str, docs: list[dict] | None = None) -> str:
+def build_product_context_block(project_id: str, docs: list[dict] | None = None, *,
+                                workspace: WorkspaceScope | None) -> str:
     """
     Build the {product_context} string that is injected into the PRD/PR-FAQ chains.
     Combines the structured context with the extracted text of READY uploaded docs,
@@ -889,10 +890,11 @@ def build_product_context_block(project_id: str, docs: list[dict] | None = None)
     the parameter cannot become a back door for the image descriptions rung 3
     owns.
 
-    The deployment's project only: its callers are the jobs and assists (jobs/document_generator, projects.py's
-    assists), each refused in a workspace until 3h-S8 threads them and their scope with it.
+    ``workspace``'s project (None: the deployment's): its context and its ready sources (each row's own text key,
+    under ``ws/{ws}/`` in a workspace). Since 3h-S8 the single-call assists pass their job's scope; the document
+    generator's PRD / PR-FAQ and the product report still name the deployment (their jobs are 3h-S8's later parts).
     """
-    ctx_resp = get_context(project_id, workspace=None)
+    ctx_resp = get_context(project_id, workspace=workspace)
     ctx = ctx_resp['context']
 
     sections: list[str] = []
@@ -916,7 +918,7 @@ def build_product_context_block(project_id: str, docs: list[dict] | None = None)
     bucket = os.environ.get('RAW_DATA_BUCKET')
     if bucket:
         ready = (
-            _injectable_docs(project_id, workspace=None) if docs is None
+            _injectable_docs(project_id, workspace=workspace) if docs is None
             else [d for d in docs if _is_injectable(d)]
         )
         ready.sort(key=lambda d: d.get('created_at', ''))

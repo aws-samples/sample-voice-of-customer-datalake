@@ -98,7 +98,7 @@ def _answer(matched: int | None, *, lower_bound: bool, estimated: bool) -> dict[
 
 def exact_count(feedback_table: Any, filters: dict, *, clock: Clock = time.monotonic) -> dict[str, Any]:
     """How many reviews the generation's own read admits, within ``EXACT_BUDGET_SECONDS``."""
-    request = context_request(feedback_table, filters)
+    request = context_request(feedback_table, filters, workspace=None)
     if request is None:
         return _answer(0, lower_bound=False, estimated=False)
     pool = read_context_pool(feedback_table, request, budget=WalkBudget(seconds=EXACT_BUDGET_SECONDS, clock=clock))
@@ -166,7 +166,7 @@ def estimate_count(
     feedback_table: Any, filters: dict, *, pages: int = ESTIMATE_SAMPLE_PAGES, clock: Clock = time.monotonic,
 ) -> dict[str, Any]:
     """A sampled estimate of :func:`exact_count`; ``matched`` None when the sample is too thin."""
-    request = context_request(feedback_table, filters)
+    request = context_request(feedback_table, filters, workspace=None)
     if request is None:
         return _answer(0, lower_bound=False, estimated=False)
     sample, complete = _scan_sample(feedback_table, pages)

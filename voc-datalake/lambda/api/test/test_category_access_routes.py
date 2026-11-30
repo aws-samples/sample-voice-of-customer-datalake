@@ -271,7 +271,7 @@ class TestProjectJobsCaptureScope:
         assert config['category_scope'] == self.EXPECTED
         # The worker reads under the stored scope, never one the body forged.
         with patch(f'projects.{target}', return_value={}) as assist:
-            projects_handler.ASSIST_WORK[job_type].run(config)
+            projects_handler.ASSIST_WORK[job_type].run(config, None)
         assert assist.call_args.kwargs['category_scope'] == self.EXPECTED
 
 
@@ -281,11 +281,11 @@ class TestSyncProjectReadsIgnoreAForgedScope:
         caller_scope = {'all': False, 'categories': ['delivery']}
         forged = {'days': 7, 'category_scope': {'all': True, 'categories': []}}
         with patch('projects.get_feedback_context', return_value=[]) as fetch:
-            projects.get_scoped_feedback_context(forged, 10, caller_scope)
+            projects.get_scoped_feedback_context(forged, 10, caller_scope, workspace=None)
         assert fetch.call_args.args[0] == {'days': 7, 'date_basis': 'imported', 'category_scope': caller_scope}
 
     def test_unscoped_reads_drop_a_forged_scope_too(self):
         import projects
         with patch('projects.get_feedback_context', return_value=[]) as fetch:
-            projects.get_scoped_feedback_context({'category_scope': {'all': True}}, 10, None)
+            projects.get_scoped_feedback_context({'category_scope': {'all': True}}, 10, None, workspace=None)
         assert fetch.call_args.args[0] == {'date_basis': 'imported'}

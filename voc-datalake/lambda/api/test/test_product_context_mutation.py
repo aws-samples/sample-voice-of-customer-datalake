@@ -799,7 +799,7 @@ class TestGenerateReport:
         report = _Report({'product_name': 'A' * 81})
         result = report.run({})
         report.injectable.assert_not_called()
-        report.block.assert_called_once_with('p1', docs=None)
+        report.block.assert_called_once_with('p1', docs=None, workspace=None)
         report.converse.assert_called_once_with(
             prompt='\n'.join(REPORT_USER_LINES),
             system_prompt=REPORT_SYSTEM,
@@ -845,7 +845,7 @@ class TestGenerateReport:
         report = _Report({'current_state': 'mvp'})
         report.run({})
         report.injectable.assert_not_called()
-        report.block.assert_called_once_with('p1', docs=None)
+        report.block.assert_called_once_with('p1', docs=None, workspace=None)
 
     @pytest.mark.usefixtures('table')
     def test_a_documents_only_project_hands_its_one_read_to_the_block(self):
@@ -853,7 +853,7 @@ class TestGenerateReport:
         report = _Report({}, docs=docs)
         report.run({})
         report.injectable.assert_called_once_with('p1', workspace=None)
-        report.block.assert_called_once_with('p1', docs=docs)
+        report.block.assert_called_once_with('p1', docs=docs, workspace=None)
 
     @pytest.mark.usefixtures('table')
     def test_nothing_to_summarize_is_refused_before_the_model(self):
@@ -885,7 +885,7 @@ def _context_block(ctx: dict, docs: list[dict] | None, bodies: dict[str, str] | 
     with patch.object(pc, 'get_context', return_value={'context': {**EMPTY_CONTEXT, **ctx}}), \
          patch.object(pc, '_injectable_docs', injectable), \
          patch.object(pc, '_s3', return_value=s3_serving(bodies or {})):
-        return pc.build_product_context_block('p1', docs=docs), injectable
+        return pc.build_product_context_block('p1', docs=docs, workspace=None), injectable
 
 
 def _fence(filename: str, body: str) -> str:
@@ -1000,7 +1000,7 @@ class TestDocumentSection:
         s3.get_object.side_effect = [BotoCoreError(), {'Body': MagicMock(read=lambda: b'\xffok')}]
         with patch.object(pc, 'get_context', return_value={'context': EMPTY_CONTEXT}), \
              patch.object(pc, '_s3', return_value=s3), patch.object(pc, 'logger') as log:
-            block = pc.build_product_context_block('p1', docs=[_doc('a', '1'), _doc('b', '2')])
+            block = pc.build_product_context_block('p1', docs=[_doc('a', '1'), _doc('b', '2')], workspace=None)
         log.warning.assert_called_once_with(
             'Failed reading extracted text for a: An unspecified error occurred'
         )

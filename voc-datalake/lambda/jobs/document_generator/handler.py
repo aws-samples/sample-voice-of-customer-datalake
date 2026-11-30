@@ -300,9 +300,10 @@ def _feedback_context(feedback_table, doc_config: dict) -> FeedbackSample:
         # The starter's scope, captured at job start (projects_handler).
         category_scope=category_access.scope_from_config(
             doc_config.get(category_access.SCOPE_CONFIG_KEY)),
+        workspace=None,
     )
     context, items_used, char_cap_applied = truncate_feedback_context(
-        format_feedback_for_llm(feedback_items, load_prompt_labels(_aggregates_table())), char_budget,
+        format_feedback_for_llm(feedback_items, load_prompt_labels(_aggregates_table(), workspace=None)), char_budget,
     )
     fetch_limit_reached = len(feedback_items) >= fetch_limit
     truncated = char_cap_applied or fetch_limit_reached
@@ -565,7 +566,7 @@ def _product_context(project_id: str) -> tuple[str, bool]:
     """
     try:
         from api.product_context import build_product_context_block
-        block = build_product_context_block(project_id)
+        block = build_product_context_block(project_id, workspace=None)
     except Exception:
         logger.exception("Failed to build product context (non-fatal; using the placeholder)")
         return NO_PRODUCT_CONTEXT, False

@@ -51,17 +51,18 @@ def _ids(items: list[dict]) -> list[str]:
 
 class TestTheGeneratorsSharedRead:
     def test_persona_and_research_context_leaves_it_out(self):
-        assert _ids(get_feedback_context(_table([CUSTOMER, APP, APP_SPACED]), {'days': 7})) == ['c1']
+        assert _ids(get_feedback_context(_table([CUSTOMER, APP, APP_SPACED]), {'days': 7}, workspace=None)) == ['c1']
 
     def test_the_document_generators_read_leaves_it_out(self):
-        assert _ids(query_feedback_by_date(_table([CUSTOMER, APP]), days=7, limit=10)) == ['c1']
+        assert _ids(query_feedback_by_date(_table([CUSTOMER, APP]), days=7, limit=10, workspace=None)) == ['c1']
 
     def test_not_even_its_tag_reads_it(self):
-        assert _ids(get_feedback_context(_table([CUSTOMER, APP, APP_SPACED]), {'days': 7, 'tag': 'voc_app'})) == []
+        assert _ids(get_feedback_context(_table([CUSTOMER, APP, APP_SPACED]), {'days': 7, 'tag': 'voc_app'},
+                                         workspace=None)) == []
 
     def test_a_window_of_micro_feedback_only_has_nothing_to_generate_from(self):
-        assert feedback_context_exists(_table([APP]), {'days': 7}) is False
-        assert feedback_context_exists(_table([APP, CUSTOMER]), {'days': 7}) is True
+        assert feedback_context_exists(_table([APP]), {'days': 7}, workspace=None) is False
+        assert feedback_context_exists(_table([APP, CUSTOMER]), {'days': 7}, workspace=None) is True
 
 
 class TestTheOtherReaders:

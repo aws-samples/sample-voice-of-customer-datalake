@@ -231,8 +231,8 @@ class TestTheProductContextRoutesDelegate:
         assert start.call_args.kwargs['worker_function'] == 'voc-projects-assist'
         assert start.call_args.kwargs['project_id'] == 'proj-123'
         with patch(f'projects.{delegate}', return_value={'ok': True}) as handler:
-            assert projects_handler.ASSIST_WORK[job_type].run(config) == {'ok': True}
-        handler.assert_called_once_with('proj-123', received, category_scope={'all': True})
+            assert projects_handler.ASSIST_WORK[job_type].run(config, None) == {'ok': True}
+        handler.assert_called_once_with('proj-123', received, category_scope={'all': True}, workspace=None)
 
     @pytest.mark.parametrize('route', [
         'api_get_product_context', 'api_update_product_context', 'api_list_product_docs',

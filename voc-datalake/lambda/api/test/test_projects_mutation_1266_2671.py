@@ -227,7 +227,7 @@ class TestFetchingTheCorpus:
         items = [{'feedback_id': 'a'}, {'feedback_id': 'b'}]
         with patch.object(projects, 'get_feedback_context', return_value=items) as fetch:
             assert projects._fetch_persona_feedback({'days': 7}, 40) == items
-        fetch.assert_called_once_with({'days': 7}, limit=40)
+        fetch.assert_called_once_with({'days': 7}, limit=40, workspace=None)
         log.info.assert_called_once_with('[PERSONA] Fetched 2 feedback items')
 
     @pytest.mark.parametrize('empty', [[], None])
@@ -1099,7 +1099,7 @@ class _Assist:
     def assert_korean_week_prompt(stubs: dict[str, MagicMock], *, ask: str, system_prompt: str, step_name: str) -> None:
         """A 7-day Korean request: the sample is fetched for the week, counted, and the prompt is built
         byte for byte (product context, statistics, one-review sample, then the assist's own ask)."""
-        stubs['feedback'].assert_called_once_with({'days': 7}, 40, SCOPE)
+        stubs['feedback'].assert_called_once_with({'days': 7}, 40, SCOPE, workspace=None)
         stubs['stats'].assert_called_once_with([{'text': 'app crashes'}], stubs['labels'].return_value)
         stubs['language'].assert_called_once_with('ko')
         stubs['converse'].assert_called_once_with(
@@ -1137,7 +1137,7 @@ class _Assist:
             for key, p in patches.items():
                 stubs[key] = p.start()
             try:
-                result = getattr(projects, name)('proj-1', body, category_scope=SCOPE)
+                result = getattr(projects, name)('proj-1', body, category_scope=SCOPE, workspace=None)
             finally:
                 for p in patches.values():
                     p.stop()
@@ -1196,10 +1196,10 @@ class TestAutofillPrfaqQuestions(_Assist):
             raw='{"answers": ["a", "b", "c", "d", "e"]}', language='Respond in Korean.',
         )
         stubs['get_project'].assert_called_once_with('proj-1', workspace=None, membership=None)
-        stubs['feedback'].assert_called_once_with(PROJECT_FILTERS, 20, SCOPE)
+        stubs['feedback'].assert_called_once_with(PROJECT_FILTERS, 20, SCOPE, workspace=None)
         stubs['format'].assert_called_once_with([{'text': 'app crashes'}], stubs['labels'].return_value)
         stubs['personas'].assert_called_once_with([{'name': 'Kim Jisu'}])
-        stubs['product'].assert_called_once_with('proj-1')
+        stubs['product'].assert_called_once_with('proj-1', workspace=None)
         stubs['language'].assert_called_once_with('ko')
         stubs['converse'].assert_called_once_with(
             prompt=(
@@ -1243,7 +1243,7 @@ class TestAutofillPrfaqQuestions(_Assist):
 
     def test_without_a_table_the_refusal_names_it(self):
         with patch.object(projects, 'projects_table', None), pytest.raises(ConfigurationError) as exc:
-            projects.autofill_prfaq_questions('proj-1', {}, category_scope=None)
+            projects.autofill_prfaq_questions('proj-1', {}, category_scope=None, workspace=None)
         assert str(exc.value) == 'Projects table not configured'
 
 
@@ -1279,7 +1279,7 @@ class TestSuggestDocumentBrief(_Assist):
     @pytest.mark.parametrize('body', [None, {}, {'doc_type': 'memo', 'filters': None}])
     def test_a_prd_and_the_projects_filters_are_the_defaults(self, body):
         _result, stubs = self.run('suggest_document_brief', body, raw='{}', items=[])
-        stubs['feedback'].assert_called_once_with(PROJECT_FILTERS, 40, SCOPE)
+        stubs['feedback'].assert_called_once_with(PROJECT_FILTERS, 40, SCOPE, workspace=None)
         stubs['stats'].assert_not_called()
         stubs['language'].assert_called_once_with(None)
         assert stubs['converse'].call_args.kwargs['system_prompt'] == _brief_system('PRD')
@@ -1301,7 +1301,7 @@ class TestSuggestDocumentBrief(_Assist):
 
     def test_without_a_table_the_refusal_names_it(self):
         with patch.object(projects, 'projects_table', None), pytest.raises(ConfigurationError) as exc:
-            projects.suggest_document_brief('proj-1', {}, category_scope=None)
+            projects.suggest_document_brief('proj-1', {}, category_scope=None, workspace=None)
         assert str(exc.value) == 'Projects table not configured'
 
 
@@ -1337,7 +1337,7 @@ class TestSuggestResearchQuestions(_Assist):
     @pytest.mark.parametrize('body', [None, {}, {'filters': None}])
     def test_the_projects_filters_and_no_language_line_are_the_defaults(self, body):
         _result, stubs = self.run('suggest_research_questions', body, raw='{}', items=[])
-        stubs['feedback'].assert_called_once_with(PROJECT_FILTERS, 40, SCOPE)
+        stubs['feedback'].assert_called_once_with(PROJECT_FILTERS, 40, SCOPE, workspace=None)
         stubs['stats'].assert_not_called()
         stubs['language'].assert_called_once_with(None)
         assert stubs['converse'].call_args.kwargs['system_prompt'] == RESEARCH_SYSTEM
@@ -1375,7 +1375,7 @@ class TestSuggestResearchQuestions(_Assist):
 
     def test_without_a_table_the_refusal_names_it(self):
         with patch.object(projects, 'projects_table', None), pytest.raises(ConfigurationError) as exc:
-            projects.suggest_research_questions('proj-1', {}, category_scope=None)
+            projects.suggest_research_questions('proj-1', {}, category_scope=None, workspace=None)
         assert str(exc.value) == 'Projects table not configured'
 
 

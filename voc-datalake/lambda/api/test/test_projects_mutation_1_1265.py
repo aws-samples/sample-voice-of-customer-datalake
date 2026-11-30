@@ -245,8 +245,8 @@ class TestWrappers:
     def test_the_feedback_wrapper_reads_the_module_table_with_the_given_limit(self):
         with patch.object(projects, '_get_feedback_context', return_value=[{'id': 1}]) as inner, \
                 patch.object(projects, 'feedback_table') as feedback_table:
-            assert projects.get_feedback_context({'days': 3}, 7) == [{'id': 1}]
-        inner.assert_called_once_with(feedback_table, {'days': 3}, 7)
+            assert projects.get_feedback_context({'days': 3}, 7, workspace=None) == [{'id': 1}]
+        inner.assert_called_once_with(feedback_table, {'days': 3}, 7, workspace=None)
 
 
 class TestScopedFeedbackContext:
@@ -254,28 +254,28 @@ class TestScopedFeedbackContext:
         with patch.object(projects, 'get_feedback_context', return_value=['row']) as read:
             result = projects.get_scoped_feedback_context(
                 {'days': 7, category_access.SCOPE_CONFIG_KEY: {'all': True}, 'date_basis': 'REVIEW'},
-                25, {'all': False, 'categories': ['billing']},
+                25, {'all': False, 'categories': ['billing']}, workspace=None,
             )
         assert result == ['row']
         read.assert_called_once_with(
             {'days': 7, 'date_basis': 'review', 'category_scope': {'all': False, 'categories': ['billing']}},
-            limit=25,
+            limit=25, workspace=None,
         )
 
     def test_a_none_scope_reads_unrestricted_and_an_empty_scope_is_still_a_scope(self):
         with patch.object(projects, 'get_feedback_context', return_value=[]) as read:
-            projects.get_scoped_feedback_context({'days': 1}, 5, None)
-            projects.get_scoped_feedback_context({'days': 1}, 5, {})
+            projects.get_scoped_feedback_context({'days': 1}, 5, None, workspace=None)
+            projects.get_scoped_feedback_context({'days': 1}, 5, {}, workspace=None)
         assert read.call_args_list == [
-            call({'days': 1, 'date_basis': 'imported'}, limit=5),
-            call({'days': 1, 'date_basis': 'imported', 'category_scope': {}}, limit=5),
+            call({'days': 1, 'date_basis': 'imported'}, limit=5, workspace=None),
+            call({'days': 1, 'date_basis': 'imported', 'category_scope': {}}, limit=5, workspace=None),
         ]
 
     @pytest.mark.parametrize('filters', ['not-a-dict', None, ['days']])
     def test_non_dict_filters_read_only_the_default_basis(self, filters):
         with patch.object(projects, 'get_feedback_context', return_value=[]) as read:
-            projects.get_scoped_feedback_context(filters, 3, None)
-        read.assert_called_once_with({'date_basis': 'imported'}, limit=3)
+            projects.get_scoped_feedback_context(filters, 3, None, workspace=None)
+        read.assert_called_once_with({'date_basis': 'imported'}, limit=3, workspace=None)
 
 
 class TestFixPersonaName:
@@ -694,12 +694,12 @@ class TestSignedPrototypeUrl:
 class TestProductContextOrPlaceholder:
     def test_a_built_block_is_returned_for_the_project(self):
         with patch('product_context.build_product_context_block', return_value='BLOCK') as build:
-            assert projects._product_context_or_placeholder('proj_1') == 'BLOCK'
-        build.assert_called_once_with('proj_1')
+            assert projects._product_context_or_placeholder('proj_1', workspace=None) == 'BLOCK'
+        build.assert_called_once_with('proj_1', workspace=None)
 
     def test_a_failure_logs_its_traceback_and_degrades_to_the_placeholder(self, log):
         with patch('product_context.build_product_context_block', side_effect=RuntimeError('boom')):
-            assert projects._product_context_or_placeholder('proj_1') == '(No product context provided.)'
+            assert projects._product_context_or_placeholder('proj_1', workspace=None) == '(No product context provided.)'
         log.exception.assert_called_once_with('Failed to build product context')
 
 

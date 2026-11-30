@@ -30,8 +30,9 @@ request side (``start``, ``start_owned``, ``get``, ``owner_pk``) takes the reque
 (``workspace``, a ``WorkspaceContext``): the row's partitions are that workspace's (``WS#{ws}#PROJECT#{id}``,
 ``WS#{ws}#ASSIST#{sub}``, its index partition ``WS#{ws}#STATUS#{status}``: shared/project_keys.py ``job_status_pk``),
 every call through shared/ws_repo.py ``ws_table``, and the worker's event names it (shared/workspace_routing.py
-``workspace_payload``). ``run`` reads it back (shared/ws_repo.py ``event_scope``) and keys every row call by it, but the
-work is not per workspace yet (``ASSIST_WORK_STORE``): it records the job failed and runs nothing. Without one
+``workspace_payload``). ``run`` reads it back (shared/ws_repo.py ``event_scope``) and keys every row call by it; a work
+not marked ``per_workspace`` (``Work``) refuses it (``ASSIST_WORK_STORE``): the job is recorded failed and nothing
+runs. Without one
 (``workspace=None``, spelled out at every call since 7.102.00, 3h-S1b: no default), every request and event is the one
 sent before.
 
@@ -85,8 +86,9 @@ JOB_ID_PREFIX: Final = 'job_'
 # plumbing, so a day is plenty.
 ASSIST_JOB_TTL: Final = timedelta(days=1)
 MAX_ERROR_CHARS: Final = 500
-#: The registered work functions (the categories, the URL analysis, a project's assists) read the deployment's
-#: settings and projects: not per workspace yet, so a worker event that names a workspace runs none (since 7.29.00).
+#: The registered work functions not marked ``per_workspace`` (the categories, the URL analysis, most of a project's
+#: assists) read the deployment's settings and projects, so a worker event that names a workspace runs none of them
+#: (since 7.29.00).
 ASSIST_WORK_STORE: Final = 'Assist work'
 #: The start of an assist's partition outside any project (``owner_pk``).
 _OWNER_PREFIX: Final = 'ASSIST#'
@@ -125,13 +127,16 @@ def is_assist_event(event: object) -> bool:
 class Work:
     """One assist kind: the function that does it and the message shown when it fails unexpectedly.
 
-    ``per_workspace``: the work reads nothing but its job's ``config`` (since 7.55.00: a feedback form's AI draft,
-    shared/forms_v2_draft.py), so it also runs for a workspace's job, its Bedrock calls counted to that workspace
-    (shared/ws_repo.py ``message_scope``). Every other kind still refuses one (``ASSIST_WORK_STORE``).
+    ``per_workspace``: the work reads only its job's ``config`` (since 7.55.00: a feedback form's AI draft,
+    shared/forms_v2_draft.py) or, with ``in_scope``, only the stores of the job's own scope it is handed (since
+    7.195.00: a project's feedback assists, api/projects_handler.py ``ASSIST_WORK``), so it also runs for a
+    workspace's job, its Bedrock calls counted to that workspace (shared/ws_repo.py ``message_scope``). Every other
+    kind still refuses one (``ASSIST_WORK_STORE``).
 
-    ``in_scope``: the work also writes its outcome in the job's own scope, which it is handed with its config
-    (``run(config, scope)``, the scope None for the deployment's job; since 7.63.00: a form report's summary,
-    shared/forms_report_routes.py, written to that scope's forms partition only).
+    ``in_scope``: the work is handed the job's own scope with its config (``run(config, scope)``, the scope None for
+    the deployment's job) and reads or writes in that scope only: since 7.63.00 a form report's summary,
+    shared/forms_report_routes.py, written to that scope's forms partition; since 7.195.00 a project's feedback
+    assists, which read that scope's project, feedback, labels and product context and write nothing but the outcome.
 
     ``forget_config``: the row's ``config`` is removed when the job ends, completed or failed, so what the request
     carried is kept no longer than the work needs it (since 7.63.00: a form report's summary, whose config holds the

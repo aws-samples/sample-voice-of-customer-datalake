@@ -286,8 +286,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # (shared/project_request_scope.py).
     'lambda/api/projects.py': (3, {'batch': 3, 'copy_object': 1, 'get_aggregates_table': 1, 'get_feedback_table': 1, 'get_jobs_table': 1, 'get_projects_table': 1, 'meta.client': 2, 'project accessor(workspace=None)': 10, 'transact': 2}),
     # 3h-S1b: +2 accessor calls, the job row (`create_job` in `_started_job`) and the project assist
-    # (`assist_jobs.start`). 3h-S8, part 1: -1, the job row (`create_job`) takes the request's scope.
-    'lambda/api/projects_handler.py': (3, {'batch': 1, 'get_aggregates_table': 12, 'get_jobs_table': 3, 'get_projects_table': 16, 'meta.client': 3, 'project accessor(workspace=None)': 6, 'transact': 2}),
+    # (`assist_jobs.start`). 3h-S8, part 1: -1, the job row (`create_job`) takes the request's scope; part 2: -1,
+    # the project assist's start (`assist_jobs.start`) takes it too.
+    'lambda/api/projects_handler.py': (3, {'batch': 1, 'get_aggregates_table': 12, 'get_jobs_table': 3, 'get_projects_table': 16, 'meta.client': 3, 'project accessor(workspace=None)': 5, 'transact': 2}),
     'lambda/api/radar_handler.py': (3, {'cached_table': 1, 'get_aggregates_table': 1}),
     # Both paths since the S3 import learned workspaces: its object calls name `ws/{ws}/…` keys built from the
     # resolved scope (`_bucket_key`, ws_repo.s3_prefix); its run rows go through shared/s3_import_runs.py's views.
@@ -410,7 +411,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/feature_boards_store.py': (3, {'meta.client': 1, 'transact': 1}),
     'lambda/shared/feature_requests_enrich.py': (3, {'get_aggregates_table': 1}),
     'lambda/shared/feature_requests_store.py': (3, {'batch': 1, 'meta.client': 1, 'transact': 1}),
-    'lambda/shared/feedback.py': (2, {'CATEGORY#': 1, 'DATE#': 1, 'METRIC#': 1}),
+    # 3h-S8 part 2: its window's date and category partitions come from shared/feedback_partitions.py.
+    'lambda/shared/feedback.py': (2, {'METRIC#': 1}),
     'lambda/shared/feedback_form_participants.py': (2, {'Table': 1}),
     'lambda/shared/feedback_keys.py': (2, {'SOURCE#': 1}),
     'lambda/shared/image_model_quota.py': (3, {'get_aggregates_table': 1}),

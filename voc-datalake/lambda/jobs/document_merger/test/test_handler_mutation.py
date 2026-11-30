@@ -278,7 +278,7 @@ class TestFeedback:
     def test_the_query_defaults(self, world):
         _run(use_feedback=True)
         world.query_feedback.assert_called_once_with(
-            world.feedback, days=30, sources=None, categories=None, limit=100, category_scope=None,
+            world.feedback, days=30, sources=None, categories=None, limit=100, category_scope=None, workspace=None,
         )
         assert _derivation(world)['feedback_count'] == 0
         assert f'{TWO_DOCS_BLOCK}\n\nCreate a new' in _prompt(world)
@@ -288,7 +288,7 @@ class TestFeedback:
              category_scope={'all': False, 'categories': ['billing']})
         world.query_feedback.assert_called_once_with(
             world.feedback, days=7, sources=['app'], categories=['billing'], limit=100,
-            category_scope=CategoryScope(all=False, categories=frozenset({'billing'})),
+            category_scope=CategoryScope(all=False, categories=frozenset({'billing'})), workspace=None,
         )
 
     def test_the_section_caps_reviews_and_text(self, world):

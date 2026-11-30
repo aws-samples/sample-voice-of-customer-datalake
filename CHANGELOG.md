@@ -17,6 +17,76 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.195.00] - 2026-11-29
+
+The three feedback assists take their workspace (the second part of slice 3h-S8 of docs/multi-workspace.md's
+project plan; no production behaviour change): with the seam's `RESOLVE` off, as in every deployment until the flip
+(3h-S12), every assist, its feedback, labels and product context are the deployment's exactly as before. Tests turn
+the seam on to prove the routes and the worker are ready.
+
+### Changed
+
+- **The routes threaded** (`api/projects_handler.py` `ASSIST_ROUTES`): the PR/FAQ autofill, the document brief and the
+  research questions. Each starts its assist job in the request's scope (`_started_assist`: the job row in the
+  workspace's project partition, its event naming the workspace), with the caller's category scope read against that
+  workspace's categories and restricted sources (`_caller_category_scope`; the person's own access row and the
+  deployment `admins` shortcut are still the deployment's, docs/multi-workspace.md's open points for 3h-S1c), and the
+  AI-writing check reads the project's owner there.
+- **Their works run in the job's workspace** (`assist_jobs.Work(per_workspace=True, in_scope=True)`): the project
+  (`get_project`), its feedback, its labels and its product context are that workspace's. The persona review,
+  "Revise from comments" and every other assist still refuse a workspace (`ASSIST_WORK_STORE`).
+- **The feedback window reads a workspace** (`shared/feedback.py` `query_feedback_by_date`, `get_feedback_context`,
+  `feedback_context_exists`, `context_request`): its by-date, by-category and by-channel index partitions
+  (`WS#{ws}#DATE#…`, `…#CATEGORY#…`, `…#CHANNEL#…`). The keyword is required and `shared.feedback` is under the
+  keyword guard (`shared/test/test_project_workspace_keyword.py` `GUARDED`), so a call that names no workspace fails
+  the build instead of reading the deployment's partitions; the heavy jobs' calls name the deployment until their part.
+- **The labels and the product context read a workspace** (`shared/prompt_labels_store.py` `load_prompt_labels`: the
+  workspace's categories and source profiles; `api/product_context.py` `build_product_context_block`: its context and
+  ready sources, each row's own text key under `ws/{ws}/`). Both keywords are required, as is
+  `shared/feedback_sampling.py` `read_channel_pool`'s `scope`, and `shared.prompt_labels_store` is under the guard too.
+- The model call still asks the deployment's pick for the assists' surface: the same exception as the extract's and
+  the twin's scanned-PDF read until the model picks move (docs/multi-workspace.md, decision 6).
+
+### Upgrade notes
+
+- Nothing to do: no workspace reaches these routes until the flip.
+
+### Tests
+
+- `lambda/api/test/test_assists_workspace.py` (new, 37 cases): with the seam on, in moto, on 7.106.00's product world
+  with voc-feedback and voc-jobs: B's admin and A's editor naming the other workspace, and the deployment's `admins`,
+  get the one 404 of a workspace id that names no workspace on every assist, nothing started; B's admin gets, for A's
+  project, the 404 of a project that exists nowhere; an assist started in A writes its job row in A and hands the
+  worker an event naming A, its caller's category scope carrying A's restricted source, not the deployment's; that
+  event, handed to the worker, counts its model calls to A and completes A's row; the worker's run in A asks the model with A's review, A's product source and A's category labels, never B's or the
+  deployment's; A's viewer starts none; with the seam off an assist is the deployment's whatever the header names,
+  and the deployment's run quotes the deployment's feedback and context. Seen red on 7.194.00's code: 29 of the 41 cases of the two new suites;
+  the 12 green there are the outsiders' 404s (the middleware's, before this change too) and the seam off, which must
+  not change.
+- `lambda/shared/test/test_feedback_workspace.py` (new, 4 cases): a workspace's window reads its own feedback only, its
+  category and channel partitions are its own, and without one the window is the deployment's.
+- The suites that pinned the old call shapes name the deployment now (`workspace=None`): the feedback window's own
+  suites, the assists', the product context's and the projects API's mutation suites.
+- The keyword guard's ratchet (`LITERAL_NONE`) moves with the call sites that name the deployment (`api/projects.py` +3,
+  `api/product_context.py` -1, `api/projects_handler.py` -2, the document generator +3, the research steps +2, the
+  merger +1, the wizards' live count +2 and the review aggregation's labels +1).
+
+### Tenet check
+
+Tenets touched: D8, D4, 4, 6, 7 (TENETS.md).
+
+- **D8, each workspace is its own boundary** (advanced): a workspace's assists read its own project, feedback,
+  labels and product context, under the caller's category scope there; another workspace's member and a non-member
+  get the one 404; and a feedback read that names no workspace can no longer pass the build (the keyword guard).
+- **D4, full audit and lineage** (held): an assist job keeps who started it.
+- **4, headless by design** (held): API and worker only.
+- **6, build it as if it is already a service** (held): no new grant (the assist worker's table and bucket reads
+  carry no partition condition, and the product sources' text read is 7.194.00's one pattern).
+- **7, fully serverless** (held): no new resource.
+
+What it is not: the flip; the persona review, "Revise from comments", focus groups and the heavy jobs (PRD / PR-FAQ,
+personas, research, merges, product report) are 3h-S8's later parts.
+
 ## [7.194.00] - 2026-11-29
 
 A project's jobs and the Product tab's extract take their workspace (the first part of slice 3h-S8 of

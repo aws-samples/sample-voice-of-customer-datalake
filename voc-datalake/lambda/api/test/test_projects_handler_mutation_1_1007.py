@@ -228,7 +228,7 @@ class TestThePersonaJobs:
             projects_handler.PERSONA_GENERATOR_FUNCTION,
             {'project_id': 'p1', 'job_id': 'job-1', 'filters': filters},
         )
-        world.scope_for_event.assert_called_once_with(event, world.aggregates)
+        world.scope_for_event.assert_called_once_with(event, world.aggregates, workspace=None)
 
     def test_a_generation_forwards_what_the_caller_set(self, world):
         world.call('POST', '/projects/p1/personas/generate', body={

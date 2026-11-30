@@ -44,7 +44,7 @@ class TestGetFeedbackContext:
         """Returns empty list when feedback_table is None."""
         from shared.feedback import get_feedback_context
 
-        result = get_feedback_context(None, {'days': 7})
+        result = get_feedback_context(None, {'days': 7}, workspace=None)
 
         assert result == []
 
@@ -61,7 +61,7 @@ class TestGetFeedbackContext:
             ]},
         ] + [{'Items': []} for _ in range(30)]  # Empty for remaining days
 
-        result = get_feedback_context(mock_table, {'days': 7}, limit=10)
+        result = get_feedback_context(mock_table, {'days': 7}, limit=10, workspace=None)
 
         assert len(result) == 2
         # Should query by date index
@@ -80,7 +80,8 @@ class TestGetFeedbackContext:
         get_feedback_context(
             mock_table,
             {'categories': ['delivery', 'support']},
-            limit=10
+            limit=10,
+            workspace=None
         )
 
         # Should query by category index
@@ -100,7 +101,8 @@ class TestGetFeedbackContext:
         result = get_feedback_context(
             mock_table,
             {'days': 7, 'sources': ['webscraper']},
-            limit=10
+            limit=10,
+            workspace=None
         )
 
         assert len(result) == 2
@@ -119,7 +121,8 @@ class TestGetFeedbackContext:
         result = get_feedback_context(
             mock_table,
             {'days': 7, 'sentiments': ['positive']},
-            limit=10
+            limit=10,
+            workspace=None
         )
 
         assert len(result) == 2
@@ -134,7 +137,7 @@ class TestGetFeedbackContext:
             {'feedback_id': str(i)} for i in range(100)
         ]}
 
-        result = get_feedback_context(mock_table, {'days': 7}, limit=5)
+        result = get_feedback_context(mock_table, {'days': 7}, limit=5, workspace=None)
 
         assert len(result) == 5
 
@@ -157,7 +160,8 @@ class TestGetFeedbackContext:
                 'sentiments': ['positive'],
                 'categories': ['delivery']
             },
-            limit=10
+            limit=10,
+            workspace=None
         )
 
         assert len(result) == 1
@@ -225,7 +229,8 @@ class TestGetFeedbackContextEdgeCases:
         result = get_feedback_context(
             mock_table,
             {'days': 30, 'sources': ['target_source']},
-            limit=50
+            limit=50,
+            workspace=None
         )
 
         # Must find the target source items despite early dates having 600+ other items
@@ -258,7 +263,8 @@ class TestGetFeedbackContextEdgeCases:
         result = get_feedback_context(
             mock_table,
             {'days': 30, 'sentiments': ['positive']},
-            limit=50
+            limit=50,
+            workspace=None
         )
 
         assert len(result) == 10
@@ -272,7 +278,7 @@ class TestGetFeedbackContextEdgeCases:
 
         mock_table = _table_returning(_numbered_items(200))
 
-        result = get_feedback_context(mock_table, {'days': 30}, limit=10)
+        result = get_feedback_context(mock_table, {'days': 30}, limit=10, workspace=None)
 
         assert len(result) == 10
         assert mock_table.query.call_count == 30
@@ -290,7 +296,7 @@ class TestQueryFeedbackByDate:
             {'feedback_id': '2', 'source_platform': 'other'},
         ], empty_days=29)
 
-        result = query_feedback_by_date(mock_table, days=30, sources=['target'], limit=50)
+        result = query_feedback_by_date(mock_table, days=30, sources=['target'], limit=50, workspace=None)
 
         assert len(result) == 1
         assert result[0]['source_platform'] == 'target'
@@ -303,6 +309,7 @@ class TestQueryFeedbackByDate:
 
         result = query_feedback_by_date(
             mock_table, days=30, sources=None, categories=None, sentiments=None, limit=50,
+            workspace=None,
         )
 
         assert len(result) == 2
@@ -322,7 +329,7 @@ class TestQueryFeedbackByDate:
             {'Items': page2},
         ]
 
-        result = query_feedback_by_date(mock_table, days=1, limit=10000)
+        result = query_feedback_by_date(mock_table, days=1, limit=10000, workspace=None)
 
         # Both pages followed → 700 items, not truncated at the first page.
         assert mock_table.query.call_count == 2
@@ -337,7 +344,7 @@ class TestQueryFeedbackByDate:
         mock_table = MagicMock()
         mock_table.query.return_value = {'Items': []}
 
-        query_feedback_by_date(mock_table, days=9999, limit=10)
+        query_feedback_by_date(mock_table, days=9999, limit=10, workspace=None)
 
         assert mock_table.query.call_count == MAX_SAMPLE_WALK_DAYS
 
@@ -348,7 +355,7 @@ class TestQueryFeedbackByDate:
         mock_table = MagicMock()
         mock_table.query.return_value = {'Items': []}
 
-        query_feedback_by_date(mock_table, days=0, limit=10)
+        query_feedback_by_date(mock_table, days=0, limit=10, workspace=None)
 
         assert mock_table.query.call_count == MAX_SAMPLE_WALK_DAYS
 
@@ -358,7 +365,7 @@ class TestQueryFeedbackByDate:
         mock_table = MagicMock()
         mock_table.query.return_value = {'Items': []}
 
-        get_feedback_context(mock_table, {'days': 0}, limit=10)
+        get_feedback_context(mock_table, {'days': 0}, limit=10, workspace=None)
 
         assert mock_table.query.call_count == MAX_SAMPLE_WALK_DAYS
 
@@ -383,10 +390,10 @@ class TestQueryFeedbackByDate:
         mock_table = MagicMock()
         mock_table.query.side_effect = query
 
-        assert query_feedback_by_date(mock_table, days=365, limit=10) == [item]
-        assert query_feedback_by_date(mock_table, days=0, limit=10) == [item]
+        assert query_feedback_by_date(mock_table, days=365, limit=10, workspace=None) == [item]
+        assert query_feedback_by_date(mock_table, days=0, limit=10, workspace=None) == [item]
         # A window the user narrowed still means what it says.
-        assert query_feedback_by_date(mock_table, days=90, limit=10) == []
+        assert query_feedback_by_date(mock_table, days=90, limit=10, workspace=None) == []
 
     def test_walk_stops_after_max_lookback_days_with_data(self):
         """Continuous data: the sample still spans MAX_LOOKBACK_DAYS dated days (unchanged cost)."""
@@ -396,7 +403,7 @@ class TestQueryFeedbackByDate:
         mock_table.query.return_value = {'Items': [{'feedback_id': 'x', 'sentiment_label': 'positive'}]}
 
         # A post-filter disables the fetch-ceiling early break, so only the dated-day budget stops the walk.
-        query_feedback_by_date(mock_table, days=0, sentiments=['positive'], limit=10)
+        query_feedback_by_date(mock_table, days=0, sentiments=['positive'], limit=10, workspace=None)
 
         assert mock_table.query.call_count == MAX_LOOKBACK_DAYS
 
@@ -417,6 +424,7 @@ class TestQueryFeedbackByDate:
 
         result = query_feedback_by_date(
             mock_table, days=7, categories=['delivery'], limit=50,
+            workspace=None,
         )
 
         assert len(result) == 1
@@ -453,7 +461,7 @@ class TestDateBasis:
 
         mock_table = _table_scanning([_dated_item('old-review', 0, 400)], empty_days=30)
 
-        result = query_feedback_by_date(mock_table, days=7)
+        result = query_feedback_by_date(mock_table, days=7, workspace=None)
 
         assert [i['feedback_id'] for i in result] == ['old-review']
 
@@ -465,7 +473,7 @@ class TestDateBasis:
             _dated_item('old-review', 0, 400),
         ], empty_days=30)
 
-        result = query_feedback_by_date(mock_table, days=7, date_basis='review')
+        result = query_feedback_by_date(mock_table, days=7, date_basis='review', workspace=None)
 
         assert [i['feedback_id'] for i in result] == ['fresh-review']
 
@@ -483,7 +491,7 @@ class TestDateBasis:
 
         # limit=1 => fetch_ceiling=3; day0 alone exceeds it. Without the
         # early-break disable, day1 would never be read.
-        result = query_feedback_by_date(mock_table, days=7, limit=1, date_basis='review')
+        result = query_feedback_by_date(mock_table, days=7, limit=1, date_basis='review', workspace=None)
 
         assert [i['feedback_id'] for i in result] == ['fresh']
 
@@ -497,6 +505,7 @@ class TestDateBasis:
 
         result = query_feedback_by_date(
             mock_table, days=7, categories=['delivery'], date_basis='review',
+            workspace=None,
         )
 
         assert [i['feedback_id'] for i in result] == ['fresh-review']
@@ -512,6 +521,7 @@ class TestDateBasis:
 
         result = get_feedback_context(
             mock_table, {'days': 7, 'date_basis': 'review'}, limit=10,
+            workspace=None,
         )
 
         assert [i['feedback_id'] for i in result] == ['fresh-review']

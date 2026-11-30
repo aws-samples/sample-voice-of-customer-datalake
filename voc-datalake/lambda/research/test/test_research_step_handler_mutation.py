@@ -155,7 +155,7 @@ class TestFeedbackContextWrapper:
         with patch('research_step_handler._get_feedback_table', return_value=table), \
                 patch('research_step_handler._get_feedback_context', return_value=['x']) as shared:
             assert rsh.get_feedback_context({'f': 1}) == ['x']
-        shared.assert_called_once_with(table, {'f': 1}, 100)
+        shared.assert_called_once_with(table, {'f': 1}, 100, workspace=None)
 
 
 class TestProjectItems:

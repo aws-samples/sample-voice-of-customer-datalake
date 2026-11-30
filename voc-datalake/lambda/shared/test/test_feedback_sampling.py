@@ -111,7 +111,7 @@ def _days(items: list[dict]) -> Counter:
 
 class TestTheSampleCoversTheWholeWindow:
     def test_every_day_is_sampled_in_proportion(self, table):
-        items = query_feedback_by_date(table, days=7, limit=LIMIT)
+        items = query_feedback_by_date(table, days=7, limit=LIMIT, workspace=None)
         total = BIG_DAY + OLDER_DAYS * SMALL_DAY
         assert len(items) == LIMIT
         per_day = _days(items)
@@ -125,51 +125,52 @@ class TestTheSampleCoversTheWholeWindow:
         """Regression (live, 5.25.00 pre-release): 872 reviews were sampled over 7 days, the model
         read the first 500 and all 500 were from today, because the sample was in date order and the
         token budget trims its tail. Any prefix must be an even sample of the whole window."""
-        items = get_feedback_context(table, {'days': 7}, limit=LIMIT)
+        items = get_feedback_context(table, {'days': 7}, limit=LIMIT, workspace=None)
         # Half the sample still holds every day (each small day expects ~1.7 of the 60).
         assert len(_days(items[:LIMIT // 2])) == OLDER_DAYS + 1
 
     def test_the_sample_is_full_and_deterministic(self, table):
-        items = get_feedback_context(table, {'days': 7}, limit=LIMIT)
+        items = get_feedback_context(table, {'days': 7}, limit=LIMIT, workspace=None)
         assert all(item['original_text'].startswith('Full review text') for item in items)
         assert len({item['feedback_id'] for item in items}) == LIMIT
-        assert items == get_feedback_context(table, {'days': 7}, limit=LIMIT)
+        assert items == get_feedback_context(table, {'days': 7}, limit=LIMIT, workspace=None)
 
     def test_a_shorter_window_samples_only_its_days(self, table):
-        assert set(_days(query_feedback_by_date(table, days=2, limit=LIMIT))) == {walk_day(0), walk_day(1)}
+        assert set(_days(query_feedback_by_date(table, days=2, limit=LIMIT, workspace=None))) == \
+            {walk_day(0), walk_day(1)}
 
 
 class TestFiltersAndScopeStillApply:
     def test_sources_and_sentiments(self, table):
         items = get_feedback_context(
-            table, {'days': 7, 'sources': ['app_store'], 'sentiments': ['negative']}, limit=LIMIT)
+            table, {'days': 7, 'sources': ['app_store'], 'sentiments': ['negative']}, limit=LIMIT, workspace=None)
         assert items
         assert {(i['source_platform'], i['sentiment_label']) for i in items} == {('app_store', 'negative')}
         assert len(_days(items)) == OLDER_DAYS + 1
 
     def test_a_restricted_category_scope_reads_only_its_categories(self, table):
         scope = scope_to_config(CategoryScope(all=False, categories=frozenset({'delivery'})))
-        items = get_feedback_context(table, {'days': 7, 'category_scope': scope}, limit=LIMIT)
+        items = get_feedback_context(table, {'days': 7, 'category_scope': scope}, limit=LIMIT, workspace=None)
         assert len(items) == LIMIT
         assert {i['category'] for i in items} == {'delivery'}
         assert len(_days(items)) == OLDER_DAYS + 1
 
     def test_a_denied_source_never_reaches_the_sample(self, table):
         scope = scope_to_config(CategoryScope(all=True, source_deny=frozenset({'app_store'})))
-        items = get_feedback_context(table, {'days': 7, 'category_scope': scope}, limit=LIMIT)
+        items = get_feedback_context(table, {'days': 7, 'category_scope': scope}, limit=LIMIT, workspace=None)
         assert items
         assert {i['source_platform'] for i in items} == {'web'}
 
     def test_a_channel_reads_through_its_index_across_the_window(self, table):
-        items = get_feedback_context(table, {'days': 7, 'channel': 'email'}, limit=LIMIT)
+        items = get_feedback_context(table, {'days': 7, 'channel': 'email'}, limit=LIMIT, workspace=None)
         assert items
         assert {i['source_channel'] for i in items} == {'email'}
         assert len(_days(items)) == OLDER_DAYS + 1
         assert all('original_text' in i for i in items)
 
     def test_dims_tag_and_review_basis_filter_in_memory(self, table):
-        assert get_feedback_context(table, {'days': 7, 'tag': 'vip'}, limit=LIMIT) == []
-        items = get_feedback_context(table, {'days': 3, 'date_basis': 'review'}, limit=LIMIT)
+        assert get_feedback_context(table, {'days': 7, 'tag': 'vip'}, limit=LIMIT, workspace=None) == []
+        items = get_feedback_context(table, {'days': 3, 'date_basis': 'review'}, limit=LIMIT, workspace=None)
         assert set(_days(items)) == {walk_day(0), walk_day(1), walk_day(2)}
 
 
@@ -182,12 +183,13 @@ def _finish_reads_regardless_of_load(monkeypatch) -> None:
 class TestTheExistenceProbe:
     def test_it_answers_without_reading_the_whole_window(self, table, monkeypatch):
         _finish_reads_regardless_of_load(monkeypatch)
-        assert feedback_context_exists(table, {'days': 7}) is True
-        assert feedback_context_exists(table, {'days': 7, 'tag': 'vip'}) is False
+        assert feedback_context_exists(table, {'days': 7}, workspace=None) is True
+        assert feedback_context_exists(table, {'days': 7, 'tag': 'vip'}, workspace=None) is False
 
     def test_an_emptied_scope_matches_nothing(self, table):
         scope = scope_to_config(CategoryScope(all=False, categories=frozenset({'delivery'})))
-        assert feedback_context_exists(table, {'days': 7, 'categories': ['billing'], 'category_scope': scope}) is False
+        assert feedback_context_exists(table, {'days': 7, 'categories': ['billing'], 'category_scope': scope},
+                                       workspace=None) is False
 
 
 class TestSampleEvenly:
@@ -261,16 +263,18 @@ class TestPagesTileOneSample:
     """query_feedback_by_date(offset, limit): pages are disjoint slices of ONE even sample."""
 
     def test_consecutive_pages_never_overlap_or_skip(self, table):
-        pages = [query_feedback_by_date(table, days=7, limit=40, offset=offset) for offset in (0, 40, 80)]
+        pages = [query_feedback_by_date(table, days=7, limit=40, offset=offset, workspace=None)
+                 for offset in (0, 40, 80)]
         ids = [[item['feedback_id'] for item in page] for page in pages]
         assert [len(page) for page in ids] == [40, 40, 40]
         assert len({fid for page in ids for fid in page}) == 120
         assert [fid for page in ids for fid in page] == [
-            item['feedback_id'] for item in query_feedback_by_date(table, days=7, limit=120)]
+            item['feedback_id'] for item in query_feedback_by_date(table, days=7, limit=120, workspace=None)]
 
     def test_every_page_spans_the_window(self, table):
         for offset in (0, 60):
-            assert len(_days(query_feedback_by_date(table, days=7, limit=60, offset=offset))) == OLDER_DAYS + 1
+            assert len(_days(query_feedback_by_date(table, days=7, limit=60, offset=offset,
+                                                    workspace=None))) == OLDER_DAYS + 1
 
 
 class TestSpreadOrder:
@@ -326,11 +330,11 @@ class TestTheProbeIsBounded:
     def test_a_read_it_could_not_finish_lets_the_job_decide(self, table, monkeypatch):
         monkeypatch.setattr('shared.feedback.PROBE_MAX_ROWS', 10)
         # Nothing in the window carries this tag, so only an unfinished read can answer True.
-        assert feedback_context_exists(table, {'days': 7, 'tag': 'vip'}) is True
+        assert feedback_context_exists(table, {'days': 7, 'tag': 'vip'}, workspace=None) is True
 
     def test_a_finished_read_with_no_match_is_no(self, table, monkeypatch):
         _finish_reads_regardless_of_load(monkeypatch)
-        assert feedback_context_exists(table, {'days': 7, 'tag': 'vip'}) is False
+        assert feedback_context_exists(table, {'days': 7, 'tag': 'vip'}, workspace=None) is False
 
 
 class TestTheSampleIsRecheckedOnTheFullItems:
@@ -345,7 +349,7 @@ class TestTheSampleIsRecheckedOnTheFullItems:
             return [{**item, 'category': 'billing'} if i == 0 else item for i, item in enumerate(items)]
 
         monkeypatch.setattr(feedback, 'fetch_full', moved)
-        items = get_feedback_context(table, {'days': 7, 'categories': ['delivery']}, limit=20)
+        items = get_feedback_context(table, {'days': 7, 'categories': ['delivery']}, limit=20, workspace=None)
         assert items
         assert {i['category'] for i in items} == {'delivery'}
         assert len(items) == 19

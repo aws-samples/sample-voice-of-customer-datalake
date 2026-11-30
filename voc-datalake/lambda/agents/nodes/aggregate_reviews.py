@@ -148,7 +148,7 @@ def start(ctx: NodeContext) -> dict:
     if not reviews:
         return done(ctx, f'No reviews in scope in the last {days} days; nothing to do.', halt=True)
     selected = reviews[:MAX_REVIEWS_IN_PROMPT]
-    labels = load_prompt_labels(get_aggregates_table())  # names for the prompt; ids stay in the answer
+    labels = load_prompt_labels(get_aggregates_table(), workspace=None)  # names for the prompt; ids stay in the answer
     memory_query = ' '.join(
         str(r.get('problem_summary') or r.get('original_text') or '')[:200] for r in selected[:10]
     )

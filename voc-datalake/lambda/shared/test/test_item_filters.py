@@ -84,7 +84,7 @@ class TestFeedbackContextFilters:
 
         table = MagicMock()
         table.query.return_value = {'Items': [ITEM, {**ITEM, 'tags': []}]}
-        items = query_feedback_by_date(table, days=1, item_filters=ItemFilters(tag='vip'))
+        items = query_feedback_by_date(table, days=1, item_filters=ItemFilters(tag='vip'), workspace=None)
         assert items == [ITEM]
 
 

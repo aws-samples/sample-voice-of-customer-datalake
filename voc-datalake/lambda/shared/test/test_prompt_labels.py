@@ -36,18 +36,18 @@ class TestLoad:
         table.get_item.side_effect = lambda Key, **_: {'Item': (
             {'categories': CATEGORIES} if Key['pk'] == 'SETTINGS#categories'
             else {'sources': [{'id': 'zara_ios', 'label': 'Example Air app'}]})}
-        labels = loader.load_prompt_labels(table)
+        labels = loader.load_prompt_labels(table, workspace=None)
         assert (labels.category('software_firmware'), labels.source('zara_ios')) == ('Software & Firmware', 'Example Air app')
 
     def test_an_unreadable_config_falls_back_to_humanised_ids(self, monkeypatch):
         import shared.prompt_labels_store as loader
 
         monkeypatch.setattr(loader, 'get_raw_categories_config', MagicMock(side_effect=RuntimeError('boom')))
-        assert load_prompt_labels(MagicMock()) == PromptLabels()
+        assert load_prompt_labels(MagicMock(), workspace=None) == PromptLabels()
 
     def test_no_table_means_no_read(self, monkeypatch):
         monkeypatch.delenv('AGGREGATES_TABLE', raising=False)
-        assert load_prompt_labels() == PromptLabels()
+        assert load_prompt_labels(workspace=None) == PromptLabels()
 
 
 @pytest.mark.parametrize('name', ['persona-generation', 'prd-generation', 'prfaq-generation', 'research-analysis'])

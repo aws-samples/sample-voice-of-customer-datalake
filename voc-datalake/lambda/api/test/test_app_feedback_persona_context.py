@@ -18,6 +18,6 @@ def test_persona_generation_reads_no_micro_feedback(monkeypatch):
     table = MagicMock()
     table.query.return_value = {'Items': ROWS}
     with patch.object(projects, 'feedback_table', table):
-        assert {item['feedback_id'] for item in projects.get_feedback_context({'days': 7}, 50)} == {'c1'}
+        assert {item['feedback_id'] for item in projects.get_feedback_context({'days': 7}, 50, workspace=None)} == {'c1'}
         table.query.return_value = {'Items': ROWS[1:]}
-        assert projects.feedback_exists({'days': 7}) is False
+        assert projects.feedback_exists({'days': 7}, workspace=None) is False

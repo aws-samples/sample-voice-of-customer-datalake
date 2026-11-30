@@ -289,19 +289,19 @@ def _assert_newest_first(table: MagicMock, index: str, key: str, value: str) -> 
 class TestTheQueriesTheWalkSends:
     def test_a_date_partition_is_read_newest_first_on_gsi1pk(self):
         table = _pages({'Items': [{'id': '1'}]})
-        query_feedback_by_date(table, days=1)
+        query_feedback_by_date(table, days=1, workspace=None)
         _assert_newest_first(table, 'gsi1-by-date', 'gsi1pk', f'DATE#{window_cutoff(1)}')
 
     def test_a_category_partition_is_read_newest_first_on_gsi2pk(self):
         table = _pages({'Items': []})
-        query_feedback_by_date(table, days=1, categories=['delivery'])
+        query_feedback_by_date(table, days=1, categories=['delivery'], workspace=None)
         _assert_newest_first(table, 'gsi2-by-category', 'gsi2pk', 'CATEGORY#delivery')
 
     @pytest.mark.parametrize('categories', [[], ['delivery']])
     def test_a_channel_reads_its_index_from_the_window_cutoff(self, categories):
         table = _pages({'Items': [{'id': '1', 'source_channel': 'google_play', 'category': 'delivery', 'date': window_cutoff(1)}]})
         items = query_feedback_by_date(table, days=1, categories=categories,
-                                       item_filters=parse_item_filters({'channel': 'google_play'}))
+                                       item_filters=parse_item_filters({'channel': 'google_play'}), workspace=None)
         kwargs = table.query.call_args.kwargs
         key = kwargs['KeyConditionExpression'].get_expression()
         assert kwargs['IndexName'] == 'gsi5-by-channel'
@@ -320,14 +320,14 @@ class TestTheQueriesTheWalkSends:
         monkeypatch.setattr('shared.feedback_sampling.walk_channel', missing)
         table = _pages({'Items': [{'id': '1', 'source_channel': 'google_play', 'category': 'delivery', 'date': window_cutoff(1)}]})
         items = query_feedback_by_date(table, days=1, categories=categories,
-                                       item_filters=parse_item_filters({'channel': 'google_play'}))
+                                       item_filters=parse_item_filters({'channel': 'google_play'}), workspace=None)
         expression = table.query.call_args.kwargs['FilterExpression'].get_expression()
         assert (expression['values'][0].name, expression['values'][1]) == ('source_channel', 'google_play')
         assert [item['id'] for item in items] == ['1']
 
     def test_no_channel_sends_no_filter_expression(self):
         table = _pages({'Items': []})
-        query_feedback_by_date(table, days=1, item_filters=parse_item_filters({'tag': 'vip'}))
+        query_feedback_by_date(table, days=1, item_filters=parse_item_filters({'tag': 'vip'}), workspace=None)
         assert 'FilterExpression' not in table.query.call_args.kwargs
 
     def test_a_small_limit_still_reads_the_whole_window(self):
@@ -338,7 +338,7 @@ class TestTheQueriesTheWalkSends:
             *[{'Items': [{'id': f'old{n}'}]} for n in range(6)],
         )
         # 10 rows read; the spread order takes positions 0 and 8 (`spread_order(10)` = 0, 8, 4, ...).
-        assert query_feedback_by_date(table, days=7, limit=2) == [{'id': '1'}, {'id': 'old4'}]
+        assert query_feedback_by_date(table, days=7, limit=2, workspace=None) == [{'id': '1'}, {'id': 'old4'}]
         assert table.query.call_count == 8
 
 
@@ -346,39 +346,39 @@ class TestTheWindowEdgeIsInclusive:
     def test_a_category_item_dated_on_the_cutoff_is_kept(self):
         edge = {'id': 'edge', 'category': 'delivery', 'date': window_cutoff(7)}
         table = _pages({'Items': [edge, {'id': 'undated', 'category': 'delivery'}]})
-        assert query_feedback_by_date(table, days=7, categories=['delivery']) == [edge]
+        assert query_feedback_by_date(table, days=7, categories=['delivery'], workspace=None) == [edge]
 
     def test_a_review_written_on_the_cutoff_is_kept(self):
         edge = {'id': 'edge', 'date': window_cutoff(1), 'source_created_at': window_cutoff(1)}
         table = _pages({'Items': [edge]})
-        assert query_feedback_by_date(table, days=1, date_basis='review') == [edge]
+        assert query_feedback_by_date(table, days=1, date_basis='review', workspace=None) == [edge]
 
 
 class TestQueryDefaults:
     def test_the_default_window_is_30_days(self):
         table = _pages(*[{'Items': []} for _ in range(30)])
-        assert query_feedback_by_date(table) == []
+        assert query_feedback_by_date(table, workspace=None) == []
         assert table.query.call_count == 30
 
     def test_the_default_limit_is_500(self):
         table = _pages({'Items': [{'id': str(i)} for i in range(1500)]})
-        assert len(query_feedback_by_date(table, days=1)) == 500
+        assert len(query_feedback_by_date(table, days=1, workspace=None)) == 500
 
 
 class TestContextDefaults:
     def test_no_table_is_logged_and_answers_empty(self, caplog):
         with caplog.at_level(logging.INFO):
-            assert query_feedback_by_date(None) == []
+            assert query_feedback_by_date(None, workspace=None) == []
         assert [r.getMessage() for r in caplog.records] == [
             'No feedback table provided, returning empty list']
 
     def test_the_default_context_is_50_items(self):
         table = _pages({'Items': [{'id': str(i)} for i in range(60)]}, *[{'Items': []} for _ in range(29)])
-        assert len(get_feedback_context(table, {'days': 1})) == 50
+        assert len(get_feedback_context(table, {'days': 1}, workspace=None)) == 50
 
     def test_the_default_context_window_is_30_days(self):
         table = _pages(*[{'Items': [{'id': str(i)}]} for i in range(30)])
-        assert len(get_feedback_context(table, {})) == 30
+        assert len(get_feedback_context(table, {}, workspace=None)) == 30
         assert table.query.call_count == 30
 
 

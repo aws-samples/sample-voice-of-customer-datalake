@@ -239,7 +239,7 @@ class TestTheHandedListIsStillFiltered:
         with patch.dict(os.environ, {'RAW_DATA_BUCKET': 'test-bucket'}), \
                 patch.object(product_context, 'get_context', return_value=_context()), \
                 patch.object(product_context, '_s3', return_value=s3):
-            block = product_context.build_product_context_block('proj-1', docs=[image])
+            block = product_context.build_product_context_block('proj-1', docs=[image], workspace=None)
 
         assert block == PLACEHOLDER
 
@@ -254,7 +254,7 @@ class TestTheHandedListIsStillFiltered:
                 patch.object(product_context, 'projects_table', table), \
                 patch.object(product_context, 'get_context', return_value=_context()), \
                 patch.object(product_context, '_s3', return_value=_fake_s3()):
-            block = product_context.build_product_context_block('proj-1')
+            block = product_context.build_product_context_block('proj-1', workspace=None)
 
         assert DOC_BODY in block
         assert table.query.call_count == 1

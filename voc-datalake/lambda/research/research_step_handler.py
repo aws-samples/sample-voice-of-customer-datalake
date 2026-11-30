@@ -150,7 +150,7 @@ def _call_step_ai(project_id: str, job_id: str, inference: dict, user_prompt: st
 # Wrapper function to pass module-level table reference to shared function
 def get_feedback_context(filters: dict, limit: int = 100) -> list[dict]:
     """Get feedback items based on filters for LLM context."""
-    return _get_feedback_context(_get_feedback_table(), filters, limit)
+    return _get_feedback_context(_get_feedback_table(), filters, limit, workspace=None)
 
 
 # Research feedback budget (#231). Same mechanism as persona and document
@@ -514,7 +514,7 @@ def step_initialize(event: dict) -> dict:
 
     update_job_status(project_id, job_id, 'running', 15, 'formatting_data', workspace=None)
 
-    labels = load_prompt_labels()  # categories and sources by name, never by id
+    labels = load_prompt_labels(workspace=None)  # categories and sources by name, never by id
     feedback_context, items_used, trimmed = truncate_feedback_context(
         format_feedback_for_llm(feedback_items, labels), char_budget,
     )

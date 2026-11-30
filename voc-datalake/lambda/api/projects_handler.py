@@ -230,7 +230,10 @@ def _caller_category_scope() -> dict:
     applies it); a restricted user's persona/research/document job therefore
     never quotes a review they could not see. Admins cost no read.
     """
-    scope = category_gate.scope_for_event(app.current_event.raw_event, get_aggregates_table())
+    # In a workspace: its categories and restricted sources (3h-S8); the person's own access row and the deployment
+    # `admins` shortcut are still the deployment's (docs/multi-workspace.md, the 3h-S3c entry's open points, 3h-S1c).
+    scope = category_gate.scope_for_event(app.current_event.raw_event, get_aggregates_table(),
+                                          workspace=_request_scope().workspace)
     return category_access.scope_to_config(scope)
 
 
@@ -336,6 +339,14 @@ JOB_ROUTES: Final = frozenset({
     ('GET', f'{_P}/jobs'), ('GET', f'{_P}/jobs/<job_id>'), ('POST', f'{_P}/product-extract'),
 })
 
+#: The three feedback assists (3h-S8, part 2): the PR/FAQ autofill, the document brief and the research questions
+#: start their assist job in the request's scope, and its work reads that workspace's project, feedback (its own
+#: by-date, by-category and by-channel partitions), labels and product context, under the caller's category scope there.
+ASSIST_ROUTES: Final = frozenset({
+    ('POST', f'{_P}/prfaq-autofill'), ('POST', f'{_P}/documents/suggest-brief'),
+    ('POST', f'{_P}/research/suggest-questions'),
+})
+
 #: The route families threaded after 3h-S3a, each proved by an isolation suite of its own (the file named), so the
 #: core routes' suite (test_project_routes_workspace.py) covers exactly ``THREADED_ROUTES`` minus these.
 THREADED_FAMILIES: Final[dict[str, frozenset[tuple[str, str]]]] = {
@@ -347,6 +358,7 @@ THREADED_FAMILIES: Final[dict[str, frozenset[tuple[str, str]]]] = {
     'test_comment_routes_workspace.py': COMMENT_ROUTES,
     'test_review_links_workspace.py': LINK_ROUTES | REVIEWER_ROUTES,
     'test_jobs_workspace.py': JOB_ROUTES,
+    'test_assists_workspace.py': ASSIST_ROUTES,
 }
 
 #: The routes that act in the request's workspace (3h-S3a; the product routes since 3h-S3b, the decisions, the
@@ -407,15 +419,15 @@ NOT_YET: Final[dict[tuple[str, str], str]] = {
               ('DELETE', f'{_PROTO}/drafts/<draft_id>'), ('GET', f'{_PROTO}/outline'),
               ('GET', f'{_PROTO}/walkthrough'), ('PUT', f'{_PROTO}/walkthrough'),
               ('POST', f'{_PROTO}/walkthrough/draft'), ('POST', f'{_P}/build-prototype')),
-    # The jobs and the assists (the job list and status and the Product tab's extract since 3h-S8's part 1). A
+    # The jobs and the assists (the job list and status and the Product tab's extract since 3h-S8's part 1, the three
+    # feedback assists since its part 2). A
     # decision's Pursue (since 3h-S3c threaded the decisions' create and edit) starts the PR/FAQ generation.
     **_family('3h-S8', ('POST', f'{_P}/decisions/<document_id>/pursue'),
               # A job's delete (its row is the deployment's job work until the jobs move).
               ('DELETE', f'{_P}/jobs/<job_id>'),
               ('POST', f'{_P}/personas/import'), ('POST', f'{_P}/feedback-preview'),
               ('POST', f'{_P}/personas/generate'), ('POST', f'{_P}/research'), ('POST', f'{_P}/document'),
-              ('POST', f'{_P}/documents/merge'), ('POST', f'{_P}/prfaq-autofill'), ('POST', f'{_P}/research/suggest-questions'),
-              ('POST', f'{_P}/documents/suggest-brief'), ('POST', f'{_P}/product-report'),
+              ('POST', f'{_P}/documents/merge'), ('POST', f'{_P}/product-report'),
               ('POST', f'{_DOC}/persona-review'), ('POST', f'{_DOC}/revise-from-comments')),
 }
 #: The reads that resolve fresh anyway: the member picker answers addresses, so a member removed a moment ago in
@@ -759,14 +771,16 @@ def _started_assist(project_id: str, job_type: str, config: dict) -> Response:
     The worker runs ``ASSIST_WORK[job_type]``; the client polls
     ``GET /projects/{id}/jobs/{job_id}``. Every synchronous refusal (400/403/404)
     has already been answered by the caller, and the project's existence is
-    checked here for the admin the gate decides without a META read (the deployment's: every assist route is
-    refused in a workspace, 3h-S8).
+    checked here for the admin the gate decides without a META read, in the request's scope (3h-S8: the job row
+    and its event name the request's workspace; a work not ``per_workspace`` still refuses one in the worker,
+    shared/assist_jobs.py).
     """
-    _require_project_exists(project_id, None)
+    scope = _request_scope()
+    _require_project_exists(project_id, scope.workspace)
     started = assist_jobs.start(
-        project_pk(project_id, workspace=None), job_type, config,
+        project_pk(project_id, workspace=scope.workspace), job_type, config,
         worker_function=assist_jobs.worker_function(),
-        initiated_by=_request_caller().subject, project_id=project_id, workspace=None,
+        initiated_by=_request_caller().subject, project_id=project_id, workspace=scope.context,
     )
     return assist_jobs.accepted(started)
 
@@ -4960,7 +4974,7 @@ def api_autofill_prfaq_questions(project_id: str):
     Body: ``{title?, feature_idea?, answers?: [≤5 texts], filters?, response_language?}``;
     typed text is kept as the author's intent (shared/draft_intent.py, caps → 400).
     """
-    _require_ai_writing(project_id, 'prfaq', None)  # an assist: the deployment's (3h-S8)
+    _require_ai_writing(project_id, 'prfaq', _request_scope().workspace)
     return _started_feedback_assist(project_id, ASSIST_PRFAQ_AUTOFILL, draft_intent.validate_autofill_body)
 
 
@@ -4981,7 +4995,7 @@ def api_suggest_document_brief(project_id: str):
     """
     # The worker drafts a PRD unless asked for a PR/FAQ (projects.suggest_document_brief).
     _require_ai_writing(project_id, 'prfaq' if json_object_body(app).get('doc_type') == 'prfaq' else 'prd',
-                        None)  # an assist: the deployment's (3h-S8)
+                        _request_scope().workspace)
     return _started_feedback_assist(project_id, ASSIST_DOCUMENT_BRIEF, draft_intent.validate_brief_body)
 
 
@@ -5641,19 +5655,28 @@ def _assist_body(config: dict) -> dict:
     return body if isinstance(body, dict) else {}
 
 
-FeedbackAssist = Callable[..., dict]
+def _starter_scope(config: dict) -> dict | None:
+    """The category scope its starter's request stored in an assist's config."""
+    return config.get(category_access.SCOPE_CONFIG_KEY)
 
 
-def _feedback_assist_work(resolve: Callable[[], FeedbackAssist]) -> Callable[[dict], dict]:
-    """Work for an assist that reads feedback under its starter's scope.
+# The three feedback assists' works: each reads under its starter's scope, in its job's own workspace (3h-S8: the
+# project, its feedback, labels and product context are that workspace's; None the deployment's). Each names its
+# ``projects`` function at call time, so a test that patches ``projects.<name>`` still takes effect.
 
-    ``resolve`` returns the ``projects`` function at call time, so a test that
-    patches ``projects.<name>`` still takes effect.
-    """
-    def work(config: dict) -> dict:
-        return resolve()(config['project_id'], _assist_body(config),
-                         category_scope=config.get(category_access.SCOPE_CONFIG_KEY))
-    return work
+def _autofill_work(config: dict, workspace: WorkspaceScope | None) -> dict:
+    return projects.autofill_prfaq_questions(config['project_id'], _assist_body(config),
+                                             category_scope=_starter_scope(config), workspace=workspace)
+
+
+def _brief_work(config: dict, workspace: WorkspaceScope | None) -> dict:
+    return projects.suggest_document_brief(config['project_id'], _assist_body(config),
+                                           category_scope=_starter_scope(config), workspace=workspace)
+
+
+def _research_questions_work(config: dict, workspace: WorkspaceScope | None) -> dict:
+    return projects.suggest_research_questions(config['project_id'], _assist_body(config),
+                                               category_scope=_starter_scope(config), workspace=workspace)
 
 
 def _avatar_assist_work(config: dict) -> dict:
@@ -5760,15 +5783,14 @@ def _revise_work(config: dict) -> dict:
 
 
 ASSIST_WORK = {
+    # The three feedback assists run in their job's workspace too (3h-S8): every store they read takes it.
     ASSIST_PRFAQ_AUTOFILL: assist_jobs.Work(
-        _feedback_assist_work(lambda: projects.autofill_prfaq_questions),
-        'Could not draft the answers. Please try again.'),
+        _autofill_work, 'Could not draft the answers. Please try again.', per_workspace=True, in_scope=True),
     ASSIST_DOCUMENT_BRIEF: assist_jobs.Work(
-        _feedback_assist_work(lambda: projects.suggest_document_brief),
-        'Could not suggest a brief. Please try again.'),
+        _brief_work, 'Could not suggest a brief. Please try again.', per_workspace=True, in_scope=True),
     ASSIST_RESEARCH_QUESTIONS: assist_jobs.Work(
-        _feedback_assist_work(lambda: projects.suggest_research_questions),
-        'Could not suggest research questions. Please try again.'),
+        _research_questions_work, 'Could not suggest research questions. Please try again.',
+        per_workspace=True, in_scope=True),
     # The message the route already answered when the model call failed.
     ASSIST_PERSONA_AVATAR: assist_jobs.Work(_avatar_assist_work, 'Avatar generation failed'),
     ASSIST_PERSONA_REVIEW: assist_jobs.Work(_persona_review_work, 'The persona review failed. Please try again.'),

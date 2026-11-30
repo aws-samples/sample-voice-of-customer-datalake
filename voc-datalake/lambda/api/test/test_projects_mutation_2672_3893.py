@@ -637,7 +637,7 @@ class TestRunResearch:
         projects.run_research('p1', {'categories': ['billing']}, category_scope={'all': False})
         filters = {'sources': [], 'categories': ['billing'], 'sentiments': [], 'days': 30,
                    'date_basis': 'imported'}
-        research_env['query'].assert_called_once_with(filters, 100, {'all': False})
+        research_env['query'].assert_called_once_with(filters, 100, {'all': False}, workspace=None)
         assert log.info.call_args_list[:2] == [
             call('Fetching research feedback', extra={'filters': {
                 'days': 30, 'date_basis': 'imported', 'sources_count': 0, 'categories_count': 1,
@@ -649,7 +649,7 @@ class TestRunResearch:
     def test_without_body_filters_the_project_filters_are_used(self, research_env):
         projects.run_research('p1', {'days': 90}, category_scope=None)
         research_env['query'].assert_called_once_with(
-            {'sources': ['app'], 'days': 7, 'date_basis': 'imported'}, 100, None,
+            {'sources': ['app'], 'days': 7, 'date_basis': 'imported'}, 100, None, workspace=None,
         )
 
     def test_a_project_without_filters_keeps_the_body_defaults(self, research_env):
@@ -657,7 +657,7 @@ class TestRunResearch:
         projects.run_research('p1', {}, category_scope=None)
         research_env['query'].assert_called_once_with(
             {'sources': [], 'categories': [], 'sentiments': [], 'days': 30, 'date_basis': 'imported'},
-            100, None,
+            100, None, workspace=None,
         )
 
     def test_no_feedback_is_a_named_refusal_before_any_model_call(self, research_env):

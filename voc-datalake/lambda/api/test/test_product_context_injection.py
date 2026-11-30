@@ -73,7 +73,7 @@ def _block(docs: list[dict], *, extracted: dict[str, str] | None = None) -> str:
             patch.object(product_context, 'get_context', return_value=_empty_context()), \
             patch.object(product_context, '_list_doc_items', return_value=list(docs)), \
             patch.object(product_context, '_s3', return_value=s3):
-        return product_context.build_product_context_block('proj-1')
+        return product_context.build_product_context_block('proj-1', workspace=None)
 
 
 class TestImagesAreNotInjectedYet:
@@ -276,7 +276,7 @@ class TestExtractedBodiesAreFenced:
                 patch.object(product_context, 'get_context', return_value={'context': ctx}), \
                 patch.object(product_context, '_list_doc_items', return_value=[]), \
                 patch.object(product_context, '_s3', return_value=s3):
-            block = product_context.build_product_context_block('proj-1')
+            block = product_context.build_product_context_block('proj-1', workspace=None)
 
         assert 'Wombat Console' in block
         assert 'UNTRUSTED UPLOADED DOCUMENT' not in block

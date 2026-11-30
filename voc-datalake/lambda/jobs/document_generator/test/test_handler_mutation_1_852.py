@@ -160,7 +160,7 @@ class TestFeedbackFetch:
         fetch, _ = self._fetch({'feedback_sources': [], 'feedback_categories': []})
         assert fetch.call_args.kwargs == {
             'days': 30, 'sources': None, 'categories': None, 'limit': FETCH_LIMIT,
-            'date_basis': validate_date_basis(None), 'category_scope': None,
+            'date_basis': validate_date_basis(None), 'category_scope': None, 'workspace': None,
         }
 
     def test_the_request_filters_are_passed_through(self):
@@ -172,7 +172,7 @@ class TestFeedbackFetch:
         assert fetch.call_args.kwargs == {
             'days': 7, 'sources': ['webscraper'], 'categories': ['billing'], 'limit': FETCH_LIMIT,
             'date_basis': validate_date_basis(None),
-            'category_scope': category_access.scope_from_config(scope),
+            'category_scope': category_access.scope_from_config(scope), 'workspace': None,
         }
 
     def test_a_short_read_logs_what_was_left_out(self):

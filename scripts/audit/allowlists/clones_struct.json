@@ -100,6 +100,14 @@
         "voc-datalake/lambda/shared/forms_v2.py"
       ],
       "reason": "whole-number readers whose refusals are each module's contract: a reprocess window's days, a registry card's count, an agent's limit, a board field's number, and the forms schema's integers (forms_v2.py `_int`: a bool is not a number, the field path in the 400, standard library only so the module ports to main as is)"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/api/projects.py",
+        "voc-datalake/lambda/shared/persona_grounding.py"
+      ],
+      "name": "_assist_prompt_inputs",
+      "reason": "two different reads that share only their shape, a chain of keyword calls in one workspace returning a tuple: an assist's sampled feedback, labels, statistics and product context (projects.py), and a persona's match and fresh reviews since its generation (persona_grounding.py `_new_matches`); no step of one is a step of the other"
     }
   ]
 }

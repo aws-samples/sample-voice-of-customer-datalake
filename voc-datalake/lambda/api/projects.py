@@ -295,14 +295,14 @@ def persona_context_budget() -> tuple[int, int]:
 # raising this one would be a change with no user-visible effect. Named rather
 # than bare so the value is at least visible to a reader.
 FEEDBACK_LIMIT_RESEARCH: int = 100  # fallback path only — see run_research
-# Quick single-call helpers. These ARE live (imported by projects_handler.py)
-# but run synchronously behind API Gateway, whose 29 s timeout — not the token
-# budget — is what bounds them. Unchanged: #231 is about corpus loss in
+# Quick single-call helpers. These ARE live (imported by projects_handler.py):
+# each runs as one assist job (shared/assist_jobs.py), sized when they still ran
+# behind API Gateway's 29 s timeout, and kept so. Unchanged: #231 is about corpus loss in
 # generated artifacts, and trading interactive latency for a bigger sample in a
 # suggestion box is a different tradeoff that deserves its own measurement.
-FEEDBACK_LIMIT_AUTOFILL: int = 20   # bounded by API Gateway 29 s timeout
-FEEDBACK_LIMIT_BRIEF: int = 40      # bounded by API Gateway 29 s timeout
-FEEDBACK_LIMIT_RESEARCH_SUGGEST: int = 40  # bounded by API Gateway 29 s timeout
+FEEDBACK_LIMIT_AUTOFILL: int = 20   # sized for the old 29 s request
+FEEDBACK_LIMIT_BRIEF: int = 40      # sized for the old 29 s request
+FEEDBACK_LIMIT_RESEARCH_SUGGEST: int = 40  # sized for the old 29 s request
 # ---------------------------------------------------------------------------
 
 # Ceiling on parallel avatar generations inside one persona generation. Derived from the
@@ -351,27 +351,39 @@ def generate_persona_avatar(
     return _generate_persona_avatar(persona_data, s3_bucket, project_id, workspace=None)
 
 
-def get_feedback_context(filters: dict, limit: int) -> list[dict]:
-    """An even sample of the feedback ``filters`` match, across the whole window, for LLM context."""
-    return _get_feedback_context(feedback_table, filters, limit)
+def get_feedback_context(filters: dict, limit: int, *, workspace: WorkspaceScope | None) -> list[dict]:
+    """An even sample of the feedback ``filters`` match in ``workspace``, across the whole window, for LLM context."""
+    return _get_feedback_context(feedback_table, filters, limit, workspace=workspace)
 
 
-def feedback_exists(filters: dict) -> bool:
-    """Does any feedback match ``filters``? Stops at the first match (the routes' pre-checks)."""
-    return feedback_context_exists(feedback_table, filters)
+def feedback_exists(filters: dict, *, workspace: WorkspaceScope | None) -> bool:
+    """Does any feedback match ``filters`` in ``workspace``? Stops at the first match (the routes' pre-checks)."""
+    return feedback_context_exists(feedback_table, filters, workspace=workspace)
+
+
+def _assist_prompt_inputs(project_id: str, filters: object, limit: int, category_scope: dict | None, *,
+                          workspace: WorkspaceScope | None) -> tuple[str, str, str, int]:
+    """A single-call assist's sampled feedback as prompt text, its statistics, the product context and how many
+    reviews were sampled, all read in ``workspace`` (the document brief's and the research questions'; 3h-S8)."""
+    feedback_items = get_scoped_feedback_context(filters, limit, category_scope, workspace=workspace)
+    labels = load_prompt_labels(workspace=workspace)
+    feedback_context = format_feedback_for_llm(feedback_items, labels)
+    feedback_stats = get_feedback_statistics(feedback_items, labels) if feedback_items else "(no feedback yet)"
+    product_context = _product_context_or_placeholder(project_id, workspace=workspace)
+    return feedback_context, feedback_stats, product_context, len(feedback_items)
 
 
 def get_scoped_feedback_context(
-    filters: object, limit: int, category_scope: dict | None,
+    filters: object, limit: int, category_scope: dict | None, *, workspace: WorkspaceScope | None,
 ) -> list[dict]:
-    """Feedback for a SYNCHRONOUS request, read under the caller's category scope.
+    """Feedback for a single-call assist, read under its starter's category scope, in ``workspace`` (3h-S8).
 
     ``filters`` may come from the request body, so a client-supplied scope key is
     discarded and replaced by ``category_scope`` (the caller's scope as
     ``category_access.scope_to_config`` stores it; None reads unrestricted), and
-    ``date_basis`` is validated here — the one boundary every synchronous
-    feedback read (PR-FAQ autofill, document brief, research questions,
-    research fallback) crosses — so ``'REVIEW'`` windows by review date rather
+    ``date_basis`` is validated here — the one boundary every single-call
+    feedback read (the PR-FAQ autofill, document brief and research questions
+    assists, the research fallback) crosses — so ``'REVIEW'`` windows by review date rather
     than silently falling back to import date (#258).
     """
     scoped = {
@@ -381,7 +393,7 @@ def get_scoped_feedback_context(
     scoped['date_basis'] = validate_date_basis(scoped.get('date_basis'))
     if category_scope is not None:
         scoped[category_access.SCOPE_CONFIG_KEY] = category_scope
-    return get_feedback_context(scoped, limit=limit)
+    return get_feedback_context(scoped, limit=limit, workspace=workspace)
 
 
 projects_table = get_projects_table()
@@ -803,11 +815,11 @@ MAX_CHAT_CONTEXT_SELECTED_DOCUMENTS = 20
 MAX_CHAT_CONTEXT_ID_LENGTH = 128
 DOCUMENT_DELETE_ATTEMPTS = 4
 PROJECT_DELETE_FENCE_ATTEMPTS = 4
-def _product_context_or_placeholder(project_id: str) -> str:
-    """The project's product-context block for a prompt, or the placeholder when it cannot be built."""
+def _product_context_or_placeholder(project_id: str, *, workspace: WorkspaceScope | None) -> str:
+    """The project's product-context block in ``workspace`` for a prompt, or the placeholder when it cannot be built."""
     try:
         from product_context import build_product_context_block
-        return build_product_context_block(project_id)
+        return build_product_context_block(project_id, workspace=workspace)
     except Exception:
         # Best effort: the prompt degrades to the placeholder, logged with its traceback.
         logger.exception("Failed to build product context")
@@ -1638,7 +1650,7 @@ def _persona_progress_reporter(progress_callback: Callable[[int, str], object] |
 def _fetch_persona_feedback(filters: dict, fetch_limit: int) -> list[dict]:
     """The feedback matching ``filters`` (at most ``fetch_limit``); 400 when there is none."""
     try:
-        feedback_items = get_feedback_context(filters, limit=fetch_limit)
+        feedback_items = get_feedback_context(filters, limit=fetch_limit, workspace=None)
     except Exception:
         logger.exception("[PERSONA] Failed to fetch feedback")
         raise
@@ -1660,7 +1672,7 @@ def ensure_persona_feedback(filters: dict) -> None:
     the generator is invoked. The job keeps its check: feedback can vanish
     between the two reads, and a replayed invoke never passes here.
     """
-    if not feedback_exists(filters):
+    if not feedback_exists(filters, workspace=None):
         logger.warning("[PERSONA] No feedback data found for filters")
         raise ValidationError(PERSONA_NO_FEEDBACK_MESSAGE)
 
@@ -1687,7 +1699,7 @@ def ensure_research_feedback(research_config: dict) -> None:
         'date_basis': validate_date_basis(research_config.get('date_basis')),
         category_access.SCOPE_CONFIG_KEY: research_config.get(category_access.SCOPE_CONFIG_KEY),
     }
-    if not feedback_exists(filters):
+    if not feedback_exists(filters, workspace=None):
         logger.warning("[RESEARCH] No feedback data found for filters")
         raise ValidationError(RESEARCH_NO_FEEDBACK_MESSAGE)
 
@@ -1695,7 +1707,7 @@ def ensure_research_feedback(research_config: dict) -> None:
 def _format_persona_feedback(feedback_items: list[dict]) -> tuple[str, str]:
     """(LLM-formatted feedback context, statistics block) for the persona prompts."""
     try:
-        labels = load_prompt_labels()
+        labels = load_prompt_labels(workspace=None)
         feedback_context = format_feedback_for_llm(feedback_items, labels)
         feedback_stats = get_feedback_statistics(feedback_items, labels)
     except Exception:
@@ -2870,11 +2882,12 @@ def _persona_generation_failure(error: Exception, corpus: _PersonaCorpus, elapse
 
 
 @tracer.capture_method
-def autofill_prfaq_questions(project_id: str, body: dict, *, category_scope: dict | None) -> dict:
+def autofill_prfaq_questions(project_id: str, body: dict, *, category_scope: dict | None,
+                             workspace: WorkspaceScope | None) -> dict:
     """
     Pre-populate the 5 Working-Backwards customer questions from existing project
-    context (personas, feedback, uploaded product context). Synchronous because
-    the user is interactively waiting in the wizard; runs in well under 30s.
+    context (personas, feedback, uploaded product context), all of ``workspace``'s project (3h-S8). Run as an assist
+    job (the wizard polls it).
 
     Returns: {"answers": [str, str, str, str, str]} — empty strings for any
     field the model can't reasonably draft.
@@ -2884,13 +2897,13 @@ def autofill_prfaq_questions(project_id: str, body: dict, *, category_scope: dic
 
     from shared.converse import converse
 
-    project_data = get_project(project_id, workspace=None, membership=None)
+    project_data = get_project(project_id, workspace=workspace, membership=None)
     personas = project_data.get('personas', [])
     # The wizard's selected feedback when it sends one, else the project's saved filters.
     filters = (body or {}).get('filters') or project_data.get('project', {}).get('filters', {})
 
-    feedback_items = get_scoped_feedback_context(filters, FEEDBACK_LIMIT_AUTOFILL, category_scope)
-    labels = load_prompt_labels()
+    feedback_items = get_scoped_feedback_context(filters, FEEDBACK_LIMIT_AUTOFILL, category_scope, workspace=workspace)
+    labels = load_prompt_labels(workspace=workspace)
     feedback_context = format_feedback_for_llm(feedback_items, labels)
 
     # `goals`, `frustrations` and singular `quote` are keys no writer produces, so
@@ -2906,7 +2919,7 @@ def autofill_prfaq_questions(project_id: str, body: dict, *, category_scope: dic
     typed = draft_intent.typed_answers(body)
     response_language = (body or {}).get('response_language')
 
-    product_context = _product_context_or_placeholder(project_id)
+    product_context = _product_context_or_placeholder(project_id, workspace=workspace)
 
     from shared.prompts import get_response_language_instruction
     language_instruction = get_response_language_instruction(response_language)
@@ -2977,8 +2990,9 @@ def _brief_author_section(brief: draft_intent.BriefDraft) -> str:
 
 
 @tracer.capture_method
-def suggest_document_brief(project_id: str, body: dict, *, category_scope: dict | None) -> dict:
-    """Draft a feature title + description for a PRD/PR-FAQ from project context.
+def suggest_document_brief(project_id: str, body: dict, *, category_scope: dict | None,
+                           workspace: WorkspaceScope | None) -> dict:
+    """Draft a feature title + description for a PRD/PR-FAQ from ``workspace``'s project context (3h-S8).
 
     A single fast LLM call (within API Gateway's 29s budget). Looks at the
     project's product context and a sample of its customer feedback, then
@@ -2991,15 +3005,11 @@ def suggest_document_brief(project_id: str, body: dict, *, category_scope: dict 
 
     from shared.converse import converse
 
-    project_data = get_project(project_id, workspace=None, membership=None)
+    project_data = get_project(project_id, workspace=workspace, membership=None)
     filters = (body or {}).get('filters') or project_data.get('project', {}).get('filters', {})
 
-    feedback_items = get_scoped_feedback_context(filters, FEEDBACK_LIMIT_BRIEF, category_scope)
-    labels = load_prompt_labels()
-    feedback_context = format_feedback_for_llm(feedback_items, labels)
-    feedback_stats = get_feedback_statistics(feedback_items, labels) if feedback_items else "(no feedback yet)"
-
-    product_context = _product_context_or_placeholder(project_id)
+    feedback_context, feedback_stats, product_context, sampled = _assist_prompt_inputs(
+        project_id, filters, FEEDBACK_LIMIT_BRIEF, category_scope, workspace=workspace)
 
     doc_type = (body or {}).get('doc_type', 'prd')  # pragma: no mutate  only ever compared with 'prfaq'; any other default behaves the same
     doc_label = 'PR-FAQ' if doc_type == 'prfaq' else 'PRD'
@@ -3027,7 +3037,7 @@ def suggest_document_brief(project_id: str, body: dict, *, category_scope: dict 
         _brief_author_section(brief)
         + f"PRODUCT CONTEXT:\n{product_context}\n\n"
         f"FEEDBACK STATISTICS:\n{feedback_stats}\n\n"
-        f"CUSTOMER FEEDBACK SAMPLE ({len(feedback_items)} reviews):\n{feedback_context or '(none)'}\n\n"
+        f"CUSTOMER FEEDBACK SAMPLE ({sampled} reviews):\n{feedback_context or '(none)'}\n\n"
         + (f"Improve the author's {doc_label} brief above." if brief.has_text
            else f"Propose one feature worth writing a {doc_label} for.")
     )
@@ -3049,8 +3059,9 @@ def suggest_document_brief(project_id: str, body: dict, *, category_scope: dict 
 
 
 @tracer.capture_method
-def suggest_research_questions(project_id: str, body: dict, *, category_scope: dict | None) -> dict:
-    """Suggest research questions tailored to this project's feedback + context.
+def suggest_research_questions(project_id: str, body: dict, *, category_scope: dict | None,
+                               workspace: WorkspaceScope | None) -> dict:
+    """Suggest research questions tailored to ``workspace``'s project's feedback + context (3h-S8).
 
     A single fast LLM call (well within API Gateway's 29s budget) that looks at
     the project's product context and a sample of its actual customer feedback,
@@ -3063,17 +3074,13 @@ def suggest_research_questions(project_id: str, body: dict, *, category_scope: d
 
     from shared.converse import converse
 
-    project_data = get_project(project_id, workspace=None, membership=None)
+    project_data = get_project(project_id, workspace=workspace, membership=None)
     project = project_data.get('project', {})
     filters = (body or {}).get('filters') or project.get('filters', {})
 
     # Sample real feedback so suggestions are grounded in what was actually said.
-    feedback_items = get_scoped_feedback_context(filters, FEEDBACK_LIMIT_RESEARCH_SUGGEST, category_scope)
-    labels = load_prompt_labels()
-    feedback_context = format_feedback_for_llm(feedback_items, labels)
-    feedback_stats = get_feedback_statistics(feedback_items, labels) if feedback_items else "(no feedback yet)"
-
-    product_context = _product_context_or_placeholder(project_id)
+    feedback_context, feedback_stats, product_context, sampled = _assist_prompt_inputs(
+        project_id, filters, FEEDBACK_LIMIT_RESEARCH_SUGGEST, category_scope, workspace=workspace)
 
     response_language = (body or {}).get('response_language')
     from shared.prompts import get_response_language_instruction
@@ -3098,7 +3105,7 @@ def suggest_research_questions(project_id: str, body: dict, *, category_scope: d
     user_prompt = (
         f"PRODUCT CONTEXT:\n{product_context}\n\n"
         f"FEEDBACK STATISTICS:\n{feedback_stats}\n\n"
-        f"CUSTOMER FEEDBACK SAMPLE ({len(feedback_items)} reviews):\n{feedback_context or '(none)'}\n\n"
+        f"CUSTOMER FEEDBACK SAMPLE ({sampled} reviews):\n{feedback_context or '(none)'}\n\n"
         "Based on the above, propose 3 research questions worth running on this feedback."
     )
 
@@ -4023,13 +4030,13 @@ def run_research(project_id: str, body: dict, *, category_scope: dict | None) ->
 
     # Get feedback for research - this is the PRIMARY data source
     logger.info("Fetching research feedback", extra={'filters': filters_log_summary(filters)})
-    feedback_items = get_scoped_feedback_context(filters, FEEDBACK_LIMIT_RESEARCH, category_scope)
+    feedback_items = get_scoped_feedback_context(filters, FEEDBACK_LIMIT_RESEARCH, category_scope, workspace=None)
     logger.info(f"Found {len(feedback_items)} feedback items for research")
 
     if not feedback_items:
         raise ValidationError(RESEARCH_NO_FEEDBACK_MESSAGE)
 
-    labels = load_prompt_labels()
+    labels = load_prompt_labels(workspace=None)
     feedback_context = format_feedback_for_llm(feedback_items, labels)
     feedback_stats = get_feedback_statistics(feedback_items, labels)
 

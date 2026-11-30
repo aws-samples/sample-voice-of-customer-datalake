@@ -1,12 +1,12 @@
 ---
 item: 7.112.00
 test: voc-datalake/lambda/api/test/test_product_context_injection.py::TestExtractedBodiesAreFenced::test_each_block_takes_a_random_code_that_no_document_can_spell
-digest: 2b23705dd19d64cb7715e8fa3644128517358f67a80b0663a814697cfd9635f9
+digest: e0ff0515884386724a52b61bc7915743fd0bde796ee414be062080e987fb5a34
 verdict: ACCEPT
-evaluator: voc-eval/6
+evaluator: voc-eval/41
 author: voc-p7109-02/author
-sha: ecce2e15e525cb9a9979b95196802600d775a0a2
-tree: a3bbc5b2335459ff601460b268423f6663e88b18
+sha: 6f8c7adfb
+tree: 382b898865b693b7085b579c0fc191c430ed0870
 checks:
   tests_item: true
   real_path: true
@@ -104,3 +104,5 @@ voc-datalake/lambda/api/test/test_product_context_injection.py .         [100%]
 - **Fails on the break.** With one fixed code it fails at line 261: both builds carry the same markers.
 - **Stable.** Green 3/3 after the restore; two independent 16-byte draws, no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged again** (voc-eval/41, tree 382b8988: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/shared/product_sources.py) red at line 261, green 3/3 (0.39, 0.38, 0.38 s).
+- (voc-eval/41) The diff above keeps its first run's context: `source_fence`'s docstring has since been reworded (one fence per block a prompt builds). The broken line, `return secrets.token_hex(_FENCE_BYTES)` → `return 'f' * 32`, is the same, and it was the break of this run.

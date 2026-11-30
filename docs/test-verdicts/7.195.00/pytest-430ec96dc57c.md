@@ -1,0 +1,95 @@
+---
+item: 7.195.00
+test: voc-datalake/lambda/shared/test/test_feedback_workspace.py::test_each_partition_of_a_workspaces_request_is_its_own
+digest: 430b566acca30f78b2b9a3c949d8a7d4160a3f7248923bad98ca540eac6345fa
+verdict: ACCEPT
+evaluator: voc-eval/41
+author: voc-mp-d/author
+sha: 6f8c7adfb
+tree: 382b898865b693b7085b579c0fc191c430ed0870
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+The three feedback assists (PR/FAQ autofill, a document's brief, research questions) take their workspace (3h-S8 part 2), behind the projects seam: with `RESOLVE` on, a member's assist starts its job in their workspace, reads that workspace's project, feedback (its date, category and channel partitions), labels and product context, carries their category scope, and completes in the worker in that workspace. With the seam off, as in every deployment until the flip, everything is the deployment's as before.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_feedback_workspace.py::test_each_partition_of_a_workspaces_request_is_its_own
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` was made equal to the author's working tree (voc-mp-i on 49ecf97df, the change unstaged and frozen; the `tree` above is that index's, since nothing was staged), on Python 3.15.2. The author's tree was not edited. Recorded at 6f8c7adfb (origin, an ancestor of the author's HEAD), as the author asked.
+
+## Break
+
+The category partition is the deployment's (`CATEGORY#…`) whatever the request's workspace.
+
+```diff
+diff --git a/voc-datalake/lambda/shared/feedback.py b/voc-datalake/lambda/shared/feedback.py
+--- a/voc-datalake/lambda/shared/feedback.py
++++ b/voc-datalake/lambda/shared/feedback.py
+@@ -503,7 +503,7 @@
+         if self.by_category:
+             for category in self.categories:
+                 yield Partition(FEEDBACK_BY_CATEGORY_INDEX,
+-                                Key('gsi2pk').eq(category_partition(self.workspace, category)))
++                                Key('gsi2pk').eq(f'CATEGORY#{category}'))
+             return
+         today = datetime.now(UTC)
+         for i in range(self.days):
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_feedback_workspace.py F             [100%]
+voc-datalake/lambda/shared/test/test_feedback_workspace.py:58: in test_each_partition_of_a_workspaces_request_is_its_own
+E   AssertionError: assert ['CATEGORY#delivery'] == ['WS#ws_01JC3...ORY#delivery']
+E     
+E     At index 0 diff: 'CATEGORY#delivery' != 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#CATEGORY#delivery'
+E     Use -v to get more diff
+FAILED voc-datalake/lambda/shared/test/test_feedback_workspace.py::test_each_partition_of_a_workspaces_request_is_its_own
+========================= 1 failed, 1 warning in 0.30s =========================
+```
+
+## Green
+
+After `feedback.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_feedback_workspace.py .             [100%]
+========================= 1 passed, 1 warning in 0.27s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_feedback_workspace.py .             [100%]
+========================= 1 passed, 1 warning in 0.27s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_feedback_workspace.py .             [100%]
+========================= 1 passed, 1 warning in 0.27s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** Each partition a workspace's request names (date, category, channel) must be that workspace's.
+- **Real path.** The real feedback readers (`shared/feedback.py`, `shared/feedback_sampling.py`) over a moto table holding the deployment's and a workspace's rows of the same dates, categories and channels.
+- **Not a tautology.** The expected statuses, keys and texts are literals of the test or rows read back from the tables, not values the code under test computed.
+- **Fails on the break.** With the deployment's category partition, the request names it (line 58).
+- **Stable.** Green 3/3 after the restore (and the two files, 41 passed, before the breaks); no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.

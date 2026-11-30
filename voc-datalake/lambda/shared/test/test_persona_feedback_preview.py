@@ -92,7 +92,7 @@ class TestTheExactCountIsTheGenerationsRead:
         matched = preview.exact_count(table, filters)['matched']
         assert matched == _expected(source_platform='web', sentiment_label='negative')
         # The generation's read of the same filters draws from exactly that many.
-        assert len(get_feedback_context(table, filters, limit=10_000)) == matched
+        assert len(get_feedback_context(table, filters, limit=10_000, workspace=None)) == matched
 
     def test_a_shorter_window_counts_only_its_days(self, table):
         assert preview.exact_count(table, {'days': 1})['matched'] == TODAY_ROWS

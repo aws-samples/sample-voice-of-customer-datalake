@@ -14,6 +14,7 @@ from boto3.dynamodb.conditions import Key
 
 from shared import category_access
 from shared.category_access import CategoryScope
+from shared.feedback_partitions import category_partition, date_partition
 from shared.feedback_sampling import (
     POOL_MAX_ROWS,
     FeedbackPool,
@@ -30,6 +31,7 @@ from shared.model_config import CHARS_PER_TOKEN
 from shared.prompt_labels import PromptLabels
 from shared.time_budget import WalkBudget
 from shared.timestamps import ISO_DAY_RE
+from shared.ws_repo import WorkspaceScope
 
 logger = logging.getLogger(__name__)
 
@@ -489,6 +491,8 @@ class _PoolRequest:
     max_dated_days: int
     extra: ItemFilters
     scope: CategoryScope | None
+    #: The workspace whose feedback is read (None: the deployment's), each partition's own key prefix.
+    workspace: WorkspaceScope | None
 
     @property
     def by_category(self) -> bool:
@@ -498,12 +502,13 @@ class _PoolRequest:
         """Category partitions (all time, windowed by ``admits``) or one day partition per day, newest first."""
         if self.by_category:
             for category in self.categories:
-                yield Partition(FEEDBACK_BY_CATEGORY_INDEX, Key('gsi2pk').eq(f'CATEGORY#{category}'))
+                yield Partition(FEEDBACK_BY_CATEGORY_INDEX,
+                                Key('gsi2pk').eq(category_partition(self.workspace, category)))
             return
         today = datetime.now(UTC)
         for i in range(self.days):
             date = (today - timedelta(days=i)).strftime('%Y-%m-%d')
-            yield Partition(FEEDBACK_BY_DATE_INDEX, Key('gsi1pk').eq(f'DATE#{date}'), dated=True)
+            yield Partition(FEEDBACK_BY_DATE_INDEX, Key('gsi1pk').eq(date_partition(self.workspace, date)), dated=True)
 
     @cached_property
     def window_floor(self) -> str:
@@ -544,7 +549,7 @@ def _read_matching_pool(
     if request.extra.channel:
         pool = read_channel_pool(
             feedback_table, request.extra.channel, window_cutoff(request.days),
-            admit=request.admits, budget=budget, max_rows=max_rows,
+            admit=request.admits, budget=budget, max_rows=max_rows, scope=request.workspace,
         )
         if pool is not None:
             return pool
@@ -589,8 +594,11 @@ def query_feedback_by_date(
     date_basis: str = DATE_BASIS_IMPORTED,
     category_scope: CategoryScope | None = None,
     item_filters: ItemFilters = NO_ITEM_FILTERS,
+    *,
+    workspace: WorkspaceScope | None,
 ) -> list[dict]:
-    """Query feedback items by date range with optional filters.
+    """Query feedback items by date range with optional filters, in ``workspace`` (its by-date, by-category and
+    by-channel partitions, ``WS#{ws}#…``; None the deployment's, as before: 3h-S8).
 
     This is the single source of truth for date-based feedback queries.
     All handlers should use this instead of reimplementing the date loop.
@@ -625,7 +633,7 @@ def query_feedback_by_date(
     """
     request = _pool_request(
         feedback_table, days=days, sources=sources, categories=categories, sentiments=sentiments,
-        date_basis=date_basis, category_scope=category_scope, item_filters=item_filters,
+        date_basis=date_basis, category_scope=category_scope, item_filters=item_filters, workspace=workspace,
     )
     if request is None:
         return []
@@ -635,7 +643,7 @@ def query_feedback_by_date(
 def _pool_request(
     feedback_table, *, days: int, sources: list[str] | None, categories: list[str] | None,
     sentiments: list[str] | None, date_basis: str, category_scope: CategoryScope | None,
-    item_filters: ItemFilters,
+    item_filters: ItemFilters, workspace: WorkspaceScope | None,
 ) -> _PoolRequest | None:
     """The read a request makes, or None when it can match nothing (no table, an emptied scope)."""
     if not feedback_table:
@@ -655,17 +663,18 @@ def _pool_request(
         max_dated_days=lookback_days(days),
         extra=item_filters,
         scope=category_scope,
+        workspace=workspace,
     )
 
 
-def feedback_context_exists(feedback_table, filters: dict) -> bool:
-    """Does anything match ``filters`` (the :func:`get_feedback_context` dict)?
+def feedback_context_exists(feedback_table, filters: dict, *, workspace: WorkspaceScope | None) -> bool:
+    """Does anything match ``filters`` (the :func:`get_feedback_context` dict) in ``workspace``?
 
     The synchronous pre-check of the persona and research routes: the same
     window, filters and scope as the job's read, stopping at the first match
     instead of reading the whole pool.
     """
-    request = _pool_request(feedback_table, **_context_query_args(filters))
+    request = _pool_request(feedback_table, **_context_query_args(filters), workspace=workspace)
     if request is None:
         return False
     # The probe sits on a synchronous REST call: a bounded read, and a read it could
@@ -677,13 +686,14 @@ def feedback_context_exists(feedback_table, filters: dict) -> bool:
     return bool(pool.rows) or pool.capped
 
 
-def context_request(feedback_table, filters: dict) -> _PoolRequest | None:
-    """The read :func:`get_feedback_context` makes for ``filters``; None when it can match nothing.
+def context_request(feedback_table, filters: dict, *,
+                    workspace: WorkspaceScope | None) -> _PoolRequest | None:
+    """The read :func:`get_feedback_context` makes for ``filters`` in ``workspace``; None when it can match nothing.
 
     For the wizards' live count (``shared/persona_feedback_preview.py``): the same window,
     partitions and predicate the generation's sample is drawn from.
     """
-    return _pool_request(feedback_table, **_context_query_args(filters))
+    return _pool_request(feedback_table, **_context_query_args(filters), workspace=workspace)
 
 
 def read_context_pool(feedback_table, request: _PoolRequest, *, budget: WalkBudget) -> FeedbackPool:
@@ -691,7 +701,8 @@ def read_context_pool(feedback_table, request: _PoolRequest, *, budget: WalkBudg
     return _read_matching_pool(feedback_table, request, budget=budget)
 
 
-def get_feedback_context(feedback_table, filters: dict, limit: int = 50) -> list[dict]:
+def get_feedback_context(feedback_table, filters: dict, limit: int = 50, *,
+                         workspace: WorkspaceScope | None) -> list[dict]:
     """Get feedback items based on filters for LLM context.
 
     Thin wrapper around :func:`query_feedback_by_date` that unpacks a
@@ -708,7 +719,7 @@ def get_feedback_context(feedback_table, filters: dict, limit: int = 50) -> list
     Returns:
         An even sample (see :func:`query_feedback_by_date`) of the matching feedback
     """
-    return query_feedback_by_date(feedback_table, limit=limit, **_context_query_args(filters))
+    return query_feedback_by_date(feedback_table, limit=limit, **_context_query_args(filters), workspace=workspace)
 
 
 def _context_query_args(filters: dict) -> dict:

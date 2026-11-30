@@ -341,12 +341,12 @@ class TestLimitsReachTheirCallSites:
 
     @classmethod
     def _limit_for_scoped_project_path(cls, path_fn):
-        """The fetch limit of `path_fn(project_id, body, category_scope=None)` over an
+        """The fetch limit of `path_fn(project_id, body, category_scope=None, workspace=None)` over an
         empty, unfiltered project."""
         with patch("projects.get_project",
                    return_value={"project": {"filters": {}}, "personas": []}):
             return cls._limit_passed_to_get_feedback_context(
-                lambda: path_fn("proj-test", {}, category_scope=None)
+                lambda: path_fn("proj-test", {}, category_scope=None, workspace=None)
             )
 
     def test_persona_path_uses_the_resolved_limit(self):

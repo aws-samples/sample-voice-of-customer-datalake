@@ -118,6 +118,7 @@ def _feedback_context(feedback_table: Any, merge_config: dict) -> tuple[str | No
         # The starter's scope, captured at job start (projects_handler).
         category_scope=category_access.scope_from_config(
             merge_config.get(category_access.SCOPE_CONFIG_KEY)),
+        workspace=None,
     )
     if not feedback_items:
         return None, []

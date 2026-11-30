@@ -34,11 +34,11 @@ def test_the_accepted_fields_and_summary_reach_the_prd_block_and_field_meta_does
         table = pk_sk_table('prd-projects')
         table.put_item(Item={'pk': f'PROJECT#{PROJECT}', 'sk': 'META', 'project_id': PROJECT})
         with patch.object(product_context, 'projects_table', table):
-            assert product_context.build_product_context_block(PROJECT) == '(No product context provided.)'
+            assert product_context.build_product_context_block(PROJECT, workspace=None) == '(No product context provided.)'
             proposals.accept(table, PROJECT, _proposal(table), {'fields': {
                 'product_name': {'seen': ''}, 'product_summary': {'seen': ''}}},
                 proposals.Actor('editor-sub', 'user', autonomous=False), workspace=None)
-            block = product_context.build_product_context_block(PROJECT)
+            block = product_context.build_product_context_block(PROJECT, workspace=None)
     assert block == (f'### Structured product context\n<product_context>\n{DATA_NOTICE}\n\n**Product**: Orbit\n\n'
                      '**What it does**: Orbit plans team trips for remote companies.\n</product_context>')
     assert 'extract' not in block

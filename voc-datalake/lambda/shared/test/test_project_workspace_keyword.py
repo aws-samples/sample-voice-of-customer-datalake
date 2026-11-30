@@ -86,6 +86,10 @@ GUARDED: Final = (
     'shared.voice_sessions', 'shared.human_documents', 'shared.decision_records', 'shared.deleted_sources',
     # The participants' project gate wrappers, the ballots' and the plan waits'.
     'shared.engagement_identity', 'api.ballots_handler', 'agents.plan_waits',
+    # The feedback window's readers (3h-S8, part 2): a call that names no workspace would read the deployment's
+    # partitions with no error, so the keyword is required as the project stores' is. The prompt labels likewise: a
+    # call naming none would put the deployment's category and source names into a workspace's prompt.
+    'shared.feedback', 'shared.prompt_labels_store',
     # The product docs' extractor (its scope a workspace id: a stdlib-only Lambda, its keys a copy held in lockstep).
     'product_doc_extractor.handler',
     # Since 7.104.00: the Product tab's stores, a project's product documents among them (their keys moved from
@@ -137,6 +141,8 @@ BUILTIN_METHODS: Final = frozenset(name for kind in (dict, list, set, str, bytes
 # 3h-S4 part 1 (the document and persona deletes) lowered it by 7: api/projects.py.
 LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/agents/artifacts.py': 1,
+    # +1 (3h-S8, part 2): the review aggregation's prompt labels name the deployment (the agents' runs are 3g3).
+    'lambda/agents/nodes/aggregate_reviews.py': 1,
     # +10 (3h-S1b): the ballots' row, project and session checks (`_existing_row`, `_project_gone`, the
     # `_require_*_project_level` gates), whose rows are the deployment's (`BALLOT_ROWS_STORE` refuses a workspace).
     'lambda/api/ballots_handler.py': 10,
@@ -150,7 +156,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # record and put, and the delete's keys, citing documents and proposals take the request's scope. What stays is
     # the jobs' and assists' (3h-S8): the product report (its context, sources, document keys and counted create) and
     # the PRD / PR-FAQ and visual-brief blocks' reads.
-    'lambda/api/product_context.py': 7,
+    # -1 (3h-S8, part 2): the product-context block reads its caller's scope (its context and ready sources); the
+    # report's own call names the deployment.
+    'lambda/api/product_context.py': 6,
     # 3 more since 7.101.00 (3h-S2): the sharing summary and the email redaction take the project's scope, so the list
     # (`list_projects`: its summary and its redaction), `get_project` and `get_project_members` name the deployment,
     # while `_with_sharing_fields` and the create pass theirs on. Lifted with the projects routes' slice.
@@ -165,7 +173,11 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # -7 (3h-S4, part 1): a document's and a persona's delete take the request's scope (-11); the persona
     # regeneration's avatar sweep and deleted-source marks and the project delete's avatar sweep name the deployment
     # (+4: their jobs are 3h-S8's, the project's delete 3h-S4's part 2).
-    'lambda/api/projects.py': 34,
+    # +3 (3h-S8, part 2): the three feedback assists read their job's scope (-3 `get_project`), and the feedback
+    # readers take the keyword, the persona generation's read, its two pre-checks and the research fallback naming
+    # the deployment (+4); the prompt labels' keyword names it for the persona generation and the research
+    # fallback (+2).
+    'lambda/api/projects.py': 37,
     # +6 -4 (3h-S1b): the job row (`create_job` in `_started_job`), the project assist (`assist_jobs.start`) and the
     # four decision routes name the deployment; the four `version_html` calls pass their PrototypeStore's
     # `store.workspace` (the S1 follow-up).
@@ -178,15 +190,20 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # -1 (3h-S3c, the board): a row's project documents are read in the request's scope (`_project_documents`).
     # -3 (3h-S8, part 1): a job's row is the request's scope's (`_started_job`'s create, the job list's and a job's
     # status' reads); the prototype drafts' job reads name the deployment through the new keyword (3h-S7).
-    'lambda/api/projects_handler.py': 27,
+    # -2 (3h-S8, part 2): the project assist's start takes the request's scope (the job's key, `project_pk`, and
+    # `assist_jobs.start`'s workspace).
+    'lambda/api/projects_handler.py': 25,
     # +3 each (3h-S1b): the caller's own assists outside any project (`start_owned`, `owner_pk`, `get`).
     'lambda/api/scrapers_handler.py': 3,
     'lambda/api/settings_handler.py': 3,
     'lambda/api/verification_fixture_provider.py': 7,
     # +5 (3h-S1b): the chain's job progress and outcome (`JobContext`, `update_job_status`): its steps are the
     # deployment's (the error step alone passes the run's scope).
-    'lambda/jobs/document_generator/handler.py': 25,
-    'lambda/jobs/document_merger/handler.py': 6,
+    # +2 (3h-S8, part 2): the product-context block's and the feedback window's keywords name the deployment for the
+    # PRD / PR-FAQ chain (its job is 3h-S8's later part); +1 the prompt labels'.
+    'lambda/jobs/document_generator/handler.py': 28,
+    # +1 (3h-S8, part 2): the feedback window's keyword names the deployment (the merge's job is a later part).
+    'lambda/jobs/document_merger/handler.py': 7,
     'lambda/jobs/persona_importer/handler.py': 2,
     'lambda/jobs/retention/registries.py': 2,
     # +1 (3h-S1b): the deployment's upload (`projects/…`), handed to `_extract_document`; a workspace's upload passes
@@ -194,7 +211,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/product_doc_extractor/handler.py': 1,
     # +15 (3h-S1b): each step's job status and the completed notice; a step is refused in a workspace before it runs
     # (`require_deployment(event_scope(event), PROJECT_JOB_WORK_STORE)`), the error step passes the run's scope.
-    'lambda/research/research_step_handler.py': 18,
+    # +2 (3h-S8, part 2): the feedback window's and the prompt labels' keywords name the deployment (the research
+    # job is a later part).
+    'lambda/research/research_step_handler.py': 20,
     # +2 (3h-S1b): the company library's META and read.
     'lambda/shared/company_personas_routes.py': 2,
     # +1 (7.148.00): a deployment project's delete removes its review links (`delete_deployment_link`, the link row's
@@ -209,6 +228,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +6 (3h-S1b): the promote route, the source project's META, its persona count, the library read and the two
     # copies (the copy's company-or-project kind is `source_kind`).
     'lambda/shared/persona_copy_routes.py': 7,
+    # +2 (3h-S8, part 2): the wizards' live count reads the deployment's feedback window (its route is a later part).
+    'lambda/shared/persona_feedback_preview.py': 2,
     # -2 +1 (3h-S3c, 7.121.00): the persona's and the META's keys take the workspace; a focus group's lineage check
     # (`visible_ids`) names the deployment, its save refused in a workspace (api/projects.py FOCUS_GROUPS_STORE).
     'lambda/shared/persona_grounding.py': 1,
