@@ -90,7 +90,7 @@ voc-datalake/lambda/api/test/test_project_delete_audit_row.py .          [100%]
 - **Tests the item.** A stopped delete with no row, resumed, gets a row saying its actor is who resumed it.
 - **Real path.** The real `delete_project` over the suite's moto projects table, the store edge; only a write is made to fail where the test says.
 - **Not a tautology.** The expected rows, actors, reasons, statuses and answers are literals of the test, not values the code under test computed.
-- **Fails on the break.** With no reason, the row's reason is None (line 151).
+- **Fails on the break.** With no reason, the row's reason is None (line 155).
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** (voc-eval/62, tree 5782bd2e: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/api/projects.py) red at line 155, green 3/3 (0.83, 0.81, 0.84 s).

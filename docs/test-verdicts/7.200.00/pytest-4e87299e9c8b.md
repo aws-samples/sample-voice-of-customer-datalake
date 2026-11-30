@@ -1,12 +1,12 @@
 ---
 item: 7.200.00
 test: voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py::test_the_fence_is_a_finished_delete_with_its_time
-digest: f5f108286a01068bd6042fc796713e5ae88db8633e2e4a9e7d8b421cbe2c3405
+digest: 005a6775c318402f4539f493c1a68b77752abac29ed951adb516a530fc3e0274
 verdict: ACCEPT
-evaluator: voc-eval/103
+evaluator: voc-eval/105
 author: voc-mp-d/author
-sha: cccce378b
-tree: bfe275fe48133fd9afabe0da794451e8b265cdc5
+sha: b77f0f3fa
+tree: b92f7446ab756d98fc3594dc8d40c9a92cda6a9f
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ A project's delete takes its documents' comment threads with it (TENETS.md D5, t
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py::test_the_fence_is_a_finished_delete_with_its_time
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at cccce378b, the carry's base.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at b77f0f3fa, the carry's base.
 
 ## Break
 
@@ -36,7 +36,7 @@ The fence's META is written with a `deleted_at` that is not its time.
 diff --git a/voc-datalake/scripts/projects/sweep_deleted_project_reviews.py b/voc-datalake/scripts/projects/sweep_deleted_project_reviews.py
 --- a/voc-datalake/scripts/projects/sweep_deleted_project_reviews.py
 +++ b/voc-datalake/scripts/projects/sweep_deleted_project_reviews.py
-@@ -169,7 +169,7 @@
+@@ -166,7 +166,7 @@
      at = now_iso()
      try:
          table.put_item(Item={**project_meta_key(project_id, workspace=None), 'project_id': project_id,
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/scripts/projects/sweep_deleted_project_reviews.py b/vo
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py F [100%]
-voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py:157: in test_the_fence_is_a_finished_delete_with_its_time
+voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py:161: in test_the_fence_is_a_finished_delete_with_its_time
 E   AssertionError: assert ('deleted', False) == ('deleted', True)
 E     
 E     At index 1 diff: False != True
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py::test_the_fence_is_a_finished_delete_with_its_time
-========================= 1 failed, 1 warning in 0.54s =========================
+========================= 1 failed, 1 warning in 0.48s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `sweep_deleted_project_reviews.py` was copied back and compared byte-ident
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py . [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py . [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py . [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -90,7 +90,8 @@ voc-datalake/lambda/shared/test/test_sweep_deleted_project_reviews_script.py . [
 - **Tests the item.** The fence is a finished delete with its time (`deleted_at` equal to `deletion_started_at`) and its audit row.
 - **Real path.** The real sweep script, loaded from its path, over a moto voc-projects table, the store edge.
 - **Not a tautology.** The expected rows, counts, records and lines are literals of the test, not values the code under test computed.
-- **Fails on the break.** With a `deleted_at` that is not its time, the comparison fails (line 157).
+- **Fails on the break.** With a `deleted_at` that is not its time, the comparison fails (line 161).
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval/103 on voc-lead's carry of 7.166.00 as 7.200.00 (tree bfe275fe, at cccce378b; this release moved the test's digest, or carried it): the same behaviour break; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval/105 on voc-lead's carry of 7.189.00 as 7.202.00 (tree b92f7446, at b77f0f3fa; its shared one-off command line moved this test's digest): the same behaviour break; the Break, Red and Green above are this run's.

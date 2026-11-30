@@ -92,7 +92,7 @@ voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
 - **Tests the item.** A series' pointer that names another link than the one being deleted must be kept.
 - **Real path.** The projects API (`projects.delete_project`) and the reviewer routes run over the suite's moto table, the store edge; only the delete's S3 and voc-jobs sweeps are stubbed.
 - **Not a tautology.** The expected statuses, answers and keys are literals of the test or rows read back from the table, not values the code under test computed.
-- **Fails on the break.** With the pointer deleted whatever link it names, it is gone (line 198).
+- **Fails on the break.** With the pointer deleted whatever link it names, it is gone (line 206).
 - **Stable.** Green 3/3 after the restore (and its file, 17 passed, before the breaks); no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

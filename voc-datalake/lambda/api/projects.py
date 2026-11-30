@@ -10,10 +10,10 @@ from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any
 
-from boto3.dynamodb.conditions import Attr, Key
+from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
 
 from shared import (
@@ -49,7 +49,7 @@ from shared.comment_series_delete import delete_deployment_series, deployment_se
 from shared.company_personas import is_company_container
 from shared.converse import ConverseResult, answering_model, converse_chain, converse_detailed
 from shared.decision_records import DECISION_DOCUMENT_TYPE
-from shared.delete_audit import AUDIT_PK, delete_target, record_delete, record_delete_once
+from shared.delete_audit import delete_target, record_delete, record_delete_once
 from shared.deleted_sources import DOCUMENT_SORT_KEY_PREFIXES, DeletedSource, mark_citing_documents
 from shared.document_history import (
     delete_document_revisions,
@@ -116,6 +116,7 @@ from shared.persona_context import personas_prompt_context
 from shared.persona_evidence import EVIDENCE_FEEDBACK_IDS_FIELD, resolve_evidence_ids
 from shared.persona_knowledge import PERSONA_KNOWLEDGE_STEP, persona_knowledge_fields, with_persona_knowledge
 from shared.project_access import Caller
+from shared.project_delete_record import UNKNOWN_DELETE_TIME, finish_time, record_missing_project_delete
 from shared.project_keys import (
     PROTOTYPE_BUILDER_STORE,
     document_keys,
@@ -164,7 +165,7 @@ from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.s3_versions import delete_every_version, delete_every_version_of_keys
 from shared.scoped_keys import scoped_object_key
 from shared.tables import get_aggregates_table, get_feedback_table, get_jobs_table, get_projects_table
-from shared.timestamps import now_iso, parse_iso
+from shared.timestamps import now_iso
 from shared.voice_sessions import session_keys_of_pointers, validated_voice_id
 from shared.workspace import EDITING_ROLES
 from shared.ws_repo import OUTSIDE_ENTRY_INDEX, WorkspaceScope
@@ -1552,54 +1553,6 @@ RESUMED_DELETE_RECORD_REASON = ('recorded when a stopped delete was resumed with
                                 'resumed it, not necessarily who decided it (unknown)')
 
 
-#: Before 7.199.00 a project's row was written at the end of the run that finished its delete, whose start is the
-#: META's ``deleted_at``: its ``{iso}#{uuid}`` key falls in this window around that time (a Lambda run is at most 15
-#: minutes; the slack before it covers another run's clock).
-_OLDER_ROW_SLACK, _OLDER_ROW_WINDOW = timedelta(minutes=5), timedelta(hours=1)
-#: Every ``{iso}#{uuid}`` key (a year's digits), none of the deterministic ``{kind}#{id}`` ones (letters sort after).
-_EVERY_TIMESTAMPED_KEY = ('0', ':')
-#: A late row's ``deleted_at`` when its META has no usable time (never written so): said, not guessed.
-UNKNOWN_DELETE_TIME = 'unknown'
-
-
-def _finish_time(meta: Mapping[str, Any], field: str = 'deleted_at') -> datetime | None:
-    """The META's ``field`` (``deleted_at``, or the delete's start) in UTC (the keys' zone), or None when it is no
-    usable time."""
-    at = parse_iso(meta.get(field))
-    if at is None:
-        return None
-    try:
-        at = at.astimezone(UTC)
-    except OverflowError:
-        return None
-    # A time at either end of the calendar has no window around it.
-    earliest = datetime.min.replace(tzinfo=UTC) + _OLDER_ROW_SLACK
-    latest = datetime.max.replace(tzinfo=UTC) - _OLDER_ROW_WINDOW
-    return at if earliest <= at <= latest else None
-
-
-def _older_row_keys(finished: datetime) -> tuple[str, str]:
-    """The ``sk`` range an older delete's row falls in, around its delete's finish (UTC). A row written by a retry of
-    an already finished delete before 7.198.00 (its own run's time, maybe days later) falls outside it: that retry
-    gets one more row, labelled late, never none."""
-    return now_iso(finished - _OLDER_ROW_SLACK), now_iso(finished + _OLDER_ROW_WINDOW)
-
-
-def _project_delete_recorded(project_id: str, older_keys: tuple[str, str]) -> bool:
-    """Whether the project's delete has its ``AUDIT#delete`` row: the deterministic one (``project#{id}``, since
-    7.199.00) by key, else an older delete's (``{iso}#{uuid}``) by a query of the audit partition bounded to
-    ``older_keys`` (``_older_row_keys``: timestamped keys only, never the deterministic ones, which sort after every
-    time), filtered to the project's own kind and id in the deployment (only an admin's retry of a finished delete
-    makes it)."""
-    if projects_table.get_item(Key={'pk': AUDIT_PK, 'sk': f'project#{project_id}'}, ConsistentRead=True).get('Item'):
-        return True
-    older = iter_query(projects_table, {
-        'KeyConditionExpression': Key('pk').eq(AUDIT_PK) & Key('sk').between(*older_keys), 'ConsistentRead': True,
-        'FilterExpression': Attr('kind').eq('project') & Attr('target.project_id').eq(project_id)
-        & Attr('target.workspace').not_exists()})
-    return next(iter(older), None) is not None
-
-
 def _record_a_finished_delete(project_id: str, meta: Mapping[str, Any], actor: Mapping[str, str] | None) -> dict:
     """A retry of a delete that finished (``status: deleted``, ``meta``): the one missing audit row, and nothing else
     (``recorded`` True); nothing at all when the row is there (``recorded`` False), a concurrent retry's included (the
@@ -1607,16 +1560,10 @@ def _record_a_finished_delete(project_id: str, meta: Mapping[str, Any], actor: M
     deployment admin's retry of a finished delete (the gate refuses a deleted project to anyone else, and lets the
     project's own delete through to here), and since 7.201.00 by any run of the delete that another run finished
     between its read of META and its fence (``_start_project_deletion``): its row is the finishing run's, written at
-    the decision, so that run writes nothing. A finished META always has ``deleted_at`` (the finish writes it); one without a usable time (never
-    written so) is looked up in every timestamped key, logged, and its late row's ``deleted_at`` is ``unknown``."""
-    finished = _finish_time(meta)
-    if finished is None:
-        logger.warning('A finished project delete has no deleted_at time: every older audit row is read',
-                       extra={'project_id': project_id})
-    older_keys = _older_row_keys(finished) if finished else _EVERY_TIMESTAMPED_KEY
-    recorded = not _project_delete_recorded(project_id, older_keys) and record_delete_once(
-        projects_table, kind='project', record_id=project_id, target={'project_id': project_id}, actor=actor,
-        reason=LATE_DELETE_RECORD_REASON, deleted_at=now_iso(finished) if finished else UNKNOWN_DELETE_TIME)
+    the decision, so that run writes nothing. The lookup and the late row are shared.project_delete_record's (the
+    audit backfill writes the same row, scripts/projects/backfill_project_delete_audit.py)."""
+    recorded = record_missing_project_delete(projects_table, project_id, meta, actor=actor,
+                                             reason=LATE_DELETE_RECORD_REASON)
     if recorded:
         logger.info('Recorded a finished project delete that had no audit row', extra={'project_id': project_id})
     return {'success': True, 'recorded': recorded}
@@ -1660,7 +1607,7 @@ def delete_project(project_id: str, *, actor: Mapping[str, str] | None = None) -
     # delete's own start with ``recorded_at`` now; a row already there is kept as it is. A second first delete racing
     # the first one may read its fence and be labelled so too: over-cautious, never false.
     resumed = PROJECT_DELETION_ATTRIBUTE in meta
-    began = _finish_time(meta, PROJECT_DELETION_ATTRIBUTE) if resumed else None
+    began = finish_time(meta, PROJECT_DELETION_ATTRIBUTE) if resumed else None
     record_delete_once(projects_table, kind='project', record_id=project_id, target={'project_id': project_id},
                        actor=actor, reason=RESUMED_DELETE_RECORD_REASON if resumed else None,
                        deleted_at=(now_iso(began) if began else UNKNOWN_DELETE_TIME) if resumed else None)

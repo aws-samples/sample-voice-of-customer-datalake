@@ -87,7 +87,7 @@ voc-datalake/lambda/shared/test/test_project_gate.py .                   [100%]
 - **Tests the item.** A finished delete is the 404 for a deployment admin on every other gate caller.
 - **Real path.** The real gate function over a recording META reader, as its routes call it.
 - **Not a tautology.** The expected rows, actors, reasons, statuses and answers are literals of the test, not values the code under test computed.
-- **Fails on the break.** With the reach given to all, the gate lets the manage call through (line 151).
+- **Fails on the break.** With the reach given to all, the gate lets the manage call through (line 155).
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** (voc-eval/60, tree b1f7162f: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/shared/project_gate.py) red at line 155, green 3/3 (0.29, 0.29, 0.30 s).

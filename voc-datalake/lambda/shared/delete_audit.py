@@ -10,7 +10,8 @@ real, and it is RECORDED in the table that held the artifact:
 - ``kind`` (what was deleted, e.g. ``persona``), ``target`` (ids only, never content),
   ``actor`` (``{sub, kind}``; kind is ``user | admin | agent | mcp | plan | system``, or since 7.72.00 ``erasure``
   with the erasure job's ``job_id``: a participant erased by an erasure by email, jobs/retention/participants.py;
-  never an email), ``reason`` (optional), ``count`` (optional: how many rows one delete removes, e.g. a form's
+  since 7.202.00 ``operator``, the id an operator gave a one-off script's ``--apply``, scripts/projects/one_off_cli.py,
+  not a signed-in admin's sub; never an email), ``reason`` (optional), ``count`` (optional: how many rows one delete removes, e.g. a form's
   test responses), ``deleted_at``; and ``recorded_at`` on a row written after its delete (a project's lost row,
   7.199.00), whose ``deleted_at`` is the delete's own, or ``unknown`` when its project kept no time (a reader parses
   ``deleted_at`` with ``shared.timestamps.parse_iso``, None for that).

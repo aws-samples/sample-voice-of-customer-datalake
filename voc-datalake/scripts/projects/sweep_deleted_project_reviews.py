@@ -20,7 +20,7 @@ This script, once, for one deployment:
    (``AUDIT#delete`` kind ``review_link``, the project and a digest of the link's id, never the id), then its row, its
    series' pointer and its registry row; then each series recorded once (kind ``comment_series``, with
    ``threads_deleted``), its comment partition, then its registry row last. Every row it writes names the sweep
-   (``SWEEP_REASON``; the actor is ``system``).
+   (``SWEEP_REASON``; the actor is the operator ``--apply`` names with ``--operator``: an id, never an email).
 
 It finds what the registries name: on a deployment made before 7.48.00, run
 scripts/projects/backfill_review_registries.py first (its marker says the registries are complete), else a link or
@@ -37,26 +37,26 @@ before it writes its ``META`` (scripts/project_bundle/importer.py), so such a pr
 its tombstone (``fence``) would stop the import; pass the flag only when no import runs. A project whose delete is
 still running is swept alike (both are idempotent; the delete's records, or the sweep's, are the ones written first).
 
-Usage (from voc-datalake/):
-    .venv/bin/python scripts/projects/sweep_deleted_project_reviews.py [--stack VocCoreStack] [--region us-west-2]
-    .venv/bin/python scripts/projects/sweep_deleted_project_reviews.py --projects-table NAME --apply
-Table name: the flag, else the PROJECTS_TABLE environment, else the core stack's ProjectsTableName output.
+How to run it (a dry run; then ``--apply --operator ID``), and where its table comes from: the shared command line's
+docstring (scripts/projects/one_off_cli.py).
 """
 from __future__ import annotations
 
 import argparse
-import os
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any, Final
 
-# `lambda/`, so the keys, the rows and the deletes are the ones the project's delete uses.
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))
+# one_off_cli (beside this script), which puts lambda/ on the path for the imports below.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import one_off_cli
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
+from one_off_cli import table_name  # noqa: F401 - kept here: the sweep's tests call sweep.table_name (7.200.00)
 
 from shared.aws import is_conditional_check_failure
 from shared.comment_series_delete import delete_deployment_series
@@ -79,14 +79,11 @@ from shared.project_writes import (
     project_meta_key,
 )
 from shared.review_share_audience import is_share_id
-from shared.silver_provenance import SYSTEM_ACTOR
 from shared.timestamps import now_iso
 
 #: The reason every record the sweep writes gives.
 SWEEP_REASON: Final = ('swept: left by a project deleted before its delete removed review links and threads '
                        '(scripts/projects/sweep_deleted_project_reviews.py)')
-#: The core stack's output naming voc-projects (core-stack.ts).
-TABLE_OUTPUT: Final = 'ProjectsTableName'
 
 
 @dataclass
@@ -161,7 +158,7 @@ def find(table: Any) -> list[Leftovers]:
     return found
 
 
-def fence(table: Any, project_id: str) -> bool:
+def fence(table: Any, project_id: str, actor: Mapping[str, str]) -> bool:
     """A project the registries name with no ``META`` gets a tombstone one first (put only if absent), so a thread put
     still in flight is refused by its project check (shared/document_comments.py ``put_thread``) as for any deleted
     project, never left unlisted. Answers whether the project is a tombstone now: a ``META`` that appeared since the
@@ -176,15 +173,15 @@ def fence(table: Any, project_id: str) -> bool:
         if not is_conditional_check_failure(error):
             raise
         return meta_state(table, project_id) == TOMBSTONE
-    _record_the_fence(table, project_id)
+    _record_the_fence(table, project_id, actor)
     return True
 
 
-def _record_the_fence(table: Any, project_id: str) -> None:
+def _record_the_fence(table: Any, project_id: str, actor: Mapping[str, str]) -> None:
     """The fence's finished delete gets its one audit row (7.199.00: every finished delete has it), once the
     tombstone is there; put only if absent, so a run that stopped before it writes it on the next run."""
     record_delete_once(table, kind='project', record_id=project_id, target={'project_id': project_id},
-                       actor=dict(SYSTEM_ACTOR), reason=SWEEP_REASON)
+                       actor=dict(actor), reason=SWEEP_REASON)
 
 
 def _swept_tombstone(table: Any, project_id: str) -> bool:
@@ -193,17 +190,17 @@ def _swept_tombstone(table: Any, project_id: str) -> bool:
     return meta.get('swept_reason') == SWEEP_REASON
 
 
-def sweep(table: Any, leftovers: list[Leftovers], report: Callable[[str], None] = print) -> None:
+def sweep(table: Any, leftovers: list[Leftovers], actor: Mapping[str, str],
+          report: Callable[[str], None] = print) -> None:
     """Remove what ``find`` listed, in the project delete's order (the module docstring), reporting each project as it
     is done (a run stopped midway has said which; running it again is safe: the module docstring)."""
-    actor = dict(SYSTEM_ACTOR)
     for project in leftovers:
-        if project.meta_missing and not fence(table, project.project_id):
+        if project.meta_missing and not fence(table, project.project_id, actor):
             project.skipped = True
             report(f'{project.project_id}: skipped (its META appeared since the read, a live project)')
             continue
         if not project.meta_missing and _swept_tombstone(table, project.project_id):
-            _record_the_fence(table, project.project_id)  # an earlier run fenced it and stopped before its row
+            _record_the_fence(table, project.project_id, actor)  # an earlier run fenced it and stopped before its row
         for link in project.links:
             record_delete_once(table, kind='review_link', record_id=link.digest,
                                target=link.audit_target(project.project_id), actor=actor, reason=SWEEP_REASON)
@@ -216,7 +213,7 @@ def sweep(table: Any, leftovers: list[Leftovers], report: Callable[[str], None] 
 def summary(leftovers: list[Leftovers], apply: bool, include_missing_meta: bool = False) -> str:
     """One line per deleted project, then the totals of what is (or would be) swept, and the projects with no
     ``META`` only listed (link digests only, never an id)."""
-    verb = 'removed' if apply else 'would remove (dry run; --apply removes)'
+    verb = 'removed' if apply else 'would remove (dry run; --apply --operator ID removes)'
     lines = [f'{p.project_id}: {len(p.links)} link(s) ({p.live_link_rows} link row(s) still there), '
              f'{len(p.threads)} series, {sum(p.threads.values())} thread(s)'
              f'{" (no META: only with --include-missing-meta)" if p.meta_missing else ""}' for p in leftovers]
@@ -231,63 +228,39 @@ def summary(leftovers: list[Leftovers], apply: bool, include_missing_meta: bool 
     return '\n'.join(lines)
 
 
-#: The command line's options: a dry run unless ``--apply``.
+#: The sweep's own options, after one_off_cli.COMMON_OPTIONS (``--operator`` among them).
 OPTIONS: Final[tuple[tuple[str, dict[str, Any]], ...]] = (
-    ('--region', {'help': 'the AWS region (else the configured one)'}),
-    ('--stack', {'default': 'VocCoreStack', 'help': f'the core stack, whose {TABLE_OUTPUT} names the table'}),
-    ('--projects-table', {'help': 'the voc-projects table (else PROJECTS_TABLE, else the stack output)'}),
     ('--apply', {'action': 'store_true', 'help': 'remove what the dry run lists, each recorded'}),
     ('--include-missing-meta', {'action': 'store_true', 'help': 'also remove what the registries name for a project '
                                 'with no META at all (never while a project bundle import runs)'}),
 )
 
 
-def parse_args(argv: list[str] | None) -> argparse.Namespace:
-    """``OPTIONS`` read from ``argv``; the table name defaults to the ``PROJECTS_TABLE`` environment."""
-    parser = argparse.ArgumentParser(description='Sweep the review links and threads deleted projects left.')
-    for flag, settings in OPTIONS:
-        parser.add_argument(flag, **settings)
-    parser.set_defaults(projects_table=os.environ.get('PROJECTS_TABLE'))
-    return parser.parse_args(argv)
+DESCRIPTION: Final = 'Sweep the review links and threads deleted projects left.'
+#: The command line (one_off_cli ``parse``: ``--apply`` needs a valid ``--operator``), as ``main`` reads it: the
+#: tests' handle on it.
+parse_args = partial(one_off_cli.parse, DESCRIPTION, OPTIONS)
 
 
-def table_name(args: argparse.Namespace, cloudformation: Any) -> str:
-    """voc-projects' name: ``--projects-table`` (or ``PROJECTS_TABLE``), else the core stack's output."""
-    return str(args.projects_table or _table_output(cloudformation, args.stack))
-
-
-def _table_output(cloudformation: Any, stack_name: str) -> str:
-    """The stack's ``TABLE_OUTPUT``; exits when it has none."""
-    for output in cloudformation.describe_stacks(StackName=stack_name)['Stacks'][0].get('Outputs', []):
-        if output.get('OutputKey') == TABLE_OUTPUT and output.get('OutputValue'):
-            return str(output['OutputValue'])
-    raise SystemExit(f'{stack_name} has no {TABLE_OUTPUT} output; pass --projects-table')
-
-
-def run(table: Any, *, apply: bool, include_missing_meta: bool = False,
+def run(table: Any, *, apply: bool, include_missing_meta: bool = False, operator: str | None = None,
         report: Callable[[str], None] = print) -> list[Leftovers]:
     """Find, and with ``apply`` sweep the tombstoned projects' leftovers (and, with ``include_missing_meta``, those
     of projects with no ``META``); answers what was found."""
+    actor = one_off_cli.operator_actor(operator) if apply else None
     leftovers = find(table)
-    if apply:
-        sweep(table, [p for p in leftovers if include_missing_meta or not p.meta_missing], report)
+    if actor:
+        sweep(table, [p for p in leftovers if include_missing_meta or not p.meta_missing], actor, report)
     return leftovers
 
 
-def _projects_table(options: argparse.Namespace) -> Any:
-    """voc-projects, with the operator's own credentials."""
-    import boto3  # deferred: the module imports, and its tests run, with no AWS configuration
-
-    session = boto3.session.Session(region_name=options.region)
-    return session.resource('dynamodb').Table(table_name(options, session.client('cloudformation')))
+def _act(table: Any, options: argparse.Namespace) -> str:
+    found = run(table, apply=options.apply, include_missing_meta=options.include_missing_meta, operator=options.operator)
+    return summary(found, options.apply, options.include_missing_meta)
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run on the table the options name, then print the summary."""
-    options = parse_args(argv)
-    found = run(_projects_table(options), apply=options.apply, include_missing_meta=options.include_missing_meta)
-    print(summary(found, options.apply, options.include_missing_meta))
-    return 0
+    """Find, and with ``--apply`` sweep, on the table the options name (one_off_cli ``main``)."""
+    return one_off_cli.main(DESCRIPTION, OPTIONS, argv, _act)
 
 
 if __name__ == '__main__':

@@ -87,7 +87,7 @@ voc-datalake/lambda/shared/test/test_project_gate.py .                   [100%]
 - **Tests the item.** A deployment admin's pin must read its project once and never name a deleted project.
 - **Real path.** The real gate function over a recording META reader, as its routes call it.
 - **Not a tautology.** The expected statuses, messages and read counts are literals of the test, not values the code under test computed.
-- **Fails on the break.** With the check not made, the pin names the deleted project (line 182).
+- **Fails on the break.** With the check not made, the pin names the deleted project (line 206).
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval/101 on voc-lead's carry of 7.160.00 as 7.198.00 (tree 35dc5853, at 7c537f179; 7.160.00 renumbered 7.198.00): the same behaviour break; the Break, Red and Green above are this run's.

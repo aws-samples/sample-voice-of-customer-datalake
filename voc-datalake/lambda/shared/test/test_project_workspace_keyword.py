@@ -266,6 +266,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +5 (7.200.00): the one-off sweep of what deleted deployment projects left (their META, a link's row, a series'
     # partition): the deployment's registries name only the deployment's projects.
     'scripts/projects/sweep_deleted_project_reviews.py': 5,
+    # +1: the one-off audit backfill reads a finished deployment project's META (the deployment's registry names only
+    # the deployment's projects).
+    'scripts/projects/backfill_project_delete_audit.py': 1,
 }
 
 

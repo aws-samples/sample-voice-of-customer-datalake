@@ -17,6 +17,85 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.202.00] - 2026-11-29
+
+Tooling for operators, and no behaviour change in the API: a one-off backfill of the audit row of each finished
+project delete that has none (the owner's yes), and the operator who runs either one-off script's `--apply` named in
+every row it writes.
+
+### Added
+
+- **`voc-datalake/scripts/projects/backfill_project_delete_audit.py`.** It reads the deployment's project registry
+  (`PROJECT_IDS`, which a delete never removes) and each listed project's `META`. For each finished delete
+  (`status: deleted`) it looks for the delete's `AUDIT#delete` row in one read of the audit partition's project rows
+  (any key and any time, the deployment's only: not the delete's window around the finish, so an older row written
+  long after its delete counts and is never doubled) and lists those with none. With `--apply --operator ID` it writes only each
+  missing row, marked as backfilled (`BACKFILL_REASON`): the delete's own `deleted_at` (in UTC, or `unknown`),
+  `recorded_at` the run, and the operator as its actor. Dry run by default; idempotent (a second run writes nothing).
+  It never touches a project's data, a live project, a workspace's or the persona library's container. It finds what
+  the registry lists: a project made before 7.48.00 is listed only once the registries' backfill
+  (`scripts/projects/backfill_review_registries.py`, which lists a deleted project's tombstone too) has run, so run
+  that first on such a deployment. Running `--apply` on a real deployment is the owner's call.
+- `voc-datalake/scripts/projects/one_off_cli.py`: the command line both one-off scripts share (`--apply` needs
+  `--operator`, an id: letters, digits and `._:/-`, no spaces and never an email; the table from a flag, the
+  environment or the core stack's output). The rows it writes name the operator with a kind of their own,
+  `operator` (lambda/shared/delete_audit.py's kinds): an id someone gave, not a signed-in admin's sub. Nothing reads
+  an `AUDIT#delete` row's actor kind today (no view, export or job switches on it), so no reader needs it.
+
+### Changed
+
+- **The sweep's `--apply` (7.200.00) needs `--operator` too**, and every row it writes names that operator as its
+  actor, where it said `system` (the tenets review's D4 point on 7.200.00, deferred to here).
+- The finished-delete lookup and the late row moved from `lambda/api/projects.py` to
+  `lambda/shared/project_delete_record.py` (`project_delete_recorded`, `record_missing_project_delete`,
+  `finish_time`), so the delete and the backfill share one copy; the delete behaves as before. One log change: the
+  warning for a finished delete with no `deleted_at` is logged only when its row is not found by its key.
+
+### Upgrade notes
+
+- Nothing to do for a deploy. On a deployment with finished deletes from before 7.199.00, the dry run lists those
+  without their row: `.venv/bin/python scripts/projects/backfill_project_delete_audit.py` from `voc-datalake/`, with
+  the operator's credentials; `--apply --operator ID` is the owner's call.
+
+### Tests
+
+- `lambda/shared/test/test_project_delete_record.py` (new, moto): a missing row written once with the delete's own
+  time; a row under its own key counts (only its key read finds it); an older row in the finish window counts and
+  one a day after does not; a `META` with no usable time writes
+  `unknown`; the finish time read in UTC or not at all.
+- `lambda/shared/test/test_backfill_project_delete_audit_script.py` (new, moto): the dry run lists only finished
+  deletes with no row and writes nothing; `--apply` writes each one marked as backfilled by the operator, with the
+  delete's own time or `unknown`, and touches nothing else; the persona library's container is never listed; a second
+  run writes nothing; an older row a day after its delete counts and a workspace's row of the same id does not;
+  `--apply` without a valid operator (none, empty, blank, an email, a name, a spelled address) writes nothing, and the
+  command line refuses it (none and an email through it).
+- `lambda/shared/test/test_sweep_deleted_project_reviews_script.py`: its `--apply` runs pass an operator, and its
+  rows name it.
+- `lambda/shared/test/test_project_workspace_keyword.py` counts the backfill's one deployment `META` read.
+- 13 mutants, each turning a named case red: a live project listed, a recorded delete listed, a workspace's row
+  counted, only a window around the finish read, the container listed, no backfill reason, `--apply` ignored, any
+  text taken as an operator's id, no operator needed, the operator recorded as an admin, the command line taking
+  `--apply` bare, the sweep naming `system`, and the lookup's key read dropped. The delete's suites (7.199.00,
+  7.200.00, 7.201.00) pass on the moved lookup unchanged.
+- Carry note for the evaluator: 7.199.00's recorded breaks of the lookup (the key read, the older-row query, the
+  window's bounds, the kind and workspace filters, the late time) now sit in `shared/project_delete_record.py`; its
+  test file is unchanged, but those verdicts are to be rebuilt on the moved code.
+
+### Tenet check
+
+- **Advances:** Trust (D4: every finished delete can carry its audit row, and a row a script writes says who ran it
+  and when).
+- **Trust T1-T6:** they hold; the backfill writes only missing audit rows (ids, never content), put only if absent;
+  its `--apply`, and the sweep's, are the owner's call. The operator's id is what they give (checked for an id's
+  shape, not against an identity), recorded under its own kind, `operator`, never as a signed-in admin.
+- **Scale S1-S7:** no change to the API's costs (the delete makes the same reads; a finished delete with no usable
+  `deleted_at` still reads every timestamped audit row on its retry, as since 7.199.00, logged). The backfill makes
+  two whole-partition reads, the project registry's and the `AUDIT#delete` partition's (every row read, the project
+  rows kept), each listed project's `META` once, and before each write the delete's own lookup (a key read and a
+  window query), run once by an operator.
+- **One suite O1-O4:** untouched.
+- **What it is not:** not a run of either script on any deployment, not the rows of other kinds.
+
 ## [7.201.00] - 2026-11-29
 
 A fix (a bug in the project delete, found in 7.199.00's review): a retry of a stopped delete could put a delete

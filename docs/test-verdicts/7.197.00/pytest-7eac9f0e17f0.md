@@ -87,7 +87,7 @@ voc-datalake/lambda/api/test/test_admin_deleted_project_404.py .         [100%]
 - **Tests the item.** A deployment admin reading a deleted project's jobs must get the project's 404, as any other caller does.
 - **Real path.** The projects API's handler runs end to end through its access middleware and the project gate over the suite's moto table, the store edge, as a deployment admin (and an owner where the test compares them).
 - **Not a tautology.** The expected statuses, bodies and counts are literals of the test, not values the code under test computed.
-- **Fails on the break.** With the check not made, the route runs for the deleted project and answers 500 in this suite, not the 404 (line 53).
+- **Fails on the break.** With the check not made, the route runs for the deleted project and answers 500 in this suite, not the 404 (line 55).
 - **Stable.** Green 3/3 after the restore (and its file, 24 passed, before the breaks); no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval/100 on voc-lead's carry of 7.150.00 as 7.197.00 (tree e7556987, at 0974c6d95): the same behaviour break, on the carried projects_handler.py; the Break, Red and Green above are this run's.
