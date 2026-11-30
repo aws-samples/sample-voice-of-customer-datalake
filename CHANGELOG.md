@@ -17,6 +17,64 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.186.00] - 2026-11-29
+
+A refresh's draft keeps what the refresh did not learn again: a knowledge-pack document that the refresh's notes do not
+touch is the approved version's, unchanged, never blanked.
+
+### Fixed
+
+- **A refresh draft lost v1's knowledge** (P2, the Mac's 19:34 check on b-): a KB-1 v2 drafted on top of approved v1
+  said 'Nothing is known about this yet.' in architecture and CI, where v1 had cited claims, so approving it would
+  have dropped them. The reduce (`engineering/knowledge/reduce.py` `reduce_package`) built each of a package's seven
+  documents from the refresh's notes alone and carried only people's edits from the version it starts from, so a
+  refresh whose mapper notes covered only some documents drafted the others empty. Now a document with no note of the
+  package's in the refresh is the previous version's as it was: its claims, their citations and its flagged
+  contradictions. A document the refresh learned again is built from its notes as before (people's edits kept,
+  contradictions flagged), and wholly from them: v1's machine claims in a document the refresh learned something for
+  are replaced, as before. Another package's notes never count; with no previous version an untouched document stays
+  empty. A kept claim's citations are v1's, not checked again against the refresh's commit. Both drafting paths go through it (`knowledge/refresh.py` `publish_refresh`): the Understand flow's
+  (`knowledge/understand.py`) and an Understand run's, at its end and at its approval step
+  (`runtime/understand_end.py`, 7.149.00).
+
+### Tests
+
+- `engineering/knowledge/test/test_reduce_carry.py` (7): a refresh covering some documents keeps v1's others with
+  their citations, rendered byte for byte as v1's; a document learned again is the refresh's; a refresh with no notes
+  is v1; a kept document's edits and flags stay; a flag of a document learned again without its contradiction is
+  gone (only a kept document's flags are kept); another package's notes do not count; with no previous version an
+  untouched document is empty. Four of them red before the fix.
+- `engineering/runtime/test/test_engineering_understand_carry.py`: v1 approved, a later run at its approval step
+  whose notes are conventions only; v2's draft keeps v1's test-strategy and its citation. Red before the fix.
+- Carried: voc-eval/68's reviews of 7.185.00's decision (kind feature -> no-behaviour) and exemption
+  (docs/test-verdicts/7.185.00/), as the evaluator wrote them.
+
+### Open
+
+- A kept document's citations are v1's, not checked again against the refresh's commit: a file deleted since v1, or
+  a line that moved, is still cited until a refresh learns that document again, and a document no refresh learns
+  again keeps v1's claims (a CI since removed, among others). The approver sees the draft before it is approved, but
+  the draft does not yet say which documents were kept. Follow-up (for voc-lead): mark a kept document in pack.json
+  and its render (kept from vN, built from its commit), check kept path citations against the refresh's file list
+  where it has one (understand.py), and show a learned-again document's dropped v1 claims ("Dropped since vN") the
+  way flagged claims are shown.
+- `understand.py` (the Understand flow's tail, which nothing invokes yet) still publishes a refresh with no notes at
+  all, now a draft equal to v1; the run's end (`understand_end.py`) drafts nothing then. To align when the flow is
+  wired.
+
+### Tenet check
+
+- Advanced: 1 (a refresh no longer drops approved, cited knowledge: completeness kept) and D7 (what the
+  repository's packs say stays findable after a refresh). Held with a gap: D4 (non-negotiable, and part of 1). It
+  holds at the version level: v2 records v1 as its base and v1 its own commit, so a kept claim traces to the commit
+  its citations were made at. The gap: v2 is stamped with the refresh's commit and its draft does not yet say which
+  documents were kept, so a kept `path:line` can name a line that has since moved. People's edits carried citations
+  older than the refresh's commit before this release too, so the gap is not new; the Open item's follow-up closes
+  it. Held: 4 (the rule lives in the server's reduce, for every client), D1 (each version is
+  still a new record; v1 is not changed, v2 names it as its base), D8 (one connection's pack within its workspace).
+  2, 3, 5, 6, 7, D2, D3, D5, D6 untouched. What it is not: no change to how notes are mapped, checked or merged, to
+  the store, or to any route.
+
 ## [7.185.00] - 2026-11-29
 
 Tooling only: the dev-mock e2e run as one command and a validate.sh step, opt-in for now. This release also carries

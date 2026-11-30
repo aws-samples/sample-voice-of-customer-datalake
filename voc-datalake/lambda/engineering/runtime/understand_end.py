@@ -15,7 +15,8 @@ the approved version).
 
 A package with any notes object that cannot be read (missing, over ``MAX_NOTES_BYTES``, refused) is not drafted, since
 a pack missing a shard's notes would drop its claims silently, and is named. A package left with no notes is not
-drafted either: a draft of nothing, approved, would drop the approved version's machine claims. Once per run: the
+drafted either: its draft would only repeat the approved version (7.186.00: a document no note touches is kept).
+Once per run: the
 run's ``KPACKRUN#<run>`` row (create-only, ``PackStore.claim_run``) is written before the first draft, naming the
 packages to draft and those not read, so a retrospective run again (the 72-hour sweep, a retry) drafts nothing more.
 Each package's outcome goes on that row as soon as its publish ends (``PackStore.record_outcome``: ``drafted`` or

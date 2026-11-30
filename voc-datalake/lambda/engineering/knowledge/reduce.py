@@ -2,13 +2,17 @@
 
 - **Merge.** Within one document, notes making the same claim (``Note.key``: case, spacing and the final full stop
   aside) become one claim with the union of their citations (at most ``MAX_CITATIONS``, in order).
+- **Kept unless learned again** (7.186.00). A document the refresh's notes do not touch (no note of its kind for the
+  package) is the previous version's as it was: its claims, their citations (as of the commit that version was built
+  from, not checked again) and its flags. Only a document the refresh learned something for is built from its notes
+  (and then wholly from them, people's edits aside), so a document it learned nothing for is never blanked.
 - **Human edits win.** The claims a person wrote (``Note.author``) are carried from the version the refresh starts
   from. A refreshed claim saying what an edit says adds its citations to the edit; a refreshed claim on the same
   ``subject`` that says something else **contradicts** the edit: it is flagged (``Pack.flagged``, shown for review
   in the version's ``pack.json`` and its documents), never applied. A claim without a subject contradicts nothing.
 - **Deterministic.** Claims are ordered by subject (those without one last), then by their key; footnotes are
-  numbered by first use within a document. The same notes always render the same bytes, so a refresh whose notes did
-  not change renders documents equal to the last version's.
+  numbered by first use within a document. The same notes on the same previous version always render the same
+  bytes, so a refresh whose notes did not change renders documents equal to the last version's.
 
 The overview is the root package's pack (``.``: the files no package holds, CI and repository-wide notes) with
 the table of every package, its kinds and its owners at the top of its architecture document.
@@ -96,12 +100,18 @@ def _document(mapped: Iterable[Note], edits: Iterable[Note]) -> tuple[list[Note]
 
 def reduce_package(package: str, notes: Iterable[Note], previous: Pack | None = None,
                    packages: Sequence[Package] = ()) -> Pack:
-    """``package``'s pack from its notes (others are ignored), keeping the human edits of ``previous``."""
+    """``package``'s pack from its notes (others are ignored), keeping the human edits of ``previous`` and, for each
+    document no note of the package's touches, ``previous``'s document as it was (its claims, citations and flags)."""
     own = [note for note in notes if note.package == package and note.kind in KINDS]
     edits = previous.human_claims() if previous is not None else []
+    learned = {note.kind for note in own}
     documents: dict[str, tuple[Note, ...]] = {}
     flagged: list[Flagged] = []
     for kind in KINDS:
+        if previous is not None and kind not in learned:
+            documents[kind] = tuple(previous.documents.get(kind, ()))
+            flagged.extend(f for f in previous.flagged if f.claim.kind == kind)
+            continue
         claims, contradicted = _document((n for n in own if n.kind == kind), (e for e in edits if e.kind == kind))
         documents[kind] = tuple(claims)
         flagged.extend(contradicted)

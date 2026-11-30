@@ -3533,6 +3533,103 @@
         "reviewed_by": "voc-eval/92",
         "reviewed_at": "7cc46c459"
       }
+    },
+    {
+      "id": "7.186.00",
+      "aliases": [
+        "7.186.0"
+      ],
+      "title": "A refresh's draft keeps what the refresh did not learn again: a knowledge-pack document that the refresh's notes do not touch is the approved version's, unchanged, never blanked.",
+      "source": {
+        "changelog": "7.186.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_carry.py::test_a_refresh_whose_notes_cover_some_documents_keeps_v1s_others_with_their_citations",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/93",
+          "accepted_at": "642f9b29c",
+          "digest": "f7b9549547a8c2bb0385860a3493fcddf27765ade694d629de262725c9269634",
+          "verdict": "docs/test-verdicts/7.186.00/pytest-09456a1ec90d.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_carry.py::test_a_document_the_refresh_learned_again_is_the_refreshs",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/93",
+          "accepted_at": "642f9b29c",
+          "digest": "f7b9549547a8c2bb0385860a3493fcddf27765ade694d629de262725c9269634",
+          "verdict": "docs/test-verdicts/7.186.00/pytest-76502156d5e1.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_carry.py::test_a_refresh_with_no_notes_at_all_is_v1",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/93",
+          "accepted_at": "642f9b29c",
+          "digest": "f7b9549547a8c2bb0385860a3493fcddf27765ade694d629de262725c9269634",
+          "verdict": "docs/test-verdicts/7.186.00/pytest-18c025a9cb45.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_carry.py::test_a_kept_documents_edits_and_flags_stay_as_v1_had_them",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/93",
+          "accepted_at": "642f9b29c",
+          "digest": "f7b9549547a8c2bb0385860a3493fcddf27765ade694d629de262725c9269634",
+          "verdict": "docs/test-verdicts/7.186.00/pytest-c6726a78b511.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_carry.py::test_another_packages_notes_do_not_count_as_learning_a_document_again",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/93",
+          "accepted_at": "642f9b29c",
+          "digest": "f7b9549547a8c2bb0385860a3493fcddf27765ade694d629de262725c9269634",
+          "verdict": "docs/test-verdicts/7.186.00/pytest-d19547ea5720.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_carry.py::test_without_a_previous_version_an_untouched_document_is_empty",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/93",
+          "accepted_at": "642f9b29c",
+          "digest": "f7b9549547a8c2bb0385860a3493fcddf27765ade694d629de262725c9269634",
+          "verdict": "docs/test-verdicts/7.186.00/pytest-5fec17655945.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_carry.py::test_the_approval_draft_keeps_v1s_documents_the_run_did_not_learn_again",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/93",
+          "accepted_at": "642f9b29c",
+          "digest": "b59873243efd9f94a815fb47d3a6eefaddf5424eb62bf279b084840ffed2bc6a",
+          "verdict": "docs/test-verdicts/7.186.00/pytest-a050db9f431b.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_carry.py::test_a_flag_of_a_document_learned_again_without_its_contradiction_is_gone",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/93",
+          "accepted_at": "642f9b29c",
+          "digest": "f7b9549547a8c2bb0385860a3493fcddf27765ade694d629de262725c9269634",
+          "verdict": "docs/test-verdicts/7.186.00/pytest-b6f54d285b35.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }
