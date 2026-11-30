@@ -1,12 +1,12 @@
 ---
 item: 7.148.00
 test: voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_workspaces_link_is_not_made_once_its_projects_delete_has_begun
-digest: 76030b50b403f8be48e38522d37514d62b361590465d7a0280655cbe924d0de7
+digest: 04ea34fea64dd17b73bf8f377efcd93bbed5c0f3311077b16b0c2f96e14bda4c
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/102
 author: voc-mp-d/author
-sha: e47b74861
-tree: aa1cb7fd51fd98c0428bf6f0d1922a75d80aa24d
+sha: 747e4d4af
+tree: cfad9b02cbae661eae4c82d54ae160e63d4ab803
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ A privacy fix (P1, from a live check): a project's delete takes its review links
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_workspaces_link_is_not_made_once_its_projects_delete_has_begun
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` was made equal to the author's working tree (voc-mp-m on d2d85fd36, the change unstaged and frozen; the `tree` above is that index's, since nothing was staged), on Python 3.15.2. The author's tree was not edited. Recorded at d2d85fd36, as the author asked.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 747e4d4af, the carry's base.
 
 ## Break
 
@@ -49,31 +49,37 @@ diff --git a/voc-datalake/lambda/shared/document_share.py b/voc-datalake/lambda/
 ## Red
 
 ```
-____ test_a_workspaces_link_is_not_made_once_its_projects_delete_has_begun _____
-<scratch>/voc-datalake/lambda/api/test/test_project_delete_review_links.py:241: in test_a_workspaces_link_is_not_made_once_its_projects_delete_has_begun
-    with pytest.raises(ConflictError, match='being deleted'):
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+collected 1 item
+voc-datalake/lambda/api/test/test_project_delete_review_links.py F       [100%]
+voc-datalake/lambda/api/test/test_project_delete_review_links.py:249: in test_a_workspaces_link_is_not_made_once_its_projects_delete_has_begun
 E   Failed: DID NOT RAISE ConflictError
-FAILED <scratch>/voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_workspaces_link_is_not_made_once_its_projects_delete_has_begun
-============================== 1 failed in 0.71s ===============================
+FAILED voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_workspaces_link_is_not_made_once_its_projects_delete_has_begun
+========================= 1 failed, 1 warning in 0.62s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `document_share.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_a_workspaces_link_is_not_made_once_its_projects_delete_has_begun
-============================== 1 passed in 0.67s ===============================
-```
-
-```
-============================== 1 passed in 0.66s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
+========================= 1 passed, 1 warning in 0.60s =========================
 ```
 
 ```
-============================== 1 passed in 0.66s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
+========================= 1 passed, 1 warning in 0.59s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
+========================= 1 passed, 1 warning in 0.59s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -84,3 +90,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_project_delete_review_links.p
 - **Stable.** Green 3/3 after the restore (and its file, 17 passed, before the breaks); no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval/102 on voc-lead's carry of 7.163.00 as 7.199.00 (tree cfad9b02, at 747e4d4af; this release moved the test's digest, or carried it): the same behaviour break; the Break, Red and Green above are this run's.

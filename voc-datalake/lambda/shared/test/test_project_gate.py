@@ -134,14 +134,38 @@ class TestRequireProjectLevel:
         assert access.role == project_access.ROLE_ADMIN
         read.assert_not_called()
 
-    def test_the_projects_own_delete_reaches_a_stopped_delete_never_a_finished_one(self):
-        stopped = {'pk': 'PROJECT#p1', 'sk': 'META', 'deletion_started_at': 'x', 'status': 'deleting'}
+    @pytest.mark.parametrize('status', ['deleting', 'deleted'])
+    def test_the_projects_own_delete_reaches_a_stopped_or_a_finished_delete(self, status):
+        """7.199.00: a finished one too, whose retry writes only its lost audit row (api/projects.py)."""
+        tombstone = {'pk': 'PROJECT#p1', 'sk': 'META', 'deletion_started_at': 'x', 'status': status}
         admin = Caller(subject='a', is_admin=True)
-        access = project_gate.require_project_level(lambda: stopped, admin, project_access.LEVEL_MANAGE,
-                                                    workspace=None, membership=None, reach_a_stopped_delete=True)
-        assert access.role == project_access.ROLE_ADMIN
+        try:
+            answer: object = project_gate.require_project_level(
+                lambda: tombstone, admin, project_access.LEVEL_MANAGE, workspace=None, membership=None,
+                reach_a_stopped_delete=True).role
+        except NotFoundError as refused:
+            answer = refused
+        assert answer == project_access.ROLE_ADMIN
+
+    @pytest.mark.parametrize('level', [project_access.LEVEL_VIEW, project_access.LEVEL_EDIT,
+                                       project_access.LEVEL_MANAGE])
+    def test_a_finished_delete_is_the_404_for_an_admin_on_every_other_caller(self, level):
+        """The reach is the project's own DELETE alone: the ballots, the library's links and a pin call without it."""
+        finished = {'pk': 'PROJECT#p1', 'sk': 'META', 'deletion_started_at': 'x', 'status': 'deleted'}
         with pytest.raises(NotFoundError):
-            project_gate.require_project_level(lambda: {**stopped, 'status': 'deleted'}, admin,
+            project_gate.require_project_level(lambda: finished, Caller(subject='a', is_admin=True), level,
+                                               workspace=None, membership=None)
+
+    def test_the_owners_delete_never_reaches_a_finished_delete(self):
+        """Only a deployment admin's: the owner's DELETE of their finished project is the 404, the reach given or not."""
+        finished = {**_meta(), 'deletion_started_at': 'x', 'status': 'deleted'}
+        with pytest.raises(NotFoundError):
+            project_gate.require_project_level(lambda: finished, Caller(subject=OWNER), project_access.LEVEL_MANAGE,
+                                               workspace=None, membership=None, reach_a_stopped_delete=True)
+
+    def test_the_projects_own_delete_of_a_missing_project_is_the_404(self):
+        with pytest.raises(NotFoundError):
+            project_gate.require_project_level(lambda: None, Caller(subject='a', is_admin=True),
                                                project_access.LEVEL_MANAGE, workspace=None, membership=None,
                                                reach_a_stopped_delete=True)
 

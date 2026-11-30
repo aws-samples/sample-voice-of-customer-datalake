@@ -4,7 +4,8 @@ The gate decides a deployment admin without reading the project's META (shared/p
 ``require_project_level``), so before 7.197.00 a deleted project's sub-routes (its product documents, its jobs, its
 persona copy sources) answered an admin 200 with empty results, where every other caller got the project's 404. Now
 the gate reads META for an admin too (shared/project_gate.py ``_require_live_for_admin``, since 7.198.00). The project's own
-delete still reaches a project whose delete began and stopped, so an admin's retry finishes it.
+delete still reaches a project whose delete began and stopped, so an admin's retry finishes it, and since 7.199.00 a
+finished one, whose admin's retry writes only its lost audit row (api/test/test_project_delete_audit_row.py).
 
 The cases drive the real handler through test_document_review_routes.py's moto world (project ``p1``, its owner, a
 PR/FAQ ``d1``).
@@ -18,6 +19,7 @@ import pytest
 from test_document_review_routes import OWNER, call, table
 
 import projects_handler
+from projects import LATE_DELETE_RECORD_REASON
 from shared.project_writes import PROJECT_DELETED_STATUS, PROJECT_DELETING_STATUS, PROJECT_DELETION_ATTRIBUTE
 
 __all__ = ['call', 'table']
@@ -87,7 +89,50 @@ def test_a_live_projects_route_reads_meta_once_for_an_admin_as_for_an_owner(call
     assert read.call_count == 1
 
 
-def test_a_finished_delete_answers_the_admin_404(call, table):
+def test_an_admins_retry_of_a_finished_delete_writes_only_its_lost_row_once(call, table):
+    """7.199.00: a finished delete whose audit row is missing gets it from the admin's retry, then answers 404."""
     _tombstone(table, PROJECT_DELETED_STATUS)
-    with patch.object(projects_handler, 'delete_project', side_effect=AssertionError('reached')):
+    meta = table.get_item(Key={'pk': 'PROJECT#p1', 'sk': 'META'}, ConsistentRead=True)['Item']
+    with patch.object(projects_handler, 'close_project_sessions'), patch('projects.projects_table', table):
+        assert call('DELETE', '/projects/p1', ADMIN)[0]['statusCode'] == 200
+        after = table.scan(ConsistentRead=True)['Items']
         assert call('DELETE', '/projects/p1', ADMIN)[0]['statusCode'] == NOT_FOUND
+    assert table.scan(ConsistentRead=True)['Items'] == after
+    assert [(row['actor'], row['reason']) for row in after if row['pk'] == 'AUDIT#delete'] == [
+        ({'sub': 'sub-dan', 'kind': 'admin'}, LATE_DELETE_RECORD_REASON)]
+    assert table.get_item(Key={'pk': 'PROJECT#p1', 'sk': 'META'}, ConsistentRead=True)['Item'] == meta
+
+
+def test_a_finished_delete_answers_the_admin_404(call, table):
+    """A finished delete with its audit row (since 7.199.00 the row of its own key) answers 404 and writes nothing."""
+    _tombstone(table, PROJECT_DELETED_STATUS)
+    table.put_item(Item={'pk': 'AUDIT#delete', 'sk': 'project#p1', 'kind': 'project', 'target': {'project_id': 'p1'},
+                         'actor': {'sub': 'owner-sub', 'kind': 'user'}, 'deleted_at': '2026-11-29T10:00:05+00:00'})
+    before = table.scan(ConsistentRead=True)['Items']
+    with patch.object(projects_handler, 'close_project_sessions'), patch('projects.projects_table', table):
+        assert call('DELETE', '/projects/p1', ADMIN)[0]['statusCode'] == NOT_FOUND
+    assert table.scan(ConsistentRead=True)['Items'] == before
+
+
+#: The project's own routes beside its DELETE: a finished delete with no audit row still answers the admin 404 there
+#: (7.199.00's reach is the project's own DELETE alone).
+OTHER_ROUTES = {'read': ('GET', '', None), 'update': ('PUT', '', {'name': 'Back again'}),
+                **{f'sub-{name}': route for name, route in SUB_ROUTES.items()}}
+
+
+@pytest.mark.parametrize('route', sorted(OTHER_ROUTES))
+def test_a_finished_delete_without_its_row_is_reached_by_no_other_route(call, table, route):
+    _tombstone(table, PROJECT_DELETED_STATUS)
+    method, rest, body = OTHER_ROUTES[route]
+    path = f'/projects/p1{rest}'
+    before = table.scan(ConsistentRead=True)['Items']
+    with patch('projects.projects_table', table):
+        assert call(method, path, ADMIN, body)[0]['statusCode'] == NOT_FOUND
+    assert table.scan(ConsistentRead=True)['Items'] == before
+
+
+def test_a_finished_delete_answers_its_owner_404_and_writes_nothing(call, table):
+    _tombstone(table, PROJECT_DELETED_STATUS)
+    before = table.scan(ConsistentRead=True)['Items']
+    assert call('DELETE', '/projects/p1', OWNER)[0]['statusCode'] == NOT_FOUND
+    assert table.scan(ConsistentRead=True)['Items'] == before

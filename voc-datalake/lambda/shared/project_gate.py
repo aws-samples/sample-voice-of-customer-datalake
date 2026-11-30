@@ -18,7 +18,7 @@ from shared.company_personas import is_company_container
 from shared.exceptions import AuthorizationError, NotFoundError, ValidationError
 from shared.gate_reads import read_gate_item
 from shared.project_access import Caller, ProjectAccess, WorkspaceMembership
-from shared.project_writes import PROJECT_DELETED_STATUS, PROJECT_DELETION_ATTRIBUTE, is_project_tombstone
+from shared.project_writes import PROJECT_DELETION_ATTRIBUTE, is_project_tombstone
 from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.ws_repo import WorkspaceScope
 
@@ -81,13 +81,13 @@ def _require_live_for_admin(read_meta: Callable[[], dict | None], missing_messag
                             reach_a_stopped_delete: bool) -> None:
     """A deployment admin's project must exist (since 7.198.00; the projects API's routes since 7.197.00): its META,
     read once, missing or a tombstone answers ``missing_message`` as everyone's 404. ``reach_a_stopped_delete``: the
-    project's own delete still reaches a project whose delete began and stopped (``deletion_started_at``, status
-    ``deleting``: its retry finishes it); a finished delete (``status: deleted``) is gone for it too."""
+    project's own delete still reaches a tombstone (api/projects.py ``delete_project``): a delete that began and
+    stopped (status ``deleting``), whose retry finishes it, and since 7.199.00 a finished one (``deleted``), whose
+    retry writes only its lost audit row, else answers the 404."""
     meta = read_meta()
     if not meta:
         raise NotFoundError(missing_message)
-    gone = meta.get('status') == PROJECT_DELETED_STATUS if reach_a_stopped_delete else is_project_tombstone(meta)
-    if gone:
+    if not reach_a_stopped_delete and is_project_tombstone(meta):
         raise NotFoundError(missing_message)
 
 

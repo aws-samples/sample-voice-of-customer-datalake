@@ -10,10 +10,10 @@ from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from boto3.dynamodb.conditions import Key
+from boto3.dynamodb.conditions import Attr, Key
 from botocore.exceptions import ClientError
 
 from shared import (
@@ -48,7 +48,7 @@ from shared.batch_get import batch_get_all
 from shared.company_personas import is_company_container
 from shared.converse import ConverseResult, answering_model, converse_chain, converse_detailed
 from shared.decision_records import DECISION_DOCUMENT_TYPE
-from shared.delete_audit import delete_target, record_delete, record_delete_once
+from shared.delete_audit import AUDIT_PK, delete_target, record_delete, record_delete_once
 from shared.deleted_sources import DOCUMENT_SORT_KEY_PREFIXES, DeletedSource, mark_citing_documents
 from shared.document_history import (
     delete_document_revisions,
@@ -130,6 +130,7 @@ from shared.project_request_scope import is_workspace_member, workspace_members,
 from shared.project_validation import RUN_TYPE as VALIDATION_RUN_TYPE
 from shared.project_writes import (
     NEW_ROW_CONDITION,
+    PROJECT_DELETED_STATUS,
     PROJECT_DELETION_ATTRIBUTE,
     PROJECT_WRITABLE_ATTRIBUTE_NAMES,
     PROJECT_WRITABLE_ATTRIBUTE_VALUES,
@@ -162,7 +163,7 @@ from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.s3_versions import delete_every_version, delete_every_version_of_keys
 from shared.scoped_keys import scoped_object_key
 from shared.tables import get_aggregates_table, get_feedback_table, get_jobs_table, get_projects_table
-from shared.timestamps import now_iso
+from shared.timestamps import now_iso, parse_iso
 from shared.voice_sessions import session_keys_of_pointers, validated_voice_id
 from shared.workspace import EDITING_ROLES
 from shared.ws_repo import OUTSIDE_ENTRY_INDEX, WorkspaceScope
@@ -1525,6 +1526,85 @@ def _delete_project_review_links(project_id: str, project_key: str, actor: Mappi
         document_share.delete_deployment_link(projects_table, project_id, link)
 
 
+#: The reason a finished delete's audit row says it was written late (7.199.00): its ``deleted_at`` is the delete's
+#: own (the project's META), its ``recorded_at`` the retry's, and its ``actor`` the admin who retried, not the person
+#: who deleted (unknown once the row was lost).
+LATE_DELETE_RECORD_REASON = ('recorded on a retry: the delete finished without its record; the actor is the admin who '
+                             'retried, not who deleted (unknown), and recorded_at is the retry')
+#: The reason of a row a stopped delete gets when it is resumed without one (7.199.00): the actor is who resumed it,
+#: who may not be who decided it (unknown once that run's row was not written).
+RESUMED_DELETE_RECORD_REASON = ('recorded when a stopped delete was resumed without its record; the actor is who '
+                                'resumed it, not necessarily who decided it (unknown)')
+
+
+#: Before 7.199.00 a project's row was written at the end of the run that finished its delete, whose start is the
+#: META's ``deleted_at``: its ``{iso}#{uuid}`` key falls in this window around that time (a Lambda run is at most 15
+#: minutes; the slack before it covers another run's clock).
+_OLDER_ROW_SLACK, _OLDER_ROW_WINDOW = timedelta(minutes=5), timedelta(hours=1)
+#: Every ``{iso}#{uuid}`` key (a year's digits), none of the deterministic ``{kind}#{id}`` ones (letters sort after).
+_EVERY_TIMESTAMPED_KEY = ('0', ':')
+#: A late row's ``deleted_at`` when its META has no usable time (never written so): said, not guessed.
+UNKNOWN_DELETE_TIME = 'unknown'
+
+
+def _finish_time(meta: Mapping[str, Any], field: str = 'deleted_at') -> datetime | None:
+    """The META's ``field`` (``deleted_at``, or the delete's start) in UTC (the keys' zone), or None when it is no
+    usable time."""
+    at = parse_iso(meta.get(field))
+    if at is None:
+        return None
+    try:
+        at = at.astimezone(UTC)
+    except OverflowError:
+        return None
+    # A time at either end of the calendar has no window around it.
+    earliest = datetime.min.replace(tzinfo=UTC) + _OLDER_ROW_SLACK
+    latest = datetime.max.replace(tzinfo=UTC) - _OLDER_ROW_WINDOW
+    return at if earliest <= at <= latest else None
+
+
+def _older_row_keys(finished: datetime) -> tuple[str, str]:
+    """The ``sk`` range an older delete's row falls in, around its delete's finish (UTC). A row written by a retry of
+    an already finished delete before 7.198.00 (its own run's time, maybe days later) falls outside it: that retry
+    gets one more row, labelled late, never none."""
+    return now_iso(finished - _OLDER_ROW_SLACK), now_iso(finished + _OLDER_ROW_WINDOW)
+
+
+def _project_delete_recorded(project_id: str, older_keys: tuple[str, str]) -> bool:
+    """Whether the project's delete has its ``AUDIT#delete`` row: the deterministic one (``project#{id}``, since
+    7.199.00) by key, else an older delete's (``{iso}#{uuid}``) by a query of the audit partition bounded to
+    ``older_keys`` (``_older_row_keys``: timestamped keys only, never the deterministic ones, which sort after every
+    time), filtered to the project's own kind and id in the deployment (only an admin's retry of a finished delete
+    makes it)."""
+    if projects_table.get_item(Key={'pk': AUDIT_PK, 'sk': f'project#{project_id}'}, ConsistentRead=True).get('Item'):
+        return True
+    older = iter_query(projects_table, {
+        'KeyConditionExpression': Key('pk').eq(AUDIT_PK) & Key('sk').between(*older_keys), 'ConsistentRead': True,
+        'FilterExpression': Attr('kind').eq('project') & Attr('target.project_id').eq(project_id)
+        & Attr('target.workspace').not_exists()})
+    return next(iter(older), None) is not None
+
+
+def _record_a_finished_delete(project_id: str, meta: Mapping[str, Any], actor: Mapping[str, str] | None) -> dict:
+    """A retry of a delete that finished (``status: deleted``, ``meta``): the one missing audit row, and nothing else
+    (``recorded`` True); nothing at all when the row is there (``recorded`` False), a concurrent retry's included (the
+    row's key is deterministic, put only if absent), which the route answers with the project's 404. Reached by a
+    deployment admin only (the gate refuses a deleted project to anyone else, and lets the project's own delete through
+    to here). A finished META always has ``deleted_at`` (the finish writes it); one without a usable time (never
+    written so) is looked up in every timestamped key, logged, and its late row's ``deleted_at`` is ``unknown``."""
+    finished = _finish_time(meta)
+    if finished is None:
+        logger.warning('A finished project delete has no deleted_at time: every older audit row is read',
+                       extra={'project_id': project_id})
+    older_keys = _older_row_keys(finished) if finished else _EVERY_TIMESTAMPED_KEY
+    recorded = not _project_delete_recorded(project_id, older_keys) and record_delete_once(
+        projects_table, kind='project', record_id=project_id, target={'project_id': project_id}, actor=actor,
+        reason=LATE_DELETE_RECORD_REASON, deleted_at=now_iso(finished) if finished else UNKNOWN_DELETE_TIME)
+    if recorded:
+        logger.info('Recorded a finished project delete that had no audit row', extra={'project_id': project_id})
+    return {'success': True, 'recorded': recorded}
+
+
 @tracer.capture_method
 def delete_project(project_id: str, *, actor: Mapping[str, str] | None = None) -> dict:
     """Retain a tombstone while deleting every project-owned artifact.
@@ -1534,17 +1614,37 @@ def delete_project(project_id: str, *, actor: Mapping[str, str] | None = None) -
     the job rows in their own table. The fence goes down first; every sweep then
     deletes only what it still finds, so a retry resumes after a partial failure.
     The tombstoned META is the project's own delete record; an ``AUDIT#delete``
-    row (``shared.delete_audit``) also records who deleted it. The project's
-    review links go first, right after the fence, each with its own audit row
-    (``_delete_project_review_links``); its comment threads stay.
+    row (``shared.delete_audit``) also records who decided it: since 7.199.00
+    one row (``project#{id}``), written right after the fence and before any
+    sweep, so a delete that cannot write it deletes nothing and one that stops
+    later keeps the first attempt's actor. The project's review links go next,
+    each with its own audit row (``_delete_project_review_links``); its comment
+    threads stay. A finished delete (``status: deleted``) is never reopened: its
+    retry writes only a lost audit row (``_record_a_finished_delete``).
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
 
     project_key = project_pk(project_id, workspace=None)
     meta_key = project_meta_key(project_id, workspace=None)
+    meta = projects_table.get_item(Key=meta_key, ConsistentRead=True).get('Item') or {}
+    if meta.get('status') == PROJECT_DELETED_STATUS:
+        # A finished delete: only its audit row, if that was lost (7.199.00); the fence must not reopen it.
+        return _record_a_finished_delete(project_id, meta, actor)
     now = now_iso()
     _start_project_deletion(project_id, meta_key, now)
+    # The audit row at the decision (7.199.00): after the fence, before any sweep, once only (``record_delete_once``,
+    # a deterministic key). A delete that cannot write it stops with nothing deleted; one that stops later has its
+    # row while META says ``deleting``, and its retry finishes it without a second row, the first actor kept.
+    # A delete that had begun before this run (its fence's mark, as ``is_project_tombstone`` reads it) and has no row
+    # yet (stopped before 7.199.00, or its row's write failed) gets it now: the actor is who resumed it, the time the
+    # delete's own start with ``recorded_at`` now; a row already there is kept as it is. A second first delete racing
+    # the first one may read its fence and be labelled so too: over-cautious, never false.
+    resumed = PROJECT_DELETION_ATTRIBUTE in meta
+    began = _finish_time(meta, PROJECT_DELETION_ATTRIBUTE) if resumed else None
+    record_delete_once(projects_table, kind='project', record_id=project_id, target={'project_id': project_id},
+                       actor=actor, reason=RESUMED_DELETE_RECORD_REASON if resumed else None,
+                       deleted_at=(now_iso(began) if began else UNKNOWN_DELETE_TIME) if resumed else None)
     # The review links before any other sweep: a link outliving its project would still take a reviewer's reply into
     # the deleted series. Each link's audit row first, then its rows; the series' comment threads stay (an erasure
     # by email finds them, shared/project_keys.py ``deployment_series_registry_key``).
@@ -1589,7 +1689,6 @@ def delete_project(project_id: str, *, actor: Mapping[str, str] | None = None) -
             ':now': now,
         },
     )
-    record_delete(projects_table, kind='project', target={'project_id': project_id}, actor=actor)
     return {'success': True}
 
 

@@ -895,6 +895,9 @@ def api_update_project(project_id: str):
 @tracer.capture_method
 def api_delete_project(project_id: str):
     result = delete_project(project_id, actor=_delete_actor())
+    if result.get('recorded') is False:
+        # A finished delete whose audit row is there: nothing was written, and the project is gone (7.199.00).
+        raise NotFoundError(project_gate.PROJECT_NOT_FOUND)
     # Its rows stay in the prioritization partition; their open room votes must not
     # (best effort, `shared.voting_session_close`; the ballot routes also refuse them).
     close_project_sessions(get_aggregates_table(), project_id)

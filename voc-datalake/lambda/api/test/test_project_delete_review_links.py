@@ -148,9 +148,17 @@ def test_a_link_whose_record_cannot_be_written_is_kept_for_the_retry(table, link
     """The link's audit row comes BEFORE its rows go: when it cannot be written the delete stops with the link and its
     registry row still there, so the retry finds and records it."""
     share, _thread = linked
-    with patch.object(projects, 'record_delete_once', side_effect=RuntimeError('audit down')), \
-            pytest.raises(RuntimeError):
+    real_record = projects.record_delete_once
+
+    def link_record_down(*args: Any, **kwargs: Any) -> bool:
+        # Only the link's: the project's own row comes first since 7.199.00, and is written.
+        if kwargs.get('kind') == 'review_link':
+            raise RuntimeError('audit down')
+        return real_record(*args, **kwargs)
+
+    with patch.object(projects, 'record_delete_once', side_effect=link_record_down), pytest.raises(RuntimeError):
         _delete_project(table)
+    assert [row['kind'] for row in _rows(table, 'AUDIT#delete')] == ['project']
     for key in (review_link_key(share['share_id'], workspace=None), deployment_link_registry_key(share['share_id'])):
         assert table.get_item(Key=key, ConsistentRead=True).get('Item') is not None
     _delete_project(table)

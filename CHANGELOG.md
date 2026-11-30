@@ -17,6 +17,131 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.199.00] - 2026-11-29
+
+A fix, the follow-up 7.198.00 named: a project's delete always has its one audit row, and a finished delete that
+lost it gets it back from a deployment admin's retry.
+
+### Fixed
+
+- **A project's delete could finish without its audit row, and nothing could write it later.** `delete_project`
+  (`lambda/api/projects.py`) marked the project `deleted`, then wrote its `AUDIT#delete` row best effort
+  (`record_delete`: a failed write only logged and counted `DeleteRecordFailures`); and since 7.198.00 a finished
+  delete answers everyone 404, its admins too. Now:
+  - the row is written at the decision: right after the delete's fence and before any sweep, once
+    (`record_delete_once`, the deterministic key `project#<id>`, put only if absent). It records the decision to
+    delete, not its end. A delete that stops later has its row while its `META` still says `deleting` (never
+    `deleted`), and its retry finishes it without a second row, keeping the actor who decided it (an owner's delete
+    stopped in a sweep and finished by an admin's retry names the owner). A stopped delete resumed with no row yet
+    (stopped before 7.199.00, or its row's write failed) gets it from that run, with the reason
+    `RESUMED_DELETE_RECORD_REASON`: the actor is who resumed it, not necessarily who decided it; its `deleted_at` is
+    the delete's own start (`deletion_started_at`, in UTC) and its `recorded_at` the resume.
+  - A failed write (not the row already there) stops the delete with nothing deleted: the project is `deleting`
+    (hidden), a 500 for that request. As for a delete stopped anywhere else, only a deployment admin's retry
+    finishes it (the gate answers a tombstone 404 to its owner), unchanged since 7.197.00.
+  - A deployment admin's retry of a finished delete (`DELETE /projects/<id>` on a `status: deleted` project) writes
+    only the missing row and answers `{"success": true, "recorded": true}`; the `META`, its fence and the sweeps are
+    not reopened (the route's best-effort close of the project's open votes runs again, as on every delete). When
+    the row is there, `delete_project` writes nothing and says so (`recorded: false`), which the route
+    (`api/projects_handler.py` `api_delete_project`) answers with the project's 404. Two retries at once write one
+    row: the second's put is refused, and it answers 404 too.
+  - "The row is there" is the new key, or an older delete's `<iso>#<uuid>` row. That row has kind `project`, names
+    the project and carries no workspace. Before 7.199.00 it was written at the end of the run that finished the
+    delete, whose start is the `META`'s `deleted_at`, so it is looked for in a window of keys from 5 minutes before
+    that time (another run's clock) to an hour after it (a Lambda run is at most 15 minutes): a query of the
+    `AUDIT#delete` partition bounded at both ends, which never reads the deterministic `<kind>#<id>` keys (they sort
+    after every time), filtered to the project. The time is read in UTC, the keys' zone. A finished `META` with no
+    usable `deleted_at` (the finish always writes one) is looked for in every timestamped key, with a warning logged,
+    never answered a wrong 404, and its late row's `deleted_at` says `unknown`. A row the window misses (one written
+    by a retry of an already finished delete before 7.198.00, at that retry's own time) gets one more row, labelled
+    late: never none.
+  - What the late row says about the gap: its `deleted_at` is the delete's own (the `META`'s time, in UTC) and its new
+    `recorded_at` the retry's time (`shared/delete_audit.py` `record_delete_once(deleted_at=…)`). Its `actor` is the
+    admin who retried; the person who deleted is not known once the row was lost. Its `reason` says so:
+    `LATE_DELETE_RECORD_REASON`, "recorded on a retry: the delete finished without its record; the actor is the admin
+    who retried, not who deleted (unknown), and recorded_at is the retry". The write is logged (the project's id).
+- **Who can trigger it:** a deployment admin only. The gate (`shared/project_gate.py` `_require_live_for_admin`)
+  lets the project's own `DELETE` reach a finished delete as well as a stopped one (`reach_a_stopped_delete`, the
+  keyword kept: the 7.198.00 callers and tests name it). Everyone else gets the project's 404 as before: its owner,
+  its members, a delegated credential and a workspace's members. Every other route and caller of a deleted project
+  (the project's read and update, its sub-routes, the ballots, the library's links, a pin) answers its admins 404 as
+  in 7.198.00.
+- `docs/project-workspace.md`: the delete's exceptions and "Every delete leaves a record" say the same.
+
+### Tests
+
+- `lambda/api/test/test_project_delete_audit_row.py` (new, moto):
+  - a finished delete with no row gets exactly one, with the late reason, the delete's own `deleted_at`, a
+    `recorded_at` and the retrying admin, and nothing else changes;
+  - a retry when the row is there writes nothing, and the row of its own key is found by that key without querying
+    the audit partition;
+  - an older delete's row counts only for its own project: not another project's, another kind's or a workspace
+    project's;
+  - two retries at once write one row;
+  - a delete stopped in a sweep keeps the actor who decided it;
+  - a delete that cannot write its row deletes nothing, and a stopped delete resumed without its row says who
+    resumed it, with the delete's own start as its time (a delete has begun when its fence's mark is there,
+    whatever its status);
+  - a delete stopped between its row and its finish keeps its row, and the retry finishes it with that one row;
+  - an older row counts in its window (minutes after the finish, a finish time in another zone too), not a day
+    before or after it; a finished `META` with no usable time (none, unparsable, the end of time) reads every
+    timestamped key, and its late row's `deleted_at` says `unknown`.
+- `lambda/api/test/test_project_delete_review_links.py`: the case whose link record cannot be written now fails only
+  the link's record (it failed every record, so since the project's own row comes first it stopped there and no
+  longer reached the link), and checks the project's row was written.
+- `lambda/api/test/test_admin_deleted_project_404.py`, through the real handler:
+  - an admin's retry of a finished delete writes its one late row, then answers 404 writing nothing;
+  - a finished delete with its row answers the admin 404 and writes nothing (7.197.00's case, which patched the
+    delete away, now runs it), and its owner 404;
+  - every other route (the project's read and update, its sub-routes, a sub-route's DELETE) answers the admin 404 on
+    a finished delete with no row and writes nothing.
+- `lambda/shared/test/test_project_gate.py`:
+  - the project's own delete reaches a stopped and a finished delete, and a missing project is still its 404.
+    7.198.00's "never a finished one" pin is replaced; its registry entry is dropped (its verdict file stays, the
+    record of what was accepted), and 7.198.00 keeps its other 8 accepted cases (4 here, 4 in the route suites);
+  - a finished delete is the admin's 404 at every level without the reach (the ballots, the library's links and a
+    pin call the gate so), and the owner's even with it.
+- Seen on 7.198.00's code (96526a894):
+  - red, each at its own assertion: the new file's 23 cases, the admin's retry through the handler, the gate's
+    finished case and the review-links case's new check (no project row there before the link's);
+  - green there (the behaviour kept): a finished delete with its row, the other routes' and callers' 404, the
+    owner's, and a missing project's.
+- 27 mutants, one for each part of the fix, each turn a named case red:
+  - in the retry: the put's answer ignored; the key read, the older-row query, the kind or workspace filter, the
+    window's lower, upper or both bounds dropped; the time not read in UTC; no guard at the end of time; no fallback
+    without a time; a guessed time for an unknown one; the retry's time as `deleted_at`; no late reason; the
+    finished delete reopened;
+  - in the delete: no row at the decision, the row after the sweeps, or the row best effort; the resumed reason
+    dropped, or given to every row; the resume's time instead of the delete's start; a begun delete read from its
+    status alone; a link's record after
+    its delete (the review-links case);
+  - in the route and the gate: the route's 200 on nothing written; every route given the reach; the gate refusing a
+    finished delete or letting a missing project in.
+
+### Tenet check
+
+- **Advances:** Trust. Every project delete is recorded at its decision, by who decided it, and a record written
+  late says it is late, when and by whom.
+- **Trust T1-T6:** they hold. The one new write is an admin-only audit row of an already finished delete: never
+  content, never overwritten. Nobody else reaches a finished delete.
+- **Scale S1-S7:**
+  - A delete reads its `META` once more (one strongly consistent GetItem) before its fence.
+  - The retry of a finished delete reads the row's key. Only when that misses does it query the deployment's
+    `AUDIT#delete` partition, bounded at both ends to about an hour of keys around the delete's finish, filtered to
+    the project and paged: the deletes of every kind written in that hour, never the partition's deterministic keys.
+    It runs on a rare admin-only retry of an already finished delete, never on a user's path. The one unbounded case
+    (a finished `META` with no time, which no code writes) reads every timestamped key, logged. A once-only backfill
+    could drop the query (follow-up).
+  - No new hot key.
+- **One suite O1-O4:** untouched.
+- **What it is not:**
+  - Not a backfill of every finished delete missing its row. Each needs its admin's retry, and an operator's sweep
+    (the finished `META`s with no row) is a follow-up for the owner.
+  - Not a fix of the old race where two retries of a stopped delete can briefly put a finished one back to
+    `deleting` (the fence's update has no condition on the status; this release's read only narrows it): a
+    follow-up.
+  - Not a workspace's project delete, and not the lost rows of other kinds.
+
 ## [7.198.00] - 2026-11-29
 
 A fix, the cause-level follow-up of 7.197.00: the deployment admin's existence check moves into the project gate

@@ -1,12 +1,12 @@
 ---
 item: 7.198.00
 test: voc-datalake/lambda/shared/test/test_project_gate.py::TestRequireProjectLevel::test_an_admin_is_decided_without_roles_but_reads_meta_once_for_its_existence
-digest: b2397c9670def7c0eabe0ecafb01e19cbfbc97734d6976cf7ed46d8ae5701b95
+digest: 86a6d0cabe35cee2ff0ea73322b6163e063d1badc843e6f0258f7b06515ea386
 verdict: ACCEPT
-evaluator: voc-eval/101
+evaluator: voc-eval/102
 author: voc-mp-d/author
-sha: 7c537f179
-tree: 35dc5853f12e837a980be82eac8f4b5942b93c6e
+sha: 747e4d4af
+tree: cfad9b02cbae661eae4c82d54ae160e63d4ab803
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ The cause-level fix: the project gate (shared/project_gate.py `require_project_l
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_project_gate.py::TestRequireProjectLevel::test_an_admin_is_decided_without_roles_but_reads_meta_once_for_its_existence
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 7c537f179, the carry's base.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 747e4d4af, the carry's base.
 
 ## Break
 
@@ -55,7 +55,7 @@ voc-datalake/lambda/shared/test/test_project_gate.py F                   [100%]
 voc-datalake/lambda/shared/test/test_project_gate.py:118: in test_an_admin_is_decided_without_roles_but_reads_meta_once_for_its_existence
 E   AssertionError: Expected 'mock' to be called once. Called 0 times.
 FAILED voc-datalake/lambda/shared/test/test_project_gate.py::TestRequireProjectLevel::test_an_admin_is_decided_without_roles_but_reads_meta_once_for_its_existence
-========================= 1 failed, 1 warning in 0.34s =========================
+========================= 1 failed, 1 warning in 0.32s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `project_gate.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_gate.py .                   [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+========================= 1 passed, 1 warning in 0.28s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_gate.py .                   [100%]
-========================= 1 passed, 1 warning in 0.30s =========================
+========================= 1 passed, 1 warning in 0.28s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_gate.py .                   [100%]
-========================= 1 passed, 1 warning in 0.31s =========================
+========================= 1 passed, 1 warning in 0.28s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -91,3 +91,4 @@ voc-datalake/lambda/shared/test/test_project_gate.py .                   [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval/101 on voc-lead's carry of 7.160.00 as 7.198.00 (tree 35dc5853, at 7c537f179; 7.160.00 renumbered 7.198.00): the same behaviour break; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval/102 on voc-lead's carry of 7.163.00 as 7.199.00 (tree cfad9b02, at 747e4d4af; this release moved the test's digest, or carried it): the same behaviour break; the Break, Red and Green above are this run's.
