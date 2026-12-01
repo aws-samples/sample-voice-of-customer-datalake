@@ -91,6 +91,7 @@ describe('DocumentSurface: read', () => {
     ['managedByTemplate', 'From the template. It changes with a release, in templates/orchestration.'],
     ['proposalOnly', 'Changes to this are proposed, then accepted by an administrator.'],
     ['decided', 'Accepted. An accepted version never changes.'],
+    ['rejected', 'Rejected. A rejected version never changes, and the agents never read it.'],
     ['viewer', 'You can read this and comment.'],
   ] as const)('says why it is read only (%s) as text, with no field', (reason, line) => {
     renderSurface({ adapter: adapterOf({}, reason), mode: 'edit' })

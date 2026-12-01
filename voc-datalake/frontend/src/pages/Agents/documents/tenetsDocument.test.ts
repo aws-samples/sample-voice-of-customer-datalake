@@ -51,7 +51,7 @@ describe('a tenets version as a document', () => {
 
   it('is never edited: a draft is decided on, a decided version stays', () => {
     expect(['draft', 'accepted', 'rejected'].map((status) => tenetsAdapter('storefront', status, title, LABELS).permissions.edit))
-      .toStrictEqual(['proposalOnly', 'decided', 'decided'])
+      .toStrictEqual(['proposalOnly', 'decided', 'rejected'])   // (7.213.00: a rejected version never reads "Accepted")
     expect(tenetsAdapter('storefront', 'draft', title, LABELS)).toMatchObject({ contentType: 'markdown', policy: 'model' })
   })
 

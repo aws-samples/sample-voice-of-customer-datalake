@@ -239,6 +239,7 @@
     "olderVersion": "Wcześniejsza wersja, tylko do odczytu.",
     "managedByTemplate": "Z szablonu. Zmienia się wraz z wydaniem, w templates/orchestration.",
     "decided": "Zaakceptowana. Zaakceptowana wersja nigdy się nie zmienia.",
+    "rejected": "Odrzucona. Odrzucona wersja nigdy się nie zmienia, a agenci nigdy jej nie czytają.",
     "proposalOnly": "Zmiany są proponowane, a następnie akceptowane przez administratora.",
     "editedElsewhere": "To jest edytowane w innym miejscu."
   },

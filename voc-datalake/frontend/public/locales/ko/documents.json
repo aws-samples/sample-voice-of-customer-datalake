@@ -233,6 +233,7 @@
     "olderVersion": "이전 버전이며 읽기 전용입니다.",
     "managedByTemplate": "템플릿에서 가져왔습니다. 릴리스 시 templates/orchestration에서 변경됩니다.",
     "decided": "승인되었습니다. 승인된 버전은 바뀌지 않습니다.",
+    "rejected": "거부됨. 거부된 버전은 바뀌지 않으며 에이전트가 읽지 않습니다.",
     "proposalOnly": "변경 사항은 제안된 후 관리자가 승인합니다.",
     "editedElsewhere": "이 항목은 다른 곳에서 편집합니다."
   },

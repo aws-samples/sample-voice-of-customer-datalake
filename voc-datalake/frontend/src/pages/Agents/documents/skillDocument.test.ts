@@ -41,9 +41,9 @@ describe('a skill version as a SKILL.md', () => {
     expect(splitFrontMatter(skillMarkdown({ ...RECORD, instructions: '', tool_policy: [] })).body).toBe('')
   })
 
-  it('is read only by its status: an accepted or rejected version decided, a proposal changed only by proposing', () => {
+  it('is read only by its status: an accepted version decided, a rejected one rejected, a proposal changed only by proposing', () => {
     expect(['accepted', 'rejected', 'proposed'].map((status) => skillAdapter('', 'fixer', status, title).permissions.edit))
-      .toStrictEqual(['decided', 'decided', 'proposalOnly'])
+      .toStrictEqual(['decided', 'rejected', 'proposalOnly'])   // (7.213.00: a rejected version never reads "Accepted")
     expect(skillAdapter('', 'fixer', 'proposed', title)).toMatchObject({ contentType: 'markdown', frontMatter: 'split', policy: 'model' })
   })
 

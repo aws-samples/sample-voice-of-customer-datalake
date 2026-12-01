@@ -1,8 +1,8 @@
 /**
  * @fileoverview Why a document is read only here, as visible text (never a disabled input; part 5 N15): an `info`
  * note with at most one way on. An older version's note is the version banner ("Viewing v2 of 4", Back to latest,
- * Restore); the others are one line each (managed by the template, an accepted version, changed only by proposals,
- * edited elsewhere, a viewer).
+ * Restore); the others are one line each (managed by the template, an accepted version, a rejected one, changed
+ * only by proposals, edited elsewhere, a viewer).
  *
  * @module components/Document/surface/ReadOnlyNote
  */

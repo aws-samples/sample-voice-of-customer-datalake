@@ -8,7 +8,8 @@
  * with `frontMatter: 'split'` so the editor only ever sees the body and the front-matter is joined back byte for byte
  * (components/Document/text/frontMatter.ts). The examples are a structured list beside it, never Markdown.
  *
- * Who decides: an accepted or rejected version never changes (`decided`); a proposal is accepted or rejected, never
+ * Who decides: an accepted version (`decided`) or a rejected one (`rejected`, 7.213.00) never changes; a proposal is
+ * accepted or rejected, never
  * edited (`proposalOnly`). A person changes a skill by proposing a version of their own on the one the scope runs
  * (`POST …/skills/<role>/versions`), accepted like any other; it never applies itself.
  *
@@ -62,9 +63,13 @@ export function skillDocumentOf(connection: string, role: SkillRole, detail: Ski
   return { title, content: skillMarkdown(detail.record), connection, role, version: detail.version }
 }
 
-/** Why a version is read only: an accepted or rejected one is decided; a proposal is decided on, never edited. */
+/**
+ * Why a version is read only: an accepted one is decided, a rejected one rejected (7.213.00: never "Accepted"); a
+ * proposal is decided on, never edited.
+ */
 function skillReadOnlyReason(status: string): ReadOnlyReason {
-  return status === 'accepted' || status === 'rejected' ? 'decided' : 'proposalOnly'
+  if (status === 'rejected') return 'rejected'
+  return status === 'accepted' ? 'decided' : 'proposalOnly'
 }
 
 /**

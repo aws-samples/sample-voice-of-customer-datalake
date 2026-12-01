@@ -17,6 +17,40 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.213.00] - 2026-12-01
+
+A rejected version's documents say Rejected, never "proposed" nor "Accepted": a knowledge pack's, the tenets' and a
+skill's.
+
+### Fixed
+
+- **A rejected version read as a proposal** (7.212.00's open point): its documents showed the draft's note,
+  "Changes to this are proposed, then accepted by an administrator.", and the only other note, the approved one's,
+  says "Accepted.". The shared document component gains a read-only reason of its
+  own, `rejected` (`components/Document/types.ts`), with its note "Rejected. A rejected version never changes, and
+  the agents never read it." in all nine locales (`documents.json` `readOnly.rejected`). Three mappings use it, so a
+  rejected version never reads "Accepted" in any document (voc-lead: one fix):
+  - a knowledge-pack version (`pages/Agents/documents/knowledgeDocument.ts`: it read as a proposal);
+  - a tenets version (`tenetsDocument.ts`: it read "Accepted.");
+  - a skill's version (`skillDocument.ts`: it read "Accepted.").
+  Drafts, proposals, approved and accepted versions are as before.
+
+### Tests
+
+- `frontend/src/pages/Agents/documents/knowledgeDocument.rejected.test.tsx` (2, vitest): a draft, an approved and a
+  rejected version are read only as a proposal, decided and rejected; the rejected note says Rejected and never
+  Accepted or proposed. Both red first at their assertions.
+- Rewritten, red first against the old mapping at their assertions: `tenetsDocument.test.ts` "is never edited: a draft
+  is decided on, a decided version stays" (a rejected version now `rejected`) and `skillDocument.test.ts` "is read
+  only by its status: an accepted version decided, a rejected one rejected, a proposal changed only by proposing"
+  (renamed from "an accepted or rejected version decided"). Neither is a registered test, so no rewrite record.
+
+### Tenet check
+
+- Advanced: none directly; it supports 2 (a version's status said plainly: a rejected one is never presented as a
+  proposal or as accepted). Held: 4 (the status comes from the server), D1, D4. 1, 3, 5, 6, 7, D2, D3, D5, D6, D7,
+  D8 untouched. What it is not: no change to the reject, approval, the agents' read or any route.
+
 ## [7.212.00] - 2026-12-01
 
 A knowledge-pack version can be rejected, with a reason: the administrator who reviews a refresh's draft can say no

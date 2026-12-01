@@ -4,8 +4,8 @@
  * which version may be approved.
  *
  * The Understand flow (agents) writes each version; an administrator compares it with the approved one and approves
- * it. Nobody edits a pack here (there is no edit route, by design) and there is no reject: a version not approved just
- * stays. Agent text: read on the `model` policy (safe links, no images).
+ * or rejects it (7.212.00, with a reason). Nobody edits a pack here (there is no edit route, by design); a version not
+ * approved stays, and a rejected one says so (7.213.00). Agent text: read on the `model` policy (safe links, no images).
  *
  * @module pages/Agents/documents/knowledgeDocument
  */
@@ -30,8 +30,12 @@ export function knowledgeDocumentOf(connection: string, segment: string, loaded:
   return markdown === undefined ? null : { title, content: markdown, connection, segment, kind, version: loaded.version }
 }
 
-/** Why a document is read only: an approved version is decided; a draft is approved or left, never edited. */
+/**
+ * Why a document is read only: an approved version is decided; a rejected one is rejected (7.213.00: never the draft's
+ * note nor the approved one's "Accepted"); a draft is approved or rejected, never edited.
+ */
 function knowledgeReadOnlyReason(status: string): ReadOnlyReason {
+  if (status === 'rejected') return 'rejected'
   return status === 'approved' ? 'decided' : 'proposalOnly'
 }
 

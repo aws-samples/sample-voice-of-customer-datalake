@@ -233,6 +233,7 @@
     "olderVersion": "Eine frühere Version, nur zum Lesen.",
     "managedByTemplate": "Aus der Vorlage. Sie ändert sich mit einem Release, in templates/orchestration.",
     "decided": "Angenommen. Eine angenommene Version ändert sich nie.",
+    "rejected": "Abgelehnt. Eine abgelehnte Version ändert sich nie, und die Agenten lesen sie nie.",
     "proposalOnly": "Änderungen hieran werden vorgeschlagen und dann von einem Administrator angenommen.",
     "editedElsewhere": "Dies wird an anderer Stelle bearbeitet."
   },

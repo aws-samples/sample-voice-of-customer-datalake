@@ -1,12 +1,12 @@
 ---
 item: 7.192.00
 test: voc-datalake/frontend/src/components/Document/DocumentSurface.test.tsx::DocumentSurface: edit > edits Markdown on the canvas, the text readable until the editor's chunk arrives
-digest: 6e108c2fb32f937be0ba6a3d993301b10f4d49975afc91912491070f4b4684fd
+digest: fe0950a807d0fb0d24fd6804316e4f69d1395f51d9f3da86d7616655dcfe6a2e
 verdict: ACCEPT
-evaluator: voc-eval/44
+evaluator: voc-eval/114
 author: voc-mp-e/author
-sha: a7c576ec6
-tree: 48c8e3e83d91a8344de15b2a4e037060f2be0dff
+sha: 996355443
+tree: 040719b67832a437339b73c045d74a62114c31a8
 checks:
   tests_item: true
   real_path: true
@@ -28,9 +28,8 @@ bash scripts/pinned.sh npx --prefix voc-datalake/frontend vitest run --root voc-
 
 Every run below is this command (the three green runs with `--reporter=verbose` added: the same selection; vitest 5
 prints the passing test's own line only with it when not on a terminal), from the root of a scratch tree whose
-`voc-datalake/frontend/src` was made equal to the author's staged tree (48c8e3e8; nothing unstaged), with the same
-top-level frontend files (only the version in package.json and its lock differ). The four files passed 53 there
-before the breaks. The author's tree was not edited. Recorded at a7c576ec6, as the author asked.
+`voc-datalake/frontend/src` and `public` were made equal to the carry's staged tree (the `tree` above). The
+author's tree was not edited. Recorded at 996355443, the carry's base.
 
 ## Break
 
@@ -54,8 +53,9 @@ diff --git a/voc-datalake/frontend/src/components/Document/edit/MarkdownEdit.tsx
 ## Red
 
 ```
-     × edits Markdown on the canvas, the text readable until the editor's chunk arrives 128ms
-      Tests  1 failed | 14 skipped (15)
+     × edits Markdown on the canvas, the text readable until the editor's chunk arrives 227ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 15 skipped (16)
  FAIL  src/components/Document/DocumentSurface.test.tsx > DocumentSurface: edit > edits Markdown on the canvas, the text readable until the editor's chunk arrives
 AssertionError: expected [ <h1 id="h-plan"></h1>, …(1) ] to strictly equal [ Anything, null ]
 - Expected
@@ -63,32 +63,45 @@ AssertionError: expected [ <h1 id="h-plan"></h1>, …(1) ] to strictly equal [ A
 -   null,
 +   <div
 +     aria-label="Launch plan"
++     aria-multiline="true"
++     class="tiptap ProseMirror canvas-editor__content"
++     contenteditable="true"
 +     role="textbox"
- ❯ src/components/Document/DocumentSurface.test.tsx:144:92
++     tabindex="0"
++     translate="no"
++   >
++     <h1
++       id="h-plan"
++     >
++       Plan
++     </h1>
++     <p>
++       Ship it.
++     </p>
++   </div>,
+ ❯ src/components/Document/DocumentSurface.test.tsx:145:92
 ```
-
-The test's first assertion fails: on the first render there is already a textbox (the editor), where the text should be shown as read and no editor yet. (The received element is abridged above to its role and label.)
 
 ## Green
 
-After `MarkdownEdit.tsx` was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ src/components/Document/DocumentSurface.test.tsx > DocumentSurface: edit > edits Markdown on the canvas, the text readable until the editor's chunk arrives 368ms
+✓ src/components/Document/DocumentSurface.test.tsx > DocumentSurface: edit > edits Markdown on the canvas, the text readable until the editor's chunk arrives 376ms
  Test Files  1 passed (1)
-      Tests  1 passed | 14 skipped (15)
-```
-
-```
- ✓ src/components/Document/DocumentSurface.test.tsx > DocumentSurface: edit > edits Markdown on the canvas, the text readable until the editor's chunk arrives 368ms
- Test Files  1 passed (1)
-      Tests  1 passed | 14 skipped (15)
+      Tests  1 passed | 15 skipped (16)
 ```
 
 ```
- ✓ src/components/Document/DocumentSurface.test.tsx > DocumentSurface: edit > edits Markdown on the canvas, the text readable until the editor's chunk arrives 368ms
+✓ src/components/Document/DocumentSurface.test.tsx > DocumentSurface: edit > edits Markdown on the canvas, the text readable until the editor's chunk arrives 414ms
  Test Files  1 passed (1)
-      Tests  1 passed | 14 skipped (15)
+      Tests  1 passed | 15 skipped (16)
+```
+
+```
+✓ src/components/Document/DocumentSurface.test.tsx > DocumentSurface: edit > edits Markdown on the canvas, the text readable until the editor's chunk arrives 427ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 15 skipped (16)
 ```
 
 ## Reasons
@@ -100,3 +113,4 @@ After `MarkdownEdit.tsx` was copied back and compared byte-identical to the stag
 - **Fails on the break.** With the editor loaded eagerly, it is there on the first render (line 144).
 - **Stable.** Green 3/3 after the restore, and the four files 53 passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/114 on voc-lead's carry of 7.178.00 as 7.213.00 (tree 040719b6, at 996355443; the commit adds a row to DocumentSurface.test.tsx's read-only table, so this test's file and digest moved): the same break; the Break, Red and Green above are this run's.

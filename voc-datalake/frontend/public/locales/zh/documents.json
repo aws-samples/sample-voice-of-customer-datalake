@@ -233,6 +233,7 @@
     "olderVersion": "较早的版本，只读。",
     "managedByTemplate": "来自模板。它随版本发布在 templates/orchestration 中更改。",
     "decided": "已接受。已接受的版本不会再更改。",
+    "rejected": "已拒绝。已拒绝的版本不会更改，代理也不会读取它。",
     "proposalOnly": "对此的更改需先提议，再由管理员接受。",
     "editedElsewhere": "此内容在其他位置编辑。"
   },

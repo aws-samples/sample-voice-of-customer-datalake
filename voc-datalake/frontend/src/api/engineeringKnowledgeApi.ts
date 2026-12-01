@@ -47,7 +47,7 @@ export type DocsKind = (typeof DOCS_KINDS)[number]
 const PackVersionSchema = z.object({
   package: text,
   version: z.number().int().positive(),
-  /** `draft` or `approved`. */
+  /** `draft`, `approved` or `rejected` (7.212.00). */
   status: text,
   author: text,
   author_kind: text,

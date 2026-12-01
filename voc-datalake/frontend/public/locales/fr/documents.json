@@ -233,6 +233,7 @@
     "olderVersion": "Une version antérieure, en lecture seule.",
     "managedByTemplate": "Issu du modèle. Il change avec une version, dans templates/orchestration.",
     "decided": "Acceptée. Une version acceptée ne change jamais.",
+    "rejected": "Refusée. Une version refusée ne change jamais, et les agents ne la lisent jamais.",
     "proposalOnly": "Les modifications sont proposées, puis acceptées par un administrateur.",
     "editedElsewhere": "Ce contenu se modifie ailleurs."
   },

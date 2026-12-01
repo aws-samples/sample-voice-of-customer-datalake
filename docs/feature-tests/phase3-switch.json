@@ -3787,9 +3787,9 @@
           "file": "voc-datalake/frontend/src/components/Document/DocumentSurface.test.tsx",
           "name": "DocumentSurface: edit > edits Markdown on the canvas, the text readable until the editor's chunk arrives",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/44",
-          "accepted_at": "a7c576ec6",
-          "digest": "6e108c2fb32f937be0ba6a3d993301b10f4d49975afc91912491070f4b4684fd",
+          "accepted_by": "voc-eval/114",
+          "accepted_at": "996355443",
+          "digest": "fe0950a807d0fb0d24fd6804316e4f69d1395f51d9f3da86d7616655dcfe6a2e",
           "verdict": "docs/test-verdicts/7.192.00/vitest-f872e67bfa1a.md",
           "rejections": []
         },
@@ -6375,10 +6375,10 @@
           "file": "voc-datalake/frontend/src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx",
           "name": "Knowledge review: Reject > rejects the draft with the reason, sending nothing else",
           "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "b1a820c522460966e7a276a0ebad6a8af5045af1d776d83a16181a193db1a8d8",
-          "verdict": null,
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "c653927a47d49703e82a9f648e63b90a028e5d49a45d6471eb08f346a631f25c",
+          "verdict": "docs/test-verdicts/7.212.00/vitest-3c9baa6d56fb.md",
           "rejections": []
         },
         {
@@ -6387,10 +6387,10 @@
           "file": "voc-datalake/frontend/src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx",
           "name": "Knowledge review: Reject > asks for a reason before it sends anything",
           "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "b1a820c522460966e7a276a0ebad6a8af5045af1d776d83a16181a193db1a8d8",
-          "verdict": null,
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "c653927a47d49703e82a9f648e63b90a028e5d49a45d6471eb08f346a631f25c",
+          "verdict": "docs/test-verdicts/7.212.00/vitest-c666207e3da6.md",
           "rejections": []
         },
         {
@@ -6399,10 +6399,10 @@
           "file": "voc-datalake/frontend/src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx",
           "name": "Knowledge review: Reject > cancels back to the Reject button",
           "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "b1a820c522460966e7a276a0ebad6a8af5045af1d776d83a16181a193db1a8d8",
-          "verdict": null,
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "c653927a47d49703e82a9f648e63b90a028e5d49a45d6471eb08f346a631f25c",
+          "verdict": "docs/test-verdicts/7.212.00/vitest-9937eb054f40.md",
           "rejections": []
         },
         {
@@ -6411,10 +6411,10 @@
           "file": "voc-datalake/frontend/src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx",
           "name": "Knowledge review: Reject > on a 409 says the version moved",
           "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "b1a820c522460966e7a276a0ebad6a8af5045af1d776d83a16181a193db1a8d8",
-          "verdict": null,
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "c653927a47d49703e82a9f648e63b90a028e5d49a45d6471eb08f346a631f25c",
+          "verdict": "docs/test-verdicts/7.212.00/vitest-c861589edbcd.md",
           "rejections": []
         },
         {
@@ -6423,10 +6423,10 @@
           "file": "voc-datalake/frontend/src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx",
           "name": "Knowledge review: a rejected version > shows as Rejected with who, when and why, and offers no Approve or Reject",
           "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "b1a820c522460966e7a276a0ebad6a8af5045af1d776d83a16181a193db1a8d8",
-          "verdict": null,
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "c653927a47d49703e82a9f648e63b90a028e5d49a45d6471eb08f346a631f25c",
+          "verdict": "docs/test-verdicts/7.212.00/vitest-5f87a9afc6f5.md",
           "rejections": []
         },
         {
@@ -6455,10 +6455,10 @@
           "file": "voc-datalake/frontend/src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx",
           "name": "Knowledge review: Reject > puts focus in the reason when it opens, and back on its button when it is cancelled",
           "written_by": "voc-mp-b/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "fcfe14a70735db756be8e349055df058974c365c78ecc9d47722eb36fe69c781",
-          "verdict": null,
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "c653927a47d49703e82a9f648e63b90a028e5d49a45d6471eb08f346a631f25c",
+          "verdict": "docs/test-verdicts/7.212.00/vitest-63efc300e970.md",
           "rejections": []
         }
       ],
@@ -6486,6 +6486,71 @@
           "rejections": []
         }
       ],
+      "exemption": null
+    },
+    {
+      "id": "7.213.00",
+      "aliases": [
+        "7.213.0"
+      ],
+      "title": "A rejected knowledge-pack version's documents say Rejected, never \"proposed\" nor \"Accepted\".",
+      "source": {
+        "changelog": "7.213.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Agents/documents/knowledgeDocument.rejected.test.tsx",
+          "name": "a rejected knowledge-pack version > is read only as rejected, never as a proposal or as accepted",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/114",
+          "accepted_at": "996355443",
+          "digest": "8bff7e2f02f032e93a559c0c703cab442ced4e78771f0852c6a83a1ddd9e318f",
+          "verdict": "docs/test-verdicts/7.213.00/vitest-d20c80cd6413.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Agents/documents/knowledgeDocument.rejected.test.tsx",
+          "name": "a rejected knowledge-pack version > says Rejected in its note",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/114",
+          "accepted_at": "996355443",
+          "digest": "8bff7e2f02f032e93a559c0c703cab442ced4e78771f0852c6a83a1ddd9e318f",
+          "verdict": "docs/test-verdicts/7.213.00/vitest-b33cdd95bc81.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Agents/documents/tenetsDocument.test.ts",
+          "name": "a tenets version as a document > is never edited: a draft is decided on, a decided version stays",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4ca2d3c23ad165aeae893a1de37ea8b21115518413694884ead811db7abeb701",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Agents/documents/skillDocument.test.ts",
+          "name": "a skill version as a SKILL.md > is read only by its status: an accepted version decided, a rejected one rejected, a proposal changed only by proposing",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ad694c55caf83dd7efc004b3302f56fd3d10af5330659df5f9a2e93546f1896c",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
       "exemption": null
     }
   ]

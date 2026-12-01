@@ -20,10 +20,11 @@ export type ContentType = 'markdown' | 'plain' | 'code'
 
 /**
  * Why a document is read only here, said as visible text (never a disabled input): a viewer, an older version, a
- * file that ships with a release, an accepted version (it never changes), a document changed only by proposals, or
- * one edited in another place.
+ * file that ships with a release, an accepted version (it never changes), a rejected one (7.213.00), a document changed
+ * only by proposals, or one edited in another place.
  */
-export type ReadOnlyReason = 'viewer' | 'olderVersion' | 'managedByTemplate' | 'decided' | 'proposalOnly' | 'editedElsewhere'
+export type ReadOnlyReason = 'viewer' | 'olderVersion' | 'managedByTemplate' | 'decided' | 'rejected' | 'proposalOnly'
+  | 'editedElsewhere'
 
 /**
  * Where a surface sits: a page (Projects documents, a full-page view), a 360 px panel (an inspector), a sheet (the

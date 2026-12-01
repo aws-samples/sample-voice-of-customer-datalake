@@ -597,7 +597,6 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/engineering/connectors/handler.py': (3, {'Table': 1}),
     'lambda/engineering/conversation/store.py': (3, {'transact': 1}),
     'lambda/engineering/flow/record.py': (3, {'transact': 1}),
-    'lambda/engineering/knowledge/store.py': (3, {'transact': 1}),
     # 7.52.00: a tenets version's draft and decisions, each with its log row, in the connection's partition (the
     # engineering agents' own table, the deployment's until agents move: 3g3).
     'lambda/engineering/knowledge/tenets.py': (3, {'transact': 2}),

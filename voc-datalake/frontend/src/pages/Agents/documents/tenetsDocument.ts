@@ -93,8 +93,12 @@ export function tenetsToReview(versions: readonly TenetsVersion[], head: TenetsH
   return versions.find((version) => version.status === 'draft')?.version ?? head.accepted_version ?? versions[0]?.version ?? null
 }
 
-/** Why a version is read only: decided once accepted or rejected; a draft is decided on, never edited (D6-3). */
+/**
+ * Why a version is read only: decided once accepted, rejected once rejected (7.213.00: never "Accepted"); a draft is
+ * decided on, never edited (D6-3).
+ */
 function tenetsReadOnlyReason(status: string): ReadOnlyReason {
+  if (status === 'rejected') return 'rejected'
   return status === 'draft' ? 'proposalOnly' : 'decided'
 }
 

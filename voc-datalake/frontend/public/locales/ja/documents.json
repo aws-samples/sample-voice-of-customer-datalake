@@ -233,6 +233,7 @@
     "olderVersion": "以前のバージョンです（読み取り専用）。",
     "managedByTemplate": "テンプレート由来です。リリース時に templates/orchestration で変更されます。",
     "decided": "承認済みです。承認されたバージョンは変更されません。",
+    "rejected": "却下済みです。却下されたバージョンは変更されず、エージェントが読むこともありません。",
     "proposalOnly": "変更は提案され、管理者が承認します。",
     "editedElsewhere": "これは別の場所で編集します。"
   },
