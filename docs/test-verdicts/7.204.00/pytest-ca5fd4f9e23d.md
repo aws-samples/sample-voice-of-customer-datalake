@@ -1,12 +1,12 @@
 ---
 item: 7.204.00
 test: voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_each_audit_row_names_the_aws_identity_the_run_is_made_as
-digest: d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb
+digest: 0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 6f7c469d0
-tree: 32cde5c331c88351badd480976de46764c056e19
+sha: 46e47f43a
+tree: e6d8c6705ce21374583c3e625533f5f197c72433
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ names the upload file again and an erasure of that item lists the file.
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_each_audit_row_names_the_aws_identity_the_run_is_made_as
 ```
 
-Every run below is this command, run from the root of a scratch tree checked out at 6f7c469d0 (the carry's base) whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carried staged tree (`diff -rq` empty). `-c`, `--rootdir` and the node id point into that tree (`<scratch>`), and `-rA` was added to
+Every run below is this command, run from the root of a scratch tree checked out at 46e47f43a (the carry's base) whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carried staged tree (`diff -rq` empty). `-c`, `--rootdir` and the node id point into that tree (`<scratch>`), and `-rA` was added to
 show the passing line. Interpreter: CPython 3.15.2. Before the breaks the file's 16 tests passed there. The author's
 tree was not edited.
 
@@ -46,7 +46,7 @@ the person's own address) goes into a row that is never erased. In the scratch t
 ```diff
 --- a/voc-datalake/scripts/retention/redrive_csv_links.py
 +++ b/voc-datalake/scripts/retention/redrive_csv_links.py
-@@ -369,3 +369,3 @@
+@@ -375,3 +375,3 @@
          role = principal_role(principal)
 -        reason = f'{REDRIVE_REASON}; run as {role}' if role else REDRIVE_REASON
 +        reason = f'{REDRIVE_REASON}; run as {principal}' if principal else REDRIVE_REASON
@@ -57,13 +57,13 @@ the person's own address) goes into a row that is never erased. In the scratch t
 
 ```
 ________ test_each_audit_row_names_the_aws_identity_the_run_is_made_as _________
-<scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py:463: in test_each_audit_row_names_the_aws_identity_the_run_is_made_as
+<scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py:485: in test_each_audit_row_names_the_aws_identity_the_run_is_made_as
     assert row['reason'].endswith('; run as assumed-role/VocOperators')
 E   AssertionError: assert False
-E    +  where False = <built-in method endswith of str object at 0xe50c3dd026b0>('; run as assumed-role/VocOperators')
-E    +    where <built-in method endswith of str object at 0xe50c3dd026b0> = 'the processing DLQ redrive of a csv_links batch (scripts/retention/redrive_csv_links.py); run as arn:aws:sts::123456789012:assumed-role/VocOperators/jane.doe@example.com'.endswith
+E    +  where False = <built-in method endswith of str object at 0xf41a2cceaf70>('; run as assumed-role/VocOperators')
+E    +    where <built-in method endswith of str object at 0xf41a2cceaf70> = 'the processing DLQ redrive of a csv_links batch (scripts/retention/redrive_csv_links.py); run as arn:aws:sts::123456789012:assumed-role/VocOperators/jane.doe@example.com'.endswith
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_each_audit_row_names_the_aws_identity_the_run_is_made_as
-============================== 1 failed in 1.73s ===============================
+============================== 1 failed in 1.72s ===============================
 ```
 
 ## Green
@@ -76,11 +76,11 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.p
 ```
 
 ```
-============================== 1 passed in 1.71s ===============================
+============================== 1 passed in 1.68s ===============================
 ```
 
 ```
-============================== 1 passed in 1.75s ===============================
+============================== 1 passed in 1.68s ===============================
 ```
 
 ## Reasons

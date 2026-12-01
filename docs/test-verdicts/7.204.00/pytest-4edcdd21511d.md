@@ -1,12 +1,12 @@
 ---
 item: 7.204.00
 test: voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_the_hold_must_outlast_the_scan_and_a_message_seen_twice_counts_once
-digest: d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb
+digest: 0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 6f7c469d0
-tree: 32cde5c331c88351badd480976de46764c056e19
+sha: 46e47f43a
+tree: e6d8c6705ce21374583c3e625533f5f197c72433
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ names the upload file again and an erasure of that item lists the file.
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_the_hold_must_outlast_the_scan_and_a_message_seen_twice_counts_once
 ```
 
-Every run below is this command, run from the root of a scratch tree checked out at 6f7c469d0 (the carry's base) whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carried staged tree (`diff -rq` empty). `-c`, `--rootdir` and the node id point into that tree (`<scratch>`), and `-rA` was added to
+Every run below is this command, run from the root of a scratch tree checked out at 46e47f43a (the carry's base) whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carried staged tree (`diff -rq` empty). `-c`, `--rootdir` and the node id point into that tree (`<scratch>`), and `-rA` was added to
 show the passing line. Interpreter: CPython 3.15.2. Before the breaks the file's 16 tests passed there. The author's
 tree was not edited.
 
@@ -45,7 +45,7 @@ A hold equal to the scan's bound is allowed. In the scratch tree:
 ```diff
 --- a/voc-datalake/scripts/retention/redrive_csv_links.py
 +++ b/voc-datalake/scripts/retention/redrive_csv_links.py
-@@ -420,3 +420,3 @@
+@@ -469,3 +469,3 @@
          raise Refused(f'--max-seconds must be at most {LOCK_RENEW_SECONDS} (the scan renews no lock)')
 -    if not max_seconds < hold <= HOLD_MAX:
 +    if not max_seconds <= hold <= HOLD_MAX:
@@ -56,12 +56,12 @@ A hold equal to the scan's bound is allowed. In the scratch tree:
 
 ```
 ___ test_the_hold_must_outlast_the_scan_and_a_message_seen_twice_counts_once ___
-<scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py:447: in test_the_hold_must_outlast_the_scan_and_a_message_seen_twice_counts_once
+<scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py:469: in test_the_hold_must_outlast_the_scan_and_a_message_seen_twice_counts_once
     with pytest.raises(ValueError, match='--hold'):
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE ValueError
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_the_hold_must_outlast_the_scan_and_a_message_seen_twice_counts_once
-============================== 1 failed in 1.71s ===============================
+============================== 1 failed in 1.62s ===============================
 ```
 
 ## Green
@@ -70,15 +70,15 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_the_hold_must_outlast_the_scan_and_a_message_seen_twice_counts_once
-============================== 1 passed in 0.69s ===============================
+============================== 1 passed in 0.67s ===============================
 ```
 
 ```
-============================== 1 passed in 0.65s ===============================
+============================== 1 passed in 0.67s ===============================
 ```
 
 ```
-============================== 1 passed in 0.69s ===============================
+============================== 1 passed in 0.66s ===============================
 ```
 
 ## Reasons

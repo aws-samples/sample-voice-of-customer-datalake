@@ -17,6 +17,68 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.208.00] - 2026-12-01
+
+The csv_links redrive runs in its queue's region only. Its clients use the region the queue URL names; a `--region`
+or a profile region other than that is refused, and so is a URL whose region cannot be read. An `--apply` can no
+longer write to same-named tables in another region and still delete the queue's messages (the landing's final
+reviewer, P2; TENETS.md D5, D8).
+
+### Fixed
+
+- **The region is the queue's (`scripts/retention/redrive_csv_links.py`).** `--region` used to default to
+  `us-west-2` and override the named profile's own region. Now `resolve_region` uses the queue URL's region and
+  checks `--region` (an empty one counts as none), or without it the profile's own region, against it. Each of these
+  is refused with exit 2 (`Refused`), before the owner is asked and before any client is made:
+  - a region other than the queue's (its message names `--region`, or the profile and `AWS_DEFAULT_REGION`,
+    which botocore reads before the profile's own);
+  - a profile that cannot be read;
+  - a URL whose region cannot be read. It is never trusted to the operator's region instead: the script sets no
+    custom endpoint, so only an AWS SQS URL can work at all.
+- **`queue_region`** reads the URL's host, lowercased and without its port. It reads every shape AWS gives a queue
+  URL:
+  - `sqs[-fips].<region>.amazonaws.com[.cn]`;
+  - a VPC endpoint's `vpce-....sqs.<region>.vpce.amazonaws.com`;
+  - dual-stack `sqs.<region>.api.aws`;
+  - the legacy `<region>.queue.amazonaws.com`, and the bare `queue.amazonaws.com` (us-east-1).
+
+  The region must be shaped like one (`us-gov-west-1`, `cn-north-1`). A lookalike host (`...amazonaws.com.example.com`)
+  names none.
+- **The checks made before any call are one helper (`_before_any_call`)**: the operator, the hold, the profile and
+  the region. `main` reports each with exit 2.
+- **The nits.** `principal_role` is applied once, in `run`; `_aws_clients` passes STS's caller ARN unchanged. `run`'s
+  docstring says what it takes: an operator id, and the caller's ARN, of which each audit row keeps only the role.
+
+### Tests
+
+- New, each red first and red on its own break:
+  - `test_a_queue_urls_region_is_read_from_it`: every shape above, any case, a port; none from localhost, a
+    lookalike host, a name that is no region, or an empty URL;
+  - `test_a_region_other_than_the_queues_is_refused_before_the_owner_or_any_client`: by `--region`, and by the
+    profile; no prompt, no client, no write. It goes red with the check removed;
+  - `test_the_profiles_region_is_the_default_and_the_queues_when_none_is_named`: the profile's region, the queue's
+    when none is named, and a `--region` the same as the queue's over a profile's other one. It goes red with the
+    old fixed default;
+  - `test_a_queue_url_whose_region_cannot_be_read_is_refused_never_trusted`: it goes red when such a URL lets the
+    profile's region through (the P2 itself);
+  - `test_a_profile_that_cannot_be_read_is_refused_before_the_owner`: `ProfileNotFound`, exit 2, no prompt.
+- Changed:
+  - `test_apply_needs_an_operator_and_the_owners_confirmation` now expects the queue's region (us-east-1) when none
+    is named, no longer `us-west-2`;
+  - `test_an_email_operator_is_refused_before_any_client_or_write` uses the shared helpers (`_apply_args`,
+    `_answering`, `_one_batch_waiting`; jscpd).
+- The redrive's 28 tests pass; ruff is clean.
+- The CDK template baseline is regenerated for the version bump (the templates stamp it): four `templateSha256`
+  lines, no resource name.
+
+### Tenet check
+
+- Advanced: D5 and D8. An operator's run writes only to its queue's region's tables, and deletes only the messages it
+  redrove there.
+- Held: 6 and 7 (an operator's run, bounded).
+- 1-5, D1-D4, D6, D7 untouched.
+- What it is not: no change to the link writes, the audit rows or the processor.
+
 ## [7.207.01] - 2026-12-01
 
 Tooling only: the roadmap gate's `review-change` keeps every section of the record it signs. A change of the gate

@@ -1,12 +1,12 @@
 ---
 item: 7.204.00
 test: voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_one_run_at_a_time_and_the_lock_is_released
-digest: d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb
+digest: 0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 6f7c469d0
-tree: 32cde5c331c88351badd480976de46764c056e19
+sha: 46e47f43a
+tree: e6d8c6705ce21374583c3e625533f5f197c72433
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ names the upload file again and an erasure of that item lists the file.
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_one_run_at_a_time_and_the_lock_is_released
 ```
 
-Every run below is this command, run from the root of a scratch tree checked out at 6f7c469d0 (the carry's base) whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carried staged tree (`diff -rq` empty). `-c`, `--rootdir` and the node id point into that tree (`<scratch>`), and `-rA` was added to
+Every run below is this command, run from the root of a scratch tree checked out at 46e47f43a (the carry's base) whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carried staged tree (`diff -rq` empty). `-c`, `--rootdir` and the node id point into that tree (`<scratch>`), and `-rA` was added to
 show the passing line. Interpreter: CPython 3.15.2. Before the breaks the file's 16 tests passed there. The author's
 tree was not edited.
 
@@ -45,7 +45,7 @@ tree was not edited.
 ```diff
 --- a/voc-datalake/scripts/retention/redrive_csv_links.py
 +++ b/voc-datalake/scripts/retention/redrive_csv_links.py
-@@ -354,4 +354,4 @@
+@@ -360,4 +360,4 @@
      lock_renewed_at = now()
 -    if apply:
 -        take_lock(aggregates, run_id, lock_renewed_at)
@@ -61,12 +61,12 @@ taking no lock.)
 
 ```
 _______________ test_one_run_at_a_time_and_the_lock_is_released ________________
-<scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py:274: in test_one_run_at_a_time_and_the_lock_is_released
+<scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py:295: in test_one_run_at_a_time_and_the_lock_is_released
     with pytest.raises(script.RedriveLocked):
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE RedriveLocked
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_one_run_at_a_time_and_the_lock_is_released
-============================== 1 failed in 1.67s ===============================
+============================== 1 failed in 1.72s ===============================
 ```
 
 ## Green
@@ -75,15 +75,15 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_one_run_at_a_time_and_the_lock_is_released
-============================== 1 passed in 1.63s ===============================
+============================== 1 passed in 1.69s ===============================
 ```
 
 ```
-============================== 1 passed in 1.62s ===============================
+============================== 1 passed in 1.65s ===============================
 ```
 
 ```
-============================== 1 passed in 1.62s ===============================
+============================== 1 passed in 1.65s ===============================
 ```
 
 ## Reasons

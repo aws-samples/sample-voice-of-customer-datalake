@@ -5093,8 +5093,8 @@
           "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_the_dry_run_writes_and_deletes_nothing_and_leaves_every_message_visible",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "6f7c469d0",
-          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
           "verdict": "docs/test-verdicts/7.204.00/pytest-a0187a964fbe.md",
           "rejections": [
             {
@@ -5110,8 +5110,8 @@
           "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_other_and_malformed_messages_and_an_inactive_workspaces_are_released_and_never_written",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "6f7c469d0",
-          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
           "verdict": "docs/test-verdicts/7.204.00/pytest-96e59ab8ac6e.md",
           "rejections": []
         },
@@ -5120,8 +5120,8 @@
           "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_apply_links_each_id_records_the_batch_then_deletes_its_message",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "6f7c469d0",
-          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
           "verdict": "docs/test-verdicts/7.204.00/pytest-e2b240c47196.md",
           "rejections": []
         },
@@ -5130,8 +5130,8 @@
           "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_the_ids_whose_item_is_gone_are_counted_per_file_and_nothing_is_created",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "6f7c469d0",
-          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
           "verdict": "docs/test-verdicts/7.204.00/pytest-e570df5600c0.md",
           "rejections": []
         },
@@ -5140,8 +5140,8 @@
           "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_batch_with_a_failed_write_stays_in_the_queue_unrecorded",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "6f7c469d0",
-          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
           "verdict": "docs/test-verdicts/7.204.00/pytest-e1a7d6083479.md",
           "rejections": []
         },
@@ -5150,8 +5150,8 @@
           "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_second_run_writes_nothing_more",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "6f7c469d0",
-          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
           "verdict": "docs/test-verdicts/7.204.00/pytest-8611c630f825.md",
           "rejections": []
         },
@@ -5160,8 +5160,8 @@
           "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_one_run_at_a_time_and_the_lock_is_released",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "6f7c469d0",
-          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
           "verdict": "docs/test-verdicts/7.204.00/pytest-20514debcbe6.md",
           "rejections": []
         },
@@ -5170,8 +5170,8 @@
           "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_the_scan_stops_at_its_bounds_and_says_which",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "6f7c469d0",
-          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
           "verdict": "docs/test-verdicts/7.204.00/pytest-1acfe3a02f03.md",
           "rejections": []
         },
@@ -5180,8 +5180,8 @@
           "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_apply_needs_an_operator_and_the_owners_confirmation",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "6f7c469d0",
-          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
           "verdict": "docs/test-verdicts/7.204.00/pytest-c7117f4d011f.md",
           "rejections": [
             {
@@ -5197,8 +5197,8 @@
           "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_workspace_that_starts_deleting_after_the_sort_is_not_written",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "6f7c469d0",
-          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
           "verdict": "docs/test-verdicts/7.204.00/pytest-d02fb8976abb.md",
           "rejections": []
         },
@@ -5207,8 +5207,8 @@
           "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_failed_audit_row_leaves_the_batch_in_the_queue_and_the_run_goes_on",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "6f7c469d0",
-          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
           "verdict": "docs/test-verdicts/7.204.00/pytest-a87bf3a8b4be.md",
           "rejections": []
         },
@@ -5217,8 +5217,8 @@
           "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_long_apply_renews_every_waiting_hold_each_half_hold",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "6f7c469d0",
-          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
           "verdict": "docs/test-verdicts/7.204.00/pytest-44dfd29a9dc8.md",
           "rejections": []
         },
@@ -5227,8 +5227,8 @@
           "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_failed_lock_release_still_reports_the_run",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "6f7c469d0",
-          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
           "verdict": "docs/test-verdicts/7.204.00/pytest-b28bc688bcb1.md",
           "rejections": []
         },
@@ -5237,8 +5237,8 @@
           "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_the_hold_must_outlast_the_scan_and_a_message_seen_twice_counts_once",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "6f7c469d0",
-          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
           "verdict": "docs/test-verdicts/7.204.00/pytest-4edcdd21511d.md",
           "rejections": []
         },
@@ -5247,8 +5247,8 @@
           "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_each_audit_row_names_the_aws_identity_the_run_is_made_as",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "6f7c469d0",
-          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
           "verdict": "docs/test-verdicts/7.204.00/pytest-ca5fd4f9e23d.md",
           "rejections": []
         },
@@ -5257,8 +5257,8 @@
           "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_the_renewals_are_counted_from_the_scans_start_when_the_holds_began",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "6f7c469d0",
-          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
           "verdict": "docs/test-verdicts/7.204.00/pytest-88efe815fe6a.md",
           "rejections": []
         },
@@ -5267,8 +5267,8 @@
           "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_dry_run_counts_an_inactive_workspaces_batch_apart_and_lists_none_of_it",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "6f7c469d0",
-          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
           "verdict": "docs/test-verdicts/7.204.00/pytest-3bb3bf8f1ba1.md",
           "rejections": []
         }
@@ -5351,8 +5351,8 @@
           "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_long_apply_renews_its_lock_well_inside_the_hour",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "6f7c469d0",
-          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
           "verdict": "docs/test-verdicts/7.206.00/pytest-cd305e307808.md",
           "rejections": []
         },
@@ -5361,8 +5361,8 @@
           "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_lock_another_run_took_over_stops_the_apply_and_leaves_the_rest",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "6f7c469d0",
-          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
           "verdict": "docs/test-verdicts/7.206.00/pytest-beaa580797cb.md",
           "rejections": []
         },
@@ -5371,8 +5371,8 @@
           "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_lock_renewal_that_fails_stops_the_apply_and_leaves_the_rest",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "6f7c469d0",
-          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
           "verdict": "docs/test-verdicts/7.206.00/pytest-fe56d70ce48e.md",
           "rejections": []
         },
@@ -5381,8 +5381,8 @@
           "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_only_a_roles_name_is_kept_of_an_aws_principal",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "6f7c469d0",
-          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
           "verdict": "docs/test-verdicts/7.206.00/pytest-fa12877e8d4b.md",
           "rejections": []
         },
@@ -5391,8 +5391,8 @@
           "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_an_email_operator_is_refused_before_any_client_or_write",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "6f7c469d0",
-          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
           "verdict": "docs/test-verdicts/7.206.00/pytest-47348d828db6.md",
           "rejections": []
         },
@@ -5401,8 +5401,8 @@
           "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_run_with_a_failed_batch_exits_non_zero",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "6f7c469d0",
-          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
           "verdict": "docs/test-verdicts/7.206.00/pytest-53368f1ad6b4.md",
           "rejections": []
         }
@@ -5432,6 +5432,73 @@
         "reviewed_by": "voc-eval/108",
         "reviewed_at": "ad937b79e"
       }
+    },
+    {
+      "id": "7.208.00",
+      "aliases": [
+        "7.208.0"
+      ],
+      "title": "The csv_links redrive runs in its queue's region only: a --region or a profile region other than the queue URL's is refused, so an --apply can no longer write to same-named tables in another region a…",
+      "source": {
+        "changelog": "7.208.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_queue_urls_region_is_read_from_it",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
+          "verdict": "docs/test-verdicts/7.208.00/pytest-4e0d04eba93f.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_region_other_than_the_queues_is_refused_before_the_owner_or_any_client",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
+          "verdict": "docs/test-verdicts/7.208.00/pytest-6de18841f728.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_the_profiles_region_is_the_default_and_the_queues_when_none_is_named",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
+          "verdict": "docs/test-verdicts/7.208.00/pytest-1004120079f8.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_queue_url_whose_region_cannot_be_read_is_refused_never_trusted",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
+          "verdict": "docs/test-verdicts/7.208.00/pytest-e456e5675326.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_profile_that_cannot_be_read_is_refused_before_the_owner",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "46e47f43a",
+          "digest": "0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44",
+          "verdict": "docs/test-verdicts/7.208.00/pytest-50b606313f9e.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

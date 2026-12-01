@@ -1,12 +1,12 @@
 ---
 item: 7.206.00
 test: voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_lock_another_run_took_over_stops_the_apply_and_leaves_the_rest
-digest: d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb
+digest: 0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 6f7c469d0
-tree: 32cde5c331c88351badd480976de46764c056e19
+sha: 46e47f43a
+tree: e6d8c6705ce21374583c3e625533f5f197c72433
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ A fix in the csv_links DLQ redrive (7.205.00 in this tree). Its run lock, which 
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_lock_another_run_took_over_stops_the_apply_and_leaves_the_rest
 ```
 
-Every run below is this command, run from the root of a scratch tree checked out at 6f7c469d0 (the carry's base) whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carried staged tree (`diff -rq` empty). `-c`, `--rootdir` and the node id point into that tree (`<scratch>`), and `-rA` was added to
+Every run below is this command, run from the root of a scratch tree checked out at 46e47f43a (the carry's base) whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carried staged tree (`diff -rq` empty). `-c`, `--rootdir` and the node id point into that tree (`<scratch>`), and `-rA` was added to
 show the passing line. Interpreter: CPython 3.15.2. Before the breaks the file's 16 tests passed there. The author's
 tree was not edited.
 
@@ -37,7 +37,7 @@ A renewal refused because another run holds the lock is ignored, so the run goes
 ```diff
 --- a/voc-datalake/scripts/retention/redrive_csv_links.py
 +++ b/voc-datalake/scripts/retention/redrive_csv_links.py
-@@ -329,3 +329,3 @@
+@@ -333,3 +333,3 @@
          if is_conditional_check_failure(error):
 -            raise RedriveLocked('the lock was taken over by another redrive: this run stopped') from error
 +            return
@@ -48,14 +48,14 @@ A renewal refused because another run holds the lock is ignored, so the run goes
 
 ```
 ____ test_a_lock_another_run_took_over_stops_the_apply_and_leaves_the_rest _____
-<scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py:408: in test_a_lock_another_run_took_over_stops_the_apply_and_leaves_the_rest
+<scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py:430: in test_a_lock_another_run_took_over_stops_the_apply_and_leaves_the_rest
     assert (report.deleted, report.lock_lost, _visible(world)) == (1, True, 2)
 E   assert (3, False, 0) == (1, True, 2)
 E     
 E     At index 0 diff: 3 != 1
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_lock_another_run_took_over_stops_the_apply_and_leaves_the_rest
-============================== 1 failed in 1.69s ===============================
+============================== 1 failed in 1.73s ===============================
 ```
 
 ## Green
@@ -64,15 +64,15 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_lock_another_run_took_over_stops_the_apply_and_leaves_the_rest
-============================== 1 passed in 1.64s ===============================
+============================== 1 passed in 1.65s ===============================
+```
+
+```
+============================== 1 passed in 1.65s ===============================
 ```
 
 ```
 ============================== 1 passed in 1.64s ===============================
-```
-
-```
-============================== 1 passed in 1.63s ===============================
 ```
 
 ## Reasons

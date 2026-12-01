@@ -131,6 +131,27 @@ class _Throttled:
                           'UpdateItem')
 
 
+def _apply_args(world: World, operator: str, *extra: str) -> list[str]:
+    """``main``'s arguments for an ``--apply`` by ``operator`` over the moto world's queue."""
+    return ['--profile', 'operator', '--queue-url', world.url, '--feedback-table', 'f', '--workspaces-table', 'w',
+            '--aggregates-table', 'a', '--raw-bucket', BUCKET, '--apply', '--operator', operator, *extra]
+
+
+def _one_batch_waiting(world: World) -> tuple[list[str], list[str]]:
+    """One stored item and its batch in the DLQ; the lists a test records its clients' regions and prompts in."""
+    _stored(world, 'r1')
+    _queue(world, _batch(['r1']))
+    return [], []
+
+
+def _answering(asked: list[str]) -> Any:
+    """The owner's prompt, answered ``redrive``, each prompt kept in ``asked``."""
+    def ask(prompt: str) -> str:
+        asked.append(prompt)
+        return 'redrive'
+    return ask
+
+
 def _recording_clients(world: World, made: list[str]) -> Any:
     """The script's client factory over the moto world, recording each region it is asked for in ``made``."""
 
@@ -319,7 +340,8 @@ def test_apply_needs_an_operator_and_the_owners_confirmation(script: Any, world:
     confirmed = script.main([*args, '--apply', '--operator', 'admin-1'], ask=lambda _prompt: ' redrive ',
                             clients=clients)
     assert confirmed == 0
-    assert (made, _links(world, 'r1'), _in_queue(world)) == (['us-west-2'], {AGAIN}, 0)
+    # (no --region and no profile region: the queue's own, us-east-1)
+    assert (made, _links(world, 'r1'), _in_queue(world)) == (['us-east-1'], {AGAIN}, 0)
     with pytest.raises(ValueError, match='--operator'):
         _run(script, world, apply=True, operator=' ')
 
@@ -480,19 +502,9 @@ def test_only_a_roles_name_is_kept_of_an_aws_principal(script: Any) -> None:
 
 def test_an_email_operator_is_refused_before_any_client_or_write(script: Any, world: World,
                                                                 capsys: pytest.CaptureFixture[str]) -> None:
-    _stored(world, 'r1')
-    _queue(world, _batch(['r1']))
-    made: list[str] = []
-    asked: list[str] = []
+    made, asked = _one_batch_waiting(world)
     clients = _recording_clients(world, made)
-
-    def ask(prompt: str) -> str:
-        asked.append(prompt)
-        return 'redrive'
-
-    args = ['--profile', 'operator', '--queue-url', world.url, '--feedback-table', 'f', '--workspaces-table', 'w',
-            '--aggregates-table', 'a', '--raw-bucket', BUCKET, '--apply', '--operator', 'jane.doe@example.com']
-    refused = script.main(args, ask=ask, clients=clients)
+    refused = script.main(_apply_args(world, 'jane.doe@example.com'), ask=_answering(asked), clients=clients)
     assert (refused, made, asked) == (2, [], [])   # (refused before the owner is asked, before any AWS client)
     assert 'never an email' in capsys.readouterr().err
     with pytest.raises(ValueError, match='never an email'):
@@ -517,3 +529,75 @@ def test_a_run_with_a_failed_batch_exits_non_zero(script: Any, world: World) -> 
         lost = script.main(args, ask=lambda _prompt: 'redrive', clients=clients)
     # (left in the queue, out of view until its hold ends, never written)
     assert (lost, _in_queue(world), _links(world, 'r1')) == (1, 1, None)
+
+
+def test_a_queue_urls_region_is_read_from_it(script: Any) -> None:
+    assert script.queue_region('https://sqs.eu-west-1.amazonaws.com/123456789012/voc-processing-dlq') == 'eu-west-1'
+    assert script.queue_region('https://eu-west-1.queue.amazonaws.com/123456789012/voc-processing-dlq') == 'eu-west-1'
+    assert script.queue_region('https://sqs.cn-north-1.amazonaws.com.cn/123456789012/q') == 'cn-north-1'
+    # (every shape AWS gives a queue URL: FIPS, a VPC endpoint, dual-stack, the bare legacy host, any case, a port)
+    for url, region in (
+            ('https://sqs-fips.us-east-1.amazonaws.com/123456789012/q', 'us-east-1'),
+            ('https://vpce-0a1b2c3d4e5f-abcdefgh.sqs.us-east-1.vpce.amazonaws.com/123456789012/q', 'us-east-1'),
+            ('https://sqs.eu-central-2.api.aws/123456789012/q', 'eu-central-2'),
+            ('https://queue.amazonaws.com/123456789012/q', 'us-east-1'),
+            ('https://SQS.US-WEST-2.amazonaws.com/123456789012/q', 'us-west-2'),
+            ('https://sqs.us-gov-west-1.amazonaws.com:443/123456789012/q', 'us-gov-west-1')):
+        assert script.queue_region(url) == region, url
+    # (none read from a host that is not an SQS endpoint, a lookalike included)
+    for url in ('http://localhost:4566/000000000000/q', 'https://sqs.us-east-1.amazonaws.com.example.com/1/q',
+                'https://sqs.not-a-region.amazonaws.com/1/q', ''):
+        assert script.queue_region(url) is None, url
+
+
+def _region_args(world: World, *extra: str) -> list[str]:
+    return _apply_args(world, 'admin-1', *extra)
+
+
+def test_a_region_other_than_the_queues_is_refused_before_the_owner_or_any_client(
+        script: Any, world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    made, asked = _one_batch_waiting(world)
+    ask = _answering(asked)
+    clients = _recording_clients(world, made)
+    # (the queue is in us-east-1: same-named tables in another region would be written, and its messages deleted)
+    by_flag = script.main(_region_args(world, '--region', 'us-west-2'), ask=ask, clients=clients)
+    by_profile = script.main(_region_args(world), ask=ask, clients=clients, profile_region=lambda _p: 'us-west-2')
+    assert (by_flag, by_profile, made, asked) == (2, 2, [], [])
+    assert 'the queue is in us-east-1, but --region names us-west-2' in capsys.readouterr().err
+    assert (_links(world, 'r1'), _audit(world), _visible(world)) == (None, [], 1)
+
+
+def test_a_queue_url_whose_region_cannot_be_read_is_refused_never_trusted(
+        script: Any, world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    made: list[str] = []
+    asked: list[str] = []
+    unread = ['https://sqs.example.internal/123456789012/voc-processing-dlq' if arg == world.url else arg
+              for arg in _region_args(world)]
+    # (never the profile's region instead: that region's tables would be written, and the queue's messages deleted)
+    refused = script.main(unread, ask=_answering(asked), clients=_recording_clients(world, made),
+                          profile_region=lambda _p: 'us-west-2')
+    assert (refused, made, asked) == (2, [], [])
+    assert "cannot tell the queue's region from its URL" in capsys.readouterr().err
+
+
+def test_a_profile_that_cannot_be_read_is_refused_before_the_owner(script: Any, world: World,
+                                                                   capsys: pytest.CaptureFixture[str]) -> None:
+    from botocore.exceptions import ProfileNotFound
+    asked: list[str] = []
+
+    def no_such_profile(profile: str) -> None:
+        raise ProfileNotFound(profile=profile)
+
+    refused = script.main(_region_args(world), ask=_answering(asked), profile_region=no_such_profile)
+    assert (refused, asked) == (2, [])
+    assert 'the profile could not be read: ProfileNotFound' in capsys.readouterr().err
+
+
+def test_the_profiles_region_is_the_default_and_the_queues_when_none_is_named(script: Any, world: World) -> None:
+    made: list[str] = []
+    clients = _recording_clients(world, made)
+    dry = [arg for arg in _region_args(world) if arg not in ('--apply', '--operator', 'admin-1')]
+    from_profile = script.main(dry, clients=clients, profile_region=lambda _p: 'us-east-1')
+    from_queue = script.main(dry, clients=clients, profile_region=lambda _p: None)
+    from_flag = script.main([*dry, '--region', 'us-east-1'], clients=clients, profile_region=lambda _p: 'us-west-2')
+    assert (from_profile, from_queue, from_flag, made) == (0, 0, 0, ['us-east-1', 'us-east-1', 'us-east-1'])

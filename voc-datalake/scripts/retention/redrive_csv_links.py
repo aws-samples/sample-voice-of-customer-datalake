@@ -45,7 +45,7 @@ and cannot count, per file, the ids whose item is gone (above): those two are wh
 
 Usage (from voc-datalake/, with the operator's named AWS profile, never a default one):
     .venv/bin/python scripts/retention/redrive_csv_links.py --profile NAME --queue-url URL --feedback-table NAME \\
-        --workspaces-table NAME --aggregates-table NAME --raw-bucket NAME [--region us-west-2]
+        --workspaces-table NAME --aggregates-table NAME --raw-bucket NAME [--region REGION]   (the queue URL's region is used; --region or the profile's, if set, must match it)
     ... --apply --operator ID   (a user sub or a role name, never an email or a person's name)
 """
 from __future__ import annotations
@@ -53,6 +53,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 import time
 import uuid
@@ -61,6 +62,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final
+from urllib.parse import urlsplit
 
 # `lambda/`, so the link writes, the audit row and the lock are the ones the processor and the erasures use; and
 # scripts/projects/, so --operator follows the one-off scripts' own rule (one_off_cli.operator_actor: an id, never an
@@ -101,8 +103,10 @@ class RedriveLocked(Exception):
 
 
 class Refused(ValueError):
-    """One of ``run``'s own checks refused it before any read or write: an ``--operator`` that is no id, a ``--hold``
-    or ``--max-seconds`` out of range. (A ValueError, so a caller of ``run`` sees the refusal as before.)"""
+    """A check refused the run before any read or write: an ``--operator`` that is no id, a ``--hold`` or
+    ``--max-seconds`` out of range (``run``'s own), or, before any client, a profile that cannot be read or a region
+    other than the queue URL's or none it can read (``_before_any_call``). (A ValueError, so a caller of ``run`` sees
+    the refusal as before.)"""
 
 
 @dataclass(frozen=True)
@@ -339,8 +343,10 @@ def run(*, sqs: Any, url: str, feedback_table: Any, workspaces_table: Any, aggre
         apply: bool, operator: str = '', principal: str = '', hold: int = 300, max_messages: int = 2000,
         max_seconds: float = 240, now: Callable[[], datetime] = lambda: datetime.now(UTC),
         clock: Callable[[], float] = time.monotonic) -> Report:
-    """One run (the module's doc); the report. ``apply`` needs ``operator`` (the caller asked the owner);
-    ``principal``, the AWS identity the run's calls are made as, goes into each audit row's reason."""
+    """One run (the module's doc); the report. ``apply`` needs ``operator``, an id ``one_off_cli.operator_actor``
+    takes (the caller asked the owner); a refused one raises ``Refused`` before any read or write. ``principal`` is
+    the AWS identity the run's calls are made as (STS's caller ARN): each audit row's reason keeps only its role
+    (``principal_role``, applied here alone)."""
     if apply:
         try:
             one_off_cli.operator_actor(operator.strip())   # (an id, never an email: refused before any write)
@@ -413,6 +419,49 @@ def principal_role(arn: str) -> str:
     return ''
 
 
+#: An AWS region's name (``us-east-1``, ``eu-central-2``, ``us-gov-west-1``, ``cn-north-1``).
+REGION_RE: Final = re.compile(r'[a-z]{2}(?:-[a-z]+)+-\d+')
+#: The SQS endpoint hosts a queue URL can name, its region in them: ``sqs[-fips].<region>.amazonaws.com[.cn]``,
+#: a VPC endpoint's ``vpce-....sqs.<region>.vpce.amazonaws.com``, dual-stack ``sqs.<region>.api.aws``, and the legacy
+#: ``<region>.queue.amazonaws.com``.
+SQS_HOST_RES: Final = (
+    re.compile(r'(?:vpce-[a-z0-9-]+\.)?sqs(?:-fips)?\.(?P<region>[a-z0-9-]+)\.(?:vpce\.)?amazonaws\.com(?:\.cn)?'),
+    re.compile(r'sqs(?:-fips)?\.(?P<region>[a-z0-9-]+)\.api\.aws'),
+    re.compile(r'(?P<region>[a-z0-9-]+)\.queue\.amazonaws\.com(?:\.cn)?'),
+)
+#: The one legacy host with no region in it: us-east-1's.
+LEGACY_US_EAST_1_HOST: Final = 'queue.amazonaws.com'
+
+
+def queue_region(url: str) -> str | None:
+    """The region a queue URL's host names (lowercased, any port dropped), or None when it names none this reads."""
+    host = (urlsplit(url).hostname or '').lower()
+    if host == LEGACY_US_EAST_1_HOST:
+        return 'us-east-1'
+    for pattern in SQS_HOST_RES:
+        found = pattern.fullmatch(host)
+        if found and REGION_RE.fullmatch(found.group('region')):
+            return found.group('region')
+    return None
+
+
+def resolve_region(flag: str | None, profile: str | None, url: str) -> str:
+    """The region a run's clients use: the queue URL's. Raises ``Refused`` when the URL names none this can read
+    (never trusting another one: the tables of that region would be written, and the queue's messages still
+    deleted), or when ``--region`` or, without it, the profile's own region names another one."""
+    queue = queue_region(url)
+    if queue is None:
+        raise Refused('cannot tell the queue\'s region from its URL: give the queue\'s own SQS URL')
+    flag = (flag or '').strip().lower() or None
+    chosen = flag or profile
+    if chosen and chosen != queue:
+        # (botocore reads AWS_DEFAULT_REGION before the profile's own: name both, so the operator checks the right one)
+        named_by = '--region' if flag else 'the profile (or AWS_DEFAULT_REGION, which botocore reads first)'
+        raise Refused(f'the queue is in {queue}, but {named_by} names {chosen}: '
+                      f'pass --region {queue}, or set the profile\'s region to it')
+    return queue
+
+
 def check_hold(hold: int, max_seconds: float) -> None:
     """The hold must outlast the scan (or a message is received twice) and stay within SQS's 12 hours; the scan,
     which renews no lock, stays within one lock renewal (so an apply's lock is never stale before its first)."""
@@ -455,7 +504,8 @@ def _parser() -> argparse.ArgumentParser:
     for name in ('--queue-url', '--feedback-table', '--workspaces-table', '--aggregates-table', '--raw-bucket'):
         parser.add_argument(name, required=True)
     parser.add_argument('--profile', required=True, help="the operator's AWS profile (never a default one)")
-    parser.add_argument('--region', default='us-west-2')
+    parser.add_argument('--region', default=None,
+                        help="the run always uses the queue URL's region; --region, or the profile's own, if set, must match it")
     parser.add_argument('--apply', action='store_true', help='write the links, record and delete (default: dry run)')
     parser.add_argument('--operator', default='', help='with --apply: who runs it, recorded on each audit row, which is '
                         'never erased: an id (a user sub or a role name), never an email or a person\'s name')
@@ -465,37 +515,59 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _aws_clients(args: argparse.Namespace) -> Mapping[str, Any]:
-    """The queue and the three tables, through the operator's named profile only, and the identity its calls are
-    made as (STS's caller ARN: what the audit rows name beside the typed ``--operator``)."""
+def _aws_clients(args: argparse.Namespace, region: str) -> Mapping[str, Any]:
+    """The queue and the three tables, through the operator's named profile only, in ``region`` (the queue's,
+    resolve_region), and the identity its calls are made as (STS's caller ARN, of which ``run`` keeps the role)."""
     import boto3
-    session = boto3.Session(profile_name=args.profile, region_name=args.region)
+    session = boto3.Session(profile_name=args.profile, region_name=region)
     dynamodb = session.resource('dynamodb')
     return {'sqs': session.client('sqs'), 'feedback': dynamodb.Table(args.feedback_table),
             'workspaces': dynamodb.Table(args.workspaces_table), 'aggregates': dynamodb.Table(args.aggregates_table),
-            'principal': principal_role(session.client('sts').get_caller_identity()['Arn'])}
+            'principal': session.client('sts').get_caller_identity()['Arn']}
+
+
+def _before_any_call(args: argparse.Namespace, read_profile: Callable[[str], str | None]) -> str:
+    """Every refusal before the owner is asked and before any client is made, raised as ``Refused``; the region the
+    run's clients use (``resolve_region``)."""
+    if args.apply and not args.operator.strip():
+        raise Refused("--apply needs --operator ID (a user sub or a role name, never an email or a person's name)")
+    if args.apply:
+        try:
+            # (the row's actor is never erased: an id, never an email)
+            one_off_cli.operator_actor(args.operator.strip())
+        except ValueError as refused:
+            raise Refused(str(refused)) from refused
+    check_hold(args.hold, args.max_seconds)
+    try:
+        profile = read_profile(args.profile)
+    except BotoCoreError as error:   # (the profile itself could not be read: ProfileNotFound)
+        raise Refused(f'the profile could not be read: {type(error).__name__}') from error
+    # (the region is the queue's: an --apply elsewhere would write same-named tables there and still delete the
+    # messages)
+    return resolve_region(args.region, profile, args.queue_url)
+
+
+def _profile_region(profile: str) -> str | None:
+    """The named profile's own region (its config), read with no AWS call."""
+    import boto3
+    return boto3.Session(profile_name=profile).region_name
 
 
 def main(argv: Sequence[str] | None = None, *, ask: Callable[[str], str] = input,
-         clients: Callable[[str], Mapping[str, Any]] | None = None) -> int:
+         clients: Callable[[str], Mapping[str, Any]] | None = None,
+         profile_region: Callable[[str], str | None] | None = None) -> int:
     args = _parser().parse_args(argv)
-    if args.apply and not args.operator.strip():
-        print("--apply needs --operator ID (a user sub or a role name, never an email or a person's name)",
-              file=sys.stderr)
-        return 2
+    read_profile = profile_region or (_profile_region if clients is None else (lambda _profile: None))
     try:
-        if args.apply:
-            # (the row's actor is never erased: an id, never an email; refused before the owner is asked)
-            one_off_cli.operator_actor(args.operator.strip())
-        check_hold(args.hold, args.max_seconds)
-    except ValueError as wrong:
-        print(str(wrong), file=sys.stderr)
+        region = _before_any_call(args, read_profile)
+    except ValueError as refused:   # (Refused, and argparse-shaped refusals: the operator, the hold, the region)
+        print(str(refused), file=sys.stderr)
         return 2
     if args.apply and ask(f'Type {CONFIRM!r} to redrive and delete the batches (the owner\'s decision): ').strip() != CONFIRM:
         print('not confirmed: nothing done', file=sys.stderr)
         return 1
     try:
-        made = _aws_clients(args) if clients is None else clients(args.region)
+        made = _aws_clients(args, region) if clients is None else clients(region)
         report = run(sqs=made['sqs'], url=args.queue_url, feedback_table=made['feedback'],
                      workspaces_table=made['workspaces'], aggregates=made['aggregates'], bucket=args.raw_bucket,
                      apply=args.apply, operator=args.operator, principal=str(made.get('principal', '')),

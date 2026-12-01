@@ -1,12 +1,12 @@
 ---
 item: 7.204.00
 test: voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_failed_audit_row_leaves_the_batch_in_the_queue_and_the_run_goes_on
-digest: d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb
+digest: 0a62f778b0e9c75253900106c40f2033a587082b61135a5802f03183e6feca44
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 6f7c469d0
-tree: 32cde5c331c88351badd480976de46764c056e19
+sha: 46e47f43a
+tree: e6d8c6705ce21374583c3e625533f5f197c72433
 checks:
   tests_item: true
   real_path: true
@@ -34,7 +34,7 @@ names the upload file again and an erasure of that item lists the file.
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_failed_audit_row_leaves_the_batch_in_the_queue_and_the_run_goes_on
 ```
 
-Every run below is this command, run from the root of a scratch tree checked out at 6f7c469d0 (the carry's base) whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carried staged tree (`diff -rq` empty). `-c`, `--rootdir` and the node id point into that tree (`<scratch>`), and `-rA` was added to
+Every run below is this command, run from the root of a scratch tree checked out at 46e47f43a (the carry's base) whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carried staged tree (`diff -rq` empty). `-c`, `--rootdir` and the node id point into that tree (`<scratch>`), and `-rA` was added to
 show the passing line. Interpreter: CPython 3.15.2. Before the breaks the file's 16 tests passed there. The author's
 tree was not edited.
 
@@ -45,7 +45,7 @@ A batch whose audit row could not be written has its message deleted anyway. In 
 ```diff
 --- a/voc-datalake/scripts/retention/redrive_csv_links.py
 +++ b/voc-datalake/scripts/retention/redrive_csv_links.py
-@@ -306,5 +306,5 @@
+@@ -310,5 +310,5 @@
      except (ClientError, BotoCoreError):
          report.failed += 1
 -        report.not_released += release(sqs, url, [held.message])
@@ -60,14 +60,14 @@ A batch whose audit row could not be written has its message deleted anyway. In 
 
 ```
 __ test_a_failed_audit_row_leaves_the_batch_in_the_queue_and_the_run_goes_on ___
-<scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py:255: in test_a_failed_audit_row_leaves_the_batch_in_the_queue_and_the_run_goes_on
+<scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py:276: in test_a_failed_audit_row_leaves_the_batch_in_the_queue_and_the_run_goes_on
     assert (report.failed, report.deleted, len(_audit(world)), _visible(world)) == (1, 1, 1, 1)
 E   assert (1, 1, 1, 0) == (1, 1, 1, 1)
 E     
 E     At index 3 diff: 0 != 1
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_failed_audit_row_leaves_the_batch_in_the_queue_and_the_run_goes_on
-============================== 1 failed in 1.62s ===============================
+============================== 1 failed in 1.65s ===============================
 ```
 
 ## Green
@@ -76,15 +76,15 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_failed_audit_row_leaves_the_batch_in_the_queue_and_the_run_goes_on
-============================== 1 passed in 1.58s ===============================
+============================== 1 passed in 1.62s ===============================
 ```
 
 ```
-============================== 1 passed in 1.58s ===============================
+============================== 1 passed in 1.62s ===============================
 ```
 
 ```
-============================== 1 passed in 1.57s ===============================
+============================== 1 passed in 1.62s ===============================
 ```
 
 ## Reasons
