@@ -2481,9 +2481,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_approval.py::test_a_run_waiting_at_its_approval_step_drafts_its_packs",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval2/1",
-          "accepted_at": "c0f32e83c",
-          "digest": "f6d07c9a3ea51a418e647ee7b71c1ba5dcfe6d8da848a1c0dd963f7093b1b9d7",
+          "accepted_by": "voc-eval/110",
+          "accepted_at": "07e17749b",
+          "digest": "2bb2c98bb0278733a0052c2ae16e4f307101c16bda67cffda0b7c498f0eb4d08",
           "verdict": "docs/test-verdicts/7.149.00/pytest-b7b870f00f4d.md",
           "rejections": []
         },
@@ -5521,6 +5521,130 @@
         "proposed_by": "voc-lead-3h/gate-d",
         "reviewed_by": "voc-eval/109",
         "reviewed_at": "f2a773310"
+      }
+    },
+    {
+      "id": "7.209.00",
+      "aliases": [
+        "7.209.0"
+      ],
+      "title": "An Understand run's tenets are drafted at its approval step, beside its knowledge packs, so the administrator who approves the run has tenets v2 to accept there and then.",
+      "source": {
+        "changelog": "7.209.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval.py::test_a_run_waiting_at_its_approval_step_drafts_its_tenets",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/110",
+          "accepted_at": "07e17749b",
+          "digest": "3a328b4e1ef726519f6e32ee39b36f690e0be69cf17f6f00710b58e6bd951170",
+          "verdict": "docs/test-verdicts/7.209.00/pytest-f547190a68d7.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval.py::test_the_end_after_the_approval_draft_drafts_no_second_version",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/110",
+          "accepted_at": "07e17749b",
+          "digest": "3a328b4e1ef726519f6e32ee39b36f690e0be69cf17f6f00710b58e6bd951170",
+          "verdict": "docs/test-verdicts/7.209.00/pytest-81b3d027fd8e.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval.py::test_a_waiting_run_is_still_not_drafted_by_an_ended_runs_path",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/110",
+          "accepted_at": "07e17749b",
+          "digest": "3a328b4e1ef726519f6e32ee39b36f690e0be69cf17f6f00710b58e6bd951170",
+          "verdict": "docs/test-verdicts/7.209.00/pytest-20f7b1eee634.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval.py::test_an_active_run_is_not_drafted_at_approval",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/110",
+          "accepted_at": "07e17749b",
+          "digest": "3a328b4e1ef726519f6e32ee39b36f690e0be69cf17f6f00710b58e6bd951170",
+          "verdict": "docs/test-verdicts/7.209.00/pytest-84dcfaad502d.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval.py::test_a_run_with_no_approval_step_keeps_its_draft_at_the_end",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/110",
+          "accepted_at": "07e17749b",
+          "digest": "3a328b4e1ef726519f6e32ee39b36f690e0be69cf17f6f00710b58e6bd951170",
+          "verdict": "docs/test-verdicts/7.209.00/pytest-06cf5e8ce5c9.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval.py::test_the_draft_pack_action_drafts_the_tenets_at_approval",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/110",
+          "accepted_at": "07e17749b",
+          "digest": "3a328b4e1ef726519f6e32ee39b36f690e0be69cf17f6f00710b58e6bd951170",
+          "verdict": "docs/test-verdicts/7.209.00/pytest-99ec2bde906e.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval.py::test_the_draft_pack_action_drafts_no_tenets_off_the_approval_step",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/110",
+          "accepted_at": "07e17749b",
+          "digest": "3a328b4e1ef726519f6e32ee39b36f690e0be69cf17f6f00710b58e6bd951170",
+          "verdict": "docs/test-verdicts/7.209.00/pytest-7069f2150bc7.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval.py::test_a_run_waiting_at_a_point_that_is_not_its_flows_is_not_drafted[coordinator]",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/110",
+          "accepted_at": "07e17749b",
+          "digest": "3a328b4e1ef726519f6e32ee39b36f690e0be69cf17f6f00710b58e6bd951170",
+          "verdict": "docs/test-verdicts/7.209.00/pytest-bb71954eb5f3.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval.py::test_an_ended_run_asked_at_approval_takes_the_ended_path",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/110",
+          "accepted_at": "07e17749b",
+          "digest": "3a328b4e1ef726519f6e32ee39b36f690e0be69cf17f6f00710b58e6bd951170",
+          "verdict": "docs/test-verdicts/7.209.00/pytest-1a921d4f191d.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval.py::test_the_packs_are_drafted_when_the_tenets_draft_fails",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/110",
+          "accepted_at": "07e17749b",
+          "digest": "3a328b4e1ef726519f6e32ee39b36f690e0be69cf17f6f00710b58e6bd951170",
+          "verdict": "docs/test-verdicts/7.209.00/pytest-cbf0b1574b04.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "live-only",
+        "reason": "Not reachable in the dev mock: the change is when the runtime Lambda drafts an Understand run's tenets (at its approval step's draft_pack action, not only at its end), and the mock never runs the runtime; its tenets page serves fixed versions (mock-engineering-knowledge.js, already a v2 draft beside an accepted v1), so a mock spec would pass with or without the change. What the approver sees at approval does change on a live site. Pinned on moto at the action's real path (test_the_draft_pack_action_drafts_the_tenets_at_approval: handler.draft_pack_action, TenetsStore's TENETSRUN claim, the workspace read; the end's idempotence after it). Live follow-up: an Understand run at its approval step shows a tenets v2 draft naming the run's id.",
+        "proposed_by": "voc-mp-b/author",
+        "reviewed_by": "voc-eval/110",
+        "reviewed_at": "07e17749b"
       }
     }
   ]

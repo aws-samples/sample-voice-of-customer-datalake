@@ -14,6 +14,7 @@ import pytest
 
 from engineering.board.test.table import TABLE
 from engineering.runtime import handler
+from engineering.runtime.test.run_waiting import mark_waiting
 from engineering.runtime.test.test_engineering_understand_end import (
     API,
     RUN,
@@ -32,12 +33,7 @@ __all__ = ['ending', 'world']   # (the fixtures, taken from the end's tests)
 
 
 def _waiting(world: World, reason: str = 'flow:approval') -> None:
-    """The run's META waiting at a person: ``reason`` its decision point."""
-    world.client.update_item(
-        TableName=TABLE, Key={'pk': {'S': f'WS#default#RUN#{RUN}'}, 'sk': {'S': 'META'}},
-        UpdateExpression='SET #status = :human, needs_human = :reason',
-        ExpressionAttributeNames={'#status': 'status'},
-        ExpressionAttributeValues={':human': {'S': 'needs_human'}, ':reason': {'S': reason}})
+    mark_waiting(world.client, TABLE, RUN, reason)
 
 
 def _draft_at_approval(world: World) -> Any:

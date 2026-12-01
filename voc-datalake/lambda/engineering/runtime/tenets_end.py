@@ -9,6 +9,13 @@ and personal data replaced, one line each) and checked again (``outputs.tenets_r
 is drafted with its author (the agent) and its run (``TenetsStore.draft``). Once per run: its ``TENETSRUN#`` row is
 create-only, so a retrospective run again drafts nothing more (``kept``). A run with no recorded tenets drafts nothing.
 
+At the approval step too (7.209.00, ``at_approval``): an Understand run waiting at its flow's decision point
+(``understand_end.waiting_meta``) has its tenets drafted beside its packs (the runtime's ``draft_pack`` action), so its
+approver has tenets to accept; the run's later end then finds its ``TENETSRUN#`` row and drafts nothing more. A run
+whose flow has no approval step (the Tenets flow ends ``completed``) is drafted at its end, as before. Once per run,
+as the packs are: an understander that recorded tenets again after the approval draft (a person's Resume that ran it
+once more) is not drafted (``kept``); a new Understand run drafts the next version.
+
 Never raises: whatever fails is logged by ids only (never the record's text) and answered, so the retrospective goes
 on.
 """
@@ -67,16 +74,22 @@ def safe_record(raw: Mapping[str, Any]) -> dict[str, object]:
                           'summary': safe(raw.get('summary', ''), MAX_TENETS_SUMMARY)})
 
 
-def draft_tenets(run_id: str, *, client: Any, table: str, workspace: Any, store: Any) -> str:
-    """The ended run's tenets drafted (the module's doc); what came of it. Never raises."""
+def draft_tenets(run_id: str, *, client: Any, table: str, workspace: Any, store: Any, at_approval: bool = False) -> str:
+    """The ended run's tenets drafted (the module's doc); what came of it. ``at_approval`` (7.209.00): a run waiting at
+    any decision point of its flow counts too (``flow:<step>``, a blocked step's included: the caller, the runtime's
+    ``draft_pack_action``, asks only at the approval step). Never raises."""
     return never_raising(run_id, 'tenets', lambda: _draft(run_id, client=client, table=table, workspace=workspace,
-                                                          store=store))
+                                                          store=store, at_approval=at_approval))
 
 
-def _draft(run_id: str, *, client: Any, table: str, workspace: Any, store: Any) -> str:
+def _draft(run_id: str, *, client: Any, table: str, workspace: Any, store: Any, at_approval: bool = False) -> str:
     from engineering.knowledge.store import Actor, PackError
 
     meta = ended_meta(client, table, run_id)
+    if meta is None and at_approval:
+        # (here, not at the top: the end's own path never needs the packs' module)
+        from engineering.runtime.understand_end import waiting_meta
+        meta = waiting_meta(client, table, run_id)
     if meta is None:
         return NOT_ENDED
     connection = string_attr(meta, 'connection')
@@ -114,13 +127,14 @@ def _draft(run_id: str, *, client: Any, table: str, workspace: Any, store: Any) 
     return DRAFTED
 
 
-def draft_tenets_at_end(run_id: str) -> str:
+def draft_tenets_at_end(run_id: str, *, at_approval: bool = False) -> str:
     """``draft_tenets`` on this function's clients (voc-engineering-runtime: its table and its workspace bucket);
     ``failed`` where the deployment names neither. Never raises."""
     try:
         from engineering.knowledge.tenets import TenetsStore
         client, table, workspace = run_end_stores()
-        return draft_tenets(run_id, client=client, table=table, workspace=workspace, store=TenetsStore(client, table))
+        return draft_tenets(run_id, client=client, table=table, workspace=workspace, store=TenetsStore(client, table),
+                            at_approval=at_approval)
     except Exception:
         logger.exception('engineering tenets: the draft could not start', extra={'run_id': run_id})
         return FAILED

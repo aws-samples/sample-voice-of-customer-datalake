@@ -42,7 +42,8 @@
   its week's create-only claim), one model call at most, its proposals only proposals. Never raises.
 - ``{"action": "draft_pack", "run_id"}`` (7.149.00): handed on by the run control when a run reaches its flow's
   approval step (an ``end`` step at a person); with the run still waiting at that step (its plan read again here), an
-  Understand run's mapped packages are drafted as packs (``understand_end``, once per run). Never raises.
+  Understand run's recorded tenets are drafted (7.209.00, ``tenets_end``) and its mapped packages drafted as packs
+  (``understand_end``), each once per run. Never raises.
 - ``{"action": "tick"}``: the supervisor's EventBridge rule, every minute while any run is listed
   (``supervisor.Supervisor.tick``), then settled; records the heartbeat metrics.
 - Settling: an ended run without a live agent is no longer listed (``RunStore.release``), its retrospective handed
@@ -349,7 +350,8 @@ def _gate_record(key: str) -> GateRecord | None:
 
 
 def _hook_approval(supervisor: Supervisor) -> None:
-    """(7.149.00) The approval step's pack draft (``_draft_at_approval``) hooked on the supervisor's run control here,
+    """(7.149.00) The approval step's drafts (``_draft_at_approval``: the packs, and since 7.209.00 the tenets) hooked
+    on the supervisor's run control here,
     in the runtime function's ``tick``, the one place that sends a run to its flow's decision points; never in the
     start or delivery functions, which build the same supervisor but neither tick nor hold the draft's stores."""
     if isinstance(supervisor.control, TableRunControl):
@@ -1347,7 +1349,8 @@ def _hand_on(event: dict[str, Any]) -> None:
     """``event`` to this function again, asynchronously (``_function_name``: the invocation's own): the
     retrospective and each failure it takes to the coach run in invocations of their own, so a model call never
     holds up a run's end or another failure. Best effort: logged, never raised. With no function name (a local
-    run, the tests) it runs here and now. (7.149.00) Except the approval step's pack draft (``draft_pack``), which is
+    run, the tests) it runs here and now. (7.149.00) Except the approval step's drafts (``draft_pack``: the packs and,
+    since 7.209.00, the tenets), which are
     only ever handed on: with no function name (a local run, or the start and delivery functions, which build the
     supervisor too but neither name ``_function_name`` nor hold the draft's stores) nothing is run, and the run's end
     still drafts."""
@@ -1367,15 +1370,18 @@ def _hand_on(event: dict[str, Any]) -> None:
 
 
 def _draft_at_approval(run_id: str) -> None:
-    """The run control's ``on_approval`` (7.149.00): the run's pack draft handed on (``_hand_on``) to an invocation
-    of its own of voc-engineering-runtime, asynchronously, never run here."""
+    """The run control's ``on_approval`` (7.149.00): the run's drafts (its packs, and since 7.209.00 its tenets)
+    handed on (``_hand_on``) to an invocation of its own of voc-engineering-runtime, asynchronously, never run
+    here."""
     _hand_on({'action': 'draft_pack', 'run_id': run_id})
 
 
 def draft_pack_action(event: Mapping[str, Any]) -> dict[str, Any]:
     """The ``draft_pack`` action (7.149.00): ``{"run_id"}``, handed on when a run reaches its flow's approval step;
-    an Understand run waiting there has its mapped packages drafted as packs (``understand_end``, ``at_approval``),
-    once per run, the run's later end drafting nothing more. Best effort: answered, never raised."""
+    an Understand run waiting there has its recorded tenets drafted (7.209.00, ``tenets_end``, ``at_approval``; first,
+    since the packs' loop takes what time is left) and its mapped packages drafted as packs (``understand_end``,
+    ``at_approval``), each once per run, the run's later end drafting nothing more. Best effort: answered (the packs'
+    outcome; the tenets' is logged by ``tenets_end``), never raised."""
     run_id = str(event.get('run_id', ''))
     try:
         check_run_id(run_id)
@@ -1386,6 +1392,7 @@ def draft_pack_action(event: Mapping[str, Any]) -> dict[str, Any]:
         # (a blocked step's notes may be partial, and the draft is once per run: never drafted from one)
         logger.info('engineering pack: the run is not at its approval step', extra={'run_id': run_id})
         return {'run_id': run_id, 'outcome': 'not_at_approval'}
+    draft_tenets_at_end(run_id, at_approval=True)   # (never raises; what came of it is logged)
     drafts = draft_pack_at_end(run_id, remaining_ms=_remaining_ms, at_approval=True)
     return {'run_id': run_id, 'outcome': drafts.outcome}
 

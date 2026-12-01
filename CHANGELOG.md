@@ -17,6 +17,58 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.209.00] - 2026-12-01
+
+An Understand run's tenets are drafted at its approval step, beside its knowledge packs, so the administrator who
+approves the run has tenets v2 to accept there and then.
+
+### Changed
+
+- **The tenets at the approval step** (P3, the owner's yes at 20:13): when an Understand run reaches its flow's
+  approval step, the runtime's `draft_pack` action (7.149.00) now drafts the understander's recorded tenets first
+  (`runtime/tenets_end.py` `draft_tenets`, `at_approval`: a run waiting at its flow's decision point counts, read
+  again as `understand_end.waiting_meta` reads it), then its packs. Before, an Understand run waiting at
+  `flow:approval` had its packs drafted and no tenets draft until the run ended. Once per run, through the
+  existing create-only `TENETSRUN#` claim: the run's later end finds it and drafts nothing more (`kept`). A run whose
+  flow has no approval step (the Tenets flow ends `completed`) is drafted at its end, as before; a run waiting at a
+  point that is not its flow's (`coordinator`), or at a blocked step (`_at_approval_step` false), drafts nothing. The
+  action's answer is unchanged (the packs' outcome); the tenets' outcome is logged. Tenets first: one record read
+  and one write, where the packs' loop takes what time is left; a tenets step that fails never stops the packs. Once
+  per run, as the packs are: if a person's Resume ran the understander again after the approval draft, its new
+  record is not drafted (`kept`); a new Understand run drafts the next version.
+
+### Tests
+
+- `engineering/runtime/test/test_engineering_tenets_at_approval.py` (12): a run waiting at its approval step drafts
+  its tenets; the end after it drafts no second version; a waiting run is not drafted by the ended run's path; a run
+  waiting at a point that is not its flow's (three reasons) or still active is not drafted at approval; a run with no
+  approval step keeps its draft at the end; the `draft_pack` action drafts the tenets at approval (and the
+  retrospective after it adds none), and none off the approval step; an ended run asked at approval takes the ended
+  path; the packs are still drafted when the tenets' draft fails. Ten of them red before the change: the action at approval on its
+  stored versions (no tenets draft), the nine `draft_tenets` tests at the call (the old function took no
+  `at_approval`); the action off the approval step and the packs drafted when the tenets' draft fails pass either
+  way (they pin what stays as it was).
+- Carried: voc-eval/72's verdicts on 7.186.00's tests (8 accepted) and its review of 7.186.00's decision
+  (docs/test-verdicts/7.186.00/), as the evaluator wrote them.
+- **Its e2e layer is an owner-approved gap** (7.208.01's `owner-gap.md`, the owner's approval of 2026-12-01 08:14
+  UTC, which names this release by its working number, 7.187.00). The dev mock never runs the runtime Lambda, so its only end-to-end proof is a live check, and that check ran
+  before landing: on b- on 2026-11-30, on 6f7c469d0 plus this release's candidate patch (the same runtime code as
+  lands here), run 01M8Q9QVBE83VW0RDQ3VYQ8132 passed all three points (a tenets v2 draft at the approval step beside
+  the packs' drafts, the run's TENETSRUN claim row, the setup guide showing the v2 draft). A deploy that is not a
+  commit cannot be a live verdict, so the gap holds until the next b- deploy of a commit that holds 7.209.00 records
+  the proper one, or for 14 days at most.
+
+### Tenet check
+
+- Advanced: D7 (the run's tenets are in front of the person at the step where they approve the run, not only after
+  it ends). Held: 2 (a person still decides at the approval step: the draft is put before them, nothing is accepted
+  for them, and no step is skipped), D4 (the draft records its author, the understander agent, and its run; one
+  version per run), D1 (a new draft version; accepted versions unchanged), D8 (the run's connection only), 4 (the
+  rule lives in the runtime, for every client), 7 (pay per use: the action adds one META read, one query of the
+  run's task rows and at most one object read to an invocation that runs once per run; a flow with no recorded tenets
+  answers `no_tenets` after the query). 1, 3, 5, 6, D2, D3, D5, D6 untouched. What it is not: no
+  change to what the understander writes, how a record is checked or made safe, the store, a route or a screen.
+
 ## [7.208.01] - 2026-12-01
 
 Tooling only: the roadmap gate can take an owner-approved, temporary gap for an item whose only end-to-end proof is a

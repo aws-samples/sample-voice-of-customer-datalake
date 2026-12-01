@@ -1,12 +1,12 @@
 ---
 item: 7.149.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_approval.py::test_a_run_waiting_at_its_approval_step_drafts_its_packs
-digest: f6d07c9a3ea51a418e647ee7b71c1ba5dcfe6d8da848a1c0dd963f7093b1b9d7
+digest: 2bb2c98bb0278733a0052c2ae16e4f307101c16bda67cffda0b7c498f0eb4d08
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/110
 author: voc-mp-b/author
-sha: c0f32e83c
-tree: 9bc32fb32c02686fc2ca35cb2a8ef2db413197a8
+sha: 07e17749b
+tree: 0ef22bd8a067488bd227e04a3a92e576dcdca465
 checks:
   tests_item: true
   real_path: true
@@ -35,12 +35,13 @@ the final tree 9bc32fb3. `-c`, `--rootdir` and the node id point into that tree 
 
 ## Break
 
-The draft reads an ended run's META only again (the `at_approval` fallback dropped), in the scratch tree:
+The draft reads an ended run's META only again (the `at_approval` fallback dropped).
 
 ```diff
+diff --git a/voc-datalake/lambda/engineering/runtime/understand_end.py b/voc-datalake/lambda/engineering/runtime/understand_end.py
 --- a/voc-datalake/lambda/engineering/runtime/understand_end.py
 +++ b/voc-datalake/lambda/engineering/runtime/understand_end.py
-@@ -200,8 +200,6 @@
+@@ -201,8 +201,6 @@
  def _draft(run_id: str, *, client: Any, table: str, workspace: Any, store: PackStore,
             remaining_ms: Callable[[], int] | None, at_approval: bool = False) -> PackDrafts:
      meta = ended_meta(client, table, run_id)
@@ -51,43 +52,43 @@ The draft reads an ended run's META only again (the `at_approval` fallback dropp
      connection, commit = string_attr(meta, 'connection'), string_attr(meta, 'commit')
 ```
 
-Also seen, not the recorded break: with the run's once-per-run claim ignored in `_draft`,
-`test_the_end_after_the_approval_draft_drafts_nothing_more` in the same file goes red. So the approval draft and the
-run's later end never draft twice.
-
 ## Red
 
 ```
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
 collected 1 item
-___________ test_a_run_waiting_at_its_approval_step_drafts_its_packs ___________
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_approval.py:54: in test_a_run_waiting_at_its_approval_step_drafts_its_packs
+voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_approval.py F [100%]
+voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_approval.py:50: in test_a_run_waiting_at_its_approval_step_drafts_its_packs
 E   AssertionError: assert 'not_ended' == 'drafted'
 E     
 E     - drafted
 E     + not_ended
-FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_approval.py::test_a_run_waiting_at_its_approval_step_drafts_its_packs
-============================== 1 failed in 0.51s ===============================
+FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_approval.py::test_a_run_waiting_at_its_approval_step_drafts_its_packs
+========================= 1 failed, 1 warning in 0.48s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (`cmp` equal to the staged file), then three runs:
+After `understand_end.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_approval.py::test_a_run_waiting_at_its_approval_step_drafts_its_packs
-============================== 1 passed in 0.37s ===============================
-```
-
-```
-PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_approval.py::test_a_run_waiting_at_its_approval_step_drafts_its_packs
-============================== 1 passed in 0.35s ===============================
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_approval.py . [100%]
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
-PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_approval.py::test_a_run_waiting_at_its_approval_step_drafts_its_packs
-============================== 1 passed in 0.35s ===============================
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_approval.py . [100%]
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_approval.py . [100%]
+========================= 1 passed, 1 warning in 1.01s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -99,3 +100,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_u
 - **not_tautology**: the expected outcome is a literal.
 - **stable_3x**: three green runs, 1 passed each, with no clock or sleep.
 - **runs_in_gate**: a module-level `test_` function under the testpaths, with no skip mark.
+- **Judged again** by voc-eval/110 on tree 0ef22bd8 (the shared run_waiting.mark_waiting helper, for jscpd, moved this test's digest; no assertion changed): the same behaviour break; the Break, Red and Green above are this run's.
