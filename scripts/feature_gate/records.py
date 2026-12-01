@@ -18,10 +18,11 @@ sha and tree (cli.py).
 THE LIVE VERDICT (live-verdict.md, beside them; ``live-verdict`` writes it) names the live check that ran the item's
 flow on a deployment: front matter ``item``, ``change`` (the exemption's words above, so the record holds for exactly
 that exemption: an exemption edited after it is a new one), ``run`` (the live run's id), ``sha`` (the 40 hex digits of
-the deployed commit: any commit of the repository, not only HEAD's line, since the deploy may be of another branch),
-``time`` (``YYYY-MM-DDTHH:MM:SSZ``, UTC), ``evidence`` (a repository path to the run's output, a file git holds in
-its index, tracked or staged), ``result`` (``pass``: nothing else closes anything) and ``recorded_by`` (a session id), then a
-``## Reasons`` section. It closes only the e2e layer, and only of a reviewed live-only exemption of the e2e layer or
+the deployed commit: a commit of the repository that holds the item's release, not only on HEAD's line, since the deploy
+may be of another branch), ``time`` (``YYYY-MM-DDTHH:MM:SSZ``, UTC), ``evidence`` (a repository path to the run's
+output, a file git holds in its index, tracked or staged), ``result`` (``pass``: nothing else closes anything) and
+``recorded_by`` (a session id, never one sharing its root with the exemption's proposer), then a ``## Reasons`` section
+(the rules against the repository and the exemption are checks.live_verdict_problems). It closes only the e2e layer, and only of a reviewed live-only exemption of the e2e layer or
 all (ratchet.py); a record that does not hold, or one beside any other exemption, is a problem on the item.
 """
 from __future__ import annotations

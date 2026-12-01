@@ -1,12 +1,12 @@
 ---
 item: 7.183.00
 test: voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_whose_item_is_gone_links_the_rest_and_creates_nothing
-digest: 6016bb35acaa48cf471294a035b7e20ba57d16e111aeb18100c9b9f04181909d
+digest: 678c86dcf52a332d3e1daf3afc3a63fa7c0240f67775b0595bbaf302745cc44f
 verdict: ACCEPT
-evaluator: voc-eval/91
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 5f460b29c
-tree: b3a2c18365ecd89c7227c3855b8becebb375d385
+sha: 6f7c469d0
+tree: 645effe98bb20bc8fd5d8c0c363f8be873334de4
 checks:
   tests_item: true
   real_path: true
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/shared/raw_file_links.py b/voc-datalake/lambda/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/processor/test/test_csv_link_batches.py F            [100%]
-voc-datalake/lambda/processor/test/test_csv_link_batches.py:52: in test_a_batch_whose_item_is_gone_links_the_rest_and_creates_nothing
+______ test_a_batch_whose_item_is_gone_links_the_rest_and_creates_nothing ______
+<scratch>/voc-datalake/lambda/processor/test/test_csv_link_batches.py:52: in test_a_batch_whose_item_is_gone_links_the_rest_and_creates_nothing
+    assert [(item.get('source_id'), item.get('also_in_files')) for item in stored] == [(ROW_ID, {AGAIN})]
 E   AssertionError: assert [('9c77b9d45d...5/up-2.csv'})] == [('9c77b9d45d...5/up-2.csv'})]
 E     
 E     Left contains one more item: (None, {'s3://test-raw-data/raw/csv_upload/2026/01/15/up-2.csv'})
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_whose_item_is_gone_links_the_rest_and_creates_nothing
-========================= 1 failed, 1 warning in 0.65s =========================
+FAILED <scratch>/voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_whose_item_is_gone_links_the_rest_and_creates_nothing
+============================== 1 failed in 0.66s ===============================
 ```
 
 ## Green
 
-After `raw_file_links.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/processor/test/test_csv_link_batches.py .            [100%]
-========================= 1 passed, 1 warning in 0.64s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/processor/test/test_csv_link_batches.py .            [100%]
-========================= 1 passed, 1 warning in 0.61s =========================
+PASSED <scratch>/voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_whose_item_is_gone_links_the_rest_and_creates_nothing
+============================== 1 passed in 0.63s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/processor/test/test_csv_link_batches.py .            [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+============================== 1 passed in 0.63s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.64s ===============================
+```
 
 ## Reasons
 
@@ -95,3 +88,4 @@ voc-datalake/lambda/processor/test/test_csv_link_batches.py .            [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - Run again by voc-eval/57 on tree 775aa44a (the test file changed). The test reads the item with .get now, so the created item shows in the comparison. Not recorded: its break is in shared/raw_file_links.py, which this release's base added after c0f32e83c (to be recorded once the gate takes such a break).
 - **Recorded again** by voc-eval/91 at voc-lead's carry of 7.164.00 as 7.184.00 (tree b3a2c183, at 5f460b29c; the `.get` edit to the test file moved its digest): the same break; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 645effe9 at 6f7c469d0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.183.00
 test: voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_never_writes_another_scopes_item_nor_a_file_that_is_no_upload_of_its_own
-digest: 6016bb35acaa48cf471294a035b7e20ba57d16e111aeb18100c9b9f04181909d
+digest: 678c86dcf52a332d3e1daf3afc3a63fa7c0240f67775b0595bbaf302745cc44f
 verdict: ACCEPT
-evaluator: voc-eval/91
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 5f460b29c
-tree: b3a2c18365ecd89c7227c3855b8becebb375d385
+sha: 6f7c469d0
+tree: 645effe98bb20bc8fd5d8c0c363f8be873334de4
 checks:
   tests_item: true
   real_path: true
@@ -33,54 +33,47 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 The processor links any URI (the `linkable` check gone).
 
 ```diff
-diff --git a/voc-datalake/lambda/processor/handler.py b/voc-datalake/lambda/processor/handler.py
---- a/voc-datalake/lambda/processor/handler.py
-+++ b/voc-datalake/lambda/processor/handler.py
-@@ -806,7 +806,7 @@
-     conditional write, never creating the item; a refused condition (no item, linked already, its own file) adds
-     nothing, one refused because the set is full marks the item ``linked_files_more`` (a second conditional write,
-     once). Any other failure raises (``ClientError``, ``BotoCoreError``)."""
--    if not isinstance(uri, str) or not raw_file_links.linkable(key, uri, os.environ.get('RAW_DATA_BUCKET', '')):
+diff --git a/voc-datalake/lambda/shared/csv_links.py b/voc-datalake/lambda/shared/csv_links.py
+--- a/voc-datalake/lambda/shared/csv_links.py
++++ b/voc-datalake/lambda/shared/csv_links.py
+@@ -54,4 +54,4 @@
+     other failure raises (``ClientError``, ``BotoCoreError``)."""
+-    if not isinstance(uri, str) or not raw_file_links.linkable(key, uri, bucket):
 +    if not isinstance(uri, str):
-         return
-     view = table_view(scope, feedback_table)
+         return SKIPPED
      try:
 ```
+
+(Restated by voc-eval2/1 at 46218482d: 7.205.00 moved the processor's link write into `shared/csv_links.py`
+`link_file`, so the same break, the linkable check dropped, is made there.)
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/processor/test/test_csv_link_batches.py F            [100%]
-voc-datalake/lambda/processor/test/test_csv_link_batches.py:74: in test_a_batch_never_writes_another_scopes_item_nor_a_file_that_is_no_upload_of_its_own
-E   AssertionError: assert 'also_in_files' not in {'pk': 'SOURCE#manual_import', 'sk': 'FEEDBACK#64c53abae95b594e066e01db4e142477', 'gsi1pk': 'DATE#2026-11-30', 'gsi1sk': '2026-11-30T12:00:00.495243+00:00#64c53abae95b594e066e01db4e142477', ...}
-FAILED voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_never_writes_another_scopes_item_nor_a_file_that_is_no_upload_of_its_own
-========================= 1 failed, 1 warning in 0.65s =========================
+_ test_a_batch_never_writes_another_scopes_item_nor_a_file_that_is_no_upload_of_its_own _
+<scratch>/voc-datalake/lambda/processor/test/test_csv_link_batches.py:74: in test_a_batch_never_writes_another_scopes_item_nor_a_file_that_is_no_upload_of_its_own
+    assert 'also_in_files' not in item
+E   AssertionError: assert 'also_in_files' not in {'pk': 'SOURCE#manual_import', 'sk': 'FEEDBACK#64c53abae95b594e066e01db4e142477', 'gsi1pk': 'DATE#2026-11-30', 'gsi1sk': '2026-11-30T12:00:00.524368+00:00#64c53abae95b594e066e01db4e142477', ...}
+FAILED <scratch>/voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_never_writes_another_scopes_item_nor_a_file_that_is_no_upload_of_its_own
+============================== 1 failed in 0.67s ===============================
 ```
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/processor/test/test_csv_link_batches.py .            [100%]
-========================= 1 passed, 1 warning in 0.61s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/processor/test/test_csv_link_batches.py .            [100%]
-========================= 1 passed, 1 warning in 0.61s =========================
+PASSED <scratch>/voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_never_writes_another_scopes_item_nor_a_file_that_is_no_upload_of_its_own
+============================== 1 passed in 0.63s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/processor/test/test_csv_link_batches.py .            [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+============================== 1 passed in 0.64s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.61s ===============================
+```
 
 ## Reasons
 
@@ -90,6 +83,6 @@ voc-datalake/lambda/processor/test/test_csv_link_batches.py .            [100%]
 - **Fails on the break.** With the check gone, the other workspace's file is linked to the item.
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/57 on tree 775aa44a (the test file or a suite it imports changed, so its digest moved): the Break, Red and Green above are that run's, made in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Recorded again** by voc-eval/90 at voc-lead's carry of 7.159.00 as 7.183.00 (tree c34a0d85, at b60246511): the same break; the Break, Red and Green above are this run's.
 - **Recorded again** by voc-eval/91 at voc-lead's carry of 7.164.00 as 7.184.00 (tree b3a2c183, at 5f460b29c; the `.get` edit to the test file moved its digest): the same break; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 645effe9 at 6f7c469d0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

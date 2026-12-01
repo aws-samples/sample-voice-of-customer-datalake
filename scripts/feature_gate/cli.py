@@ -419,7 +419,8 @@ def _plain(args: argparse.Namespace, names: tuple[str, ...]) -> None:
 def cmd_live_verdict(ctx: Ctx, args: argparse.Namespace) -> int:
     """Records the live check (by convention the release's `b-` live run: its id, the deployed sha, its time and its
     evidence) that closes the e2e layer of the item's reviewed live-only exemption; refused without that review, or when the record would not
-    hold (check's own rule, before anything is written)."""
+    hold (check's own rule, before anything is written: among others, the session shares no root with the exemption's
+    proposer and the deployed sha holds the item's release)."""
     session = _session(args)
     if not registry.ID_RE.fullmatch(args.item):
         raise Refused(f'{args.item!r} is not an item id')

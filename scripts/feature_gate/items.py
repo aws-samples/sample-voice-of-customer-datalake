@@ -131,6 +131,15 @@ def heading_count(changelog: str, version: str) -> int:
     return sum(1 for head in _run(changelog.split('\n')) if head.version == version)
 
 
+def heads(changelog: str, version: str, line: str) -> bool:
+    """The CHANGELOG heads ``version`` of this line outside a code fence: unsuffixed, or suffixed with this line's own
+    name (``(<line>)``: another line that merged this one, a landing branch, keeps this line's releases so). Another
+    line's release of the same number (``(voc-wiki)``) is not this one: version numbers repeat across lines."""
+    own = f'({line})'
+    return any(m.group('version') == version and m.group('suffix').strip() in ('', own)
+               for _, m in _headings(changelog.split('\n')))
+
+
 def _intro(body: list[str]) -> str:
     para: list[str] = []
     for text in body:

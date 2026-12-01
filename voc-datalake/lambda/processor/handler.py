@@ -46,7 +46,7 @@ from aws_lambda_powertools.utilities.typing import LambdaContext
 from botocore.exceptions import BotoCoreError, ClientError
 from pydantic import ValidationError
 
-from shared import radar_store, raw_file_links, workspace_deletes
+from shared import radar_store, workspace_deletes
 from shared.aws import get_bedrock_client, get_dynamodb_resource, is_conditional_check_failure
 from shared.batch import ConcurrentSqsBatchProcessor, batch_lambda_handler
 from shared.categorization import (
@@ -68,7 +68,7 @@ from shared.categorization import (
 )
 from shared.converse import BedrockThrottlingError, converse_detailed
 from shared.csv_datasets import is_csv_replace
-from shared.csv_links import CSV_LINKS
+from shared.csv_links import CSV_LINKS, LINKED, PAST_THE_CAP, link_batch, link_file
 from shared.csv_updates import csv_update, csv_update_decision, needs_reenrichment
 from shared.data_version import BatchBump, bump_radar_version
 from shared.dimension_config import load_dimensions_config, with_builtin_dimensions
@@ -806,25 +806,11 @@ def _link_file(uri: object, key: dict, scope: WorkspaceScope | None) -> None:
     conditional write, never creating the item; a refused condition (no item, linked already, its own file) adds
     nothing, one refused because the set is full marks the item ``linked_files_more`` (a second conditional write,
     once). Any other failure raises (``ClientError``, ``BotoCoreError``)."""
-    if not isinstance(uri, str) or not raw_file_links.linkable(key, uri, os.environ.get('RAW_DATA_BUCKET', '')):
-        return
-    view = table_view(scope, feedback_table)
-    try:
-        view.update_item(key, **raw_file_links.link_kwargs(uri), ReturnValuesOnConditionCheckFailure='ALL_OLD')
+    # (7.204.00: the write is shared/csv_links.py's, which the DLQ redrive runs too)
+    outcome = link_file(table_view(scope, feedback_table), uri, key, os.environ.get('RAW_DATA_BUCKET', ''))
+    if outcome == LINKED:
         count_metric('UploadFileLinked')
-    except ClientError as error:
-        if not is_conditional_check_failure(error):
-            raise
-        # (the refused item as it was: the second write only when the refusal was the cap, so a redelivered copy
-        # of a linked file costs one write, not two)
-        if not raw_file_links.refused_for_the_cap(error.response.get('Item'), uri):
-            return
-        try:
-            view.update_item(key, **raw_file_links.more_kwargs(uri))
-        except ClientError as again:
-            if not is_conditional_check_failure(again):
-                raise
-            return
+    elif outcome == PAST_THE_CAP:
         count_metric('UploadFilesPastTheCap')
 
 
@@ -839,16 +825,17 @@ def _link_batch(raw_record: dict, scope: WorkspaceScope | None) -> dict:
     except MessageValidationError as error:
         count_metric("ValidationFailures")
         raise MessageRejectedError(CSV_LINKS, 'batch', error.errors) from error
-    failed = 0
-    for source_id in batch.ids:
-        key = item_key(scope, batch.source_platform, feedback_item_id(batch.source_platform, source_id))
-        try:
-            _link_file(batch.s3_raw_uri, key, scope)
-        except (ClientError, BotoCoreError) as error:
-            failed += 1
-            logger.warning('An upload file was not linked to its stored item', extra={'error_type': type(error).__name__})
-    if failed:
-        raise LinkBatchError(failed, len(batch.ids))
+    def failed_write(error: Exception) -> None:
+        logger.warning('An upload file was not linked to its stored item', extra={'error_type': type(error).__name__})
+
+    counts = link_batch(batch, scope, table_view(scope, feedback_table), os.environ.get('RAW_DATA_BUCKET', ''),
+                        failed_write)
+    for _ in range(counts.linked):
+        count_metric('UploadFileLinked')
+    for _ in range(counts.past_the_cap):
+        count_metric('UploadFilesPastTheCap')
+    if counts.failed:
+        raise LinkBatchError(counts.failed, len(batch.ids))
     return {"status": "linked", "ids": len(batch.ids)}
 
 

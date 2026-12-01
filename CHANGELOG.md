@@ -17,6 +17,362 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.206.00] - 2026-11-30
+
+The csv_links redrive keeps its lock through a long run, records an operator's id and an AWS role only, never an
+email, and exits non-zero when batches are left. It also fixes what the full validate and commit review of 7.204.00
+found before it landed: an audit finding (two constant names), a CodeQL finding (calls inside asserts), the TENETS.md
+row and a lock the default run could outlast. TENETS.md D5, D4.
+
+### Fixed
+
+- **The redrive's lock is renewed (`scripts/retention/redrive_csv_links.py`).** The lock follows
+  `put_free_lock`'s rule: one older than an hour is free to take. A run never renewed it, and the default run can
+  outlast that hour. `--apply` now renews it every `LOCK_RENEW_SECONDS` (10 minutes) through the new `renew_lock`,
+  which moves `locked_at` and `ttl` only while this run holds it, unreleased. Either way the run stops at its next
+  renewal if the lock was taken over by another run, or if its renewal fails (a throttled or failed call). The
+  batches not yet reached stay in the queue, the report says `STOPPED` and why, and the run exits 1. A lock left
+  unreleased frees itself an hour after its last renewal. The renewals are timed on the wall clock (`now()`), the
+  clock the lock's staleness is judged on, never on the monotonic clock, which stops while a laptop sleeps (the
+  full validate's commit review). So are 7.204.00's renewals of the waiting batches' SQS holds, since SQS judges a
+  hold on its own clock. The scan's own `--max-seconds` bound stays on the monotonic clock. The scan renews no
+  lock, so `--max-seconds` is now at most `LOCK_RENEW_SECONDS` (600; the default stays 240): an apply's lock is
+  never stale before its first renewal.
+- **One home per constant (`lambda/shared/csv_links.py`).** The audit's `py_shared_constants` found `GONE` and
+  `SKIPPED` also named in `jobs/workspace_export/objects.py` and `engineering/flow/conductor.py`, with the same
+  values. The link outcomes are their own vocabulary, so the audit's own rule (a renamed single word is a separate
+  status) applies: they are now `ITEM_GONE` and `NOT_LINKABLE`. Their values (`gone`, `skipped`) are unchanged.
+  Only `csv_links.py` used them.
+- **CodeQL `py/side-effect-in-assert` (`lambda/shared/test/test_redrive_csv_links_script.py`).** Every `main` and
+  `scan` call in the tests now runs before its assert.
+- **TENETS.md, D5's row.** The dead-letter-queue gap now says what the redrive closes: a batch that kept failing is
+  linked by an operator's run within the queue's 14 days. It also says what is left: a batch past those 14 days, and
+  the ids whose item was erased before the redrive. The redrive lists their files by digest; removing those rows is
+  the administrator's manual delete, the owner's to decide.
+- **`lambda/shared/delete_audit.py`'s list of actor kinds** names the redrive and its kind `csv_links_redrive`, with
+  its actor's kind `operator` (below).
+- **The CDK template baseline** (`lib/test-support/baseline.json`) is regenerated. The templates stamp the version,
+  and 7.204.00 and 7.205.00 bumped it without regenerating, so `lib/app-baseline.test.ts` was red from 7.204.00 on
+  (this release's full validate found it). Only the four stacks' `templateSha256` lines change: no resource name,
+  so no replacement.
+- **The redrive tests' timed batches** share one helper, `_batches_taking`, used by the four tests that time a run
+  batch by batch (jscpd: the lock tests had repeated it).
+
+### Fixed: no email in a redrive's audit row (the landing's commit review, MUST-FIX, 2026-11-30 23:36)
+
+- **`--operator` takes an id, never an email.** The redrive's audit rows are never erased, and the script wrote
+  whatever `--operator` said into their actor. It now takes the one-off scripts' own rule,
+  `scripts/projects/one_off_cli.operator_actor`: a user sub or a role name, never an address. That is checked in
+  `main` before the owner is asked and before any AWS client (exit 2), and again in `run`. The actor's kind is
+  `operator`, as the one-off scripts' is, not `admin`.
+- **Only the AWS role is recorded.** An audit row's reason keeps `assumed-role/<role>` or `role/<role>` of the
+  caller's ARN (`principal_role`), never an assumed role's session name (often the person's address), the account
+  or an IAM user's name. A role behind a path keeps its own name (its last segment), and a role named like an
+  address (anything `--operator`'s id rule refuses) records nothing, as does a principal of any other shape.
+- `--operator`'s help, its error and the script's doc ask for an id (a user sub or a role name), never an email or a
+  person's name: the id rule refuses an address, but no rule can tell a name from an id. `run`'s own checks raise
+  `Refused` (a ValueError), the one `main` reports with exit 2; any other error mid-apply is no longer taken for a
+  usage error. `scripts/projects/` goes on the end of the path, after `lambda/`, so it shadows nothing.
+- **A run that left batches in the queue exits 1**: failed, lost to their hold, or stopped by its lock. Before, a run
+  whose batches all failed exited 0.
+- `lambda/shared/delete_audit.py`'s actor kinds name the redrive's `operator` actor, and say that only the AWS role
+  is kept in its `reason`.
+- The redrive imports `scripts/projects/one_off_cli.py` (7.202.00) through the path it sets at run time, after
+  `lambda/`; pyright, which cannot follow a path set at run time, is told so on that one import.
+
+### Tests
+
+- New, each red on its own break:
+  - `test_an_email_operator_is_refused_before_any_client_or_write`: no prompt, no client, no write. It goes red with
+    `main`'s check removed.
+  - `test_only_a_roles_name_is_kept_of_an_aws_principal`: it goes red keeping the whole ARN.
+  - `test_a_run_with_a_failed_batch_exits_non_zero`: a failed batch, then a batch lost to its hold, each exit 1. It
+    goes red exiting on the lock only.
+- Changed: `test_each_audit_row_names_the_aws_identity_the_run_is_made_as` now expects the role only, with no session
+  name and no account; it goes red when the reason keeps the ARN. `test_apply_links_each_id_records_the_batch_then_
+  deletes_its_message` now expects the actor kind `operator`.
+- `test_a_long_apply_renews_its_lock_well_inside_the_hour`: three batches of 400 s of wall clock each, with the
+  monotonic clock standing still, as while the machine sleeps; the lock's `locked_at` moves to 800 s, all three are
+  redriven, and the lock is released. It goes red with the renewal removed, and red with it timed on the monotonic
+  clock (either way the lock is still at the time it was taken).
+- `test_a_lock_another_run_took_over_stops_the_apply_and_leaves_the_rest`: another run takes the lock after the
+  first batch. The run stops at its renewal: one batch deleted, two left visible, the other run's lock untouched
+  and unreleased, and the report names it. It goes red with a renewal blind to the holder (3 deleted).
+- `test_a_lock_renewal_that_fails_stops_the_apply_and_leaves_the_rest`: a throttled renewal stops the run the same
+  way, with a report. It goes red when only a takeover is caught (the run aborts with no report).
+- The redrive's 23 tests pass (17 plus these six); `py_shared_constants` reports 0 findings; ruff is clean.
+- TENETS.md D5's 14 days are counted from the batch's first send (the queue's retention), and only an `--apply`
+  lists the erased ids' files.
+- jscpd: the 7-line clone found beside the redrive was two of 7.205.01's own tests in
+  `scripts/feature_gate/test/test_cli.py`, fixed in 7.205.01.
+
+### Tenet check
+
+- Advanced: D5 (the row now says what the redrive closes and what is left) and D4. The audit rows stay one per batch,
+  written under a lock held for the whole run, and never hold an email: the operator by an id (the help, the error
+  and the docstring ask for an id, never an email or a person's name), and the AWS role, never a session name, an
+  account or a role named like an address; the rows are never erased. A typed id is still the operator's word;
+  checking it against the operators known would be the stronger design (a follow-up).
+- Held: 6 and 7 (an operator's run, bounded, nothing always on).
+- 1-5 and D1-D3, D6-D8 untouched.
+- What it is not: no change to the redrive's link writes or the processor. Its audit rows do change: the actor's kind
+  is `operator`, not `admin`, and the reason keeps the AWS role only, not the whole ARN.
+
+## [7.205.01] - 2026-11-30
+
+Tooling only: the owner's answers on 7.202.01's open questions (2026-11-30), and a rejection made in a helper's tree can
+be carried. A change of the gate program, no product change.
+
+### Changed
+
+- **A rejection's `at` need only be a well-formed commit sha.** It had to be a commit HEAD descends from, so a REJECT
+  given in a helper's tree, at a commit a squash carry never brings onto this line, was refused, and the release could
+  not land with its REJECT history kept. A rejection only ever makes a test harder to accept (it counts toward the
+  two-REJECT rewrite bar), so a forged one adds friction and never lets a test through. Its form, its `by` session,
+  its digest and its REJECT file's matching sha are still checked.
+- **A live verdict's recorder may not share a root with the exemption's proposer** (the owner's answer), so one
+  session can no longer both propose a `live-only` exemption and record the live check that closes it. `check` and the
+  `live-verdict` command refuse it alike. Like every session rule of the gate, it stops an honest mistake, not a
+  session that names itself otherwise.
+- **The deployed commit's CHANGELOG must head the item's release**, the gate's reading of the owner's answer "the
+  deployed sha descends from the item's release". The record's commit must carry a `CHANGELOG.md` heading for the
+  item's version on this line (outside a code fence; unsuffixed, or suffixed with this line's name as a landing branch
+  keeps it; another line's release of the same number does not count), so a live check of a deploy from before the
+  item's code no longer closes its gap. It reads the CHANGELOG, not the code the run used: a heading added by hand, or
+  a commit never pushed, still passes. A plan item, which has no release, is refused.
+- **The run id is matched in the evidence as a whole id**, so a run `b-live-4` no longer matches evidence for
+  `b-live-41`; a full stop that ends a sentence after the id still counts.
+- **Two tests of the evidence rule now fail when their check is removed**: the link check (its outside file now names
+  the run and sha, so only the link is wrong) and the on-disk check. An evidence file that cannot be read is now
+  reported on its item instead of stopping `check`, with a test of its own.
+
+### Not yet
+
+- **Still allowed, as the owner decided:** a live check that ran before the exemption's review counts, its time is
+  checked for its form only, and nothing checks that the run was the release's `b-` check.
+- **For the owner:** after two REJECTs a test needs a reviewed rewrite record whose sha comes after the last
+  rejection's `at`; when that `at` is a commit not on this line, which this release now allows, no rewrite can clear
+  it. It fails closed and no entry is stuck today; the choice is to skip the ordering for such an `at`, or keep it.
+- **A follow-up:** requiring the deployed commit to be reachable from a pushed ref, so a commit made only to hold a
+  heading never counts.
+
+## [7.205.00] - 2026-11-30
+
+Tooling only: the processor's Silver history tests no longer pick up an S3 client another suite cached outside its
+mock. They failed only when run after an API test file in one process, and now pass in any order. It is a P3, found
+while building 7.204.00, fixed narrowly in the processor's test worlds (voc-lead's choice (b)); the harness-wide fix
+is planned (below).
+
+### Fixed
+
+- **The leak.** `shared.aws` keeps one client per service for the process (a warm Lambda reuses it). Some API
+  handlers build theirs at import (`manual_import_handler.py`'s `s3 = get_s3_client()`), so collecting an API test
+  file fills the cache while no moto mock is active. That client comes from boto3's default session, which the
+  processor's own import (`processor.handler` builds its clients at import) created before moto was imported. So
+  moto's stubber is not on it, and `mock_aws` swaps the default session only for clients made inside it.
+- **What failed.** A Silver version write through `get_s3_client()` inside the processor test world's `mock_aws` got
+  that client. It went to the real S3 endpoint with the fake test keys and was refused (S3's own
+  `RequestTimeTooSkewed`, an answer moto never gives), so nothing was kept. `test_silver_history.py` failed: 4 tests
+  when all of `lambda/processor/test/` ran before `lambda/api/test/test_csv_links_workspace.py` in one process, 3
+  with just the pair. Each passed alone.
+- **No data was read or written.** The keys are fake and the request was refused, but the test's request did leave
+  the machine.
+- **The fix, in the processor's test worlds.** `processor/test/test_source_updates.py`'s new
+  `s3_client_of_this_mock` empties `shared.aws`'s cached S3 client inside the world's mock and again after it, never
+  putting the leaked one back. Both worlds enter it: `test_source_updates.world` and `test_csv_updates.world`. Their
+  Silver write then builds its client inside its own mock. Production code is unchanged: a Lambda still builds its
+  clients at init.
+- **What it does not cover.** Other clients built before any mock stay as they were:
+  - handler copies made at import (`manual_import_handler.s3`/`sqs`/`dynamodb`, `processor.handler`'s clients);
+  - `lru_cache`'d getters;
+  - other modules' caches.
+
+  A test that writes through one of those inside its own mock could still reach a real endpoint. None is known to
+  today; the planned fix below closes it for all of them.
+
+### Planned (voc-lead, 2026-11-30): the harness-wide fix
+
+- `import moto` first in `lambda/conftest.py`, so every boto3 session, and every client built from it, carries
+  moto's stubber whenever a mock is active.
+- A `before-send` guard in the test process that refuses any request moto does not answer, so no test can ever
+  reach a real AWS endpoint.
+- It lands with the next carry that moves the lambda digests anyway: any conftest or `pytest.ini` change voids every
+  accepted lambda pytest verdict (about 174 today), since a digest covers the test's conftest chain and suite configs
+  (`scripts/feature_gate/resolve.py`).
+
+### Tests
+
+- `lambda/shared/test/test_aws_client_cache_isolation.py` (new):
+  `test_the_processors_silver_history_passes_after_an_api_file_is_collected_in_the_same_process`. It runs the pair
+  (`test_silver_history.py`, then `test_csv_links_workspace.py`) in one pytest process of its own, without the
+  parent's coverage or xdist settings. Red first, at its assertion, on the leaking code (3 failed, 8 passed in the
+  child); green with the fix. It pins the fix only while the leak's two conditions hold:
+  `manual_import_handler` builds its S3 client at import, and `test_silver_history.py` imports `processor.handler`
+  before moto. Were either to change, the pair would pass with or without the fix; the planned guard makes the
+  question moot.
+
+### Verdicts this voids (for voc-eval2)
+
+Changing the two test-world helpers changes the digest of every test that imports them. Thirteen accepted pytest
+verdicts are void until judged again:
+- 7.179.00 (4):
+  - `processor/test/test_reupload_file_links.py`: `test_a_re_upload_of_the_row_links_its_file_to_the_stored_item`,
+    `test_a_correction_keeps_the_earlier_file_linked`;
+  - `processor/test/test_linked_files_cap.py`: `test_the_file_past_the_cap_marks_the_item_and_is_not_recorded`;
+  - `processor/test/test_reupload_links_cached_paths.py`:
+    `test_a_copy_the_idempotency_layer_answers_from_its_first_still_links_its_file`.
+- 7.183.00 (7):
+  - `processor/test/test_csv_link_batches.py`: `test_a_batch_links_every_stored_item_to_its_file`,
+    `test_a_batch_whose_item_is_gone_links_the_rest_and_creates_nothing`, `test_a_redelivered_batch_writes_nothing_twice`,
+    `test_a_batch_never_writes_another_scopes_item_nor_a_file_that_is_no_upload_of_its_own`,
+    `test_a_failed_link_write_fails_the_message_after_trying_every_id`,
+    `test_a_workspace_batch_links_the_workspaces_item_to_its_own_upload_file`;
+  - `api/test/test_csv_links_end_to_end.py`: `test_a_re_upload_of_the_same_file_links_its_stored_rows_to_the_new_file`.
+- 7.184.00 (2):
+  - `api/test/test_paste_files_named.py`: `test_the_same_review_pasted_twice_is_two_items_each_naming_its_own_paste_file`,
+    `test_a_redelivered_paste_adds_no_item_and_no_link`.
+
+7.204.00's own tests change too (below) and are judged again in any case.
+
+### 7.204.00's tests: voc-eval2's two REJECTs (13:30), fixed here
+
+The redrive's code is unchanged; two of its tests did not pin it.
+- `test_apply_needs_an_operator_and_the_owners_confirmation` passed with the owner's answer ignored: with no clients
+  injected, the run stopped at boto3's `ProfileNotFound` and exited 1, as "not confirmed" does. It now:
+  - injects a clients recorder that must not be called before the answer;
+  - asserts `not confirmed: nothing done` on stderr, with nothing linked and the message still visible;
+  - adds the typed-`redrive` case (it runs, links and deletes);
+  - pins `--profile` as required (exit 2, no client made).
+- `test_the_dry_run_writes_and_deletes_nothing_and_leaves_every_message_visible` passed with the dry run taking,
+  and keeping, the lock row (which would refuse the owner's next `--apply` for up to an hour). It now compares every
+  row of voc-feedback, voc-workspaces and voc-aggregates before and after the run.
+- New, for voc-eval2's note (the sort's inactive check was unpinned):
+  `test_a_dry_run_counts_an_inactive_workspaces_batch_apart_and_lists_none_of_it`.
+- Each is red at its own assertion on its own break (the answer ignored: `0 == 1`; the dry run taking the lock: the
+  lock row in voc-aggregates; the inactive check skipped: `inactive` 0), the script restored byte-equal after each.
+  17 passed.
+
+### Tenet check
+
+- Advanced: 6 (built as a service: these tests prove the same in any order, and their Silver write no longer
+  reaches a real AWS endpoint. They hid no defect, but a leak to a real endpoint could hide one; the planned guard
+  makes that true for every test).
+- 1-5, 7 and D1-D8 untouched: no production path changed.
+- Correction to 7.204.00's tenet check: its "4 (one code path with the processor)" cites the wrong tenet (4 is
+  "headless by design"). The shared link write is a code-quality point, not a tenet.
+- What it is not: no change to how production code caches its clients; not the harness-wide fix (moto first and
+  the network guard: "Planned" above).
+
+## [7.204.00] - 2026-11-30
+
+Tooling for an operator: the CSV link batches lost to the processing dead-letter queue can be redriven, so their items
+name the file again and an erasure of them lists it (TENETS.md D5, the 7.183.00 follow-up).
+
+### Added
+
+- **`scripts/retention/redrive_csv_links.py`.** A `csv_links` batch whose link writes kept failing lands in the
+  processing DLQ (14 days) and stays there. Its items never name the file in `also_in_files`, so an erasure of one of
+  them does not list that file. The script, run by an operator:
+  - scans the DLQ under a visibility hold, ten at a time, bounded by `--max-messages` (2,000) and `--max-seconds`
+    (240), and says which bound stopped it;
+  - releases at once, never written: every message that is not a `csv_links` batch, one off its shape, and one of a
+    workspace that is gone or not active (the processor's own `WorkspaceStatusCheck`), so nothing is recreated;
+  - **dry run by default**: per scope and source, the batches, ids and oldest message's age, and per file (by a
+    digest of its URI, never the URI) its batches. It writes and deletes nothing, and releases every message, so the
+    queue holds what it held (each message's receive count moves up by one);
+  - **`--apply --operator NAME`** (the owner's to run; it asks to type `redrive`) re-runs, for each batch of an
+    active scope, the csv_links step with what it already does. Each half `--hold`, counted from the scan's start
+    (the earliest hold's), it renews the hold of every batch still waiting, between batches; before each batch it
+    renews that one's once more. A message whose hold ran out all the same (a batch or a sort longer than half the
+    hold, or a hold barely over the scan) is counted `lost` and left for a later run, never written. Before its
+    writes each batch reads its workspace's status again, afresh (it may have started deleting since the sort).
+    It runs the processor's own
+    conditional link writes, which create nothing, so an erased item stays gone, and a linked id writes nothing. Then
+    one `AUDIT#delete` row per batch through `shared/delete_audit.record_delete_once`, in voc-aggregates beside the
+    deployment's other delete records (`lib/utils/audit-row-guard.ts`): kind `csv_links_redrive`, keyed by the
+    message id's digest, the operator (an `admin` actor, the name typed), the AWS identity the run is made as (STS's
+    caller ARN, in the reason), the counts, the source, the file's digest and, for a workspace's batch, its id
+    (`delete_target`), never an item's id or a URI. Only then is the message deleted. A batch whose write, audit row
+    or delete failed stays in the queue (a later run tries it again), and the run goes on with the next;
+  - `--hold` must be over `--max-seconds` and at most SQS's 12 hours, and a message the scan receives twice counts
+    once, with its newest receipt;
+  - the report says how many messages could not be released (they stay out of view until their hold ends), and a
+    lock it could not release (it frees itself after an hour), and still prints;
+  - per file (by digest), what the apply came to: the ids linked, linked already, and gone;
+  - the operator's named AWS profile only (`--profile`, required: never a default one);
+  - one run at a time: a lock row beside the erasure jobs' (voc-aggregates `JOB#redrive` / `CSVLINKS`,
+    `put_free_lock`'s rule), released at the end;
+  - counts, per file (by digest), the ids whose item is gone. Those were most likely erased before the redrive, so
+    their erasure could not list the file. The script says so.
+- **One code path for the link writes.** The processor's link write and batch move into `shared/csv_links.py`
+  (`link_file`, `link_batch`), each answering what a write came to (`linked`, `already`, `gone`, `past_the_cap`,
+  `skipped`). `gone` is told from `already` by the refused write's old item. The processor maps the answers to its
+  metrics as before. Its behaviour is unchanged, pinned by the 35 link tests that ran before and after the move.
+  The answers are a `Literal` type, counted by an explicit, exhaustive match (`assert_never`); the processor counts
+  its two metrics from the counts by name.
+- **Why not move the messages back to the processing queue.** The processor would link them, but it records no
+  operator and cannot count, per file, the ids whose item is gone. Those two are what the owner's decision needs.
+
+### The boundary
+
+- The redrive deletes the DLQ messages it redrove and writes the links. It never rewrites or deletes an upload file's
+  own contents. Removing the erased items' rows from such a file is the administrator's manual delete, which the
+  owner decides later (voc-lead's 11:55 answer). The script lists those files by digest for that decision.
+- Known limits, each costing only repeated work since every write is conditional and every audit row put once:
+  - the lock is not renewed, so an apply past an hour could be joined by a second one;
+  - a link written while that source's erasure runs between listing an item's files and deleting the item leaves
+    the file unlisted, the same race the processor's own link write has;
+  - more than 2,000 messages it cannot redrive (other, inactive, failed) can fill every run's scan; the report then
+    says `max_messages`.
+
+### Tests
+
+- `lambda/shared/test/test_redrive_csv_links_script.py` (16, on moto: SQS and DynamoDB), written with the script
+  (no earlier version to be red on; its breaks are the evaluator's):
+  - the dry run writes and deletes nothing, leaves every message visible, and lists each file by digest, never its
+    URI or an id;
+  - other, malformed, an inactive workspace's and a workspace with no META's messages are released and never
+    written;
+  - a workspace that starts deleting after the sort is not written;
+  - apply links each id, records the batch in voc-aggregates (nothing in voc-feedback), then deletes its message
+    (no item id or URI in the row; the workspace named as `delete_target` does);
+  - the gone ids are counted per file and nothing is created;
+  - a batch whose real write fails (a throttled `UpdateItem`) stays, unrecorded;
+  - a failed audit row leaves its batch in the queue and the run goes on with the next;
+  - a second run writes nothing more, and counts the id linked already, never gone;
+  - a long apply renews every waiting hold each half hold (three batches of 200 s each under a 300 s hold, all
+    redriven, none lost);
+  - the renewals are counted from the scan's start (a scan of 160 s under a 300 s hold: every hold renewed before
+    the first batch; red with the count started after the scan);
+  - a failed lock release still reports the run;
+  - the hold must outlast the scan and stay within 12 hours, and a message received twice counts once;
+  - each audit row names the AWS identity the run is made as;
+  - one run at a time, the lock released;
+  - the scan's bounds;
+  - apply needs an operator and the owner's confirmation.
+- The 35 csv_links tests (processor, API, shared) pass before and after the move.
+- `--only python-static`, `--only audit` and `--only python-tests` green. `--only repo` is green apart from the
+  roadmap gate's two gaps for 7.204.00: they close when an evaluator accepts the sixteen tests and reviews the e2e
+  exemption (no user flow: an operator's script).
+- Found, not this release's: on origin's own code, `lambda/processor/test/` run together with
+  `lambda/api/test/test_csv_links_workspace.py` fails 4 tests in `test_silver_history.py`. Each passes alone. Some
+  state leaks between the suites (a P3 test issue, for voc-lead).
+
+### Tenet check
+
+- Advanced: D5 (a file a batch failed to link is linked once the operator runs it, and the residue of items already
+  erased is made visible) and D4 (one audit row per redriven batch, with the operator and the AWS identity). D4
+  notes: the row is written by the operator's own profile, not a stack role, so it sits outside
+  `audit-row-guard.ts`'s named writers (the guard binds stack roles only); and it is a `AUDIT#delete` row because
+  the redrive deletes the DLQ message, so a delete log lists `csv_links_redrive` beside the data deletes by its
+  kind.
+- Held: D8 (each batch in its own workspace's view, its status checked at the sort and again before its writes;
+  nothing written to a workspace that is not active), D1 (links only add), 7 (an operator's run, nothing always on, bounded), 4 (one code path with the
+  processor).
+- 1, 2, 3, 5, 6, D2, D3, D6, D7 untouched.
+- What it is not: no change to the processor's retry or DLQ policy; no route, schedule or UI; no redrive of any other
+  message; no rewrite of an upload file.
+
 ## [7.203.00] - 2026-11-30
 
 The document generator's read of the product sources names each scope's key shape: no leading wildcard.

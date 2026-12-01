@@ -1,12 +1,12 @@
 ---
 item: 7.179.00
 test: voc-datalake/lambda/processor/test/test_reupload_links_cached_paths.py::test_a_copy_the_idempotency_layer_answers_from_its_first_still_links_its_file
-digest: c6a39593b844c7908a1d7de6a1292b66d8a708c7b9d0c78ee128aa9362b2f1e0
+digest: d8ead856e731e88ad466ccda5accb2b0993635c7463da42ac87047a6a1742a39
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: c0f32e83c
-tree: 08276240eec4a670f548d27ce6a3a6cdd3000acd
+sha: 6f7c469d0
+tree: 645effe98bb20bc8fd5d8c0c363f8be873334de4
 checks:
   tests_item: true
   real_path: true
@@ -40,7 +40,7 @@ Only `_process_record`'s `processed_item is None` path loses its link, in the sc
 ```diff
 --- a/voc-datalake/lambda/processor/handler.py
 +++ b/voc-datalake/lambda/processor/handler.py
-@@ -1293,4 +1293,3 @@
+@@ -1339,4 +1339,3 @@
          # Skip if duplicate was detected
          if processed_item is None:
 -            _link_skipped(raw_record, scope)
@@ -52,30 +52,30 @@ Only `_process_record`'s `processed_item is None` path loses its link, in the sc
 ```
 _ test_a_copy_the_idempotency_layer_answers_from_its_first_still_links_its_file _
 <scratch>/voc-datalake/lambda/processor/test/test_reupload_links_cached_paths.py:35: in test_a_copy_the_idempotency_layer_answers_from_its_first_still_links_its_file
+    assert (answer, item.get('also_in_files')) == (SKIPPED, {AGAIN})
 E   AssertionError: assert ({'status': '...icate'}, None) == ({'status': '...15/up-2.csv'})
 E     
 E     At index 1 diff: None != {'s3://test-raw-data/raw/csv_upload/2026/01/15/up-2.csv'}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/processor/test/test_reupload_links_cached_paths.py::test_a_copy_the_idempotency_layer_answers_from_its_first_still_links_its_file
+============================== 1 failed in 0.66s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (`cmp` equal to the staged file), then three runs:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/processor/test/test_reupload_links_cached_paths.py::test_a_copy_the_idempotency_layer_answers_from_its_first_still_links_its_file
-============================== 1 passed in 0.84s ===============================
+============================== 1 passed in 0.63s ===============================
 ```
 
 ```
-PASSED <scratch>/voc-datalake/lambda/processor/test/test_reupload_links_cached_paths.py::test_a_copy_the_idempotency_layer_answers_from_its_first_still_links_its_file
-============================== 1 passed in 0.78s ===============================
+============================== 1 passed in 0.64s ===============================
 ```
 
 ```
-PASSED <scratch>/voc-datalake/lambda/processor/test/test_reupload_links_cached_paths.py::test_a_copy_the_idempotency_layer_answers_from_its_first_still_links_its_file
-============================== 1 passed in 0.80s ===============================
+============================== 1 passed in 0.63s ===============================
 ```
 
 ## Reasons
@@ -88,3 +88,4 @@ PASSED <scratch>/voc-datalake/lambda/processor/test/test_reupload_links_cached_p
 - **not_tautology**: the expected URI is a literal.
 - **stable_3x**: three green runs, 1 passed each.
 - **runs_in_gate**: a module-level `test_` function under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree 645effe9 at 6f7c469d0 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

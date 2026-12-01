@@ -16,7 +16,7 @@ from moto import mock_aws
 
 from processor import handler
 from processor.test.test_source_update_aggregates import _aggregate as aggregate_modify
-from processor.test.test_source_updates import CATEGORIES, insights
+from processor.test.test_source_updates import CATEGORIES, insights, s3_client_of_this_mock
 from shared.csv_datasets import csv_row_id_v2
 from shared.feedback_keys import feedback_item_key
 from shared.source_updates import idempotency_key_for
@@ -40,7 +40,7 @@ def csv_message(text: str = 'teh app crashes', content_hash: str = HASH_A, *, re
 
 @contextmanager
 def world(llm_answers: list[dict] | None = None):
-    with mock_aws():
+    with mock_aws(), s3_client_of_this_mock():   # (the Silver write's client is this mock's: 7.205.00)
         feedback = create_pk_sk_table('test-feedback-csv')
         llm = MagicMock(side_effect=llm_answers or [insights(), insights()])
         with patch.object(handler, 'feedback_table', feedback), \

@@ -11,10 +11,13 @@ real, and it is RECORDED in the table that held the artifact:
   ``actor`` (``{sub, kind}``; kind is ``user | admin | agent | mcp | plan | system``, or since 7.72.00 ``erasure``
   with the erasure job's ``job_id``: a participant erased by an erasure by email, jobs/retention/participants.py;
   since 7.202.00 ``operator``, the id an operator gave a one-off script's ``--apply``, scripts/projects/one_off_cli.py,
-  not a signed-in admin's sub; never an email), ``reason`` (optional), ``count`` (optional: how many rows one delete removes, e.g. a form's
-  test responses), ``deleted_at``; and ``recorded_at`` on a row written after its delete (a project's lost row,
-  7.199.00), whose ``deleted_at`` is the delete's own, or ``unknown`` when its project kept no time (a reader parses
-  ``deleted_at`` with ``shared.timestamps.parse_iso``, None for that).
+  not a signed-in admin's sub, and since 7.206.00 the same for an operator's run of
+  scripts/retention/redrive_csv_links.py, kind ``csv_links_redrive``: the id given with ``--operator`` (one_off_cli's
+  rule), and only the AWS role the run is made as in ``reason``; never an email), ``reason`` (optional), ``count``
+  (optional: how many rows one delete removes, e.g. a form's test responses), ``deleted_at``; and ``recorded_at`` on
+  a row written after its delete (a project's lost row, 7.199.00), whose ``deleted_at`` is the delete's own, or
+  ``unknown`` when its project kept no time (a reader parses ``deleted_at`` with ``shared.timestamps.parse_iso``,
+  None for that).
 
 The row carries no ``ttl``: an audit trail never expires. It is written with
 ``attribute_not_exists(pk)`` so an existing row is never overwritten.

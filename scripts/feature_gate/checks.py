@@ -1,5 +1,17 @@
 """The evaluation behind ``check``: every item, test entry, verdict, exemption, live verdict, and the changes the base
-branch's registry would refuse without a reviewed decision record (docs/feature-tests/README.md)."""
+branch's registry would refuse without a reviewed decision record (docs/feature-tests/README.md).
+
+Three rules of the owner's on the live verdict and the rejections:
+
+- A rejection's ``at`` is held to a sha's form only, not to HEAD's history: a REJECT given in a helper's tree at a
+  commit that never reaches HEAD's line still stands, since a rejection only makes a test harder to accept.
+- A live verdict is recorded by another session than the exemption's proposer (no shared root, as for a review).
+- The deployed sha descends from the item's release. Which commit that is, is read off the deployed commit itself:
+  it holds the release when its own CHANGELOG.md heads the release (``_release_problems``). Finding the commit that
+  added the heading instead (a pickaxe walk) is not reliable here: a squash gives two such commits, a merge on the
+  first-parent line shows as the merge rather than the branch commit a landing deploy descends from, and a release
+  still staged has none. The exemption's ``reviewed_at`` was the other rule offered, but a review may be given before
+  the release's commit (on its staged tree), so descending from it would not prove the release was deployed."""
 from __future__ import annotations
 
 import json
@@ -233,18 +245,20 @@ SHA256_RE = re.compile(r'[0-9a-f]{64}')
 REJECTION_KEYS = ('by', 'at', 'digest', 'reasons')
 
 
-def _rejection_shape(ctx: Ctx, n: int, r: Any) -> list[str]:
-    """One rejection: ``by`` a session, ``at`` a commit HEAD descends from (refused, never skipped, when it is not a
-    sha), ``digest`` a sha256, ``reasons``; nothing else (nothing is hashed from a break's paths)."""
+def _rejection_shape(n: int, r: Any) -> list[str]:
+    """One rejection: ``by`` a session, ``at`` a commit sha in form (7-40 lowercase hex; refused, never skipped, when it
+    is not one), ``digest`` a sha256, ``reasons``; nothing else (nothing is hashed from a break's paths). Its REJECT
+    file must name the same ``at`` (``_reject_file_problems``)."""
     if not isinstance(r, dict):
         return [f'rejection {n} is not an object']
     out = []
     if not registry.is_session(r.get('by')):
         out.append(f'rejection {n}: by {r.get("by")!r} is not a session id')
+    # Unlike an acceptance's sha, ``at`` need not be a commit HEAD descends from, nor one known here: a REJECT given in
+    # a helper's tree, at a commit the carry squashed away, still stands. A rejection only ever makes a test harder to
+    # accept, so a forged or unknown ``at`` adds friction and lets nothing through.
     if not registry.is_sha(r.get('at')):
         out.append(f'rejection {n}: at {r.get("at")!r} is not a commit sha')
-    else:
-        out += [f'rejection {n}: {p}' for p in gitio.sha_problems(ctx.git, str(r['at']))]
     if not isinstance(r.get('digest'), str) or not SHA256_RE.fullmatch(r['digest']):
         out.append(f'rejection {n}: digest {r.get("digest")!r} is not a sha256')
     out += [f'rejection {n}: unknown key {key!r}' for key in r if key not in REJECTION_KEYS]
@@ -274,7 +288,7 @@ def _history_problems(ctx: Ctx, item_id: str, entry: dict[str, Any], current: st
     if len(files) != len(entry['rejections']):
         out.append(f'{len(files)} REJECT verdict file(s), {len(entry["rejections"])} rejection(s) recorded')
     for n, r in enumerate(entry['rejections'], 1):
-        shape = _rejection_shape(ctx, n, r)
+        shape = _rejection_shape(n, r)
         out += shape
         if shape:
             continue
@@ -370,26 +384,59 @@ def _evidence_present(ctx: Ctx, path: str) -> bool:
     return registry.link_on_path(full, ctx.root) is None and full.is_file() and gitio.staged_file(ctx.git, path)
 
 
+def names_run(text: str, run: str) -> bool:
+    """The text names the run id as a whole id: ``-``, ``_`` and a ``.`` followed by a word character are part of an id,
+    never a boundary, so evidence of ``b-live-41`` (or ``b-live-4.1``, ``b-live-4_x``) never names ``b-live-4``; a full
+    stop that ends a sentence (``… passed on b-live-4.``) still does."""
+    return re.search(rf'(?<![\w.-]){re.escape(run)}(?![\w-]|\.\w)', text) is not None
+
+
 def _evidence_problems(ctx: Ctx, item_id: str, evidence: str, run: str, sha: str) -> list[str]:
     """The evidence is the run's own output for this item: under docs/live-checks/<item>/, a file of the tree and of
-    git's index, and its text names the run id and the deployed sha (so CHANGELOG.md or any other tracked file is no
-    evidence). It cannot prove the run passed: the reviewer reads the file."""
+    git's index, and its text names the run id (as a whole id, ``names_run``) and the deployed sha (so CHANGELOG.md or
+    any other tracked file is no evidence). It cannot prove the run passed: the reviewer reads the file."""
     folder = f'{LIVE_CHECKS}/{item_id}/'
     if not evidence.startswith(folder):
         return [f'the evidence {evidence} is not under {folder} (keep the run\'s output with the item)']
     if not _evidence_present(ctx, evidence):
         return [(f'the evidence {evidence} is not a file of the tree that git holds as a regular file (track or '
                  'stage it)')]
-    text = (ctx.root / evidence).read_text(encoding='utf-8', errors='replace')
+    try:
+        text = (ctx.root / evidence).read_text(encoding='utf-8', errors='replace')
+    except OSError as err:   # gone or replaced since it was looked at: a problem, never an error out of check
+        return [f'the evidence {evidence} could not be read ({err.strerror or err})']
+    missing = [('run', run)] if run and not names_run(text, run) else []
+    missing += [('sha', sha)] if sha and sha not in text else []
     return [f'the evidence {evidence} does not name the {what} {value} (it must be the run\'s own output)'
-            for what, value in (('run', run), ('sha', sha)) if value and value not in text]
+            for what, value in missing]
+
+
+def _release_problems(ctx: Ctx, item_id: str, sha: str) -> list[str]:
+    """The deployed commit is a commit of this repository whose own CHANGELOG.md, read at that commit, heads the
+    item's release on this line (items.heads: outside a code fence, unsuffixed or suffixed with this line's name, as a
+    landing branch keeps it). This is the gate's reading of the owner's "the deployed sha descends from the item's
+    release", not an ancestry check: one release commit is not well defined (a staged release has none, a squash
+    landing makes a second copy), and the line's rule of one CHANGELOG entry per change keeps the entry with its code.
+    It proves the commit's CHANGELOG, not the code the run used: a heading added by hand, or a commit never pushed,
+    passes; the run's log is what a reviewer reads."""
+    if not gitio.is_commit(ctx.git, sha):
+        return [f'the sha {sha} is not a commit of this repository (fetch the deployed commit)']
+    version = registry.item_version(item_id)
+    if version is None:
+        return [f'{item_id} is a plan, not a release: a live verdict holds only for the deploy of a release']
+    line = ctx.base_ref.rsplit('/', 1)[-1]
+    if not items.heads(gitio.show(ctx.git, sha, 'CHANGELOG.md') or '', version, line):
+        return [(f'the deployed sha {sha} does not hold the release {version} (its CHANGELOG.md has no section for '
+                 'it): deploy a commit that holds the release, run the live check on it and record that run')]
+    return []
 
 
 def live_verdict_problems(ctx: Ctx, item_id: str, ex: Any, front: dict[str, str], reasons: str) -> list[str]:
     """Why a live verdict does not hold for the item's exemption: it sits beside a live-only exemption of the e2e layer
-    (or all), its words are of that exemption (records.live_problems), its sha is a commit of this repository (any line:
-    the deploy may be of another branch) and its evidence the run's own output (``_evidence_problems``). Whether the
-    exemption's review holds is the caller's (check: exemption_review)."""
+    (or all), its words are of that exemption (records.live_problems), another session than the exemption's proposer
+    (no shared root) recorded it, its sha is a commit of this repository that holds the item's release (any line: the
+    deploy may be of another branch; ``_release_problems``) and its evidence the run's own output
+    (``_evidence_problems``). Whether the exemption's review holds is the caller's (check: exemption_review)."""
     if not registry.live_exemption(ex):
         what = f'exemption {ex.get("layer")} {ex.get("kind")}' if isinstance(ex, dict) else 'no exemption'
         return [(f'a live verdict closes only a reviewed live-only exemption of the e2e layer (or all); {item_id} has '
@@ -397,9 +444,14 @@ def live_verdict_problems(ctx: Ctx, item_id: str, ex: Any, front: dict[str, str]
                  '--layer e2e and have another session review it')]
     rel = verdict.record_path(item_id, records.LIVE_VERDICT)
     out = records.live_problems(front, reasons, rel=rel, item_id=item_id, change=records.exemption_change(ex))
+    by, proposer = front.get('recorded_by', ''), str(ex.get('proposed_by') or '')
+    if registry.is_session(by) and registry.is_session(proposer) and (
+            registry.session_root(by) == registry.session_root(proposer)):
+        out.append(f"recorded_by {by} shares its root with the exemption's proposer {proposer}: another session "
+                   'records the live verdict')
     sha = front.get('sha', '')
-    if registry.TREE_RE.fullmatch(sha) and not gitio.is_commit(ctx.git, sha):
-        out.append(f'the sha {sha} is not a commit of this repository (fetch the deployed commit)')
+    if registry.TREE_RE.fullmatch(sha):
+        out += _release_problems(ctx, item_id, sha)
     evidence = front.get('evidence', '')
     if evidence and verdict.normal_path(evidence):
         out += _evidence_problems(ctx, item_id, evidence, front.get('run', ''), sha)

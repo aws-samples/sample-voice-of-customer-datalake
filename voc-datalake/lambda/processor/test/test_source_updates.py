@@ -17,6 +17,7 @@ import pytest
 from aws_lambda_powertools.utilities.idempotency import DynamoDBPersistenceLayer, IdempotencyConfig
 from moto import mock_aws
 
+import shared.aws as shared_aws
 from processor import handler
 from processor.test.sqs_fixtures import sqs_record
 from shared.source_updates import idempotency_key_for, update_capable_sources
@@ -58,9 +59,28 @@ CATEGORIES = [
 
 
 @contextmanager
+def s3_client_of_this_mock():
+    """shared.aws's cached S3 client emptied for the world and after it (7.205.00), so the Silver version write
+    builds its client inside the world's own mock.
+
+    An API handler builds that client at import (manual_import_handler's ``s3 = get_s3_client()``), so collecting an
+    API test file in the same process cached one made outside any mock, from boto3's default session. A test module
+    that imports ``processor.handler`` before moto (test_silver_history.py does) creates that session first, since
+    the handler builds its clients at import, so moto's stubber is not on it. The Silver write then reached the real
+    S3 endpoint with the fake test keys (refused) and kept nothing.
+    Emptied after the world too, never put back: the next world builds its own.
+    """
+    shared_aws._s3_client = None
+    try:
+        yield
+    finally:
+        shared_aws._s3_client = None
+
+
+@contextmanager
 def world(llm_answers: list[dict] | None = None, *, idempotent: bool = False):
     """Moto feedback (+ idempotency) tables wired into the handler, enrichment stubbed."""
-    with mock_aws():
+    with mock_aws(), s3_client_of_this_mock():
         feedback = create_pk_sk_table("test-feedback")
         llm = MagicMock(side_effect=llm_answers or [insights()])
         layer, config = None, None

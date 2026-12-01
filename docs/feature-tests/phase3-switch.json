@@ -2910,8 +2910,8 @@
           "node": "voc-datalake/lambda/processor/test/test_reupload_file_links.py::test_a_re_upload_of_the_row_links_its_file_to_the_stored_item",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "c0f32e83c",
-          "digest": "cadd159f42a901c669686b915a3cf2aa1491d3478ca6ba4d76d371a330420f23",
+          "accepted_at": "6f7c469d0",
+          "digest": "ea4a284a7cd47e10d9536e70e91b98a938e0180027d2da63c94812bcd0f53d0a",
           "verdict": "docs/test-verdicts/7.179.00/pytest-f2ce4d0a552e.md",
           "rejections": []
         },
@@ -2920,8 +2920,8 @@
           "node": "voc-datalake/lambda/processor/test/test_reupload_file_links.py::test_a_correction_keeps_the_earlier_file_linked",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "c0f32e83c",
-          "digest": "cadd159f42a901c669686b915a3cf2aa1491d3478ca6ba4d76d371a330420f23",
+          "accepted_at": "6f7c469d0",
+          "digest": "ea4a284a7cd47e10d9536e70e91b98a938e0180027d2da63c94812bcd0f53d0a",
           "verdict": "docs/test-verdicts/7.179.00/pytest-632e74fba633.md",
           "rejections": []
         },
@@ -2940,8 +2940,8 @@
           "node": "voc-datalake/lambda/processor/test/test_linked_files_cap.py::test_the_file_past_the_cap_marks_the_item_and_is_not_recorded",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "c0f32e83c",
-          "digest": "b69988b6677c7fc9bac650d0fd3539b03e118eedcae7c88748bdcbfae27324e9",
+          "accepted_at": "6f7c469d0",
+          "digest": "58e1bd78674e0c752e609e813aa11d42e3bab6725b0724c0abb0ce16df27137a",
           "verdict": "docs/test-verdicts/7.179.00/pytest-c996d132c418.md",
           "rejections": []
         },
@@ -2960,8 +2960,8 @@
           "node": "voc-datalake/lambda/processor/test/test_reupload_links_cached_paths.py::test_a_copy_the_idempotency_layer_answers_from_its_first_still_links_its_file",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval2/1",
-          "accepted_at": "c0f32e83c",
-          "digest": "c6a39593b844c7908a1d7de6a1292b66d8a708c7b9d0c78ee128aa9362b2f1e0",
+          "accepted_at": "6f7c469d0",
+          "digest": "d8ead856e731e88ad466ccda5accb2b0993635c7463da42ac87047a6a1742a39",
           "verdict": "docs/test-verdicts/7.179.00/pytest-321ada5cb512.md",
           "rejections": []
         }
@@ -3224,9 +3224,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_links_every_stored_item_to_its_file",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/91",
-          "accepted_at": "5f460b29c",
-          "digest": "6016bb35acaa48cf471294a035b7e20ba57d16e111aeb18100c9b9f04181909d",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "678c86dcf52a332d3e1daf3afc3a63fa7c0240f67775b0595bbaf302745cc44f",
           "verdict": "docs/test-verdicts/7.183.00/pytest-5f1bd0aad8f5.md",
           "rejections": []
         },
@@ -3234,9 +3234,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_whose_item_is_gone_links_the_rest_and_creates_nothing",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/91",
-          "accepted_at": "5f460b29c",
-          "digest": "6016bb35acaa48cf471294a035b7e20ba57d16e111aeb18100c9b9f04181909d",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "678c86dcf52a332d3e1daf3afc3a63fa7c0240f67775b0595bbaf302745cc44f",
           "verdict": "docs/test-verdicts/7.183.00/pytest-d7293fcbb7b7.md",
           "rejections": []
         },
@@ -3244,9 +3244,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_redelivered_batch_writes_nothing_twice",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/91",
-          "accepted_at": "5f460b29c",
-          "digest": "6016bb35acaa48cf471294a035b7e20ba57d16e111aeb18100c9b9f04181909d",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "678c86dcf52a332d3e1daf3afc3a63fa7c0240f67775b0595bbaf302745cc44f",
           "verdict": "docs/test-verdicts/7.183.00/pytest-57e26b01cc17.md",
           "rejections": []
         },
@@ -3254,9 +3254,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_batch_never_writes_another_scopes_item_nor_a_file_that_is_no_upload_of_its_own",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/91",
-          "accepted_at": "5f460b29c",
-          "digest": "6016bb35acaa48cf471294a035b7e20ba57d16e111aeb18100c9b9f04181909d",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "678c86dcf52a332d3e1daf3afc3a63fa7c0240f67775b0595bbaf302745cc44f",
           "verdict": "docs/test-verdicts/7.183.00/pytest-f972be3992ac.md",
           "rejections": []
         },
@@ -3264,9 +3264,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_failed_link_write_fails_the_message_after_trying_every_id",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/91",
-          "accepted_at": "5f460b29c",
-          "digest": "6016bb35acaa48cf471294a035b7e20ba57d16e111aeb18100c9b9f04181909d",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "678c86dcf52a332d3e1daf3afc3a63fa7c0240f67775b0595bbaf302745cc44f",
           "verdict": "docs/test-verdicts/7.183.00/pytest-cf24dc3b64d2.md",
           "rejections": []
         },
@@ -3326,9 +3326,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/processor/test/test_csv_link_batches.py::test_a_workspace_batch_links_the_workspaces_item_to_its_own_upload_file",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/91",
-          "accepted_at": "5f460b29c",
-          "digest": "6016bb35acaa48cf471294a035b7e20ba57d16e111aeb18100c9b9f04181909d",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "678c86dcf52a332d3e1daf3afc3a63fa7c0240f67775b0595bbaf302745cc44f",
           "verdict": "docs/test-verdicts/7.183.00/pytest-db2ec29d0109.md",
           "rejections": []
         },
@@ -3336,9 +3336,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_csv_links_end_to_end.py::test_a_re_upload_of_the_same_file_links_its_stored_rows_to_the_new_file",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/90",
-          "accepted_at": "b60246511",
-          "digest": "01ec9ee36ab01cd9cc01ee1310fadb413f2d8d040f062b15385ebe3210e22145",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "269a4c4f5bc2b292071f1b1633a56ad9026e647019112fe888a790674914d14f",
           "verdict": "docs/test-verdicts/7.183.00/pytest-fedb34e8d378.md",
           "rejections": []
         },
@@ -3395,9 +3395,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_paste_files_named.py::test_the_same_review_pasted_twice_is_two_items_each_naming_its_own_paste_file",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/91",
-          "accepted_at": "5f460b29c",
-          "digest": "cc46530fb4c808226e8877c19d82e8ae74c93f1d91824408b248924d08ea6d52",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "1a2a52297786cf710039b325526be8d24014573763e4c1f98c42d074e621c271",
           "verdict": "docs/test-verdicts/7.184.00/pytest-27f3d0796bce.md",
           "rejections": []
         },
@@ -3405,9 +3405,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_paste_files_named.py::test_a_redelivered_paste_adds_no_item_and_no_link",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/91",
-          "accepted_at": "5f460b29c",
-          "digest": "cc46530fb4c808226e8877c19d82e8ae74c93f1d91824408b248924d08ea6d52",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "1a2a52297786cf710039b325526be8d24014573763e4c1f98c42d074e621c271",
           "verdict": "docs/test-verdicts/7.184.00/pytest-a3f397ce4bca.md",
           "rejections": []
         },
@@ -3442,18 +3442,6 @@
           "rejections": [],
           "replaced_by": "voc-mp-b/author",
           "replaces": "voc-datalake/lambda/api/test/test_paste_confirm_once.py::test_a_confirm_that_fails_after_its_claim_can_be_tried_again"
-        },
-        {
-          "runner": "vitest",
-          "suite": "frontend",
-          "file": "voc-datalake/frontend/src/pages/Scrapers/ManualImportModal.already.test.tsx",
-          "name": "a paste imported already > says so with the first import's count, as information, and how to import a new copy",
-          "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/91",
-          "accepted_at": "5f460b29c",
-          "digest": "e92a63b5903c50fd953802c3894a199b358f4653a0206510ea69ee545674e7ce",
-          "verdict": "docs/test-verdicts/7.184.00/vitest-5f3b4826c329.md",
-          "rejections": []
         },
         {
           "runner": "pytest",
@@ -5082,6 +5070,341 @@
           "rejections": [],
           "replaced_by": "voc-mp-b/author",
           "replaces": "voc-datalake/lib/stacks/api-generator-source-read.test.ts::the document generator's read of the product sources > still decrypts with the key its memory recall reads under, through its table grants, in one statement"
+        }
+      ],
+      "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.204.00",
+      "aliases": [
+        "7.204.0"
+      ],
+      "title": "Tooling for an operator: the CSV link batches lost to the processing dead-letter queue can be redriven, so their items name the file again and an erasure of them lists it (TENETS.md D5, the 7.183.00…",
+      "source": {
+        "changelog": "7.204.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_the_dry_run_writes_and_deletes_nothing_and_leaves_every_message_visible",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "verdict": "docs/test-verdicts/7.204.00/pytest-a0187a964fbe.md",
+          "rejections": [
+            {
+              "by": "voc-eval2/1",
+              "at": "04458a09a",
+              "digest": "2150ef3b1af5e2a7ca6217fb4d647f66e3c0e4dbb7a4d1181892d4c25f7d689c",
+              "reasons": "- **tests_item / fails_on_break (false).** The test checks the dry run's links (`also_in_files`), the `AUDIT#delete`\n  rows (`_audit` queries that one partition) and the queue's counts. A write anywhere else in the three tables passes,\n  and so does a dry run that takes the lock without releasing it. That one is a real cost: the next `--apply`, the\n  owner's, is refused (`RedriveLocked`) for up to an hour. The test's name and the release say the dry run writes\n  nothing; the test pins only links and audit rows.\n- **What to fix (tests first):** after the dry run, assert that voc-aggregates and voc-workspaces hold exactly what\n  the world put there (a scan of each, compared with a scan taken before the run), and that voc-feedback is unchanged\n  too (its scan before and after). This is the \"nothing written\" the item says, whatever row a future change would\n  add.\n- **real_path, not_tautology, stable_3x, runs_in_gate (true).** The real `run` over moto's SQS and DynamoDB,\n  literals, a stable run, in the testpaths."
+            }
+          ]
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_other_and_malformed_messages_and_an_inactive_workspaces_are_released_and_never_written",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "verdict": "docs/test-verdicts/7.204.00/pytest-96e59ab8ac6e.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_apply_links_each_id_records_the_batch_then_deletes_its_message",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "verdict": "docs/test-verdicts/7.204.00/pytest-e2b240c47196.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_the_ids_whose_item_is_gone_are_counted_per_file_and_nothing_is_created",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "verdict": "docs/test-verdicts/7.204.00/pytest-e570df5600c0.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_batch_with_a_failed_write_stays_in_the_queue_unrecorded",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "verdict": "docs/test-verdicts/7.204.00/pytest-e1a7d6083479.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_second_run_writes_nothing_more",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "verdict": "docs/test-verdicts/7.204.00/pytest-8611c630f825.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_one_run_at_a_time_and_the_lock_is_released",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "verdict": "docs/test-verdicts/7.204.00/pytest-20514debcbe6.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_the_scan_stops_at_its_bounds_and_says_which",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "verdict": "docs/test-verdicts/7.204.00/pytest-1acfe3a02f03.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_apply_needs_an_operator_and_the_owners_confirmation",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "verdict": "docs/test-verdicts/7.204.00/pytest-c7117f4d011f.md",
+          "rejections": [
+            {
+              "by": "voc-eval2/1",
+              "at": "04458a09a",
+              "digest": "2150ef3b1af5e2a7ca6217fb4d647f66e3c0e4dbb7a4d1181892d4c25f7d689c",
+              "reasons": "- **tests_item / fails_on_break (false).** The confirmation case answers `no` and asserts exit 1 and that a prompt\n  was asked. With the answer ignored, `main` goes on to `_aws_clients` (no `clients` is injected). The named profile\n  `operator` does not exist, so `boto3.Session` raises `ProfileNotFound`, a `BotoCoreError`, which `main` turns into\n  \"an AWS call failed\" and exit 1. The test cannot tell \"not confirmed: nothing done\" from \"the run started and its\n  first AWS call failed\". So the property the item names, the owner's typed confirmation, is not pinned: a redrive\n  that ignored the owner's \"no\" would pass.\n- **What to fix (tests first):**\n  - Inject `clients=` as a recorder that fails the test if called. Assert that with `no` it is never called, that the\n    exit is 1, and that stderr says `not confirmed: nothing done` (capsys).\n  - Add the other side: with `redrive` typed, and the moto world as `clients`, the run goes on to the report.\n  - Pinning `--profile` as required (argparse exit 2 without it) would cover the third part of the owner's guard.\n- **real_path, not_tautology, stable_3x, runs_in_gate (true).** The real `main`, literals, a stable run, in the\n  testpaths."
+            }
+          ]
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_workspace_that_starts_deleting_after_the_sort_is_not_written",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "verdict": "docs/test-verdicts/7.204.00/pytest-d02fb8976abb.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_failed_audit_row_leaves_the_batch_in_the_queue_and_the_run_goes_on",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "verdict": "docs/test-verdicts/7.204.00/pytest-a87bf3a8b4be.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_long_apply_renews_every_waiting_hold_each_half_hold",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "verdict": "docs/test-verdicts/7.204.00/pytest-44dfd29a9dc8.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_failed_lock_release_still_reports_the_run",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "verdict": "docs/test-verdicts/7.204.00/pytest-b28bc688bcb1.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_the_hold_must_outlast_the_scan_and_a_message_seen_twice_counts_once",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "verdict": "docs/test-verdicts/7.204.00/pytest-4edcdd21511d.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_each_audit_row_names_the_aws_identity_the_run_is_made_as",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "verdict": "docs/test-verdicts/7.204.00/pytest-ca5fd4f9e23d.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_the_renewals_are_counted_from_the_scans_start_when_the_holds_began",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "verdict": "docs/test-verdicts/7.204.00/pytest-88efe815fe6a.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_dry_run_counts_an_inactive_workspaces_batch_apart_and_lists_none_of_it",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "verdict": "docs/test-verdicts/7.204.00/pytest-3bb3bf8f1ba1.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "Operator tooling only: scripts/retention/redrive_csv_links.py is run by hand from voc-datalake/ with the operator's named AWS profile (dry run by default, --apply the owner's), with no route, schedule, page or UI, so there is no user flow for a Playwright test to drive, and the dev mock has no processing queue or DLQ. Its whole path (scan, sort, the workspace checks, the hold renewals, the link writes, the audit row, the delete, the lock) is driven on moto SQS and DynamoDB by the sixteen registered unit tests. The processor's move of its link writes into shared/csv_links.py is behaviour-preserving, pinned by the 35 csv_links tests that ran before and after.",
+        "proposed_by": "voc-mp-b/author",
+        "reviewed_by": "voc-eval2/1",
+        "reviewed_at": "6f7c469d0"
+      }
+    },
+    {
+      "id": "7.205.00",
+      "aliases": [
+        "7.205.0"
+      ],
+      "title": "Tooling only: the processor's Silver history tests no longer pick up an S3 client another suite cached outside its mock.",
+      "source": {
+        "changelog": "7.205.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_aws_client_cache_isolation.py::test_the_processors_silver_history_passes_after_an_api_file_is_collected_in_the_same_process",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "eddccdf1ebbbbb495a4f30d6d26fdf6a43d7b480dda77ad3f2970b1481696535",
+          "verdict": "docs/test-verdicts/7.205.00/pytest-972392ec8338.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.205.01",
+      "aliases": [
+        "7.205.1"
+      ],
+      "title": "Tooling only: the owner's answers on 7.202.01's open questions (2026-11-30), and a rejection made in a helper's tree can be carried.",
+      "source": {
+        "changelog": "7.205.01",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "The change touches no product root: only the gate program (scripts/feature_gate/), its tests, docs/feature-tests/README.md, the CHANGELOG and the versions. Its tests run in the features: roadmap gate step (620): test_a_rejection_at_a_commit_unknown_here_holds and the malformed-sha rows; test_a_live_verdict_recorded_by_the_exemptions_proposer_is_a_problem and test_live_verdict_refuses_the_exemptions_proposer; test_a_live_verdicts_sha_must_hold_the_items_release, test_live_verdict_refuses_a_deploy_without_the_release, the suffixed-heading and plan cases; test_a_live_verdicts_run_is_matched_as_a_whole_id; and the link and on-disk evidence tests, each red with its check removed.",
+        "proposed_by": "voc-lead-3h/gate-b",
+        "reviewed_by": "voc-eval/107",
+        "reviewed_at": "6f7c469d0"
+      }
+    },
+    {
+      "id": "7.206.00",
+      "aliases": [
+        "7.207.0"
+      ],
+      "title": "The csv_links redrive's long runs keep their lock, and four reds that voc-lead's full validate of the redrive found are fixed (22:33): an audit finding, a CodeQL finding, the TENETS.md row and a lock…",
+      "source": {
+        "changelog": "7.206.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_long_apply_renews_its_lock_well_inside_the_hour",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "verdict": "docs/test-verdicts/7.206.00/pytest-cd305e307808.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_lock_another_run_took_over_stops_the_apply_and_leaves_the_rest",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "verdict": "docs/test-verdicts/7.206.00/pytest-beaa580797cb.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_lock_renewal_that_fails_stops_the_apply_and_leaves_the_rest",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "verdict": "docs/test-verdicts/7.206.00/pytest-fe56d70ce48e.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_only_a_roles_name_is_kept_of_an_aws_principal",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "verdict": "docs/test-verdicts/7.206.00/pytest-fa12877e8d4b.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_an_email_operator_is_refused_before_any_client_or_write",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "verdict": "docs/test-verdicts/7.206.00/pytest-47348d828db6.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_redrive_csv_links_script.py::test_a_run_with_a_failed_batch_exits_non_zero",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "d71ab2b72349291988d7378728008bb09fcc7648cfed309d0cff87b3222b3bfb",
+          "verdict": "docs/test-verdicts/7.206.00/pytest-53368f1ad6b4.md",
+          "rejections": []
         }
       ],
       "e2e": [],

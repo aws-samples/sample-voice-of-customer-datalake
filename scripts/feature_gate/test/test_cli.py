@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 from pathlib import Path
 from typing import Any
@@ -811,7 +812,8 @@ REJECT_REL = verdict.reject_path('7.76.00', 'pytest', planted.PYTEST_ID, 1)
     # the rejection's own shape (q-1)
     ('entry', {'by': 'not a session'}, "rejection 1: by 'not a session' is not a session id"),
     ('entry', {'at': 'yesterday'}, "rejection 1: at 'yesterday' is not a commit sha"),
-    ('entry', {'at': 'abcdef12'}, 'rejection 1: the sha abcdef12 is not a commit of this repository'),
+    ('entry', {'at': 'abc12'}, "rejection 1: at 'abc12' is not a commit sha"),
+    ('entry', {'at': 'ABCDEF12'}, "rejection 1: at 'ABCDEF12' is not a commit sha"),
     ('entry', {'digest': 'short'}, "rejection 1: digest 'short' is not a sha256"),
     ('entry', {'code': {'../../etc/passwd': 'x'}}, "rejection 1: unknown key 'code'"),
     # its REJECT file says REJECT and names its by, at and digest (q-2)
@@ -834,6 +836,28 @@ def test_each_rejection_and_its_reject_file_hold(repo: Path, capsys: pytest.Capt
     capsys.readouterr()
     assert run(repo, 'check') == 1
     assert f'7.76.00: {planted.PYTEST_ID}: {message}' in out_of(capsys)
+
+
+@pytest.mark.parametrize('at', ['abcdef12', 'd' * 40])
+def test_a_rejection_at_a_commit_unknown_here_holds(repo: Path, capsys: pytest.CaptureFixture[str], at: str):
+    """A REJECT given in a helper's tree, at a commit that never reaches HEAD's line (the carry squashed it): its `at`
+    is held to a sha's form only, and its REJECT file still names it."""
+    register(repo, '7.76.00', planted.PYTEST_ID)
+    decide(repo, 'reject', reject_file(repo, 1))
+    run(repo, 'baseline', '--init')
+    reject_file(repo, 1, sha=at)
+    reg = registry.load(repo)
+    reg.by_id['7.76.00']['unit'][0]['rejections'][0]['at'] = at
+    registry.save(repo, reg)
+    capsys.readouterr()
+    code = run(repo, 'check')
+    out = out_of(capsys)
+    assert 'rejection 1' not in out
+    assert code == 0, out
+    reject_file(repo, 1, sha=planted.SHA)   # the REJECT file must still name the rejection's own sha
+    capsys.readouterr()
+    assert run(repo, 'check') == 1
+    assert f"{REJECT_REL} names the sha {planted.SHA}, not the rejection's {at}" in out_of(capsys)
 
 
 # ---- cycle 2, round 2 ----
@@ -1421,18 +1445,21 @@ def test_a_live_verdicts_evidence_must_name_the_deployed_sha(repo: Path, capsys:
     assert SHRUNK not in out
 
 
+def assert_evidence_not_a_file_of_the_tree(repo: Path, capsys: pytest.CaptureFixture[str], mode: str) -> None:
+    """check, with the index holding the planted evidence as ``mode``, refuses it as no file of the tree."""
+    code, out = check_with(repo, planted.FakeGit(base={}, staged={planted.LIVE_EVIDENCE: mode}), capsys)
+    assert (code, SHRUNK in out) == (1, False)
+    assert 'live verdict: the evidence docs/live-checks/7.76.00/run-41.txt is not a file of the tree' in out
+
+
 def test_a_live_verdicts_evidence_must_be_on_disk_and_never_a_staged_link(repo: Path,
                                                                            capsys: pytest.CaptureFixture[str]):
     """Its text is read from the tree, so a file only in the index (deleted on disk) counts for nothing, and neither
     does one the index holds as a link."""
     live_file(repo, live_only(repo))
-    code, out = check_with(repo, planted.FakeGit(base={}, staged={planted.LIVE_EVIDENCE: '120000'}), capsys)
-    assert (code, SHRUNK in out) == (1, False)
-    assert 'live verdict: the evidence docs/live-checks/7.76.00/run-41.txt is not a file of the tree' in out
+    assert_evidence_not_a_file_of_the_tree(repo, capsys, '120000')
     (repo / planted.LIVE_EVIDENCE).unlink()
-    code, out = check_with(repo, planted.FakeGit(base={}, staged={planted.LIVE_EVIDENCE: '100644'}), capsys)
-    assert (code, SHRUNK in out) == (1, False)
-    assert 'live verdict: the evidence docs/live-checks/7.76.00/run-41.txt is not a file of the tree' in out
+    assert_evidence_not_a_file_of_the_tree(repo, capsys, '100644')
 
 
 def test_a_live_verdicts_untracked_evidence_never_counts(repo: Path, capsys: pytest.CaptureFixture[str]):
@@ -1453,14 +1480,154 @@ def test_a_live_verdicts_evidence_staged_as_a_file_but_a_link_on_disk_never_coun
     index alone would pass it, so the link on disk is refused."""
     live_file(repo, live_only(repo))
     outside = tmp_path_factory.mktemp('elsewhere') / 'run-41.txt'
-    outside.write_text('a run log kept outside the repository\n')
+    # It names the run and the sha, so only the link check can refuse it.
+    outside.write_text(f'b-live-41 on {planted.BASE_SHA}: a run log kept outside the repository\n')
     evidence = repo / planted.LIVE_EVIDENCE
     evidence.unlink()
     evidence.symlink_to(outside)
     code, out = check_with(repo, planted.FakeGit(base={}, staged={planted.LIVE_EVIDENCE: '100644'}), capsys)
     assert code == 1
-    assert 'live verdict: the evidence docs/live-checks/7.76.00/run-41.txt' in out
+    assert ('live verdict: the evidence docs/live-checks/7.76.00/run-41.txt is not a file of the tree that git holds '
+            'as a regular file (track or stage it)') in out
     assert SHRUNK not in out
+
+
+def test_a_live_verdicts_evidence_that_is_a_folder_is_not_a_file_of_the_tree(repo: Path,
+                                                                             capsys: pytest.CaptureFixture[str]):
+    """A folder where the index says a file: refused by name, never an error out of check."""
+    live_file(repo, live_only(repo))
+    evidence = repo / planted.LIVE_EVIDENCE
+    evidence.unlink()
+    evidence.mkdir()
+    assert_evidence_not_a_file_of_the_tree(repo, capsys, '100644')
+
+
+def test_a_live_verdicts_evidence_that_cannot_be_read_is_a_problem_not_a_crash(
+        repo: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch):
+    """A regular file of the tree whose read fails (its permissions, a race): reported on the item, never an error
+    out of check."""
+    live_file(repo, live_only(repo))
+    real_read = Path.read_text
+
+    def refuse_the_evidence(self: Path, *args: object, **kwargs: object) -> str:
+        if self.as_posix().endswith(planted.LIVE_EVIDENCE):
+            raise PermissionError(13, 'Permission denied')
+        return real_read(self, *args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(Path, 'read_text', refuse_the_evidence)
+    escaped: OSError | None = None
+    try:
+        code, out = check_with(repo, planted.FakeGit(base={}), capsys)
+    except OSError as err:   # the read's error out of check is the very thing this test refuses
+        escaped, code, out = err, -1, ''
+    assert escaped is None, f'check stopped on the unreadable evidence: {escaped!r}'
+    assert (code, SHRUNK in out) == (1, False)
+    assert ('live verdict: the evidence docs/live-checks/7.76.00/run-41.txt could not be read (Permission denied)'
+            in out)
+
+
+def test_a_live_verdicts_run_is_matched_as_a_whole_id(repo: Path, capsys: pytest.CaptureFixture[str]):
+    """Evidence of run b-live-41 is no evidence of run b-live-4: `-`, `_` and `.` are part of an id, never a boundary."""
+    live_file(repo, live_only(repo), run='b-live-4')
+    code, out = check_with(repo, planted.FakeGit(base={}), capsys)
+    assert (code, SHRUNK in out) == (1, False)
+    assert ("live verdict: the evidence docs/live-checks/7.76.00/run-41.txt does not name the run b-live-4 (it must be "
+            "the run's own output)") in out
+    for text in ('b-live-4.1', 'b-live-4_x', 'xb-live-4', 'b-live-4-retry'):
+        planted.write(repo, planted.LIVE_EVIDENCE, f'{text} on {planted.BASE_SHA}: passed\n')
+        assert 'does not name the run b-live-4' in check_with(repo, planted.FakeGit(base={}), capsys)[1], text
+    for text in ('b-live-4 on', '(b-live-4)', 'run: b-live-4\n', '"b-live-4",', 'passed on b-live-4.'):
+        planted.write(repo, planted.LIVE_EVIDENCE, f'{text} {planted.BASE_SHA}: passed\n')
+        code, out = check_with(repo, planted.FakeGit(base={}), capsys)
+        assert (code, SHRUNK in out, 'live verdict' in out) == (1, True, False), text
+
+
+@pytest.mark.parametrize('recorded_by', ['h2/a', 'h2/sub-1', 'h2'])
+def test_a_live_verdict_recorded_by_the_exemptions_proposer_is_a_problem(
+        repo: Path, capsys: pytest.CaptureFixture[str], recorded_by: str):
+    """The exemption's proposer (h2/a) or its own sub-agent never records the live verdict that closes it."""
+    live_file(repo, live_only(repo), recorded_by=recorded_by)
+    code, out = check_with(repo, planted.FakeGit(base={}), capsys)
+    assert (code, SHRUNK in out) == (1, False)
+    assert (f"7.76.00: live verdict: recorded_by {recorded_by} shares its root with the exemption's proposer h2/a: "
+            'another session records the live verdict') in out
+
+
+@pytest.mark.parametrize('session', ['h2/a', 'h2/sub-1'])
+def test_live_verdict_refuses_the_exemptions_proposer(repo: Path, capsys: pytest.CaptureFixture[str], session: str):
+    live_only(repo)
+    assert record_live(repo, session=session) == 2
+    assert (f"recorded_by {session} shares its root with the exemption's proposer h2/a: another session records the "
+            'live verdict') in out_of(capsys)
+    assert not (repo / LIVE_REL).exists()
+    assert record_live(repo, session='h3/a') == 0   # another session
+
+
+FENCED_7_76 = planted.BEFORE_7_76.replace('## [7.75.01]', '```\n## [7.76.00] - 2026-11-26\n```\n\n## [7.75.01]')
+
+
+@pytest.mark.parametrize(('where', 'before'), [('older', planted.BEFORE_7_76), ('off the line', planted.BEFORE_7_76),
+                                               ('older', FENCED_7_76), ('older', '')])
+def test_a_live_verdicts_sha_must_hold_the_items_release(repo: Path, capsys: pytest.CaptureFixture[str], where: str,
+                                                         before: str):
+    """The deployed commit holds the release: its own CHANGELOG.md heads 7.76.00 (outside a code fence). A deploy from
+    before the release, on HEAD's line or off it, never ran the item's flow."""
+    deployed = planted.BASE_SHA if where == 'older' else 'c' * 40
+    live_file(repo, live_only(repo), sha=deployed)
+    planted.write(repo, planted.LIVE_EVIDENCE, f'b-live-41 on {deployed}: the flow passed\n')
+    git = planted.FakeGit(base={}, forks={'c' * 40: planted.BASE_SHA}, changelogs={deployed: before})
+    code, out = check_with(repo, git, capsys)
+    assert (code, SHRUNK in out) == (1, False)
+    assert (f'7.76.00: live verdict: the deployed sha {deployed} does not hold the release 7.76.00 (its CHANGELOG.md '
+            'has no section for it): deploy a commit that holds the release, run the live check on it and record '
+            'that run') in out
+    git = planted.FakeGit(base={}, forks={'c' * 40: planted.BASE_SHA})   # the same commit, once it holds the release
+    code, out = check_with(repo, git, capsys)
+    assert (code, SHRUNK in out, 'live verdict' in out) == (1, True, False)
+
+
+def test_a_landing_branchs_deploy_holds_the_release_under_a_suffixed_heading(repo: Path,
+                                                                             capsys: pytest.CaptureFixture[str]):
+    """The landing branch merged this line: its CHANGELOG keeps 7.76.00 under a heading suffixed with the line."""
+    landing = 'c' * 40
+    live_file(repo, live_only(repo), sha=landing)
+    planted.write(repo, planted.LIVE_EVIDENCE, f'b-live-41 on {landing}: the flow passed\n')
+    theirs = planted.CHANGELOG.replace('## [7.76.00] - 2026-11-26', '## [7.80.00] - 2026-11-28\n\nTheirs.\n\n'
+                                       '## [7.76.00] - 2026-11-26 (voc-multiplayer)')
+    git = planted.FakeGit(base={}, forks={landing: planted.BASE_SHA}, changelogs={landing: theirs})
+    code, out = check_with(repo, git, capsys)
+    assert (code, SHRUNK in out, 'live verdict' in out) == (1, True, False)
+
+
+def test_another_lines_release_of_the_same_number_is_not_this_one(repo: Path, capsys: pytest.CaptureFixture[str]):
+    """Version numbers repeat across lines: a deploy whose CHANGELOG heads 7.76.00 only for another line (voc-wiki)
+    never held this line's 7.76.00."""
+    other = 'c' * 40
+    live_file(repo, live_only(repo), sha=other)
+    planted.write(repo, planted.LIVE_EVIDENCE, f'b-live-41 on {other}: the flow passed\n')
+    theirs = planted.CHANGELOG.replace('## [7.76.00] - 2026-11-26', '## [7.80.00] - 2026-11-28\n\nTheirs.\n\n'
+                                       '## [7.76.00] - 2026-11-26 (voc-wiki)')
+    git = planted.FakeGit(base={}, forks={other: planted.BASE_SHA}, changelogs={other: theirs})
+    code, out = check_with(repo, git, capsys)
+    assert (code, SHRUNK in out) == (1, False)
+    assert f'live verdict: the deployed sha {other} does not hold the release 7.76.00' in out
+
+
+def test_a_plan_has_no_release_for_a_live_verdict(repo: Path):
+    ctx = checks.Ctx(repo, planted.FakeGit(base={}), io.StringIO(), io.StringIO())
+    assert checks._release_problems(ctx, 'widgets', planted.BASE_SHA) == [
+        'widgets is a plan, not a release: a live verdict holds only for the deploy of a release']
+    assert checks._release_problems(ctx, '7.76.00/a', planted.BASE_SHA) == []
+
+
+def test_live_verdict_refuses_a_deploy_without_the_release(repo: Path, capsys: pytest.CaptureFixture[str]):
+    live_only(repo)
+    git = planted.FakeGit(base={}, changelogs={planted.BASE_SHA: planted.BEFORE_7_76})
+    args = ['live-verdict', '--item', '7.76.00', '--run', 'b-live-41', '--sha', planted.BASE_SHA, '--time',
+            planted.LIVE_TIME, '--evidence', planted.LIVE_EVIDENCE, '--reason', 'Passed.', '--session', 'live-b/1']
+    assert run(repo, *args, git=git) == 2
+    assert f'the deployed sha {planted.BASE_SHA} does not hold the release 7.76.00' in out_of(capsys)
+    assert not (repo / LIVE_REL).exists()
 
 
 def test_a_live_verdict_is_never_read_through_a_link(repo: Path, capsys: pytest.CaptureFixture[str],

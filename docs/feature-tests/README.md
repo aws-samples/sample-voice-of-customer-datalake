@@ -244,7 +244,10 @@ a `package.json` before 7.105.0, and not descending from the line's bootstrap co
   it does **not** cover either: `__init__.py` files on the way to the test, `__mocks__` folders, plugins named in
   `pytest_plugins` or by `-p`, the modules those imports import in turn (deeper than one level), and anything the
   test reads at run time (data files, environment). An accepted entry's `digest` must be the test's current one.
-  `rejections` keeps every REJECT (`{by, at, digest, reasons}`: nothing is hashed from a break's paths); each REJECT
+  `rejections` keeps every REJECT (`{by, at, digest, reasons}`: nothing is hashed from a break's paths; `at` is held
+  to a sha's form only, 7 to 40 lowercase hex digits, and need not be a commit HEAD descends from or one known here,
+  since a REJECT given in a helper's tree at a commit the carry squashed away still stands, and a rejection only ever
+  makes a test harder to accept); each REJECT
   keeps its own verdict file (`<runner>-<hash>.reject-<n>.md`, saying REJECT and naming its rejection's evaluator, sha
   and digest), and `check` requires as many files as rejections. A second REJECT sets `"needs_rewrite": true`, prints the `escalate:`
   line and appends it to `$FEATURE_GATE_ESCALATIONS` when that names a file (opened without following a link; no path
@@ -305,13 +308,24 @@ convention the release's `b-` live check; the gate does not check whose run it w
 matter `item`, `change` (the item's exemption's own words above,
 exactly, so the record holds for that exemption and no other: an exemption edited after the live check is a new one,
 and its live verdict no longer holds), `run` (the live run's id), `sha` (the deployed commit, 40 hex digits; it must be
-a commit of this repository, on any line: the deploy may be of the landing branch, so it need not be HEAD or an
-ancestor of it; this proves only that the commit exists), `time` (when it ran, `YYYY-MM-DDTHH:MM:SSZ`, UTC; checked
-for its form only), `evidence` (the run's own output: a file under `docs/live-checks/<item>/`, a regular file of the
-tree never reached through a link, that git also holds in its index, tracked or staged, since an untracked file
-would pass a local check and fail on a clean checkout; and its text names the record's `run` and `sha`, so another
-tracked file, or the output of another deploy, is no evidence),
-`result` (`pass`: nothing else closes anything) and `recorded_by` (a session id), then `## Reasons`.
+a commit of this repository that holds the item's release: the deploy may be of the landing branch, so it need not be
+HEAD or an ancestor of it; the gate's reading of the owner's "the deployed sha descends from the item's release" is
+that the commit's own `CHANGELOG.md` heads this line's release, outside a code fence, unsuffixed or suffixed with
+this line's name, as a landing branch keeps it; another line's release of the same number, such as `(voc-wiki)`, is
+not this one; a deploy whose CHANGELOG lacks it is refused), `time` (when it ran,
+`YYYY-MM-DDTHH:MM:SSZ`, UTC; checked for its form only), `evidence` (the run's own output: a file under
+`docs/live-checks/<item>/`, a regular file of the tree never reached through a link, that git also holds in its
+index, tracked or staged, since an untracked file would pass a local check and fail on a clean checkout; and its text
+names the record's `run`, as a whole id (`-`, `_` and `.` are part of an id, so the output of `b-live-41` never names
+`b-live-4`), and its `sha`, so another tracked file, or the output of another run or deploy, is no evidence),
+`result` (`pass`: nothing else closes anything) and `recorded_by` (a session id that shares no root with the
+exemption's `proposed_by`: another session records the live verdict, as another session reviews the exemption; like
+every session rule here it stops an honest mistake, not a session that names itself otherwise), then `## Reasons`.
+
+Why the release is read off the deployed commit rather than checked by ancestry: one release commit is not well
+defined (a release still staged has none, and a squash landing makes a second copy), and the line's rule of one
+CHANGELOG entry per change keeps the entry with its code. Descending from the exemption's `reviewed_at` would not do
+either: a review may be given on the staged tree, before the release's own commit.
 
 ```
 python3 scripts/feature_gate.py live-verdict --item 7.101.00 --run b-live-41 --sha <deployed commit> \
@@ -323,10 +337,12 @@ writes it, with `recorded_by` the session (`--session`, else `$FEATURE_GATE_SESS
 would not hold (`check`'s own rule, before anything is written); a later live check replaces the record (git keeps
 the earlier). In `check`, a live verdict that does not hold is a problem on its item (`live verdict: …`), and so is
 one beside any other exemption or beside an exemption whose review does not hold: it closes nothing, never silently.
-What it does not prove: that the run really passed, that it was the `b-` check, or that the deploy held the item's
-code. Like a verdict's evidence, the record and its evidence file are checked as written; the run's own log is the
-evidence a reviewer reads. Allowed for now, pending the owner: any session may record it (the exemption's proposer
-too), a run before the exemption's review counts, and so does any commit of the repository as the deployed sha.
+What it does not prove: that the run really passed, or that it was the `b-` check; that the deployed commit holds the
+release is read from its CHANGELOG, not from the code it ran (a heading added by hand, or a commit never pushed,
+passes). Like a verdict's evidence, the record and its evidence
+file are checked as written; the run's own log is the evidence a reviewer reads. Allowed for now, pending the owner: a
+run before the exemption's review counts, a `time` in the future counts (it is checked for its form only), and
+nothing checks that the run was the `b-` check.
 
 ## The verdicts
 

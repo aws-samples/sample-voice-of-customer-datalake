@@ -49,6 +49,9 @@ Another branch's own release.
 Main's release, after the first suffixed heading.
 """
 
+# The CHANGELOG of a commit from before 7.76.00 was released (its section not there yet).
+BEFORE_7_76 = CHANGELOG.split('## [7.76.00]', 1)[0] + '## [7.75.01]' + CHANGELOG.split('## [7.75.01]', 1)[1]
+
 PYTEST_FILE = '''import pytest
 
 
@@ -198,13 +201,15 @@ REF = 'origin/voc-multiplayer'
 class FakeGit:
     """The git calls the program makes, answered from memory. ``chain`` is the history, oldest first (each commit
     the parent of the next; the last is HEAD), ``ref`` the commit the base ref names (None: it does not exist here),
-    ``files`` each commit's files (the base branch's at ``ref`` by default)."""
+    ``files`` each commit's files (the base branch's at ``ref`` by default). Every commit here (the chain and the
+    forks) holds the planted CHANGELOG unless ``files`` or ``changelogs`` (commit -> its CHANGELOG.md) say else."""
 
     def __init__(self, base: dict[str, str] | None = None, *, chain: tuple[str, ...] = (BASE_SHA, SHA, HEAD),
                  ref: str | None = BASE_SHA, files: dict[str, dict[str, str]] | None = None,
                  missing: tuple[str, ...] = (), forks: dict[str, str] | None = None,
                  head2: str | None = None, history: tuple[str, ...] = (),
-                 staged: dict[str, str] | None = None) -> None:
+                 staged: dict[str, str] | None = None, changelogs: dict[str, str] | None = None) -> None:
+        self.changelogs = changelogs or {}
         # The index: path -> mode ('100644', '120000', …). None: the planted live check's evidence is tracked (as a
         # real repository's would be); {}: nothing is in the index.
         self.staged = {LIVE_EVIDENCE: '100644'} if staged is None else staged
@@ -254,7 +259,11 @@ class FakeGit:
         commit, _, path = args[-1].partition(':')
         if path == 'package.json' and commit in self._history_shas():
             return json.dumps({'version': self.history[int(commit, 16) - 1]})
-        return self.files.get(self._resolve(commit) or '', {}).get(path)
+        sha = self._resolve(commit)
+        text = self.files.get(sha or '', {}).get(path)
+        if text is None and path == 'CHANGELOG.md' and sha is not None:
+            return self.changelogs.get(sha, CHANGELOG)
+        return text
 
     def _cat_file(self, args: list[str]) -> str | None:
         commit, _, path = args[-1].partition(':')
