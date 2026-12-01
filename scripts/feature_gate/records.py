@@ -67,6 +67,29 @@ def write(root: Path, rel: str, front: dict[str, str], reasons: str) -> None:
     _write(root, rel, FRONT, front, reasons)
 
 
+def sign(root: Path, rel: str, front: dict[str, str]) -> str:
+    """Write ``front`` as the record's front matter and leave every line after it exactly as it was (a reviewer's own
+    ``## Review`` beside the proposer's ``## Reasons``, say), so signing a record never drops or moves a section. The
+    front matter ends where verdict.parse ends it (the first line after the opening one that is ``---`` once
+    stripped, so a closing ``--- `` too), never at a later ``---`` rule in the body. Returns the record's text as it
+    was read, for a refused review to put back (``restore``). The text is read and written with LF line endings, as
+    the gate always wrote its records: a CRLF record comes back LF."""
+    old = (root / rel).read_text(encoding='utf-8')
+    lines = old.split('\n')
+    stripped = [ln.strip() for ln in lines]
+    if not lines or stripped[0] != '---' or '---' not in stripped[1:]:
+        raise ValueError(f'{rel}: no front matter to sign')
+    end = 1 + stripped[1:].index('---')
+    block = ['---', *[f'{key}: {front.get(key, "")}' for key in FRONT], '---']
+    registry.write_file(root / rel, '\n'.join([*block, *lines[end + 1:]]), root=root)
+    return old
+
+
+def restore(root: Path, rel: str, text: str) -> None:
+    """Put a record back as ``sign`` read it (LF line endings)."""
+    registry.write_file(root / rel, text, root=root)
+
+
 def write_live(root: Path, rel: str, front: dict[str, str], reasons: str) -> None:
     _write(root, rel, LIVE_FRONT, front, reasons)
 

@@ -5409,6 +5409,29 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.207.01",
+      "aliases": [
+        "7.207.1"
+      ],
+      "title": "Tooling only: the roadmap gate's review-change keeps every section of the record it signs.",
+      "source": {
+        "changelog": "7.207.01",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "The change touches no product root: only the gate program (scripts/feature_gate/records.py and cli.py), its tests, the CHANGELOG and the versions. Its test runs in the features: roadmap gate step: test_cli.py::test_review_change_keeps_every_section_of_the_record, red on the old code at its own assertion (the Review section gone after a refused review put the record back), green with the record written back whole; 623 gate tests pass.",
+        "proposed_by": "voc-lead-3h/gate-c",
+        "reviewed_by": "voc-eval/108",
+        "reviewed_at": "ad937b79e"
+      }
     }
   ]
 }

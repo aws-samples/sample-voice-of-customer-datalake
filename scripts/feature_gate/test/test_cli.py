@@ -556,6 +556,50 @@ def test_a_change_is_proposed_by_one_session_and_reviewed_by_another(repo: Path,
     assert 'decision' not in check_with(repo, git, capsys)[1]
 
 
+def proposed_record(repo: Path) -> tuple[planted.FakeGit, Path, str, str]:
+    """Based, 7.76.00 lowered to plumbing and that change proposed (unreviewed): the git, the decision record's path,
+    its front matter's lines and its body."""
+    git = based(repo)
+    set_item(repo, '7.76.00', kind='plumbing')
+    assert propose(repo) == 0
+    rel = repo / 'docs/test-verdicts/7.76.00/decision.md'
+    front, body = rel.read_text().split('---\n', 2)[1:]
+    return git, rel, front, body
+
+
+def test_review_change_keeps_every_section_of_the_record(repo: Path, capsys: pytest.CaptureFixture[str]):
+    """An evaluator's own section (a ``## Review`` beside the proposer's ``## Reasons``) survives the review that
+    signs the record, and the restore of a refused one: the record is written back whole, never as Reasons alone."""
+    git, rel, front, body = proposed_record(repo)
+    # A note above Reasons, then Reasons, then two sections of the reviewer's own, in that order.
+    body = '\n## Context\n\nBefore the proposal.\n' + body + (
+        '\n## Review\n\nRe-ran the four seam-off tests on the change: green.\n\n## Seen\n\nThe registry diff.\n')
+    rel.write_text(f'---\n{front}---\n{body}')
+    before = rel.read_text()
+    assert review_change(repo, session='h2/b') == 2   # refused: the record (LF, as the gate writes) is put back as read
+    assert rel.read_text() == before
+    assert review_change(repo) == 0
+    signed = rel.read_text()
+    assert signed.split('---\n', 2)[2] == body           # signing rewrites the front matter only
+    record = verdict.parse(signed)
+    assert (record.front['reviewer'], record.sections.get('Review'), record.sections.get('Reasons')) == (
+        'eval-1/a', 'Re-ran the four seam-off tests on the change: green.', 'It adds no route.')
+    assert list(record.sections) == ['Context', 'Reasons', 'Review', 'Seen']
+    assert 'decision' not in check_with(repo, git, capsys)[1]
+
+
+def test_review_change_ends_the_front_matter_where_the_parser_does(repo: Path):
+    """A closing ``--- `` (a trailing space) ends the front matter for the parser; a later ``---`` rule in the body
+    never does, so signing keeps every line after the first closing one, the rule and the sections around it too."""
+    _, rel, front, body = proposed_record(repo)
+    body = '\n## Context\n\nBefore the rule.\n\n---\n' + body
+    rel.write_text(f'---\n{front}--- \n{body}')
+    assert review_change(repo) == 0
+    signed = rel.read_text()
+    assert signed.split('\n', len(front.splitlines()) + 2)[-1] == body
+    assert list(verdict.parse(signed).sections) == ['Context', 'Reasons']
+
+
 def test_a_reviewed_sha_must_descend_from_the_base_branch(repo: Path, capsys: pytest.CaptureFixture[str]):
     old = 'a' * 40
     git = planted.FakeGit(base=planted.base_from(planted.plant(repo)), chain=(old, planted.BASE_SHA, planted.SHA, planted.HEAD))

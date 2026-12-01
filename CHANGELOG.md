@@ -17,6 +17,23 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.207.01] - 2026-12-01
+
+Tooling only: the roadmap gate's `review-change` keeps every section of the record it signs. A change of the gate
+program, no product change.
+
+### Fixed
+
+- **A reviewer's own section of a decision record no longer disappears when it is signed.** `review-change` wrote
+  the record back with its `## Reasons` section only, so a `## Review` (or any other section) an evaluator had added
+  to `docs/test-verdicts/<item>/decision.md`, `retire-<id>.md` or `rewrite-<id>.md` was dropped by the very command
+  that records the review, and so was it when a refused review put the record back. Signing now rewrites the front
+  matter only, ending it where the record's parser does, and keeps every line below it as written
+  (`scripts/feature_gate/records.py` `sign`); a refused review puts back the text it read (`restore`;
+  `scripts/feature_gate/cli.py` `cmd_review_change`). Line endings are read and written as LF, as the gate always
+  wrote its records, so a record saved with CRLF comes back with LF. Records written before this release that lost
+  their sections keep what they hold; nothing restores what was dropped.
+
 ## [7.207.00] - 2026-11-30
 
 The code knowledge base's indexer and its reader (slice KB-2 of the code knowledge base, docs/code-knowledge-base.md),

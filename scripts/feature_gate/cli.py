@@ -486,14 +486,14 @@ def cmd_review_change(ctx: Ctx, args: argparse.Namespace) -> int:
     if record is None:
         raise Refused(f'no decision record {rel} to review (propose-change first)')
     front = dict(record.front) | {'reviewer': session, 'sha': args.sha, 'tree': args.tree}
-    records.write(ctx.root, rel, front, record.sections.get('Reasons', ''))
+    was = records.sign(ctx.root, rel, front)   # the front matter only: every section below it stays as written
     problems, _ = records.problems(ctx.root, rel, item_id=args.item, change=front.get('change', ''), reviewer=session)
     problems = problems or gitio.sha_problems(ctx.git, args.sha)
     base = _read_base(ctx)
     if not problems and base.fork and not gitio.descends(ctx.git, base.fork, args.sha):
         problems = [f"the sha {args.sha} does not descend from the base branch's commit {base.fork}"]
     if problems:
-        records.write(ctx.root, rel, record.front, record.sections.get('Reasons', ''))   # back as it was
+        records.restore(ctx.root, rel, was)   # back exactly as it was
         raise Refused('\n  '.join(['the review does not hold:', *problems]))
     ctx.say(f'reviewed {front.get("change")!r} for {args.item} ({session} at {args.sha})')
     return 0
