@@ -152,6 +152,7 @@ ADMIN_ONLY: dict[str, frozenset[str]] = {
     # themselves.
     'agents_engineering_knowledge_routes.py': frozenset({
         'POST /agents/engineering/knowledge/<connection_id>/<package>/versions/<version>/approve',
+        'POST /agents/engineering/knowledge/<connection_id>/<package>/versions/<version>/reject',
         'POST /agents/engineering/tenets/<connection_id>/versions/<version>/accept',
         'POST /agents/engineering/tenets/<connection_id>/versions/<version>/reject',
         'POST /agents/engineering/docs/<connection_id>/publish',

@@ -1142,9 +1142,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts",
           "title": "workspace administration > a platform admin cannot create a workspace with the reserved slug default",
           "written_by": "voc-lead-3h/m0b",
-          "accepted_by": "voc-eval/111",
-          "accepted_at": "c86d8cde6",
-          "digest": "b5ab7a2b96d0f8a1cd739ec17e0dbfb0d3bd9dc67056184aaf0a2280367ad613",
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "c3041947e28bd66ae7cd9968d560f907aa9b0893d7dd528acccdda1859b68168",
           "verdict": "docs/test-verdicts/7.110.00/playwright-9ecf82deb291.md",
           "rejections": []
         }
@@ -1552,9 +1552,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/source-default-pii.spec.ts",
           "title": "sources without a profile: redact by default > mock: the legacy hint, Add at Redact, switch the default, save, reload; the contact notice",
           "written_by": "voc-p7110-00/author",
-          "accepted_by": "voc-eval/111",
-          "accepted_at": "c86d8cde6",
-          "digest": "8460e57c9ee70e83224bab02720a907f1e688a476a3fe055de9f62092c7ef7ac",
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "33722d0ea2b8daf2c7120ee3cbf45da6099205a4df3e23f3055cbf4c417d301e",
           "verdict": "docs/test-verdicts/7.122.00/playwright-3ad9fa37269f.md",
           "rejections": []
         }
@@ -2192,9 +2192,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/retention-windows.spec.ts",
           "title": "retention windows: the platform row > saving a window writes the platform row first, then profiles without windows",
           "written_by": "voc-m0c/author",
-          "accepted_by": "voc-eval/111",
-          "accepted_at": "c86d8cde6",
-          "digest": "96c5737c8ed096497a3283d6a5bd441095bda3ef01634ef56c6156da52d0fbbd",
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "400c650fc7b3dd54c978e6e8f5fed01b4f1e78aaa4ff21fe4a4303731700a464",
           "verdict": "docs/test-verdicts/7.133.00/playwright-c44bb215d057.md",
           "rejections": []
         }
@@ -2613,9 +2613,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts",
           "title": "workspace administration > a platform admin creates a workspace at the address suggested from its name",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/111",
-          "accepted_at": "c86d8cde6",
-          "digest": "b5ab7a2b96d0f8a1cd739ec17e0dbfb0d3bd9dc67056184aaf0a2280367ad613",
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "c3041947e28bd66ae7cd9968d560f907aa9b0893d7dd528acccdda1859b68168",
           "verdict": "docs/test-verdicts/7.162.00/playwright-a47709b01526.md",
           "rejections": []
         }
@@ -2750,9 +2750,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/erasure-board-ballots.spec.ts",
           "title": "erasure by email: the prioritization ballots > the verified account's ballots are erased and the row says how many",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/111",
-          "accepted_at": "c86d8cde6",
-          "digest": "c3b217a9ece48e621d8fbb4234f1688b22de6ccdaeed72ccd4b873c44298bb94",
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "069eb789bb17070df9a4bcd716e0ee75a21f570f9b5e9becb98d98e15e68c942",
           "verdict": "docs/test-verdicts/7.170.00/playwright-766062cdfb0c.md",
           "rejections": []
         }
@@ -2846,9 +2846,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/prioritization.spec.ts",
           "title": "prioritization and room voting > the setup button follows the board's own answer: the editor only to whom the save accepts",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/111",
-          "accepted_at": "c86d8cde6",
-          "digest": "98b68f5b19258180919f851123c4a871c4f17de7b89bec561f9539fd4d23a53a",
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "e474ab005608e0e08664049bc65006ee7b438336c3545f2330fa0ea781fc31f8",
           "verdict": "docs/test-verdicts/7.172.00/playwright-b7eb52081033.md",
           "rejections": []
         }
@@ -3369,9 +3369,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/csv-dataset-update.spec.ts",
           "title": "csv dataset update > the same file again links its unchanged rows to it, in the answer and the history",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/111",
-          "accepted_at": "c86d8cde6",
-          "digest": "bd51d85bda4df8252bcda54fc41e0c3102b1911b334d93f1531cbaedfc47fe37",
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "42a21d7d1526833f3651c68f28fb450101af157938f0cc8dbc5c4f686a3009d4",
           "verdict": "docs/test-verdicts/7.183.00/playwright-40f65cb074e0.md",
           "rejections": []
         }
@@ -3663,9 +3663,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/erasure-review-copies.spec.ts",
           "title": "erasure review list: uploads and stored copies > a stored copy is listed apart from uploads, saying why it was kept and that nothing was deleted",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/111",
-          "accepted_at": "c86d8cde6",
-          "digest": "88e789844e15356e6d6eb6254f08999ce7fbc7d57c1a01d644eaef2dfe5d0b88",
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "8491936e55f554cbeaa57cbec71eb376846c4440756df54a0e94fb2dc3c6e8f5",
           "verdict": "docs/test-verdicts/7.188.00/playwright-3fb0a32a5447.md",
           "rejections": []
         }
@@ -6005,9 +6005,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/knowledge-refresh-marks.spec.ts",
           "title": "the knowledge review: what a refresh kept and dropped > a kept document names the version and commit it came from, and a citation gone",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/111",
-          "accepted_at": "c86d8cde6",
-          "digest": "38655a3ac90f38cc717d0f605f41d797b5c4fcce1f5bc7da8a2c46bf5b54b6ba",
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "d674c0b600125f99be959c944b4f99ee494dec4d67653de0bca62ae7081ff92c",
           "verdict": "docs/test-verdicts/7.210.00/playwright-60bbc23f2aa0.md",
           "rejections": [],
           "replaced_by": "voc-mp-b/author",
@@ -6018,9 +6018,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/knowledge-refresh-marks.spec.ts",
           "title": "the knowledge review: what a refresh kept and dropped > a document learned again shows what it dropped",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/111",
-          "accepted_at": "c86d8cde6",
-          "digest": "38655a3ac90f38cc717d0f605f41d797b5c4fcce1f5bc7da8a2c46bf5b54b6ba",
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "d674c0b600125f99be959c944b4f99ee494dec4d67653de0bca62ae7081ff92c",
           "verdict": "docs/test-verdicts/7.210.00/playwright-d92cf03e225e.md",
           "rejections": [],
           "replaced_by": "voc-mp-b/author",
@@ -6234,6 +6234,258 @@
         }
       ],
       "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.212.00",
+      "aliases": [
+        "7.212.0"
+      ],
+      "title": "A knowledge-pack version can be rejected, with a reason: the administrator who reviews a refresh's draft can say no and why, beside Approve.",
+      "source": {
+        "changelog": "7.212.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_pack_reject.py::test_an_administrator_rejects_a_draft_with_its_reason_and_who_and_when",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "ec3e3c5e3a71eb01f27a7080da277d3fe33a4cd10c2a47e5e5ce72e72bb3fbd3",
+          "verdict": "docs/test-verdicts/7.212.00/pytest-eb3840c694b9.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_pack_reject.py::test_the_rejection_is_logged_without_content",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "ec3e3c5e3a71eb01f27a7080da277d3fe33a4cd10c2a47e5e5ce72e72bb3fbd3",
+          "verdict": "docs/test-verdicts/7.212.00/pytest-df75e8e17eb5.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_pack_reject.py::test_a_rejected_version_can_no_longer_be_approved",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "ec3e3c5e3a71eb01f27a7080da277d3fe33a4cd10c2a47e5e5ce72e72bb3fbd3",
+          "verdict": "docs/test-verdicts/7.212.00/pytest-daeea29c793f.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_pack_reject.py::test_only_a_draft_is_rejected",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "ec3e3c5e3a71eb01f27a7080da277d3fe33a4cd10c2a47e5e5ce72e72bb3fbd3",
+          "verdict": "docs/test-verdicts/7.212.00/pytest-0ceebf9ef072.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_pack_reject.py::test_only_an_administrator_rejects[who0]",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "ec3e3c5e3a71eb01f27a7080da277d3fe33a4cd10c2a47e5e5ce72e72bb3fbd3",
+          "verdict": "docs/test-verdicts/7.212.00/pytest-2554973ce6be.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_pack_reject.py::test_a_rejection_has_a_reason_of_at_most_its_bound[reason2]",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "ec3e3c5e3a71eb01f27a7080da277d3fe33a4cd10c2a47e5e5ce72e72bb3fbd3",
+          "verdict": "docs/test-verdicts/7.212.00/pytest-02704712e618.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_pack_reject.py::test_the_agents_never_read_a_rejected_version",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "ec3e3c5e3a71eb01f27a7080da277d3fe33a4cd10c2a47e5e5ce72e72bb3fbd3",
+          "verdict": "docs/test-verdicts/7.212.00/pytest-489a9f43d2b7.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_engineering_knowledge_reject.py::test_an_administrator_rejects_a_draft_and_it_shows_rejected_with_who_and_why",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "c61e6df3926d0de668a30a92cf645afdcfb2799859bc5194e1e31c6ed3cffc33",
+          "verdict": "docs/test-verdicts/7.212.00/pytest-64a81a167448.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_engineering_knowledge_reject.py::test_a_rejected_version_is_refused_approval_with_a_409",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "c61e6df3926d0de668a30a92cf645afdcfb2799859bc5194e1e31c6ed3cffc33",
+          "verdict": "docs/test-verdicts/7.212.00/pytest-02b822a12f29.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_engineering_knowledge_reject.py::test_a_rejection_says_why_in_bounded_text_and_nothing_else[body0]",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "c61e6df3926d0de668a30a92cf645afdcfb2799859bc5194e1e31c6ed3cffc33",
+          "verdict": "docs/test-verdicts/7.212.00/pytest-85723b8604fb.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_engineering_knowledge_reject.py::test_only_an_administrator_acting_for_themselves_rejects[claims0]",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "c61e6df3926d0de668a30a92cf645afdcfb2799859bc5194e1e31c6ed3cffc33",
+          "verdict": "docs/test-verdicts/7.212.00/pytest-35610b16784c.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_engineering_knowledge_reject.py::test_an_unknown_version_is_404",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "c61e6df3926d0de668a30a92cf645afdcfb2799859bc5194e1e31c6ed3cffc33",
+          "verdict": "docs/test-verdicts/7.212.00/pytest-9789b0d4b037.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx",
+          "name": "Knowledge review: Reject > rejects the draft with the reason, sending nothing else",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b1a820c522460966e7a276a0ebad6a8af5045af1d776d83a16181a193db1a8d8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx",
+          "name": "Knowledge review: Reject > asks for a reason before it sends anything",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b1a820c522460966e7a276a0ebad6a8af5045af1d776d83a16181a193db1a8d8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx",
+          "name": "Knowledge review: Reject > cancels back to the Reject button",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b1a820c522460966e7a276a0ebad6a8af5045af1d776d83a16181a193db1a8d8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx",
+          "name": "Knowledge review: Reject > on a 409 says the version moved",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b1a820c522460966e7a276a0ebad6a8af5045af1d776d83a16181a193db1a8d8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx",
+          "name": "Knowledge review: a rejected version > shows as Rejected with who, when and why, and offers no Approve or Reject",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b1a820c522460966e7a276a0ebad6a8af5045af1d776d83a16181a193db1a8d8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_pack_reject.py::test_a_version_approved_between_the_read_and_the_write_is_not_rejected",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "ec3e3c5e3a71eb01f27a7080da277d3fe33a4cd10c2a47e5e5ce72e72bb3fbd3",
+          "verdict": "docs/test-verdicts/7.212.00/pytest-9e6ca24c984d.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_pack_reject.py::test_the_approval_with_its_docs_refuses_a_rejected_version_before_it_renders",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "ec3e3c5e3a71eb01f27a7080da277d3fe33a4cd10c2a47e5e5ce72e72bb3fbd3",
+          "verdict": "docs/test-verdicts/7.212.00/pytest-6bf521b21681.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx",
+          "name": "Knowledge review: Reject > puts focus in the reason when it opens, and back on its button when it is cancelled",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fcfe14a70735db756be8e349055df058974c365c78ecc9d47722eb36fe69c781",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/knowledge-reject.spec.ts",
+          "title": "the knowledge review: reject a version with a reason > Reject asks why before it sends anything",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "0031e47df6ae8549faca688996bdda30515b83c905d7681201c0d2837b1a5fae",
+          "verdict": "docs/test-verdicts/7.212.00/playwright-221ad4aed6cf.md",
+          "rejections": []
+        },
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/knowledge-reject.spec.ts",
+          "title": "the knowledge review: reject a version with a reason > a rejected version shows who and why, and can no longer be approved",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/113",
+          "accepted_at": "560b1667f",
+          "digest": "0031e47df6ae8549faca688996bdda30515b83c905d7681201c0d2837b1a5fae",
+          "verdict": "docs/test-verdicts/7.212.00/playwright-228e1831d195.md",
+          "rejections": []
+        }
+      ],
       "exemption": null
     }
   ]

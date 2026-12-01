@@ -3003,7 +3003,8 @@
     "versionOption": "v{{version}} · {{status}}",
     "status": {
       "draft": "Entwurf",
-      "approved": "Freigegeben"
+      "approved": "Freigegeben",
+      "rejected": "Abgelehnt"
     },
     "inUse": "In Verwendung",
     "byAgent": "Von einem Agenten geschrieben",
@@ -3033,6 +3034,15 @@
     "stale": "Die Version oder die freigegebene hat sich geändert, seit Sie sie gelesen haben. Lesen Sie sie erneut, bevor Sie freigeben.",
     "readAgain": "Erneut lesen",
     "approveFailed": "Die Freigabe konnte nicht gespeichert werden. Versuchen Sie es gleich noch einmal.",
+    "reject": "v{{version}} ablehnen",
+    "rejectReason": "Warum lehnen Sie sie ab?",
+    "rejectConfirm": "Ablehnen",
+    "rejectCancel": "Abbrechen",
+    "rejectReasonRequired": "Sagen Sie kurz, warum.",
+    "rejected": "v{{version}} abgelehnt.",
+    "rejectedBy": "Abgelehnt von {{who}}, {{at}}: {{reason}}",
+    "rejectStale": "Die Version hat sich geändert, seit Sie sie gelesen haben. Lesen Sie sie erneut, bevor Sie sie ablehnen.",
+    "rejectFailed": "Die Ablehnung konnte nicht gespeichert werden. Versuchen Sie es gleich noch einmal.",
     "refused": "Die Freigabe wurde abgelehnt: {{message}}",
     "publish": {
       "title": {

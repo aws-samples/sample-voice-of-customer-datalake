@@ -7,13 +7,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { renderWithQueryClient } from '@test/query-client'
-import { TestRouter } from '@test/TestRouter'
 import { at } from '@test/defined'
-import { resetFetchApi, routeFetchApi, sentFetchApiBody } from '@test/fetchApiRoutes'
+import { resetFetchApi, sentFetchApiBody } from '@test/fetchApiRoutes'
 import { ApiError } from '../../../lib/errors'
 import type { RouteHandler } from '@test/fetchApiRoutes'
 import { BASE, version } from '@test/knowledgeReviewFixtures'
+import { renderKnowledgeReview } from '@test/knowledgeReviewRender'
 
 vi.mock('../../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
 
@@ -26,13 +25,12 @@ const documents = (number: number) => ({ connection: 'storefront', version: vers
     glossary: '# Glossary\n\nA *pack* is what the agents know.\n' } })
 
 function renderReview(routes: Record<string, RouteHandler> = {}) {
-  routeFetchApi({
+  renderKnowledgeReview(KnowledgeReview, {
     [`GET ${BASE}`]: () => OVERVIEW,
     [`GET ${BASE}/%3D2E/versions/1`]: () => documents(1),
     [`GET ${BASE}/%3D2E/versions/2`]: () => documents(2),
     ...routes,
-  }, { missStatus: 500 })
-  renderWithQueryClient(<TestRouter><KnowledgeReview connection="storefront" /></TestRouter>)
+  })
 }
 
 beforeEach(() => { resetFetchApi() })

@@ -134,7 +134,7 @@ def put_once(client: Any, table: str, item: Mapping[str, Any]) -> bool:
     return True
 
 
-def transact_or_refuse(client: Any, items: list[dict[str, Any]], refused: Exception) -> None:
+def transact_or_refuse(client: Any, items: Sequence[Mapping[str, Any]], refused: Exception) -> None:
     """``items`` in one transaction; ``refused`` raised (from the error) when one of their conditions failed."""
     try:
         client.transact_write_items(TransactItems=items)

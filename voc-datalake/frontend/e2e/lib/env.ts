@@ -84,6 +84,8 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   'erasure-review-copies',
   // 7.210.00: the knowledge review shows what a refresh kept and dropped (the mock's marked v2; mock only).
   'knowledge-refresh-marks',
+  // The owner's 08:48: a knowledge-pack version rejected with a reason (writes a rejection; mock only).
+  'knowledge-reject',
 ]
 
 /** Matches a path of one of `MOCK_SPEC_NAMES` (Playwright `testMatch`). */

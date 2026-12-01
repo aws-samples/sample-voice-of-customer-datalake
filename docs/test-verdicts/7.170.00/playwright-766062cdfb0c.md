@@ -1,12 +1,12 @@
 ---
 item: 7.170.00
 test: voc-datalake/frontend/e2e/tests/erasure-board-ballots.spec.ts::erasure by email: the prioritization ballots > the verified account's ballots are erased and the row says how many
-digest: c3b217a9ece48e621d8fbb4234f1688b22de6ccdaeed72ccd4b873c44298bb94
+digest: 069eb789bb17070df9a4bcd716e0ee75a21f570f9b5e9becb98d98e15e68c942
 verdict: ACCEPT
-evaluator: voc-eval/111
+evaluator: voc-eval/113
 author: voc-mp-c/author
-sha: c86d8cde6
-tree: 881b447345982b26a0e5c8eb368eef79cfa831fb
+sha: 560b1667f
+tree: bf2cfac68a91825b81f8aa8fc9428b2e2ae67161
 checks:
   tests_item: true
   real_path: true
@@ -110,3 +110,4 @@ After `erasureParts.tsx` was copied back and compared byte-identical to the stag
 - **Judged again** by voc-eval/88 on voc-lead's carry of 7.158.00 as 7.182.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 3b498d62, at b8936e74e; the spec or a file it imports moved, so its digest did): the same break, red at toBeVisible (49.3s), then green 3/3 (8.6 s, 8.4 s, 8.4 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/95 on voc-lead's carry of 7.188.00 onto 7.186.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 1932f7f5, at a6f0f548a; the spec or a file it imports moved, so its digest did): the same break, red at toBeVisible (49.5s), then green 3/3 (8.8 s, 9.3 s, 9.1 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 881b4473, at c86d8cde6; the spec or a file it imports moved, so its digest did): the same break, red at toBeVisible (50.6s), then green 3/3 (9.5 s, 8.9 s, 9.3 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
+- **Judged again** by voc-eval/113 on voc-lead's carry of 7.177.00 as 7.212.00 (env.ts's MOCK_SPEC_NAMES gains knowledge-reject; tree bf2cfac6, at 560b1667f; the spec or a file it imports moved, so its digest did): the same break, red at toBeVisible (49.5s), then green 3/3 (9.9 s, 13.5 s, 8.6 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.

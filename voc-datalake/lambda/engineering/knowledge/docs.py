@@ -32,6 +32,7 @@ from engineering.knowledge.render_docs import render_tenets as render_tenets_md
 from engineering.knowledge.store import (
     APPROVED,
     PACK_OBJECT,
+    REJECTED,
     Actor,
     PackConflict,
     PackError,
@@ -153,6 +154,9 @@ class KnowledgeDocs:
         current = self.packs.version(ws, connection, package, version)
         if current.status == APPROVED:
             return current, self.recorded(ws, connection)
+        if current.status == REJECTED:
+            # (refused before the render: a rejected version is never rendered for approval)
+            raise PackConflict(f'version {version} is rejected: it can no longer be approved')
         rendering, versions = self.with_approved(ws, connection, package, version)
         previous = self.recorded(ws, connection)
         number = (previous.version if previous else 0) + 1

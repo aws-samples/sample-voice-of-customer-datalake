@@ -4,6 +4,7 @@
 //   GET  /agents/engineering/knowledge/<conn>                          {connection, packages, rendering}
 //   GET  /agents/engineering/knowledge/<conn>/<pkg>/versions/<v>        {connection, version, documents, flagged}
 //   POST …/approve {}                                                   the version approved (409: moved, read it again)
+//   POST …/reject {reason}                                              the draft rejected with who and why (409: not a draft)
 //   GET  /agents/engineering/tenets/<conn>                              {connection, head, versions} (newest first)
 //   GET  /agents/engineering/tenets/<conn>/versions/<v>                 {connection, version, log}
 //   POST …/versions/<v>/accept|reject {expected_accepted, reason?}      409 when the accepted version moved (gap P)
@@ -62,6 +63,8 @@ const PACKS = {
   storefront: [
     { package: '.', segment: '=2E', approved: 1, versions: [packVersion('.', 1, 'approved'), packVersion('.', 2, 'draft')] },
     { package: 'packages/web', segment: 'packages=2Fweb', approved: null, versions: [packVersion('packages/web', 1, 'draft')] },
+    // (the owner's 08:48: a draft of its own for the reject's e2e, so rejecting it changes nothing another spec reads)
+    { package: 'packages/api', segment: 'packages=2Fapi', approved: null, versions: [packVersion('packages/api', 1, 'draft')] },
   ],
 };
 const RENDERING = { storefront: { kind: 'knowledge', version: 1, approved_by: 'admin-demo', approved_at: daysAgo(8) } };
@@ -175,11 +178,26 @@ function approve(connection, segment, raw) {
   const version = pkg?.versions.find((v) => v.version === Number(raw));
   if (!version) return [404, { error: 'no such version' }];
   if (version.status === 'approved') return [200, { connection, version, rendering_digest: null, rendering: RENDERING[connection] ?? null }];
+  if (version.status === 'rejected') return [409, { error: `version ${version.version} is rejected: it can no longer be approved` }];
   if (version.version < (pkg.approved ?? 0)) return [409, { error: READ_AGAIN }];
   Object.assign(version, { status: 'approved', approved_by: 'admin-demo', approved_by_name: ADMIN_NAME, approved_at: new Date().toISOString() });
   pkg.approved = version.version;
   RENDERING[connection] = { kind: 'knowledge', version: (RENDERING[connection]?.version ?? 0) + 1, approved_by: 'admin-demo', approved_at: version.approved_at };
   return [200, { connection, version, rendering_digest: 'c'.repeat(64), rendering: RENDERING[connection] }];
+}
+
+/** A draft rejected with the administrator's reason (the server's PackStore.reject): `{reason}`, 1-500 characters. */
+function rejectPack(connection, segment, raw, body) {
+  const keys = Object.keys(body);
+  if (keys.length !== 1 || keys[0] !== 'reason' || typeof body.reason !== 'string') return [400, { error: 'the body is {reason}' }];
+  if (body.reason.length > 500) return [400, { error: 'reason is text of at most 500 characters' }];
+  if (body.reason.trim() === '') return [400, { error: 'a rejection says why: reason is required' }];
+  const version = packOf(connection, segment)?.versions.find((v) => v.version === Number(raw));
+  if (!version) return [404, { error: 'no such version' }];
+  if (version.status !== 'draft') return [409, { error: `version ${version.version} is ${version.status}: only a draft is rejected` }];
+  Object.assign(version, { status: 'rejected', rejected_by: 'admin-demo', rejected_by_name: ADMIN_NAME, rejected_at: new Date().toISOString(),
+    rejected_reason: body.reason.split(/\s+/).filter(Boolean).join(' ') });
+  return [200, { connection, version }];
 }
 
 function decide(connection, raw, decision, body) {
@@ -199,7 +217,7 @@ function decide(connection, raw, decision, body) {
 }
 
 const KNOWLEDGE_PATH = /^\/agents\/engineering\/knowledge\/([^/]+)$/;
-const PACK_PATH = /^\/agents\/engineering\/knowledge\/([^/]+)\/([^/]+)\/versions\/([^/]+)(\/approve)?$/;
+const PACK_PATH = /^\/agents\/engineering\/knowledge\/([^/]+)\/([^/]+)\/versions\/([^/]+)(?:\/(approve|reject))?$/;
 const TENETS_PATH = /^\/agents\/engineering\/tenets\/([^/]+)$/;
 const TENETS_VERSION_PATH = /^\/agents\/engineering\/tenets\/([^/]+)\/versions\/([^/]+)(?:\/(accept|reject))?$/;
 const PREVIEW_PATH = /^\/agents\/engineering\/docs\/([^/]+)\/preview$/;
@@ -220,7 +238,8 @@ function routeOf(url) {
   }
   const pack = PACK_PATH.exec(path);
   if (pack) {
-    if (pack[4]) return { method: 'POST', connection: pack[1], body: () => approve(pack[1], pack[2], pack[3]) };
+    if (pack[4] === 'approve') return { method: 'POST', connection: pack[1], body: () => approve(pack[1], pack[2], pack[3]) };
+    if (pack[4] === 'reject') return { method: 'POST', connection: pack[1], body: (body) => rejectPack(pack[1], pack[2], pack[3], body) };
     return { method: 'GET', connection: pack[1], answer: () => packAnswer(pack[1], pack[2], pack[3]) };
   }
   const tenets = TENETS_VERSION_PATH.exec(path);

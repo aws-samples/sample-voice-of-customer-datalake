@@ -6,6 +6,8 @@ approval, its tenets and their acceptance, and the pull request of the docs an a
     POST /agents/engineering/knowledge/<connection>/<package>/versions/<version>/approve {}
                                                                                       -> {connection, version, rendering_digest,
                                                                                           rendering}
+    POST /agents/engineering/knowledge/<connection>/<package>/versions/<version>/reject {reason}
+                                                                                      -> {connection, version}
     GET  /agents/engineering/tenets/<connection>                                      -> {connection, head, versions}
     GET  /agents/engineering/tenets/<connection>/versions/<version>                    -> {connection, version, log}
     POST /agents/engineering/tenets/<connection>/versions/<version>/accept {expected_accepted, reason?}
@@ -233,6 +235,7 @@ def pack_overview(client: Any, table: str, connection: str) -> list[dict[str, An
             'versions': []})
         entry['versions'].append(version.view())
     _named([view for entry in packages.values() for view in entry['versions']], 'approved_by')
+    _named([view for entry in packages.values() for view in entry['versions']], 'rejected_by')
     return sorted(packages.values(), key=lambda entry: (entry['package'] != '.', entry['package']))
 
 
@@ -257,7 +260,8 @@ def get_engineering_knowledge_version(connection_id: str, package: str, version:
     _admin()
     connection, path, number = _connection(connection_id), _package(package), _version(version)
     loaded = _call(lambda: _packs().load(WS, connection, path, number))
-    return {'connection': connection, 'version': _named([loaded.version.view()], 'approved_by')[0],
+    return {'connection': connection,
+            'version': _named(_named([loaded.version.view()], 'approved_by'), 'rejected_by')[0],
             'documents': dict(loaded.documents),
             'flagged': len(loaded.pack.flagged)}
 
@@ -280,6 +284,30 @@ def approve_engineering_knowledge_version(connection_id: str, package: str, vers
         'connection_id': connection, 'version': number, 'rendering': rendering.version if rendering else None})
     return {'connection': connection, 'version': _named([approved.view()], 'approved_by')[0], 'rendering_digest': approved.rendering_digest or None,
             'rendering': None if rendering is None else rendering.view()}
+
+
+def _rejection(body: Mapping[str, Any]) -> str:
+    """A pack rejection's body: ``{reason}``, the administrator's words (required, at most ``MAX_REASON``)."""
+    if set(body) != {'reason'}:
+        raise ValidationError('the body is {reason}')
+    reason = _reason(body)
+    if not reason.strip():
+        raise ValidationError('a rejection says why: reason is required')
+    return reason
+
+
+@app.post('/agents/engineering/knowledge/<connection_id>/<package>/versions/<version>/reject')
+@tracer.capture_method(capture_response=False)
+def reject_engineering_knowledge_version(connection_id: str, package: str, version: str):
+    """``{reason}``: an administrator rejects a draft (``PackStore.reject``, the owner's 08:48): it stays, marked
+    rejected with who, when and why, can no longer be approved, and the agents never read it. 409 when the version is
+    not a draft (approved, rejected, or changed since the screen read it)."""
+    caller = _admin()
+    connection, path, number = _connection(connection_id), _package(package), _version(version)
+    reason = _rejection(json_object_body(app))
+    rejected = _call(lambda: _packs().reject(WS, connection, path, number, _person(caller), reason), NOT_SAVED)
+    logger.info('engineering: a knowledge pack version rejected', extra={'connection_id': connection, 'version': number})
+    return {'connection': connection, 'version': _named(_named([rejected.view()], 'approved_by'), 'rejected_by')[0]}
 
 
 # --- the tenets -----------------------------------------------------------------------------------------------------

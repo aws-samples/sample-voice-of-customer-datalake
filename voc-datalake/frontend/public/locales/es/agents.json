@@ -3022,7 +3022,8 @@
     "versionOption": "v{{version}} · {{status}}",
     "status": {
       "draft": "Borrador",
-      "approved": "Aprobada"
+      "approved": "Aprobada",
+      "rejected": "Rechazada"
     },
     "inUse": "En uso",
     "byAgent": "Escrito por un agente",
@@ -3052,6 +3053,15 @@
     "stale": "La versión o la aprobada cambiaron desde que las leíste. Vuelve a leerlas antes de aprobar.",
     "readAgain": "Volver a leer",
     "approveFailed": "No se pudo guardar la aprobación. Vuelve a intentarlo en un momento.",
+    "reject": "Rechazar v{{version}}",
+    "rejectReason": "¿Por qué la rechaza?",
+    "rejectConfirm": "Rechazar",
+    "rejectCancel": "Cancelar",
+    "rejectReasonRequired": "Diga el motivo en pocas palabras.",
+    "rejected": "v{{version}} rechazada.",
+    "rejectedBy": "Rechazada por {{who}}, {{at}}: {{reason}}",
+    "rejectStale": "La versión cambió desde que la leyó. Vuelva a leerla antes de rechazarla.",
+    "rejectFailed": "No se pudo guardar el rechazo. Inténtelo de nuevo en un momento.",
     "refused": "Se rechazó la aprobación: {{message}}",
     "publish": {
       "title": {

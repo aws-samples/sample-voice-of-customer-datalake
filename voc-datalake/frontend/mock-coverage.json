@@ -6603,6 +6603,17 @@
   },
   {
     "file": "api/engineeringKnowledgeApi.ts",
+    "method": "POST",
+    "call": "rejectPath(connection, segment, version)",
+    "probes": [
+      {
+        "path": "/agents/engineering/knowledge/storefront/packages%3D2Fapi/versions/1/reject",
+        "body": { "reason": "The architecture misreads the routes." }
+      }
+    ]
+  },
+  {
+    "file": "api/engineeringKnowledgeApi.ts",
     "method": "GET",
     "call": "tenetsPath(connection)",
     "probes": [

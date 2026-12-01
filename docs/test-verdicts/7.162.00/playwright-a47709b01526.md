@@ -1,12 +1,12 @@
 ---
 item: 7.162.00
 test: voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts::workspace administration > a platform admin creates a workspace at the address suggested from its name
-digest: b5ab7a2b96d0f8a1cd739ec17e0dbfb0d3bd9dc67056184aaf0a2280367ad613
+digest: c3041947e28bd66ae7cd9968d560f907aa9b0893d7dd528acccdda1859b68168
 verdict: ACCEPT
-evaluator: voc-eval/111
+evaluator: voc-eval/113
 author: voc-mp-b/author
-sha: c86d8cde6
-tree: 881b447345982b26a0e5c8eb368eef79cfa831fb
+sha: 560b1667f
+tree: bf2cfac68a91825b81f8aa8fc9428b2e2ae67161
 checks:
   tests_item: true
   real_path: true
@@ -110,3 +110,4 @@ Restored from a byte copy (`cmp` equal to the staged file; vite reloaded it), th
 - **Judged again** by voc-eval/88 on voc-lead's carry of 7.158.00 as 7.182.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 3b498d62, at b8936e74e; the spec or a file it imports moved, so its digest did): the same break, red at toBeFocused (17.2s), then green 3/3 (2.6 s, 2.5 s, 2.5 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/95 on voc-lead's carry of 7.188.00 onto 7.186.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 1932f7f5, at a6f0f548a; the spec or a file it imports moved, so its digest did): the same break, red at toBeFocused (17.4s), then green 3/3 (2.8 s, 3.1 s, 3.2 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 881b4473, at c86d8cde6; the spec or a file it imports moved, so its digest did): the same break, red at toBeFocused (17.3s), then green 3/3 (3.2 s, 3.3 s, 3.2 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
+- **Judged again** by voc-eval/113 on voc-lead's carry of 7.177.00 as 7.212.00 (env.ts's MOCK_SPEC_NAMES gains knowledge-reject; tree bf2cfac6, at 560b1667f; the spec or a file it imports moved, so its digest did): the same break, red at toBeFocused (17.2s), then green 3/3 (2.9 s, 2.5 s, 2.6 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.

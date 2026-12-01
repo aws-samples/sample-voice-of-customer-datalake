@@ -17,6 +17,76 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.212.00] - 2026-12-01
+
+A knowledge-pack version can be rejected, with a reason: the administrator who reviews a refresh's draft can say no
+and why, beside Approve.
+
+### Added
+
+- **Reject a knowledge-pack draft** (the owner's 08:48), built like the tenets' reject:
+  - `POST /agents/engineering/knowledge/<connection>/<package>/versions/<version>/reject {reason}`, administrators acting
+    for themselves only (403 otherwise; it is in the admin-only and deployment-scope route lists). The body is
+    exactly `{reason}`: 1-500 characters of text, required (400 for none, blank or too long, or anything else in the
+    body); 404 for an unknown version; 409 when it is not a draft (approved, rejected already, or changed meanwhile).
+  - `PackStore.reject` (`engineering/knowledge/store.py`): in one transaction, the version row marked `rejected` with
+    `rejected_by`, `rejected_at` and `rejected_reason` (its whitespace folded), conditional on it being a draft, and
+    a create-only `KPACKLOG#<package>#<version>#rejected` row with who, when, the version and why: never content. The
+    version stays (D1). `PackStore.approve` refuses a rejected version (409, "it can no longer be approved"). The
+    agents never read it: they read the approved version (`for_agent`), as before.
+  - The version's view and the overview carry `rejected_by`, `rejected_by_name` (the pool's name now, as approvals'),
+    `rejected_at` and `rejected_reason`.
+  - **The Understand step's review** (`KnowledgeReview.tsx`): **Reject vN** beside Approve on a draft opens "Why are
+    you rejecting it?" (a required reason, at most 500 characters; Reject with none says "Say why in a few words."
+    and sends nothing; Cancel closes it). A rejected version shows a Rejected badge and "Rejected by <name>, <when>:
+    <reason>", and offers neither Approve nor Reject. A 409 says the version changed and to read it again before
+    rejecting. Opening the form puts focus in the reason; Cancel returns it to the button (`aria-expanded`). Strings
+    in all nine locales.
+  - The approval with its docs (`knowledge/docs.py` `KnowledgeDocs.approve`) refuses a rejected version before it
+    renders (409), as the store does.
+  - No MCP tool: the knowledge pack's approve has none either, nor the tenets' decisions (an older gap than this
+    release; a follow-up, not parity).
+  - The dev mock: the reject route, and a draft of its own (storefront's `packages/api` v1) for the e2e.
+
+### Tests
+
+- `engineering/knowledge/test/test_pack_reject.py` (12): an administrator rejects a draft with its reason, who and
+  when; the log row holds who, when, the version and why, nothing else; a rejected version can no longer be
+  approved; only a draft is rejected; only an administrator (a member, an agent: refused, the version still a
+  draft); a reason of 1-500 characters (none, blank, 501: refused); the agents never read a rejected version. Red
+  first at their assertions on a stub with the new names and no behaviour: 9 of the 10 (the agents' read passes
+  either way and pins what stays). Two from the round-1 review, written after their fixes: a version approved
+  between the read and the write is not rejected (409, no log row); the approval with its docs refuses a rejected
+  version before it renders.
+- `api/test/test_agents_engineering_knowledge_reject.py` (11): the route rejects and the version reads rejected in
+  the version and the overview; approving it after is 409, rejecting it again 409; the body is `{reason}` in bounds
+  and nothing else (6 cases, 400, the version still a draft); only an administrator acting for themselves (403 for a
+  member and a delegated credential); an unknown version 404. Written after the store's change.
+- `frontend/src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx` (6, vitest): the reject sends `{reason}` only;
+  it asks for a reason before it sends anything; Cancel; focus into the reason on open and back to the button on
+  Cancel; a 409; a rejected version's line and no Approve or Reject.
+- `frontend/e2e/tests/knowledge-reject.spec.ts` (2, mock only, in `MOCK_SPEC_NAMES`): Reject asks why before it sends;
+  a rejected version shows who and why and can no longer be approved. Ran 2/2 on the dev mock (with
+  knowledge-refresh-marks.spec.ts 2/2), and 2/2 again after the round-1 changes.
+- The admin-only and deployment-scope route lists (test_route_admin_gates.py, cross_workspace_pending.py) name the
+  new route.
+
+### Open
+
+- No MCP tool for a pack's approve or reject (above).
+- A rejected version's documents still read "Changes to this are proposed, then accepted by an administrator." (the
+  document component's draft note): the "decided" note says "Accepted.", which a rejected version is not. A note of
+  its own for a rejected version is a follow-up.
+
+### Tenet check
+
+- Advanced: 3 (a person decides each draft both ways: approve or reject, and says why), D4 (who, when and why of
+  every rejection, logged, never content). Held: D1 (a rejected version stays), D7, D8 (one connection's pack, an
+  administrator acting for themselves), 4 (the rule in the server: the API refuses approving a rejected version
+  whatever the client does), 6 (an admin-only route, like its siblings), 7 (one transaction, no new read path). 1, 2,
+  5, D2, D3, D5, D6 untouched. What it is not: no change to approval's other checks, the reduce, the agents' read or
+  the published docs; no MCP tool.
+
 ## [7.211.00] - 2026-12-01
 
 A refresh never silently replaces a cited claim it contradicts: the previous version's claim is kept and the

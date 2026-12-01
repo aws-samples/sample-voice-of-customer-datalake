@@ -2949,7 +2949,8 @@
     "versionOption": "v{{version}} · {{status}}",
     "status": {
       "draft": "Draft",
-      "approved": "Approved"
+      "approved": "Approved",
+      "rejected": "Rejected"
     },
     "inUse": "In use",
     "byAgent": "Written by an agent",
@@ -2979,6 +2980,15 @@
     "stale": "The version or the approved one changed since you read them. Read it again before you approve.",
     "readAgain": "Read it again",
     "approveFailed": "The approval could not be saved. Try again in a moment.",
+    "reject": "Reject v{{version}}",
+    "rejectReason": "Why are you rejecting it?",
+    "rejectConfirm": "Reject",
+    "rejectCancel": "Cancel",
+    "rejectReasonRequired": "Say why in a few words.",
+    "rejected": "Rejected v{{version}}.",
+    "rejectedBy": "Rejected by {{who}}, {{at}}: {{reason}}",
+    "rejectStale": "The version changed since you read it. Read it again before you reject it.",
+    "rejectFailed": "The rejection could not be saved. Try again in a moment.",
     "refused": "The approval was refused: {{message}}",
     "publish": {
       "title": {

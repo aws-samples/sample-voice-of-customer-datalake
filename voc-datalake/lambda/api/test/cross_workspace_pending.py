@@ -138,6 +138,7 @@ PHASE_3: dict[str, frozenset[str]] = {
         'GET /agents/engineering/knowledge/<connection_id>',
         'GET /agents/engineering/knowledge/<connection_id>/<package>/versions/<version>',
         'POST /agents/engineering/knowledge/<connection_id>/<package>/versions/<version>/approve',
+        'POST /agents/engineering/knowledge/<connection_id>/<package>/versions/<version>/reject',
         'GET /agents/engineering/tenets/<connection_id>',
         'GET /agents/engineering/tenets/<connection_id>/versions/<version>',
         'POST /agents/engineering/tenets/<connection_id>/versions/<version>/accept',

@@ -1,12 +1,12 @@
 ---
 item: 7.210.00
 test: voc-datalake/frontend/e2e/tests/knowledge-refresh-marks.spec.ts::the knowledge review: what a refresh kept and dropped > a kept document names the version and commit it came from, and a citation gone
-digest: 38655a3ac90f38cc717d0f605f41d797b5c4fcce1f5bc7da8a2c46bf5b54b6ba
+digest: d674c0b600125f99be959c944b4f99ee494dec4d67653de0bca62ae7081ff92c
 verdict: ACCEPT
-evaluator: voc-eval/111
+evaluator: voc-eval/113
 author: voc-mp-b/author
-sha: c86d8cde6
-tree: 881b447345982b26a0e5c8eb368eef79cfa831fb
+sha: 560b1667f
+tree: bf2cfac68a91825b81f8aa8fc9428b2e2ae67161
 checks:
   tests_item: true
   real_path: true
@@ -15,7 +15,6 @@ checks:
   stable_3x: true
   runs_in_gate: true
 ---
-
 ## Item
 
 On the knowledge review an approver reads, a refresh's draft shows a kept document (Test strategy) with "Kept from version 1 (built from commit …)" and its gone citation marked "(not found at this refresh's commit)", and the switcher's segment for the shown document is the one pressed.
@@ -100,3 +99,4 @@ mock:
   and the suite's settle helper.
 - **runs_in_gate**: a test in the mock run's spec list (e2e/lib/env.ts MOCK_SPEC_NAMES), named exactly by `-g`; its
   skips (not the mock, not the admin) did not fire.**Judged** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (tree 881b4473, at c86d8cde6), the first record of this test here, on the break voc-eval/85 judged it on.
+- **Judged again** by voc-eval/113 on voc-lead's carry of 7.177.00 as 7.212.00 (env.ts's MOCK_SPEC_NAMES gains knowledge-reject; tree bf2cfac6, at 560b1667f; the spec or a file it imports moved, so its digest did): the same break, red at toHaveAttribute (18.7s), then green 3/3 (4.3 s, 3.5 s, 3.6 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.

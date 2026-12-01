@@ -3100,7 +3100,8 @@
     "versionOption": "v{{version}} · {{status}}",
     "status": {
       "draft": "Szkic",
-      "approved": "Zatwierdzona"
+      "approved": "Zatwierdzona",
+      "rejected": "Odrzucona"
     },
     "inUse": "Używana",
     "byAgent": "Napisane przez agenta",
@@ -3130,6 +3131,15 @@
     "stale": "Wersja lub zatwierdzona wersja zmieniła się od twojego odczytu. Odczytaj je ponownie, zanim zatwierdzisz.",
     "readAgain": "Odczytaj ponownie",
     "approveFailed": "Nie udało się zapisać zatwierdzenia. Spróbuj ponownie za chwilę.",
+    "reject": "Odrzuć v{{version}}",
+    "rejectReason": "Dlaczego ją odrzucasz?",
+    "rejectConfirm": "Odrzuć",
+    "rejectCancel": "Anuluj",
+    "rejectReasonRequired": "Napisz krótko, dlaczego.",
+    "rejected": "Odrzucono v{{version}}.",
+    "rejectedBy": "Odrzucił(a) {{who}}, {{at}}: {{reason}}",
+    "rejectStale": "Wersja zmieniła się od czasu, gdy ją przeczytałeś. Przeczytaj ją ponownie, zanim ją odrzucisz.",
+    "rejectFailed": "Nie udało się zapisać odrzucenia. Spróbuj ponownie za chwilę.",
     "refused": "Zatwierdzenie odrzucono: {{message}}",
     "publish": {
       "title": {

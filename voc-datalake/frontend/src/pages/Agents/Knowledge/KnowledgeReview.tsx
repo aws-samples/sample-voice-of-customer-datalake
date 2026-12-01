@@ -2,14 +2,15 @@
  * @fileoverview A repository's **Knowledge review** (§6.4 [52] step 3; the setup guide's Understand step): each
  * package's pack versions (`GET …/knowledge/<connection>`), the seven documents of one version at a time on the shared
  * document component (a `tabs-track` switcher on wide screens, a select on narrow ones; Contents on a long one), each
- * **compared with the approved version**, then **Approve** (the one primary; `POST …/approve`). There is no reject:
- * a version not approved stays. A 409 says the version or the approved one moved meanwhile: **Read it again**.
+ * **compared with the approved version**, then **Approve** (the one primary; `POST …/approve`) or **Reject** with a
+ * reason (`POST …/reject {reason}`, the owner's 08:48: the version stays, shows as rejected with who and why, and can
+ * no longer be approved). A 409 says the version or the approved one moved meanwhile: **Read it again**.
  * Once something is approved, **Open as a pull request** previews the `docs/agents/**` files and publishes them
  * (DocsPublishSheet.tsx).
  *
  * @module pages/Agents/Knowledge/KnowledgeReview
  */
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { GitPullRequest, Loader2 } from 'lucide-react'
@@ -114,12 +115,88 @@ function Approve({ connection, pkg, version }: Readonly<{ connection: string; pk
   )
 }
 
+/** The most a rejection's reason holds (the server's bound). */
+const MAX_REJECT_REASON = 500
+
+/**
+ * Reject a draft, with the administrator's reason (the owner's 08:48): the version stays, shows as rejected with who
+ * and why, can no longer be approved, and the agents never read it. A reason is required; a 409 means it moved.
+ */
+function Reject({ connection, pkg, version }: Readonly<{ connection: string; pkg: KnowledgePackage; version: PackVersion }>) {
+  const { t } = useTranslation('agents')
+  const queryClient = useQueryClient()
+  const reasonId = useId()
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState('')
+  const [missing, setMissing] = useState(false)
+  // (focus goes into the reason when the form opens, and back to its button when it closes)
+  const reasonRef = useRef<HTMLTextAreaElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const returning = useRef(false)
+  useEffect(() => {
+    if (open) reasonRef.current?.focus()
+    else if (returning.current) { buttonRef.current?.focus(); returning.current = false }
+  }, [open])
+  const reject = useMutation({
+    mutationFn: (text: string) => engineeringKnowledgeApi.rejectPack(connection, pkg.segment, version.version, text),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: engineeringKnowledgeKeys.connection(connection) }),
+  })
+  if (reject.isSuccess) return <p role="status" className="text-sm text-ok">{t('knowledge.rejected', { version: version.version })}</p>
+  if (!open) {
+    return (
+      <button ref={buttonRef} type="button" className="btn btn-secondary btn-sm" aria-expanded={false}
+        onClick={() => setOpen(true)}>
+        {t('knowledge.reject', { version: version.version })}
+      </button>
+    )
+  }
+  const submit = () => {
+    const text = reason.trim()
+    if (text === '') { setMissing(true); return }
+    if (!reject.isPending) reject.mutate(text)
+  }
+  const cancel = () => { returning.current = true; setOpen(false); setReason(''); setMissing(false); reject.reset() }
+  const stale = reject.isError && isKnowledgeStale(reject.error)
+  return (
+    <form className="w-full space-y-2" onSubmit={(event) => { event.preventDefault(); submit() }}>
+      <label htmlFor={reasonId} className="block text-[12px] font-semibold text-muted">{t('knowledge.rejectReason')}</label>
+      <textarea ref={reasonRef} id={reasonId} className="input w-full" rows={2} maxLength={MAX_REJECT_REASON} value={reason}
+        aria-invalid={missing} aria-describedby={missing ? `${reasonId}-missing` : undefined}
+        onChange={(event) => { setReason(event.target.value); setMissing(false) }} />
+      {missing && <p id={`${reasonId}-missing`} role="alert" className="text-sm text-danger">{t('knowledge.rejectReasonRequired')}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className="btn btn-secondary btn-sm" aria-disabled={reject.isPending}>
+          {reject.isPending && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}{t('knowledge.rejectConfirm')}
+        </button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={cancel}>{t('knowledge.rejectCancel')}</button>
+      </div>
+      {reject.isError && (
+        <p role="alert" className="text-sm text-danger">{stale ? t('knowledge.rejectStale') : t('knowledge.rejectFailed')}</p>
+      )}
+    </form>
+  )
+}
+
+/** Each status's badge (any other: muted). */
+const STATUS_BADGES: Readonly<Partial<Record<string, string>>> = { approved: 'badge badge-ok', rejected: 'badge badge-danger' }
+
+/** A rejected version's who, when and why. */
+function RejectedLine({ version }: Readonly<{ version: PackVersion }>) {
+  const { t } = useTranslation('agents')
+  const format = useSkillFormats()
+  if (version.status !== 'rejected' || version.rejected_at === null) return null
+  return (
+    <span>{t('knowledge.rejectedBy', { who: version.rejected_by_name ?? version.rejected_by,
+      at: format.at(version.rejected_at), reason: version.rejected_reason ?? '' })}</span>
+  )
+}
+
 function VersionLine({ version, approvedVersion }: Readonly<{ version: PackVersion; approvedVersion: number | null }>) {
   const { t } = useTranslation('agents')
   const format = useSkillFormats()
   return (
     <p className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
-      <span className={version.status === 'approved' ? 'badge badge-ok' : 'badge badge-muted'}>
+      <span className={STATUS_BADGES[version.status] ?? 'badge badge-muted'}>
         {t(`knowledge.status.${version.status}`, { defaultValue: version.status })}
       </span>
       {version.version === approvedVersion && <span className="badge badge-accent">{t('knowledge.inUse')}</span>}
@@ -129,6 +206,7 @@ function VersionLine({ version, approvedVersion }: Readonly<{ version: PackVersi
         <span>{t('knowledge.approvedBy', { who: version.approved_by_name ?? version.approved_by, at: format.at(version.approved_at) })}</span>
       )}
       {version.built_from !== '' && <span className="font-mono">{t('knowledge.builtFrom', { commit: version.built_from.slice(0, 12) })}</span>}
+      <RejectedLine version={version} />
     </p>
   )
 }
@@ -169,7 +247,12 @@ function PackageReview({ connection, pkg }: Readonly<{ connection: string; pkg: 
       <VersionLine version={version} approvedVersion={pkg.approved_version} />
       <KindSwitcher kind={kind} onChange={setKind} />
       <KindDocument connection={connection} pkg={pkg} version={version} kind={kind} view={comparable ? view : 'read'} />
-      {approvable(pkg, version) && <Approve key={version.version} connection={connection} pkg={pkg} version={version} />}
+      {approvable(pkg, version) && (
+        <div className="flex flex-wrap items-start gap-2">
+          <Approve key={version.version} connection={connection} pkg={pkg} version={version} />
+          <Reject key={`reject-${String(version.version)}`} connection={connection} pkg={pkg} version={version} />
+        </div>
+      )}
     </section>
   )
 }

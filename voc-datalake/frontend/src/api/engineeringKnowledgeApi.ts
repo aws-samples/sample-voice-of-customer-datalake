@@ -5,7 +5,9 @@
  *   and the docs' recorded rendering;
  * - `GET …/knowledge/<connection>/<package>/versions/<v>` → one version and its seven documents as Markdown;
  * - `POST …/approve` `{}` → the version approved, with the rendering its docs make; 409 when the version or the
- *   approved one moved since the screen read them ("read it again"). There is no reject: a version not approved stays;
+ *   approved one moved since the screen read them ("read it again"), or the version is rejected;
+ * - `POST …/reject` `{reason}` (the owner's 08:48) → the version rejected, with who and why; it stays, can no longer be
+ *   approved, and the agents never read it; 409 when it is not a draft;
  * - `GET /agents/engineering/tenets/<connection>` → the counter (the accepted version) and the newest versions;
  * - `GET …/tenets/<connection>/versions/<v>` → one version (`voc-tenets/1`: a summary and 1-30 tenets) and its events;
  * - `POST …/versions/<v>/accept|reject` `{expected_accepted, reason?}` (gap P): 409 "read it again" when the accepted
@@ -58,6 +60,11 @@ const PackVersionSchema = z.object({
   approved_by_name: maybeText,
   approved_at: maybeText,
   rendering_digest: maybeText,
+  /** Who rejected the version, by sub and by name now, when, and why (`rejected` only). */
+  rejected_by: maybeText.optional().transform((value) => value ?? null),
+  rejected_by_name: maybeText.optional().transform((value) => value ?? null),
+  rejected_at: maybeText.optional().transform((value) => value ?? null),
+  rejected_reason: maybeText.optional().transform((value) => value ?? null),
 })
 export type PackVersion = z.output<typeof PackVersionSchema>
 
@@ -212,6 +219,8 @@ const packVersionPath = (connection: string, segment: string, version: number) =
   `/agents/engineering/knowledge/${enc(connection)}/${enc(segment)}/versions/${String(version)}`
 const approvePath = (connection: string, segment: string, version: number) =>
   `${packVersionPath(connection, segment, version)}/approve`
+const rejectPath = (connection: string, segment: string, version: number) =>
+  `${packVersionPath(connection, segment, version)}/reject`
 const tenetsPath = (connection: string) => `/agents/engineering/tenets/${enc(connection)}`
 const tenetsVersionPath = (connection: string, version: number) =>
   `/agents/engineering/tenets/${enc(connection)}/versions/${String(version)}`
@@ -253,6 +262,10 @@ export const engineeringKnowledgeApi = {
   approve: async (connection: string, segment: string, version: number): Promise<PackVersion> => {
     const answer = await fetchApi<unknown>(approvePath(connection, segment, version), post({}))
     return strictly(PackVersionSchema, isRecord(answer) ? answer.version : undefined, 'approval')
+  },
+  rejectPack: async (connection: string, segment: string, version: number, reason: string): Promise<PackVersion> => {
+    const answer = await fetchApi<unknown>(rejectPath(connection, segment, version), post({ reason }))
+    return strictly(PackVersionSchema, isRecord(answer) ? answer.version : undefined, 'rejection')
   },
   tenets: async (connection: string): Promise<TenetsOverview> =>
     parseTenets(await fetchApi<unknown>(tenetsPath(connection))),

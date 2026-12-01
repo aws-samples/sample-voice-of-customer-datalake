@@ -1,12 +1,12 @@
 ---
 item: 7.188.00
 test: voc-datalake/frontend/e2e/tests/erasure-review-copies.spec.ts::erasure review list: uploads and stored copies > a stored copy is listed apart from uploads, saying why it was kept and that nothing was deleted
-digest: 88e789844e15356e6d6eb6254f08999ce7fbc7d57c1a01d644eaef2dfe5d0b88
+digest: 8491936e55f554cbeaa57cbec71eb376846c4440756df54a0e94fb2dc3c6e8f5
 verdict: ACCEPT
-evaluator: voc-eval/111
+evaluator: voc-eval/113
 author: voc-mp-c/author
-sha: c86d8cde6
-tree: 881b447345982b26a0e5c8eb368eef79cfa831fb
+sha: 560b1667f
+tree: bf2cfac68a91825b81f8aa8fc9428b2e2ae67161
 checks:
   tests_item: true
   real_path: true
@@ -105,3 +105,4 @@ mock:
 - **Judged again** by voc-eval/89 on voc-mp-c's tree 12fc2d247 (the copies label changed after the validate; tree 12fc2d24, at 265072766; the spec or a file it imports moved, so its digest did): the same break, red at toHaveText (19.3s), then green 3/3 (3.7 s, 3.6 s, 3.6 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/95 on voc-lead's carry of 7.188.00 onto 7.186.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 1932f7f5, at a6f0f548a; the spec or a file it imports moved, so its digest did): the same break, red at toHaveText (18.9s), then green 3/3 (3.9 s, 3.7 s, 5.1 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 881b4473, at c86d8cde6; the spec or a file it imports moved, so its digest did): the same break, red at toHaveText (18.9s), then green 3/3 (3.8 s, 3.7 s, 3.6 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
+- **Judged again** by voc-eval/113 on voc-lead's carry of 7.177.00 as 7.212.00 (env.ts's MOCK_SPEC_NAMES gains knowledge-reject; tree bf2cfac6, at 560b1667f; the spec or a file it imports moved, so its digest did): the same break, red at toHaveText (18.9s), then green 3/3 (3.8 s, 3.8 s, 3.9 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.

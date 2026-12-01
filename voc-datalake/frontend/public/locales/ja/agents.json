@@ -3003,7 +3003,8 @@
     "versionOption": "v{{version}} · {{status}}",
     "status": {
       "draft": "下書き",
-      "approved": "承認済み"
+      "approved": "承認済み",
+      "rejected": "却下"
     },
     "inUse": "使用中",
     "byAgent": "エージェントが作成",
@@ -3033,6 +3034,15 @@
     "stale": "読み込んだ後に、このバージョンか承認済みのバージョンが変わりました。承認する前にもう一度読み込んでください。",
     "readAgain": "もう一度読み込む",
     "approveFailed": "承認を保存できませんでした。しばらくしてからもう一度お試しください。",
+    "reject": "v{{version}} を却下",
+    "rejectReason": "却下する理由は何ですか?",
+    "rejectConfirm": "却下",
+    "rejectCancel": "キャンセル",
+    "rejectReasonRequired": "理由を短く書いてください。",
+    "rejected": "v{{version}} を却下しました。",
+    "rejectedBy": "{{who}} が却下 ({{at}}): {{reason}}",
+    "rejectStale": "読み込んだ後にバージョンが変わりました。却下する前にもう一度読み込んでください。",
+    "rejectFailed": "却下を保存できませんでした。しばらくしてからもう一度お試しください。",
     "refused": "承認は拒否されました: {{message}}",
     "publish": {
       "title": {

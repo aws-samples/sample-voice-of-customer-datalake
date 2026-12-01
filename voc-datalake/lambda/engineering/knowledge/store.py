@@ -6,6 +6,7 @@ layout encodes it, so it holds no ``#``)::
     WS#<ws>#REPO#<connection> / KPACK#<package>                        versions (the counter), approved_version
     WS#<ws>#REPO#<connection> / KPACK#<package>#<version:06d>          a version: status, author, built_from, …
     WS#<ws>#REPO#<connection> / KPACKLOG#<package>#<version:06d>#approved   who approved it and when (create-only)
+    WS#<ws>#REPO#<connection> / KPACKLOG#<package>#<version:06d>#rejected   who rejected it, when and why (create-only)
     WS#<ws>#REPO#<connection> / KPACKRUN#<run>                         the run that drafted its packs (once a run)
 
 The content is in the workspace bucket, written once (``If-None-Match``) before its row:
@@ -49,15 +50,16 @@ from engineering.bus.schema import ID, WS
 from engineering.knowledge.notes import KINDS, CitationRules
 from engineering.knowledge.reduce import Edit, Pack, apply_edits, from_json, render, to_json
 from engineering.quality_gate.text import data_block, nonce
-from engineering.rows import get_row, partition_rows
+from engineering.rows import get_row, partition_rows, transact_or_refuse
 from engineering.rows import number_value as _number
 from engineering.rows import text_value as _text
 from engineering.workspace.layout import CONNECTION, SHA, LayoutError, encode_package, knowledge_key
 from engineering.workspace.store import WorkspaceStore
 from shared.aws import is_conditional_check_failure
-from shared.ids import is_key_collision
 
-DRAFT, APPROVED = 'draft', 'approved'
+DRAFT, APPROVED, REJECTED = 'draft', 'approved', 'rejected'
+#: The longest reason a rejection keeps (the Agents API's bound on a decision's reason).
+MAX_REJECT_REASON: Final = 500
 PACK_OBJECT = 'pack.json'
 RUN_PREFIX: Final = 'KPACKRUN#'
 #: Every attribute a run's drafts write (the counter's ``versions``, a version's row, the run's ``KPACKRUN#`` row and its
@@ -131,6 +133,10 @@ class PackVersion:
     approved_at: str = ''
     #: The digest of the connection's agent docs as its approval rendered them (7.52.00, ``knowledge/docs.py``).
     rendering_digest: str = ''
+    #: (the owner's 08:48) Who rejected the version, when, and why: a person's words, never the pack's content.
+    rejected_by: str = ''
+    rejected_at: str = ''
+    rejected_reason: str = ''
 
     @classmethod
     def from_item(cls, item: Mapping[str, Any]) -> PackVersion:
@@ -139,14 +145,18 @@ class PackVersion:
                    author_kind=_text(item.get('author_kind')), reason=_text(item.get('reason')),
                    built_from=_text(item.get('built_from')), base_version=_number(item.get('base_version')),
                    created_at=_text(item.get('created_at')), approved_by=_text(item.get('approved_by')),
-                   approved_at=_text(item.get('approved_at')), rendering_digest=_text(item.get('rendering_digest')))
+                   approved_at=_text(item.get('approved_at')), rendering_digest=_text(item.get('rendering_digest')),
+                   rejected_by=_text(item.get('rejected_by')), rejected_at=_text(item.get('rejected_at')),
+                   rejected_reason=_text(item.get('rejected_reason')))
 
     def view(self) -> dict[str, Any]:
         return {'package': self.package, 'version': self.version, 'status': self.status, 'author': self.author,
                 'author_kind': self.author_kind, 'reason': self.reason, 'built_from': self.built_from,
                 'base_version': self.base_version, 'created_at': self.created_at,
                 'approved_by': self.approved_by or None, 'approved_at': self.approved_at or None,
-                'rendering_digest': self.rendering_digest or None}
+                'rendering_digest': self.rendering_digest or None,
+                'rejected_by': self.rejected_by or None, 'rejected_at': self.rejected_at or None,
+                'rejected_reason': self.rejected_reason or None}
 
 
 @dataclass(frozen=True)
@@ -292,6 +302,33 @@ class PackStore:
         counter = get_row(self.client, self.table, repo_key(ws, connection, f'KPACK#{_segment(package)}')) or {}
         return int(counter.get('approved_version', {}).get('N', '0'))
 
+    def reject(self, ws: str, connection: str, package: str, version: int, by: Actor, reason: str) -> PackVersion:
+        """An administrator's rejection of a draft, with its reason (the owner's 08:48): the version stays (D1),
+        marked ``rejected`` with who, when and why, and its ``KPACKLOG#…#rejected`` row (never content), in one
+        transaction; it can no longer be approved, and the agents never read it (they read the approved version)."""
+        if not (by.kind == 'person' and by.admin):
+            raise PackForbidden('only an administrator rejects a knowledge pack')
+        text = ' '.join(str(reason or '').split())
+        if not text or len(text) > MAX_REJECT_REASON:
+            raise PackError(f'a rejection has a reason of 1-{MAX_REJECT_REASON} characters')
+        current = self.version(ws, connection, package, version)
+        if current.status != DRAFT:
+            raise PackConflict(f'version {version} is {current.status}: only a draft is rejected')
+        segment, at = _segment(package), self.now().isoformat()
+        items: list[Mapping[str, Any]] = [
+            {'Update': {'TableName': self.table, 'Key': repo_key(ws, connection, f'KPACK#{segment}#{version:06d}'),
+                        'UpdateExpression': 'SET #s = :rejected, rejected_by = :by, rejected_at = :at, '
+                                            'rejected_reason = :reason',
+                        'ConditionExpression': '#s = :draft', 'ExpressionAttributeNames': {'#s': 'status'},
+                        'ExpressionAttributeValues': {':rejected': {'S': REJECTED}, ':draft': {'S': DRAFT},
+                                                      ':by': {'S': by.id}, ':at': {'S': at}, ':reason': {'S': text}}}},
+            {'Put': {'TableName': self.table, 'ConditionExpression': 'attribute_not_exists(pk)', 'Item': {
+                **repo_key(ws, connection, f'KPACKLOG#{segment}#{version:06d}#rejected'),
+                'by': {'S': by.id}, 'at': {'S': at}, 'version': {'N': str(version)}, 'reason': {'S': text}}}},
+        ]
+        transact_or_refuse(self.client, items, PackConflict('the version changed meanwhile: read it again'))
+        return self.version(ws, connection, package, version)
+
     def approved_version(self, ws: str, connection: str, package: str) -> int:
         """The package's approved version (0: none)."""
         return self._approved_version(ws, connection, package)
@@ -306,6 +343,8 @@ class PackStore:
         current = self.version(ws, connection, package, version)
         if current.status == APPROVED:
             return current
+        if current.status == REJECTED:
+            raise PackConflict(f'version {version} is rejected: it can no longer be approved')
         approved = self._approved_version(ws, connection, package)
         if version < approved:
             raise PackConflict('a later version is approved already: approve a newer draft instead')
@@ -337,12 +376,8 @@ class PackStore:
                 'by': {'S': approver.id}, 'at': {'S': at}, 'version': {'N': str(version)}, **digest}}},
             *also,
         ]
-        try:
-            self.client.transact_write_items(TransactItems=items)
-        except ClientError as exc:
-            if not any(is_key_collision(exc, put_index=i) for i in range(len(items))):
-                raise
-            raise PackConflict('the version or the approved one changed meanwhile: read it again') from exc
+        transact_or_refuse(self.client, items,
+                           PackConflict('the version or the approved one changed meanwhile: read it again'))
         return self.version(ws, connection, package, version)
 
     def _load(self, ws: str, connection: str, version: PackVersion) -> ApprovedPack:

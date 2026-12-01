@@ -3003,7 +3003,8 @@
     "versionOption": "v{{version}} · {{status}}",
     "status": {
       "draft": "草稿",
-      "approved": "已批准"
+      "approved": "已批准",
+      "rejected": "已拒绝"
     },
     "inUse": "使用中",
     "byAgent": "由智能体编写",
@@ -3033,6 +3034,15 @@
     "stale": "自你读取以来，该版本或已批准的版本已更改。批准前请重新读取。",
     "readAgain": "重新读取",
     "approveFailed": "无法保存批准。请稍后再试。",
+    "reject": "拒绝 v{{version}}",
+    "rejectReason": "为什么拒绝它?",
+    "rejectConfirm": "拒绝",
+    "rejectCancel": "取消",
+    "rejectReasonRequired": "请简短说明原因。",
+    "rejected": "已拒绝 v{{version}}。",
+    "rejectedBy": "由 {{who}} 拒绝,{{at}}:{{reason}}",
+    "rejectStale": "您读取后此版本已更改。拒绝前请重新读取。",
+    "rejectFailed": "无法保存拒绝。请稍后重试。",
     "refused": "批准被拒绝：{{message}}",
     "publish": {
       "title": {

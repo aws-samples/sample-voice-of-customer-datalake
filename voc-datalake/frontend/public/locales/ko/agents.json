@@ -3003,7 +3003,8 @@
     "versionOption": "v{{version}} · {{status}}",
     "status": {
       "draft": "초안",
-      "approved": "승인됨"
+      "approved": "승인됨",
+      "rejected": "거부됨"
     },
     "inUse": "사용 중",
     "byAgent": "에이전트가 작성",
@@ -3033,6 +3034,15 @@
     "stale": "읽은 뒤에 이 버전이나 승인된 버전이 바뀌었습니다. 승인하기 전에 다시 읽어 오세요.",
     "readAgain": "다시 읽기",
     "approveFailed": "승인을 저장하지 못했습니다. 잠시 후 다시 시도하세요.",
+    "reject": "v{{version}} 거부",
+    "rejectReason": "거부하는 이유는 무엇인가요?",
+    "rejectConfirm": "거부",
+    "rejectCancel": "취소",
+    "rejectReasonRequired": "이유를 짧게 적어 주세요.",
+    "rejected": "v{{version}}을(를) 거부했습니다.",
+    "rejectedBy": "{{who}}님이 거부함, {{at}}: {{reason}}",
+    "rejectStale": "읽은 뒤 버전이 바뀌었습니다. 거부하기 전에 다시 읽어 주세요.",
+    "rejectFailed": "거부를 저장할 수 없습니다. 잠시 후 다시 시도하세요.",
     "refused": "승인이 거부되었습니다: {{message}}",
     "publish": {
       "title": {
