@@ -1,12 +1,12 @@
 ---
 item: 7.182.00
 test: voc-datalake/lib/stacks/api-approver-names.test.ts::the approver names' grant on the agents API > lists the one pool's users and nothing else of Cognito, with the engineering module on
-digest: b3b15028b72801da176420aae31581c17231b4cbbce69fb359e2fbfb1f4b1ead
+digest: a6c77dcc21551320317e8d846508808be2ca671c1498aa993839e8f9b403f721
 verdict: ACCEPT
-evaluator: voc-eval/88
+evaluator: voc-eval/118
 author: voc-mp-b/author
-sha: b8936e74e
-tree: 3b498d625de0966832d287b5994e771823a060f4
+sha: 67dc27ecc
+tree: eb0ffb2b045b3ed4891a68c4570a27e8539418ef
 checks:
   tests_item: true
   real_path: true
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lib/stacks/api-assistant-lambdas.ts b/voc-datalake/lib
 ## Red
 
 ```
-     × lists the one pool's users and nothing else of Cognito, with the engineering module on 1251ms
+     × lists the one pool's users and nothing else of Cognito, with the engineering module on 2229ms
  Test Files  1 failed (1)
       Tests  1 failed | 1 skipped (2)
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
@@ -75,19 +75,19 @@ AssertionError: expected [] to strictly equal [ [ …(2) ] ]
 After the file was copied back and compared byte-identical:
 
 ```
-✓ lib/stacks/api-approver-names.test.ts > the approver names' grant on the agents API > lists the one pool's users and nothing else of Cognito, with the engineering module on 1174ms
+✓ lib/stacks/api-approver-names.test.ts > the approver names' grant on the agents API > lists the one pool's users and nothing else of Cognito, with the engineering module on 1374ms
  Test Files  1 passed (1)
       Tests  1 passed | 1 skipped (2)
 ```
 
 ```
-✓ lib/stacks/api-approver-names.test.ts > the approver names' grant on the agents API > lists the one pool's users and nothing else of Cognito, with the engineering module on 1220ms
+✓ lib/stacks/api-approver-names.test.ts > the approver names' grant on the agents API > lists the one pool's users and nothing else of Cognito, with the engineering module on 1382ms
  Test Files  1 passed (1)
       Tests  1 passed | 1 skipped (2)
 ```
 
 ```
-✓ lib/stacks/api-approver-names.test.ts > the approver names' grant on the agents API > lists the one pool's users and nothing else of Cognito, with the engineering module on 1230ms
+✓ lib/stacks/api-approver-names.test.ts > the approver names' grant on the agents API > lists the one pool's users and nothing else of Cognito, with the engineering module on 1358ms
  Test Files  1 passed (1)
       Tests  1 passed | 1 skipped (2)
 ```
@@ -102,3 +102,4 @@ After the file was copied back and compared byte-identical:
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Judged again** by voc-eval/88 at voc-lead's carry of 7.158.00 as 7.182.00 (tree 3b498d62, at b8936e74e; the test file or one it imports moved, or the pinned command: the CDK suite's from voc-datalake since 7.162.01): the same break; the Command, Break, Red and Green above are this run's.
+- **Judged again** by voc-eval/118 on voc-lead's carry of voc-mp-e's 2c58e9248 as 7.215.00 (tree eb0ffb2b, at 67dc27ecc): the suite's vitest.config.ts now starts its workers with --disable-wasm-trap-handler, which moved the digest; the test is unchanged. The same break; the Break, Red and Green above are this run's.

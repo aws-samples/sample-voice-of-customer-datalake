@@ -1,12 +1,12 @@
 ---
 item: 7.168.00
 test: voc-datalake/frontend/src/pages/Settings/Settings.test.tsx::needs attention > counts none from users already read elsewhere either, without the engineering agents
-digest: 0405d3dda57fc072538441cacf94342673b6a74532a5821cb8a1d3430b7696a7
+digest: 8ad24ff0dfb14ffd05d97c81c39de14658bb0c72c797a54f903af5ad1aec6cca
 verdict: ACCEPT
-evaluator: voc-eval/31
+evaluator: voc-eval/118
 author: voc-mp-c/author
-sha: 73c55ea39
-tree: e03bda3bb9513a61afb6bc378bb37b2fe1f6a6ee
+sha: 67dc27ecc
+tree: eb0ffb2b045b3ed4891a68c4570a27e8539418ef
 checks:
   tests_item: true
   real_path: true
@@ -51,41 +51,39 @@ diff --git a/voc-datalake/frontend/src/pages/Settings/useAdminAttention.ts b/voc
    }
 ```
 
-The whole gate undone too (`const ways = admin`): red at the same line. This is the break the staged tree before the rework (51261ea4) let through: its one test stayed green with the count's gate alone undone. Each break was restored and compared byte-identical before the next.
-
 ## Red
 
 ```
-     × counts none from users already read elsewhere either, without the engineering agents 28ms
+     × counts none from users already read elsewhere either, without the engineering agents 143ms
  Test Files  1 failed (1)
-      Tests  1 failed | 1 passed | 33 skipped (35)
+      Tests  1 failed | 34 skipped (35)
  FAIL  src/pages/Settings/Settings.test.tsx > needs attention > counts none from users already read elsewhere either, without the engineering agents
 AssertionError: expected [ false, true ] to strictly equal [ true, false ]
 - Expected
 + Received
+-   true,
++   true,
  ❯ src/pages/Settings/Settings.test.tsx:234:62
 ```
 
-The strip counts the cached person again: it says "no way of working set" (the second value), and with two items it no longer reads "1 source paused after errors: Web Scraper" as one line (the first). It fails at the test's first assertion. (This run selected both new tests with `-t '^needs attention > counts no'`; the other stayed green, as its read gate held.)
-
 ## Green
 
-After `useAdminAttention.ts` was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ src/pages/Settings/Settings.test.tsx > needs attention > counts none from users already read elsewhere either, without the engineering agents 135ms
+✓ src/pages/Settings/Settings.test.tsx > needs attention > counts none from users already read elsewhere either, without the engineering agents 159ms
  Test Files  1 passed (1)
       Tests  1 passed | 34 skipped (35)
 ```
 
 ```
- ✓ src/pages/Settings/Settings.test.tsx > needs attention > counts none from users already read elsewhere either, without the engineering agents 137ms
+✓ src/pages/Settings/Settings.test.tsx > needs attention > counts none from users already read elsewhere either, without the engineering agents 158ms
  Test Files  1 passed (1)
       Tests  1 passed | 34 skipped (35)
 ```
 
 ```
- ✓ src/pages/Settings/Settings.test.tsx > needs attention > counts none from users already read elsewhere either, without the engineering agents 142ms
+✓ src/pages/Settings/Settings.test.tsx > needs attention > counts none from users already read elsewhere either, without the engineering agents 165ms
  Test Files  1 passed (1)
       Tests  1 passed | 34 skipped (35)
 ```
@@ -101,3 +99,4 @@ After `useAdminAttention.ts` was copied back and compared byte-identical to the 
 - **Fails on the break.** With the count made whatever the deployment runs, the strip's assertion fails.
 - **Stable.** Green 3/3 after the restore, and the whole file 35 passed before the breaks; no timers or sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/118 on voc-lead's carry of voc-mp-e's 2c58e9248 as 7.215.00 (tree eb0ffb2b, at 67dc27ecc): the suite's vitest.config.ts now starts its workers with --disable-wasm-trap-handler, which moved the digest; the test is unchanged. The same break; the Break, Red and Green above are this run's.

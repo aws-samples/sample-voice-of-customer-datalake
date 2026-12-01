@@ -1,12 +1,12 @@
 ---
 item: 7.190.00
 test: voc-datalake/frontend/src/components/Document/edit/editor/CanvasEditor.test.tsx::CanvasEditor > notes the pointer over the text, so a block handle mounted later shows where the pointer already is
-digest: af585ead1836f97bdf6863c8c0e22e23074abeeb49c7e235eb4a9ee040bbab55
+digest: c88cff40e62078e2386b8c6ceebcbbb5786da11dc6aa7347996f55d687b4893d
 verdict: ACCEPT
-evaluator: voc-eval/34
+evaluator: voc-eval/118
 author: voc-mp-e/author
-sha: a7c576ec6
-tree: cd6e21c52674cef65ed45c635a6ec3a9cf4ca9a3
+sha: 67dc27ecc
+tree: eb0ffb2b045b3ed4891a68c4570a27e8539418ef
 checks:
   tests_item: true
   real_path: true
@@ -40,22 +40,22 @@ The canvas no longer notes the pointer's moves (its `mousemove` listener is not 
 diff --git a/voc-datalake/frontend/src/components/Document/edit/editor/CanvasEditor.tsx b/voc-datalake/frontend/src/components/Document/edit/editor/CanvasEditor.tsx
 --- a/voc-datalake/frontend/src/components/Document/edit/editor/CanvasEditor.tsx
 +++ b/voc-datalake/frontend/src/components/Document/edit/editor/CanvasEditor.tsx
-@@ -136,5 +136,5 @@
+@@ -135,7 +135,7 @@
+     if (!container) return noCleanup
      const move = (event: MouseEvent) => controller.setPointer({ x: event.clientX, y: event.clientY, buttons: event.buttons })
      const leave = () => controller.setPointer(null)
 -    container.addEventListener('mousemove', move, { passive: true })
 +    void move
      container.addEventListener('mouseleave', leave)
      return () => {
+       container.removeEventListener('mousemove', move)
 ```
-
-The author proposed another proof, a delay added to CanvasChrome.tsx with the preload removed from the spec. It is
-not used as the break: the spec is not product code, and a delay breaks no behaviour. It is checked under Reasons.
 
 ## Red
 
 ```
-     × notes the pointer over the text, so a block handle mounted later shows where the pointer already is
+     × notes the pointer over the text, so a block handle mounted later shows where the pointer already is 5097ms
+ Test Files  1 failed (1)
       Tests  1 failed | 49 skipped (50)
  FAIL  src/components/Document/edit/editor/CanvasEditor.test.tsx > CanvasEditor > notes the pointer over the text, so a block handle mounted later shows where the pointer already is
 AssertionError: expected [] to strictly equal [ { x: 30, y: 60 } ]
@@ -69,28 +69,29 @@ AssertionError: expected [] to strictly equal [ { x: 30, y: 60 } ]
 - ]
 + []
  ❯ src/components/Document/edit/editor/CanvasEditor.test.tsx:93:39
+ ❯ runWithExpensiveErrorDiagnosticsDisabled node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback node_modules/@testing-library/dom/dist/wait-for.js:118:16
 ```
-
-The handle, mounted later, replays no move: the test's last assertion fails.
 
 ## Green
 
-After the product file was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ src/components/Document/edit/editor/CanvasEditor.test.tsx > CanvasEditor > notes the pointer over the text, so a block handle mounted later shows where the pointer already is 89ms
+✓ src/components/Document/edit/editor/CanvasEditor.test.tsx > CanvasEditor > notes the pointer over the text, so a block handle mounted later shows where the pointer already is 87ms
  Test Files  1 passed (1)
       Tests  1 passed | 49 skipped (50)
 ```
 
 ```
- ✓ src/components/Document/edit/editor/CanvasEditor.test.tsx > CanvasEditor > notes the pointer over the text, so a block handle mounted later shows where the pointer already is 90ms
+✓ src/components/Document/edit/editor/CanvasEditor.test.tsx > CanvasEditor > notes the pointer over the text, so a block handle mounted later shows where the pointer already is 85ms
  Test Files  1 passed (1)
       Tests  1 passed | 49 skipped (50)
 ```
 
 ```
- ✓ src/components/Document/edit/editor/CanvasEditor.test.tsx > CanvasEditor > notes the pointer over the text, so a block handle mounted later shows where the pointer already is 89ms
+✓ src/components/Document/edit/editor/CanvasEditor.test.tsx > CanvasEditor > notes the pointer over the text, so a block handle mounted later shows where the pointer already is 90ms
  Test Files  1 passed (1)
       Tests  1 passed | 49 skipped (50)
 ```
@@ -107,3 +108,4 @@ After the product file was copied back and compared byte-identical to the staged
 - **Stable.** Green 3/3 after the restore, and the whole file 50 passed before the breaks.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **The item's own claim, checked in the scratch tree.** With a 12 s delay added to CanvasChrome.tsx's module (after its imports: `await new Promise((resolve) => setTimeout(resolve, 12_000))`), both specs still passed with the preload (2 passed); with the same delay and the preload line removed from the spec, both failed after about 5 s, the grip never mounted (lines 69 and 91). Both files were restored and compared byte-identical after each run. This is evidence for the item, not the recorded break: a spec edit is never a break.
+- **Judged again** by voc-eval/118 on voc-lead's carry of voc-mp-e's 2c58e9248 as 7.215.00 (tree eb0ffb2b, at 67dc27ecc): the suite's vitest.config.ts now starts its workers with --disable-wasm-trap-handler, which moved the digest; the test is unchanged. The same break; the Break, Red and Green above are this run's.

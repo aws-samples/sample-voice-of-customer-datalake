@@ -1,12 +1,12 @@
 ---
 item: 7.168.00
 test: voc-datalake/frontend/src/pages/Settings/Settings.test.tsx::needs attention > counts no way of working on a deployment without the engineering agents, where it changes nothing
-digest: 0405d3dda57fc072538441cacf94342673b6a74532a5821cb8a1d3430b7696a7
+digest: 8ad24ff0dfb14ffd05d97c81c39de14658bb0c72c797a54f903af5ad1aec6cca
 verdict: ACCEPT
-evaluator: voc-eval/31
+evaluator: voc-eval/118
 author: voc-mp-c/author
-sha: 73c55ea39
-tree: e03bda3bb9513a61afb6bc378bb37b2fe1f6a6ee
+sha: 67dc27ecc
+tree: eb0ffb2b045b3ed4891a68c4570a27e8539418ef
 checks:
   tests_item: true
   real_path: true
@@ -51,39 +51,36 @@ diff --git a/voc-datalake/frontend/src/pages/Settings/useAdminAttention.ts b/voc
    const connections = useQuery({ queryKey: engineeringConnectionsKeys.list(), queryFn: engineeringConnectionsApi.list, enabled: agents })
 ```
 
-The whole gate undone too (`const ways = admin`, the code before 7.142.00 in effect): red, first at line 222, where the unbadged "Privacy & access" tab is no longer found (it reads "Privacy & access, 1 needs attention"). Each break was restored and compared byte-identical before the next.
-
 ## Red
 
 ```
-     × counts no way of working on a deployment without the engineering agents, where it changes nothing
+     × counts no way of working on a deployment without the engineering agents, where it changes nothing 163ms
  Test Files  1 failed (1)
       Tests  1 failed | 34 skipped (35)
  FAIL  src/pages/Settings/Settings.test.tsx > needs attention > counts no way of working on a deployment without the engineering agents, where it changes nothing
 AssertionError: expected "vi.fn()" to not be called at all, but actually been called 1 times
+Received:
  ❯ src/pages/Settings/Settings.test.tsx:223:30
 ```
 
-The users are read (`getUsers` called once), at the test's last assertion.
-
 ## Green
 
-After `useAdminAttention.ts` was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ src/pages/Settings/Settings.test.tsx > needs attention > counts no way of working on a deployment without the engineering agents, where it changes nothing 141ms
+✓ src/pages/Settings/Settings.test.tsx > needs attention > counts no way of working on a deployment without the engineering agents, where it changes nothing 160ms
  Test Files  1 passed (1)
       Tests  1 passed | 34 skipped (35)
 ```
 
 ```
- ✓ src/pages/Settings/Settings.test.tsx > needs attention > counts no way of working on a deployment without the engineering agents, where it changes nothing 141ms
+✓ src/pages/Settings/Settings.test.tsx > needs attention > counts no way of working on a deployment without the engineering agents, where it changes nothing 155ms
  Test Files  1 passed (1)
       Tests  1 passed | 34 skipped (35)
 ```
 
 ```
- ✓ src/pages/Settings/Settings.test.tsx > needs attention > counts no way of working on a deployment without the engineering agents, where it changes nothing 138ms
+✓ src/pages/Settings/Settings.test.tsx > needs attention > counts no way of working on a deployment without the engineering agents, where it changes nothing 156ms
  Test Files  1 passed (1)
       Tests  1 passed | 34 skipped (35)
 ```
@@ -99,3 +96,4 @@ After `useAdminAttention.ts` was copied back and compared byte-identical to the 
 - **Fails on the break.** With the users read for any administrator, the last assertion fails (`getUsers` called). With the whole gate undone, the badge check fails first.
 - **Stable.** Green 3/3 after the restore, and the whole file 35 passed before the breaks; no timers or sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/118 on voc-lead's carry of voc-mp-e's 2c58e9248 as 7.215.00 (tree eb0ffb2b, at 67dc27ecc): the suite's vitest.config.ts now starts its workers with --disable-wasm-trap-handler, which moved the digest; the test is unchanged. The same break; the Break, Red and Green above are this run's.

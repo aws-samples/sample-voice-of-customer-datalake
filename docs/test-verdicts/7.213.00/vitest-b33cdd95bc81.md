@@ -1,12 +1,12 @@
 ---
 item: 7.213.00
 test: voc-datalake/frontend/src/pages/Agents/documents/knowledgeDocument.rejected.test.tsx::a rejected knowledge-pack version > says Rejected in its note
-digest: 8bff7e2f02f032e93a559c0c703cab442ced4e78771f0852c6a83a1ddd9e318f
+digest: 33dd8c1dd1b429dbf11dfeae2a3ea0fdd53a755e1045175383fd31943edc88bd
 verdict: ACCEPT
-evaluator: voc-eval/114
+evaluator: voc-eval/118
 author: voc-mp-b/author
-sha: 996355443
-tree: 040719b67832a437339b73c045d74a62114c31a8
+sha: 67dc27ecc
+tree: eb0ffb2b045b3ed4891a68c4570a27e8539418ef
 checks:
   tests_item: true
   real_path: true
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/frontend/src/components/Document/surface/ReadOnlyNote.
 ## Red
 
 ```
-     × says Rejected in its note 75ms
+     × says Rejected in its note 71ms
  Test Files  1 failed (1)
       Tests  1 failed | 1 skipped (2)
  FAIL  src/pages/Agents/documents/knowledgeDocument.rejected.test.tsx > a rejected knowledge-pack version > says Rejected in its note
@@ -60,26 +60,24 @@ Received:
  ❯ src/pages/Agents/documents/knowledgeDocument.rejected.test.tsx:20:18
 ```
 
-The note's text is the accepted version's, at `toHaveTextContent`.
-
 ## Green
 
-After `ReadOnlyNote.tsx` was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ src/pages/Agents/documents/knowledgeDocument.rejected.test.tsx > a rejected knowledge-pack version > says Rejected in its note 76ms
+✓ src/pages/Agents/documents/knowledgeDocument.rejected.test.tsx > a rejected knowledge-pack version > says Rejected in its note 69ms
  Test Files  1 passed (1)
       Tests  1 passed | 1 skipped (2)
 ```
 
 ```
- ✓ src/pages/Agents/documents/knowledgeDocument.rejected.test.tsx > a rejected knowledge-pack version > says Rejected in its note 76ms
+✓ src/pages/Agents/documents/knowledgeDocument.rejected.test.tsx > a rejected knowledge-pack version > says Rejected in its note 69ms
  Test Files  1 passed (1)
       Tests  1 passed | 1 skipped (2)
 ```
 
 ```
- ✓ src/pages/Agents/documents/knowledgeDocument.rejected.test.tsx > a rejected knowledge-pack version > says Rejected in its note 75ms
+✓ src/pages/Agents/documents/knowledgeDocument.rejected.test.tsx > a rejected knowledge-pack version > says Rejected in its note 70ms
  Test Files  1 passed (1)
       Tests  1 passed | 1 skipped (2)
 ```
@@ -93,3 +91,4 @@ After `ReadOnlyNote.tsx` was copied back and compared byte-identical to the stag
 - **Fails on the break.** With the accepted text shown, the note does not say Rejected.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/118 on voc-lead's carry of voc-mp-e's 2c58e9248 as 7.215.00 (tree eb0ffb2b, at 67dc27ecc): the suite's vitest.config.ts now starts its workers with --disable-wasm-trap-handler, which moved the digest; the test is unchanged. The same break; the Break, Red and Green above are this run's.

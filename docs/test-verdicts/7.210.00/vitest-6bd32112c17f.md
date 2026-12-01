@@ -1,12 +1,12 @@
 ---
 item: 7.210.00
 test: voc-datalake/frontend/src/pages/Agents/Knowledge/KnowledgeReview.pressed.test.tsx::Knowledge review: the document switcher > presses the shown document's segment
-digest: b1398abdee201c76bed3b6619c9cab00a9c34d25f82c8891bd8cca849a1c9c5b
+digest: ba264ca5b1bb6dd5d541cb9d841b847b994ddf508c3d7d414b103fac07bcead4
 verdict: ACCEPT
-evaluator: voc-eval/111
+evaluator: voc-eval/118
 author: voc-mp-b/author
-sha: 01dde8fe1
-tree: 696eed6916b4a6907cea7683f4c36d77ea85c251
+sha: 67dc27ecc
+tree: eb0ffb2b045b3ed4891a68c4570a27e8539418ef
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The document switcher always presses the first kind, whatever document is shown.
 diff --git a/voc-datalake/frontend/src/pages/Agents/Knowledge/KnowledgeReview.tsx b/voc-datalake/frontend/src/pages/Agents/Knowledge/KnowledgeReview.tsx
 --- a/voc-datalake/frontend/src/pages/Agents/Knowledge/KnowledgeReview.tsx
 +++ b/voc-datalake/frontend/src/pages/Agents/Knowledge/KnowledgeReview.tsx
-@@ -39,7 +39,7 @@
+@@ -40,7 +40,7 @@
    const id = useId()
    return (
      <>
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/frontend/src/pages/Agents/Knowledge/KnowledgeReview.ts
 ## Red
 
 ```
-     × presses the shown document's segment 196ms
+     × presses the shown document's segment 257ms
  Test Files  1 failed (1)
       Tests  1 failed | 2 skipped (3)
  FAIL  src/pages/Agents/Knowledge/KnowledgeReview.pressed.test.tsx > Knowledge review: the document switcher > presses the shown document's segment
@@ -65,19 +65,19 @@ Received:
 After the file was copied back and compared byte-identical:
 
 ```
-✓ src/pages/Agents/Knowledge/KnowledgeReview.pressed.test.tsx > Knowledge review: the document switcher > presses the shown document's segment 195ms
+✓ src/pages/Agents/Knowledge/KnowledgeReview.pressed.test.tsx > Knowledge review: the document switcher > presses the shown document's segment 194ms
  Test Files  1 passed (1)
       Tests  1 passed | 2 skipped (3)
 ```
 
 ```
-✓ src/pages/Agents/Knowledge/KnowledgeReview.pressed.test.tsx > Knowledge review: the document switcher > presses the shown document's segment 423ms
+✓ src/pages/Agents/Knowledge/KnowledgeReview.pressed.test.tsx > Knowledge review: the document switcher > presses the shown document's segment 250ms
  Test Files  1 passed (1)
       Tests  1 passed | 2 skipped (3)
 ```
 
 ```
-✓ src/pages/Agents/Knowledge/KnowledgeReview.pressed.test.tsx > Knowledge review: the document switcher > presses the shown document's segment 260ms
+✓ src/pages/Agents/Knowledge/KnowledgeReview.pressed.test.tsx > Knowledge review: the document switcher > presses the shown document's segment 194ms
  Test Files  1 passed (1)
       Tests  1 passed | 2 skipped (3)
 ```
@@ -94,3 +94,4 @@ After the file was copied back and compared byte-identical:
 - **Judged again** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (tree 881b4473, at c86d8cde6): the same break; the Break, Red and Green above are this run's.
 - **Judged again** by voc-eval/111 on tree 0893ec92 (the tests' shared BASE and version moved into knowledgeTestData.ts for jscpd, so their digests moved; no assertion changed): the same break; the Break, Red and Green above are this run's.
 - **Judged again** by voc-eval/111 on tree 696eed69, at 01dde8fe1 (the shared fixtures moved to src/test/knowledgeReviewFixtures.ts, so the tests' imports and digests moved; no assertion changed): the same break; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval/118 on voc-lead's carry of voc-mp-e's 2c58e9248 as 7.215.00 (tree eb0ffb2b, at 67dc27ecc): the suite's vitest.config.ts now starts its workers with --disable-wasm-trap-handler, which moved the digest; the test is unchanged. The same break; the Break, Red and Green above are this run's.

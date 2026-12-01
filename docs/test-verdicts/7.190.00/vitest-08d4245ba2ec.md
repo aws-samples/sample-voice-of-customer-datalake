@@ -1,12 +1,12 @@
 ---
 item: 7.190.00
 test: voc-datalake/frontend/src/components/Document/edit/editor/CanvasEditor.test.tsx::CanvasEditor > runs the drag handle on the stand-in for Yjs, as the dev server and the build do (canvasResolve.ts)
-digest: af585ead1836f97bdf6863c8c0e22e23074abeeb49c7e235eb4a9ee040bbab55
+digest: c88cff40e62078e2386b8c6ceebcbbb5786da11dc6aa7347996f55d687b4893d
 verdict: ACCEPT
-evaluator: voc-eval/34
+evaluator: voc-eval/118
 author: voc-mp-e/author
-sha: a7c576ec6
-tree: cd6e21c52674cef65ed45c635a6ec3a9cf4ca9a3
+sha: 67dc27ecc
+tree: eb0ffb2b045b3ed4891a68c4570a27e8539418ef
 checks:
   tests_item: true
   real_path: true
@@ -40,18 +40,21 @@ The menus' chrome no longer mounts the block handle (its drag grip).
 diff --git a/voc-datalake/frontend/src/components/Document/edit/editor/CanvasChrome.tsx b/voc-datalake/frontend/src/components/Document/edit/editor/CanvasChrome.tsx
 --- a/voc-datalake/frontend/src/components/Document/edit/editor/CanvasChrome.tsx
 +++ b/voc-datalake/frontend/src/components/Document/edit/editor/CanvasChrome.tsx
-@@ -46,1 +46,1 @@
+@@ -43,7 +43,7 @@
+ 
+   return (
+     <>
 -      {editable && <BlockHandle editor={editor} onOpenMenu={(pos) => controller.openBlockMenu(pos)} lastPointer={lastPointer} />}
 +      {false && <BlockHandle editor={editor} onOpenMenu={(pos) => controller.openBlockMenu(pos)} lastPointer={lastPointer} />}
+       <FormatBar editor={editor} controller={controller} onComment={onComment} />
+       {editable && <SlashMenu editor={editor} container={container} controller={controller} onImage={() => openAt('image', editor.state.selection.from)} />}
+       {popover?.kind === 'link' && <LinkEditor editor={editor} anchor={popover.anchor} onClose={closePopover} />}
 ```
-
-The author proposed another proof, a delay added to CanvasChrome.tsx with the preload removed from the spec. It is
-not used as the break: the spec is not product code, and a delay breaks no behaviour. It is checked under Reasons.
 
 ## Red
 
 ```
-     × runs the drag handle on the stand-in for Yjs, as the dev server and the build do (canvasResolve.ts) 5084ms
+     × runs the drag handle on the stand-in for Yjs, as the dev server and the build do (canvasResolve.ts) 5082ms
  Test Files  1 failed (1)
       Tests  1 failed | 49 skipped (50)
  FAIL  src/components/Document/edit/editor/CanvasEditor.test.tsx > CanvasEditor > runs the drag handle on the stand-in for Yjs, as the dev server and the build do (canvasResolve.ts)
@@ -59,28 +62,29 @@ Error: expect(received).toHaveAttribute()
 Received has type:  Null
 Received has value: null
  ❯ src/components/Document/edit/editor/CanvasEditor.test.tsx:69:81
+ ❯ runWithExpensiveErrorDiagnosticsDisabled node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback node_modules/@testing-library/dom/dist/wait-for.js:118:16
 ```
-
-No grip is mounted: the test's first expectation, the grip with its label, fails when its wait ends.
 
 ## Green
 
-After the product file was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ src/components/Document/edit/editor/CanvasEditor.test.tsx > CanvasEditor > runs the drag handle on the stand-in for Yjs, as the dev server and the build do (canvasResolve.ts) 372ms
+✓ src/components/Document/edit/editor/CanvasEditor.test.tsx > CanvasEditor > runs the drag handle on the stand-in for Yjs, as the dev server and the build do (canvasResolve.ts) 375ms
  Test Files  1 passed (1)
       Tests  1 passed | 49 skipped (50)
 ```
 
 ```
- ✓ src/components/Document/edit/editor/CanvasEditor.test.tsx > CanvasEditor > runs the drag handle on the stand-in for Yjs, as the dev server and the build do (canvasResolve.ts) 373ms
+✓ src/components/Document/edit/editor/CanvasEditor.test.tsx > CanvasEditor > runs the drag handle on the stand-in for Yjs, as the dev server and the build do (canvasResolve.ts) 375ms
  Test Files  1 passed (1)
       Tests  1 passed | 49 skipped (50)
 ```
 
 ```
- ✓ src/components/Document/edit/editor/CanvasEditor.test.tsx > CanvasEditor > runs the drag handle on the stand-in for Yjs, as the dev server and the build do (canvasResolve.ts) 373ms
+✓ src/components/Document/edit/editor/CanvasEditor.test.tsx > CanvasEditor > runs the drag handle on the stand-in for Yjs, as the dev server and the build do (canvasResolve.ts) 377ms
  Test Files  1 passed (1)
       Tests  1 passed | 49 skipped (50)
 ```
@@ -97,3 +101,4 @@ After the product file was copied back and compared byte-identical to the staged
 - **Stable.** Green 3/3 after the restore, and the whole file 50 passed before the breaks.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **The item's own claim, checked in the scratch tree.** With a 12 s delay added to CanvasChrome.tsx's module (after its imports: `await new Promise((resolve) => setTimeout(resolve, 12_000))`), both specs still passed with the preload (2 passed); with the same delay and the preload line removed from the spec, both failed after about 5 s, the grip never mounted (lines 69 and 91). Both files were restored and compared byte-identical after each run. This is evidence for the item, not the recorded break: a spec edit is never a break.
+- **Judged again** by voc-eval/118 on voc-lead's carry of voc-mp-e's 2c58e9248 as 7.215.00 (tree eb0ffb2b, at 67dc27ecc): the suite's vitest.config.ts now starts its workers with --disable-wasm-trap-handler, which moved the digest; the test is unchanged. The same break; the Break, Red and Green above are this run's.

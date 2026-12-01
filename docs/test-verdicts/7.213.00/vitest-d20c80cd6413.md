@@ -1,12 +1,12 @@
 ---
 item: 7.213.00
 test: voc-datalake/frontend/src/pages/Agents/documents/knowledgeDocument.rejected.test.tsx::a rejected knowledge-pack version > is read only as rejected, never as a proposal or as accepted
-digest: 8bff7e2f02f032e93a559c0c703cab442ced4e78771f0852c6a83a1ddd9e318f
+digest: 33dd8c1dd1b429dbf11dfeae2a3ea0fdd53a755e1045175383fd31943edc88bd
 verdict: ACCEPT
-evaluator: voc-eval/114
+evaluator: voc-eval/118
 author: voc-mp-b/author
-sha: 996355443
-tree: 040719b67832a437339b73c045d74a62114c31a8
+sha: 67dc27ecc
+tree: eb0ffb2b045b3ed4891a68c4570a27e8539418ef
 checks:
   tests_item: true
   real_path: true
@@ -61,26 +61,24 @@ AssertionError: expected [ 'proposalOnly', 'decided', …(1) ] to strictly equal
  ❯ src/pages/Agents/documents/knowledgeDocument.rejected.test.tsx:14:8
 ```
 
-The read-only reasons differ, at the test's `toStrictEqual`.
-
 ## Green
 
-After `knowledgeDocument.ts` was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ src/pages/Agents/documents/knowledgeDocument.rejected.test.tsx > a rejected knowledge-pack version > is read only as rejected, never as a proposal or as accepted 1ms
+✓ src/pages/Agents/documents/knowledgeDocument.rejected.test.tsx > a rejected knowledge-pack version > is read only as rejected, never as a proposal or as accepted 1ms
  Test Files  1 passed (1)
       Tests  1 passed | 1 skipped (2)
 ```
 
 ```
- ✓ src/pages/Agents/documents/knowledgeDocument.rejected.test.tsx > a rejected knowledge-pack version > is read only as rejected, never as a proposal or as accepted 1ms
+✓ src/pages/Agents/documents/knowledgeDocument.rejected.test.tsx > a rejected knowledge-pack version > is read only as rejected, never as a proposal or as accepted 1ms
  Test Files  1 passed (1)
       Tests  1 passed | 1 skipped (2)
 ```
 
 ```
- ✓ src/pages/Agents/documents/knowledgeDocument.rejected.test.tsx > a rejected knowledge-pack version > is read only as rejected, never as a proposal or as accepted 1ms
+✓ src/pages/Agents/documents/knowledgeDocument.rejected.test.tsx > a rejected knowledge-pack version > is read only as rejected, never as a proposal or as accepted 1ms
  Test Files  1 passed (1)
       Tests  1 passed | 1 skipped (2)
 ```
@@ -94,3 +92,4 @@ After `knowledgeDocument.ts` was copied back and compared byte-identical to the 
 - **Fails on the break.** With rejected not told apart, its reason is the draft's.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/118 on voc-lead's carry of voc-mp-e's 2c58e9248 as 7.215.00 (tree eb0ffb2b, at 67dc27ecc): the suite's vitest.config.ts now starts its workers with --disable-wasm-trap-handler, which moved the digest; the test is unchanged. The same break; the Break, Red and Green above are this run's.

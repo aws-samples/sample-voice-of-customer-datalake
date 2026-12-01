@@ -28,6 +28,9 @@ export default defineConfig({
     fileParallelism: true,
     pool: 'forks',
     maxWorkers: 4,
+    // Workers start with V8's WebAssembly trap handler off, but not under Stryker (STRYKER_MUTATOR_WORKER), whose
+    // threads pool refuses the flag. Why: frontend/vitest.config.ts. Pinned by lib/test-support/worker-flags.test.ts.
+    execArgv: process.env.STRYKER_MUTATOR_WORKER === undefined ? ['--disable-wasm-trap-handler'] : [],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html'],

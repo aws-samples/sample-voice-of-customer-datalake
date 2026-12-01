@@ -1,12 +1,12 @@
 ---
 item: 7.212.00
 test: voc-datalake/frontend/src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx::Knowledge review: Reject > rejects the draft with the reason, sending nothing else
-digest: c653927a47d49703e82a9f648e63b90a028e5d49a45d6471eb08f346a631f25c
+digest: 4cc1c9d1342170ae464dbecdcf63a950bce46caf1f4653365e97d062d7bee414
 verdict: ACCEPT
-evaluator: voc-eval/113
+evaluator: voc-eval/118
 author: voc-mp-b/author
-sha: 560b1667f
-tree: bf2cfac68a91825b81f8aa8fc9428b2e2ae67161
+sha: 67dc27ecc
+tree: eb0ffb2b045b3ed4891a68c4570a27e8539418ef
 checks:
   tests_item: true
   real_path: true
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/frontend/src/api/engineeringKnowledgeApi.ts b/voc-data
 ## Red
 
 ```
-     × rejects the draft with the reason, sending nothing else 5255ms
+     × rejects the draft with the reason, sending nothing else 5250ms
  Test Files  1 failed (1)
       Tests  1 failed | 5 skipped (6)
  FAIL  src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx > Knowledge review: Reject > rejects the draft with the reason, sending nothing else
@@ -64,26 +64,24 @@ AssertionError: expected { …(2) } to strictly equal { Object (reason) }
  ❯ Timeout.checkRealTimersCallback node_modules/@testing-library/dom/dist/wait-for.js:118:16
 ```
 
-The sent body is not `{reason}` alone, at the test's `toStrictEqual`.
-
 ## Green
 
-After `engineeringKnowledgeApi.ts` was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx > Knowledge review: Reject > rejects the draft with the reason, sending nothing else 249ms
+✓ src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx > Knowledge review: Reject > rejects the draft with the reason, sending nothing else 246ms
  Test Files  1 passed (1)
       Tests  1 passed | 5 skipped (6)
 ```
 
 ```
- ✓ src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx > Knowledge review: Reject > rejects the draft with the reason, sending nothing else 251ms
+✓ src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx > Knowledge review: Reject > rejects the draft with the reason, sending nothing else 250ms
  Test Files  1 passed (1)
       Tests  1 passed | 5 skipped (6)
 ```
 
 ```
- ✓ src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx > Knowledge review: Reject > rejects the draft with the reason, sending nothing else 253ms
+✓ src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx > Knowledge review: Reject > rejects the draft with the reason, sending nothing else 250ms
  Test Files  1 passed (1)
       Tests  1 passed | 5 skipped (6)
 ```
@@ -97,3 +95,4 @@ After `engineeringKnowledgeApi.ts` was copied back and compared byte-identical t
 - **Fails on the break.** With the version sent too, the body is not {reason}.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/118 on voc-lead's carry of voc-mp-e's 2c58e9248 as 7.215.00 (tree eb0ffb2b, at 67dc27ecc): the suite's vitest.config.ts now starts its workers with --disable-wasm-trap-handler, which moved the digest; the test is unchanged. The same break; the Break, Red and Green above are this run's.

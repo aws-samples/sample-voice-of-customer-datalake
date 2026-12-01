@@ -1,12 +1,12 @@
 ---
 item: 7.212.00
 test: voc-datalake/frontend/src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx::Knowledge review: Reject > asks for a reason before it sends anything
-digest: c653927a47d49703e82a9f648e63b90a028e5d49a45d6471eb08f346a631f25c
+digest: 4cc1c9d1342170ae464dbecdcf63a950bce46caf1f4653365e97d062d7bee414
 verdict: ACCEPT
-evaluator: voc-eval/113
+evaluator: voc-eval/118
 author: voc-mp-b/author
-sha: 560b1667f
-tree: bf2cfac68a91825b81f8aa8fc9428b2e2ae67161
+sha: 67dc27ecc
+tree: eb0ffb2b045b3ed4891a68c4570a27e8539418ef
 checks:
   tests_item: true
   real_path: true
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/frontend/src/pages/Agents/Knowledge/KnowledgeReview.ts
 ## Red
 
 ```
-     × asks for a reason before it sends anything 166ms
+     × asks for a reason before it sends anything 167ms
  Test Files  1 failed (1)
       Tests  1 failed | 5 skipped (6)
  FAIL  src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx > Knowledge review: Reject > asks for a reason before it sends anything
@@ -60,26 +60,24 @@ Received:
  ❯ src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx:59:39
 ```
 
-No alert asks for a reason, at the test's own query of it.
-
 ## Green
 
-After `KnowledgeReview.tsx` was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx > Knowledge review: Reject > asks for a reason before it sends anything 171ms
+✓ src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx > Knowledge review: Reject > asks for a reason before it sends anything 169ms
  Test Files  1 passed (1)
       Tests  1 passed | 5 skipped (6)
 ```
 
 ```
- ✓ src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx > Knowledge review: Reject > asks for a reason before it sends anything 166ms
+✓ src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx > Knowledge review: Reject > asks for a reason before it sends anything 165ms
  Test Files  1 passed (1)
       Tests  1 passed | 5 skipped (6)
 ```
 
 ```
- ✓ src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx > Knowledge review: Reject > asks for a reason before it sends anything 168ms
+✓ src/pages/Agents/Knowledge/KnowledgeReview.reject.test.tsx > Knowledge review: Reject > asks for a reason before it sends anything 162ms
  Test Files  1 passed (1)
       Tests  1 passed | 5 skipped (6)
 ```
@@ -93,3 +91,4 @@ After `KnowledgeReview.tsx` was copied back and compared byte-identical to the s
 - **Fails on the break.** With the check off, no alert is shown.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/118 on voc-lead's carry of voc-mp-e's 2c58e9248 as 7.215.00 (tree eb0ffb2b, at 67dc27ecc): the suite's vitest.config.ts now starts its workers with --disable-wasm-trap-handler, which moved the digest; the test is unchanged. The same break; the Break, Red and Green above are this run's.

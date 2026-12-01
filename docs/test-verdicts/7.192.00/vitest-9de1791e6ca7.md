@@ -1,12 +1,12 @@
 ---
 item: 7.192.00
 test: voc-datalake/frontend/src/pages/ProjectDetail/voice/VoiceSessionModal.test.tsx::VoiceSessionModal > asks the relay to end a live session when the dialog goes away
-digest: 95ca0bb31fca359700631d741c22b7c7b5bc6c833ad50efae497c1e95dcf8d2a
+digest: 69be3fc8c6621bff889acd7d392f6e0a743693fffc6b21d9826671f54585a7ca
 verdict: ACCEPT
-evaluator: voc-eval/44
+evaluator: voc-eval/118
 author: voc-mp-e/author
-sha: a7c576ec6
-tree: 48c8e3e83d91a8344de15b2a4e037060f2be0dff
+sha: 67dc27ecc
+tree: eb0ffb2b045b3ed4891a68c4570a27e8539418ef
 checks:
   tests_item: true
   real_path: true
@@ -54,33 +54,43 @@ diff --git a/voc-datalake/frontend/src/pages/ProjectDetail/voice/useVoiceSession
 ## Red
 
 ```
-     × asks the relay to end a live session when the dialog goes away 5104ms
+     × asks the relay to end a live session when the dialog goes away 5117ms
+ Test Files  1 failed (1)
       Tests  1 failed | 12 skipped (13)
  FAIL  src/pages/ProjectDetail/voice/VoiceSessionModal.test.tsx > VoiceSessionModal > asks the relay to end a live session when the dialog goes away
 AssertionError: expected [] to strictly equal [ { type: 'end' } ]
+- Expected
++ Received
+- [
+-   {
+-     "type": "end",
+-   },
+- ]
++ []
  ❯ src/pages/ProjectDetail/voice/VoiceSessionModal.test.tsx:151:53
+ ❯ runWithExpensiveErrorDiagnosticsDisabled node_modules/@testing-library/dom/dist/config.js:47:12
+ ❯ checkCallback node_modules/@testing-library/dom/dist/wait-for.js:124:77
+ ❯ Timeout.checkRealTimersCallback node_modules/@testing-library/dom/dist/wait-for.js:118:16
 ```
-
-No End reaches the relay after the dialog is unmounted, at the test's assertion when its wait ends.
 
 ## Green
 
-After `useVoiceSession.ts` was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ src/pages/ProjectDetail/voice/VoiceSessionModal.test.tsx > VoiceSessionModal > asks the relay to end a live session when the dialog goes away 153ms
+✓ src/pages/ProjectDetail/voice/VoiceSessionModal.test.tsx > VoiceSessionModal > asks the relay to end a live session when the dialog goes away 162ms
  Test Files  1 passed (1)
       Tests  1 passed | 12 skipped (13)
 ```
 
 ```
- ✓ src/pages/ProjectDetail/voice/VoiceSessionModal.test.tsx > VoiceSessionModal > asks the relay to end a live session when the dialog goes away 153ms
+✓ src/pages/ProjectDetail/voice/VoiceSessionModal.test.tsx > VoiceSessionModal > asks the relay to end a live session when the dialog goes away 155ms
  Test Files  1 passed (1)
       Tests  1 passed | 12 skipped (13)
 ```
 
 ```
- ✓ src/pages/ProjectDetail/voice/VoiceSessionModal.test.tsx > VoiceSessionModal > asks the relay to end a live session when the dialog goes away 151ms
+✓ src/pages/ProjectDetail/voice/VoiceSessionModal.test.tsx > VoiceSessionModal > asks the relay to end a live session when the dialog goes away 165ms
  Test Files  1 passed (1)
       Tests  1 passed | 12 skipped (13)
 ```
@@ -94,3 +104,4 @@ After `useVoiceSession.ts` was copied back and compared byte-identical to the st
 - **Fails on the break.** With the cleanup not releasing the connection, no End is sent (line 151).
 - **Stable.** Green 3/3 after the restore, and the four files 53 passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/118 on voc-lead's carry of voc-mp-e's 2c58e9248 as 7.215.00 (tree eb0ffb2b, at 67dc27ecc): the suite's vitest.config.ts now starts its workers with --disable-wasm-trap-handler, which moved the digest; the test is unchanged. The same break; the Break, Red and Green above are this run's.

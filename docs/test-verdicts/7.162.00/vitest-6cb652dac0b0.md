@@ -1,12 +1,12 @@
 ---
 item: 7.162.00
 test: voc-datalake/frontend/src/workspace/workspacePath.test.ts::suggestWorkspaceSlug > drops the accents (NFKD, ASCII only)
-digest: 74d66ae018445b289273fc2649912202358b659b2868f379606c5a5ed393a704
+digest: 54a0b3caf68dbe197c13398c2a7585411f91dff74c66956ee908bce98d72556e
 verdict: ACCEPT
-evaluator: voc-eval/53
+evaluator: voc-eval/118
 author: voc-mp-b/author
-sha: 9254e55a0
-tree: f7237da34fae5c816fdb50bf65aa82e2ae34cc0c
+sha: 67dc27ecc
+tree: eb0ffb2b045b3ed4891a68c4570a27e8539418ef
 checks:
   tests_item: true
   real_path: true
@@ -51,32 +51,33 @@ diff --git a/voc-datalake/frontend/src/workspace/workspacePath.ts b/voc-datalake
 
 ```
      × drops the accents (NFKD, ASCII only) 5ms
+ Test Files  1 failed (1)
       Tests  1 failed | 61 skipped (62)
  FAIL  src/workspace/workspacePath.test.ts > suggestWorkspaceSlug > drops the accents (NFKD, ASCII only)
 AssertionError: expected 'caf-field-ops' to be 'cafe-field-ops' // Object.is equality
+Expected: "cafe-field-ops"
+Received: "caf-field-ops"
  ❯ src/workspace/workspacePath.test.ts:35:52
 ```
 
-The accented letter is dropped, at the test's assertion.
-
 ## Green
 
-After `workspacePath.ts` was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ src/workspace/workspacePath.test.ts > suggestWorkspaceSlug > drops the accents (NFKD, ASCII only) 1ms
+✓ src/workspace/workspacePath.test.ts > suggestWorkspaceSlug > drops the accents (NFKD, ASCII only) 1ms
  Test Files  1 passed (1)
       Tests  1 passed | 61 skipped (62)
 ```
 
 ```
- ✓ src/workspace/workspacePath.test.ts > suggestWorkspaceSlug > drops the accents (NFKD, ASCII only) 1ms
+✓ src/workspace/workspacePath.test.ts > suggestWorkspaceSlug > drops the accents (NFKD, ASCII only) 1ms
  Test Files  1 passed (1)
       Tests  1 passed | 61 skipped (62)
 ```
 
 ```
- ✓ src/workspace/workspacePath.test.ts > suggestWorkspaceSlug > drops the accents (NFKD, ASCII only) 1ms
+✓ src/workspace/workspacePath.test.ts > suggestWorkspaceSlug > drops the accents (NFKD, ASCII only) 1ms
  Test Files  1 passed (1)
       Tests  1 passed | 61 skipped (62)
 ```
@@ -90,3 +91,4 @@ After `workspacePath.ts` was copied back and compared byte-identical to the stag
 - **Fails on the break.** With NFKD gone, the accented letter is dropped (line 35).
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval/118 on voc-lead's carry of voc-mp-e's 2c58e9248 as 7.215.00 (tree eb0ffb2b, at 67dc27ecc): the suite's vitest.config.ts now starts its workers with --disable-wasm-trap-handler, which moved the digest; the test is unchanged. The same break; the Break, Red and Green above are this run's.

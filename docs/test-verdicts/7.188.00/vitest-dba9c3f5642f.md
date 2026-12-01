@@ -1,12 +1,12 @@
 ---
 item: 7.188.00
 test: voc-datalake/frontend/src/components/SourcesManager/erasureParts.test.tsx::ErasureJobDetails > lists a stored copy apart from uploads: kept because it may hold only this person's rows, nothing deleted
-digest: 02e09c36d638bc10eeaf237bb17b4017000c315776796e0e9bbbd23bd863ea0d
+digest: 8a20c1c7b48e3bd23c55b146f9765bedc78f150310dd992f095275679f623672
 verdict: ACCEPT
-evaluator: voc-eval/89
+evaluator: voc-eval/118
 author: voc-mp-c/author
-sha: 265072766
-tree: 12fc2d247e01c808bebd9628176defdd42436703
+sha: 67dc27ecc
+tree: eb0ffb2b045b3ed4891a68c4570a27e8539418ef
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ diff --git a/voc-datalake/frontend/src/components/SourcesManager/erasureOutcome.
 ## Red
 
 ```
-     × lists a stored copy apart from uploads: kept because it may hold only this person's rows, nothing deleted 161ms
+     × lists a stored copy apart from uploads: kept because it may hold only this person's rows, nothing deleted 104ms
  Test Files  1 failed (1)
       Tests  1 failed | 24 skipped (25)
  FAIL  src/components/SourcesManager/erasureParts.test.tsx > ErasureJobDetails > lists a stored copy apart from uploads: kept because it may hold only this person's rows, nothing deleted
@@ -69,19 +69,19 @@ AssertionError: expected [ 'raw/csv_upload/2026/01/01/j.csv' ] to strictly equal
 After the file was copied back and compared byte-identical:
 
 ```
-✓ src/components/SourcesManager/erasureParts.test.tsx > ErasureJobDetails > lists a stored copy apart from uploads: kept because it may hold only this person's rows, nothing deleted 153ms
- Test Files  1 passed (1)
-      Tests  1 passed | 24 skipped (25)
-```
-
-```
-✓ src/components/SourcesManager/erasureParts.test.tsx > ErasureJobDetails > lists a stored copy apart from uploads: kept because it may hold only this person's rows, nothing deleted 101ms
+✓ src/components/SourcesManager/erasureParts.test.tsx > ErasureJobDetails > lists a stored copy apart from uploads: kept because it may hold only this person's rows, nothing deleted 100ms
  Test Files  1 passed (1)
       Tests  1 passed | 24 skipped (25)
 ```
 
 ```
 ✓ src/components/SourcesManager/erasureParts.test.tsx > ErasureJobDetails > lists a stored copy apart from uploads: kept because it may hold only this person's rows, nothing deleted 100ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 24 skipped (25)
+```
+
+```
+✓ src/components/SourcesManager/erasureParts.test.tsx > ErasureJobDetails > lists a stored copy apart from uploads: kept because it may hold only this person's rows, nothing deleted 108ms
  Test Files  1 passed (1)
       Tests  1 passed | 24 skipped (25)
 ```
@@ -96,3 +96,4 @@ After the file was copied back and compared byte-identical:
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Judged again** by voc-eval/89 on voc-mp-c's tree 12fc2d247 (the copies label changed after the validate: a copy holding others' rows must have every version deleted and be uploaded again without this person's rows): the same break; the Command, Break, Red and Green above are this run's.
+- **Judged again** by voc-eval/118 on voc-lead's carry of voc-mp-e's 2c58e9248 as 7.215.00 (tree eb0ffb2b, at 67dc27ecc): the suite's vitest.config.ts now starts its workers with --disable-wasm-trap-handler, which moved the digest; the test is unchanged. The same break; the Break, Red and Green above are this run's.

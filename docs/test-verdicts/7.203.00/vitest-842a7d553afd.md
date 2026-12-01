@@ -1,12 +1,12 @@
 ---
 item: 7.203.00
 test: voc-datalake/lib/stacks/api-generator-source-read.test.ts::the document generator's read of the product sources > names exactly the deployment's and a workspace's extracted text and the deployment's raw/, in one statement
-digest: 041b9758ae81814e3e6848230149cfd0fbdc0d9886a0aee662e063571f60f1bf
+digest: 16027d95fb0797f6fd8f8f07406e5ff09167811338175cbd73555c248427ccb5
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/118
 author: voc-mp-b/author
-sha: 2946933c0
-tree: 1b5d36b23647daa32219ea40230de68429f572bb
+sha: 67dc27ecc
+tree: eb0ffb2b045b3ed4891a68c4570a27e8539418ef
 checks:
   tests_item: true
   real_path: true
@@ -41,45 +41,53 @@ The workspace's text read dropped from the generator's statement (the deployment
 scratch tree:
 
 ```diff
+diff --git a/voc-datalake/lib/stacks/api-job-lambdas.ts b/voc-datalake/lib/stacks/api-job-lambdas.ts
 --- a/voc-datalake/lib/stacks/api-job-lambdas.ts
 +++ b/voc-datalake/lib/stacks/api-job-lambdas.ts
-@@ -226,5 +226,5 @@
+@@ -225,7 +225,7 @@
+   // (WORKSPACE_PRODUCT_SOURCE_TEXT_READ: the extract runs in its job's workspace; no image there yet).
    documentGeneratorRole.addToPrincipalPolicy(new iam.PolicyStatement({
      actions: ['s3:GetObject'],
 -    resources: [PRODUCT_SOURCE_TEXT_READ, WORKSPACE_PRODUCT_SOURCE_TEXT_READ, PRODUCT_SOURCE_IMAGE_READ]
 +    resources: [PRODUCT_SOURCE_TEXT_READ, PRODUCT_SOURCE_IMAGE_READ]
        .map((key) => rawDataBucket.arnForObjects(key)),
    }));
+   // Prototype HTML: write new prototypes + read prior ones (feedback-driven
 ```
 
 ## Red
 
 ```
-     × names exactly the deployment's and a workspace's extracted text and the deployment's raw/, in one statement 7ms
+     × names exactly the deployment's and a workspace's extracted text and the deployment's raw/, in one statement 8ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 skipped (3)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/api-generator-source-read.test.ts > the document generator's read of the product sources > names exactly the deployment's and a workspace's extracted text and the deployment's raw/, in one statement
 AssertionError: expected [ …(2) ] to strictly equal [ …(3) ]
+- Expected
++ Received
+-   "ws/ws_??????????????????????????/projects/*/product_docs/extracted/*",
  ❯ lib/stacks/api-generator-source-read.test.ts:36:46
-      Tests  1 failed | 2 skipped (3)
 ```
 
 ## Green
 
-After `api-job-lambdas.ts` was copied back and compared byte-identical to the staged file:
+After the file was copied back and compared byte-identical:
 
 ```
- ✓ lib/stacks/api-generator-source-read.test.ts > the document generator's read of the product sources > names exactly the deployment's and a workspace's extracted text and the deployment's raw/, in one statement 5ms
+✓ lib/stacks/api-generator-source-read.test.ts > the document generator's read of the product sources > names exactly the deployment's and a workspace's extracted text and the deployment's raw/, in one statement 6ms
  Test Files  1 passed (1)
       Tests  1 passed | 2 skipped (3)
 ```
 
 ```
- ✓ lib/stacks/api-generator-source-read.test.ts > the document generator's read of the product sources > names exactly the deployment's and a workspace's extracted text and the deployment's raw/, in one statement 5ms
+✓ lib/stacks/api-generator-source-read.test.ts > the document generator's read of the product sources > names exactly the deployment's and a workspace's extracted text and the deployment's raw/, in one statement 6ms
  Test Files  1 passed (1)
       Tests  1 passed | 2 skipped (3)
 ```
 
 ```
- ✓ lib/stacks/api-generator-source-read.test.ts > the document generator's read of the product sources > names exactly the deployment's and a workspace's extracted text and the deployment's raw/, in one statement 5ms
+✓ lib/stacks/api-generator-source-read.test.ts > the document generator's read of the product sources > names exactly the deployment's and a workspace's extracted text and the deployment's raw/, in one statement 7ms
  Test Files  1 passed (1)
       Tests  1 passed | 2 skipped (3)
 ```
@@ -99,3 +107,4 @@ After `api-job-lambdas.ts` was copied back and compared byte-identical to the st
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark. It is in the CDK suite
   (`lib/`).
 - **Carried.** First judged at e8c09dbaf as 7.204.00 (voc-eval2/1); carried as 7.203.00 onto 7.202.01 with the code, the test and its helpers unchanged. The Break, Red and Green above are this carry's run.
+- **Judged again** by voc-eval/118 on voc-lead's carry of voc-mp-e's 2c58e9248 as 7.215.00 (tree eb0ffb2b, at 67dc27ecc): the suite's vitest.config.ts now starts its workers with --disable-wasm-trap-handler, which moved the digest; the test is unchanged. The same break; the Break, Red and Green above are this run's.

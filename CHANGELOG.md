@@ -17,6 +17,69 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.215.00] - 2026-12-01
+
+Tests only: the frontend, CDK and stream vitest suites start their workers with V8's WebAssembly trap handler off,
+which stops a worker dying with SIGSEGV as it starts in every run measured. No change to the app, its build or its
+stacks.
+
+### Fixed
+
+- **A vitest worker sometimes died as it started** ("Worker exited unexpectedly with signal SIGSEGV during starting
+  state"), and the suite's step failed on that error with every test passed (`frontend/vitest.config.ts`,
+  `voc-datalake/vitest.config.ts`, `lambda/stream/vitest.config.ts`).
+  - Seen 10 times in 611 suite runs over a week (about 1 in 61), in all three suites and on four trees, always in a
+    worker's starting state, before any test code ran, and under load.
+  - The crash is in V8's WebAssembly trap handler, the SIGSEGV handler V8 installs to catch out-of-bounds wasm memory
+    reads; the kernel logged no unhandled segfault for any of the crashes, which fits a signal V8's own handler took.
+    With the handler off (`NODE_OPTIONS=--disable-wasm-trap-handler`, so vitest's main process too), 600 runs of the
+    frontend and CDK suites (300 validate runs, 2026-11-30 to 12-01, under the machine's usual load) had no crash. At
+    1 in 61, that many clean runs by chance is about 1 in 20,000. Why the handler faults as a worker starts is not
+    known; this turns that path off rather than mending it.
+  - Now each suite's `vitest.config.ts` passes `--disable-wasm-trap-handler` to its workers (`execArgv`; the forks
+    pool, which all three suites use). V8 then checks wasm memory bounds in the compiled code instead.
+  - Not under Stryker: its vitest runner uses the threads pool, and node refuses this flag for a worker thread
+    (`ERR_WORKER_INVALID_EXEC_ARGV`, which would fail every mutation run's first test run). The configs read
+    `STRYKER_MUTATOR_WORKER`, which Stryker sets in its test-runner processes, and pass no flag there, so mutation
+    runs are as before.
+  - Node and its flags elsewhere are unchanged: the dev server, the build and the CDK app don't get the flag.
+
+### Tests
+
+- Two specs per suite, in `frontend/src/test/worker-flags.test.ts`, `lib/test-support/worker-flags.test.ts` and
+  `lambda/stream/src/worker-flags.test.ts`:
+  - "the vitest worker runs with V8's WebAssembly trap handler off (--disable-wasm-trap-handler,
+    vitest.config.ts)": the worker's own `process.execArgv` holds the flag (none under Stryker). Red before the fix
+    in each suite.
+  - "passes no worker flag under Stryker, whose threads pool refuses it (ERR_WORKER_INVALID_EXEC_ARGV)": the config
+    loaded with `STRYKER_MUTATOR_WORKER` set gives no flag (the frontend and stream specs load it in a node of their
+    own, the CDK spec in its worker). Red with the flag passed unconditionally.
+- The stream spec on the threads pool, as Stryker runs it: without the variable, the worker refuses the flag
+  (`ERR_WORKER_INVALID_EXEC_ARGV`); with it, both specs pass.
+- Proof: the specs above fail without the fix. Under load: 20 runs in a row of the three suites as validate.sh runs
+  them (`--only frontend,cdk-tests,stream-tests`, 60 suite runs, 08:32-09:47, a 1-minute load of 47 to 102 at their
+  starts), with the config's flag and no NODE_OPTIONS, had no worker crash and every test passed. On its own that is
+  weak (at 1 in 61, 60 clean suite runs happen by chance about one time in three): it shows the shipped form works,
+  and the 600 runs above are the evidence for the cause.
+- The roadmap gate's digest of a vitest test covers its suite's `vitest.config.ts`, so this change voids the
+  acceptance of the 34 accepted vitest tests of the frontend (30) and CDK (4) suites until an evaluator judges them
+  again on this config. (The stream suite's config is not in its tests' digests: the gate counts `lambda/` as product
+  code. A gate follow-up.)
+- In the roadmap gate, the release is test tooling (kind no-behaviour, with an all-layer no-behaviour exemption),
+  and the six specs are not registered: a regression test must go red on a break of product code, and a
+  `vitest.config.ts` is test tooling. They run in validate.sh's three vitest steps.
+- Siblings: Stryker's vitest runs of the same three configs (above). No other vitest config is in the repository, and
+  the `node --test` steps start no vitest worker.
+
+### Tenet check
+
+Tenets touched: none (TENETS.md): the test suites' runner only.
+
+- No data, route, stack or stored-data change. In the CDK baseline only the template hashes move, with the version.
+
+What it is not: no retry, no lower worker count and no Node change; the trap handler stays on everywhere but in the
+test workers.
+
 ## [7.214.00] - 2026-12-01
 
 Tooling only: the dev mock chooses its own port in the mock tests and names it, so a port another process takes in

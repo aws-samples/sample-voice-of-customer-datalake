@@ -29,6 +29,12 @@ export default defineConfig({
     // timeout; with 32 the suite passes in 61 s (a run at the default took ~115 s and failed on that hook). The CDK
     // suite caps its own (voc-datalake/vitest.config.ts).
     maxWorkers: Math.min(32, availableParallelism()),
+    // Every worker starts with V8's WebAssembly trap handler off. With it on, a worker died with SIGSEGV as it started
+    // about once in 61 suite runs under load, in all three suites; with it off (NODE_OPTIONS), 600 runs of the
+    // frontend and CDK suites had no crash. V8 then bounds-checks wasm in code instead. Not under Stryker
+    // (STRYKER_MUTATOR_WORKER, set in its test-runner processes): its vitest runner uses the threads pool, and node
+    // refuses this flag in a worker thread. Pinned by src/test/worker-flags.test.ts; the CDK and stream suites do the same.
+    execArgv: process.env.STRYKER_MUTATOR_WORKER === undefined ? ['--disable-wasm-trap-handler'] : [],
     // Node loads node_modules itself, past resolve.alias: the drag handle goes through Vite so its Yjs imports
     // bind to the canvas's stand-in (canvasResolve.ts), as in the build.
     server: { deps: { inline: ['@tiptap/extension-drag-handle', '@tiptap/extension-drag-handle-react'] } },

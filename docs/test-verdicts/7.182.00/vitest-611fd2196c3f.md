@@ -1,12 +1,12 @@
 ---
 item: 7.182.00
 test: voc-datalake/frontend/src/pages/Agents/SetupGuide/setupGuideRules.reviews.test.ts::the review steps > are done once a pack is approved and a tenets version accepted
-digest: 049c4dcb3ff3e2bd285d67b42fb4c0408bce4033e46b0add017e4a13d06b8743
+digest: b3cf755e3b5608b428b4719cf8901ae7596a25267b0b1be0701a949e144d6e58
 verdict: ACCEPT
-evaluator: voc-eval/88
+evaluator: voc-eval/118
 author: voc-mp-b/author
-sha: b8936e74e
-tree: 3b498d625de0966832d287b5994e771823a060f4
+sha: 67dc27ecc
+tree: eb0ffb2b045b3ed4891a68c4570a27e8539418ef
 checks:
   tests_item: true
   real_path: true
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/frontend/src/pages/Agents/SetupGuide/setupGuideRules.t
 ## Red
 
 ```
-     × are done once a pack is approved and a tenets version accepted 5ms
+     × are done once a pack is approved and a tenets version accepted 6ms
  Test Files  1 failed (1)
       Tests  1 failed | 9 skipped (10)
  FAIL  src/pages/Agents/SetupGuide/setupGuideRules.reviews.test.ts > the review steps > are done once a pack is approved and a tenets version accepted
@@ -69,7 +69,7 @@ AssertionError: expected [ 'review', 'review' ] to strictly equal [ 'done', 'don
 After the file was copied back and compared byte-identical:
 
 ```
-✓ src/pages/Agents/SetupGuide/setupGuideRules.reviews.test.ts > the review steps > are done once a pack is approved and a tenets version accepted 1ms
+✓ src/pages/Agents/SetupGuide/setupGuideRules.reviews.test.ts > the review steps > are done once a pack is approved and a tenets version accepted 2ms
  Test Files  1 passed (1)
       Tests  1 passed | 9 skipped (10)
 ```
@@ -96,3 +96,4 @@ After the file was copied back and compared byte-identical:
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
 - **Judged again** by voc-eval/88 at voc-lead's carry of 7.158.00 as 7.182.00 (tree 3b498d62, at b8936e74e; the test file or one it imports moved, or the pinned command: the CDK suite's from voc-datalake since 7.162.01): the same break; the Command, Break, Red and Green above are this run's.
+- **Judged again** by voc-eval/118 on voc-lead's carry of voc-mp-e's 2c58e9248 as 7.215.00 (tree eb0ffb2b, at 67dc27ecc): the suite's vitest.config.ts now starts its workers with --disable-wasm-trap-handler, which moved the digest; the test is unchanged. The same break; the Break, Red and Green above are this run's.
