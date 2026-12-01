@@ -13,6 +13,8 @@
   review-exemption <item> --record <file>             another session reviews it
   live-verdict --item X --run R --sha S --time T --evidence P --reason R
                                           record the live check that closes a reviewed live-only exemption's e2e layer
+  propose-gap --item X --approved T --reason R        the owner-approved gap that closes that e2e layer until the
+                                          live verdict can be recorded; another session signs it (review-change --gap)
   run --sha <sha>                         every registered test on one build (a stub: report.py)
 
 A session is ``--session <id>``, else ``$FEATURE_GATE_SESSION``. The base branch is ``$FEATURE_GATE_BASE_REF``
@@ -28,6 +30,7 @@ import fcntl
 import os
 import sys
 from collections.abc import Iterator
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -191,7 +194,7 @@ def cmd_stats(ctx: Ctx, args: argparse.Namespace) -> int:
             chosen = ev.registry.in_slice(registry.slice_by_file(args.section))
         except ValueError as err:
             raise Refused(str(err)) from err
-    for line in report.stats_lines(chosen, ev.gaps(), ev.exempted, ev.live):
+    for line in report.stats_lines(chosen, ev.gaps(), ev.exempted, ev.live, ev.owner_gap):
         ctx.say(line)
     return 0
 
@@ -416,6 +419,28 @@ def _plain(args: argparse.Namespace, names: tuple[str, ...]) -> None:
             raise Refused(f'--{name} holds a newline or a control character: a record line takes one plain line')
 
 
+def _exemption_reviewed(ctx: Ctx, item: dict[str, Any]) -> tuple[list[str], bool]:
+    """The item's exemption's problems and whether its review holds, against the base branch (check's own rule:
+    checks.exemption_review); the one place a command reads the base for it."""
+    base = _read_base(ctx)
+    base_item = base.registry.by_id.get(str(item['id'])) if base.registry else None
+    return checks.exemption_review(ctx, item, base_item, base.fork if base.registry is not None else None)
+
+
+def _reviewed_live_only(ctx: Ctx, item: dict[str, Any], closes: str) -> dict[str, Any]:
+    """The item's live-only exemption of the e2e layer (or all), refused unless it is one and its review holds."""
+    item_id = str(item['id'])
+    ex = item.get('exemption')
+    if not registry.live_exemption(ex):
+        raise Refused(f'{item_id} has no live-only exemption of the e2e layer (or all): {closes} (exempt --kind '
+                      'live-only, then another session review-exemption)')
+    why, reviewed = _exemption_reviewed(ctx, item)
+    if not reviewed:
+        raise Refused('\n  '.join([(f"{item_id}'s live-only exemption is not reviewed, or its review does not "
+                                    'hold: another session reviews it first (review-exemption)'), *why]))
+    return ex
+
+
 def cmd_live_verdict(ctx: Ctx, args: argparse.Namespace) -> int:
     """Records the live check (by convention the release's `b-` live run: its id, the deployed sha, its time and its
     evidence) that closes the e2e layer of the item's reviewed live-only exemption; refused without that review, or when the record would not
@@ -427,16 +452,7 @@ def cmd_live_verdict(ctx: Ctx, args: argparse.Namespace) -> int:
     _plain(args, ('run', 'sha', 'time', 'evidence', 'reason'))
     with registry_lock(ctx.root):
         item = _item(registry.load(ctx.root), args.item)
-        ex = item.get('exemption')
-        if not registry.live_exemption(ex):
-            raise Refused(f'{args.item} has no live-only exemption of the e2e layer (or all): a live verdict closes only '
-                          'that (exempt --kind live-only, then another session review-exemption)')
-        base = _read_base(ctx)
-        base_item = base.registry.by_id.get(args.item) if base.registry else None
-        why, reviewed = checks.exemption_review(ctx, item, base_item, base.fork if base.registry is not None else None)
-        if not reviewed:
-            raise Refused('\n  '.join([(f"{args.item}'s live-only exemption is not reviewed, or its review does not "
-                                        'hold: another session reviews it first (review-exemption)'), *why]))
+        ex = _reviewed_live_only(ctx, item, 'a live verdict closes only that')
         rel = verdict.record_path(args.item, records.LIVE_VERDICT)
         front = {'item': args.item, 'change': records.exemption_change(ex), 'run': args.run, 'sha': args.sha,
                  'time': args.time, 'evidence': args.evidence, 'result': records.LIVE_RESULT, 'recorded_by': session}
@@ -449,19 +465,54 @@ def cmd_live_verdict(ctx: Ctx, args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_propose_gap(ctx: Ctx, args: argparse.Namespace) -> int:
+    """Proposes the owner-approved gap (owner-gap.md) that closes the e2e layer of the item's reviewed live-only
+    exemption until its live verdict can be recorded; refused without that review, once the live verdict holds, over
+    a reviewed record, or when the record's own words would not hold. Another session signs it (review-change --gap)."""
+    session = _session(args)
+    if not registry.ID_RE.fullmatch(args.item):
+        raise Refused(f'{args.item!r} is not an item id')
+    _plain(args, ('approved', 'reason'))
+    rel = verdict.record_path(args.item, records.OWNER_GAP)
+    with registry_lock(ctx.root):
+        item = _item(registry.load(ctx.root), args.item)
+        ex = _reviewed_live_only(ctx, item, 'an owner gap closes only its e2e layer')
+        existing = records.read(ctx.root, rel)
+        if existing is not None and existing.front.get('reviewer'):
+            raise Refused(f'{rel} is reviewed: to propose another, delete it first (git rm {rel}: removing an owner '
+                          'gap takes no record) and propose again')
+        if checks.live_verdict(ctx, item, True)[1]:
+            raise Refused(f"{args.item}'s live verdict holds: its e2e layer is closed, so there is no gap to allow")
+        front = {'item': args.item, 'change': records.exemption_change(ex), 'layer': records.GAP_LAYER,
+                 'approved': args.approved, 'proposed_by': session}
+        problems = records.gap_words(front, args.reason, rel) + checks.owner_gap_sessions(front, ex)
+        problems += records.gap_time_problems(args.approved, ctx.now)
+        if not args.reason.strip():
+            problems.append(f'{rel}: Reasons: empty')
+        if problems:
+            raise Refused('\n  '.join(['the owner gap would not hold:', *problems]))
+        records.write(ctx.root, rel, front, args.reason, records.GAP_FRONT)
+    ctx.say(f'proposed the owner gap of {front["change"]} for {args.item} ({rel}); it holds once another session '
+            f'reviews it (review-change {args.item} --gap), until its live verdict is recorded')
+    return 0
+
+
 def _decision_of(args: argparse.Namespace) -> tuple[str, str]:
-    """(the session, the record) of a propose-change / review-change: the item's decision.md, or with ``--retire``
-    the record that lets that rejected test leave the registry."""
+    """(the session, the record) of a propose-change / review-change: the item's decision.md, with ``--retire`` the
+    record that lets that rejected test leave the registry, with ``--rewrite`` the one that clears its rewrite bar, or
+    with ``--gap`` (review-change only) the item's owner-gap.md."""
     session = _session(args)
     if not registry.ID_RE.fullmatch(args.item):
         raise Refused(f'{args.item!r} is not an item id')
     _plain(args, ('change', 'reason', 'tree', 'sha', 'retire', 'rewrite'))
-    if getattr(args, 'retire', None) and getattr(args, 'rewrite', None):
-        raise Refused('a record is either --retire or --rewrite')
+    if [bool(getattr(args, name, None)) for name in ('retire', 'rewrite', 'gap')].count(True) > 1:
+        raise Refused('a record is one of --retire, --rewrite or --gap')
     if getattr(args, 'retire', None):
         name = records.retire_name(args.retire)
     elif getattr(args, 'rewrite', None):
         name = records.rewrite_name(args.rewrite)
+    elif getattr(args, 'gap', False):
+        name = records.OWNER_GAP
     else:
         name = records.DECISION
     return session, verdict.record_path(args.item, name)
@@ -480,15 +531,28 @@ def cmd_propose_change(ctx: Ctx, args: argparse.Namespace) -> int:
     return 0
 
 
+def _signed_problems(ctx: Ctx, args: argparse.Namespace, rel: str, front: dict[str, str], session: str,
+                     item: dict[str, Any] | None) -> list[str]:
+    """Why a signed record does not hold: a decision, retire or rewrite record by its own words; an owner gap (its
+    ``item`` given) by check's whole rule (the item's reviewed live-only exemption, the record's words, its sha)."""
+    if item is not None:
+        return checks.owner_gap_problems(ctx, item, _exemption_reviewed(ctx, item)[1], reviewer=session)
+    problems, _ = records.problems(ctx.root, rel, item_id=args.item, change=front.get('change', ''), reviewer=session)
+    return problems or gitio.sha_problems(ctx.git, args.sha)
+
+
 def cmd_review_change(ctx: Ctx, args: argparse.Namespace) -> int:
     session, rel = _decision_of(args)
+    gap = bool(getattr(args, 'gap', False))
     record = records.read(ctx.root, rel)
     if record is None:
-        raise Refused(f'no decision record {rel} to review (propose-change first)')
+        raise Refused(f'no owner gap {rel} to review (propose-gap first)' if gap
+                      else f'no decision record {rel} to review (propose-change first)')
+    item = _item(registry.load(ctx.root), args.item) if gap else None   # before signing: a refusal changes nothing
     front = dict(record.front) | {'reviewer': session, 'sha': args.sha, 'tree': args.tree}
-    was = records.sign(ctx.root, rel, front)   # the front matter only: every section below it stays as written
-    problems, _ = records.problems(ctx.root, rel, item_id=args.item, change=front.get('change', ''), reviewer=session)
-    problems = problems or gitio.sha_problems(ctx.git, args.sha)
+    # The front matter only, with the record's own fields: every section below it stays as written.
+    was = records.sign(ctx.root, rel, front, records.GAP_FRONT if gap else records.FRONT)
+    problems = _signed_problems(ctx, args, rel, front, session, item)
     base = _read_base(ctx)
     if not problems and base.fork and not gitio.descends(ctx.git, base.fork, args.sha):
         problems = [f"the sha {args.sha} does not descend from the base branch's commit {base.fork}"]
@@ -529,6 +593,7 @@ def _parser() -> argparse.ArgumentParser:
     for cmd in (propose, review):
         cmd.add_argument('--retire', help='a rejected test id: the record that lets it leave the registry')
         cmd.add_argument('--rewrite', help='a test rejected twice: the record that clears its rewrite bar')
+    review.add_argument('--gap', action='store_true', help="the item's owner-approved gap (owner-gap.md, propose-gap)")
     review.add_argument('--sha', required=True, help='the commit you reviewed it on (HEAD of the tree)')
     review.add_argument('--tree', required=True, help='git write-tree of the staged tree you saw (informational)')
     review.add_argument('--session')
@@ -563,6 +628,13 @@ def _parser() -> argparse.ArgumentParser:
     live.add_argument('--evidence', required=True, help="the run's output, a repository path git holds (tracked or staged)")
     live.add_argument('--reason', required=True)
     live.add_argument('--session')
+    gap = sub.add_parser('propose-gap', help="propose the owner-approved gap that closes a reviewed live-only "
+                                             "exemption's e2e layer until its live verdict is recorded")
+    gap.add_argument('--item', required=True)
+    gap.add_argument('--approved', required=True, help='when the owner approved it, YYYY-MM-DDTHH:MM:SSZ (UTC)')
+    gap.add_argument('--reason', required=True,
+                     help="the owner's approval, quoted, and what the pre-landing live check showed")
+    gap.add_argument('--session')
     run = sub.add_parser('run', help='every registered test on one build (stub)')
     run.add_argument('--sha', required=True)
     return p
@@ -571,13 +643,16 @@ def _parser() -> argparse.ArgumentParser:
 COMMANDS = {'check': cmd_check, 'seed': cmd_seed, 'baseline': cmd_baseline, 'stats': cmd_stats,
             'register': cmd_register, 'brief': cmd_brief, 'accept': cmd_accept, 'reject': cmd_reject,
             'exempt': cmd_exempt, 'review-exemption': cmd_review_exemption, 'live-verdict': cmd_live_verdict,
+            'propose-gap': cmd_propose_gap,
             'propose-change': cmd_propose_change, 'review-change': cmd_review_change, 'run': cmd_run}
 
 
-def main(argv: list[str], root: Path | None = None, git: gitio.Git | None = None) -> int:
+def main(argv: list[str], root: Path | None = None, git: gitio.Git | None = None, now: datetime | None = None) -> int:
     tree = root or ROOT
     args = _parser().parse_args(argv)
     ctx = Ctx(tree, git or gitio.run_git(tree), sys.stdout, sys.stderr)
+    if now is not None:   # an injected clock (tests); else Ctx's own, the current UTC time
+        ctx.now = now
     try:
         ctx.base_ref = gitio.check_ref(os.environ.get('FEATURE_GATE_BASE_REF') or gitio.DEFAULT_BASE)
         return COMMANDS[args.command](ctx, args)

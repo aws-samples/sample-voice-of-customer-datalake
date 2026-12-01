@@ -24,12 +24,24 @@ output, a file git holds in its index, tracked or staged), ``result`` (``pass``:
 ``recorded_by`` (a session id, never one sharing its root with the exemption's proposer), then a ``## Reasons`` section
 (the rules against the repository and the exemption are checks.live_verdict_problems). It closes only the e2e layer, and only of a reviewed live-only exemption of the e2e layer or
 all (ratchet.py); a record that does not hold, or one beside any other exemption, is a problem on the item.
+
+THE OWNER-APPROVED GAP (owner-gap.md, beside them; the owner's decision of 2026-12-01): a reviewed record, written like
+a decision record, that closes the e2e layer of a reviewed live-only exemption until its live verdict can be recorded
+(a live check run before landing names no commit that holds the release, so no live verdict can record it). Front
+matter ``item``, ``change`` (the exemption's words, as a live verdict's), ``layer`` (``e2e``: the one layer it allows),
+``approved`` (when the owner approved it, ``YYYY-MM-DDTHH:MM:SSZ``), ``proposed_by``, ``reviewer``, ``sha``, ``tree``,
+then ``## Reasons``, which quotes the owner's approval (``"…"``, ``“…”`` or a ``>`` line) and says in words of its own
+what the pre-landing live check showed: the quote is checked for its form only, and the time for its form and its window
+(not in the future, at most GAP_DAYS old); nothing checks that the owner said it, or said it then. ``propose-gap``
+writes it, ``review-change --gap`` signs it. It ends when the item's live verdict holds (a remaining owner-gap.md is then
+a problem) or GAP_DAYS after the approval (it expires), whichever comes first (checks.owner_gap_problems has the rules
+against the repository, the exemption and the clock).
 """
 from __future__ import annotations
 
 import hashlib
 import re
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from . import registry, verdict
@@ -37,10 +49,16 @@ from . import registry, verdict
 DECISION = 'decision.md'
 EXEMPTION = 'exemption.md'
 LIVE_VERDICT = 'live-verdict.md'
+OWNER_GAP = 'owner-gap.md'
 FRONT = ('item', 'change', 'proposed_by', 'reviewer', 'sha', 'tree')
 LIVE_FRONT = ('item', 'change', 'run', 'sha', 'time', 'evidence', 'result', 'recorded_by')
+GAP_FRONT = ('item', 'change', 'layer', 'approved', 'proposed_by', 'reviewer', 'sha', 'tree')
+GAP_LAYER = 'e2e'      # the one layer an owner gap allows
+GAP_DAYS = timedelta(days=14)   # an owner gap holds this long after the owner's approval, and not a second more
 LIVE_RESULT = 'pass'   # the one result that closes anything
 TIME_RE = re.compile(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z')
+# A quoted passage with a word in it: "…", “…”, or a Markdown quote line (> …).
+QUOTE_RE = re.compile(r'"[^"\n]*\w[^"\n]*"|“[^”\n]*\w[^”\n]*”|^[ \t]*>[ \t]*\S.*$', re.MULTILINE)
 
 
 def exemption_change(ex: dict[str, object]) -> str:
@@ -63,13 +81,14 @@ def _write(root: Path, rel: str, keys: tuple[str, ...], front: dict[str, str], r
     registry.write_file(root / rel, '\n'.join(lines), root=root)
 
 
-def write(root: Path, rel: str, front: dict[str, str], reasons: str) -> None:
-    _write(root, rel, FRONT, front, reasons)
+def write(root: Path, rel: str, front: dict[str, str], reasons: str, keys: tuple[str, ...] = FRONT) -> None:
+    _write(root, rel, keys, front, reasons)
 
 
-def sign(root: Path, rel: str, front: dict[str, str]) -> str:
-    """Write ``front`` as the record's front matter and leave every line after it exactly as it was (a reviewer's own
-    ``## Review`` beside the proposer's ``## Reasons``, say), so signing a record never drops or moves a section. The
+def sign(root: Path, rel: str, front: dict[str, str], keys: tuple[str, ...] = FRONT) -> str:
+    """Write ``front`` as the record's front matter (its ``keys``, in order: GAP_FRONT for an owner gap) and leave
+    every line after it exactly as it was (a reviewer's own ``## Review`` beside the proposer's ``## Reasons``, say),
+    so signing a record never drops or moves a section, nor a field of its own (an owner gap's layer). The
     front matter ends where verdict.parse ends it (the first line after the opening one that is ``---`` once
     stripped, so a closing ``--- `` too), never at a later ``---`` rule in the body. Returns the record's text as it
     was read, for a refused review to put back (``restore``). The text is read and written with LF line endings, as
@@ -80,7 +99,7 @@ def sign(root: Path, rel: str, front: dict[str, str]) -> str:
     if not lines or stripped[0] != '---' or '---' not in stripped[1:]:
         raise ValueError(f'{rel}: no front matter to sign')
     end = 1 + stripped[1:].index('---')
-    block = ['---', *[f'{key}: {front.get(key, "")}' for key in FRONT], '---']
+    block = ['---', *[f'{key}: {front.get(key, "")}' for key in keys], '---']
     registry.write_file(root / rel, '\n'.join([*block, *lines[end + 1:]]), root=root)
     return old
 
@@ -124,8 +143,13 @@ def problems(root: Path, rel: str, *, item_id: str, change: str, proposer: str |
     v, out = _read(root, rel)
     if v is None:
         return out, {}
+    return _problems(v, rel, FRONT, item_id=item_id, change=change, proposer=proposer, reviewer=reviewer), v.front
+
+
+def _problems(v: verdict.Verdict, rel: str, keys: tuple[str, ...], *, item_id: str, change: str,
+              proposer: str | None, reviewer: str | None) -> list[str]:
     front = v.front
-    out = [f'{rel}: missing {key}' for key in FRONT if not front.get(key)]
+    out = [f'{rel}: missing {key}' for key in keys if not front.get(key)]
     if front.get('item') != item_id:
         out.append(f'the record {rel} names {front.get("item")}, not {item_id}')
     if front.get('change') != change:
@@ -137,7 +161,59 @@ def problems(root: Path, rel: str, *, item_id: str, change: str, proposer: str |
         out.append(f"the record's tree {front['tree']!r} is not a tree id (git write-tree)")
     if not v.sections.get('Reasons'):
         out.append(f'{rel}: Reasons: empty')
-    return out, front
+    return out
+
+
+# ---- the owner-approved gap ----
+
+def quotes_owner(reasons: str) -> bool:
+    """The reasons quote the owner's approval (a quoted passage, or a ``>`` line) and hold words of their own beside
+    it (what the pre-landing live check showed): their form only, never what they say."""
+    return QUOTE_RE.search(reasons) is not None and re.search(r'\w', QUOTE_RE.sub('', reasons)) is not None
+
+
+def gap_words(front: dict[str, str], reasons: str, rel: str) -> list[str]:
+    """Why an owner gap's own fields do not hold: its layer, its approval's time, its reasons' quote."""
+    out = []
+    if front.get('layer') and front['layer'] != GAP_LAYER:
+        out.append(f"the layer is {front['layer']!r}: an owner gap allows only the e2e layer (layer: {GAP_LAYER})")
+    if front.get('approved') and not is_utc_time(front['approved']):
+        out.append(f"the approved time {front['approved']!r} is not an ISO-8601 UTC time (YYYY-MM-DDTHH:MM:SSZ: when the "
+                   'owner approved it)')
+    if reasons.strip() and not quotes_owner(reasons):
+        out.append(f"{rel}: Reasons: quote the owner's approval (\"…\" or a > line) and say, in words of your own, what "
+                   'the pre-landing live check showed')
+    return out
+
+
+def stamp(moment: datetime) -> str:
+    """A moment as the records write one: ``YYYY-MM-DDTHH:MM:SSZ``, UTC."""
+    return moment.astimezone(UTC).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def gap_time_problems(approved: str, now: datetime) -> list[str]:
+    """Why an owner gap's approval does not hold at ``now`` (the gate's clock): it is in the future, or more than
+    GAP_DAYS ago (the gap expired). A time not in the records' form is gap_words' to report."""
+    if not is_utc_time(approved):
+        return []
+    at = datetime.fromisoformat(approved.replace('Z', '+00:00'))
+    if at > now:
+        return [(f"the approved time {approved} is in the future (the gate's clock reads {stamp(now)}): record the "
+                 "owner's approval once it is given")]
+    if now > at + GAP_DAYS:
+        return [f'the owner gap expired on {stamp(at + GAP_DAYS)}: record the live verdict, or ask the owner again']
+    return []
+
+
+def gap_problems(root: Path, rel: str, *, item_id: str, change: str,
+                 reviewer: str | None = None) -> tuple[list[str], dict[str, str]]:
+    """Why an owner gap does not hold for this item and exemption (the decision record's rules over GAP_FRONT, and its
+    own words), and its front matter (its sha against the repository is checks.owner_gap_problems')."""
+    v, out = _read(root, rel)
+    if v is None:
+        return out, {}
+    out = _problems(v, rel, GAP_FRONT, item_id=item_id, change=change, proposer=None, reviewer=reviewer)
+    return out + gap_words(v.front, v.sections.get('Reasons', ''), rel), v.front
 
 
 # ---- the live verdict ----

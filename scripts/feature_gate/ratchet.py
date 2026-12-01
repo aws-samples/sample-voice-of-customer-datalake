@@ -9,7 +9,10 @@ A reviewed exemption of a closing kind (no-user-flow, no-behaviour) closes its o
 ``review`` is closed by any). A ``platform-only`` one is "checked elsewhere": listed, it closes nothing. A
 ``live-only`` one of the e2e layer (or ``all``) closes the e2e layer, and only that one, once its live verdict holds
 (live-verdict.md, records.py: the release's live check, its run, sha, time and evidence, for exactly that exemption);
-without one it is checked elsewhere too and closes nothing.
+without one it is checked elsewhere too and closes nothing. A reviewed owner-approved gap (owner-gap.md, records.py)
+closes the same e2e layer of the same exemption, and only that one (a unit gap stays open), until a live verdict holds
+or 14 days after the owner's approval, whichever comes first. It is the one way an item after the gate lands with a
+layer unproven here, and it never touches the allowed list.
 A planned item needs nothing yet.
 
 The allowed list only shrinks: a gap that is not on it fails (a new gap), a listed gap that is closed fails until
@@ -31,7 +34,7 @@ SHRINK = '`python3 scripts/feature_gate.py baseline --shrink`'
 Gaps = dict[str, list[str]]
 Accepted = Callable[[str, dict[str, Any]], bool]   # (item id, test entry) -> its acceptance holds
 Exempted = Callable[[dict[str, Any]], bool]        # item -> its exemption's review holds
-Live = Callable[[dict[str, Any]], bool]            # item -> its live verdict holds
+Live = Callable[[dict[str, Any]], bool]            # item -> its live verdict holds (or its owner gap does)
 
 
 def needs(kind: str) -> list[str]:
@@ -53,8 +56,11 @@ def _live_closes(item: dict[str, Any], layer: str, exempted: Exempted, live: Liv
     return layer == 'e2e' and registry.live_exemption(item.get('exemption')) and exempted(item) and live(item)
 
 
-def _closed(layer: str, item: dict[str, Any], accepted: Accepted, exempted: Exempted, live: Live) -> bool:
-    if _exemption_closes(item, layer, exempted) or _live_closes(item, layer, exempted, live):
+def _closed(layer: str, item: dict[str, Any], accepted: Accepted, exempted: Exempted, live: Live,
+            owner_gap: Live) -> bool:
+    # An owner gap closes what a live verdict would, on the same terms (the e2e layer of a reviewed live-only one).
+    if (_exemption_closes(item, layer, exempted) or _live_closes(item, layer, exempted, live)
+            or _live_closes(item, layer, exempted, owner_gap)):
         return True
     item_id = str(item.get('id'))
     units = any(accepted(item_id, e) for e in item.get('unit', []))
@@ -63,23 +69,24 @@ def _closed(layer: str, item: dict[str, Any], accepted: Accepted, exempted: Exem
 
 
 def item_gaps(item: dict[str, Any], accepted: Accepted, exempted: Exempted = _not_reviewed,
-              live: Live = _not_reviewed) -> list[str]:
+              live: Live = _not_reviewed, owner_gap: Live = _not_reviewed) -> list[str]:
     if item.get('status') != 'done':
         return []
-    return [layer for layer in needs(str(item.get('kind'))) if not _closed(layer, item, accepted, exempted, live)]
+    return [layer for layer in needs(str(item.get('kind')))
+            if not _closed(layer, item, accepted, exempted, live, owner_gap)]
 
 
 def elsewhere(item: dict[str, Any]) -> str | None:
     """``platform-only`` / ``live-only`` when the item is checked elsewhere, else None (a live-only item closed by its
-    live verdict is counted as closed by the caller, report.py)."""
+    live verdict or its owner gap is counted as closed by the caller, report.py)."""
     ex = item.get('exemption')
     kind = ex.get('kind') if isinstance(ex, dict) else None
     return kind if kind in registry.ELSEWHERE else None
 
 
 def all_gaps(items: list[dict[str, Any]], accepted: Accepted, exempted: Exempted = _not_reviewed,
-             live: Live = _not_reviewed) -> Gaps:
-    return {str(it['id']): gaps for it in items if (gaps := item_gaps(it, accepted, exempted, live))}
+             live: Live = _not_reviewed, owner_gap: Live = _not_reviewed) -> Gaps:
+    return {str(it['id']): gaps for it in items if (gaps := item_gaps(it, accepted, exempted, live, owner_gap))}
 
 
 def count(gaps: Gaps) -> int:

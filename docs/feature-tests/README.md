@@ -113,7 +113,7 @@ A released version can never be `planned`.
 
 | Kind | A done item needs |
 |---|---|
-| feature | an accepted unit test (pytest or vitest) and an accepted e2e test (Playwright), or for the e2e layer a reviewed `live-only` exemption (e2e or all layers) with a live verdict that holds |
+| feature | an accepted unit test (pytest or vitest) and an accepted e2e test (Playwright), or for the e2e layer a reviewed `live-only` exemption (e2e or all layers) with a live verdict that holds (until it can be recorded, a reviewed owner-approved gap, below) |
 | fix | an accepted regression test, of either layer |
 | plumbing | an accepted unit test, or a reviewed `no-behaviour` exemption (unit or all layers) |
 | no-behaviour | a review: an accepted test, or a reviewed exemption |
@@ -139,7 +139,9 @@ they are; every later release is held to the rule. A base counts as the bootstra
 bootstrap commit; a base without a registry that is not all three is a problem (a registry that went missing, not one that never was), and so is a base with a registry but no
 `allowed-gaps.json`. **The rules after the gate are keyed on the version, not on the base**: an item whose release is
 after 7.105.00 has the feature floor and never holds an allowed gap (it lands with its tests accepted), whatever the
-base holds, so a base from before the gate opens no door.
+base holds, so a base from before the gate opens no door. The one layer such an item may land without proving here is
+the e2e layer of a reviewed `live-only` exemption, through a reviewed owner-approved gap (below), which closes it
+rather than adding to the allowed list.
 
 **What still rests on the local gate.** Pushes to this line run no CI workflow (the CI-on-push follow-up, CHANGELOG
 7.105.00), so the rules that compare with the base branch, among them that the older items' allowed gaps only shrink,
@@ -344,6 +346,52 @@ file are checked as written; the run's own log is the evidence a reviewer reads.
 run before the exemption's review counts, a `time` in the future counts (it is checked for its form only), and
 nothing checks that the run was the `b-` check.
 
+### An owner-approved gap
+
+**Why it exists (the owner, 2026-12-01).** A live check run before an item lands, on a deployment made from its
+candidate patch, names no commit that holds the release, so no live verdict can record it (its `sha` must hold the
+release). Such an item would be held back until after it landed, and an item after the gate never holds an allowed
+gap. The owner may approve landing it with its e2e layer as an owner-allowed gap, closed properly by a live verdict on
+the next deploy.
+
+`docs/test-verdicts/<item>/owner-gap.md` records that approval. It is written like a decision record: front matter
+`item`, `change` (the item's exemption's own words, exactly, as a live verdict's: it holds for that exemption and no
+other), `layer` (`e2e`, the one layer it allows), `approved` (when the owner approved it, `YYYY-MM-DDTHH:MM:SSZ`),
+`proposed_by`, `reviewer`, `sha`, `tree`, then `## Reasons`, which quotes the owner's approval (`"…"`, `“…”` or a
+`>` line) and says, in words of its own, what the pre-landing live check showed. Its rules:
+
+- It closes the `e2e` layer and only that one, and only of an item whose exemption is `live-only` of the `e2e` layer
+  (or `all`) and reviewed, with its review holding. A unit gap (an `all` exemption's too) stays open; beside any other
+  exemption, or an unreviewed one, it closes nothing.
+- The record holds when its words do, its reviewer shares no root with its proposer, neither its proposer nor its
+  reviewer shares a root with the exemption's proposer (as a live verdict's `recorded_by` never does), and its sha is a
+  commit HEAD descends from (as for a decision record; at the review, also one that descends from the base branch's
+  commit). It is not held to the base branch's commit afterwards: it must keep holding once it has landed, on later
+  branches, until it ends.
+- **What is checked of its words, and what is not.** The quote is checked for its form only (a quoted passage beside
+  words of the record's own). `approved` is checked for its form and its window: not after the gate's clock, and at
+  most 14 days before it. Nothing checks that the owner said it, said it then, or that the pre-landing check passed.
+- **It ends** when the item's live verdict holds or 14 days after `approved`, whichever comes first. Once the live
+  verdict holds, a remaining `owner-gap.md` is a problem ("its live verdict holds: remove owner-gap.md"). Past its 14
+  days it closes nothing and is a problem ("the owner gap expired on <date>: record the live verdict, or ask the owner
+  again"). The live verdict comes after landing, on a deploy that holds the release.
+- A record that does not hold is a problem on its item (`owner gap: …`), never a silent pass.
+- It never touches the allowed list: the gap is closed, not allowed. `stats` counts the item as exempt and prints a
+  note that it is an owner gap.
+
+```
+python3 scripts/feature_gate.py propose-gap --item 7.209.00 --approved 2026-12-01T09:30:00Z \
+  --reason 'The owner approved it: "…". The live check b-live-7 passed on the candidate patch.'
+python3 scripts/feature_gate.py review-change 7.209.00 --gap --sha <HEAD> --tree <git write-tree>
+```
+
+`propose-gap` writes it with `proposed_by` the session, refused without a reviewed `live-only` exemption of the `e2e`
+layer (or all), once the live verdict holds, over a reviewed record (delete that one with `git rm` first: removing an
+owner gap takes no record), by a session of the exemption's proposer's root, or when its own words or its window
+would not hold. Another session's `review-change --gap` signs it (the front matter only: every section is kept) and
+refuses, putting it back as it was, when the record would not hold. The reviewer reads the quote and the run's log;
+the gate does not.
+
 ## The verdicts
 
 `docs/test-verdicts/<item>/<runner>-<hash>.md`, `<hash>` the first 12 hex digits of sha256 of the test id, one per
@@ -389,7 +437,7 @@ saw), not checked against anything.
 |---|---|
 | `check [--strict-base] [--base <sha>]` | the static check above, in seconds (`validate.sh --only features`) |
 | `propose-change <item> --change "<words>" --reason R` | proposes a change only a reviewed decision record lets through |
-| `review-change <item> --sha <HEAD> --tree <tree>` | another session reviews it |
+| `review-change <item> --sha <HEAD> --tree <tree>` | another session reviews it (`--retire`, `--rewrite` or `--gap` for that record) |
 | `seed` | an item for every release without one |
 | `baseline --init` / `--shrink` | write the allowed gaps once / drop the ones that closed |
 | `stats [--section docs/feature-tests/<slice>.json]` | items, proven, gaps, exempt, checked elsewhere and uncertain, per kind |
@@ -401,6 +449,7 @@ saw), not checked against anything.
 | `exempt <item> --layer L --kind K --reason R` | proposes an exemption |
 | `review-exemption <item> --record <file>` | another session reviews it |
 | `live-verdict --item X --run R --sha S --time T --evidence P --reason "…"` | records the live check that closes a reviewed `live-only` exemption's `e2e` layer (`live-verdict.md`); refused without that reviewed exemption or when the record would not hold |
+| `propose-gap --item X --approved T --reason "…"` | proposes the owner-approved gap (`owner-gap.md`) that closes that `e2e` layer until its live verdict can be recorded; another session signs it with `review-change X --gap` |
 | `run --sha <sha>` | the full run per build: a stub for now (TODO, `scripts/feature_gate/report.py`) |
 
 Run from the repository root: `bash scripts/pinned.sh python scripts/feature_gate.py <command>`. The package:

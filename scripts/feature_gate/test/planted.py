@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -364,15 +365,31 @@ def live_text(*, item_id: str, change: str, **front: str) -> str:
     return document([f'{key}: {value}' for key, value in fields.items()], {'Reasons': reasons})
 
 
+GAP_APPROVED = '2026-12-01T09:30:00Z'
+NOW = datetime(2026, 12, 1, 12, 0, 0, tzinfo=UTC)   # the planted runs' clock: a few hours after the owner's approval
+GAP_REASONS = ('The owner approved it: "land it now with its e2e layer as an owner-allowed gap, closed by a live '
+               'verdict on the next deploy". The live check b-live-7 ran the flow on a deployment of the candidate '
+               'patch, before it landed, and passed.')
+
+
+def gap_text(*, item_id: str, change: str, **front: str) -> str:
+    """An owner-approved gap (docs/test-verdicts/<item>/owner-gap.md), reviewed; ``front`` replaces a field
+    (``reasons`` the body)."""
+    fields = {'item': item_id, 'change': change, 'layer': 'e2e', 'approved': GAP_APPROVED, 'proposed_by': 'coord/1',
+              'reviewer': 'eval-2/a', 'sha': SHA, 'tree': TREE} | front
+    reasons = fields.pop('reasons', GAP_REASONS)
+    return document([f'{key}: {value}' for key, value in fields.items()], {'Reasons': reasons})
+
+
 def verdict_file(root: Path, item_id: str, runner: str, test: str, text: str) -> str:
     rel = verdict.verdict_path(item_id, runner, test)
     write(root, rel, text)
     return rel
 
 
-def run(repo: Path, *argv: str, git: FakeGit | None = None) -> int:
-    """The CLI on a planted repository (a FakeGit with no base branch unless given)."""
-    return cli.main(list(argv), root=repo, git=git or FakeGit(base={}))
+def run(repo: Path, *argv: str, git: FakeGit | None = None, now: datetime = NOW) -> int:
+    """The CLI on a planted repository (a FakeGit with no base branch unless given), its clock at ``now``."""
+    return cli.main(list(argv), root=repo, git=git or FakeGit(base={}), now=now)
 
 
 def out_of(capsys: pytest.CaptureFixture[str]) -> str:

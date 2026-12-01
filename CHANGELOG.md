@@ -17,6 +17,35 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.208.01] - 2026-12-01
+
+Tooling only: the roadmap gate can take an owner-approved, temporary gap for an item whose only end-to-end proof is a
+live check that ran before it landed. A change of the gate program, no product change.
+
+### Added
+
+- **An owner-approved gap (`docs/test-verdicts/<item>/owner-gap.md`).** A live verdict must name a commit that holds
+  the item's release (7.205.01), so a live check run on a deployment built from an item's candidate patch, before the
+  item lands, cannot be recorded as one, and the item cannot land without it. The owner may approve landing such an
+  item with its e2e layer closed by a reviewed record instead: `python3 scripts/feature_gate.py propose-gap --item X
+  --approved <UTC time> --reason "…"` writes it, with the owner's words quoted and what the pre-landing check showed;
+  another session signs it with `review-change X --gap`.
+- **What it closes, and for how long.** Only the e2e layer, only beside a reviewed `live-only` exemption of the e2e
+  layer (or all), and only while the record holds: its change line names that exemption, its proposer and reviewer
+  share no root with each other or with the exemption's proposer, and its reviewer's sha is HEAD or an ancestor of it
+  (at the review, also after the base branch's commit). It never adds to the allowed list. It ends when the item's
+  live verdict holds (a remaining owner-gap.md is then a problem) or 14 days after its `approved` time (it expires and
+  closes nothing), whichever comes first. `stats` counts such an item as exempt, with a note.
+- **What is checked of its words.** The owner's quote is checked for its form only (a quoted passage beside words of
+  the record's own); `approved` for its form and its window (not in the future, at most 14 days old, against the
+  gate's clock, which tests inject). Nothing checks that the owner said it, said it then, or that the pre-landing
+  check passed.
+
+### Not yet
+
+- It proves nothing by itself: it records the owner's decision and a check the gate cannot verify, and the item's
+  proper live verdict follows on the next deploy of a commit that holds it.
+
 ## [7.208.00] - 2026-12-01
 
 The csv_links redrive runs in its queue's region only. Its clients use the region the queue URL names; a `--region`

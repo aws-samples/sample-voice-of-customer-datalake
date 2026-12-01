@@ -1,5 +1,5 @@
-"""The evaluation behind ``check``: every item, test entry, verdict, exemption, live verdict, and the changes the base
-branch's registry would refuse without a reviewed decision record (docs/feature-tests/README.md).
+"""The evaluation behind ``check``: every item, test entry, verdict, exemption, live verdict, owner-approved gap, and
+the changes the base branch's registry would refuse without a reviewed decision record (docs/feature-tests/README.md).
 
 Three rules of the owner's on the live verdict and the rejections:
 
@@ -18,6 +18,7 @@ import json
 import os
 import re
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, TextIO
 
@@ -36,6 +37,8 @@ class Ctx:
     out: TextIO
     err: TextIO
     base_ref: str = gitio.DEFAULT_BASE
+    # The clock the time-bound rules read (an owner gap's window): the current UTC time unless a caller injects one.
+    now: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def say(self, text: str = '') -> None:
         self.out.write(text + '\n')
@@ -48,6 +51,7 @@ class Evaluation:
     accepted: set[tuple[str, str]] = field(default_factory=set)   # (item id, test id) whose acceptance holds
     exempted: set[str] = field(default_factory=set)               # items whose exemption's review holds
     live: set[str] = field(default_factory=set)                   # items whose live verdict holds (and closes e2e)
+    owner_gap: set[str] = field(default_factory=set)              # items whose owner-approved gap holds (closes e2e)
     refined: dict[str, list[str]] = field(default_factory=dict)   # an item -> the slice items a decision put in its place
     tests: int = 0
     base_commit: str | None = None                                # the base branch's commit, when there is one
@@ -62,8 +66,12 @@ class Evaluation:
     def is_live(self, item: dict[str, Any]) -> bool:
         return str(item.get('id')) in self.live
 
+    def is_owner_gap(self, item: dict[str, Any]) -> bool:
+        return str(item.get('id')) in self.owner_gap
+
     def gaps(self) -> ratchet.Gaps:
-        return ratchet.all_gaps(self.registry.items, self.is_accepted, self.is_exempted, self.is_live)
+        return ratchet.all_gaps(self.registry.items, self.is_accepted, self.is_exempted, self.is_live,
+                                self.is_owner_gap)
 
 
 def changelog(root: Path) -> str:
@@ -431,22 +439,37 @@ def _release_problems(ctx: Ctx, item_id: str, sha: str) -> list[str]:
     return []
 
 
+def _has(ctx: Ctx, rel: str) -> bool:
+    """A record is there: a file, or a link (which the reader then refuses by name)."""
+    path = ctx.root / rel
+    return path.exists() or path.is_symlink()
+
+
+def _shares_root(session: str, other: str) -> bool:
+    return registry.is_session(session) and registry.is_session(other) and (
+        registry.session_root(session) == registry.session_root(other))
+
+
+def not_live_only(item_id: str, ex: Any, closes: str, rel: str) -> str:
+    """The one refusal of a record (a live verdict, an owner gap) beside anything but a live-only exemption of the e2e
+    layer (or all): ``closes`` says what the record closes (``a live verdict closes only``)."""
+    what = f'exemption {ex.get("layer")} {ex.get("kind")}' if isinstance(ex, dict) else 'no exemption'
+    return (f'{closes} a reviewed live-only exemption of the e2e layer (or all); {item_id} has {what}: remove {rel}, '
+            'or exempt it --kind live-only --layer e2e and have another session review it')
+
+
 def live_verdict_problems(ctx: Ctx, item_id: str, ex: Any, front: dict[str, str], reasons: str) -> list[str]:
     """Why a live verdict does not hold for the item's exemption: it sits beside a live-only exemption of the e2e layer
     (or all), its words are of that exemption (records.live_problems), another session than the exemption's proposer
     (no shared root) recorded it, its sha is a commit of this repository that holds the item's release (any line: the
     deploy may be of another branch; ``_release_problems``) and its evidence the run's own output
     (``_evidence_problems``). Whether the exemption's review holds is the caller's (check: exemption_review)."""
-    if not registry.live_exemption(ex):
-        what = f'exemption {ex.get("layer")} {ex.get("kind")}' if isinstance(ex, dict) else 'no exemption'
-        return [(f'a live verdict closes only a reviewed live-only exemption of the e2e layer (or all); {item_id} has '
-                 f'{what}: remove {verdict.record_path(item_id, records.LIVE_VERDICT)}, or exempt it --kind live-only '
-                 '--layer e2e and have another session review it')]
     rel = verdict.record_path(item_id, records.LIVE_VERDICT)
+    if not registry.live_exemption(ex):
+        return [not_live_only(item_id, ex, 'a live verdict closes only', rel)]
     out = records.live_problems(front, reasons, rel=rel, item_id=item_id, change=records.exemption_change(ex))
     by, proposer = front.get('recorded_by', ''), str(ex.get('proposed_by') or '')
-    if registry.is_session(by) and registry.is_session(proposer) and (
-            registry.session_root(by) == registry.session_root(proposer)):
+    if _shares_root(by, proposer):
         out.append(f"recorded_by {by} shares its root with the exemption's proposer {proposer}: another session "
                    'records the live verdict')
     sha = front.get('sha', '')
@@ -458,13 +481,13 @@ def live_verdict_problems(ctx: Ctx, item_id: str, ex: Any, front: dict[str, str]
     return out
 
 
-def _live_verdict(ctx: Ctx, item: dict[str, Any], reviewed: bool) -> tuple[list[str], bool]:
+def live_verdict(ctx: Ctx, item: dict[str, Any], reviewed: bool) -> tuple[list[str], bool]:
     """The item's live verdict's problems, and whether it closes the e2e layer (no file: nothing to say, it closes
-    nothing). A record that does not hold, or one with no reviewed live-only exemption, is a problem."""
+    nothing). A record that does not hold, or one with no reviewed live-only exemption, is a problem (check;
+    propose-gap asks it too)."""
     item_id = str(item['id'])
     rel = verdict.record_path(item_id, records.LIVE_VERDICT)
-    path = ctx.root / rel
-    if not path.exists() and not path.is_symlink():
+    if not _has(ctx, rel):
         return [], False
     front, reasons, error = records.read_live(ctx.root, rel)
     out = [error] if error else live_verdict_problems(ctx, item_id, item['exemption'], front, reasons)
@@ -472,6 +495,49 @@ def _live_verdict(ctx: Ctx, item: dict[str, Any], reviewed: bool) -> tuple[list[
         out = [(f"{item_id}'s live-only exemption is not reviewed, or its review does not hold: it closes nothing "
                 'until another session reviews it (review-exemption)')]
     return [f'live verdict: {p}' for p in out], not out
+
+
+def owner_gap_sessions(front: dict[str, str], ex: dict[str, Any]) -> list[str]:
+    """Neither the gap's proposer nor its reviewer shares a root with the exemption's proposer (as a live verdict's
+    recorder never does): the session that asked for the exemption does not also open its gap."""
+    proposer = str(ex.get('proposed_by') or '')
+    return [f"{key} {front[key]} shares its root with the exemption's proposer {proposer}: another session proposes "
+            'and reviews the owner gap'
+            for key in ('proposed_by', 'reviewer') if _shares_root(front.get(key, ''), proposer)]
+
+
+def owner_gap_problems(ctx: Ctx, item: dict[str, Any], reviewed: bool, reviewer: str | None = None) -> list[str]:
+    """Why the item's owner-approved gap (owner-gap.md) does not hold at the gate's clock (``ctx.now``): it sits beside
+    a live-only exemption of the e2e layer (or all) whose review holds; its words are of that exemption
+    (records.gap_problems: the item, the change, the layer e2e, the form of the approval's time and of the reasons'
+    quote, a reviewer sharing no root with its proposer); neither of its sessions shares a root with the exemption's
+    proposer (owner_gap_sessions); its approval is not in the future and at most 14 days old (records.gap_time_problems);
+    and its sha is a commit HEAD descends from. No base branch rule beyond that: the record must keep holding after it
+    lands, on every later branch, until a live verdict holds or it expires. Nothing checks that the owner said it."""
+    item_id, ex = str(item['id']), item['exemption']
+    rel = verdict.record_path(item_id, records.OWNER_GAP)
+    if not registry.live_exemption(ex):
+        return [not_live_only(item_id, ex, 'an owner gap closes only the e2e layer of', rel)]
+    if not reviewed:
+        return [(f"{item_id}'s live-only exemption is not reviewed, or its review does not hold: the owner gap closes "
+                 'nothing until another session reviews it (review-exemption)')]
+    out, front = records.gap_problems(ctx.root, rel, item_id=item_id, change=records.exemption_change(ex),
+                                      reviewer=reviewer)
+    out += owner_gap_sessions(front, ex) + records.gap_time_problems(front.get('approved', ''), ctx.now)
+    return out or gitio.sha_problems(ctx.git, front['sha'])
+
+
+def _owner_gap(ctx: Ctx, item: dict[str, Any], reviewed: bool, live: bool) -> tuple[list[str], bool]:
+    """The item's owner gap's problems, and whether it closes the e2e layer (no file: nothing to say). It is
+    temporary: it ends when the item's live verdict holds (a remaining record is then a problem) or 14 days after the
+    owner's approval (it expires), whichever comes first."""
+    rel = verdict.record_path(str(item['id']), records.OWNER_GAP)
+    if not _has(ctx, rel):
+        return [], False
+    if live:
+        return [f'owner gap: its live verdict holds: remove {records.OWNER_GAP} ({rel})'], False
+    out = owner_gap_problems(ctx, item, reviewed)
+    return [f'owner gap: {p}' for p in out], not out
 
 
 def _item_problems(ctx: Ctx, ev: Evaluation, item: dict[str, Any], released: set[str],
@@ -484,10 +550,14 @@ def _item_problems(ctx: Ctx, ev: Evaluation, item: dict[str, Any], released: set
     out += exemption
     if reviewed:
         ev.exempted.add(str(item['id']))
-    live, closes = _live_verdict(ctx, item, reviewed)
+    live, closes = live_verdict(ctx, item, reviewed)
     out += live
     if closes:
         ev.live.add(str(item['id']))
+    gap, gap_closes = _owner_gap(ctx, item, reviewed, closes)
+    out += gap
+    if gap_closes:
+        ev.owner_gap.add(str(item['id']))
     seen: set[str] = set()
     keys: dict[tuple[str, str], str] = {}
     for layer in ('unit', 'e2e'):

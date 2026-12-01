@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -378,9 +379,10 @@ def based(repo: Path) -> planted.FakeGit:
     return planted.FakeGit(base=planted.base_from(repo))
 
 
-def check_with(repo: Path, git: planted.FakeGit, capsys: pytest.CaptureFixture[str], *extra: str) -> tuple[int, str]:
+def check_with(repo: Path, git: planted.FakeGit, capsys: pytest.CaptureFixture[str], *extra: str,
+               now: datetime = planted.NOW) -> tuple[int, str]:
     capsys.readouterr()
-    code = run(repo, 'check', *extra, git=git)
+    code = run(repo, 'check', *extra, git=git, now=now)
     return code, out_of(capsys)
 
 
@@ -1362,6 +1364,27 @@ def record_live(repo: Path, session: str = 'live-b/1', **over: str) -> int:
     return run(repo, 'live-verdict', *[word for pair in args.items() for word in pair], '--session', session)
 
 
+def assert_shrinks_to_unit(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """With 7.76.00's e2e layer closed: baseline --shrink keeps only its unit gap, and check then passes."""
+    assert run(repo, 'baseline', '--shrink') == 0
+    assert planted.load_json(repo / 'docs/feature-tests/allowed-gaps.json')['gaps']['7.76.00'] == ['unit']
+    capsys.readouterr()
+    assert run(repo, 'check') == 0, out_of(capsys)
+
+
+def edit_and_review_the_exemption(repo: Path) -> str:
+    """7.76.00's exemption's reason edited after its record was written, then reviewed again: its new change words."""
+    reg = registry.load(repo)
+    reg.by_id['7.76.00']['exemption']['reason'] = 'Another reason.'
+    registry.save(repo, reg)
+    assert review(repo) == 0
+    return records.exemption_change(registry.load(repo).by_id['7.76.00']['exemption'])
+
+
+# The exemptions beside which neither a live verdict nor an owner gap closes anything (kind, layer).
+OTHER_EXEMPTIONS = [('platform-only', 'all'), ('platform-only', 'e2e'), ('live-only', 'unit'), ('no-user-flow', 'e2e')]
+
+
 def test_a_live_verdict_closes_the_e2e_gap_of_a_reviewed_live_only_exemption(repo: Path,
                                                                              capsys: pytest.CaptureFixture[str]):
     change = live_only(repo)
@@ -1370,10 +1393,7 @@ def test_a_live_verdict_closes_the_e2e_gap_of_a_reviewed_live_only_exemption(rep
     capsys.readouterr()
     assert run(repo, 'check') == 1
     assert SHRUNK in out_of(capsys)
-    assert run(repo, 'baseline', '--shrink') == 0
-    assert planted.load_json(repo / 'docs/feature-tests/allowed-gaps.json')['gaps']['7.76.00'] == ['unit']
-    capsys.readouterr()
-    assert run(repo, 'check') == 0, out_of(capsys)
+    assert_shrinks_to_unit(repo, capsys)
 
 
 def test_a_live_verdict_of_an_all_layers_exemption_closes_only_e2e(repo: Path, capsys: pytest.CaptureFixture[str]):
@@ -1395,8 +1415,7 @@ def test_a_live_verdict_without_the_exemptions_review_closes_nothing(repo: Path,
     assert SHRUNK not in out
 
 
-@pytest.mark.parametrize(('kind', 'layer'), [('platform-only', 'all'), ('platform-only', 'e2e'), ('live-only', 'unit'),
-                                             ('no-user-flow', 'e2e')])
+@pytest.mark.parametrize(('kind', 'layer'), OTHER_EXEMPTIONS)
 def test_a_live_verdict_beside_another_exemption_is_a_problem_and_closes_nothing(
         repo: Path, capsys: pytest.CaptureFixture[str], kind: str, layer: str):
     live_file(repo, live_only(repo, kind=kind, layer=layer))
@@ -1421,11 +1440,7 @@ def test_a_live_verdict_with_no_exemption_is_a_problem(repo: Path, capsys: pytes
 def test_a_live_verdict_holds_for_the_exemption_it_was_recorded_for(repo: Path, capsys: pytest.CaptureFixture[str]):
     old = live_only(repo)
     live_file(repo, old)
-    reg = registry.load(repo)
-    reg.by_id['7.76.00']['exemption']['reason'] = 'Another reason.'   # edited after the live check, then reviewed again
-    registry.save(repo, reg)
-    assert review(repo) == 0
-    new = records.exemption_change(registry.load(repo).by_id['7.76.00']['exemption'])
+    new = edit_and_review_the_exemption(repo)   # edited after the live check, then reviewed again
     capsys.readouterr()
     assert run(repo, 'check') == 1
     out = out_of(capsys)
@@ -1776,3 +1791,382 @@ def test_stats_counts_a_live_only_item_closed_by_its_verdict_as_exempt(repo: Pat
     run(repo, 'stats')
     rows = {line.split()[0]: line.split()[1:] for line in out_of(capsys).splitlines()}
     assert rows['feature'] == ['2', '0', '3', '1', '0', '0']   # its e2e closed: exempt, not elsewhere
+
+
+# ---- an owner-approved gap: a reviewed live-only exemption's e2e layer, until its live verdict can be recorded ----
+
+GAP_REL = verdict.record_path('7.76.00', 'owner-gap.md')
+
+
+def gap_file(repo: Path, change: str, **front: str) -> None:
+    planted.write(repo, GAP_REL, planted.gap_text(item_id='7.76.00', change=change, **front))
+
+
+def gate(repo: Path, *argv: str, git: planted.FakeGit | None = None) -> int:
+    """The CLI, an argparse refusal (an unknown command or option: exit 2) read as the exit code it is."""
+    try:
+        return run(repo, *argv, git=git)
+    except SystemExit as stop:
+        return int(stop.code or 0)
+
+
+def propose_gap(repo: Path, session: str = 'coord/1', **over: str) -> int:
+    args = {'--item': '7.76.00', '--approved': planted.GAP_APPROVED, '--reason': planted.GAP_REASONS} | {
+        f'--{key}': value for key, value in over.items()}
+    return gate(repo, 'propose-gap', *[word for pair in args.items() for word in pair], '--session', session)
+
+
+def review_gap(repo: Path, session: str = 'eval-2/a', sha: str = planted.SHA, git: planted.FakeGit | None = None) -> int:
+    return gate(repo, 'review-change', '7.76.00', '--gap', '--sha', sha, '--tree', planted.TREE, '--session',
+                session, git=git)
+
+
+def assert_the_gap_closes_e2e(repo: Path, capsys: pytest.CaptureFixture[str], now: datetime = planted.NOW) -> None:
+    """check, at the clock ``now``: 7.76.00's e2e gap closed by its owner gap, and nothing said against the gap."""
+    code, out = check_with(repo, planted.FakeGit(base={}), capsys, now=now)
+    assert (code, SHRUNK in out, 'owner gap' in out) == (1, True, False)
+
+
+def test_an_owner_gap_closes_the_e2e_gap_of_a_reviewed_live_only_exemption(repo: Path,
+                                                                           capsys: pytest.CaptureFixture[str]):
+    gap_file(repo, live_only(repo))
+    code, out = check_with(repo, planted.FakeGit(base={}), capsys)
+    assert SHRUNK in out
+    assert (code, 'owner gap' in out) == (1, False)
+    assert_shrinks_to_unit(repo, capsys)
+
+
+def test_an_owner_gap_of_an_all_layers_exemption_closes_only_e2e(repo: Path, capsys: pytest.CaptureFixture[str]):
+    gap_file(repo, live_only(repo, layer='all'))
+    out = check_with(repo, planted.FakeGit(base={}), capsys)[1]
+    assert SHRUNK in out
+    assert '7.76.00: unit is no longer a gap' not in out
+
+
+def test_an_owner_gap_without_the_exemptions_review_closes_nothing(repo: Path, capsys: pytest.CaptureFixture[str]):
+    gap_file(repo, live_only(repo, reviewed=False))
+    code, out = check_with(repo, planted.FakeGit(base={}), capsys)
+    assert ("7.76.00: owner gap: 7.76.00's live-only exemption is not reviewed, or its review does not hold: the owner "
+            'gap closes nothing until another session reviews it (review-exemption)') in out
+    assert (code, SHRUNK in out) == (1, False)
+
+
+@pytest.mark.parametrize(('kind', 'layer'), OTHER_EXEMPTIONS)
+def test_an_owner_gap_beside_another_exemption_is_a_problem_and_closes_nothing(
+        repo: Path, capsys: pytest.CaptureFixture[str], kind: str, layer: str):
+    gap_file(repo, live_only(repo, kind=kind, layer=layer))
+    code, out = check_with(repo, planted.FakeGit(base={}), capsys)
+    assert ('7.76.00: owner gap: an owner gap closes only the e2e layer of a reviewed live-only exemption of the e2e '
+            f'layer (or all); 7.76.00 has exemption {layer} {kind}: remove {GAP_REL}') in out
+    assert code == 1
+    if kind != 'no-user-flow':   # (a reviewed no-user-flow closes e2e on its own)
+        assert SHRUNK not in out
+
+
+def test_an_owner_gap_with_no_exemption_is_a_problem(repo: Path, capsys: pytest.CaptureFixture[str]):
+    run(repo, 'baseline', '--init')
+    gap_file(repo, 'exemption e2e live-only 000000000000')
+    code, out = check_with(repo, planted.FakeGit(base={}), capsys)
+    assert ('7.76.00: owner gap: an owner gap closes only the e2e layer of a reviewed live-only exemption of the e2e '
+            'layer (or all); 7.76.00 has no exemption') in out
+    assert code == 1
+
+
+def test_an_owner_gap_holds_only_for_the_exemption_it_names(repo: Path, capsys: pytest.CaptureFixture[str]):
+    """Its change line is the exemption's own words: an exemption edited (and reviewed again) after the owner's
+    approval is a new one, which the old approval does not cover."""
+    old = live_only(repo)
+    gap_file(repo, old)
+    new = edit_and_review_the_exemption(repo)
+    code, out = check_with(repo, planted.FakeGit(base={}), capsys)
+    assert f'7.76.00: owner gap: the record {GAP_REL} says {old!r}, not {new!r}' in out
+    assert (code, SHRUNK in out) == (1, False)
+
+
+@pytest.mark.parametrize(('proposer', 'reviewer'), [('coord/1', 'coord/2'), ('coord', 'coord/sub-1'),
+                                                    ('coord/sub-1', 'coord')])
+def test_an_owner_gap_reviewed_by_its_proposers_root_is_a_problem(repo: Path, capsys: pytest.CaptureFixture[str],
+                                                                  proposer: str, reviewer: str):
+    gap_file(repo, live_only(repo), proposed_by=proposer, reviewer=reviewer)
+    code, out = check_with(repo, planted.FakeGit(base={}), capsys)
+    assert (f"7.76.00: owner gap: the reviewer {reviewer} shares the proposer {proposer}'s root: another session "
+            'reviews it') in out
+    assert (code, SHRUNK in out) == (1, False)
+
+
+@pytest.mark.parametrize(('field', 'session'), [('proposed_by', 'h2/a'), ('proposed_by', 'h2/sub-1'),
+                                                ('proposed_by', 'h2'), ('reviewer', 'h2/b'), ('reviewer', 'h2')])
+def test_an_owner_gap_by_the_exemptions_proposer_is_a_problem(repo: Path, capsys: pytest.CaptureFixture[str],
+                                                              field: str, session: str):
+    """The exemption's proposer (h2/a) or its own sub-agent never proposes or reviews the gap that closes its layer,
+    as it never records the live verdict that would."""
+    gap_file(repo, live_only(repo), **{field: session})
+    code, out = check_with(repo, planted.FakeGit(base={}), capsys)
+    assert (f"7.76.00: owner gap: {field} {session} shares its root with the exemption's proposer h2/a: another "
+            'session proposes and reviews the owner gap') in out
+    assert (code, SHRUNK in out) == (1, False)
+
+
+def test_propose_gap_refuses_the_exemptions_proposer(repo: Path, capsys: pytest.CaptureFixture[str]):
+    live_only(repo)
+    assert propose_gap(repo, session='h2/sub-1') == 2
+    assert ("proposed_by h2/sub-1 shares its root with the exemption's proposer h2/a: another session proposes and "
+            'reviews the owner gap') in out_of(capsys)
+    assert not (repo / GAP_REL).exists()
+
+
+@pytest.mark.parametrize('approved', ['2026-11-17T12:00:00Z', '2026-11-20T00:00:00Z', '2026-12-01T12:00:00Z'])
+def test_an_owner_gap_holds_within_14_days_of_its_approval(repo: Path, capsys: pytest.CaptureFixture[str],
+                                                           approved: str):
+    """The planted clock reads 2026-12-01T12:00:00Z: an approval exactly 14 days before it, or since, still holds."""
+    gap_file(repo, live_only(repo), approved=approved)
+    assert_the_gap_closes_e2e(repo, capsys)
+
+
+def test_an_owner_gap_expires_14_days_after_its_approval(repo: Path, capsys: pytest.CaptureFixture[str]):
+    gap_file(repo, live_only(repo), approved='2026-11-17T11:59:59Z')   # 14 days and a second before the clock
+    code, out = check_with(repo, planted.FakeGit(base={}), capsys)
+    assert ('7.76.00: owner gap: the owner gap expired on 2026-12-01T11:59:59Z: record the live verdict, or ask the '
+            'owner again') in out
+    assert (code, SHRUNK in out) == (1, False)
+
+
+def test_the_same_owner_gap_expires_as_the_clock_moves(repo: Path, capsys: pytest.CaptureFixture[str]):
+    """The record approved at 2026-12-01T09:30:00Z holds to the second 14 days later, and not a second after."""
+    gap_file(repo, live_only(repo))
+    last = datetime(2026, 12, 15, 9, 30, 0, tzinfo=planted.NOW.tzinfo)
+    assert_the_gap_closes_e2e(repo, capsys, now=last)
+    code, out = check_with(repo, planted.FakeGit(base={}), capsys, now=last + timedelta(seconds=1))
+    assert ('7.76.00: owner gap: the owner gap expired on 2026-12-15T09:30:00Z: record the live verdict, or ask the '
+            'owner again') in out
+    assert (code, SHRUNK in out) == (1, False)
+
+
+def test_an_owner_gap_approved_in_the_future_is_a_problem(repo: Path, capsys: pytest.CaptureFixture[str]):
+    gap_file(repo, live_only(repo), approved='2026-12-01T12:00:01Z')   # a second after the clock
+    code, out = check_with(repo, planted.FakeGit(base={}), capsys)
+    assert ("7.76.00: owner gap: the approved time 2026-12-01T12:00:01Z is in the future (the gate's clock reads "
+            '2026-12-01T12:00:00Z): record the owner\'s approval once it is given') in out
+    assert (code, SHRUNK in out) == (1, False)
+
+
+@pytest.mark.parametrize(('front', 'message'), [
+    ({'layer': 'unit'}, "the layer is 'unit': an owner gap allows only the e2e layer (layer: e2e)"),
+    ({'layer': ''}, f'{GAP_REL}: missing layer'),
+    ({'approved': '2026-12-01 09:30'},
+     ("the approved time '2026-12-01 09:30' is not an ISO-8601 UTC time (YYYY-MM-DDTHH:MM:SSZ: when the owner approved "
+      'it)')),
+    ({'approved': ''}, f'{GAP_REL}: missing approved'),
+    ({'reviewer': '', 'sha': '', 'tree': ''}, f'{GAP_REL}: missing reviewer'),   # proposed, not reviewed
+    ({'sha': 'a' * 40}, f"the sha {'a' * 40} is not a commit of this repository"),
+    ({'item': '7.75.01'}, f'the record {GAP_REL} names 7.75.01, not 7.76.00'),
+    ({'reasons': ''}, f'{GAP_REL}: Reasons: empty'),
+    ({'reasons': 'The pre-landing live check b-live-7 passed.'},
+     (f"{GAP_REL}: Reasons: quote the owner's approval (\"…\" or a > line) and say, in words of your own, what the "
+      'pre-landing live check showed')),
+    ({'reasons': '"land it now"'},
+     (f"{GAP_REL}: Reasons: quote the owner's approval (\"…\" or a > line) and say, in words of your own, what the "
+      'pre-landing live check showed')),
+])
+def test_an_owner_gap_that_does_not_hold_is_a_problem_and_closes_nothing(
+        repo: Path, capsys: pytest.CaptureFixture[str], front: dict[str, str], message: str):
+    gap_file(repo, live_only(repo), **front)
+    code, out = check_with(repo, planted.FakeGit(base={}), capsys)
+    assert f'7.76.00: owner gap: {message}' in out
+    assert (code, SHRUNK in out) == (1, False)
+
+
+def test_an_owner_gaps_review_is_of_a_commit_head_descends_from(repo: Path, capsys: pytest.CaptureFixture[str]):
+    """As for a decision record: a commit known here but off HEAD's line (another branch's) is no review of this one."""
+    other = 'c' * 40
+    gap_file(repo, live_only(repo), sha=other)
+    code, out = check_with(repo, planted.FakeGit(base={}, forks={other: planted.BASE_SHA}), capsys)
+    assert f'7.76.00: owner gap: the sha {other} is not HEAD or an ancestor of it' in out
+    assert (code, SHRUNK in out) == (1, False)
+
+
+def test_an_owner_gaps_reasons_may_quote_the_owner_in_a_block(repo: Path, capsys: pytest.CaptureFixture[str]):
+    gap_file(repo, live_only(repo), reasons='> Land it now; the next deploy records its live verdict.\n\nThe live '
+                                            'check b-live-7 passed on the candidate patch.')
+    assert_the_gap_closes_e2e(repo, capsys)
+
+
+def test_an_owner_gap_ends_when_its_live_verdict_holds(repo: Path, capsys: pytest.CaptureFixture[str]):
+    """The gap ends when the live verdict holds: from then on, the remaining owner-gap.md is a
+    problem (the e2e layer stays closed, by the live verdict)."""
+    change = live_only(repo)
+    gap_file(repo, change)
+    live_file(repo, change)
+    code, out = check_with(repo, planted.FakeGit(base={}), capsys)
+    assert f'7.76.00: owner gap: its live verdict holds: remove owner-gap.md ({GAP_REL})' in out
+    assert (code, SHRUNK in out) == (1, True)
+    (repo / GAP_REL).unlink()
+    assert 'owner gap' not in check_with(repo, planted.FakeGit(base={}), capsys)[1]
+
+
+def test_an_owner_gap_is_never_read_through_a_link(repo: Path, capsys: pytest.CaptureFixture[str],
+                                                   tmp_path_factory: pytest.TempPathFactory):
+    change = live_only(repo)
+    real = tmp_path_factory.mktemp('elsewhere') / 'owner-gap.md'
+    real.write_text(planted.gap_text(item_id='7.76.00', change=change))
+    (repo / GAP_REL).parent.mkdir(parents=True, exist_ok=True)
+    (repo / GAP_REL).symlink_to(real)
+    code, out = check_with(repo, planted.FakeGit(base={}), capsys)
+    assert f'7.76.00: owner gap: {GAP_REL} is a link' in out
+    assert (code, SHRUNK in out) == (1, False)
+
+
+def test_propose_gap_writes_the_record_and_review_change_gap_signs_it(repo: Path, capsys: pytest.CaptureFixture[str]):
+    change = live_only(repo)
+    assert propose_gap(repo) == 0, out_of(capsys)
+    assert f'proposed the owner gap of {change} for 7.76.00 ({GAP_REL})' in out_of(capsys)
+    written = verdict.parse((repo / GAP_REL).read_text())
+    assert written.front == {'item': '7.76.00', 'change': change, 'layer': 'e2e', 'approved': planted.GAP_APPROVED,
+                             'proposed_by': 'coord/1', 'reviewer': '', 'sha': '', 'tree': ''}
+    assert written.sections['Reasons'] == planted.GAP_REASONS
+    code, out = check_with(repo, planted.FakeGit(base={}), capsys)
+    assert (f'7.76.00: owner gap: {GAP_REL}: missing reviewer' in out, SHRUNK in out) == (True, False)   # proposed only
+    assert review_gap(repo) == 0, out_of(capsys)
+    assert verdict.parse((repo / GAP_REL).read_text()).front == {
+        'item': '7.76.00', 'change': change, 'layer': 'e2e', 'approved': planted.GAP_APPROVED, 'proposed_by': 'coord/1',
+        'reviewer': 'eval-2/a', 'sha': planted.SHA, 'tree': planted.TREE}
+    code, out = check_with(repo, planted.FakeGit(base={}), capsys)
+    assert (code, SHRUNK in out, 'owner gap' in out) == (1, True, False)
+
+
+def test_propose_gap_takes_the_session_from_the_environment(repo: Path, monkeypatch: pytest.MonkeyPatch):
+    live_only(repo)
+    monkeypatch.setenv('FEATURE_GATE_SESSION', 'coord/env')
+    assert gate(repo, 'propose-gap', '--item', '7.76.00', '--approved', planted.GAP_APPROVED, '--reason',
+               planted.GAP_REASONS) == 0
+    assert verdict.parse((repo / GAP_REL).read_text()).front['proposed_by'] == 'coord/env'
+
+
+def test_propose_gap_refuses_without_a_reviewed_live_only_exemption(repo: Path, capsys: pytest.CaptureFixture[str]):
+    live_only(repo, reviewed=False)
+    assert propose_gap(repo) == 2
+    assert ("7.76.00's live-only exemption is not reviewed, or its review does not hold: another session reviews it "
+            'first (review-exemption)') in out_of(capsys)
+    assert not (repo / GAP_REL).exists()
+
+
+@pytest.mark.parametrize(('kind', 'layer'), OTHER_EXEMPTIONS)
+def test_propose_gap_refuses_beside_another_exemption(repo: Path, capsys: pytest.CaptureFixture[str], kind: str,
+                                                      layer: str):
+    live_only(repo, kind=kind, layer=layer)
+    assert propose_gap(repo) == 2
+    assert ('7.76.00 has no live-only exemption of the e2e layer (or all): an owner gap closes only its e2e layer'
+            in out_of(capsys))
+    assert not (repo / GAP_REL).exists()
+
+
+def test_propose_gap_refuses_an_item_with_no_exemption(repo: Path, capsys: pytest.CaptureFixture[str]):
+    assert propose_gap(repo) == 2
+    assert '7.76.00 has no live-only exemption of the e2e layer (or all)' in out_of(capsys)
+    assert not (repo / GAP_REL).exists()
+    assert propose_gap(repo, item='../../x') == 2
+    assert "'../../x' is not an item id" in out_of(capsys)
+
+
+@pytest.mark.parametrize(('over', 'message'), [
+    ({'approved': 'today'}, "the approved time 'today' is not an ISO-8601 UTC time"),
+    ({'approved': '2026-12-01T12:00:01Z'}, 'the approved time 2026-12-01T12:00:01Z is in the future'),
+    ({'approved': '2026-11-01T00:00:00Z'}, 'the owner gap expired on 2026-11-15T00:00:00Z'),
+    ({'reason': 'The live check passed.'}, "Reasons: quote the owner's approval"),
+    ({'reason': 'x\nreviewer: eval-2/a'}, '--reason holds a newline or a control character'),
+    ({'approved': f'{planted.GAP_APPROVED}\nsha: {planted.SHA}'}, '--approved holds a newline or a control character'),
+])
+def test_propose_gap_refuses_a_record_that_would_not_hold(repo: Path, capsys: pytest.CaptureFixture[str],
+                                                          over: dict[str, str], message: str):
+    live_only(repo)
+    assert propose_gap(repo, **over) == 2
+    assert message in out_of(capsys)
+    assert not (repo / GAP_REL).exists()
+
+
+def test_propose_gap_refuses_once_the_live_verdict_holds_and_never_overwrites_a_reviewed_record(
+        repo: Path, capsys: pytest.CaptureFixture[str]):
+    change = live_only(repo)
+    gap_file(repo, change)
+    before = (repo / GAP_REL).read_text()
+    assert propose_gap(repo, session='coord/2') == 2
+    assert (f'{GAP_REL} is reviewed: to propose another, delete it first (git rm {GAP_REL}: removing an owner gap '
+            'takes no record) and propose again') in out_of(capsys)
+    assert (repo / GAP_REL).read_text() == before
+    (repo / GAP_REL).unlink()
+    live_file(repo, change)
+    assert propose_gap(repo) == 2
+    assert "7.76.00's live verdict holds: its e2e layer is closed, so there is no gap to allow" in out_of(capsys)
+    assert not (repo / GAP_REL).exists()
+
+
+def test_review_change_gap_keeps_every_section_of_the_record(repo: Path, capsys: pytest.CaptureFixture[str]):
+    """Signing owner-gap.md rewrites its front matter only, with its own fields (layer, approved) kept, and leaves
+    every section as written, the proposer's Reasons and a reviewer's own Review alike; a refused review puts it back."""
+    live_only(repo)
+    assert propose_gap(repo) == 0
+    rel = repo / GAP_REL
+    front, body = rel.read_text().split('---\n', 2)[1:]
+    body = '\n## Context\n\nThe candidate patch.\n' + body + '\n## Review\n\nRead the run log of b-live-7: green.\n'
+    rel.write_text(f'---\n{front}---\n{body}')
+    before = rel.read_text()
+    assert review_gap(repo, session='coord/2') == 2   # the proposer's own root
+    assert "the reviewer coord/2 shares the proposer coord/1's root" in out_of(capsys)
+    assert rel.read_text() == before
+    assert review_gap(repo) == 0, out_of(capsys)
+    signed = rel.read_text()
+    assert signed.split('---\n', 2)[2] == body
+    record = verdict.parse(signed)
+    assert (record.front['layer'], record.front['approved'], record.front['reviewer']) == (
+        'e2e', planted.GAP_APPROVED, 'eval-2/a')
+    assert list(record.sections) == ['Context', 'Reasons', 'Review']
+    assert 'owner gap' not in check_with(repo, planted.FakeGit(base={}), capsys)[1]
+
+
+def test_review_change_gap_refuses_a_record_that_does_not_hold(repo: Path, capsys: pytest.CaptureFixture[str]):
+    """The review is check's rule for the record, before it is signed for good: here the exemption it names was
+    edited after the proposal."""
+    live_only(repo)
+    assert propose_gap(repo) == 0
+    edit_and_review_the_exemption(repo)
+    before = (repo / GAP_REL).read_text()
+    assert review_gap(repo) == 2
+    out = out_of(capsys)
+    assert 'the review does not hold:' in out
+    assert f'the record {GAP_REL} says' in out
+    assert (repo / GAP_REL).read_text() == before
+
+
+def test_review_change_gap_refuses_a_sha_before_the_base_branchs_commit(repo: Path,
+                                                                        capsys: pytest.CaptureFixture[str]):
+    """As for every record, the review is of this change: its sha descends from where HEAD left the base branch."""
+    live_only(repo)
+    assert propose_gap(repo) == 0
+    old = 'a' * 40
+    git = planted.FakeGit(base=planted.base_from(repo), chain=(old, planted.BASE_SHA, planted.SHA, planted.HEAD))
+    before = (repo / GAP_REL).read_text()
+    assert review_gap(repo, sha=old, git=git) == 2
+    assert f"the sha {old} does not descend from the base branch's commit {planted.BASE_SHA}" in out_of(capsys)
+    assert (repo / GAP_REL).read_text() == before
+    assert review_gap(repo, git=git) == 0, out_of(capsys)
+
+
+def test_review_change_takes_one_record(repo: Path, capsys: pytest.CaptureFixture[str]):
+    live_only(repo)
+    assert gate(repo, 'review-change', '7.76.00', '--gap', '--retire', planted.PYTEST_ID, '--sha', planted.SHA,
+               '--tree', planted.TREE, '--session', 'eval-2/a') == 2
+    assert 'a record is one of --retire, --rewrite or --gap' in out_of(capsys)
+    assert review_gap(repo) == 2
+    assert f'no owner gap {GAP_REL} to review (propose-gap first)' in out_of(capsys)
+
+
+def test_stats_counts_an_item_closed_by_its_owner_gap_as_exempt_with_a_note(repo: Path,
+                                                                             capsys: pytest.CaptureFixture[str]):
+    gap_file(repo, live_only(repo))
+    capsys.readouterr()
+    run(repo, 'stats')
+    out = out_of(capsys)
+    rows = {line.split()[0]: line.split()[1:] for line in out.splitlines()}
+    assert rows['feature'] == ['2', '0', '3', '1', '0', '0']   # its e2e closed by the owner's gap: exempt
+    assert ("note: 7.76.00 is exempt by an owner-approved gap (owner-gap.md): its e2e layer stays closed only until "
+            'its live verdict is recorded') in out

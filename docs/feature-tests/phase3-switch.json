@@ -5499,6 +5499,29 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.208.01",
+      "aliases": [
+        "7.208.1"
+      ],
+      "title": "Tooling only: the roadmap gate can take an owner-approved, temporary gap for an item whose only end-to-end proof is a live check that ran before it landed.",
+      "source": {
+        "changelog": "7.208.01",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "The change touches no product root: only the gate program (scripts/feature_gate/), its tests, docs/feature-tests/README.md, the CHANGELOG and the versions. Its tests run in the features: roadmap gate step: 43 new owner-gap tests in test_cli.py (it closes e2e only beside a reviewed live-only exemption; not without the review, beside another kind or for unit; its change line, roots, sha, time and quoted reasons each refused when wrong; a problem once the live verdict holds; propose-gap and review-change --gap), each red with its rule removed; 667 gate tests pass.",
+        "proposed_by": "voc-lead-3h/gate-d",
+        "reviewed_by": "voc-eval/109",
+        "reviewed_at": "f2a773310"
+      }
     }
   ]
 }

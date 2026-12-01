@@ -29,16 +29,19 @@ def _row(name: str, values: list[int]) -> str:
 
 
 def stats_lines(items: list[dict[str, Any]], gaps: dict[str, list[str]], exempted: set[str],
-                live: frozenset[str] | set[str] = frozenset()) -> list[str]:
+                live: frozenset[str] | set[str] = frozenset(),
+                owner_gap: frozenset[str] | set[str] = frozenset()) -> list[str]:
     """Per kind: items, proven (done, no gap), gaps (layers), exempt (a reviewed exemption that closes a layer: a
-    live-only one closed by its live verdict too), elsewhere (a reviewed platform-only / live-only exemption with no
-    live verdict that holds: checked elsewhere, closing nothing), uncertain kinds."""
+    live-only one closed by its live verdict or its owner-approved gap too), elsewhere (a reviewed platform-only /
+    live-only exemption with neither that holds: checked elsewhere, closing nothing), uncertain kinds; then a note
+    for each item exempt by an owner gap (it ends when the live verdict holds or 14 days after approval)."""
     rows = [f'{"kind":<14} ' + ' '.join(COLUMNS)]
     totals = [0] * len(COLUMNS)
+    closed = set(live) | set(owner_gap)
     for kind in registry.KINDS:
         of_kind = [it for it in items if it.get('kind') == kind]
         reviewed = [it for it in of_kind if str(it['id']) in exempted]
-        closing = [it for it in reviewed if not ratchet.elsewhere(it) or str(it['id']) in live]
+        closing = [it for it in reviewed if not ratchet.elsewhere(it) or str(it['id']) in closed]
         row = [
             len(of_kind),
             sum(1 for it in of_kind if it.get('status') == 'done' and str(it['id']) not in gaps),
@@ -50,6 +53,8 @@ def stats_lines(items: list[dict[str, Any]], gaps: dict[str, list[str]], exempte
         totals = [a + b for a, b in zip(totals, row, strict=True)]
         rows.append(_row(kind, row))
     rows.append(_row('total', totals))
+    rows += [f'note: {it["id"]} is exempt by an owner-approved gap (owner-gap.md): its e2e layer stays closed only '
+             'until its live verdict is recorded' for it in items if str(it['id']) in owner_gap]
     return rows
 
 
