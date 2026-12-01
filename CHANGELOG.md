@@ -17,6 +17,68 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.217.00] - 2026-12-01
+
+Tooling only: the dev-mock e2e step and the voice relay's bundle test let each server choose its own port and read
+it back, so a port another process takes in the meantime can no longer fail them. No change to the app, the mock,
+Vite's config, the relay or the stacks.
+
+### Fixed
+
+- **Two more places chose a free port and started a server on it later** (the siblings 7.214.00 named):
+  - `scripts/mock-e2e.sh` (the opt-in "e2e: dev mock" step) asked the OS for two free ports (bind port 0, read it,
+    release it), then started the mock and Vite on them. In the gap any other process could take one, and that server
+    exited before it answered.
+  - `lib/stacks/voice-relay.test.ts` ("answers /ping and completes a /ws handshake as the asset's relay.js") did the
+    same with its `freePort()`, then started the relay bundle with that `PORT`.
+- Now each server takes its port as it binds, and the caller reads it back:
+  - The mock e2e script starts the mock with `PORT=0` and reads its port from its ready line ("Mock API server running
+    at http://localhost:<port>", 7.214.00). Then it starts Vite with no `--port`: Vite takes its default, 5173, or, if
+    another process has it, the next free one (its own search binds each port it tries and moves on when one is
+    taken), and the script reads the port from its "Local: http://127.0.0.1:<port>/" line. (Not `--port 0`: Vite then
+    probes a port, releases it and binds it after, the same gap.) Vite's API endpoint is the mock's port, and
+    Playwright gets both.
+  - The default commands read the ports from `MOCK_E2E_API_PORT` / `MOCK_E2E_SITE_PORT` when they run (the mock its
+    asked port, Vite the mock's bound port, Playwright both bound ports), as the tests' stubs do: one way in.
+  - `MOCK_E2E_API_PORT` and `MOCK_E2E_SITE_PORT` still name fixed ports (Vite is strict on a given one). `--plan`
+    shows each server picking its port and the commands as they run.
+  - A server that names no port, or names one and does not answer on it, within `MOCK_E2E_START_SECONDS`, or exits
+    first, fails the step with a message that says which. A TERM or an INT while a server starts stops the run at
+    once: the wait runs in the script's own shell.
+  - The relay test starts the same `relay.js` with `PORT=0` through a small wrapper that loads it and prints the port
+    its server bound (the relay names none itself); `freePort()` is gone. The relay itself is unchanged.
+
+### Tests
+
+- `scripts/mock-e2e.test.mjs` (the "node: validate.sh scheduling" step), the stub servers now binding the port they are
+  asked for (0: any) and printing their real server's ready line, 17 specs:
+  - new, "asks each server for port 0 and runs on the ports they bound and named: no port is chosen first and bound
+    later": red before (the servers were asked for 33933 and 33775), green after;
+  - new, "stops at once on a TERM while a server is still starting (not after its start time)": red on this release's
+    first form, which waited in a command substitution (60 s), green after;
+  - new, "fails, naming the server and its port, when one names its port and exits before it answers";
+  - new, "hands Vite the port the mock bound, where its API endpoint reads it (MOCK_E2E_API_PORT)" (a guard);
+  - the two "--plan" specs: each server picks its port, the commands read the ports from the environment, Vite has no
+    `--port` (red before); a given pair (3419/5419) kept, Vite strict on it;
+  - the "does not name its port" and "exits before it names its port" messages reworded; the other nine unchanged.
+- Runs with the real mock and Vite (Playwright replaced by a check): both named their ports and answered on them;
+  with 5173 held by another process, Vite said "Port 5173 is in use, trying another one...", took 5174 and the run
+  went on.
+- `voice-relay.test.ts`'s bundle spec passes on its new start (the port the relay bound, then `/ping` and the refused
+  `/ws` session as before).
+- Proof: the first new test above fails on the code before this release; the second on this release's first form.
+- Siblings: none left. A search of the repository for a port chosen and released before a server binds it finds only
+  these two (and Vite's own `--port 0` path, which the script no longer uses); the rest bind port 0 in the process
+  that serves.
+
+### Tenet check
+
+Tenets touched: none (TENETS.md): test tooling only.
+
+- No data, route, stack or stored-data change. In the CDK baseline only the template hashes move, with the version.
+
+What it is not: no change to the mock, Vite's config, the relay or what any test asserts about them; no retry.
+
 ## [7.216.00] - 2026-12-01
 
 A mapper's notes now go under the package its task maps, whatever package the model types, so its package gets its

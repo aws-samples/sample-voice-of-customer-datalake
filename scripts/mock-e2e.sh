@@ -6,11 +6,16 @@
 #   bash scripts/mock-e2e.sh            start the mock and Vite, run the specs, stop both; Playwright's exit code
 #   bash scripts/mock-e2e.sh --plan     print the ports, the commands and the environment; start nothing
 #
-# - Both servers bind 127.0.0.1 only, on ports the OS hands out (a socket bound to port 0, its port read back and
-#   released, so two runs side by side are handed different ports; a port taken in the moment before a server binds
-#   it makes that server exit, and the step fails at once, naming it).
+# - Both servers bind 127.0.0.1 only, on a port each picks itself and names in its ready line (the mock's "Mock API
+#   server running at http://localhost:<port>", from PORT=0; Vite's "Local:   http://127.0.0.1:<port>/", its default
+#   5173 or the next free port), which this script reads. No port is chosen here and bound later, a gap in which
+#   another process could take it (7.217.00, as 7.214.00 did for the mock tests); two runs side by side get different
+#   ports. MOCK_E2E_API_PORT and MOCK_E2E_SITE_PORT name fixed ports instead (a session's fixed pair; Vite's then
+#   strict).
+# - The mock starts first: Vite takes its port (VITE_API_ENDPOINT), and Playwright both.
 # - Vite runs with the flags the mock serves (workspace delete, engineering): every mock spec has its pages.
-# - Each server must answer within MOCK_E2E_START_SECONDS (default 90), else the step fails saying which one did not.
+# - Each server must name its port and answer on it within MOCK_E2E_START_SECONDS (default 90), else the step fails
+#   saying which one did not.
 # - Playwright runs the mock project with one worker (its config: the specs share the mock's state), so the step needs
 #   no worker cap of its own. A missing Playwright browser fails with the command that installs it.
 # - On every exit (the run's end, a failure, a signal) only the processes this script started are stopped, each with
@@ -19,7 +24,10 @@
 # - Output: the run's own folder MOCK_E2E_OUT (default .cache/mock-e2e/<time>), its servers' logs beside it.
 #
 # For its tests (scripts/mock-e2e.test.mjs), each command can be replaced: MOCK_E2E_MOCK_CMD, MOCK_E2E_VITE_CMD,
-# MOCK_E2E_PLAYWRIGHT_CMD (run with `bash -c`, the ports in MOCK_E2E_API_PORT / MOCK_E2E_SITE_PORT).
+# MOCK_E2E_PLAYWRIGHT_CMD (run with `bash -c`). A stub server's command reads the port it is to bind from
+# MOCK_E2E_API_PORT / MOCK_E2E_SITE_PORT (0: its own choice) and prints its real server's ready line. The default
+# commands read the same variables when they run: the mock's its asked port, Vite's the mock's bound port (its API
+# endpoint), Playwright's both bound ports; Vite's own port is in its flags (none, or --port <given> --strictPort).
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 ROOT="$PWD"
@@ -33,25 +41,31 @@ STOP_SECONDS="${MOCK_E2E_STOP_SECONDS:-10}"
 [[ "$STOP_SECONDS" =~ ^[0-9]+$ ]] || { echo "mock-e2e: MOCK_E2E_STOP_SECONDS must be a number" >&2; exit 2; }
 OUT="${MOCK_E2E_OUT:-$ROOT/.cache/mock-e2e/$(date -u +%Y%m%d-%H%M%S)-$$}"
 
-# A free port on 127.0.0.1, as the OS hands it out (bound to port 0, read back, released).
-free_port() {
-  node -e "const s=require('net').createServer();s.listen(0,'127.0.0.1',()=>{process.stdout.write(String(s.address().port));s.close()})"
-}
+# The port each server is asked to bind: 0 (its own choice, which it names) unless one is given. The mock binds 0
+# itself; Vite gets no --port then and takes its own default (5173) or, if that one is taken, the next free one (its
+# non-strict search binds each port it tries and moves on if another process has it; --port 0 would make Vite probe a
+# port, release it and bind it after).
+API_ASK="${MOCK_E2E_API_PORT:-0}"
+SITE_ASK="${MOCK_E2E_SITE_PORT:-0}"
+[[ "$API_ASK" =~ ^[0-9]+$ && "$SITE_ASK" =~ ^[0-9]+$ ]] || { echo "mock-e2e: the ports must be numbers" >&2; exit 2; }
+SITE_FLAGS=''
+[[ "$SITE_ASK" == 0 ]] || SITE_FLAGS=" --port $SITE_ASK --strictPort"
 
-API_PORT="${MOCK_E2E_API_PORT:-$(free_port)}"
-SITE_PORT="${MOCK_E2E_SITE_PORT:-$(free_port)}"
-[[ "$API_PORT" != "$SITE_PORT" ]] || SITE_PORT="$(free_port)"
-export MOCK_E2E_API_PORT="$API_PORT" MOCK_E2E_SITE_PORT="$SITE_PORT"
-
-MOCK_CMD="${MOCK_E2E_MOCK_CMD:-cd '$FRONTEND' && PORT=$API_PORT exec node mock-server.js}"
-VITE_CMD="${MOCK_E2E_VITE_CMD:-cd '$FRONTEND' && VITE_ENABLE_WORKSPACE_DELETE=true VITE_ENABLE_ENGINEERING=true \
-VITE_API_ENDPOINT=http://127.0.0.1:$API_PORT exec npx vite --host 127.0.0.1 --port $SITE_PORT --strictPort}"
-PLAYWRIGHT_CMD="${MOCK_E2E_PLAYWRIGHT_CMD:-cd '$FRONTEND/e2e' && E2E_MOCK=1 E2E_SITE=http://127.0.0.1:$SITE_PORT \
-E2E_API=http://127.0.0.1:$API_PORT E2E_OUT='$OUT' npx playwright test -c playwright.config.ts --reporter=line}"
+# The commands. They read the ports from MOCK_E2E_API_PORT / MOCK_E2E_SITE_PORT when they run (escaped here): the
+# mock its asked port, Vite the mock's bound port, Playwright both bound ports. Vite's own port is in SITE_FLAGS.
+MOCK_CMD="${MOCK_E2E_MOCK_CMD:-cd '$FRONTEND' && PORT=\$MOCK_E2E_API_PORT exec node mock-server.js}"
+VITE_CMD="${MOCK_E2E_VITE_CMD:-cd '$FRONTEND' && NO_COLOR=1 VITE_ENABLE_WORKSPACE_DELETE=true VITE_ENABLE_ENGINEERING=true \
+VITE_API_ENDPOINT=http://127.0.0.1:\$MOCK_E2E_API_PORT exec npx vite --host 127.0.0.1$SITE_FLAGS}"
+PLAYWRIGHT_CMD="${MOCK_E2E_PLAYWRIGHT_CMD:-cd '$FRONTEND/e2e' && E2E_MOCK=1 E2E_SITE=http://127.0.0.1:\$MOCK_E2E_SITE_PORT \
+E2E_API=http://127.0.0.1:\$MOCK_E2E_API_PORT E2E_OUT='$OUT' npx playwright test -c playwright.config.ts --reporter=line}"
 
 if [[ "$PLAN" -eq 1 ]]; then
-  printf 'mock-e2e plan\n  api   127.0.0.1:%s\n  site  127.0.0.1:%s\n  out   %s\n  mock  %s\n  vite  %s\n  run   %s\n' \
-    "$API_PORT" "$SITE_PORT" "$OUT" "$MOCK_CMD" "$VITE_CMD" "$PLAYWRIGHT_CMD"
+  api='127.0.0.1:0 (the mock picks a free port and names it)'
+  [[ "$API_ASK" == 0 ]] || api="127.0.0.1:$API_ASK"
+  site='127.0.0.1:5173 or the next free port (Vite picks it and names it)'
+  [[ "$SITE_ASK" == 0 ]] || site="127.0.0.1:$SITE_ASK"
+  printf 'mock-e2e plan\n  api   %s\n  site  %s\n  out   %s\n  mock  %s\n  vite  %s\n  run   %s\n' \
+    "$api" "$site" "$OUT" "$MOCK_CMD" "$VITE_CMD" "$PLAYWRIGHT_CMD"
   exit 0
 fi
 
@@ -82,29 +96,51 @@ start() {
   PIDS+=("$!")
 }
 
-# Waits until 127.0.0.1:<port> accepts a connection, at most START_SECONDS, while its server (<pid>) runs; fails naming
-# the server otherwise (one that exits, a port taken meanwhile among them, fails at once).
-answers() {
-  local name="$1" port="$2" pid="$3" waited=0
-  until node -e "require('net').connect($port,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"; do
+# Sets PORT_FOUND to the port <name>'s server (<pid>) bound, from the first line of its log matching <ready> (an
+# extended regex whose match ends in the port), once 127.0.0.1:<port> accepts a connection: at most START_SECONDS,
+# while the server runs. Fails naming the server otherwise (one that exits fails at once). It runs in this shell, not
+# in a $(...), so a TERM or an INT while a server starts stops the run at once.
+port_of() {
+  local name="$1" pid="$2" ready="$3" began="$SECONDS" port=''
+  PORT_FOUND=''
+  while :; do
+    [[ -n "$port" ]] || port="$(sed 's/\x1b\[[0-9;]*m//g' "$OUT/$name.log" 2>/dev/null | grep -oE "$ready" | head -n 1 | grep -oE '[0-9]+$' || true)"
+    if [[ -n "$port" ]] && node -e "require('net').connect($port,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"; then
+      PORT_FOUND="$port"
+      return 0
+    fi
     if ! kill -0 "$pid" 2>/dev/null; then
-      printf 'mock-e2e: the %s exited before it answered on 127.0.0.1:%s (its log: %s)\n' "$name" "$port" "$OUT/$name.log" >&2
+      # (one more read: it may have named its port just before it exited)
+      [[ -n "$port" ]] || port="$(sed 's/\x1b\[[0-9;]*m//g' "$OUT/$name.log" 2>/dev/null | grep -oE "$ready" | head -n 1 | grep -oE '[0-9]+$' || true)"
+      if [[ -n "$port" ]]; then
+        printf 'mock-e2e: the %s exited before it answered on 127.0.0.1:%s, the port it named (its log: %s)\n' "$name" "$port" "$OUT/$name.log" >&2
+      else
+        printf 'mock-e2e: the %s exited before it named the port it bound (its log: %s)\n' "$name" "$OUT/$name.log" >&2
+      fi
       return 1
     fi
-    if (( waited >= START_SECONDS )); then
-      printf 'mock-e2e: the %s did not answer on 127.0.0.1:%s in %s s (its log: %s)\n' "$name" "$port" "$START_SECONDS" \
-        "$OUT/$name.log" >&2
+    if (( SECONDS - began >= START_SECONDS )); then
+      if [[ -n "$port" ]]; then
+        printf 'mock-e2e: the %s named 127.0.0.1:%s but did not answer on it in %s s (its log: %s)\n' "$name" "$port" \
+          "$START_SECONDS" "$OUT/$name.log" >&2
+      else
+        printf 'mock-e2e: the %s did not name the port it bound in %s s (its log: %s)\n' "$name" "$START_SECONDS" \
+          "$OUT/$name.log" >&2
+      fi
       return 1
     fi
-    sleep 1
-    waited=$((waited + 1))
+    sleep 0.2
   done
 }
 
+# (a server's command finds the port it is to bind there: 0 for its own choice, or the one given)
+export MOCK_E2E_API_PORT="$API_ASK" MOCK_E2E_SITE_PORT="$SITE_ASK"
 start mock "$MOCK_CMD"
+port_of mock "${PIDS[0]}" 'Mock API server running at http://localhost:[0-9]+'
+export MOCK_E2E_API_PORT="$PORT_FOUND"
 start vite "$VITE_CMD"
-answers mock "$API_PORT" "${PIDS[0]}"
-answers vite "$SITE_PORT" "${PIDS[1]}"
+port_of vite "${PIDS[1]}" 'Local: +http://127\.0\.0\.1:[0-9]+'
+export MOCK_E2E_SITE_PORT="$PORT_FOUND"
 
 # (in the background, in a group of its own, so a TERM to this script stops it at once, as it stops the servers)
 setsid bash -c "set -o pipefail; { $PLAYWRIGHT_CMD

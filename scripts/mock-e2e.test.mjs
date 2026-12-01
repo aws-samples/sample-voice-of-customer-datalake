@@ -1,11 +1,11 @@
-// scripts/mock-e2e.sh (7.185.00): the dev-mock e2e step. Its plan (--plan) names two distinct OS-chosen ports on
-// 127.0.0.1 and the commands with the mock's flags, and starts nothing; a run starts its two servers, waits for each
-// (a bounded wait, a clear message), runs Playwright and exits with its code; on every exit it stops only what it
-// started. The servers and Playwright are stubs (MOCK_E2E_*_CMD), so nothing heavy runs.
+// scripts/mock-e2e.sh (7.185.00; 7.217.00): the dev-mock e2e step. Its plan (--plan) shows the commands with the
+// mock's flags, each server asked for port 0, and starts nothing; a run starts the mock, reads the port it bound from
+// its ready line, starts Vite the same way with the mock's port, runs Playwright on both and exits with its code; on
+// every exit it stops only what it started. The servers and Playwright are stubs (MOCK_E2E_*_CMD), so nothing heavy
+// runs: a stub binds the port it is asked for (0: any) and prints the ready line its real server prints.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -14,8 +14,13 @@ const SCRIPT = join(dirname(new URL(import.meta.url).pathname), 'mock-e2e.sh');
 const work = mkdtempSync(join(tmpdir(), 'mock-e2e-test-'));
 after(() => rmSync(work, { recursive: true, force: true }));
 
-/** A stub server: listens on 127.0.0.1:$<portVar> until it is stopped. */
-const server = (portVar) => `exec node -e "require('net').createServer().listen(Number(process.env.${portVar}),'127.0.0.1')"`;
+// The ready lines the real servers print, with the port they bound (mock-server.js; Vite's "Local:" line).
+const READY = { MOCK_E2E_API_PORT: 'Mock API server running at http://localhost:%d (bound to 127.0.0.1)',
+  MOCK_E2E_SITE_PORT: '  ➜  Local:   http://127.0.0.1:%d/' };
+/** A stub server's node code: listens on 127.0.0.1:$<portVar> (0: any free port) and prints its ready line. */
+const listens = (portVar) => `const s=require('net').createServer();s.listen(Number(process.env.${portVar}),'127.0.0.1',()=>console.log('${READY[portVar]}'.replace('%d',s.address().port)))`;
+/** A stub server: as listens(), until it is stopped. */
+const server = (portVar) => `exec node -e "${listens(portVar)}"`;
 const STUBS = { MOCK_E2E_MOCK_CMD: server('MOCK_E2E_API_PORT'), MOCK_E2E_VITE_CMD: server('MOCK_E2E_SITE_PORT') };
 
 function run(env, args = []) {
@@ -29,36 +34,25 @@ function answers(port) {
   return spawnSync('node', ['-e', `require('net').connect(${port},'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))`]).status === 0;
 }
 
-/** Whether the OS lets us bind 127.0.0.1:<port> now (it is free). */
-function bindable(port) {
-  return new Promise((resolve) => {
-    const s = createServer();
-    s.once('error', () => resolve(false));
-    s.listen(port, '127.0.0.1', () => s.close(() => resolve(true)));
-  });
-}
-
 const planned = (stdout) => Object.fromEntries([...stdout.matchAll(/^ {2}(\w+) +(.*)$/gm)].map((m) => [m[1], m[2]]));
 
 describe('mock-e2e.sh --plan', () => {
-  it('names two distinct free ports on 127.0.0.1 and the mock run, and starts nothing', async () => {
+  it('lets each server pick its port on 127.0.0.1 and name it, shows the mock run, and starts nothing', () => {
     const { status, stdout } = run({}, ['--plan']);
     const plan = planned(stdout);
-    const [api, site] = [plan.api, plan.site].map((address) => Number(address.replace('127.0.0.1:', '')));
     assert.equal(status, 0);
-    assert.notEqual(api, site);
-    assert.deepEqual([await bindable(api), await bindable(site)], [true, true]);
-    assert.match(plan.vite, /VITE_ENABLE_ENGINEERING=true .*--host 127\.0\.0\.1 --port \d+ --strictPort/);
-    assert.match(plan.run, /E2E_MOCK=1 E2E_SITE=http:\/\/127\.0\.0\.1:\d+ E2E_API=http:\/\/127\.0\.0\.1:\d+ /);
+    assert.deepEqual([plan.api, plan.site], ['127.0.0.1:0 (the mock picks a free port and names it)',
+      '127.0.0.1:5173 or the next free port (Vite picks it and names it)']);
+    // (every command reads its ports from the environment when it runs: the asked ones, then the bound ones)
+    assert.match(plan.mock, /PORT=\$MOCK_E2E_API_PORT exec node mock-server\.js$/);
+    assert.match(plan.vite, /VITE_ENABLE_ENGINEERING=true VITE_API_ENDPOINT=http:\/\/127\.0\.0\.1:\$MOCK_E2E_API_PORT exec npx vite --host 127\.0\.0\.1$/);
+    assert.match(plan.run, /E2E_MOCK=1 E2E_SITE=http:\/\/127\.0\.0\.1:\$MOCK_E2E_SITE_PORT E2E_API=http:\/\/127\.0\.0\.1:\$MOCK_E2E_API_PORT /);
   });
 
-  it('takes the ports the OS hands out: a port held by another process is never planned', async () => {
-    const held = createServer();
-    await new Promise((resolve) => { held.listen(0, '127.0.0.1', resolve); });
-    const port = held.address().port;
-    const plans = Array.from({ length: 5 }, () => planned(run({}, ['--plan']).stdout));
-    held.close();
-    assert.equal(plans.some((plan) => [plan.api, plan.site].includes(`127.0.0.1:${port}`)), false);
+  it('keeps a port it is given (MOCK_E2E_API_PORT, MOCK_E2E_SITE_PORT), for a fixed pair; Vite strict on it', () => {
+    const plan = planned(run({ MOCK_E2E_API_PORT: '3419', MOCK_E2E_SITE_PORT: '5419' }, ['--plan']).stdout);
+    assert.deepEqual([plan.api, plan.site], ['127.0.0.1:3419', '127.0.0.1:5419']);
+    assert.match(plan.vite, /--host 127\.0\.0\.1 --port 5419 --strictPort$/);
   });
 });
 
@@ -113,16 +107,39 @@ describe('the validate.sh step', () => {
 });
 
 describe('mock-e2e.sh run', () => {
+  it('asks each server for port 0 and runs on the ports they bound and named: no port is chosen first and bound later', () => {
+    // (each stub writes the port it was asked for and the one it bound; Playwright's stub echoes the ports it is given)
+    const asked = (portVar, file) => `exec node -e "require('fs').writeFileSync('${file}',process.env.${portVar});const s=require('net').createServer();s.listen(Number(process.env.${portVar}),'127.0.0.1',()=>{require('fs').appendFileSync('${file}',' '+s.address().port);console.log('${READY[portVar]}'.replace('%d',s.address().port))})"`;
+    const out = mkdtempSync(join(work, 'ask-'));
+    const { status, stdout, stderr } = run({ MOCK_E2E_MOCK_CMD: asked('MOCK_E2E_API_PORT', join(out, 'mock')),
+      MOCK_E2E_VITE_CMD: asked('MOCK_E2E_SITE_PORT', join(out, 'vite')),
+      MOCK_E2E_PLAYWRIGHT_CMD: 'echo "PORTS $MOCK_E2E_API_PORT $MOCK_E2E_SITE_PORT"' });
+    assert.equal(status, 0, stderr);
+    const [mockAsked, mockBound] = readFileSync(join(out, 'mock'), 'utf8').split(' ');
+    const [viteAsked, viteBound] = readFileSync(join(out, 'vite'), 'utf8').split(' ');
+    assert.deepEqual([mockAsked, viteAsked], ['0', '0']);
+    assert.match(stdout, new RegExp(`PORTS ${mockBound} ${viteBound}\\b`));
+  });
+
+  it('hands Vite the port the mock bound, where its API endpoint reads it (MOCK_E2E_API_PORT)', () => {
+    const { status, stdout } = run({ ...STUBS, MOCK_E2E_VITE_CMD: `echo "VITE_SAW $MOCK_E2E_API_PORT"; ${server('MOCK_E2E_SITE_PORT')}`,
+      MOCK_E2E_PLAYWRIGHT_CMD: 'echo "PORTS $MOCK_E2E_API_PORT"; cat "$MOCK_E2E_OUT/vite.log"' });
+    const [, api] = /PORTS (\d+)/.exec(stdout) ?? [];
+    assert.equal(status, 0);
+    assert.notEqual(api, '0');
+    assert.match(stdout, new RegExp(`VITE_SAW ${api}\\b`));
+  });
+
   it('exits with Playwright\'s code: a failing spec fails the step, a passing run passes', () => {
     assert.equal(run({ ...STUBS, MOCK_E2E_PLAYWRIGHT_CMD: 'exit 1' }).status, 1);
     assert.equal(run({ ...STUBS, MOCK_E2E_PLAYWRIGHT_CMD: 'exit 0' }).status, 0);
   });
 
-  it('fails, naming the server, when one does not answer in time', () => {
+  it('fails, naming the server, when one does not name its port in time', () => {
     const { status, stderr } = run({ ...STUBS, MOCK_E2E_VITE_CMD: 'exec sleep 30', MOCK_E2E_START_SECONDS: '2',
       MOCK_E2E_PLAYWRIGHT_CMD: 'exit 0' });
     assert.equal(status, 1);
-    assert.match(stderr, /the vite did not answer on 127\.0\.0\.1:\d+ in 2 s/);
+    assert.match(stderr, /the vite did not name the port it bound in 2 s/);
   });
 
   it('stops only what it started: its servers are gone, another process is still alive', () => {
@@ -140,7 +157,7 @@ describe('mock-e2e.sh run', () => {
 
   it('stops a server\'s children too, and the servers on a TERM mid-run', () => {
     // (a server that forks a grandchild, as npx forks vite: the group goes, the grandchild with it)
-    const forking = (portVar) => `node -e "require('net').createServer().listen(Number(process.env.${portVar}),'127.0.0.1')" & wait`;
+    const forking = (portVar) => `node -e "${listens(portVar)}" & wait`;
     const child = spawn('/bin/bash', [SCRIPT], { env: { ...process.env, MOCK_E2E_OUT: mkdtempSync(join(work, 'out-')),
       MOCK_E2E_MOCK_CMD: forking('MOCK_E2E_API_PORT'), MOCK_E2E_VITE_CMD: forking('MOCK_E2E_SITE_PORT'),
       MOCK_E2E_PLAYWRIGHT_CMD: 'echo "PORTS $MOCK_E2E_API_PORT $MOCK_E2E_SITE_PORT"; sleep 30' }, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -164,8 +181,29 @@ describe('mock-e2e.sh run', () => {
     });
   });
 
+  it('stops at once on a TERM while a server is still starting (not after its start time)', () => {
+    const out = mkdtempSync(join(work, 'out-'));
+    const child = spawn('/bin/bash', [SCRIPT], { env: { ...process.env, MOCK_E2E_OUT: out,
+      MOCK_E2E_MOCK_CMD: 'exec sleep 60', MOCK_E2E_START_SECONDS: '60', MOCK_E2E_PLAYWRIGHT_CMD: 'exit 0' },
+    stdio: ['ignore', 'ignore', 'ignore'] });
+    const began = Date.now();
+    // (the TERM once the run has started its mock, so its traps are set: at most 10 s)
+    const poll = setInterval(() => {
+      if (existsSync(join(out, 'mock.log')) || Date.now() - began > 10_000) { clearInterval(poll); child.kill('SIGTERM'); }
+    }, 100);
+    return new Promise((resolve, reject) => {
+      child.on('exit', (code) => {
+        try {
+          assert.equal(code, 143);
+          assert.ok(Date.now() - began < 15_000, `stopped ${Date.now() - began} ms after its start, not after its 60 s`);
+          resolve();
+        } catch (error) { reject(error); }
+      });
+    });
+  });
+
   it('kills a server that ignores TERM once its stop time is up', () => {
-    const stubborn = `exec node -e "process.on('SIGTERM',()=>{});require('net').createServer().listen(Number(process.env.MOCK_E2E_API_PORT),'127.0.0.1')"`;
+    const stubborn = `exec node -e "process.on('SIGTERM',()=>{});${listens('MOCK_E2E_API_PORT')}"`;
     const started = Date.now();
     const { status, stdout } = run({ ...STUBS, MOCK_E2E_MOCK_CMD: stubborn, MOCK_E2E_STOP_SECONDS: '1',
       MOCK_E2E_PLAYWRIGHT_CMD: 'echo "PORTS $MOCK_E2E_API_PORT"' });
@@ -175,11 +213,18 @@ describe('mock-e2e.sh run', () => {
     assert.ok(Date.now() - started < 8_000, 'killed after its 1 s stop time, not the default 10 s');
   });
 
+  it('fails, naming the server and its port, when one names its port and exits before it answers', () => {
+    const { status, stderr } = run({ ...STUBS, MOCK_E2E_MOCK_CMD: `node -e "console.log('${READY.MOCK_E2E_API_PORT}'.replace('%d','4'))"; exit 3`,
+      MOCK_E2E_PLAYWRIGHT_CMD: 'exit 0' });
+    assert.equal(status, 1);
+    assert.match(stderr, /the mock exited before it answered on 127\.0\.0\.1:4, the port it named/);
+  });
+
   it('fails at once, naming the server, when one exits before it answers', () => {
     const started = Date.now();
     const { status, stderr } = run({ ...STUBS, MOCK_E2E_MOCK_CMD: 'exit 3', MOCK_E2E_PLAYWRIGHT_CMD: 'exit 0' });
     assert.equal(status, 1);
-    assert.match(stderr, /the mock exited before it answered on 127\.0\.0\.1:\d+/);
+    assert.match(stderr, /the mock exited before it named the port it bound/);
     assert.ok(Date.now() - started < 20_000);
   });
 

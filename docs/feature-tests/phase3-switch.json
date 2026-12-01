@@ -6816,6 +6816,29 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.217.00",
+      "aliases": [
+        "7.217.0"
+      ],
+      "title": "Tooling only: the dev-mock e2e step and the voice relay's bundle test let each server choose its own port and read it back, so a port another process takes in the meantime can no longer fail them.",
+      "source": {
+        "changelog": "7.217.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tooling only (scripts/mock-e2e.sh and its tests; the start of lib/stacks/voice-relay.test.ts's bundle spec): no product code, so no unit, e2e or regression test of the product exists to register. Its tests: scripts/mock-e2e.test.mjs, node --test specs, which the gate's runners cannot register (17 specs, run by validate.sh's 'node: validate.sh scheduling' step; new: 'asks each server for port 0 and runs on the ports they bound and named: no port is chosen first and bound later', red before with the servers asked for probed ports; 'stops at once on a TERM while a server is still starting'; 'fails, naming the server and its port, when one names its port and exits before it answers'; 'hands Vite the port the mock bound, where its API endpoint reads it'; the --plan specs pin the default commands reading their ports from the environment and Vite with no --port); and the relay bundle spec, unregistered test tooling, in the CDK vitest step. An evaluator breaks the script (a server asked for a fixed probed port again; Playwright or Vite handed the asked port instead of the bound one, by moving the export after a server's start; the default Vite command given --port 0; port_of run in a command substitution again) to see a spec red.",
+        "proposed_by": "voc-mp-e/author",
+        "reviewed_by": "voc-eval/122",
+        "reviewed_at": "e4d20681b"
+      }
     }
   ]
 }

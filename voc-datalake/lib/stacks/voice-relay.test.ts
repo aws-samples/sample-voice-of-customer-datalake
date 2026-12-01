@@ -7,8 +7,8 @@
  * bundle itself: the asset's `relay.js`, built as a deploy builds it, answers `/ping` and a `/ws` handshake.
  */
 import { spawn } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { join } from 'node:path';
 
 import * as cdk from 'aws-cdk-lib';
@@ -67,17 +67,32 @@ function synthRelay(context: Record<string, unknown>): { arn: string | undefined
   return { arn, template: Template.fromStack(stack), outdir: app.outdir };
 }
 
-/** A local port nothing listens on now. */
-function freePort(): Promise<number> {
-  return new Promise((resolve) => {
-    const probe = createServer().listen(0, '127.0.0.1', () => {
-      const address = probe.address();
-      probe.close(() => { resolve(typeof address === 'object' && address !== null ? address.port : 0); });
+// Loads the relay bundle (CommonJS: main.ts's `relay`, its server) and prints the port the server bound.
+const PORT_WRAPPER = "const { relay } = require(process.argv[1]); const say = () => console.log('RELAY_PORT ' + relay.address().port); "
+  + "if (relay.listening) say(); else relay.once('listening', say);";
+
+/**
+ * The relay bundle started in a node of its own on a port it picks itself (PORT=0), and the port its server bound:
+ * the same relay.js, loaded by PORT_WRAPPER, which names it. No port is chosen here and bound later, a gap in which
+ * another process could take it (7.217.00; the relay names no port itself, and this needs no change to it).
+ */
+function startRelayBundle(bundle: string, env: Record<string, string>): Promise<{ relay: ChildProcess; port: number }> {
+  const relay = spawn(process.execPath, ['-e', PORT_WRAPPER, bundle], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...env, PORT: '0' } });
+  return new Promise((resolve, reject) => {
+    let out = '';
+    let err = '';
+    const timer = setTimeout(() => { relay.kill(); reject(new Error('the relay named no port within 20 s')); }, 20_000);
+    relay.stdout.on('data', (chunk: Buffer) => {
+      out += String(chunk);
+      const named = /RELAY_PORT (\d+)/.exec(out);
+      if (named) { clearTimeout(timer); resolve({ relay, port: Number(named[1]) }); }
     });
+    relay.stderr.on('data', (chunk: Buffer) => { err += String(chunk); });
+    relay.once('exit', (code) => { clearTimeout(timer); reject(new Error(`the relay exited (${String(code)}) before it named its port:\n${err}`)); });
   });
 }
 
-/** `/ping`'s answer once the relay listens (it is polled while the process starts). */
+/** `/ping`'s answer, retried for at most 20 s (startRelayBundle resolves once the relay listens). */
 async function pingWhenUp(port: number, deadline = Date.now() + 20_000): Promise<unknown> {
   try {
     return await (await fetch(`http://127.0.0.1:${port}/ping`)).json();
@@ -196,12 +211,12 @@ describe('voice personas on: the relay bundle', () => {
     const { outdir } = synthRelay({ ...ON, 'aws:cdk:bundling-stacks': ['**'] });
     const bundle = readdirSync(outdir).map((name) => join(outdir, name, 'relay.js')).find((file) => existsSync(file));
     expect(bundle).toBeDefined();
-    const port = await freePort();
-    const relay = spawn(process.execPath, [bundle ?? ''], { stdio: 'ignore', env: {
+    const { relay, port } = await startRelayBundle(bundle ?? '', {
       VOICE_MODEL_ID: 'amazon.nova-2-5-sonic', VOICE_REGION: 'us-east-1', PROJECTS_TABLE: 'p', AGGREGATES_TABLE: 'a',
-      RAW_DATA_BUCKET: 'b', PORT: String(port),
-    } });
+      RAW_DATA_BUCKET: 'b',
+    });
     try {
+      expect(port).toBeGreaterThan(0);
       expect(await pingWhenUp(port)).toMatchObject({ status: 'Healthy' });
       expect(await refusedSession(port)).toStrictEqual({ opened: true, messages: [{ type: 'ended', reason: 'refused' }], code: 1008 });
     } finally {
