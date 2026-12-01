@@ -6691,6 +6691,30 @@
         "reviewed_by": "voc-eval/119",
         "reviewed_at": "175eecac3"
       }
+    },
+    {
+      "id": "7.215.02",
+      "aliases": [
+        "7.215.2"
+      ],
+      "title": "Tests only: two of 7.215.00's worker-flag specs find their package's vitest.config.ts from their own file, so they also pass when run from the repository root.",
+      "source": {
+        "changelog": "7.215.02",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Test tooling only (two spec files: frontend/src/test/worker-flags.test.ts and lambda/stream/src/worker-flags.test.ts locate their package root from import.meta, not process.cwd()); no product code, so no unit, e2e or regression test of the product exists to register, and the specs themselves stay out of the registry as 7.215.00's did (a config is test tooling). They run in validate.sh's frontend and stream vitest steps. The fix shows under the gate's command for one test, from the repository root (bash scripts/pinned.sh npx --prefix <package> vitest run --root <package> <spec>): before, the frontend 'passes no worker flag under Stryker' spec fails its existence check and the stream one with ERR_MODULE_NOT_FOUND; after, both specs pass, there and from their packages.",
+        "proposed_by": "voc-mp-e/author",
+        "reviewed_by": "voc-eval/120",
+        "reviewed_at": "9242ccff4"
+      },
+      "uncertain": "the words \"tests only\" suggest no-behaviour: a reviewed decision lets it stand"
     }
   ]
 }

@@ -12,7 +12,8 @@ describe('the vitest worker', () => {
 
   it('passes no worker flag under Stryker, whose threads pool refuses it (ERR_WORKER_INVALID_EXEC_ARGV)', () => {
     // A node of its own loads the config (type stripping), with Stryker's variable set as its runner sets it.
-    const root = process.cwd()
+    // The package's root from this file (src/test/), not process.cwd(): the roadmap gate runs it from the repo root.
+    const root = join(import.meta.dirname, '..', '..')
     expect(existsSync(join(root, 'vitest.config.ts'))).toBe(true)
     const code = "const c = (await import('./vitest.config.ts')).default; console.log(JSON.stringify(c.test.execArgv))"
     const out = execFileSync(process.execPath, ['--input-type=module', '-e', code], {

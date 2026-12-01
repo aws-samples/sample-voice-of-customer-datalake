@@ -17,6 +17,47 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.215.02] - 2026-12-01
+
+Tests only: two of 7.215.00's worker-flag specs find their package's `vitest.config.ts` from their own file, so they
+also pass when run from the repository root. No change to the app, its build, its stacks or the vitest configs.
+
+### Fixed
+
+- **The frontend and stream "passes no worker flag under Stryker" specs failed when run from the repository root**
+  (`frontend/src/test/worker-flags.test.ts`, `lambda/stream/src/worker-flags.test.ts`).
+  - They looked for `vitest.config.ts` in `process.cwd()`. validate.sh runs each suite from its package, where that
+    holds; the roadmap gate's command for one test (`npx --prefix <package> vitest run --root <package> <spec>`) runs
+    from the repository root, where it does not. There the frontend spec failed its own check that the config exists,
+    and the stream spec's node could not find `<repo>/vitest.config.ts` (`ERR_MODULE_NOT_FOUND`). Found by the
+    evaluator.
+  - Now each spec takes its package root from `import.meta.dirname` (the frontend's two folders up from `src/test/`,
+    the stream's one up from `src/`, where it runs its node), as `vendorChunks.test.ts` does; under jsdom the
+    `fileURLToPath(new URL(…))` form throws, since jsdom's `URL` is not node's. The CDK spec was not affected: it imports its config
+    through the module system.
+
+### Tests
+
+- The two specs, unchanged in what they assert, under the gate's command from the repository root: red before (the
+  frontend spec at its existence check, the stream spec with `ERR_MODULE_NOT_FOUND`), green after. From their
+  packages, as validate.sh runs them: green before and after.
+- Proof: the gate's command for each spec, above, fails without the fix.
+- Siblings: the CDK spec (already right, above). Five more specs read their package's files through
+  `process.cwd()` (`frontend/src/i18n/i18nKeys.test.ts`, `frontend/src/assistant/approvals/registry.test.ts`,
+  `lib/utils/python-lambda-asset.test.ts`, `python-layer-bundling.test.ts` and `lambda-asset-excludes.test.ts`):
+  right under validate.sh, which runs each suite from its package. The two fixed here are run from the repository
+  root by the gate's one-test command, which 7.215.00's exemption and this release's cite for an evaluator's check;
+  nothing runs the five that way, so they are left as they are, and one that comes to be run so needs the same
+  fix.
+
+### Tenet check
+
+Tenets touched: none (TENETS.md): two test specs only.
+
+- No data, route, stack or stored-data change. In the CDK baseline only the template hashes move, with the version.
+
+What it is not: no change to the vitest configs, their flag or what the specs assert.
+
 ## [7.215.01] - 2026-12-01
 
 Tooling only, no product change: the version check refuses a package.json version with a leading zero.

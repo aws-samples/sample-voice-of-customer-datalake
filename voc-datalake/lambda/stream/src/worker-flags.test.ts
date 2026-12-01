@@ -1,13 +1,17 @@
 import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const FLAG = '--disable-wasm-trap-handler';
 const underStryker = (): boolean => process.env.STRYKER_MUTATOR_WORKER !== undefined;
 
+/** This package's root, from this file (src/), not process.cwd(): the roadmap gate runs it from the repo root. */
+const ROOT = join(import.meta.dirname, '..');
+
 /** The execArgv this package's vitest.config.ts gives with `env`, read by a node of its own (type stripping). */
 function configExecArgv(env: NodeJS.ProcessEnv): unknown {
   const code = "const c = (await import('./vitest.config.ts')).default; console.log(JSON.stringify(c.test.execArgv))";
-  const out = execFileSync(process.execPath, ['--input-type=module', '-e', code], { cwd: process.cwd(), env, encoding: 'utf8', timeout: 60_000 });
+  const out = execFileSync(process.execPath, ['--input-type=module', '-e', code], { cwd: ROOT, env, encoding: 'utf8', timeout: 60_000 });
   return JSON.parse(out.trim().split('\n').at(-1) ?? 'null');
 }
 
