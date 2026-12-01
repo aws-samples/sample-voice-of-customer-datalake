@@ -1,12 +1,12 @@
 ---
 item: 7.209.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval.py::test_a_run_waiting_at_a_point_that_is_not_its_flows_is_not_drafted[coordinator]
-digest: 3a328b4e1ef726519f6e32ee39b36f690e0be69cf17f6f00710b58e6bd951170
+digest: 101d0451a70089b034b4e689aa9a115254c6984a77b7085d1913a78852ee3658
 verdict: ACCEPT
-evaluator: voc-eval/110
+evaluator: voc-eval/121
 author: voc-mp-b/author
-sha: 07e17749b
-tree: 0ef22bd8a067488bd227e04a3a92e576dcdca465
+sha: 67141373a
+tree: e02d94eddff464e512deaa74b05228e84aa02d39
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ An Understand run's recorded tenets are drafted at its approval step, beside its
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q 'voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval.py::test_a_run_waiting_at_a_point_that_is_not_its_flows_is_not_drafted[coordinator]'
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 07e17749b, the carry's base.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 67141373a, the carry's base.
 
 ## Break
 
@@ -36,7 +36,7 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 diff --git a/voc-datalake/lambda/engineering/runtime/understand_end.py b/voc-datalake/lambda/engineering/runtime/understand_end.py
 --- a/voc-datalake/lambda/engineering/runtime/understand_end.py
 +++ b/voc-datalake/lambda/engineering/runtime/understand_end.py
-@@ -195,7 +195,7 @@
+@@ -215,7 +215,7 @@
      meta = get_row(client, table, {'pk': {'S': run_pk(WORKSPACE, run_id)}, 'sk': {'S': 'META'}})
      if meta is None or string_attr(meta, 'status') != 'needs_human':
          return None
@@ -58,7 +58,7 @@ E
 E     - not_ended
 E     + drafted
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval.py::test_a_run_waiting_at_a_point_that_is_not_its_flows_is_not_drafted[coordinator]
-========================= 1 failed, 1 warning in 0.32s =========================
+========================= 1 failed, 1 warning in 0.31s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `understand_end.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval.py . [100%]
-========================= 1 passed, 1 warning in 0.28s =========================
+========================= 1 passed, 1 warning in 0.26s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval.py . [100%]
-========================= 1 passed, 1 warning in 0.27s =========================
+========================= 1 passed, 1 warning in 0.25s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval.py . [100%]
-========================= 1 passed, 1 warning in 0.28s =========================
+========================= 1 passed, 1 warning in 0.26s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_tenets_at_approval
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval/110 on voc-lead's carry of 7.174.00 as 7.209.00 (tree f249cff3, at 07e17749b): the same behaviour break; the Break, Red and Green above are this run's.
 - **Judged again** by voc-eval/110 on tree 0ef22bd8 (the shared run_waiting.mark_waiting helper, for jscpd, moved this test's digest; no assertion changed): the same behaviour break; the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/121 on the carry of voc-mp-b's 120c2b530 as 7.216.00 (tree e02d94ed, at 67141373a): the test's file or a test file it imports from changed (7.216.00's new tests and helpers), which moved its digest; this test's body unchanged. The Break, Red and Green above are this run's.

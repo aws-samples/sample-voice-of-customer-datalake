@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from typing import Any, Final, Protocol
 from urllib.parse import urlsplit
 
+from engineering.runtime.checkout import check_sparse_path
 from engineering.runtime.harness.ports import (
     PAUSE,
     SAVE,
@@ -29,7 +30,7 @@ from engineering.runtime.harness.ports import (
     TaskBrief,
     TaskSummary,
 )
-from engineering.runtime.interface import FUNCTION_URL_RE
+from engineering.runtime.interface import FUNCTION_URL_RE, RuntimeRefused
 from engineering.runtime.outputs import PULL_REQUEST_DRAFT, PULL_REQUEST_READY
 
 #: How a run's pull request may open, as a brief takes it (META's ``pull_request``).
@@ -163,6 +164,17 @@ def run_facts(raw: object) -> dict[str, Any]:
             **({'pull_request': mode} if mode in PULL_REQUEST_MODES else {})}
 
 
+def task_shard(raw: object) -> str:
+    """(7.216.00) A brief's map shard (``TaskBrief.shard``), from the board's claim, a checkpoint's saved brief or the
+    tool server's environment: a plain repository path (``.`` for the root); anything else is none ('')."""
+    if not isinstance(raw, str) or not raw:
+        return ''
+    try:
+        return check_sparse_path(raw)
+    except RuntimeRefused:
+        return ''
+
+
 def board_url(url: str) -> str:
     """A platform function URL (the board's, the broker's), as the runtime hands it: https, a function URL's own host,
     nothing else."""
@@ -215,7 +227,8 @@ class BoardHttp:
                          instructions=instructions if isinstance(instructions, str) else json.dumps(spec,
                                                                                                     sort_keys=True),
                          patch=patch if isinstance(patch, str) else '',
-                         seed_key=seeded if isinstance(seeded, str) else '', **run_facts(run))
+                         seed_key=seeded if isinstance(seeded, str) else '', shard=task_shard(task.get('shard')),
+                         **run_facts(run))
 
     def heartbeat(self, *, run_id: str, task_id: str, agent_id: str) -> None:
         del agent_id  # the board takes the agent from the caller's session

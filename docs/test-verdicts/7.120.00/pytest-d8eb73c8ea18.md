@@ -1,12 +1,12 @@
 ---
 item: 7.120.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py::test_an_understand_runs_retrospective_drafts_each_mapped_packages_pack
-digest: 0a5b10cfb3e81cabadf23858f135f74cf159821f39a538dfb97b93a4e177cfa8
+digest: 809a296735a635d3e5785f67c31368dab552809a17864575c34845cc9037f795
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/121
 author: voc-mp-b/author
-sha: ecce2e15e
-tree: d5841736b8d048360b4652fba142aa8c706c1cc9
+sha: 67141373a
+tree: e02d94eddff464e512deaa74b05228e84aa02d39
 checks:
   tests_item: true
   real_path: true
@@ -34,14 +34,13 @@ interpreter is CPython 3.15.2.
 
 ## Break
 
-The fix's call taken out of the run's retrospective (the state before this release: nothing drafts the packs), in
-the scratch tree:
+The fix's call taken out of the run's retrospective (the state before 7.120.00: nothing drafts the packs).
 
 ```diff
 diff --git a/voc-datalake/lambda/engineering/runtime/handler.py b/voc-datalake/lambda/engineering/runtime/handler.py
 --- a/voc-datalake/lambda/engineering/runtime/handler.py
 +++ b/voc-datalake/lambda/engineering/runtime/handler.py
-@@ -1570,7 +1570,6 @@ def _retrospect(run_id: str, *, at_a_person: bool = False) -> dict[str, Any]:
+@@ -1633,7 +1633,6 @@
      copy_triage_at_end(run_id)   # (7.50.00: a triage run's issue gets its trusted triage row; never raises)
      draft_tenets_at_end(run_id)   # (7.52.00: a Tenets run's record drafted as the next tenets version; never raises)
      # (7.114.00: an Understand run's mapped packages drafted as packs, within the invocation's time; never raises)
@@ -51,52 +50,43 @@ diff --git a/voc-datalake/lambda/engineering/runtime/handler.py b/voc-datalake/l
      summary = _learning().retrospective(WORKSPACE, run_id, at_a_person=at_a_person)
 ```
 
-On an earlier staged tree of this change (27f0878c), the same break was red at the same line, and a second break
-also failed at the same assertion (`_publish` in `runtime/understand_end.py` passing `built_from='0' * 40` instead
-of the run's commit: `At index 0 diff: (1, 'draft', 'mapper-1', 'agent', 'refresh', '0000…', 0) != (…, 'd4d4…',
-0)`), and it was red the same way on 9286f7bf. The runs below are on the final tree, d5841736.
-
 ## Red
 
 ```
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
 collected 1 item
-
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py F [100%]
-
-=================================== FAILURES ===================================
-____ test_an_understand_runs_retrospective_drafts_each_mapped_packages_pack ____
-<scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py:150: in test_an_understand_runs_retrospective_drafts_each_mapped_packages_pack
+voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py F [100%]
+voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py:150: in test_an_understand_runs_retrospective_drafts_each_mapped_packages_pack
 E   AssertionError: assert [] == [(1, 'draft',...d4d4d4', ...)]
 E     
 E     Right contains one more item: (1, 'draft', 'mapper-1', 'agent', 'refresh', 'd4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4', ...)
 E     Use -v to get more diff
-=========================== short test summary info ============================
-FAILED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py::test_an_understand_runs_retrospective_drafts_each_mapped_packages_pack
-============================== 1 failed in 0.55s ===============================
+FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py::test_an_understand_runs_retrospective_drafts_each_mapped_packages_pack
+========================= 1 failed, 1 warning in 0.47s =========================
 ```
 
 ## Green
 
-Restored (every file the test runs byte-equal to the staged copy again), then three runs:
+After `handler.py` was copied back and compared byte-identical:
 
 ```
-=========================== short test summary info ============================
-PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py::test_an_understand_runs_retrospective_drafts_each_mapped_packages_pack
-============================== 1 passed in 0.64s ===============================
-```
-
-```
-=========================== short test summary info ============================
-PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py::test_an_understand_runs_retrospective_drafts_each_mapped_packages_pack
-============================== 1 passed in 0.58s ===============================
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py . [100%]
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 ```
-=========================== short test summary info ============================
-PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py::test_an_understand_runs_retrospective_drafts_each_mapped_packages_pack
-============================== 1 passed in 0.56s ===============================
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py . [100%]
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py . [100%]
+========================= 1 passed, 1 warning in 0.44s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -119,3 +109,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/runtime/test/test_engineering_u
   any assertion).
 - **runs_in_gate**: a plain module-level `test_` function in a `test/` folder under the pytest testpaths, with no skip
   or xfail mark, and the brief resolves it.
+- **Re-recorded** by voc-eval/121 on the carry of voc-mp-b's 120c2b530 as 7.216.00 (tree e02d94ed, at 67141373a): the test's file or a test file it imports from changed (7.216.00's new tests and helpers), which moved its digest; this test's body unchanged. The Break, Red and Green above are this run's.

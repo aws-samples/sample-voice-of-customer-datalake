@@ -70,6 +70,7 @@ from engineering.runtime.harness.board_client import (
     SignedTransport,
     board_url,
     run_facts,
+    task_shard,
 )
 from engineering.runtime.harness.broker_client import BrokerHttp, SignedBroker
 from engineering.runtime.harness.cli import CLAUDE, ClaudeCli, choose_cli
@@ -117,6 +118,9 @@ PULL_REQUEST_ENV: Final = 'VOC_PULL_REQUEST'
 #: (7.71.03) The host writes the session made before (its checkpoint's), handed to the tool server the same way
 #: (comma-separated, ``review_tools.WRITE_TOOLS`` only), so a continued writer's finish on the CLI or Kiro counts them.
 HOST_WRITES_ENV: Final = 'VOC_HOST_WRITES'
+#: (7.216.00) The map's shard the brief names (``TaskBrief.shard``: a mapper's package), handed to the tool server the
+#: same way, for ``write_notes``.
+SHARD_ENV: Final = 'VOC_SHARD'
 _FENCE: Final = re.compile(r'[0-9a-f]{16}\Z')
 HEARTBEAT_SECONDS: Final = 60.0
 #: The run coordinator's role (its stop without ``finish`` is a crash: ``_finished``).
@@ -180,6 +184,7 @@ def build_session(env: Mapping[str, str], *, s3: Any, ports: Ports, runner: Runs
         run_id=run_id, agent_id=agent_id, task_id=check_id('task_id', task_id), role=env['VOC_ROLE'],
         brief=saved or (ports.board.brief(run_id=run_id, task_id=task_id) if restore
                         else TaskBrief(task_id, '', '', patch=_handed_patch(env, run_id, commit),
+                                       shard=task_shard(env.get(SHARD_ENV)),
                                        **run_facts({'pull_request': env.get(PULL_REQUEST_ENV)}))),
         workspace=Workspace(checkout), runner=runner,
         board=ports.board, broker=ports.broker, store=store, status=StatusReport(home),
@@ -337,7 +342,8 @@ def _saved_brief(restored: tuple[str, dict[str, Any]] | None, task_id: str) -> T
         return None
     patch = brief.get('patch')
     return TaskBrief(task_id=task_id, title=brief['title'], instructions=brief['instructions'],
-                     patch=patch if isinstance(patch, str) else '', **run_facts(brief))
+                     patch=patch if isinstance(patch, str) else '', shard=task_shard(brief.get('shard')),
+                     **run_facts(brief))
 
 
 def _restore(session: AgentSession, store: S3Store, name: str, state: dict[str, Any]) -> None:
@@ -503,8 +509,8 @@ def default_ports(env: Mapping[str, str], credentials: Any = None) -> Ports:
 #: What the tool server a CLI or kiro-cli starts gets of the harness's environment (its ids, its session, its fence).
 TOOL_ENV: Final = ('VOC_RUN_ID', 'VOC_AGENT_ID', 'VOC_TASK_ID', 'VOC_ROLE', 'VOC_WORKSPACE_BUCKET', 'VOC_COMMIT',
                    'VOC_ATTEMPT', 'VOC_BOARD_URL', 'VOC_BROKER_URL', 'VOC_MODEL', GATE_TREE_ENV, FENCE_ENV,
-                   PATCH_KEY_ENV, PULL_REQUEST_ENV, HOST_WRITES_ENV, 'VOC_GATES_DIR', 'AWS_REGION', 'AWS_CONFIG_FILE',
-                   'HOME')
+                   PATCH_KEY_ENV, PULL_REQUEST_ENV, HOST_WRITES_ENV, SHARD_ENV, 'VOC_GATES_DIR', 'AWS_REGION',
+                   'AWS_CONFIG_FILE', 'HOME')
 #: How long the harness's Bedrock client waits for a Converse answer, which comes once the whole reply is written (a
 #: reply of ``converse_loop.MAX_TOKENS`` tokens, thinking included, at 54 tokens a second or more), and for its
 #: connection. 7.58.01: 600 s (900 in 7.58.00, which outlasted the stall rule), so that a request outlives the line the
@@ -613,10 +619,13 @@ def main(argv: Sequence[str], env: Mapping[str, str] | None = None, *, s3: Any =
 
 def _tool_environment(env: Mapping[str, str], context: AgentContext) -> dict[str, str]:
     """What the session's tool server is started with: the harness's environment, with the tree this harness hashed,
-    the patch and the pull request's mode its brief names (7.71.02), the host writes its checkpoint names (7.71.03)
-    and its fence, never ones the session's start named."""
+    the patch and the pull request's mode its brief names (7.71.02), the host writes its checkpoint names (7.71.03),
+    the map's shard its brief names (7.216.00) and its fence, never ones the session's start named."""
     tool_env = {name: value for name, value in env.items()
-                if name not in (GATE_TREE_ENV, FENCE_ENV, PATCH_KEY_ENV, PULL_REQUEST_ENV, HOST_WRITES_ENV)}
+                if name not in (GATE_TREE_ENV, FENCE_ENV, PATCH_KEY_ENV, PULL_REQUEST_ENV, HOST_WRITES_ENV,
+                                SHARD_ENV)}
+    if context.brief.shard:
+        tool_env[SHARD_ENV] = context.brief.shard
     if context.host_writes:
         tool_env[HOST_WRITES_ENV] = ','.join(sorted(context.host_writes))
     if context.gate_tree:

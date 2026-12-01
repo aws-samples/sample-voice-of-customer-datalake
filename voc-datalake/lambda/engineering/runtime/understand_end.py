@@ -39,7 +39,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from engineering.board.model import Task
 from engineering.connectors.identity import WORKSPACE
 from engineering.flow.record import STEP_PREFIX, board_state
-from engineering.knowledge.notes import MAX_LINE_BYTES, MAX_NOTES, CitationRules, Note, parse_notes
+from engineering.knowledge.notes import MAX_LINE_BYTES, MAX_NOTES, CitationRules, Note, NoteBatch, parse_notes
 from engineering.knowledge.refresh import publish_refresh
 from engineering.knowledge.store import Actor, PackError, PackStore
 from engineering.knowledge.workspaces import ROOT, Package
@@ -108,16 +108,25 @@ def own_notes_agent(key: str, task: Task, run_id: str, commit: str) -> str | Non
 
 
 def mapped_packages(tasks: Sequence[Task], packages: Sequence[str], run_id: str, commit: str) -> dict[str, _Mapped]:
-    """Each fanned-out package's own notes keys, from its done mapper tasks (in the fan-out's order)."""
+    """Each fanned-out package's own notes keys, from its done mapper tasks (in the fan-out's order). A done mapper
+    task's notes key that is not its package's own is never read, and is logged by the task and its package
+    (7.216.00: never silent)."""
     found: dict[str, _Mapped] = {}
     for task in sorted(tasks, key=lambda t: t.task_id):
         if task.role != MAPPER or task.state != 'done' or task.shard not in packages:
             continue
+        refused = 0
         for key in sorted(task.result_keys):
             if (agent := own_notes_agent(key, task, run_id, commit)) is not None:
                 mapped = found.setdefault(task.shard, _Mapped())
                 mapped.keys.append(key)
                 mapped.agents.add(agent)
+            elif key.endswith('.jsonl'):
+                refused += 1
+        if refused:
+            logger.warning('engineering pack: a mapper\'s notes are not under its package\'s own key; not read',
+                           extra={'run_id': run_id, 'task_id': task.task_id, 'package': task.shard,
+                                  'refused': refused})
     return {package: found[package] for package in packages if package in found}
 
 
@@ -145,11 +154,11 @@ def cited_paths(text: str, package: str) -> frozenset[str]:
     return frozenset(found)
 
 
-def package_notes(text: str, package: str) -> list[Note]:
+def package_notes(text: str, package: str) -> NoteBatch:
     """``package``'s notes in one of its objects, parsed again: a note about another package dropped (it is that
     package's mapper's to make), citations held to the package-prefix rule."""
     rules = CitationRules('github', _NO_COMMENTS, paths=cited_paths(text, package), shas=None, urls=frozenset())
-    return list(parse_notes(text, package, rules, {package}).notes)
+    return parse_notes(text, package, rules, {package})
 
 
 def _read(workspace: Any, key: str) -> str | None:
@@ -160,8 +169,10 @@ def _read(workspace: Any, key: str) -> str | None:
     return None if body is None else body.decode('utf-8', errors='replace')
 
 
-def read_notes(workspace: Any, mapped: Mapping[str, _Mapped]) -> tuple[dict[str, list[Note]], list[str]]:
-    """Each mapped package's notes, and the packages with a notes object that could not be read (not drafted)."""
+def read_notes(workspace: Any, mapped: Mapping[str, _Mapped], run_id: str = ''
+               ) -> tuple[dict[str, list[Note]], list[str]]:
+    """Each mapped package's notes, and the packages with a notes object that could not be read (not drafted). A
+    package left with no notes is logged by name with why its notes were dropped (7.216.00: never only a count)."""
     notes: dict[str, list[Note]] = {}
     unreadable: list[str] = []
     for package, found in mapped.items():
@@ -169,7 +180,16 @@ def read_notes(workspace: Any, mapped: Mapping[str, _Mapped]) -> tuple[dict[str,
         if any(text is None for text in texts):
             unreadable.append(package)
             continue
-        notes[package] = [note for text in texts if text is not None for note in package_notes(text, package)]
+        batches = [package_notes(text, package) for text in texts if text is not None]
+        notes[package] = [note for batch in batches for note in batch.notes]
+        if not notes[package]:
+            dropped: dict[str, int] = {}
+            for batch in batches:
+                for reason, count in batch.dropped.items():
+                    dropped[reason] = dropped.get(reason, 0) + count
+            logger.warning('engineering pack: a package left with no notes is not drafted',
+                           extra={'run_id': run_id, 'package': package, 'objects': len(texts),
+                                  'dropped': dropped})
     return notes, unreadable
 
 
@@ -212,7 +232,12 @@ def _draft(run_id: str, *, client: Any, table: str, workspace: Any, store: PackS
         return PackDrafts(NO_COMMIT)
     packages = fanned_packages(client, table, run_id)
     mapped = mapped_packages(run_tasks(client, table, run_id), packages, run_id, commit)
-    notes, unreadable = read_notes(workspace, mapped)
+    unmapped = [package for package in packages if package not in mapped]
+    if unmapped:
+        # (7.216.00) A fanned-out package no done mapper recorded notes of its own for: not drafted, and said so.
+        logger.warning('engineering pack: fanned-out packages with no mapper notes of their own; not drafted',
+                       extra={'run_id': run_id, 'packages': unmapped[:20], 'count': len(unmapped)})
+    notes, unreadable = read_notes(workspace, mapped, run_id)
     empty = tuple(package for package, found in notes.items() if not found)
     to_draft = {package: found for package, found in notes.items() if found}
     if not to_draft and not unreadable:

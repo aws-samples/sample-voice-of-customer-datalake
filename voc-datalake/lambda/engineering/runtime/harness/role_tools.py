@@ -6,7 +6,8 @@ these and the tools its skill names, whatever a record says.
 - ``write_findings`` (the hunter, the commit reviewer, the PR reviewer): a ``voc-finding/1`` shard,
   ``<shard>.jsonl`` under the agent's own keys for the package
   (``ws/<ws>/runs/<run>/<agent>/commits/<sha>/<package>/attempt-<n>/<shard>.jsonl``, workspace/layout.py);
-- ``write_notes`` (the mapper): a ``voc-note/1`` shard, at the same place;
+- ``write_notes`` (the mapper): a ``voc-note/1`` shard, at the same place, under the package its task names (the
+  map's shard, 7.216.00; the model's ``package`` only for a task after no map);
 - ``write_gate_record`` (the gate runner, the final go): a ``voc-gate-record/1`` record, ``record.json`` under its
   ``_gate/attempt-<n>/`` (the final go's is the run's verdict: flow/ledger.py). Its tree is the one the harness
   hashed (``AgentContext.gate_tree``): the run's commit with the patch the task names applied, the tree every check
@@ -269,7 +270,8 @@ def specs(tool_spec: Callable[..., Built], role: str) -> tuple[Built, ...]:
         tool_spec('write_findings', 'Write your findings for one package as one shard (written once).',
                   {'package': path, 'shard': shard, 'findings': {'type': 'array', 'items': finding}},
                   ('package', 'shard', 'findings')),
-        tool_spec('write_notes', 'Write your notes on one shard of a package (written once).',
+        tool_spec('write_notes', 'Write your notes on one shard of a package (written once). When your task names '
+                  'its package, they are written under it, whatever package you give.',
                   {'package': path, 'shard': shard, 'notes': {'type': 'array', 'items': note}},
                   ('package', 'shard', 'notes')),
         tool_spec('write_gate_record', f'Write your gate record ({GATE_SCHEMA}), once: the harness builds it, its '
@@ -352,10 +354,18 @@ def _output_handlers(context: Built, result: Callable[..., Built]
         return record(key, _lines(rows), f'{len(rows)} findings')
 
     def write_notes(arguments: Mapping[str, Any]) -> Built:
-        package = str(arguments.get('package', ''))
+        # (7.216.00) A mapper's task names its package (the map's shard, ``TaskBrief.shard``): its notes are written
+        # under it, whatever package the model types. The run's end reads a package's notes only under its own key,
+        # so a mapper of `tests` that typed `.` (or none) had its notes refused and the package went undrafted,
+        # unreported. A task after no map keeps the package the model names.
+        typed = str(arguments.get('package', ''))
+        package = context.brief.shard or typed
         key = shard_key(context, package, str(arguments.get('shard', '')))
         rows = [_note(item, package or '.') for item in _items(arguments, 'notes')]
-        return record(key, _lines(rows), f'{len(rows)} notes')
+        # (a mapper typing another package than its task's is overridden, and its task's progress says so)
+        mislabelled = bool(context.brief.shard) and typed.rstrip('/') not in ('', package)
+        return record(key, _lines(rows), f'{len(rows)} notes under {package}, not under {typed[:80]!r} as given'
+                      if mislabelled else f'{len(rows)} notes')
 
     def write_gate_record(arguments: Mapping[str, Any]) -> Built:
         body = gate_record(context, arguments)

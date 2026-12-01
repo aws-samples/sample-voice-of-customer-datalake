@@ -166,6 +166,37 @@ def test_a_second_retrospective_drafts_nothing_more(ending: World) -> None:
     assert ([p['S'] for p in row['packages']['L']], row['unreadable']['L']) == ([WEB, API], [])
 
 
+def test_a_mappers_notes_recorded_under_another_packages_key_are_not_read_and_are_logged_by_its_task(
+        world: World, caplog: pytest.LogCaptureFixture) -> None:
+    # (7.216.00, the b- check's P2: the mapper of `tests` wrote its notes under the root's key, `.`; the run's end
+    # rightly read none of them as `tests`' own, but said nothing, and `tests` was neither drafted nor reported. The
+    # harness now writes under the task's package: harness_main's test. Here the run's end names such a task.)
+    from engineering.runtime.understand_end import NO_NOTES
+    _meta(world)
+    _fan_out(world, ('tests',))
+    under_root = _key('.', 'mapper-3')
+    _task(world, 't-3', 'tests', (under_root,), agent='mapper-3')
+    _notes(world, under_root, Note('convention', '.', 'Each test names its fixture.', ('tests/test_a.py:1',)))
+    assert _draft(world).outcome == NO_NOTES
+    assert world.store().versions('default', CONN, 'tests') == []
+    assert [(r.__dict__['task_id'], r.__dict__['package'], r.__dict__['refused']) for r in caplog.records
+            if 'not under its package' in r.getMessage()] == [('t-3', 'tests', 1)]
+    # (and the run names every fanned-out package left with no notes of its own, whatever the cause)
+    assert [(r.__dict__['run_id'], r.__dict__['packages']) for r in caplog.records
+            if 'no mapper notes of their own' in r.getMessage()] == [(RUN, ['tests'])]
+
+
+def test_a_package_whose_notes_are_all_dropped_is_logged_with_its_run_and_why(
+        world: World, caplog: pytest.LogCaptureFixture) -> None:
+    # (7.216.00: its own notes read, every one dropped: not drafted, and the run's log says which package and why)
+    key = _web_run(world)
+    _notes(world, key, Note('convention', WEB, 'Only cites another package.', (f'{API}/src/server.ts:9',)))
+    _draft(world)
+    assert _drafts(world, WEB) == []
+    assert [(r.__dict__['run_id'], r.__dict__['package'], r.__dict__['dropped']) for r in caplog.records
+            if 'left with no notes' in r.getMessage()] == [(RUN, WEB, {'citation': 1})]
+
+
 def test_a_note_about_another_package_is_dropped(world: World) -> None:
     _meta(world)
     _fan_out(world, (WEB, API))

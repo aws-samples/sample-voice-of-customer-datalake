@@ -99,6 +99,40 @@ def test_a_package_is_mapped_across_calls_then_reduced_into_a_draft(world: World
     assert world.store.latest_approved('default', CONN, 'packages/web') is None   # a draft until approved
 
 
+def _root_labelled_model(*extra: str) -> RecordedModel:
+    """Every shard's notes labelled the root ``.`` (in the session, the b- check's P2 of 7.213.00 in the model's own
+    lines), citing the web package's own files and commits, and ``extra`` notes with them."""
+    return RecordedModel({
+        'mapper:files': ['\n'.join([
+            note('architecture', 'Routes live under src/routes.', 'packages/web/src/routes/home.ts:1', subject='routes',
+                 package='.'), *extra])],
+        'mapper:history': [note('how-we-work', 'Commit messages follow a type(scope) prefix.', SHA_A, subject='commits',
+                                package='.')],
+        'mapper:pull_requests': [note('review-guide', 'Reviewers ask for a test with each change.', COMMENT,
+                                      subject='tests', package='.')],
+    })
+
+
+def test_a_shard_whose_notes_all_name_the_root_still_drafts_its_package(world: World) -> None:
+    done = run(world, _root_labelled_model(), {}, max_shards=10)
+    assert done.version is not None   # (a draft for packages/web: its notes said `.`, and they are its own)
+    pack = world.store.load('default', CONN, 'packages/web', done.version.version).pack
+    assert {n.claim for kind in pack.documents for n in pack.documents[kind]} == {
+        'Routes live under src/routes.', 'Commit messages follow a type(scope) prefix.',
+        'Reviewers ask for a test with each change.'}
+    assert all(n.package == 'packages/web' for kind in pack.documents for n in pack.documents[kind])
+    assert done.dropped.get('package', 0) == 0
+
+
+def test_a_root_labelled_note_citing_only_code_outside_the_package_is_still_dropped(world: World) -> None:
+    outside = note('glossary', 'Invoices are billed monthly.', 'services/billing/billing/invoice.py:1', package='.')
+    done = run(world, _root_labelled_model(outside), {}, max_shards=10)
+    assert done.version is not None
+    pack = world.store.load('default', CONN, 'packages/web', done.version.version).pack
+    assert 'Invoices are billed monthly.' not in {n.claim for kind in pack.documents for n in pack.documents[kind]}
+    assert done.dropped == {'citation': 1}   # (attributed, then dropped: no citation inside packages/web)
+
+
 def test_a_refresh_starts_from_the_approved_version_and_flags_what_contradicts_an_edit(world: World) -> None:
     model = first_model()
     done = run(world, model, {}, max_shards=10)

@@ -17,11 +17,12 @@ from botocore.compat import HTTPHeaders
 from botocore.exceptions import ClientError, EndpointConnectionError, ReadTimeoutError
 from botocore.retries.standard import ExponentialBackoff
 
+from engineering.board.model import Task
 from engineering.runtime.caps import Timings
 from engineering.runtime.checkout import checkout_commands
 from engineering.runtime.harness import main as harness_main
 from engineering.runtime.harness.board_client import InboxHttp
-from engineering.runtime.harness.cli import CliNotOffered, crash_checkpoint, sync_notes
+from engineering.runtime.harness.cli import ClaudeCli, CliNotOffered, crash_checkpoint, sync_notes
 from engineering.runtime.harness.converse_loop import ModelTimedOut
 from engineering.runtime.harness.main import Ports, S3Store, build_session, main
 from engineering.runtime.harness.model_wait import WAITING_ON_THE_MODEL, ModelWait
@@ -45,6 +46,7 @@ from engineering.runtime.test.harness_fakes import (
 from engineering.runtime.test.test_engineering_caps import SESSION as SUPERVISED
 from engineering.runtime.test.test_engineering_coordinator import FakePlanner
 from engineering.runtime.test.test_engineering_images import DATALAKE, IMAGES, RUNTIME, SHIPPED
+from engineering.runtime.understand_end import own_notes_agent, package_notes
 from engineering.runtime.unit_runner import Runner, serve
 from engineering.workspace.layout import parse_agent_key
 
@@ -396,6 +398,78 @@ def test_a_committers_tool_server_pushes_the_patch_and_tree_its_harness_judged_t
     [(_, _, _, pushed)] = broker.writes
     assert (pushed['patch'], pushed['tree_hash'], pushed['branch'], server.context.brief.pull_request) == (
         submitted, 'b' * 40, 'voc-agent/01JD3R4NZXQ7Y2W8K4M6P9T0AB-fix', 'ready')
+
+
+@pytest.mark.parametrize('typed', [{'package': '.'}, {}, {'package': 'src'}], ids=['the-root', 'none', 'another'])
+def test_a_mappers_tool_server_writes_its_notes_under_its_tasks_package_which_the_runs_end_reads(
+        aws, tmp_path, typed):
+    # (7.216.00, the b- check's P2) The mapper of `tests` typed `.` as its package: its notes went under the root's key,
+    # which the run's end never takes as `tests`' own, so `tests` got no draft and nothing said so. The brief takes the
+    # map's shard from the board's claim, the tool server (which reads no brief) is handed it, never the one its start
+    # named, and write_notes writes under it whatever package the model types.
+    s3, _ = aws
+
+    class Mapped(FakeBoard):
+        def brief(self, *, run_id: str, task_id: str) -> TaskBrief:
+            return replace(super().brief(run_id=run_id, task_id=task_id), shard='tests')
+
+    env = _env(tmp_path, VOC_ROLE='mapper', VOC_AGENT_ID='mapper-3', VOC_SHARD='src')
+    harness = build_session(env, s3=s3, ports=_ports(Mapped()), runner=FakeRunner(), checkout=str(tmp_path))
+    handed = harness_main._tool_environment(env, harness.context)
+    assert handed.get('VOC_SHARD') == 'tests'
+    # (the CLI's tool server is started with only TOOL_ENV's names of it: the shard among them)
+    args = harness_main._parser().parse_args(['run', '--adapter', 'cli', '--model', 'model-a'])
+    cli = harness_main.adapter_for(args, handed, lambda: None)
+    assert isinstance(cli, ClaudeCli)
+    assert cli._tool_env.get('VOC_SHARD') == 'tests'
+    # (a task after no map is handed none, whatever its start named)
+    plain = FakeBoard()
+    unmapped = build_session(env, s3=s3, ports=_ports(plain), runner=FakeRunner(),
+                             checkout=str(tmp_path / 'unmapped'))
+    assert harness_main._tool_environment(env, unmapped.context).get('VOC_SHARD') is None
+    # (and keeps the package it gives, overriding nothing, so its progress names nothing)
+    assert not unmapped.tools.call('write_notes', {'package': 'src/', 'shard': 'files-0', 'notes': [
+        {'kind': 'convention', 'claim': 'Sources sit under src.', 'citations': ['src/a.py:1']}]}).error
+    assert plain.progress_seen[-1][3] == 'wrote 1 notes'
+    board = FakeBoard()
+    server = build_session({**env, **handed}, s3=s3, ports=_ports(board), runner=FakeRunner(), checkout=str(tmp_path),
+                           restore=False)
+    note = {'kind': 'test-strategy', 'subject': 'test layout', 'claim': 'Each module has a test file of its own.',
+            'citations': ['tests/test_calc.py:1']}
+    answer = server.tools.call('write_notes', {**typed, 'shard': 'files-1', 'notes': [note]})
+    key = json.loads(answer.text)['key']
+    # (a package typed other than the task's is overridden, and the task's progress, the run's log, says so)
+    assert board.progress_seen[-1][3] == (f"wrote 1 notes under tests, not under {typed['package']!r} as given"
+                                          if typed else 'wrote 1 notes')
+    parsed = parse_agent_key(key)
+    assert parsed is not None
+    assert parsed.package == 'tests'
+    body = s3.get_object(Bucket=BUCKET, Key=key)['Body'].read().decode()
+    assert [json.loads(line)['package'] for line in body.splitlines()] == ['tests']
+    task = Task(task_id='task-1', role='mapper', state='done', title='Map tests', spec='{}', spec_hash='h', depth=0,
+                priority=1, attempt=1, lease_agent='mapper-3', result_keys=(key,), shard='tests')
+    assert own_notes_agent(key, task, env['VOC_RUN_ID'], env['VOC_COMMIT']) == 'mapper-3'
+    assert [n.claim for n in package_notes(body, 'tests').notes] == [note['claim']]
+
+
+@pytest.mark.parametrize('shard', ['../etc', '/abs', 'tests\nx', 'tests\x00x', 'a*', '-rf', 'a//b', ''],
+                         ids=['dot-dot', 'absolute', 'a-newline', 'a-nul', 'a-glob', 'an-option', 'a-double-slash',
+                              'empty'])
+def test_a_shard_that_is_not_a_plain_path_is_never_taken_by_a_tool_server_or_a_continuation(aws, tmp_path, shard):
+    # (7.216.00) Where the shard is read, not only where it is set: the tool server's environment and a checkpoint's
+    # saved brief take a plain repository path only, as the board's claim does (board_client.task_shard).
+    s3, _ = aws
+    env = _env(tmp_path, VOC_ROLE='mapper', VOC_AGENT_ID='mapper-3')
+    server = build_session({**env, 'VOC_SHARD': shard}, s3=s3, ports=_ports(), runner=FakeRunner(),
+                           checkout=str(tmp_path), restore=False)
+    assert server.context.brief.shard == ''
+    key = f'{CHECKPOINTS.replace("/fixer-1/", "/mapper-3/")}000002-abcd.json'
+    s3.put_object(Bucket=BUCKET, Key=key, Body=json.dumps({
+        'position': {'turn': 1, 'brief': {'title': 'Map tests', 'instructions': 'Map it.', 'shard': shard}},
+        'notes': ''}))
+    continued = build_session({**env, 'VOC_RESTORE_KEY': key}, s3=s3, ports=_ports(), runner=FakeRunner(),
+                              checkout=str(tmp_path))
+    assert (continued.context.brief.title, continued.context.brief.shard) == ('Map tests', '')
 
 
 @pytest.mark.parametrize('ended', ['checkpoint', 'crash'])
@@ -1002,16 +1076,17 @@ def test_a_checkpoint_saves_the_brief_for_its_continuation(aws, tmp_path):
     s3, _ = aws
     session = _session(s3, tmp_path)
     # (7.71.02: the run's facts its claim read, and the host writes the broker made, go with it)
-    session.context.brief = replace(session.context.brief, issue=7, pull_request='draft')
+    # (7.216.00: and the map's shard, a mapper's package)
+    session.context.brief = replace(session.context.brief, issue=7, pull_request='draft', shard='tests')
     session.context.host_writes.add('open_draft_pr')
     key = session.checkpoint(turn=1)
     saved = json.loads(s3.get_object(Bucket=BUCKET, Key=key)['Body'].read())
     assert saved['position']['brief'] == {'title': BRIEF.title, 'instructions': BRIEF.instructions, 'patch': '',
-                                          'issue': 7, 'pull_request': 'draft'}
+                                          'issue': 7, 'pull_request': 'draft', 'shard': 'tests'}
     continued = build_session(_env(tmp_path, VOC_ROLE='pr-author', VOC_RESTORE_KEY=key), s3=s3, ports=_ports(),
                               runner=FakeRunner(), checkout=str(tmp_path))
-    assert (continued.context.brief.issue, continued.context.brief.pull_request, continued.context.host_writes) == (
-        7, 'draft', {'open_draft_pr'})
+    assert (continued.context.brief.issue, continued.context.brief.pull_request, continued.context.brief.shard,
+            continued.context.host_writes) == (7, 'draft', 'tests', {'open_draft_pr'})
 
 
 def test_a_fresh_start_saves_its_brief_in_a_first_checkpoint_at_once(aws, tmp_path):
@@ -1023,7 +1098,7 @@ def test_a_fresh_start_saves_its_brief_in_a_first_checkpoint_at_once(aws, tmp_pa
     saved = json.loads(s3.get_object(Bucket=BUCKET, Key=first)['Body'].read())
     # A continuation after a crash before any save of the agent's restores it: no claim of a task it holds.
     assert (first.removeprefix(CHECKPOINTS)[:6], saved['position']['turn'], set(saved['position']['brief'])) == (
-        '000001', 0, {'title', 'instructions', 'patch', 'issue', 'pull_request'})
+        '000001', 0, {'title', 'instructions', 'patch', 'issue', 'pull_request', 'shard'})
 
 
 def test_a_session_ending_without_finish_sends_its_task_to_a_person_never_done(aws, tmp_path):

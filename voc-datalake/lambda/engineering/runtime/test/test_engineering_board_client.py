@@ -129,6 +129,18 @@ def test_the_brief_takes_the_runs_issue_and_pull_request_mode_from_the_claim(run
     assert (brief.issue, brief.pull_request) == facts
 
 
+@pytest.mark.parametrize(('shard', 'taken'), [
+    ('tests', 'tests'), ('packages/web/', 'packages/web'), ('.', '.'), (None, ''), ('', ''), ('../etc', ''),
+    ('/abs', ''), ('a*', ''), (7, ''), ('tests\n', ''), ('tests\x00x', ''), ('-rf', ''), ('a//b', '')],
+    ids=['a-package', 'trailing-slash', 'the-root', 'none', 'empty', 'dot-dot', 'absolute', 'a-glob', 'not-text',
+         'a-newline', 'a-nul', 'an-option', 'a-double-slash'])
+def test_the_brief_takes_the_maps_shard_from_the_claim_a_plain_path_only(shard: object, taken: str):
+    # (7.216.00) A mapper's task names its package as the map's shard: write_notes writes under it.
+    claimed = _claimed()
+    claimed['task']['shard'] = shard
+    assert BoardHttp(Board([claimed]), RUN, 'task-1', 3).brief(run_id=RUN, task_id='task-1').shard == taken
+
+
 def test_a_spec_without_instructions_is_shown_whole_as_the_brief():
     board = Board([_claimed(spec={'issue': 7})])
     assert BoardHttp(board, RUN, 'task-1', 3).brief(run_id=RUN, task_id='task-1').instructions == '{"issue": 7}'

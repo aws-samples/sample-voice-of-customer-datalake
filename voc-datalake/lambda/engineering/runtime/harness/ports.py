@@ -41,6 +41,10 @@ class TaskBrief:
     #: known). The opening names them, so no tool's argument is a model's guess.
     issue: int = 0
     pull_request: str = ''
+    #: (7.216.00) The map's shard the task works on, as the board's claim has it (``Task.shard``: a mapper's is its
+    #: package's path, ``.`` for the root); '' for a task after no map. ``write_notes`` writes under it, never under a
+    #: package the model types.
+    shard: str = ''
 
 
 @dataclass(frozen=True)

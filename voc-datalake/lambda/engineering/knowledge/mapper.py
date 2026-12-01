@@ -105,4 +105,5 @@ def map_shard(model: ModelClient, shard: Shard, prepared: Prepared, packages: Co
               f'{data_block("shard", prepared.text, fence)}')
     answer = model.complete(ModelRequest(agent=f'mapper:{shard.kind}', model_id=MAP_MODEL, system=SYSTEM,
                                          prompt=prompt, max_tokens=MAX_ANSWER_TOKENS))
-    return parse_notes(answer, shard.package, prepared.rules, packages)
+    # (the shard's notes are its package's own: one labelled the root `.` is attributed to it, 7.216.00)
+    return parse_notes(answer, shard.package, prepared.rules, packages, root_is_own=True)

@@ -21,9 +21,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_end.py::test_an_understand_runs_retrospective_drafts_each_mapped_packages_pack",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval2/1",
-          "accepted_at": "ecce2e15e",
-          "digest": "0a5b10cfb3e81cabadf23858f135f74cf159821f39a538dfb97b93a4e177cfa8",
+          "accepted_by": "voc-eval/121",
+          "accepted_at": "67141373a",
+          "digest": "809a296735a635d3e5785f67c31368dab552809a17864575c34845cc9037f795",
           "verdict": "docs/test-verdicts/7.120.00/pytest-d8eb73c8ea18.md",
           "rejections": []
         }

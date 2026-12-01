@@ -194,7 +194,9 @@ class AgentSession:
                                               'instructions': context.brief.instructions[:MAX_BRIEF],
                                               'patch': context.brief.patch[:MAX_PATCH_KEY],
                                               'issue': context.brief.issue,
-                                              'pull_request': context.brief.pull_request},
+                                              'pull_request': context.brief.pull_request,
+                                              # (7.216.00: the map's shard, a mapper's package)
+                                              'shard': context.brief.shard},
                                     # (7.71.02) The host writes the broker made for this task (a writer's finish
                                     # reads them: ``review_tools.ending``).
                                     'writes': sorted(context.host_writes)}

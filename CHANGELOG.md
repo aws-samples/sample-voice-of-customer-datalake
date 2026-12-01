@@ -17,6 +17,95 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.216.00] - 2026-12-01
+
+A mapper's notes now go under the package its task maps, whatever package the model types, so its package gets its
+draft; and a run's end names every fanned-out package it does not draft (the Mac's b- check of 7.213.00, run
+01M8SDYJ; P2).
+
+### Fixed
+
+- **The harness writes a mapper's notes under its task's package.**
+  - **The cause:** in the b- check, mapper-3's task mapped `tests`, but the model typed the root `.` to `write_notes`
+    (an empty package means the same). The harness wrote all 10 notes, labelled `.`, under the root's key. The run's
+    end reads a package's notes only under its own key (`own_notes_agent`), so `tests` had none. It was neither
+    drafted nor counted as unreadable or empty, and nothing said why.
+  - **The fix:** the brief now takes the map's shard from the board's claim (`TaskBrief.shard`, a plain repository
+    path only: `board_client.task_shard`), and a checkpoint saves it for a continuation. A CLI or Kiro tool server,
+    which reads no brief, is handed it as `VOC_SHARD` (now among `TOOL_ENV`'s names), never the one its start named.
+    `write_notes` writes under it, as the harness already fills in a committer's patch and tree (7.71.02), and its
+    description says so. A task after no map keeps the package the model names.
+  - **A plain path only, wherever it is read:** the board's claim, a checkpoint's saved brief and the tool server's
+    `VOC_SHARD` all go through `task_shard` (`checkout.check_sparse_path`). A relative path inside the repository,
+    no `..`, no leading `/` or `-`, no glob, no `//`, no NUL or newline; anything else is no shard. `shard_key`
+    checks the path again before any key is made.
+  - **A mislabelling mapper shows in the run's log:** when the model gives a package other than its task's, the
+    task's progress says so (`wrote 1 notes under tests, not under '.' as given`), as well as the notes going under
+    the task's package. That is a different line from the run's end's "notes not under its package's key", which
+    covers objects from before 7.216.00 or from a task after no map.
+- **What a run's end does not draft is logged, with the run:**
+  - a mapper's notes not under its package's key: the task, its package and how many keys were passed over (those
+    notes are still not read);
+  - the fanned-out packages no done mapper recorded notes of its own for, whatever the cause (the first 20 by name,
+    with how many there are);
+  - a package left with no notes after its notes were parsed, with the reasons they were dropped.
+  - Reporting either on the run's row is a stored-data change, left for a follow-up if a real case remains
+    (voc-lead's answer to P2).
+- **In the agent's own session** (`knowledge/understand.py`, which nothing invokes yet), the model writes each note's
+  package itself.
+  - `mapper.map_shard` now attributes a note labelled `.` to the shard's package (`notes.parse_notes(...,
+    root_is_own=True)`). A note naming another package is still dropped.
+  - The citation rule still decides: a citation must be one of the shard's own reads, so a note citing only code
+    outside the package is dropped.
+  - A repository-wide claim that cites a file of the package is kept, in that package's pack.
+
+### Upgrade notes
+
+- **Rebuild and push the four engineering images, then deploy their digests.** Use `npm run images:build --
+  <language> v7216 --push` (or a later tag) for java, node, python and rust, then put the new digests in
+  `-c engineeringImages` (docs/deployment.md).
+  - The harness and its CLI and Kiro tool servers run in those images, so the fix is live only on images built from
+    7.216.00 or later; the Lambda alone is not enough.
+  - The run's-end logs need only the Lambda.
+  - The b- check of P2 needs both.
+- A run continued from a checkpoint saved before 7.216.00 has no shard in its brief, so its `write_notes` keeps the
+  package the model gives, as before.
+
+### Tests
+
+- `runtime/test/test_engineering_harness_main.py`:
+  - `test_a_mappers_tool_server_writes_its_notes_under_its_tasks_package_which_the_runs_end_reads`, for each package
+    typed (`.`, none, another): the harness hands the task's `tests` to its tool server, the notes go under `tests`
+    labelled `tests`, and the run's end takes the key as the task's own. The CLI's adapter (`adapter_for`) passes
+    the shard on to its tool server, and a package given other than the task's is named in the task's progress.
+  - `test_a_shard_that_is_not_a_plain_path_is_never_taken_by_a_tool_server_or_a_continuation`, for `..`, an absolute
+    path, a newline, a NUL, a glob, an option, `//` and empty: neither the tool server's `VOC_SHARD` nor a saved
+    brief gives a shard.
+  - It is red with the typed package used, at the key's package (`.` or `src`), and red without the hand-on, with
+    the start's own shard kept, or with the shard left out of `TOOL_ENV`.
+  - `test_a_checkpoint_saves_the_brief_for_its_continuation` and the first checkpoint's keys now include the shard.
+- `runtime/test/test_engineering_board_client.py`: `test_the_brief_takes_the_maps_shard_from_the_claim_a_plain_path_only`
+  (`..`, an absolute path, a glob, a newline, a NUL, an option and `//` are none).
+- `runtime/test/test_engineering_understand_end.py`:
+  `test_a_mappers_notes_recorded_under_another_packages_key_are_not_read_and_are_logged_by_its_task`, red without
+  either log (the task's, and the run's list of fanned-out packages it does not draft);
+  `test_a_package_whose_notes_are_all_dropped_is_logged_with_its_run_and_why`, red without its log.
+- `knowledge/test/test_notes.py`: `test_in_a_packages_own_notes_only_a_root_label_is_taken_as_the_package`.
+- `knowledge/test/test_understand.py`:
+  - `test_a_shard_whose_notes_all_name_the_root_still_drafts_its_package`, red at its claim set with the attribution
+    off;
+  - `test_a_root_labelled_note_citing_only_code_outside_the_package_is_still_dropped`, red with both citation rules
+    loosened.
+- The engineering tests pass (7057).
+
+### Tenet check
+
+- Advanced: 1 (data first: a package's notes reach its draft, and are never dropped without a word).
+- Held: 3 (a person still approves every draft).
+- 2, 4-7 and D1-D8 untouched. No workspace or tenant boundary changes. The run's end reads only what it read before;
+  the new log fields are ids, package paths and counts.
+- What it is not: no change to the mapper's prompt, the reduce or the stored rows; no run-row report.
+
 ## [7.215.02] - 2026-12-01
 
 Tests only: two of 7.215.00's worker-flag specs find their package's `vitest.config.ts` from their own file, so they

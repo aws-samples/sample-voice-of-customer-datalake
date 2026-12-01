@@ -96,6 +96,18 @@ def test_a_note_may_name_another_known_package() -> None:
     assert batch.notes[0].package == '.'
 
 
+def test_in_a_packages_own_notes_only_a_root_label_is_taken_as_the_package() -> None:
+    # (7.216.00, root_is_own: the shard's notes are its package's own)
+    text = '\n'.join([line(package='.'), line(package='packages/api', claim='Said of the API.'),
+                      line(package='packages/other', claim='Not a package.')])
+    batch = parse_notes(text, 'packages/web', rules(), PACKAGES, root_is_own=True)
+    assert [(n.package, n.claim) for n in batch.notes] == [('packages/web', json.loads(line())['claim']),
+                                                          ('packages/api', 'Said of the API.')]
+    assert batch.dropped == {'package': 1}
+    # (the root's own notes: a root label is the root's)
+    assert [n.package for n in parse_notes(line(package='.'), '.', rules(), PACKAGES, root_is_own=True).notes] == ['.']
+
+
 def test_notes_per_shard_are_capped(monkeypatch: pytest.MonkeyPatch) -> None:
     from engineering.knowledge import notes as notes_module
 

@@ -25,6 +25,7 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from engineering.knowledge.workspaces import ROOT
 from engineering.quality_gate.text import redact
 from engineering.runtime.outputs import NOTE_KINDS as KINDS
 from engineering.runtime.outputs import NOTE_SCHEMA as SCHEMA
@@ -150,8 +151,15 @@ def _drop(dropped: dict[str, int], reason: str) -> None:
     dropped[reason] = dropped.get(reason, 0) + 1
 
 
-def parse_notes(text: str, package: str, rules: CitationRules, packages: Collection[str]) -> NoteBatch:
-    """The notes of a shard of ``package``: a note names its package (one of ``packages``), the shard's by default."""
+def parse_notes(text: str, package: str, rules: CitationRules, packages: Collection[str], *,
+                root_is_own: bool = False) -> NoteBatch:
+    """The notes of a shard of ``package``: a note names its package (one of ``packages``), the shard's by default.
+
+    ``root_is_own`` (7.216.00): the text is a shard of ``package`` the model just answered (``mapper.map_shard``), so
+    a note naming the root ``.`` is attributed to ``package``: a model labels a shard's notes ``.`` when unsure. Only
+    the root label is taken so; any other name is kept to ``packages`` as without it. What the note may cite is
+    ``rules``' own: with the shard's reads as its rules, a note citing only code outside the shard keeps no citation
+    and is dropped."""
     notes: list[Note] = []
     dropped: dict[str, int] = {}
     removed = 0
@@ -162,6 +170,8 @@ def parse_notes(text: str, package: str, rules: CitationRules, packages: Collect
                 _drop(dropped, 'schema')
             continue
         named = data.get('package', package)
+        if root_is_own and named == ROOT:
+            named = package
         if not isinstance(named, str) or named not in packages:
             _drop(dropped, 'package')
             continue
