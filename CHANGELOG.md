@@ -17,7 +17,83 @@ the platform package version.
 
 ## [Unreleased]
 
-## [7.210.00] - 2026-11-29
+## [7.211.00] - 2026-12-01
+
+A refresh never silently replaces a cited claim it contradicts: the previous version's claim is kept and the
+refreshed one is flagged for the approver, with both claims' citations.
+
+### Fixed
+
+- **A refresh could replace a correct claim with a wrong one** (KB P2, the owner's 08:40). b-'s calculator v1 said "only divide() validates its input", which the code bears out
+  (calculator/ops.py's divide raises on a zero divisor); v3, a refresh that re-learned the document, said "None of
+  the operations validate their inputs" and replaced it. A document learned again was built from the refresh's notes
+  alone: only people's edits stood. Now (`engineering/knowledge/reduce.py` `reduce_package`, `_contested`), in a
+  document learned again, a previous **machine** claim the refresh does not say again, on a **subject** the refresh
+  does speak to (so it says something else there), **stays** when it is cited and none of its citations is known gone
+  (the Understand flow's `check`, asked only for these; the run's end has no file list, so there it stays and the
+  approver decides). The refreshed claims on that subject are **flagged** against it, not applied
+  (`Flagged.since`: the version the refresh starts from). The approver reads them under "## Flagged for review:
+  contradicts version N's claim, which is kept; not applied", each as the refreshed claim with its citations and
+  "(contradicts: "<the kept claim>")" with the kept claim's. A claim whose citation is known gone is not kept: the
+  refreshed one applies and the old one is listed as dropped (7.210.00). A subject the refresh says nothing about is
+  as in 7.210.00 (dropped, listed), and so is one the refresh only repeats other claims on: a subject is contested
+  only when the refresh says something new on it. A claim said again (the same claim on the same subject) is the
+  refresh's, as before, and is applied even on a subject where another of the previous version's claims is kept (a
+  claim true in both versions is never flagged); the same text on another subject is a new claim there. An edit
+  replacing a kept claim settles every refreshed claim's flag against it (as for edits). People's edits win as before: a
+  subject a person's edit holds is never contested by a kept machine claim (the refresh is flagged against the edit,
+  as before). With two kept claims on one subject, the refreshed claim is flagged against each. **Settling a flag:**
+  an edit that replaces the kept claim settles it; an edit that says the refreshed claim settles it **and takes the
+  kept claim out**, so the two are never both published; another refreshed claim flagged against that kept claim is
+  then flagged against the edit, never dropped unreviewed. The agents' read leaves the section out (7.210.00's
+  `review=False`).
+- **The limits, said plainly.** A kept claim stays as long as its citations are not known gone, so a refresh can
+  never replace it on its own: its new claim stays flagged until a person acts (an edit replacing the kept claim, or
+  saying the new one). On an Understand run's end and its approval step no citation is checked (no file list), so
+  there a kept claim stays even after its file is gone, and every later refresh flags its replacement again; the
+  approver's way out is that edit. An older reader (7.210.00 or before) reads a flag against a kept machine claim as
+  nothing and drops it silently: a rollback past this release loses those flags (the kept claims stay).
+- **The rule is the one people's edits use: a contradiction is the same `subject` and another claim.** No model
+  call; the reduce stays deterministic. **Whether the owner's calculator case is caught is not yet checked:** it is
+  caught only if the mapper gave both claims the same subject, and b-'s pack (its v1 and v3 `subject` fields) is not
+  read yet. If it was not, this rule does not catch that case; the option that would (a model's judgement of
+  contradictions before the reduce, about $0.001-0.005 per package per refresh) is written up for the owner, not
+  built.
+- `pack.json`: a flag's `since` is written when non-zero; a flag reads back against any claim its document holds
+  (it was a person's edits only), so an old pack reads the same.
+
+### Tests
+
+- `engineering/knowledge/test/test_reduce_contradiction.py` (18): a refresh contradicting a cited claim keeps it and
+  flags the refreshed one; the approver sees both claims with their citations; a claim whose citation is gone is not
+  kept and the refreshed one applies (the old listed dropped); an uncited claim is not kept; a subject the refresh
+  does not touch is dropped as before; a claim said again flags nothing; a person's edit is still the flag's target;
+  the flag survives `pack.json`; an edit replacing the kept claim settles it; the agents' read leaves it out. Red
+  first at their assertions: 5 of the 10 (the other 5 pin what stays, or pass vacuously until there is a flag). Four
+  more from the round-1 review, written after their fixes (their breaks are the evaluator's): an edit saying the
+  refreshed claim takes the kept one out; a subject a person's edit holds is never contested; a refreshed claim is
+  flagged against each kept claim on its subject; the kept documents' citations are checked before the
+  contradictions'; and one from round 2: another refreshed claim flagged against a superseded kept claim is then
+  flagged against the edit; and one from the final pass (a NO-GO): a claim the previous document holds, said again
+  beside a kept claim on its subject, is applied, not flagged against it; and two from round 3: the same text moved
+  to a subject with a kept claim is a new claim there and flagged; a refresh only repeating a claim contests nothing
+  and the other is dropped as before (18 in all).
+- `engineering/runtime/test/test_engineering_understand_contradiction.py` (1): the approval-step draft keeps v1's
+  cited claim and flags the run's contradicting one, `since` 1 in `pack.json`. Written after the change (its break
+  is the evaluator's).
+
+### Tenet check
+
+- Advanced: 1 and D4 (a cited, still-true claim is no longer lost to a refresh's wrong one; the approver sees both
+  claims and their citations). Held: D1 (a new version; v1 unchanged), D7, 4 (in the server's reduce), 7 (no model
+  call; the check asked only for a real contradiction, within 7.210.00's read bounds), D8, 3 (a person settles each
+  contradiction; the machine never decides it). 2, 5, 6, D2, D3, D5, D6 untouched. What it is not: no model
+  judgement, no change to kept documents (7.186.00), approval or the published docs. The dropped mark changes only
+  in that a kept claim is no longer listed as dropped; the kept documents' stale check now runs before the
+  contradictions' (so its read bounds go to it first), and the contradictions' check reads within the same bounds
+  (7.210.00's `citation_check`).
+
+## [7.210.00] - 2026-12-01
 
 A refresh's draft shows its approver what it kept and what it dropped: a kept document names the version and commit
 its claims come from, a document learned again lists the claims it did not find again, and a kept citation the

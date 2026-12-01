@@ -9,7 +9,7 @@ import userEvent from '@testing-library/user-event'
 import { renderWithQueryClient } from '@test/query-client'
 import { TestRouter } from '@test/TestRouter'
 import { resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
-import { BASE, version } from './knowledgeTestData'
+import { BASE, version } from '@test/knowledgeReviewFixtures'
 
 vi.mock('../../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
 

@@ -5967,8 +5967,8 @@
           "name": "Knowledge review: the document switcher > presses the shown document's segment",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval/111",
-          "accepted_at": "c86d8cde6",
-          "digest": "d69c979adb858d1312f40f0692b3f095e4e4c2d5d648d4ea7f62ac1a97cddfc1",
+          "accepted_at": "01dde8fe1",
+          "digest": "b1398abdee201c76bed3b6619c9cab00a9c34d25f82c8891bd8cca849a1c9c5b",
           "verdict": "docs/test-verdicts/7.210.00/vitest-6bd32112c17f.md",
           "rejections": [],
           "replaced_by": "voc-mp-b/author",
@@ -5981,8 +5981,8 @@
           "name": "Knowledge review: the document switcher > keeps each package's switcher its own",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval/111",
-          "accepted_at": "c86d8cde6",
-          "digest": "d69c979adb858d1312f40f0692b3f095e4e4c2d5d648d4ea7f62ac1a97cddfc1",
+          "accepted_at": "01dde8fe1",
+          "digest": "b1398abdee201c76bed3b6619c9cab00a9c34d25f82c8891bd8cca849a1c9c5b",
           "verdict": "docs/test-verdicts/7.210.00/vitest-b8dc7b4d5aae.md",
           "rejections": []
         },
@@ -5993,8 +5993,8 @@
           "name": "Knowledge review: the document switcher > presses only it, never the document shown first",
           "written_by": "voc-mp-b/author",
           "accepted_by": "voc-eval/111",
-          "accepted_at": "c86d8cde6",
-          "digest": "d69c979adb858d1312f40f0692b3f095e4e4c2d5d648d4ea7f62ac1a97cddfc1",
+          "accepted_at": "01dde8fe1",
+          "digest": "b1398abdee201c76bed3b6619c9cab00a9c34d25f82c8891bd8cca849a1c9c5b",
           "verdict": "docs/test-verdicts/7.210.00/vitest-ea9beb072fb6.md",
           "rejections": []
         }
@@ -6027,6 +6027,213 @@
           "replaces": "voc-datalake/frontend/e2e/tests/knowledge-refresh-marks.spec.ts::the knowledge review: what a refresh kept and dropped > a document learned again shows what it dropped, and a citation gone"
         }
       ],
+      "exemption": null
+    },
+    {
+      "id": "7.211.00",
+      "aliases": [
+        "7.211.0"
+      ],
+      "title": "A refresh never silently replaces a cited claim it contradicts: the previous version's claim is kept and the refreshed one is flagged for the approver, with both claims' citations.",
+      "source": {
+        "changelog": "7.211.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_a_refresh_contradicting_a_cited_claim_keeps_it_and_flags_the_refreshed_one",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/112",
+          "accepted_at": "01dde8fe1",
+          "digest": "0f394acf4567c2c7a6620f19b7309f4921892daff2b957419e97289dc33ceab7",
+          "verdict": "docs/test-verdicts/7.211.00/pytest-520804642ce5.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_the_approver_sees_both_claims_with_their_citations",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/112",
+          "accepted_at": "01dde8fe1",
+          "digest": "0f394acf4567c2c7a6620f19b7309f4921892daff2b957419e97289dc33ceab7",
+          "verdict": "docs/test-verdicts/7.211.00/pytest-3151d7444faf.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_a_claim_whose_citation_is_gone_is_not_kept_and_the_refreshed_one_applies",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/112",
+          "accepted_at": "01dde8fe1",
+          "digest": "0f394acf4567c2c7a6620f19b7309f4921892daff2b957419e97289dc33ceab7",
+          "verdict": "docs/test-verdicts/7.211.00/pytest-86663021694b.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_an_uncited_claim_is_not_kept",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/112",
+          "accepted_at": "01dde8fe1",
+          "digest": "0f394acf4567c2c7a6620f19b7309f4921892daff2b957419e97289dc33ceab7",
+          "verdict": "docs/test-verdicts/7.211.00/pytest-e99337fbb47d.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_a_subject_the_refresh_does_not_touch_is_dropped_as_before",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/112",
+          "accepted_at": "01dde8fe1",
+          "digest": "0f394acf4567c2c7a6620f19b7309f4921892daff2b957419e97289dc33ceab7",
+          "verdict": "docs/test-verdicts/7.211.00/pytest-4641483ae1f0.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_the_refresh_saying_the_same_claim_flags_nothing_and_keeps_one_claim",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/112",
+          "accepted_at": "01dde8fe1",
+          "digest": "0f394acf4567c2c7a6620f19b7309f4921892daff2b957419e97289dc33ceab7",
+          "verdict": "docs/test-verdicts/7.211.00/pytest-d021fd86aacf.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_a_persons_edit_on_the_subject_is_still_what_the_refresh_is_flagged_against",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/112",
+          "accepted_at": "01dde8fe1",
+          "digest": "0f394acf4567c2c7a6620f19b7309f4921892daff2b957419e97289dc33ceab7",
+          "verdict": "docs/test-verdicts/7.211.00/pytest-093fb2264054.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_the_flag_on_a_kept_claim_survives_pack_json",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/112",
+          "accepted_at": "01dde8fe1",
+          "digest": "0f394acf4567c2c7a6620f19b7309f4921892daff2b957419e97289dc33ceab7",
+          "verdict": "docs/test-verdicts/7.211.00/pytest-44803a4fd88f.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_an_edit_replacing_the_kept_claim_settles_the_flag",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/112",
+          "accepted_at": "01dde8fe1",
+          "digest": "0f394acf4567c2c7a6620f19b7309f4921892daff2b957419e97289dc33ceab7",
+          "verdict": "docs/test-verdicts/7.211.00/pytest-894972d6af6d.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_the_agents_read_leaves_the_flag_out",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/112",
+          "accepted_at": "01dde8fe1",
+          "digest": "0f394acf4567c2c7a6620f19b7309f4921892daff2b957419e97289dc33ceab7",
+          "verdict": "docs/test-verdicts/7.211.00/pytest-c2f228f559a2.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_contradiction.py::test_the_approval_draft_keeps_v1s_cited_claim_and_flags_the_contradiction",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/112",
+          "accepted_at": "01dde8fe1",
+          "digest": "5e8e26a5e3c5f065f4f696d95e48e8270d27c6c0e3aaf6461234195a0e6ecb35",
+          "verdict": "docs/test-verdicts/7.211.00/pytest-38a06b3871e9.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_an_edit_saying_the_refreshed_claim_takes_the_kept_one_out",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/112",
+          "accepted_at": "01dde8fe1",
+          "digest": "0f394acf4567c2c7a6620f19b7309f4921892daff2b957419e97289dc33ceab7",
+          "verdict": "docs/test-verdicts/7.211.00/pytest-37c4e978cdc4.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_a_subject_a_persons_edit_holds_is_never_contested_by_a_kept_machine_claim",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/112",
+          "accepted_at": "01dde8fe1",
+          "digest": "0f394acf4567c2c7a6620f19b7309f4921892daff2b957419e97289dc33ceab7",
+          "verdict": "docs/test-verdicts/7.211.00/pytest-4f987621b4d9.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_a_refreshed_claim_is_flagged_against_each_kept_claim_on_its_subject",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/112",
+          "accepted_at": "01dde8fe1",
+          "digest": "0f394acf4567c2c7a6620f19b7309f4921892daff2b957419e97289dc33ceab7",
+          "verdict": "docs/test-verdicts/7.211.00/pytest-2403fccc8abd.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_the_kept_documents_citations_are_checked_before_the_contradictions",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/112",
+          "accepted_at": "01dde8fe1",
+          "digest": "0f394acf4567c2c7a6620f19b7309f4921892daff2b957419e97289dc33ceab7",
+          "verdict": "docs/test-verdicts/7.211.00/pytest-119140ec27f2.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_another_refreshed_claim_on_a_superseded_kept_claim_is_then_flagged_against_the_edit",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/112",
+          "accepted_at": "01dde8fe1",
+          "digest": "0f394acf4567c2c7a6620f19b7309f4921892daff2b957419e97289dc33ceab7",
+          "verdict": "docs/test-verdicts/7.211.00/pytest-c569f09fe84c.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_a_claim_said_again_beside_a_kept_one_on_its_subject_is_applied_not_flagged",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/112",
+          "accepted_at": "01dde8fe1",
+          "digest": "0f394acf4567c2c7a6620f19b7309f4921892daff2b957419e97289dc33ceab7",
+          "verdict": "docs/test-verdicts/7.211.00/pytest-399294cdf03e.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_the_same_text_moved_to_a_subject_with_a_kept_claim_is_a_new_claim_there_and_flagged",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/112",
+          "accepted_at": "01dde8fe1",
+          "digest": "0f394acf4567c2c7a6620f19b7309f4921892daff2b957419e97289dc33ceab7",
+          "verdict": "docs/test-verdicts/7.211.00/pytest-939236c4f222.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_a_refresh_only_repeating_a_claim_contests_nothing_and_the_other_is_dropped_as_before",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/112",
+          "accepted_at": "01dde8fe1",
+          "digest": "0f394acf4567c2c7a6620f19b7309f4921892daff2b957419e97289dc33ceab7",
+          "verdict": "docs/test-verdicts/7.211.00/pytest-a3d5d41035bf.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
       "exemption": null
     }
   ]

@@ -1,0 +1,96 @@
+---
+item: 7.211.00
+test: voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_a_refreshed_claim_is_flagged_against_each_kept_claim_on_its_subject
+digest: 0f394acf4567c2c7a6620f19b7309f4921892daff2b957419e97289dc33ceab7
+verdict: ACCEPT
+evaluator: voc-eval/112
+author: voc-mp-b/author
+sha: 01dde8fe1
+tree: 696eed6916b4a6907cea7683f4c36d77ea85c251
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+A refresh never silently replaces a cited claim it contradicts (the owner's 08:40, KB P2). In a document the refresh learns again, a previous machine claim it does not say again, on a subject it says something new on, stays when it is cited and its citations are not known gone; the refreshed claims on that subject are flagged against it (with the version they start from), not applied, and the approver sees both claims with their citations. A subject a person's edit holds is never contested this way; an edit that says or replaces the refreshed claim settles the flag; the agents' read leaves the flag out.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_a_refreshed_claim_is_flagged_against_each_kept_claim_on_its_subject
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 01dde8fe1, the carry's base.
+
+## Break
+
+A refreshed claim is flagged against one kept claim only, not each on its subject.
+
+```diff
+diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/lambda/engineering/knowledge/reduce.py
+--- a/voc-datalake/lambda/engineering/knowledge/reduce.py
++++ b/voc-datalake/lambda/engineering/knowledge/reduce.py
+@@ -214,7 +214,7 @@
+     flags: list[Flagged] = []
+     for flag in contradicted:
+         if flag.edit.id in held_ids:
+-            flags.extend(Flagged(flag.claim, kept, since) for kept in by_subject[flag.claim.subject])
++            flags.append(Flagged(flag.claim, flag.edit, since))
+         else:
+             flags.append(flag)
+     return flags
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py F [100%]
+voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py:157: in test_a_refreshed_claim_is_flagged_against_each_kept_claim_on_its_subject
+E   AssertionError: assert ['Only divide...s its input.'] == ['Only divide...s its types.']
+E     
+E     Right contains one more item: 'multiply() checks its types.'
+E     Use -v to get more diff
+FAILED voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_a_refreshed_claim_is_flagged_against_each_kept_claim_on_its_subject
+========================= 1 failed, 1 warning in 0.30s =========================
+```
+
+## Green
+
+After `reduce.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py . [100%]
+========================= 1 passed, 1 warning in 0.26s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py . [100%]
+========================= 1 passed, 1 warning in 0.26s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py . [100%]
+========================= 1 passed, 1 warning in 0.26s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** A refreshed claim is flagged against each kept claim on its subject.
+- **Real path.** The real `reduce_package`, `apply_edits`, `render` and the pack's JSON, on fixed notes: the module's own edges.
+- **Not a tautology.** The expected claims, flags and texts are literals of the test, not values the code under test computed.
+- **Fails on the break.** With one flag, the second kept claim is not named.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/112 on the carry of 7.176.00 as 7.211.00 (tree 696eed69, at 01dde8fe1), the first record of this test: the Break, Red and Green above are this run's.

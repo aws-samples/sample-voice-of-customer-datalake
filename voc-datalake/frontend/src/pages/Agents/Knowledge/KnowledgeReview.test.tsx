@@ -13,7 +13,7 @@ import { at } from '@test/defined'
 import { resetFetchApi, routeFetchApi, sentFetchApiBody } from '@test/fetchApiRoutes'
 import { ApiError } from '../../../lib/errors'
 import type { RouteHandler } from '@test/fetchApiRoutes'
-import { BASE, version } from './knowledgeTestData'
+import { BASE, version } from '@test/knowledgeReviewFixtures'
 
 vi.mock('../../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
 
