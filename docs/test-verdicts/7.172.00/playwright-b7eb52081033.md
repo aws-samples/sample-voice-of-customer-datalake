@@ -1,12 +1,12 @@
 ---
 item: 7.172.00
 test: voc-datalake/frontend/e2e/tests/prioritization.spec.ts::prioritization and room voting > the setup button follows the board's own answer: the editor only to whom the save accepts
-digest: de5d7b1ba5ab793cbc1fef2a16f4b1c2627b8694e66f69b0aca23979cb2fb25c
+digest: 98b68f5b19258180919f851123c4a871c4f17de7b89bec561f9539fd4d23a53a
 verdict: ACCEPT
-evaluator: voc-eval/95
+evaluator: voc-eval/111
 author: voc-mp-c/author
-sha: a6f0f548a
-tree: 1932f7f5a2ecb945af5873f23d7faa2baa6904f3
+sha: c86d8cde6
+tree: 881b447345982b26a0e5c8eb368eef79cfa831fb
 checks:
   tests_item: true
   real_path: true
@@ -111,3 +111,4 @@ Restored from a byte copy (compared equal to the staged file; vite reloaded it),
 - **Judged again** by voc-eval/73 on voc-lead's carry of 7.172.00 (tree b5fb145a, at a5c3253c3; the spec or a file it imports moved, so its digest did): the same break, red at toHaveCount (23.1s), then green 3/3 (8.2 s, 8.3 s, 8.3 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/88 on voc-lead's carry of 7.158.00 as 7.182.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 3b498d62, at b8936e74e; the spec or a file it imports moved, so its digest did): the same break, red at toHaveCount (23.2s), then green 3/3 (9.2 s, 9.2 s, 8.3 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/95 on voc-lead's carry of 7.188.00 onto 7.186.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 1932f7f5, at a6f0f548a; the spec or a file it imports moved, so its digest did): the same break, red at toHaveCount (22.8s), then green 3/3 (9.1 s, 8.1 s, 8.6 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
+- **Judged again** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 881b4473, at c86d8cde6; the spec or a file it imports moved, so its digest did): the same break, red at toHaveCount (22.9s), then green 3/3 (9.1 s, 8.3 s, 8.5 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.

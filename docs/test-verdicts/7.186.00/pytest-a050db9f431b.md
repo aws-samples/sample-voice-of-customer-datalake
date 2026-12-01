@@ -1,12 +1,12 @@
 ---
 item: 7.186.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_carry.py::test_the_approval_draft_keeps_v1s_documents_the_run_did_not_learn_again
-digest: b59873243efd9f94a815fb47d3a6eefaddf5424eb62bf279b084840ffed2bc6a
+digest: 9062a8bf0a63c21e0c1aa76ceb7e89f8ff2e9fb5e15f19c19ca816744a08f252
 verdict: ACCEPT
-evaluator: voc-eval/93
+evaluator: voc-eval/111
 author: voc-mp-b/author
-sha: 642f9b29c
-tree: 9d96a48afcd123b6844a2056aa6d52a877930542
+sha: c86d8cde6
+tree: 0893ec922f88c314f47a407b5f2c31dc082554a9
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ A knowledge-base refresh keeps the previous version's documents its notes do not
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_carry.py::test_the_approval_draft_keeps_v1s_documents_the_run_did_not_learn_again
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` was made equal to the author's commit (a9b90b3dd, tree above; the next release's unstaged edits left out), on Python 3.15.2, one test file at a time. The author's tree was not edited. Recorded at c0f32e83c, where this release's base records are.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at c86d8cde6, the carry's base.
 
 ## Break
 
@@ -36,15 +36,15 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/lambda/engineering/knowledge/reduce.py
 --- a/voc-datalake/lambda/engineering/knowledge/reduce.py
 +++ b/voc-datalake/lambda/engineering/knowledge/reduce.py
-@@ -108,7 +108,7 @@
-     documents: dict[str, tuple[Note, ...]] = {}
-     flagged: list[Flagged] = []
+@@ -136,7 +136,7 @@
+     kept: dict[str, Origin] = {}
+     dropped: list[Note] = []
      for kind in KINDS:
 -        if previous is not None and kind not in learned:
 +        if False:
              documents[kind] = tuple(previous.documents.get(kind, ()))
              flagged.extend(f for f in previous.flagged if f.claim.kind == kind)
-             continue
+             if base is not None and documents[kind]:
 ```
 
 ## Red
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_carry.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_carry.py:57: in test_the_approval_draft_keeps_v1s_documents_the_run_did_not_learn_again
+voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_carry.py:64: in test_the_approval_draft_keeps_v1s_documents_the_run_did_not_learn_again
 E   AssertionError: assert () == (Note(kind='t..., author=''),)
 E     
 E     Right contains one more item: Note(kind='test-strategy', package='packages/web', claim='Tests sit beside the code.', citations=('packages/web/test/app.test.ts:1',), subject='tests', author='')
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_carry.py::test_the_approval_draft_keeps_v1s_documents_the_run_did_not_learn_again
-========================= 1 failed, 1 warning in 0.47s =========================
+========================= 1 failed, 1 warning in 0.57s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `reduce.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_carry.py . [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_carry.py . [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_carry.py . [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -90,8 +90,9 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_carry.p
 - **Tests the item.** The approval draft of a later run keeps v1's documents the run did not learn again, and its own for the one it did.
 - **Real path.** The real understand run's end at approval over the suite's fake knowledge store, the store edge: v1 approved, then a later run's draft.
 - **Not a tautology.** The expected notes, claims and flags are literals of the test, not values the code under test computed.
-- **Fails on the break.** With the documents dropped, the draft's untouched document is empty (line 56).
+- **Fails on the break.** With the documents dropped, the draft's untouched document is empty (line 64).
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Recorded** by voc-eval/93 at voc-lead's carry of 7.173.00 as 7.186.00 (tree fc087806, at 642f9b29c): the same break; the Break, Red and Green above are this run's.
 - **Judged again** by voc-eval/93 on tree 9d96a48a (the carry test's run helper rewritten as a loop over the two mappers for jscpd, same world): the same break; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval/111 on tree 0893ec92 (the landing validate's jscpd fixes moved shared setup into a helper, so this test's digest moved; no assertion changed): the same behaviour break; the Break, Red and Green above are this run's.

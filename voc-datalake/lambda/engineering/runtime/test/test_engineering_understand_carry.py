@@ -3,6 +3,8 @@ mappers did not learn again (7.186.00): v1's test-strategy, with its citation, i
 notes are about conventions only."""
 from __future__ import annotations
 
+from typing import Any
+
 from engineering.board.test.table import TABLE
 from engineering.knowledge.notes import Note
 from engineering.runtime.test.test_engineering_understand_end import (
@@ -48,11 +50,16 @@ def _run_at_approval(world: World, run_id: str, *web_notes: Note) -> None:
     assert drafts.outcome == DRAFTED
 
 
-def test_the_approval_draft_keeps_v1s_documents_the_run_did_not_learn_again(world: World) -> None:
+def v2_after_a_later_run(world: World) -> Any:
+    """v1 drafted at one run's approval step and approved, then a later run's draft at its own: the web package's v2."""
     _run_at_approval(world, RUN, WEB_NOTE, V1_TESTS)
     world.store().approve('default', CONN, WEB, 1, ADMIN)
     _run_at_approval(world, LATER_RUN, LATER)
-    v2 = world.store().load('default', CONN, WEB, 2)
+    return world.store().load('default', CONN, WEB, 2)
+
+
+def test_the_approval_draft_keeps_v1s_documents_the_run_did_not_learn_again(world: World) -> None:
+    v2 = v2_after_a_later_run(world)
     assert (v2.version.status, v2.version.base_version) == ('draft', 1)
     assert v2.pack.documents['test-strategy'] == (V1_TESTS,)
     assert f'`{WEB}/test/app.test.ts:1`' in v2.documents['test-strategy']

@@ -17,6 +17,119 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.210.00] - 2026-11-29
+
+A refresh's draft shows its approver what it kept and what it dropped: a kept document names the version and commit
+its claims come from, a document learned again lists the claims it did not find again, and a kept citation the
+refresh's commit no longer holds is marked.
+
+### Added
+
+- **The kept and dropped marks** (7.186.00's follow-up, voc-lead's 7.210.00): `engineering/knowledge/reduce.py`
+  `reduce_package` takes `base`, the version the refresh starts from (`Origin`: its number and commit;
+  `refresh.publish_refresh` passes the latest approved version's), and marks, for the approver only (nothing is
+  applied):
+  - **Kept**: each document no note touches, with claims, names where they come from (`Pack.kept`), carried through
+    each refresh that keeps it again, so v3 keeping v2's kept document still names version 1. The render opens it with
+    "_Kept from version N (built from commit `<12 hex>`): this refresh learned nothing new for this document, so its
+    claims are that version's._". An empty kept document is not marked.
+  - **Dropped**: a document learned again lists the previous version's machine claims it did not find again
+    (`Pack.dropped`, `dropped_since`) under "## Dropped since version N: not found again by this refresh", with
+    their citations, as flagged claims are listed. A person's edit is never dropped (edits are kept, as before),
+    nor is a claim found again but flagged (against an edit made since: it is listed as flagged only); an edit that
+    says a dropped claim again, or replaces it, takes it off the list.
+  - **Stale citations**: `check(citation)`, the Understand flow's (`understand.py` `citation_check`), says whether
+    the refresh's commit holds a kept `path:line`: False when a path of the package (not another package's, which a
+    person's edit may cite) is not among its files, or the line is past the file's end as the mapper numbers lines
+    (`mapper.line_count`: split at `\n` only); not known, so not marked, for a commit, a review comment, another
+    package's path, a line that is not an ASCII number of at least 1, a file that cannot be read, or past the read
+    bounds (each file read once; at most `MAX_CHECKED_FILES` 200 files, each at most 2 MB, 32 MB in all, by the
+    listing's sizes). A stale one's footnote reads "`path:line` (not found at this refresh's commit)"
+    (`Pack.stale`). Only kept documents' citations are checked: in the flow a learned-again document's were checked
+    against the shard's own reads as its notes were parsed. An Understand run's end (and its approval step) holds no
+    file list (its notes' paths are kept only under their package, never checked to exist), so there the marks are
+    kept and dropped only.
+  - Without `base` (a reduce not from a refresh) nothing is marked, as in 7.186.00.
+- **`pack.json`, additively**: `kept` (`{kind: {version, built_from}}`), `dropped` (`[{kind, claim}]`) and
+  `dropped_since`, `stale` (`[citation]`), each written only when there is any, so an unmarked pack's bytes are as
+  before; read back leniently (an entry off its shape dropped, a version number never a bool, at most 1,000 stale).
+  The schema id stays `voc-pack/1`.
+  An edit keeps the marks (`apply_edits`: they say where the machine claims came from, which an edit does not
+  change). The published agent docs (`render_docs.render_knowledge`) read only `documents`: unchanged, as is their
+  digest.
+- **The dev mock**: storefront's root v2 documents carry the marks as the reduce writes them (Test strategy kept,
+  with a citation gone; Conventions with a dropped claim).
+
+### Tests
+
+- `engineering/knowledge/test/test_reduce_marks.py` (12): the kept line with version and commit; the origin kept
+  through a chain; an empty kept document unmarked; a learned-again document's dropped claims (found-again ones not
+  listed, their citations shown); a person's edit never dropped; a stale citation marked, one found or not known
+  unmarked; only kept documents' citations checked; nothing marked without a base; the marks through `pack.json` and
+  an unmarked `pack.json` unchanged; a marked `pack.json` off its shape read without the bad marks; an edit keeps the
+  marks. Red first at their assertions on a stub with the new names and no behaviour: 8 red; the 4 that pass pin
+  what stays as it was. Four more from the round-1 review, written after their fixes (their breaks are the
+  evaluator's): a claim found again but flagged is not dropped; an edit saying a dropped claim again takes it off;
+  the agents' render has no approver-only part and an unmarked pack's is the same bytes; a version number in
+  `pack.json` is never a bool (16 in all).
+- `engineering/knowledge/test/test_understand_marks.py` (5): the flow marks a kept citation whose file is gone and
+  one past its file's end, names the kept version and commit; marks nothing the refresh still holds; shows what a
+  learned-again document dropped; `citation_check` knows paths and lines only, reads each file once, and reads at
+  most its cap. The stale test red before the check was wired. Three more from the round-1 review, written after
+  their fixes: the check answers only for the package's own paths and real line numbers (another package's path, line
+  0, a superscript digit: not known); it counts lines as the mapper numbers them (a form feed or a lone `\r` stays in
+  its line); it never reads a file past its byte bounds (8 in all).
+- `engineering/runtime/test/test_engineering_understand_marks.py` (1): the approval-step draft marks the kept
+  test strategy and the dropped convention, and checks no citation. Written after the reduce's change, so not shown
+  red on its own (its breaks are the evaluator's).
+- `frontend/e2e/tests/knowledge-refresh-marks.spec.ts` (2, mock only, in `MOCK_SPEC_NAMES`): the review shows the
+  kept line and a stale footnote on Test strategy, and on Conventions the dropped section, its claim and no stale
+  footnote. Its scope is the screen (the mock's fixed documents), not the reduce.
+- `engineering/knowledge/test/test_agent_pack_review_sections.py` (2): an approved v2 with a flagged and a dropped
+  claim; the agents' read holds neither heading, neither claim nor the flagged claim's footnote, and still the edit;
+  the approver's documents still show both. The first red before the change at its assertion (the flagged section
+  in the agents' read); the second pins what stays.
+- Run: the spec on the dev mock (3419/5419, the engineering Vite command), 2 passed.
+- Carried: voc-eval/78's verdicts on 7.209.00's tests and its review of 7.209.00's e2e exemption.
+- Follow-up (voc-eval/83's notes on its accepted 27): `engineering/knowledge/test/test_marks_check_edges.py` (3), for
+  three breaks the 27 let through: the line-number guard dropped (a line `²` then raises, `0` and `٣` get an
+  answer; the test expects "not known" for each and reads a raise as an answer, so it fails at its assertion); `check(c) is False` loosened to `not check(c)`
+  (a kept citation the check does not know, a commit, marked stale); `line_count` as `text.count('\n')` (a last line
+  without a final newline not counted). Written after the code, to close those gaps; their breaks are the
+  evaluator's. Carried: voc-eval/83's verdicts on the 27 (docs/test-verdicts/7.210.00/).
+- Follow-up, the knowledge review's document switcher (both of the spec's screenshots showed Architecture styled as
+  pressed while another document was on screen): `frontend/src/pages/Agents/Knowledge/KnowledgeReview.pressed.test.tsx`
+  (3, vitest): the pressed segment (`aria-pressed`) is the shown document's, only it and never the one shown first,
+  and each package's switcher is its own; all pass, so the state is right (eslint clean; the frontend's tsc step is a
+  lane run, left for the gate after the hold). The spec's kept-document test also asserts it in the browser now
+  (the shown document's segment pressed, the only one). It ran after the 22:24 hold lifted: the spec 2/2 on the dev
+  mock (3419/5419, 23:05 UTC), the assertion green: the state is right in the browser, and the pressed class comes
+  from the same `value === choice` (PressedChoices.tsx). What the screenshots show is most likely `.tab`'s
+  `transition-colors` fade (index.css; the recorder shoots soon after the click, recorder.ts): the segment left
+  still fading out, the one chosen fading in. That reading is not measured (no shot with animations off). Nothing
+  changed. Carried: voc-eval's ACCEPTs of these 3 pytest and 3 vitest
+  (docs/test-verdicts/7.210.00/).
+
+### Changed
+
+- **The agents' read of a pack leaves out what is there for its approver only** (voc-lead's call): a claim flagged
+  for review (it contradicts a person's edit and is not applied) and a claim a refresh dropped are not knowledge.
+  `PackStore.for_agent` now renders each approved document from its pack without those two sections (`render`,
+  `review=False`), and so without their footnotes, and without the kept line and the stale marks (they speak to the
+  approver of this refresh). **The agents' prompt bytes change** for every approved version with any of these (the
+  same bytes otherwise, the render being the one that wrote the stored documents; pinned). The version's stored documents, the approver's and the review screen's,
+  still show both sections.
+
+### Tenet check
+
+- Advanced: D4 (a kept claim names the version and commit it was made at, and a citation that moved or went is
+  marked, so every sentence traces to its source) and 1 (no approved knowledge is lost unseen: what a refresh drops
+  is listed). Held: D1 (a new version; v1 unchanged), D7 (the docs stay findable; the published ones unchanged), 4
+  (the marks are made in the server's reduce, for every client), 7 (the check reads each kept file at most once, at
+  most 200, in the flow that already reads them), D8 (one connection's pack). 2, 3, 5, 6, D2, D3, D5, D6 untouched.
+  What it is not: no change to what a refresh keeps or learns (7.186.00's rule), to people's edits, to approval, or
+  to the published docs. The agents now read less (the approver-only sections), never more.
+
 ## [7.209.00] - 2026-12-01
 
 An Understand run's tenets are drafted at its approval step, beside its knowledge packs, so the administrator who

@@ -6,6 +6,13 @@
   package) is the previous version's as it was: its claims, their citations (as of the commit that version was built
   from, not checked again) and its flags. Only a document the refresh learned something for is built from its notes
   (and then wholly from them, people's edits aside), so a document it learned nothing for is never blanked.
+- **What a refresh kept and dropped is shown** (7.210.00), when the refresh names the version it starts from
+  (``base``, ``refresh.publish_refresh``): a kept document (with claims) names the version and commit its claims come
+  from (``Pack.kept``, carried through each refresh that keeps it again, so it names where they first came from); a
+  document learned again lists the previous version's machine claims the refresh did not find again
+  (``Pack.dropped``, under "Dropped since version N", as flagged claims are); and a kept citation that the refresh's
+  commit no longer holds (``check``: the Understand flow's, which has the repository's files; a deleted file or a
+  line past its end) is marked in its footnote (``Pack.stale``). None of it is applied: it is for the approver.
 - **Human edits win.** The claims a person wrote (``Note.author``) are carried from the version the refresh starts
   from. A refreshed claim saying what an edit says adds its citations to the edit; a refreshed claim on the same
   ``subject`` that says something else **contradicts** the edit: it is flagged (``Pack.flagged``, shown for review
@@ -19,7 +26,7 @@ the table of every package, its kinds and its owners at the top of its architect
 """
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -36,6 +43,7 @@ from engineering.knowledge.render_docs import ESCAPED as _ESCAPED
 from engineering.knowledge.render_docs import PACK_SCHEMA, TITLES
 from engineering.knowledge.workspaces import KINDS as PACKAGE_KINDS
 from engineering.knowledge.workspaces import ROOT, Package
+from engineering.workspace.layout import SHA
 
 
 @dataclass(frozen=True)
@@ -55,6 +63,14 @@ class Edit:
 
 
 @dataclass(frozen=True)
+class Origin:
+    """A version a document's claims come from: its number and the commit it was built from."""
+
+    version: int
+    built_from: str
+
+
+@dataclass(frozen=True)
 class Pack:
     package: str
     #: Each of ``KINDS`` -> its claims, in order.
@@ -62,6 +78,13 @@ class Pack:
     flagged: tuple[Flagged, ...] = ()
     #: The packages the overview lists (the root package's pack only).
     packages: tuple[Package, ...] = field(default=())
+    #: (7.210.00) Each kept document's kind -> the version its claims come from.
+    kept: Mapping[str, Origin] = field(default_factory=dict[str, Origin])
+    #: The previous version's machine claims a document learned again did not find again, and that version.
+    dropped: tuple[Note, ...] = ()
+    dropped_since: int = 0
+    #: The kept documents' citations the refresh's commit no longer holds.
+    stale: tuple[str, ...] = ()
 
     def human_claims(self) -> list[Note]:
         return [note for kind in KINDS for note in self.documents.get(kind, ()) if note.author]
@@ -99,23 +122,40 @@ def _document(mapped: Iterable[Note], edits: Iterable[Note]) -> tuple[list[Note]
 
 
 def reduce_package(package: str, notes: Iterable[Note], previous: Pack | None = None,
-                   packages: Sequence[Package] = ()) -> Pack:
+                   packages: Sequence[Package] = (), *, base: Origin | None = None,
+                   check: Callable[[str], bool | None] | None = None) -> Pack:
     """``package``'s pack from its notes (others are ignored), keeping the human edits of ``previous`` and, for each
-    document no note of the package's touches, ``previous``'s document as it was (its claims, citations and flags)."""
+    document no note of the package's touches, ``previous``'s document as it was (its claims, citations and flags).
+    ``base`` (7.210.00): the version ``previous`` is, so what was kept and dropped is marked (none: nothing marked);
+    ``check(citation)``: whether the refresh's commit holds a kept citation (False: gone, marked; None: not known)."""
     own = [note for note in notes if note.package == package and note.kind in KINDS]
     edits = previous.human_claims() if previous is not None else []
     learned = {note.kind for note in own}
     documents: dict[str, tuple[Note, ...]] = {}
     flagged: list[Flagged] = []
+    kept: dict[str, Origin] = {}
+    dropped: list[Note] = []
     for kind in KINDS:
         if previous is not None and kind not in learned:
             documents[kind] = tuple(previous.documents.get(kind, ()))
             flagged.extend(f for f in previous.flagged if f.claim.kind == kind)
+            if base is not None and documents[kind]:
+                kept[kind] = previous.kept.get(kind, base)
             continue
         claims, contradicted = _document((n for n in own if n.kind == kind), (e for e in edits if e.kind == kind))
         documents[kind] = tuple(claims)
         flagged.extend(contradicted)
-    return Pack(package, documents, tuple(flagged), tuple(packages) if package == ROOT else ())
+        if previous is not None and base is not None:
+            # (a claim found again but flagged, against an edit made since, was found: it is listed as flagged only)
+            found = {claim.key for claim in claims} | {f.claim.key for f in contradicted}
+            dropped.extend(n for n in previous.documents.get(kind, ()) if not n.author and n.key not in found)
+    stale: tuple[str, ...] = ()
+    if check is not None and kept:
+        cited = dict.fromkeys(c for kind in KINDS if kind in kept for n in documents[kind] for c in n.citations)
+        stale = tuple(c for c in cited if check(c) is False)
+    return Pack(package, documents, tuple(flagged), tuple(packages) if package == ROOT else (), kept=kept,
+                dropped=tuple(dropped), dropped_since=base.version if dropped and base is not None else 0,
+                stale=stale)
 
 
 def _checked(edit: Edit, package: str, rules: CitationRules) -> Edit:
@@ -150,8 +190,11 @@ def apply_edits(pack: Pack, edits: Sequence[Edit], *, rules: CitationRules) -> P
     agreed = {(e.note.kind, e.note.key) for e in checked}
     replaced = {e.replaces for e in checked}
     flagged = tuple(f for f in pack.flagged if (f.claim.kind, f.claim.key) not in agreed and f.edit.id not in replaced)
-    return Pack(pack.package, {kind: tuple(sorted(claims, key=_order)) for kind, claims in documents.items()},
-                flagged, pack.packages)
+    # (7.210.00) the marks stay: they say where the version's machine claims came from, which an edit does not change;
+    # a dropped claim an edit now says again (or replaces) is no longer listed as dropped
+    dropped = tuple(n for n in pack.dropped if (n.kind, n.key) not in agreed and n.id not in replaced)
+    return replace(pack, documents={kind: tuple(sorted(claims, key=_order)) for kind, claims in documents.items()},
+                   flagged=flagged, dropped=dropped, dropped_since=pack.dropped_since if dropped else 0)
 
 
 def _escape(text: str) -> str:
@@ -159,7 +202,9 @@ def _escape(text: str) -> str:
     return ''.join(f'\\{ch}' if ch in _ESCAPED else ch for ch in text)
 
 
-def _footnote(citation: str) -> str:
+def _footnote(citation: str, stale: Collection[str] = ()) -> str:
+    if citation in stale:
+        return f"`{citation}` (not found at this refresh's commit)"
     if citation.startswith('https://'):
         return f'<{citation}>'
     if ':' in citation:
@@ -183,21 +228,34 @@ def _package_table(packages: Sequence[Package]) -> list[str]:
     return [*rows, '']
 
 
-def render(pack: Pack, kind: str) -> str:
-    """One document of the pack as Markdown, its citations as footnotes."""
+def render(pack: Pack, kind: str, *, review: bool = True) -> str:
+    """One document of the pack as Markdown, its citations as footnotes. ``review`` False (7.210.00, the agents' read):
+    without what is there for the approver only: the claims flagged for review and those a refresh dropped (neither
+    is knowledge, so their footnotes go too), the kept line and the stale citations' marks; an unmarked pack's
+    document is the same bytes either way."""
     name = 'the repository' if pack.package == ROOT else f'`{pack.package}`'
     lines = [f'# {TITLES[kind]}: {name}', '']
     if kind == 'architecture' and pack.packages:
         lines += ['## Packages', '', *_package_table(pack.packages)]
+    origin = pack.kept.get(kind) if review else None
+    if origin is not None:
+        commit = f'commit `{origin.built_from[:12]}`' if SHA.fullmatch(origin.built_from) else 'an unknown commit'
+        lines += [(f'_Kept from version {origin.version} (built from {commit}): this refresh learned nothing new '
+                   "for this document, so its claims are that version's._"), '']
     numbers: dict[str, int] = {}
     claims = pack.documents.get(kind, ())
     lines += _claims(claims, numbers) if claims else ['Nothing is known about this yet.']
-    contradicted = [f for f in pack.flagged if f.claim.kind == kind]
+    contradicted = [f for f in pack.flagged if f.claim.kind == kind] if review else []
     if contradicted:
         lines += ['', '## Flagged for review: contradicts an edit, not applied', '']
         lines += _claims([f.claim for f in contradicted], numbers)
+    dropped = [n for n in pack.dropped if n.kind == kind] if review else []
+    if dropped:
+        lines += ['', f'## Dropped since version {pack.dropped_since}: not found again by this refresh', '']
+        lines += _claims(dropped, numbers)
     if numbers:
-        lines += ['', *(f'[^{n}]: {_footnote(c)}' for c, n in numbers.items())]
+        stale = pack.stale if review else ()
+        lines += ['', *(f'[^{n}]: {_footnote(c, stale)}' for c, n in numbers.items())]
     return '\n'.join(lines) + '\n'
 
 
@@ -211,7 +269,13 @@ def to_json(pack: Pack) -> dict[str, Any]:
             'flagged': [{'kind': f.claim.kind, 'claim': _note_json(f.claim), 'edit': f.edit.id} for f in pack.flagged],
             # The overview's table of packages, so an edit of the overview (a pack read back from here) keeps it.
             'packages': [{'path': p.path, 'name': p.name, 'kinds': list(p.kinds), 'workspace': p.workspace,
-                          'owners': list(p.owners)} for p in pack.packages]}
+                          'owners': list(p.owners)} for p in pack.packages],
+            # (7.210.00) what the refresh kept and dropped, only when there is any: an unmarked pack's bytes as before
+            **({'kept': {kind: {'version': o.version, 'built_from': o.built_from} for kind, o in pack.kept.items()}}
+               if pack.kept else {}),
+            **({'dropped': [{'kind': n.kind, 'claim': _note_json(n)} for n in pack.dropped],
+                'dropped_since': pack.dropped_since} if pack.dropped else {}),
+            **({'stale': list(pack.stale)} if pack.stale else {})}
 
 
 def _strings(value: Any, allowed: Collection[str] | None = None) -> tuple[str, ...] | None:
@@ -264,4 +328,37 @@ def from_json(data: Mapping[str, Any]) -> Pack:
             flagged.append(Flagged(claim, edit))
     listed = data.get('packages')
     packages = [p for p in (_package(raw) for raw in (listed if isinstance(listed, list) else [])) if p is not None]
-    return Pack(package, parsed, tuple(flagged), tuple(packages) if package == ROOT else ())
+    dropped = _dropped(package, data.get('dropped'))
+    since = data.get('dropped_since')
+    stale = data.get('stale')
+    return Pack(package, parsed, tuple(flagged), tuple(packages) if package == ROOT else (),
+                kept=_kept(data.get('kept')), dropped=dropped,
+                dropped_since=_version(since) if dropped else 0,
+                stale=tuple(s for s in stale if isinstance(s, str))[:MAX_STALE] if isinstance(stale, list) else ())
+
+
+#: (7.210.00) At most this many stale citations are read back (a pack's own, bounded by its claims).
+MAX_STALE = 1000
+
+
+def _version(value: Any) -> int:
+    """A version number as ``pack.json`` holds one, a positive int and never a bool; 0 for anything else."""
+    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0
+
+
+def _kept(raw: Any) -> dict[str, Origin]:
+    """``pack.json``'s ``kept`` back, each well-formed entry of a document kind (the rest dropped)."""
+    kept: dict[str, Origin] = {}
+    for kind, origin in (raw.items() if isinstance(raw, dict) else ()):
+        if kind in KINDS and isinstance(origin, dict):
+            version, built_from = _version(origin.get('version')), origin.get('built_from')
+            if version and isinstance(built_from, str):
+                kept[kind] = Origin(version, built_from[:64])
+    return kept
+
+
+def _dropped(package: str, raw: Any) -> tuple[Note, ...]:
+    """``pack.json``'s ``dropped`` back, each well-formed claim of a document kind (the rest dropped)."""
+    notes = (_note(package, str(item['kind']), item.get('claim')) for item in (raw if isinstance(raw, list) else [])
+             if isinstance(item, dict) and item.get('kind') in KINDS)
+    return tuple(n for n in notes if n is not None)

@@ -82,6 +82,8 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   'setup-guide-reviews',
   // 7.188.00: the erasure review list's uploads and stored copies, apart (the mock's seeded job; mock only).
   'erasure-review-copies',
+  // 7.210.00: the knowledge review shows what a refresh kept and dropped (the mock's marked v2; mock only).
+  'knowledge-refresh-marks',
 ]
 
 /** Matches a path of one of `MOCK_SPEC_NAMES` (Playwright `testMatch`). */

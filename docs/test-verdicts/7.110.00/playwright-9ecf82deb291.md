@@ -1,12 +1,12 @@
 ---
 item: 7.110.00
 test: voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts::workspace administration > a platform admin cannot create a workspace with the reserved slug default
-digest: e624f3c757b9fabf33954dae820efd2c8b77bc96a985c39cf2a58dbd4e69ad91
+digest: b5ab7a2b96d0f8a1cd739ec17e0dbfb0d3bd9dc67056184aaf0a2280367ad613
 verdict: ACCEPT
-evaluator: voc-eval/95
+evaluator: voc-eval/111
 author: voc-lead-3h/m0b
-sha: a6f0f548a
-tree: 1932f7f5a2ecb945af5873f23d7faa2baa6904f3
+sha: c86d8cde6
+tree: 881b447345982b26a0e5c8eb368eef79cfa831fb
 checks:
   tests_item: true
   real_path: true
@@ -104,3 +104,4 @@ After `workspacePath.ts` was copied back and `cmp` showed it byte-identical to t
 - **Judged again** by voc-eval/67 on voc-lead's carry of 7.170.00 (tree 804db9ff, at 521b43e37; the spec or a file it imports moved, so its digest did): the same break, red at toHaveAttribute (17.3s), then green 3/3 (2.2 s, 1.9 s, 2.0 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks. The Break above is that run's.
 - **Judged again** by voc-eval/88 on voc-lead's carry of 7.158.00 as 7.182.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 3b498d62, at b8936e74e; the spec or a file it imports moved, so its digest did): the same break, red at toHaveAttribute (18.2s), then green 3/3 (2.2 s, 2.0 s, 2.0 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/95 on voc-lead's carry of 7.188.00 onto 7.186.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 1932f7f5, at a6f0f548a; the spec or a file it imports moved, so its digest did): the same break, red at toHaveAttribute (18.2s), then green 3/3 (2.5 s, 2.1 s, 2.1 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
+- **Judged again** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 881b4473, at c86d8cde6; the spec or a file it imports moved, so its digest did): the same break, red at toHaveAttribute (19.6s), then green 3/3 (3.0 s, 2.1 s, 2.1 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.

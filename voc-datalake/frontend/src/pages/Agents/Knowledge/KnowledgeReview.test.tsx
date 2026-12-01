@@ -13,14 +13,12 @@ import { at } from '@test/defined'
 import { resetFetchApi, routeFetchApi, sentFetchApiBody } from '@test/fetchApiRoutes'
 import { ApiError } from '../../../lib/errors'
 import type { RouteHandler } from '@test/fetchApiRoutes'
+import { BASE, version } from './knowledgeTestData'
 
 vi.mock('../../../api/client', () => import('@test/fetchApiRoutes').then((m) => m.fetchApiClientModule()))
 
 const { KnowledgeReview } = await import('./KnowledgeReview')
 
-const BASE = '/agents/engineering/knowledge/storefront'
-const version = (pkg: string, number: number, status: string) => ({ package: pkg, version: number, status, author: 'understander-1',
-  author_kind: 'agent', built_from: 'a'.repeat(40), created_at: '2026-11-16T09:00:00Z' })
 const OVERVIEW = { connection: 'storefront', rendering: { kind: 'knowledge', version: 1, digest: 'r' },
   packages: [{ package: '.', segment: '=2E', approved_version: 1, versions: [version('.', 1, 'approved'), version('.', 2, 'draft')] }] }
 const documents = (number: number) => ({ connection: 'storefront', version: version('.', number, number === 1 ? 'approved' : 'draft'),

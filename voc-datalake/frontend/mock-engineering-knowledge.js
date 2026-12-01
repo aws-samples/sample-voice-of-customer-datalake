@@ -27,6 +27,30 @@ const READ_AGAIN = 'the version or the approved one changed meanwhile: read it a
 const documentsOf = (pkg, version) => Object.fromEntries(KINDS.map((kind) => [kind,
   `# ${kind}\n\nWhat the agents should know of \`${pkg}\` (version ${version}).\n\n## Where things live\n\n- \`src/\`: the code\n- \`tests/\`: the tests\n\n## Notes\n\nCited from \`README.md:${version}\`.\n`]));
 
+/**
+ * (7.210.00) What a refresh's draft shows its approver of what it kept and dropped, in the words the runtime's reduce
+ * (lambda/engineering/knowledge/reduce.py `render`) writes: storefront's root v2 keeps v1's test strategy, one of whose
+ * citations the refresh's commit no longer holds (only a kept document's citations are checked), and its conventions,
+ * learned again, list a v1 claim it did not find again.
+ */
+const KEPT_LINE = `_Kept from version 1 (built from commit \`${'a'.repeat(12)}\`): this refresh learned nothing new for this document, so its claims are that version's._`;
+// The kept line, put after a document's title (its replacement for the title's match: `$1` is the title).
+const KEPT_AFTER_TITLE = `$1${KEPT_LINE}\n\n`;
+const MARKS = {
+  '.': {
+    2: {
+      'test-strategy': (text) => `${text.replace(/^(# [^\n]*\n\n)/, KEPT_AFTER_TITLE)}\n`
+        + "- **tests**: Tests sit beside the code.[^1]\n\n[^1]: `tests/app.test.ts:3` (not found at this refresh's commit)\n",
+      convention: (text) => `${text}\n## Dropped since version 1: not found again by this refresh\n\n`
+        + '- **errors**: Errors are typed results.[^1]\n\n[^1]: `src/app.ts:12`\n',
+    },
+  },
+};
+const documentsAt = (pkg, version) => {
+  const marks = MARKS[pkg]?.[version] ?? {};
+  return Object.fromEntries(Object.entries(documentsOf(pkg, version)).map(([kind, text]) => [kind, marks[kind] ? marks[kind](text) : text]));
+};
+
 const packVersion = (pkg, version, status, extra = {}) => ({
   package: pkg, version, status, author: 'understander-1', author_kind: 'agent', reason: '', built_from: 'a'.repeat(40),
   base_version: version > 1 ? version - 1 : 0, created_at: daysAgo(10 - version), approved_by: status === 'approved' ? 'admin-demo' : null,
@@ -212,7 +236,7 @@ function routeOf(url) {
 function packAnswer(connection, segment, raw) {
   const version = VERSION.test(raw) ? packOf(connection, segment)?.versions.find((v) => v.version === Number(raw)) : undefined;
   if (!version) return [404, { error: 'no such version' }];
-  return [200, { connection, version, documents: documentsOf(version.package, version.version), flagged: 0 }];
+  return [200, { connection, version, documents: documentsAt(version.package, version.version), flagged: 0 }];
 }
 
 function tenetsAnswer(connection, raw) {

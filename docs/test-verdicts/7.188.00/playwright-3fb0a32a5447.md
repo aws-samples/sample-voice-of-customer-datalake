@@ -1,12 +1,12 @@
 ---
 item: 7.188.00
 test: voc-datalake/frontend/e2e/tests/erasure-review-copies.spec.ts::erasure review list: uploads and stored copies > a stored copy is listed apart from uploads, saying why it was kept and that nothing was deleted
-digest: 487e1b0dfa7ae37af041f26bec216d3ffc452f30ec6ed324f8a399723e2bf2e9
+digest: 88e789844e15356e6d6eb6254f08999ce7fbc7d57c1a01d644eaef2dfe5d0b88
 verdict: ACCEPT
-evaluator: voc-eval/95
+evaluator: voc-eval/111
 author: voc-mp-c/author
-sha: a6f0f548a
-tree: 1932f7f5a2ecb945af5873f23d7faa2baa6904f3
+sha: c86d8cde6
+tree: 881b447345982b26a0e5c8eb368eef79cfa831fb
 checks:
   tests_item: true
   real_path: true
@@ -104,3 +104,4 @@ mock:
 - An earlier run on the first staged tree (e4c78c49) was red at the same assertion and green 3/3; this record is the final tree's (88545d285), whose label text changed.
 - **Judged again** by voc-eval/89 on voc-mp-c's tree 12fc2d247 (the copies label changed after the validate; tree 12fc2d24, at 265072766; the spec or a file it imports moved, so its digest did): the same break, red at toHaveText (19.3s), then green 3/3 (3.7 s, 3.6 s, 3.6 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/95 on voc-lead's carry of 7.188.00 onto 7.186.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 1932f7f5, at a6f0f548a; the spec or a file it imports moved, so its digest did): the same break, red at toHaveText (18.9s), then green 3/3 (3.9 s, 3.7 s, 5.1 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
+- **Judged again** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 881b4473, at c86d8cde6; the spec or a file it imports moved, so its digest did): the same break, red at toHaveText (18.9s), then green 3/3 (3.8 s, 3.7 s, 3.6 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.

@@ -1,12 +1,12 @@
 ---
 item: 7.133.00
 test: voc-datalake/frontend/e2e/tests/retention-windows.spec.ts::retention windows: the platform row > saving a window writes the platform row first, then profiles without windows
-digest: d13057513c68484fe4479a2c31b3befec1889a13b68b986eb0ea34c996608b6f
+digest: 96c5737c8ed096497a3283d6a5bd441095bda3ef01634ef56c6156da52d0fbbd
 verdict: ACCEPT
-evaluator: voc-eval/95
+evaluator: voc-eval/111
 author: voc-m0c/author
-sha: a6f0f548a
-tree: 1932f7f5a2ecb945af5873f23d7faa2baa6904f3
+sha: c86d8cde6
+tree: 881b447345982b26a0e5c8eb368eef79cfa831fb
 checks:
   tests_item: true
   real_path: true
@@ -107,3 +107,4 @@ run):
 - **Judged again** by voc-eval/67 on voc-lead's carry of 7.170.00 (tree 804db9ff, at 521b43e37; the spec or a file it imports moved, so its digest did): the same break, red at the step's own order check ("the windows first, then the profiles") (4.1s), then green 3/3 (5.9 s, 5.9 s, 5.9 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/88 on voc-lead's carry of 7.158.00 as 7.182.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 3b498d62, at b8936e74e; the spec or a file it imports moved, so its digest did): the same break, red at the step's own order check (4.1s), then green 3/3 (6.0 s, 5.9 s, 5.8 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/95 on voc-lead's carry of 7.188.00 onto 7.186.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 1932f7f5, at a6f0f548a; the spec or a file it imports moved, so its digest did): the same break, red at the step's own order check (4.7s), then green 3/3 (6.3 s, 6.3 s, 6.0 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
+- **Judged again** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 881b4473, at c86d8cde6; the spec or a file it imports moved, so its digest did): the same break, red at the step's own order check (4.3s), then green 3/3 (6.2 s, 6.0 s, 6.1 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.

@@ -12,15 +12,15 @@ kept, contradictions flagged) and published as a draft that names that version a
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
-from engineering.knowledge.mapper import map_shard, prepare
+from engineering.knowledge.mapper import line_count, map_shard, prepare
 from engineering.knowledge.notes import CitationRules, Note, parse_notes
 from engineering.knowledge.refresh import publish_refresh
 from engineering.knowledge.shards import Budget, Entry, file_shards, history_shards, pending, pull_request_shards
 from engineering.knowledge.store import Actor, PackStore, PackVersion
-from engineering.knowledge.workspaces import Package
+from engineering.knowledge.workspaces import ROOT, Package
 from engineering.quality_gate.models import ModelClient
 from engineering.workspace.layout import agent_shard_key, parse_agent_key
 from engineering.workspace.store import WorkspaceStore
@@ -77,6 +77,51 @@ def own_key(key: str, place: RunPlace, package: str, shard_id: str) -> bool:
         == (place.ws, place.run_id, place.agent, place.sha, package, f'{shard_id}.jsonl')
 
 
+#: (7.210.00) What checking a refresh's kept citations may read: at most this many files, each at most this big, and
+#: this many bytes in all (the sizes the listing gives); past any of them a citation is not known (not marked).
+MAX_CHECKED_FILES = 200
+MAX_CHECKED_FILE_BYTES = 2 * 1024 * 1024
+MAX_CHECKED_BYTES = 32 * 1024 * 1024
+
+
+def _owner(path: str, packages: Collection[str]) -> str:
+    """The package a repository path belongs to: the longest package path it is under, else the root ``.``."""
+    under = [p for p in packages if p != ROOT and path.startswith(f'{p}/')]
+    return max(under, key=len) if under else ROOT
+
+
+def citation_check(sources: Sources, package: str = ROOT, packages: Collection[str] = ()
+                   ) -> Callable[[str], bool | None]:
+    """Whether the refresh's commit holds a kept ``path:line`` citation (7.210.00): False when a path of ``package``
+    (``packages``: every package's path, to tell its files from another's) is not among its files, or the line is
+    past the file's end as the mapper numbers lines; True when it is there; None when not known (a commit, a review
+    comment, another package's path, which a person's edit may cite, a file that cannot be read, or past the read
+    bounds). Each file is read once."""
+    sizes = {entry.ref: entry.size for entry in sources.files}
+    lengths: dict[str, int | None] = {}
+    spent = 0
+
+    def check(citation: str) -> bool | None:
+        nonlocal spent
+        path, _, line = citation.rpartition(':')
+        if citation.startswith('https://') or not path or not (line.isascii() and line.isdigit()) or int(line) < 1:
+            return None
+        if path not in sizes:
+            return False if _owner(path, packages) == package else None
+        if path not in lengths:
+            size = sizes[path]
+            if (len(lengths) >= MAX_CHECKED_FILES or size > MAX_CHECKED_FILE_BYTES
+                    or spent + size > MAX_CHECKED_BYTES):
+                return None
+            spent += size
+            text = sources.read(path)
+            lengths[path] = None if text is None else line_count(text)
+        length = lengths[path]
+        return None if length is None else int(line) <= length
+
+    return check
+
+
 def understand_package(*, place: RunPlace, connection: str, package: Package, packages: Sequence[Package],
                        sources: Sources, budget: Budget, model: ModelClient, rules: CitationRules,
                        workspace: WorkspaceStore, store: PackStore, mapped: Mapping[str, str], max_shards: int,
@@ -124,5 +169,6 @@ def understand_package(*, place: RunPlace, connection: str, package: Package, pa
     if unreadable:
         return Refreshed(None, written, len(unreadable), dropped, removed, tuple(unreadable))
     version = publish_refresh(store, place.ws, connection, package.path, notes, packages, author=author,
-                              built_from=place.sha)
+                              built_from=place.sha,
+                              check=citation_check(sources, package.path, [p.path for p in packages]))
     return Refreshed(version, written, 0, dropped, removed)

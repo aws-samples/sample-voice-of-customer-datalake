@@ -38,6 +38,11 @@ Every note cites where it comes from; a note without a citation is discarded. Ne
 other personal data into a claim. Write at most 30 notes; fewer, well-cited notes are better than many."""
 
 
+def line_count(text: str) -> int:
+    """How many lines ``text`` has as the mapper numbers them (``_lines``): the last line a citation of it may name."""
+    return len(_lines(text))
+
+
 def _lines(text: str) -> list[str]:
     """``text``'s lines as git and editors number them: split at ``\\n`` only (a form feed, a lone ``\\r`` or a
     Unicode line separator stays inside its line; ``str.splitlines`` would split there), a CRLF's ``\\r`` dropped,

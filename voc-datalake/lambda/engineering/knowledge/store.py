@@ -376,12 +376,15 @@ class PackStore:
     def for_agent(self, ws: str, connection: str, package: str) -> AgentPack | None:
         """The one read for an agent: the latest approved version's documents, each inside a DATA block with one
         random fence (``quality_gate.text.data_block``: redacted, and closable only by that fence), so the pack
-        informs the work and can never instruct the agent. None when no version is approved."""
+        informs the work and can never instruct the agent. None when no version is approved. (7.210.00) Each document
+        rendered from the version's pack without what is there for its approver only (``render``'s ``review``: the
+        claims flagged for review and those a refresh dropped, which are not knowledge)."""
         approved = self.latest_approved(ws, connection, package)
         if approved is None:
             return None
         fence = nonce()
-        blocks = [data_block(f'knowledge-pack-{kind}', approved.documents[kind], fence) for kind in KINDS]
+        blocks = [data_block(f'knowledge-pack-{kind}', render(approved.pack, kind, review=False), fence)
+                  for kind in KINDS]
         return AgentPack(approved.version.version, '\n\n'.join(blocks))
 
     def edit(self, ws: str, connection: str, package: str, base_version: int, edits: Sequence[Edit],
