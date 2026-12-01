@@ -1,5 +1,5 @@
 /**
- * Boots the dev mock (mock-server.js) on a free port for a node:test file, like check-mock-coverage.mjs.
+ * Boots the dev mock (mock-server.js) on a port of its own for a node:test file, as check-mock-coverage.mjs does.
  *
  *   const mock = useMockServer()          // at the top of a test file: starts before, stops after
  *   await fetch(`${mock.base}/feedback`)
@@ -7,29 +7,16 @@
  *   const [status, body] = await call('PUT', '/feedback/f1/category', { category: 'billing' })
  */
 
-import { spawn } from 'node:child_process'
 import { after, before } from 'node:test'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { freePort } from './check-mock-coverage.mjs'
+import { startMock } from './check-mock-coverage.mjs'
 
-const FRONTEND = join(dirname(fileURLToPath(import.meta.url)), '..')
-const START_TIMEOUT_MS = 20_000
-const READY_LINE = 'Mock API server running'
-
-/** The running mock's base URL and a `stop()` that ends it. Rejects when it does not start in time. */
+/**
+ * The running mock's base URL and a `stop()` that ends it. The mock chooses its own port and names it (startMock):
+ * no port is probed first and bound later, the gap in which another process could take it. Rejects, with the mock's
+ * stderr, when it does not start in time.
+ */
 async function startMockServer() {
-  const port = await freePort()
-  const child = spawn(process.execPath, ['mock-server.js'], {
-    cwd: FRONTEND, env: { ...process.env, PORT: String(port) }, stdio: ['ignore', 'pipe', 'ignore'],
-  })
-  await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('mock server did not start')), START_TIMEOUT_MS)
-    child.stdout.on('data', (chunk) => {
-      if (String(chunk).includes(READY_LINE)) { clearTimeout(timer); resolve() }
-    })
-    child.once('exit', (code) => { clearTimeout(timer); reject(new Error(`mock server exited ${code}`)) })
-  })
+  const { child, port } = await startMock()
   return { base: `http://127.0.0.1:${port}`, stop: () => { child.kill() } }
 }
 

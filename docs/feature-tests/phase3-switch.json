@@ -6622,6 +6622,29 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.214.00",
+      "aliases": [
+        "7.214.0"
+      ],
+      "title": "Tooling only: the dev mock chooses its own port in the mock tests and names it, so a port another process takes in the meantime no longer fails the \"node: frontend mock coverage\" step.",
+      "source": {
+        "changelog": "7.214.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tooling only (frontend/mock-server.js's PORT=0 and ready line, scripts/check-mock-coverage.mjs's startMock() and READY_LINE, scripts/mock-server-harness.mjs): no product code, so no unit, e2e or regression test of the product exists to register. Its tests are node --test specs, which the gate's runners (pytest, vitest, Playwright) cannot register: frontend/scripts/check-mock-coverage.test.mjs, describe 'the dev mock on a port of its own', 3 specs (binds any free port when PORT is 0 and names that port in its ready line; startMock() starts the mock on a port it chose itself and returns that port; startMock() rejects with the mock's own stderr when the mock exits before listening), run by validate.sh's 'node: frontend mock coverage' step on every full validate, beside the 135 mock tests and the coverage gate that now start the mock through startMock(). An evaluator breaks the fix (PORT=0 turned into 3001 again, the ready line naming PORT instead of the bound port, or the stderr left out of startMock's error) to see a spec red.",
+        "proposed_by": "voc-mp-e/author",
+        "reviewed_by": "voc-eval/117",
+        "reviewed_at": "dfd806e65"
+      }
     }
   ]
 }

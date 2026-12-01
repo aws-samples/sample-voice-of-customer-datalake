@@ -8,12 +8,14 @@
  */
 
 import { strict as assert } from 'node:assert'
+import { spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { after, before, describe, it } from 'node:test'
-import { collectCallSites, manifestProblems, probeFailure, siteKey } from './check-mock-coverage.mjs'
+import { READY_LINE, collectCallSites, manifestProblems, probeFailure, siteKey, startMock } from './check-mock-coverage.mjs'
 // The dev mock's restricted-caller switch (mock-scope.js) is part of the same mock contract;
 // importing its suite runs it in this step (node --test runs the suites a test file imports).
 import './mock-scope.test.mjs'
@@ -136,5 +138,57 @@ describe('probeFailure', () => {
 
   it('fails when nothing is listening', async () => {
     assert.match(await probeFailure('http://127.0.0.1:1', 'GET', { path: '/x' }), /request failed/)
+  })
+})
+
+// The dev mock picks its own port (PORT=0) and says which: no gap between choosing a free port and binding it, where
+// another process could take it and the mock would exit 1 before listening (a flake of the mock suites under load).
+describe('the dev mock on a port of its own', () => {
+  it('binds any free port when PORT is 0, and names that port in its ready line', async () => {
+    const child = spawn(process.execPath, ['mock-server.js'], {
+      cwd: join(dirname(fileURLToPath(import.meta.url)), '..'), env: { ...process.env, PORT: '0' }, stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    try {
+      const line = await new Promise((resolveLine, reject) => {
+        const timer = setTimeout(() => reject(new Error('no ready line within 20 s')), 20_000)
+        let stdout = ''
+        child.stdout.on('data', (chunk) => {
+          stdout += chunk
+          if (READY_LINE.test(stdout)) { clearTimeout(timer); resolveLine(stdout) }
+        })
+        child.once('exit', (code) => { clearTimeout(timer); reject(new Error(`mock-server.js exited ${code}`)) })
+      })
+      const port = Number(READY_LINE.exec(line)?.[1])
+      assert.ok(port > 0 && port !== 3001, `the ready line names a port of its own: ${line.trim()}`)
+      const answer = await fetch(`http://127.0.0.1:${port}/health`).catch((error) => error)
+      assert.ok(!(answer instanceof Error), 'the mock serves on the port it named')
+    } finally {
+      child.kill()
+    }
+  })
+
+  it('startMock() starts the mock on a port it chose itself and returns that port', async () => {
+    const { child, port } = await startMock()
+    try {
+      const answer = await fetch(`http://127.0.0.1:${port}/health`).catch((error) => error)
+      assert.ok(port > 0 && !(answer instanceof Error))
+    } finally {
+      child.kill()
+    }
+  })
+
+  it('startMock() rejects with the mock\'s own stderr when the mock exits before listening', async () => {
+    const holder = createServer()
+    await new Promise((resolveListen) => holder.listen(0, '127.0.0.1', resolveListen))
+    try {
+      const taken = String(holder.address().port)
+      await assert.rejects(startMock({ port: taken }), (error) => {
+        assert.match(error.message, /exited \(1\) before listening/)
+        assert.match(error.message, new RegExp(`EADDRINUSE.*${taken}`))
+        return true
+      })
+    } finally {
+      holder.close()
+    }
   })
 })

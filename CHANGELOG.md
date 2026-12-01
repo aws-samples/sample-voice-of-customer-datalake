@@ -17,6 +17,55 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.214.00] - 2026-12-01
+
+Tooling only: the dev mock chooses its own port in the mock tests and names it, so a port another process takes in
+the meantime no longer fails the "node: frontend mock coverage" step. No change to the app or the mock's routes.
+
+### Fixed
+
+- **The mock tests sometimes failed with "mock server exited 1"** (`frontend/scripts/check-mock-coverage.mjs`,
+  `mock-server-harness.mjs`, `mock-server.js`).
+  - The coverage gate and the mock suites' harness asked for a free port (`freePort()`: bind port 0, read it, close),
+    then started `mock-server.js` on it. In the gap, any other process could take the port: the mock then failed
+    with `EADDRINUSE` and exited 1 before listening. The harness discarded the mock's stderr, so the step's log
+    never said why.
+  - Seen 3 times in 566 runs of the step since 2026-11-22, two of them during a long series of validates beside
+    other sessions' work.
+  - Now `mock-server.js` takes `PORT=0` as "any free port" (it used to turn 0 into 3001) and names the port it
+    actually bound in its ready line. One `startMock()` in check-mock-coverage.mjs starts it with `PORT=0` and reads
+    the port from its whole ready line; the harness uses the same function, so it keeps the mock's stderr in its
+    error too, and both wait 20 s for the mock to start (the harness's own limit; the coverage gate had 10 s).
+    `freePort()` is gone. Run by hand, the mock still listens on 3001 (`PORT` unset, empty or not a number), or on
+    the `PORT` given.
+
+### Tests
+
+- `frontend/scripts/check-mock-coverage.test.mjs`, in the "node: frontend mock coverage" step:
+  - "binds any free port when PORT is 0, and names that port in its ready line": red before the fix (`PORT=0`
+    became 3001, which another process held: `listen EADDRINUSE: 127.0.0.1:3001`), green after;
+  - "startMock() starts the mock on a port it chose itself and returns that port";
+  - "startMock() rejects with the mock's own stderr when the mock exits before listening" (a port held by the test):
+    red with the stderr left out of the error.
+- Proof: "binds any free port when PORT is 0, and names that port in its ready line" fails without the fix. The
+  step, as validate.sh runs it (138 tests and the coverage gate, 511 call sites, 624 probes), passed 20 runs in a
+  row.
+- Siblings: two other places probe a free port and start a server on it later, so the same gap is open there; both
+  are left as follow-ups:
+  - `scripts/mock-e2e.sh` (the opt-in mock e2e step): `free_port()`, then the mock with `PORT=$API_PORT`, and Vite's
+    port the same way;
+  - `voc-datalake/lib/stacks/voice-relay.test.ts`: `freePort()`, then the voice relay with that `PORT`.
+
+### Tenet check
+
+Tenets touched: none (TENETS.md): tooling for the validate gate only.
+
+- No data, route, stack or stored-data change. In the CDK baseline only the template hashes move: the Lambda code
+  assets and the version.
+
+What it is not: no change to the mock's routes or answers, and no retry. The mock e2e step and the voice relay's
+test keep their probe (Siblings).
+
 ## [7.213.02] - 2026-12-01
 
 Tooling only: three tests pin knowledge-pack behaviour that voc-eval found unpinned (16:40 and 17:34). No product

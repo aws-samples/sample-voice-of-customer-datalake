@@ -4726,11 +4726,14 @@ server.on('upgrade', (req, socket) => {
   if (!handleVoiceUpgrade(req, socket)) socket.destroy();
 });
 
-const PORT = Number(process.env.PORT) || 3001;
+// PORT unset, empty or not a number: 3001. PORT=0: any free port, which the ready line below names (the mock tests use it, so no port is
+// chosen first and bound later, the gap another process could take it in).
+const PORT = process.env.PORT === '0' ? 0 : Number(process.env.PORT) || 3001;
 // Loopback only: this dev mock has no authentication (every caller is an admin),
 // so it must never be reachable from other machines on the network.
 const HOST = '127.0.0.1';
 server.listen(PORT, HOST, () => {
-  console.log(`Mock API server running at http://localhost:${PORT} (bound to ${HOST})`);
+  const { port } = server.address();
+  console.log(`Mock API server running at http://localhost:${port} (bound to ${HOST})`);
   console.log('Use this URL in the frontend Settings page');
 });
