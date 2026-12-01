@@ -70,6 +70,21 @@ def test_an_undecided_version_names_nobody(lambda_context: Any, knowledge: World
         == [None] * 4
 
 
+def test_who_rejected_a_pack_version_is_named_in_the_reject_answer_and_every_read(
+        lambda_context: Any, knowledge: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    # (voc-eval's 17:34 gap: the reject answer and the reads name the rejecter, as they name an approver)
+    _names(monkeypatch, {'admin-sub': NAME})
+    _draft_pack(knowledge)
+    status, rejected = _call(lambda_context, 'POST', f'{KNOWLEDGE}/=2E/versions/1/reject',
+                             body={'reason': 'The conventions document misreads the indent rule.'})
+    assert status == 200
+    version = rejected['version']
+    assert (version['rejected_by'], version.get('rejected_by_name')) == ('admin-sub', NAME)
+    one = _call(lambda_context, 'GET', f'{KNOWLEDGE}/=2E/versions/1')[1]['version']
+    listed = _call(lambda_context, 'GET', KNOWLEDGE)[1]['packages'][0]['versions'][0]
+    assert (one.get('rejected_by_name'), listed.get('rejected_by_name')) == (NAME, NAME)
+
+
 class Broken(PersonNames):
     """A resolver that fails in a way no look-up error covers (an odd answer, a bug)."""
 

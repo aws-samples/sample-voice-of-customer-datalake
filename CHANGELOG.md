@@ -17,6 +17,44 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.213.02] - 2026-12-01
+
+Tooling only: three tests pin knowledge-pack behaviour that voc-eval found unpinned (16:40 and 17:34). No product
+change.
+
+### Added
+
+- **A claim said again on a subject a person's edit holds is flagged, never applied beside the edit**
+  (`lambda/engineering/knowledge/test/test_reduce_contradiction.py`,
+  `test_a_claim_said_again_on_a_subject_a_persons_edit_holds_is_flagged_while_another_subject_is_contested`). The
+  scene: a person's edit holds "errors" while "input validation" is contested, and the refresh says v1's errors
+  claim again. `reduce.py`'s `_document` lets a claim said again through only on a subject a kept machine claim
+  holds (`and note.subject in held_subjects`). With that condition dropped, the errors claim was applied beside the
+  edit and every other test stayed green (voc-eval's 16:40 gap). The new test is red at its assertion then; the
+  other 247 knowledge tests pass with the condition dropped.
+- **A rejection reason's runs of spaces are folded to one, and kept folded**
+  (`lambda/api/test/test_agents_engineering_knowledge_reject.py`,
+  `test_a_reasons_runs_of_spaces_are_folded_to_one_and_kept_folded`). A reason typed with runs of spaces, a line
+  break and a tab comes back as one line, in the reject answer and the version read. It is red with the store's
+  `' '.join(...split())` dropped (voc-eval's 17:34 gap 1).
+- **Who rejected a pack version is named in the reject answer and every read**
+  (`lambda/api/test/test_agents_engineering_knowledge_names.py`,
+  `test_who_rejected_a_pack_version_is_named_in_the_reject_answer_and_every_read`): `rejected_by_name` in the reject
+  answer, the one-version read and the overview. It is red with the reject answer's naming dropped (voc-eval's 17:34
+  gap 2).
+- Each test passes on the code as it is, and is red at its own assertion on its own break; the three files' 38 tests
+  pass.
+- The CDK template baseline is regenerated for the version bump (the templates stamp it): four `templateSha256`
+  lines, no resource name.
+
+### Tenet check
+
+- Held, now pinned: 3 (people review, edit and correct what the AI produced: a person's edit decides over a
+  refreshed claim) and D4 (who rejected a version, and why: the reason kept as one line, the rejecter named). Each
+  rule is proved by a test that fails when the rule is dropped.
+- 1, 2, 4-7, D1-D3 and D5-D8 untouched (no product change).
+- What it is not: no code change; the pins add no behaviour.
+
 ## [7.213.01] - 2026-12-01
 
 Records only, no product change: 7.209.00's live verdict closes its end-to-end layer, and its owner-approved gap

@@ -1,12 +1,12 @@
 ---
 item: 7.211.00
 test: voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_a_claim_said_again_beside_a_kept_one_on_its_subject_is_applied_not_flagged
-digest: 0f394acf4567c2c7a6620f19b7309f4921892daff2b957419e97289dc33ceab7
+digest: 48e50b3cdc421ad2fe93664139d175f13cc23c5a1447e545d044a2b988feea76
 verdict: ACCEPT
-evaluator: voc-eval/112
+evaluator: voc-eval/116
 author: voc-mp-b/author
-sha: 01dde8fe1
-tree: 696eed6916b4a6907cea7683f4c36d77ea85c251
+sha: f4f68aac1
+tree: b9be0b355052d2658cb309eafe1f8b829ea633bd
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ A refresh never silently replaces a cited claim it contradicts (the owner's 08:4
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_a_claim_said_again_beside_a_kept_one_on_its_subject_is_applied_not_flagged
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 01dde8fe1, the carry's base.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at f4f68aac1, the carry's base.
 
 ## Break
 
@@ -59,7 +59,7 @@ E     Extra items in the right set:
 E     Note(kind='convention', package='packages/web', claim='add() validates nothing.', citations=('packages/web/src/app.ts:30',), subject='input validation', author='')
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py::test_a_claim_said_again_beside_a_kept_one_on_its_subject_is_applied_not_flagged
-========================= 1 failed, 1 warning in 0.30s =========================
+========================= 1 failed, 1 warning in 0.33s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `reduce.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py . [100%]
-========================= 1 passed, 1 warning in 0.26s =========================
+========================= 1 passed, 1 warning in 0.31s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py . [100%]
-========================= 1 passed, 1 warning in 0.26s =========================
+========================= 1 passed, 1 warning in 0.46s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py . [100%]
-========================= 1 passed, 1 warning in 0.26s =========================
+========================= 1 passed, 1 warning in 0.27s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/engineering/knowledge/test/test_reduce_contradiction.py . [1
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/112 on the carry of 7.176.00 as 7.211.00 (tree 696eed69, at 01dde8fe1), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/116 on the carry of voc-mp-b's 4b2f8e1ae as 7.213.02 (tree b9be0b35, at f4f68aac1): three tests added to this file moved its digest, this test's body unchanged; the Break, Red and Green above are this run's.

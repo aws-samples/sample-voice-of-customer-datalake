@@ -168,3 +168,17 @@ def test_the_kept_documents_citations_are_checked_before_the_contradictions() ->
     tests = Note('test-strategy', WEB, 'Tests sit beside the code.', ('packages/web/test/app.test.ts:1',), 'tests')
     reduce_package(WEB, [NONE_VALIDATE], _v1(ONLY_DIVIDE, tests), base=V1, check=check)
     assert asked == ['packages/web/test/app.test.ts:1', 'packages/web/src/app.ts:12']
+
+
+def test_a_claim_said_again_on_a_subject_a_persons_edit_holds_is_flagged_while_another_subject_is_contested() -> None:
+    # (voc-eval's 16:40 gap: while "input validation" is contested, "errors" is held by a person's edit, not by a kept
+    # machine claim. So v1's errors claim said again there is a claim the edit decides, flagged against it, never applied beside it.)
+    errors = note('Errors are typed results.', 'packages/web/src/app.ts:20', subject='errors')
+    edit = note('Errors are raised, never returned.', subject='errors', author='admin-1')
+    v1 = apply_edits(_v1(ONLY_DIVIDE, errors), [Edit(edit)], rules=rules())   # (the edit beside v1's errors claim)
+    refreshed = reduce_package(WEB, [NONE_VALIDATE, note(errors.claim, 'packages/web/src/app.ts:20', subject='errors')],
+                               v1, base=V1)
+    assert sorted((f.claim.claim, f.edit.claim) for f in refreshed.flagged) == sorted(
+        [(NONE_VALIDATE.claim, ONLY_DIVIDE.claim), (errors.claim, edit.claim)])
+    assert errors.claim not in [n.claim for n in refreshed.documents[KIND]]   # (not applied beside the edit)
+    assert edit in refreshed.documents[KIND]

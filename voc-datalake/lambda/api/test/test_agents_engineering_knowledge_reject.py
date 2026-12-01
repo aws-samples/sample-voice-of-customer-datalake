@@ -57,3 +57,14 @@ def test_only_an_administrator_acting_for_themselves_rejects(lambda_context: Any
 def test_an_unknown_version_is_404(lambda_context: Any, world: World) -> None:
     del world
     assert _call(lambda_context, 'POST', REJECT, body={'reason': REASON})[0] == 404
+
+
+def test_a_reasons_runs_of_spaces_are_folded_to_one_and_kept_folded(lambda_context: Any, world: World) -> None:
+    # (voc-eval's 17:34 gap: the store keeps a person's words as one line, runs of spaces and line breaks folded)
+    _draft_pack(world)
+    status, answer = _call(lambda_context, 'POST', REJECT,
+                           body={'reason': '  The conventions   document\n misreads\tthe indent rule.  '})
+    assert status == 200
+    assert answer['version']['rejected_reason'] == REASON
+    read = _call(lambda_context, 'GET', f'/agents/engineering/knowledge/{CONN}/=2E/versions/1')[1]
+    assert read['version']['rejected_reason'] == REASON
