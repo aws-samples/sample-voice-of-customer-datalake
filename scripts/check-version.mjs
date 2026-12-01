@@ -17,6 +17,8 @@ const PACKAGES = ['package.json', 'voc-datalake/package.json', 'voc-datalake/fro
 // At least two digits in the minor and patch parts: 2.09.00, and 7.100.00 after 7.99.00.
 const RELEASE = /^## \[(\d+)\.(\d{2,})\.(\d{2,})\] - (\d{4}-\d{2}-\d{2})$/m
 const SEMVER = /^(\d+)\.(\d+)\.(\d+)$/
+// SemVer's numeric parts carry no leading zero, and npm refuses one (`7.213.01`, the CHANGELOG's form).
+const LEADING_ZERO = /(^|\.)0\d/
 
 /** `[major, minor, patch]` of the newest release heading (the first one after `[Unreleased]`). */
 export function newestRelease(changelog) {
@@ -31,6 +33,10 @@ export function newestRelease(changelog) {
 export function semverParts(version, where) {
   const match = SEMVER.exec(typeof version === 'string' ? version : '')
   if (match === null) throw new Error(`${where}: version ${JSON.stringify(version)} is not MAJOR.MINOR.PATCH`)
+  if (LEADING_ZERO.test(version)) {
+    throw new Error(`${where}: version ${JSON.stringify(version)} has a leading zero, which npm refuses: write ` +
+      `${JSON.stringify(match.slice(1).map(Number).join('.'))} (CHANGELOG.md keeps the padded form)`)
+  }
   return [Number(match[1]), Number(match[2]), Number(match[3])]
 }
 

@@ -45,6 +45,16 @@ test('refuses a package.json version that is not strict SemVer', () => {
   assert.throws(() => semverParts(undefined, 'package.json'), /not MAJOR\.MINOR\.PATCH/)
 })
 
+test("refuses a package.json version written with the CHANGELOG's padding: npm rejects a leading zero", () => {
+  for (const version of ['7.213.01', '7.212.00', '7.09.0', '07.1.0']) {
+    assert.throws(() => semverParts(version, 'package.json'), /leading zero/, version)
+  }
+  for (const [version, parts] of [['7.213.0', [7, 213, 0]], ['0.10.0', [0, 10, 0]], ['0.1.0', [0, 1, 0]],
+    ['10.0.0', [10, 0, 0]], ['1.0.10', [1, 0, 10]], ['7.100.0', [7, 100, 0]]]) {
+    assert.deepEqual(semverParts(version, 'package.json'), parts, version)
+  }
+})
+
 const withNewest = (newest, older) => `# Changelog\n\n## [Unreleased]\n\n## [${newest}] - 2026-10-08\n\n${older
   .map((v) => `## [${v}] - 2026-10-01\n`)
   .join('\n')}`

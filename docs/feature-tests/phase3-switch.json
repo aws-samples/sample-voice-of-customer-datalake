@@ -6668,6 +6668,29 @@
         "reviewed_by": "voc-eval/118",
         "reviewed_at": "67dc27ecc"
       }
+    },
+    {
+      "id": "7.215.01",
+      "aliases": [
+        "7.215.1"
+      ],
+      "title": "Tooling only, no product change: the version check refuses a package.json version with a leading zero.",
+      "source": {
+        "changelog": "7.215.01",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tooling only (scripts/check-version.mjs and scripts/check-version.test.mjs, run by validate.sh's version step): no product code, so no unit, e2e or regression test of the product exists to pin it. Its own test, red before the change, is in that step.",
+        "proposed_by": "voc-lead-3h/semver",
+        "reviewed_by": "voc-eval/119",
+        "reviewed_at": "175eecac3"
+      }
     }
   ]
 }

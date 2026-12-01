@@ -17,6 +17,32 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.215.01] - 2026-12-01
+
+Tooling only, no product change: the version check refuses a package.json version with a leading zero.
+
+### Fixed
+
+- **A padded package version passed the version check.** `scripts/check-version.mjs` read package.json's version
+  with `^(\d+)\.(\d+)\.(\d+)$`, which takes `7.213.01`, the CHANGELOG's padded form, and compares it as a number, so
+  a package.json bumped with the CHANGELOG's form matched. npm refuses a leading zero (SemVer's numeric parts carry
+  none), and the header above says package.json carries strict SemVer. Releases up to 7.213.00, back to at least
+  7.149.00, shipped padded versions this way (`"7.212.00"`); main has carried strict ones since 7.213.01. Now
+  `semverParts` refuses a part with a leading zero and names the strict form to write (`"7.213.1"`), so the
+  `version: CHANGELOG ↔ package.json` step fails on one.
+
+### Tests
+
+- `scripts/check-version.test.mjs`: "refuses a package.json version written with the CHANGELOG's padding: npm rejects
+  a leading zero" (`7.213.01`, `7.212.00`, `7.09.0`, `07.1.0` refused; `7.213.0`, `0.10.0`, `0.1.0`, `10.0.0`,
+  `1.0.10` and `7.100.0` read). Red before the change (`7.213.01` was taken); the other 15 tests pass unchanged, the
+  repository's own CHANGELOG among them.
+
+### Tenet check
+
+- Held: 4 (the rule is in the check, not in a person's memory); every product tenet untouched (no product root).
+  What it is not: no change to the CHANGELOG's padded form, or to how the newest release is compared.
+
 ## [7.215.00] - 2026-12-01
 
 Tests only: the frontend, CDK and stream vitest suites start their workers with V8's WebAssembly trap handler off,
