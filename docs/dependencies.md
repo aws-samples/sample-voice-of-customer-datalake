@@ -57,6 +57,17 @@ Exact pins worth knowing (not holds; Dependabot still proposes their minor and p
   external to the esbuild bundle (`lib/stacks/voice-relay.ts`), so ws runs its JavaScript fallbacks. It parses frames
   from the network, so a release is taken deliberately: read its changelog, then run the relay's specs
   (`src/voice/*.test.ts` in the stream package) and `lib/stacks/voice-relay.test.ts`, which runs the built `relay.js`.
+- `tree-sitter` and its 15 grammar wheels (`voc-datalake/templates/orchestration/images/common/kb/requirements.txt`,
+  all MIT, KB-2) are pinned exactly, each with the sha256 of every wheel the targets take (the binding per CPython:
+  3.11 for the Debian bookworm images' python3, 3.12 for the java image on Ubuntu noble, 3.15 for the dev venv and CI;
+  each grammar once per platform, abi3; manylinux aarch64 and x86_64, macOS arm64), installed wheels-only with
+  `--require-hashes --no-deps` into the engineering images (`install-kb.sh`); `requirements-dev.txt` holds the same
+  pins (`test_engineering_kb_images.py` holds the two files equal). **Approved by the owner on 2026-11-26** (the binding
+  and the grammars), with the owner's rule of 2026-11-28 for the versions: the newest release that ships a wheel for
+  every target and is past the 7-day cooldown. The code knowledge base's indexer parses untrusted code with them (run as `code`,
+  without network, from KB-3's `kb_build` on), so a release is taken deliberately: read its changelog, update the three hash lists, run
+  `lambda/engineering/codekb/test` and the images' `kb.py check` (each grammar loads with the binding and parses), and
+  rebuild the four images.
 - `cdk-nag` (`voc-datalake/package.json`) is pinned exactly: `lib/utils/nag-ack.ts` renders finding ids the way
   cdk-nag 3.1.0's (unexported) `flattenCfnReference` does; `lib/nag-suppressions.test.ts` fails if a release
   renders them differently.

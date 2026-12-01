@@ -59,11 +59,25 @@ const LAMBDA_TARGET = [
   '--platform', 'manylinux_2_28_aarch64', '--platform', 'manylinux2014_aarch64',
   '--python-version', '3.15', '--implementation', 'cp', '--only-binary=:all:',
 ]
+/**
+ * The engineering images' code knowledge base pins (templates/orchestration/images/common/kb/requirements.txt), for the
+ * interpreters the images install them for: the system python3 of the Debian bookworm images (CPython 3.11) and of the
+ * java image on Ubuntu noble (3.12), arm64. Hashed and wheels only, as install-kb.sh installs them.
+ */
+const KB_IMAGE_TARGETS = ['3.11', '3.12'].map((version) => [
+  '--platform', 'manylinux2014_aarch64', '--platform', 'manylinux_2_17_aarch64',
+  '--python-version', version, '--implementation', 'cp', '--only-binary=:all:', '--no-deps', '--require-hashes',
+])
 export const PIP_TARGETS = [
   ...['email-intake-deps', 'engineering-ci-deps', 'ingestion-deps', 'processing-deps', 'signing-deps'].map((layer) => ({
     file: `voc-datalake/lambda/layers/${layer}/requirements.txt`,
     gating: true,
     resolveArgs: LAMBDA_TARGET,
+  })),
+  ...KB_IMAGE_TARGETS.map((resolveArgs) => ({
+    file: 'voc-datalake/templates/orchestration/images/common/kb/requirements.txt',
+    gating: true,
+    resolveArgs,
   })),
   { file: 'voc-datalake/requirements-dev.txt', gating: false, resolveArgs: [] },
 ]

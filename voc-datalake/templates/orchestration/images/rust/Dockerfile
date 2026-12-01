@@ -31,6 +31,14 @@ COPY templates/orchestration/images/common/install-kiro.sh /tmp/install-kiro.sh
 RUN sh /tmp/install-kiro.sh 3.5.0 6b931d7c003eb695b33718187180f6721c89e2218d977fccb63e8430fd504db1 \
  && rm /tmp/install-kiro.sh
 
+# The code knowledge base's indexer (KB-2): tree-sitter and 15 grammar wheels for 16 languages (common/kb/requirements.txt: wheels only,
+# each pinned with its sha256) root-owned in /opt/voc/kb/site for the system python3, their licences in
+# /opt/voc/kb/licenses; the codekb package without its tests and eval, the package detector it reads
+# (knowledge/workspaces.py) and /opt/voc/kb.py (check, index). test_engineering_kb_images.py holds the pins to
+# codekb/languages.py and the copies to the package.
+COPY templates/orchestration/images/common/kb/requirements.txt templates/orchestration/images/common/kb/install-kb.sh /tmp/kb/
+RUN sh /tmp/kb/install-kb.sh /tmp/kb/requirements.txt && rm -rf /tmp/kb
+
 COPY lambda/engineering/runtime/unit_runner.py /opt/voc/unit_runner.py
 # The harness, root-owned and outside the checkout: the runtime's pure modules and the harness package.
 COPY lambda/engineering/__init__.py /opt/voc/engineering/__init__.py
@@ -47,6 +55,11 @@ COPY templates/orchestration/bundle.json /opt/voc/orchestration/bundle.json
 COPY templates/orchestration/kiro-agents/ /opt/voc/orchestration/kiro-agents/
 COPY templates/orchestration/gates/ /opt/voc/gates/
 COPY templates/orchestration/images/common/harness.py /opt/voc/harness.py
+COPY lambda/engineering/codekb/*.py /opt/voc/engineering/codekb/
+COPY lambda/engineering/codekb/index/*.py /opt/voc/engineering/codekb/index/
+COPY lambda/engineering/codekb/queries/ /opt/voc/engineering/codekb/queries/
+COPY lambda/engineering/knowledge/__init__.py lambda/engineering/knowledge/workspaces.py /opt/voc/engineering/knowledge/
+COPY templates/orchestration/images/common/kb/kb.py /opt/voc/kb.py
 COPY templates/orchestration/images/common/entrypoint.sh templates/orchestration/images/common/walls.sh /opt/voc/
 COPY templates/orchestration/images/common/check-runner.sh templates/orchestration/images/rust/ready.sh templates/orchestration/images/rust/validate.sh /opt/voc/hooks/
 

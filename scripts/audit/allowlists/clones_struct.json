@@ -94,12 +94,13 @@
     {
       "files": [
         "voc-datalake/lambda/api/settings_handler.py",
+        "voc-datalake/lambda/engineering/codekb/query.py",
         "voc-datalake/lambda/engineering/registry/cards.py",
         "voc-datalake/lambda/shared/agents_store.py",
         "voc-datalake/lambda/shared/feature_board_fields.py",
         "voc-datalake/lambda/shared/forms_v2.py"
       ],
-      "reason": "whole-number readers whose refusals are each module's contract: a reprocess window's days, a registry card's count, an agent's limit, a board field's number, and the forms schema's integers (forms_v2.py `_int`: a bool is not a number, the field path in the 400, standard library only so the module ports to main as is)"
+      "reason": "whole-number readers whose refusals are each module's contract: a reprocess window's days, a registry card's count, an agent's limit, a board field's number, and the forms schema's integers (forms_v2.py `_int`: a bool is not a number, the field path in the 400, standard library only so the module ports to main as is); and the code knowledge base's reader (codekb/query.py `_bounded`: a tool's number within its range, refused with KbError, standard library only so it runs in the images)"
     },
     {
       "files": [
@@ -108,6 +109,13 @@
       ],
       "name": "_assist_prompt_inputs",
       "reason": "two different reads that share only their shape, a chain of keyword calls in one workspace returning a tuple: an assist's sampled feedback, labels, statistics and product context (projects.py), and a persona's match and fresh reviews since its generation (persona_grounding.py `_new_matches`); no step of one is a step of the other"
+    },
+    {
+      "files": [
+        "voc-datalake/lambda/engineering/codekb/query.py",
+        "voc-datalake/lambda/shared/product_proposals.py"
+      ],
+      "reason": "two walks over a JSON value with opposite rules: codekb's reader cuts every text of an untrusted KB file to its last bound (query.py `_cut`), and a product proposal's text is made plain (product_proposals.py `_plain`); the reader must stay standard library only, for the images (KB-2, 7.207.00)"
     }
   ]
 }

@@ -1045,6 +1045,10 @@ end-to-end run on a test repository without the App (save, run, go, pull request
 
 ## The knowledge pack
 
+The pack is the approved, human layer. Beside it, the code knowledge base is a machine-built index of each commit:
+its indexer, its reader and the images' parsers are described in [code-knowledge-base.md](code-knowledge-base.md)
+(KB-2; no run builds or reads one yet).
+
 *Partly built* (`voc-datalake/lambda/engineering/knowledge/`, `runtime/understand_end.py`): the packages and their
 owners, the shards, the note schema, the reduce into documents and the versioned store with approval. An Understand
 run's mappers write their notes per package, and since 7.120.00 the run's end drafts each mapped package's next

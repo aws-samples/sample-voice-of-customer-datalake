@@ -20,14 +20,20 @@ _SECRET_PATTERNS = (
     re.compile(r'\bgh[pousr]_[A-Za-z0-9]{30,}\b'),                       # GitHub tokens
     re.compile(r'\bgithub_pat_[A-Za-z0-9_]{40,}\b'),
     re.compile(r'\bglpat-[A-Za-z0-9_.-]{20,}'),                           # GitLab tokens (newer ones hold dots)
-    re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----'),
-    # A quoted value under a secret-like name, in code, JSON or YAML: api_key = "…", "DB_PASSWORD": "…".
-    re.compile(r'(?i)["\']?[\w.-]*(?:secret|token|password|passwd|api[_-]?key|access[_-]?key)[\w.-]*["\']?\s*[:=]\s*'
-               r'["\'][^"\'\s]{8,}["\']'),
+    # A key block, at most 10,000 characters between its lines: unbounded, a text of many BEGIN lines with no END
+    # made it slow (47 s for 560 KB).
+    re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]{0,10000}?-----END [A-Z ]*PRIVATE KEY-----'),
+    # A quoted value under a secret-like name, in code, JSON or YAML: api_key = "…", "DB_PASSWORD": "…". The name is
+    # tried once per word (it starts where no name character is before it), holds the keyword within its first 64
+    # characters, and is taken whole without backtracking (possessive, at most 160): the earlier form tried every
+    # position of a long run of name characters, which made it quadratic (seconds for 10 KB, hours for 1 MB). Not
+    # masked by it: a name with more than 64 characters before its keyword, or a name over 160 characters.
+    re.compile(r'(?i)(?<![\w.-])["\']?(?=[\w.-]{0,64}?(?:secret|token|password|passwd|api[_-]?key|access[_-]?key))'
+               r'[\w.-]{1,160}+["\']?\s*[:=]\s*["\'][^"\'\s]{8,}["\']'),
     # A config line with a bare value: DB_PASSWORD=…, export API_KEY=…, password: … in YAML, an INI key (a diff's
     # +/- marker kept in front). A value with a dot, a bracket or a comma is code (form.password), not a secret.
-    re.compile(r'(?im)^(?P<lead>[ \t+-]*)(?:export[ \t]+)?[\w.-]*(?:secret|token|password|passwd|api[_-]?key|'
-               r'access[_-]?key)[\w.-]*[ \t]*[:=][ \t]*[^\s"\'.,;()\[\]{}]{8,}[ \t]*$'),
+    re.compile(r'(?im)^(?P<lead>[ \t+-]*)(?:export[ \t]+)?[\w.-]{0,64}(?:secret|token|password|passwd|api[_-]?key|'
+               r'access[_-]?key)[\w.-]{0,64}[ \t]*[:=][ \t]*[^\s"\'.,;()\[\]{}]{8,}[ \t]*$'),
     re.compile(r'(?i)\bbearer[ \t]+[A-Za-z0-9._~+/-]{20,}=*'),                 # an Authorization header's token
 )
 

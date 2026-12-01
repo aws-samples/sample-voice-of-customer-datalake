@@ -38,6 +38,27 @@ boto3-stubs[dynamodb,s3,sqs,secretsmanager,bedrock-runtime]>=1.43.124
 # Lambda Powertools (same as production)
 aws-lambda-powertools==3.39.0
 
+# The code knowledge base's indexer (lambda/engineering/codekb): the same exact pins as the engineering images'
+# templates/orchestration/images/common/kb/requirements.txt (which also holds their hashes; test_engineering_kb_images.py
+# holds the two equal), so CI and a developer's machine run the indexer's tests on the images' parsers. tree-sitter
+# 0.27.0 is the one release with a cp315 wheel (this venv's Python).
+tree-sitter==0.27.0
+tree-sitter-bash==0.25.1
+tree-sitter-c==0.24.2
+tree-sitter-c-sharp==0.24.0
+tree-sitter-cpp==0.23.4
+tree-sitter-go==0.25.0
+tree-sitter-java==0.23.5
+tree-sitter-javascript==0.25.0
+tree-sitter-kotlin==1.1.0
+tree-sitter-php==0.25.2
+tree-sitter-python==0.25.0
+tree-sitter-ruby==0.23.1
+tree-sitter-rust==0.24.2
+tree-sitter-scala==0.26.13
+tree-sitter-swift==0.7.4
+tree-sitter-typescript==0.23.2
+
 # Quality gates (scripts/validate.sh at the repo root runs every one of them).
 #
 # ruff is the only Python linter (config in ruff.toml). It is pinned exactly: ruff

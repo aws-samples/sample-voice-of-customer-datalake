@@ -30,6 +30,81 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.207.00",
+      "aliases": [
+        "7.207.0",
+        "KB-2"
+      ],
+      "title": "The code knowledge base's indexer and its reader (slice KB-2 of the code knowledge base, docs/code-knowledge-base.md), and tree-sitter with 15 grammar wheels for 16 languages in the four engineering…",
+      "source": {
+        "changelog": "7.207.00",
+        "doc": "docs/code-knowledge-base.md"
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/codekb/test/test_index.py::test_exact_rows",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "4feb0877d896cdace8c2c68fc32e9c25afed1d529b6abb60eb291f83b583210e",
+          "verdict": "docs/test-verdicts/7.207.00/pytest-208874470227.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/codekb/test/test_reader.py::test_a_db_with_an_extra_trigger_is_refused",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "4e33a31c6b428f779342d57e32e05f396d9111d9147a381ca2bca19f35dc0afc",
+          "verdict": "docs/test-verdicts/7.207.00/pytest-fdc3884ebe75.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/codekb/test/test_text.py::test_email_masked",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "c578b6fc4863209f62cdf5ac2a66ae4f13326ea3f0d16dc419fa84070f4e053d",
+          "verdict": "docs/test-verdicts/7.207.00/pytest-e34f288493e6.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/codekb/test/test_round2.py::test_the_credential_check_of_a_hostile_megabyte_is_bounded[keyword-run]",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "365121803f60d352833a699ec46912b562c8f4de21939d8078ae4e2db9a351db",
+          "verdict": null,
+          "rejections": [
+            {
+              "by": "voc-eval2/1",
+              "at": "6f7c469d0",
+              "digest": "365121803f60d352833a699ec46912b562c8f4de21939d8078ae4e2db9a351db",
+              "reasons": "- **stable_3x (false): its oracle is a wall clock.** The test passes when `time.monotonic() - started < 10`.\n  - The template allows no wall-clock limit as the evidence of a green run, and every accepted verdict here has held\n    to that (\"no clock, sleep or wall-clock limit\").\n  - The repo's `timing` mark (docs/coverage-gate.md) makes such a test run untraced in its own lane, which lowers the\n    flake rate. It does not make the clock deterministic: the verdict still rests on how loaded the machine was.\n  - The bad build shows the second problem. The author saw red at 31 s; here the old patterns ran over 300 s and were\n    stopped. The test reports \"too slow\" only after the slow run ends, which on a long enough input is never, inside\n    any gate's limit.\n- **What the release's regression test could be instead (tests first, no clock).** The bug is a pattern shape, so pin\n  the shape:\n  - A test over `_SECRET_PATTERNS` that every name part next to a keyword is bounded and possessive, or under a\n    lookahead with a bound (as the new patterns are). It goes red on the old `[\\w.-]*` parts and green on the new\n    ones, with no timing at all.\n  - Keep `test_the_credential_check_of_a_hostile_megabyte_is_bounded` as the `timing` lane's guard, unregistered: it\n    still catches a regression in the gate's run, it just isn't the evaluated evidence.\n- **Also worth pinning, as Trust (D5).** The fix narrows what is masked, and the CHANGELOG says so: a key block over\n  10,000 characters between its lines, a name whose keyword starts past its 64th character, or a name over 160\n  characters is no longer masked by these patterns. A test at each bound (masked at the limit, the documented\n  behaviour past it) would hold that trade-off where a later change can see it.\n- **tests_item, real_path, not_tautology, runs_in_gate (true).** The test calls the real check on its worst inputs,\n  computes nothing it then asserts, and is collected by the gate's `timing` run."
+            }
+          ]
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/quality_gate/test/test_redaction_bounds.py::test_every_name_part_and_key_body_in_the_redaction_is_bounded",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "6f7c469d0",
+          "digest": "579687422b4c333d70316dd7d21c2407c0ea5d328a2a3506698723c43c2c4773",
+          "verdict": "docs/test-verdicts/7.207.00/pytest-23721dd479a1.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

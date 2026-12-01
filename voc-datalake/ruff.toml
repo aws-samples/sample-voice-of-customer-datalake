@@ -114,6 +114,16 @@ max-returns = 8
 "lambda/engineering/runtime/harness/runner_client.py" = ["S310"]
 "lambda/engineering/runtime/test/test_engineering_harness_main.py" = ["S603"]  # fixed argv: sys.executable -I <the image's entry script> --help
 "lambda/engineering/runtime/test/test_engineering_local_runtime.py" = ["S310"]
+# The code knowledge base's two command lines print their JSON to a terminal (T201); the eval reads the checkout's
+# HEAD with git (fixed argv: S603, S607); kb.py's test builds a git checkout and runs kb.py (fixed argv); the cluster
+# test's graph is seeded from `random` (no secret: S311).
+"lambda/engineering/codekb/eval/run.py" = ["T201", "S603", "S607"]
+# The indexer parses untrusted code: anything one file's parse raises is that file's `error`, never the build's.
+"lambda/engineering/codekb/index/build.py" = ["BLE001"]
+"templates/orchestration/images/common/kb/kb.py" = ["T201"]
+"lambda/engineering/codekb/test/test_check.py" = ["S603", "S607"]
+"lambda/engineering/codekb/test/test_eval.py" = ["S603", "S607"]   # kb:eval's test builds a git checkout (fixed argv)
+"lambda/engineering/codekb/test/test_cluster.py" = ["S311"]
 # Per-review isolation and the job-level belt log the error TYPE only (privacy, see the handler), so
 # they neither narrow the catch nor log the exception itself.
 "lambda/jobs/category_reprocess/handler.py" = ["BLE001", "TRY400"]

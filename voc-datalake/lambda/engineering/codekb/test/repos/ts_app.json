@@ -1,0 +1,9 @@
+{
+ "files": {
+  "package.json": "{\"name\": \"ts-app\"}\n",
+  "src/app.tsx": "import { add } from '@lib/math';\nimport { Square } from './lib/math';\n\nexport function App(): JSX.Element {\n  const s = new Square(2);\n  return <div>{add(1, s.area())}</div>;\n}\n",
+  "src/lib/math.test.ts": "import { add } from './math';\n\ntest('adds', () => {\n  expect(add(1, 2)).toBe(3);\n});\n",
+  "src/lib/math.ts": "/** Adds two numbers. */\nexport function add(a: number, b: number): number {\n  return a + b;\n}\n\nfunction hidden(): void {}\n\nexport interface Shape {\n  area(): number;\n}\n\nexport class Square implements Shape {\n  constructor(private side: number) {}\n  area(): number {\n    return square(this.side);\n  }\n}\n\nexport const square = (x: number): number => x * x;\n",
+  "tsconfig.json": "{\n  // comments are allowed in tsconfig\n  \"compilerOptions\": {\"baseUrl\": \".\", \"paths\": {\"@lib/*\": [\"src/lib/*\"]}}\n}\n"
+ }
+}

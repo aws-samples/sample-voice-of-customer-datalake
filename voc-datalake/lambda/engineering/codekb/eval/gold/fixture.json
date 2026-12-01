@@ -1,0 +1,19 @@
+{
+ "name": "py_app",
+ "commit": "",
+ "definitions": [
+  {"name": "add", "path": "calc/ops.py", "line": 7},
+  {"name": "clamp", "path": "calc/util.py", "line": 1},
+  {"name": "Calculator.total", "path": "calc/ops.py", "line": 19},
+  {"name": "main", "path": "calc/cli.py", "line": 5}
+ ],
+ "callers": [
+  {"symbol": "add", "path": "calc/ops.py",
+   "callers": [{"path": "calc/ops.py", "qualname": "Calculator.total"}, {"path": "tests/test_ops.py", "qualname": "test_add"}]},
+  {"symbol": "clamp", "path": "calc/util.py", "callers": [{"path": "calc/ops.py", "qualname": "add"}]}
+ ],
+ "questions": [
+  {"question": "running total", "expect": ["calc/ops.py"]},
+  {"question": "clamp value", "expect": ["calc/util.py"]}
+ ]
+}

@@ -268,6 +268,7 @@ See [Getting Started with Plugins](docs/getting-started-plugins.md).
 | [Assistant Chat Scope](docs/assistant-chat-scope.md) | The `/chat` filter panel and the filter floor the assistant's feedback tools cannot read past |
 | [Autonomous Agents](docs/autonomous-agents.md) | Agents, triggers, workflows, runs, decisions and plans |
 | [Autonomous Engineering](docs/autonomous-engineering.md) | Engineering agents from an issue to a reviewed pull request: connections, runtime, harnesses (native, Kiro), models, gates, learning |
+| [Code Knowledge Base](docs/code-knowledge-base.md) | The engineering agents' per-commit index of a repository (tree-sitter, 16 languages): what it holds, its limits, its defensive reader, the images' `kb.py` |
 | [Orchestration templates](voc-datalake/templates/orchestration/README.md) | The agents' cards, skills, flows, gates, automations, eval cases and images as files, and how to validate and compile them |
 | [Skills library](voc-datalake/templates/orchestration/README.md#the-skills-library-75600) | The 30 skills the engineering agents read on demand, who uses which, and how to add one |
 | [Memory](docs/memory.md) | Company and personal memory: extraction, review, recall, retention |

@@ -1,0 +1,78 @@
+# The code knowledge base's indexer (lambda/engineering/codekb): the tree-sitter binding and one grammar wheel per
+# language of codekb/languages.py (test_engineering_kb_images.py holds the two lists equal). Installed by
+# install-kb.sh with --require-hashes --only-binary=:all: --no-deps into /opt/voc/kb/site; the same pins are in
+# requirements-dev.txt, so CI and a developer's machine run the indexer's tests on them.
+# Every hash is a published wheel's: the binding per CPython (cp311: the Debian bookworm images' python3; cp312:
+# the java image, Ubuntu noble; cp315: the dev venv and CI) for manylinux aarch64 and x86_64 and macOS arm64, a
+# grammar once per platform (abi3). Read from PyPI on 2026-11-28 (docs/dependencies.md, "Exact pins worth
+# knowing": these parse untrusted text, so take releases deliberately and run the codekb tests).
+tree-sitter==0.27.0 \
+    --hash=sha256:3632532b1c23877bd25af0d2d17532c02df6aeb3f43d68e4ff6bda82c1411c29 \
+    --hash=sha256:3e2e533c5ea05ecf9c453a6760e3de01cd6c0afa36a8c35f0a17abbcdfe5d059 \
+    --hash=sha256:5598266ca6f6d0f22c7ba312cc9b0bac988e6f1117a4fb54cb6ae9e228ec92d5 \
+    --hash=sha256:5fd60905d44b4aeb4c8e60ebdc60afba0eb5023cfc826b8c0a60ddc40e75225f \
+    --hash=sha256:61a7637786ca2efead67e9861746a2876b3e5ef5fa2542ed278f4dbe5976bfa7 \
+    --hash=sha256:646e716cc256497e76a86b7651e2aa32c01c15b8e2ff703fa19d2fb952f0a368 \
+    --hash=sha256:ace1eb2d1235827d4478faefac81ad42f9802ae7182921d45d6c04e4ea4f604d \
+    --hash=sha256:ad52e16a0a66b13b7be2dcd9a14495d89ae02fe1e6ee62e471285a2737b041ac \
+    --hash=sha256:c55ffe41a33e4dfa1995f66489aab2e21112e16db3ebc2140f1efbbb26193c26
+tree-sitter-bash==0.25.1 \
+    --hash=sha256:3f484c4bb8796cde7a87ca351e6116f09653edac0eb3c6d238566359dd28b117 \
+    --hash=sha256:e76c4cfb20b076552406782b7f8c2a3946835993df0a44df006de54b7030c7dc \
+    --hash=sha256:f4a34a6504c7c5b2a9b8c5c4065531dea19ca2c35026e706cf2eeeebe2c92512
+tree-sitter-c==0.24.2 \
+    --hash=sha256:5041ef67eb68ce6bc8bb0b1f8ef3a5585ce523dae0c7eec109ab0627dd75aede \
+    --hash=sha256:97bc80a224d48215d4e6e6376bf30d114f4c317b8145ff1b02afe785d4ba7bdd \
+    --hash=sha256:c098bedcd5ac86ff93fa734d51d1dd86aed40fd5ed7d634c7af11380a0469969
+tree-sitter-c-sharp==0.24.0 \
+    --hash=sha256:4a913c8d9a04049ebb481cea89b435370b8e442660791da8fb0bae6644211956 \
+    --hash=sha256:5444b514a8f5fd13b3a9c475212609f426d07366acffa701c975a81600d4d945 \
+    --hash=sha256:a3acd20d848f7fb2f142b0bfd594746105b273644faf294d10c9b77febdc5812
+tree-sitter-cpp==0.23.4 \
+    --hash=sha256:773d2cafc08bbc0f998687fa33f42f378c1a371cdb582870c4d13abb06092706 \
+    --hash=sha256:bc3c404d9f0cbd87951213a85440afbf4c31e718f8d907fa9ee12bea4b8d276f \
+    --hash=sha256:ccc43ddf1279d5d5a4ef190373f4cb16522801bec4492bcd4754edf2aeba2b7b
+tree-sitter-go==0.25.0 \
+    --hash=sha256:04b3b3cb4aff18e74e28d49b716c6f24cb71ddfdd66768987e26e4d0fa812f74 \
+    --hash=sha256:148255aca2f54b90d48c48a9dbb4c7faad6cad310a980b2c5a5a9822057ed145 \
+    --hash=sha256:503b81a2b4c31e302869a1de3a352ad0912ccab3df9ac9950197b0a9ceeabd8f
+tree-sitter-java==0.23.5 \
+    --hash=sha256:24acd59c4720dedad80d548fe4237e43ef2b7a4e94c8549b0ca6e4c4d7bf6e69 \
+    --hash=sha256:370b204b9500b847f6d0c5ad584045831cee69e9a3e4d878535d39e4a7e4c4f1 \
+    --hash=sha256:9401e7271f0b333df39fc8a8336a0caf1b891d9a2b89ddee99fae66b794fc5b7
+tree-sitter-javascript==0.25.0 \
+    --hash=sha256:199d09985190852e0912da2b8d26c932159be314bc04952cf917ed0e4c633e6b \
+    --hash=sha256:8264a996b8845cfce06965152a013b5d9cbb7d199bc3503e12b5682e62bb1de1 \
+    --hash=sha256:9dc04ba91fc8583344e57c1f1ed5b2c97ecaaf47480011b92fbeab8dda96db75
+tree-sitter-kotlin==1.1.0 \
+    --hash=sha256:906e5444ebb01db439cb3ad65913598a4ea957b0e068aa973265926a17eb00e0 \
+    --hash=sha256:910b41a580dae00d319e555075f3886a41386d1067931b14c7de504eeae3ae2a \
+    --hash=sha256:9a92afe24b634cf914c5812af0f5c53184b1c18bdf6ee5505c83afac81f6bf6c
+tree-sitter-php==0.25.2 \
+    --hash=sha256:3510792de02afa2903573efbb96353cf9e66e164d5967a0721e392e7ceed591b \
+    --hash=sha256:4ecc2f39988615922856de4313adc3eef6f9072c82f4f9098b90e645680c4128 \
+    --hash=sha256:7286d54a54a955feb24cc24ba5c0cd64c3ddd6a64ec97ffcfcb8675520cc23c1
+tree-sitter-python==0.25.0 \
+    --hash=sha256:480c21dbd995b7fe44813e741d71fed10ba695e7caab627fb034e3828469d762 \
+    --hash=sha256:86f118e5eecad616ecdb81d171a36dde9bef5a0b21ed71ea9c3e390813c3baf5 \
+    --hash=sha256:be71650ca2b93b6e9649e5d65c6811aad87a7614c8c1003246b303f6b150f61b
+tree-sitter-ruby==0.23.1 \
+    --hash=sha256:62b36813a56006b7569db7868f6b762caa3f4e419bd0f8cf9ccbb4abb1b6254c \
+    --hash=sha256:aa4ee7433bd42fac22e2dad4a3c0f332292ecf482e610316828c711a0bb7f794 \
+    --hash=sha256:f7bcd93972b4ca2803856d4fe0fbd04123ff29c4592bbb9f12a27528bd252341
+tree-sitter-rust==0.24.2 \
+    --hash=sha256:01a46622735498493f29f3e628a90de95c96a07bfbeb88996243eb986b1cee36 \
+    --hash=sha256:9d76d1208c3638b871236090759dfc13d478921320653a6c9da5336e7c58f65a \
+    --hash=sha256:e033c5a93b57c88e0a835880de39fc802909ff69f57aaff6000211c196ea5190
+tree-sitter-scala==0.26.13 \
+    --hash=sha256:235f2c14d5434aa6151aab0144ff37c9cc2ded2be9678898c6b0aa4be2a2d417 \
+    --hash=sha256:789d6dc51818834620f368f6689877b10c3d2e2bf947935afe1fc88810ddd7c2 \
+    --hash=sha256:e3ff5a30430243b3e49a3784499209cd5678010c6a164c0b695e5aedbe0fe006
+tree-sitter-swift==0.7.4 \
+    --hash=sha256:62ce592607fa532687a2d4656a90db2f04cbc197e34077038bca2e47073b6db7 \
+    --hash=sha256:d11d15a479d7d3b14c7fc526b4daab107995feca5752936fec5c60cc7fa6fe4d \
+    --hash=sha256:f54606c229c32ba130fbb005cbfb99e50ccfa0023ab9d1ffd45850515c893a7b
+tree-sitter-typescript==0.23.2 \
+    --hash=sha256:4b1eed5b0b3a8134e86126b00b743d667ec27c63fc9de1b7bb23168803879e31 \
+    --hash=sha256:c7cc1b0ff5d91bac863b0e38b1578d5505e718156c9db577c8baea2557f66de8 \
+    --hash=sha256:e96d36b85bcacdeb8ff5c2618d75593ef12ebaf1b4eace3477e2bdb2abb1752c

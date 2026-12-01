@@ -171,6 +171,18 @@
     {
       "key": "MODES|TRIES_AGAIN::lambda/engineering/runtime/restart.py,lambda/engineering/runtime/run_signals.py",
       "reason": "the same two words in two vocabularies: how a person starts a child run of an ended run (engineering/runtime/restart.py MODES, 7.51.00: a Resume inherits its done steps, a Restart starts over) and the two agent signals a task that ended needing a person answers with ENDED_AT_A_PERSON (engineering/runtime/run_signals.py TRIES_AGAIN, 7.104.00; a subset of AGENT_SIGNALS); a run's restart modes and an agent's signals move apart"
+    },
+    {
+      "key": "WHITESPACE_RE|_SPACE::*",
+      "reason": "a run of whitespace, folded in shared/text_clip.py and in codekb's parse (index/parse.py): codekb is copied alone into the engineering images (templates/orchestration/images/*/Dockerfile), which carry no lambda/shared, so it keeps its own copy; the two rules may move apart (KB-2, 7.207.00)"
+    },
+    {
+      "key": "EMAIL_RE|_EMAIL_RE::*",
+      "reason": "the e-mail pattern of shared/pii_redaction.py and of codekb's mask (text.py): codekb is copied alone into the engineering images (templates/orchestration/images/*/Dockerfile), which carry no lambda/shared, so it keeps its own copy, and codekb/test/test_text.py holds the two equal, so they cannot drift (KB-2, 7.207.00)"
+    },
+    {
+      "key": "_CONTROL::*",
+      "reason": "control characters, cut by views_thread.py and by codekb's text (text.py): codekb is copied alone into the engineering images (templates/orchestration/images/*/Dockerfile), which carry no lambda/shared, so it keeps its own copy; two unrelated rules that happen to share a class (KB-2, 7.207.00)"
     }
   ]
 }

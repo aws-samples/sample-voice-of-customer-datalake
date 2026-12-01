@@ -86,13 +86,16 @@ updates:
           - patch
 
   - package-ecosystem: pip
-    # requirements-dev.txt (test and lint tools) and the four Lambda layer requirements.txt files.
+    # requirements-dev.txt (test and lint tools), the four Lambda layer requirements.txt files, and the engineering
+    # images' code knowledge base pins (tree-sitter and its grammars, hashed: the indexer parses untrusted code, so
+    # its pull request needs the codekb tests and the images' `kb.py check`, and requirements-dev.txt moved with it).
     directories:
       - /voc-datalake
       - /voc-datalake/lambda/layers/email-intake-deps
       - /voc-datalake/lambda/layers/ingestion-deps
       - /voc-datalake/lambda/layers/processing-deps
       - /voc-datalake/lambda/layers/signing-deps
+      - /voc-datalake/templates/orchestration/images/common/kb
     schedule:
       interval: weekly
       day: monday

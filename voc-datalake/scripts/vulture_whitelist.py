@@ -17,6 +17,7 @@ from engineering.agent_memory.store import AgentMemoryStore
 from engineering.benchmark.candidate import SkillCandidate
 from engineering.benchmark.cases import load_suite
 from engineering.benchmark.runner import Scorecard, run_suite
+from engineering.codekb.query import Reader
 from engineering.knowledge.store import PackVersion
 from engineering.knowledge.understand import understand_package
 from engineering.learning.scorecard import ScorecardStore, VersionCard
@@ -109,3 +110,7 @@ runs.Run.stop_mode
 # One shape check of a thread item (engineering/thread_items.py), the shared fixtures' and the views' specs' oracle
 # for what the API answers.
 is_thread_item.__name__
+
+# The code knowledge base's reader (KB-2): what changed between a KB and a session's checkout, which the
+# `kb_changed_since` tool answers from in KB-3; the reader's tests drive it until then.
+Reader.changed_since

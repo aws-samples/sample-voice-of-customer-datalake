@@ -17,6 +17,161 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.207.00] - 2026-11-30
+
+The code knowledge base's indexer and its reader (slice KB-2 of the code knowledge base, docs/code-knowledge-base.md),
+and tree-sitter with 15 grammar wheels for 16 languages in the four engineering agent images. No behaviour change: nothing in a run calls
+the indexer yet (the next slice adds the `kb_build` step and the `kb_*` reads). One fix comes with it: the quality
+gate's credential redaction no longer takes time that grows with the square of its input (under "Fixed"). The images change: they must be
+rebuilt and pushed, and their new digests deployed, before that slice.
+
+### Added
+
+- **`lambda/engineering/codekb/`**, the deterministic half of the code knowledge base:
+  - `schema.py`: the `voc-kb/1` SQLite schema (`application_id` "VOKB", files, symbols, imports, calls, tests,
+    packages, modules, module edges, overview, an FTS5 search table) and the exact-schema check.
+  - `query.py`: the defensive reader, the one way anything opens a KB. It checks the header (page size, schema
+    version, application id, a page count that matches the size, so a truncated file is refused). It opens the file
+    `mode=ro&immutable=1`, with `trusted_schema` off, `query_only` on and extension loading off, and accepts it only
+    when its schema is exactly `voc-kb/1` (an extra trigger, view or index is refused) and `quick_check` passes. An
+    authorizer then allows reads only. Search (names ranked first; the text is quoted words, never FTS syntax), symbol,
+    callers and callees (depth 3 at most), module, overview and what changed against a checkout, each bounded.
+  - `index/`: list (`git ls-files -s`; symlinks, submodules, binaries, vendored and generated files, files over 1 MiB
+    counted by reason), parse (tree-sitter, a process pool, 2 s a file, 45 minutes a build), resolve (imports for the
+    tier 1 languages; calls `local`, `import`, `unique`, `ambiguous` or `unresolved`, with a confidence), map the
+    tests (by import, call, name and path), cluster into modules (a deterministic Louvain pass on the import and
+    call graph, about 5,000 lines a module, 400 at most), write one file. Every cap is enforced where it is named
+    and never silent (docs/code-knowledge-base.md, "Limits"): past the file or size cap the build is `refused` and
+    writes nothing; past the deadline or a row cap it is `partial`. The deadline bounds the indexer's own loops over
+    a tree, not only tree-sitter's. The parsers run in a pool of worker processes (two at least, by default): a
+    worker that hangs is ended at the deadline, and one that dies costs only its own file (`error`, the others kept);
+    a pool that cannot start is a refusal, never an unguarded parse.
+  - `queries/<language>/{tags,imports}.scm` for 16 languages in 15 folders (TSX reads TypeScript's). Twelve tags
+    queries are adapted from the grammars' own (their MIT licences in `queries/NOTICE`), and three are this project's
+    (Kotlin, C# and Bash ship none).
+  - `text.py`: what the KB keeps of a repository's text, through the platform's credential redaction and an e-mail
+    mask (`shared.pii_redaction`'s pattern, held equal by a test), so the KB holds no personal data: names,
+    signatures, docstrings, import targets and call names are masked, and a path holding an e-mail address is not
+    listed. Signatures are capped at 400 characters (a constant's keeps its name and type, never its value) and
+    docstrings at 1,000. No body is ever stored.
+  - `check.py` and `eval/`: the images' check, and `npm run kb:eval` (a real repository against hand-checked gold:
+    symbol top-1, callers precision and recall, search recall@10).
+- **The engineering images** (`templates/orchestration/images/{java,node,python,rust}`) install tree-sitter 0.27.0
+  and the 15 grammar wheels (`common/kb/requirements.txt`: exact pins, the sha256 of every wheel each target takes,
+  wheels only, `--no-deps`) into `/opt/voc/kb/site`, root-owned and read-only, with their licences in
+  `/opt/voc/kb/licenses`. They
+  ship `codekb` (without its tests and eval) and `/opt/voc/kb.py` (`check`, `index`). Every image's validate hook runs
+  `/usr/bin/python3 -I /opt/voc/kb.py check`, which fails the image when a grammar does not load with the binding or
+  SQLite has no FTS5. About +25 MB an image.
+- **Dependencies**: the same pins in `requirements-dev.txt`. The pins' folder joins Dependabot's pip directories,
+  the vulnerability audit (resolved for CPython 3.11 and 3.12, arm64, hashed) and the freshness check.
+  THIRD-PARTY-LICENSES.md has each wheel's licence word for word. docs/dependencies.md lists them under "Exact pins
+  worth knowing".
+
+**Pins and the cooldown, checked 2026-11-28 on PyPI.** The owner's rule is the newest stable release that ships a
+wheel for every target and is past the 7-day cooldown. tree-sitter 0.27.0 (published 2026-11-23) is the only
+binding with a cp315 wheel, and it clears the cooldown on 2026-11-30, so this release lands on or after that day.
+tree-sitter-scala stays at 0.26.13 (2026-11-13): 0.26.14 (2026-11-26) is inside the cooldown until 2026-12-03.
+Every other grammar is the newest release, all past the cooldown: python 0.25.0, javascript 0.25.0, typescript 0.23.2,
+java 0.23.5, kotlin 1.1.0, go 0.25.0, rust 0.24.2, c 0.24.2, cpp 0.23.4, c-sharp 0.24.0 (2026-11-18), ruby 0.23.1,
+php 0.25.2 (2026-11-19), swift 0.7.4 and bash 0.25.1.
+
+### Fixed
+
+- **The gate's credential redaction (`quality_gate/text.py`) took time that grew with the square of its input.** On
+  a long run of name characters, its quoted-value pattern tried every position: 2 s for 10 KB of text, hours for
+  1 MB. A long diff or a hostile file could hold the gate, and the indexer, that long. The pattern now tries each
+  word once and takes the name without backtracking; the config-line pattern's name parts are bounded. Every
+  credential pattern now takes under 0.05 s on 200 KB of adversarial text. The KB's credential check also reads a
+  file in 1 KB overlapping windows.
+  - The bounds narrow what is masked, at the edges:
+    - a quoted value is no longer masked when its name has more than 64 characters before its keyword (secret,
+      token, password, api key, access key), or when the name is over 160 characters;
+    - a bare config value is no longer masked when its name has more than 64 characters before or after the
+      keyword;
+    - a private-key block is masked only when its END line comes within 10,000 characters of its BEGIN line (a
+      longer one was 47 s for 560 KB).
+    Real names and key blocks sit well inside these bounds. The trade-off is in the tenet check.
+
+### Tests
+
+- `lambda/engineering/codekb/test/`:
+  - exact rows per language (`test_index.py`: Python, TypeScript and TSX, Java and Kotlin, Go, Rust, and tier 2 on a
+    monorepo), on fixture repositories kept as JSON manifests (`repos/`);
+  - determinism (two builds give one dump digest, and a pool of workers gives the same rows as one);
+  - every skip counted by its reason; a parse error makes a file `partial`; the deadline makes the KB `partial`;
+  - masking: a fake access key and an e-mail masked, an `.env` file never summarisable, a planted instruction stored
+    as data, no body stored, signature and docstring caps;
+  - the reader's refusals (an extra trigger, view or index, a dropped index, a wrong application id, a truncated
+    file, a header that lies about its page count, writes, ATTACH) and its answers (`test_reader.py`);
+  - clusters deterministic and within size (`test_cluster.py`); the check, and kb.py end to end on a git checkout
+    (`test_check.py`); the eval (`test_eval.py`: its measures, and `npm run kb:eval`'s command line on a git
+    checkout, including the refusal of a gold made for another commit);
+  - the bounds (`test_bounds.py`, `test_parse.py`, `test_pool.py`): the build-wide row caps, the call cap, the total
+    bytes, the size and file caps refused, a hostile file of nested definitions within its deadline, a file after a
+    timed-out one parsed from its own start (red before the parser's reset), a worker that dies costing only its own
+    file, hung workers ended at the deadline, a FIFO or a link never read, names with an e-mail address never listed,
+    a hostile KB's oversized fields cut, and (`test_check.py`) the same rows from two interpreters with different
+    hash seeds;
+  - review round 2's (`test_round2.py`): the credential check on a hostile megabyte within its bound (red at 31 s
+    before the redaction fix), a key straddling two windows, a crash early in a 400-file build costing one file;
+    and, in `test_pool.py` and `test_check.py`, a pool that cannot start refused and `kb.py index` exiting 1 when
+    refused;
+  - one million lines indexed within 5 minutes on 2 workers (`test_scale.py`, `slow` and `timing`: 34 s here).
+- `lambda/engineering/quality_gate/test/test_redaction_bounds.py`, the redaction fix's regression test, with no
+  clock:
+  - every name part next to a secret keyword (any character class holding `\w`, however it is spelled), and the
+    private-key block's body, is bounded (red on the old patterns);
+  - beside it, the bounds mask exactly what "Fixed" says: a keyword after 64 name characters and a 160-character
+    name masked, one past each not; 64 name characters either side of a bare config value; a key block whose body
+    is 10,000 characters masked, 10,001 not.
+  - test_round2.py's hostile-megabyte timings stay as a guard, not as the regression test: a wall clock is no oracle.
+- The code audits' allowlists (`scripts/audit/allowlists/`) name what KB-2 keeps on purpose, each with its reason:
+  codekb's modules, which run in the images and not yet in a Lambda (`py_reachability`); its own copies of three
+  patterns, since the images carry no `lambda/shared` (`py_shared_constants`); and two of its readers that resemble
+  helpers elsewhere (`clones_struct`).
+- `lambda/engineering/runtime/test/test_engineering_kb_images.py`: each image installs the hashed wheels with the
+  harness's python3, ships the package without its tests, and runs the check. The pins equal `languages.py`'s
+  grammars and `requirements-dev.txt`'s. What the images run of the KB needs nothing newer than Python 3.11, and only
+  `codekb/index/grammars.py` imports the native binding.
+- `scripts/dependency-audit.test.mjs`: the KB pins are audited, hashed, for both image interpreters.
+
+### Upgrade notes
+
+- **Rebuild and push the four engineering images, then deploy their digests** (`npm run images:build -- <language>
+  <tag> --push` for java, node, python and rust, then the new digests in `-c engineeringImages`;
+  docs/deployment.md). Each image's validate step now runs `kb.py check`: a build that fails there names the grammar.
+  A deployment that keeps its current images loses nothing, since no run uses the KB before KB-3.
+- **Developers and CI: install the new dev pins** (`pip install -r voc-datalake/requirements-dev.txt` in the venv).
+  Without them the codekb tests fail to import tree-sitter.
+
+### Tenet check
+
+Tenets touched: 1, 6, 7, D5, D7 (TENETS.md).
+
+- **1, data first** (held, as a precondition): the KB is built only from the commit's tracked files,
+  deterministically (one commit and one bundle give the same rows; `built_at` is the caller's input), and says what
+  it could not read. Skips are counted by reason, a cut build is `partial`, and approximate answers say so. Nothing
+  stores or reads a KB yet.
+- **D5, customer data is never removed** (held): the KB holds no e-mail address or credential (masked before any row
+  is written), so it adds nothing an erasure would have to reach. CODEOWNERS keeps `@handles` only.
+- **D7, discoverable and understood** (advanced, as a precondition): a repository's structure becomes a documented,
+  queryable file (docs/code-knowledge-base.md) that the agents read in the next releases.
+- **6, build it as if it is already a service** (held): the reader treats the file as untrusted (header and exact
+  schema checks, read-only and immutable, an authorizer, every field cut), and the parsers are pinned, hashed,
+  wheel-only and root-owned in the images. Running the indexer as `code` without network is KB-3's (`kb_build`).
+  A trade-off, settled for 6: the redaction's bounds leave unmasked a credential under a name with more than 64
+  characters before its keyword (or more than 64 either side, for a bare config value) or over 160 characters, or a
+  key block whose body is over 10,000 characters, in exchange for a gate that a long or hostile text can no
+  longer hold for hours. A held gate is the larger risk for a running service, and names that long are not seen in
+  practice.
+- **7, fully serverless, no fixed cost** (held): no new resource, function or always-on cost. The indexer will run
+  inside the sessions a run already pays for, and the images grow by about 25 MB.
+
+What it is not: no run step, tool, route, MCP tool or screen; no summaries; no stored KB. KB-3 builds one in a run
+and serves the reads. Not done in this release: the measurements on two large public repositories (`npm run
+kb:eval` against committed gold), which the live check adds before KB-3.
+
 ## [7.206.00] - 2026-11-30
 
 The csv_links redrive keeps its lock through a long run, records an operator's id and an AWS role only, never an
