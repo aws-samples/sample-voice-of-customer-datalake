@@ -6552,6 +6552,29 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.213.01",
+      "aliases": [
+        "7.213.1"
+      ],
+      "title": "Records only, no product change: 7.209.00's live verdict closes its end-to-end layer, and its owner-approved gap ends.",
+      "source": {
+        "changelog": "7.213.01",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Records only, no product root touched: 7.209.00's live verdict (docs/test-verdicts/7.209.00/live-verdict.md) and its evidence (docs/live-checks/7.209.00/), the removal of 7.209.00's owner-gap.md, the CHANGELOG and the six version files. No code or test changes, so there is nothing for a unit, e2e or regression test to pin; the features step's check is the proof that the live verdict holds.",
+        "proposed_by": "voc-lead-3h/live-7209",
+        "reviewed_by": "voc-eval/115",
+        "reviewed_at": "da96bb6c4"
+      }
     }
   ]
 }

@@ -1,0 +1,42 @@
+7.209.00 post-landing live verdict: an Understand run's tenets drafted at its approval step
+==========================================================================================
+
+Deployment     b- (us-west-2)
+Deployed code  c86d8cde6b921c04a9f401cc63b7439169bfdb8b (7.209.00), with KB-2 (7.207.00) and the v7207 agent
+               images. The deploy tree is clean.
+               Verified on b-: the deployed b-voc-engineering-runtime package's files hash equal to the commit's.
+                 engineering/runtime/handler.py        9655a1e798d3f266246df4143ff7615f0d2fe821eb1a33f7b046c2517f65adc4
+                 engineering/runtime/tenets_end.py     b46993f7ec4a264bed0b6328ef4350af067f08c2516e9fbda9abc602c9558919
+                 engineering/runtime/understand_end.py 13ac14b38eb8dd4332cf4652a2782831b5b3795d89c07ecce1fe40bd32f2dd69
+               (function updated 2026-12-01T16:03:50Z; stacks 16:00:45Z to 16:05:36Z). Agent runtimes at version 15.
+Run            01M8S6161JN6W48CQ2QTE8CCWR
+               flow wf_2672ae78aa49 revision 2, the sandbox connection, its main branch's commit, language python
+Times (UTC)    started             2026-12-01T16:12:03Z  (POST /agents/engineering/runs 202)
+               at flow:approval    2026-12-01T16:17:40Z  (needs_human; not stopped, still waiting)
+               tenets v3 drafted   2026-12-01T16:17:40.866Z
+               packs drafted       2026-12-01T16:17:41Z to 16:17:42Z  (calculator v5, tests v5)
+Cost           $0.3778 (guard $3 not reached)
+
+Verdict per point
+-----------------
+1. Tenets v3 drafted at the approval step, beside the packs' drafts                            PASS
+   - GET /agents/engineering/tenets/<connection>: v3 draft (author understander-4, run 01M8S6161JN6W48CQ2QTE8CCWR,
+     16:17:40.866Z, base_version 1), beside v2 draft and v1 accepted, while the run is needs_human at
+     flow:approval.
+   - Runtime log, in order: "a run's flow waits at a person" (16:17:40.332Z, flow:approval), then
+     "engineering tenets: a draft recorded" (16:17:40.885Z, version 3, 5 tenets), then "engineering pack: drafts
+     recorded" (16:17:42.960Z, drafted 2, failed [], left 0). Tenets first, then the packs. No ERROR or Traceback.
+   - KPACKRUN#01M8S6161JN6W48CQ2QTE8CCWR (16:17:40.978Z): drafted calculator and tests.
+2. Its TENETSRUN#<run> claim row exists                                                        PASS
+   - b-voc-engineering WS#default#REPO#<connection> / TENETSRUN#01M8S6161JN6W48CQ2QTE8CCWR: version 3, at
+     16:17:40.865861Z. Also TENETS#000003 (draft, author understander-4, base_version 1, this run) and
+     TENETSLOG#000003#drafted (by understander-4).
+3. The setup guide's Tenets step shows the draft                                               PASS
+   - /agents/setup/tenets: "v3 · Draft" (shown), "v2 · Draft", "v1 · Accepted"; "Drafted Dec 1, 2026, 4:17 PM" (as
+     the page displays it); T1-T5 Changed. "Accept v3" and "Reject" offered, not clicked. 0 API errors, 0 console
+     errors.
+
+Left for the owner: tenets v3, calculator v5 and tests v5, all drafts, and the run waiting at its approval step.
+
+The run's full event log, its runtime log lines and screenshots of the two pages are kept with the deployment's
+operator, outside the repository.

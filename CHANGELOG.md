@@ -17,6 +17,35 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.213.01] - 2026-12-01
+
+Records only, no product change: 7.209.00's live verdict closes its end-to-end layer, and its owner-approved gap
+ends.
+
+### Changed
+
+- **7.209.00's e2e layer is closed by its live verdict** (`docs/test-verdicts/7.209.00/live-verdict.md`), in place
+  of the owner-approved gap it landed with. The b- post-landing check ran on the landed commit c86d8cde6 (a clean
+  deploy tree; the deployed runtime's `handler.py`, `tenets_end.py` and `understand_end.py` hash equal to the
+  commit's): run 01M8S6161JN6W48CQ2QTE8CCWR, waiting at its flow's approval step, drafted its tenets version before
+  its knowledge packs, with its `TENETSRUN` claim row, and the setup guide's Tenets step showed the draft. All three
+  points passed. The draft is v3, not the v2 the registry's follow-up names: the pre-landing run's v2 draft was
+  already there. The run's output is `docs/live-checks/7.209.00/b-run-01M8S6161JN6W48CQ2QTE8CCWR.txt`.
+- `docs/test-verdicts/7.209.00/owner-gap.md` is removed here, as the gate requires once the live verdict holds
+  (7.209.00's entry below names it; git keeps it at c86d8cde6). The gap lasted from the landing to this record, the
+  same day, well inside its 14 days.
+- **The registry never named the gap.** The owner asked for it to be named in the CHANGELOG and the registry;
+  7.209.00's entry here does, but its registry entry holds only the live-only exemption, since the gap lived in
+  `owner-gap.md` by 7.208.01's design, and adding it to the exemption's reason would have changed the reviewed
+  exemption. With the gap ended, the registry's exemption and this live verdict are the whole record.
+
+### Tenet check
+
+- Advanced: D4 (the release's end-to-end proof is now a run of the landed code, named by its id, sha and output).
+  Held: D1 (the gap's record removed, kept in git's history), 4 (the gate's own rule decides it). 1-3, 5-7, D2, D3
+  and D5-D8 untouched (no product change). What it is not: no change to the gate, the runtime or the records of any
+  other item.
+
 ## [7.213.00] - 2026-12-01
 
 A rejected version's documents say Rejected, never "proposed" nor "Accepted": a knowledge pack's, the tenets' and a
