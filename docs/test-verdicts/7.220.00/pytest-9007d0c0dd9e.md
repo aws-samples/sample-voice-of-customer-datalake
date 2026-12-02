@@ -1,12 +1,12 @@
 ---
 item: 7.220.00
 test: voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py::test_the_gather_steps_prompts_hold_the_runs_workspaces_company_context_only
-digest: fc4c92b3d2498ad29282354df783c297554344b26d52b62d02f752a1f8bfb9ea
+digest: 439860ffaa99f3e8a10cfdabd8b9182a3d0f4873bbd180c0a32c7fce5c45d109
 verdict: ACCEPT
-evaluator: voc-eval/127
+evaluator: voc-eval/135
 author: voc-mp-e/author
-sha: 24f3a1e74
-tree: 88ca6bd6fd8b90ed3bd4ccc25ff4fc5c67532477
+sha: 29b53bc5b
+tree: fe1b71ecf7928d4223583c067d212d924cfc32a8
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ Pursue and the document generator take the workspace (3h S8-4): a workspace's PR
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py::test_the_gather_steps_prompts_hold_the_runs_workspaces_company_context_only
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 24f3a1e74, the carry's base.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 29b53bc5b, the carry's base.
 
 ## Break
 
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/jobs/document_generator/handler.py b/voc-datala
 ```
 collected 1 item
 voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py F [100%]
-voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py:265: in test_the_gather_steps_prompts_hold_the_runs_workspaces_company_context_only
+voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py:267: in test_the_gather_steps_prompts_hold_the_runs_workspaces_company_context_only
 E   AssertionError: assert (['Deployment'], True) == (['Bramblewood'], False)
 E     
 E     At index 0 diff: ['Deployment'] != ['Bramblewood']
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py::test_the_gather_steps_prompts_hold_the_runs_workspaces_company_context_only
-========================= 1 failed, 1 warning in 0.60s =========================
+========================= 1 failed, 1 warning in 0.59s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py . [100%]
+========================= 1 passed, 1 warning in 0.52s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py . [100%]
+========================= 1 passed, 1 warning in 0.54s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py . [100%]
 ========================= 1 passed, 1 warning in 0.53s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/127 on voc-lead's carry of voc-mp-e's c81839e23 as 7.220.00 (tree 88ca6bd6, at 24f3a1e74), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/135 on voc-lead's carry of voc-mp-e's d7ba9cf58 as 7.227.00 (tree fe1b71ec, at 29b53bc5b): its file moved its helpers into the shared test modules (api/test/workspace_route_cases.py, jobs/test/workspace_stores.py) or the guard's ratchet moved, which moved its digest; this test's own body is unchanged (or calls the moved helper by its new name). The Break, Red and Green above are this run's.

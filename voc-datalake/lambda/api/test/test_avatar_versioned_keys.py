@@ -29,6 +29,7 @@ from moto_helpers import pk_sk_table
 
 from shared import avatar
 from shared.avatar import AVATAR_OWNER_METADATA_KEY, avatar_object_key, get_avatar_cdn_url
+from shared.ws_repo import WorkspaceScope
 
 BUCKET = 'test-raw-avatars'
 PROJECT = 'proj-a'
@@ -42,10 +43,11 @@ class World:
     s3: Any
     generated: int = 0
 
-    def generate(self, persona: dict, project_id: str | None = None) -> dict:
+    def generate(self, persona: dict, project_id: str | None = None, *, workspace: WorkspaceScope | None) -> dict:
         """generate_persona_avatar stand-in: a NEW image (new bytes) per call, stamped like the real one."""
         self.generated += 1
-        key = avatar_object_key(persona['persona_id'], f'image-{self.generated}'.encode(), 'jpeg', workspace=None)
+        key = avatar_object_key(persona['persona_id'], f'image-{self.generated}'.encode(), 'jpeg',
+                                workspace=workspace)
         self.put(key, owner=project_id)
         return {'avatar_url': f's3://{BUCKET}/{key}', 'avatar_prompt': f'prompt {self.generated}'}
 

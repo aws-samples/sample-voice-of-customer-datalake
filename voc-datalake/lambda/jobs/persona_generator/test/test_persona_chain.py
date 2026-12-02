@@ -637,7 +637,7 @@ class TestAvatarsRecordTheirProject:
 
         generate_personas('proj-1', {'persona_count': 2})
 
-        assert [c.kwargs for c in avatars.call_args_list] == [{'project_id': 'proj-1'}] * 2
+        assert [c.kwargs for c in avatars.call_args_list] == [{'project_id': 'proj-1', 'workspace': None}] * 2
 
 
 @pytest.mark.parametrize(('requested', 'stored'), [

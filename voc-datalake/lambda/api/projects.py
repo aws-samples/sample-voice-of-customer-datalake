@@ -336,7 +336,8 @@ REQUESTED_BY_FILTER = 'requested_by'
 
 
 def generate_persona_avatar(
-    persona_data: dict, s3_bucket: str | None = None, project_id: str | None = None,
+    persona_data: dict, s3_bucket: str | None = None, project_id: str | None = None, *,
+    workspace: WorkspaceScope | None,
 ) -> dict:
     """Generate a persona avatar via shared.avatar (the patch point jobs and tests use).
 
@@ -346,11 +347,19 @@ def generate_persona_avatar(
         project_id: The owning project, stamped on the S3 object so a project
             delete can tell its own avatars from a neighbour's (the key space is
             flat and persona ids are not globally unique)
+        workspace: The persona's project's scope (required). The deployment's (None) is generated and stored under
+            ``avatars/`` as before. A workspace's is skipped until 3h-S6 serves workspace avatars: no image is asked
+            for and nothing is written (an object under ``ws/{ws}/avatars/`` would be billed and never shown), and
+            the persona shows the no-avatar fallback (voc-lead, 2026-12-02). 3h-S6 lifts the skip.
 
     Returns:
-        dict with 'avatar_url' and 'avatar_prompt'
+        dict with 'avatar_url' and 'avatar_prompt'; empty when skipped
     """
-    return _generate_persona_avatar(persona_data, s3_bucket, project_id, workspace=None)
+    if workspace is not None:
+        logger.info('avatar skipped: workspace avatars are served from 3h-S6',
+                    extra={'workspace_id': workspace.ws, 'persona_id': persona_data.get('persona_id')})
+        return {}
+    return _generate_persona_avatar(persona_data, s3_bucket, project_id, workspace=workspace)
 
 
 def get_feedback_context(filters: dict, limit: int, *, workspace: WorkspaceScope | None) -> list[dict]:
@@ -407,17 +416,19 @@ feedback_table = get_feedback_table()
 FEEDBACK_PREVIEW_PURPOSES = ('personas', 'research')
 
 
-def preview_feedback(project_id: str, filters: dict, mode: object, purpose: object) -> dict:
+def preview_feedback(project_id: str, filters: dict, mode: object, purpose: object, *,
+                     workspace: WorkspaceScope | None) -> dict:
     """``POST /projects/{id}/feedback-preview``: how many reviews the wizard's filters match.
 
     ``filters`` is built like the generation route's (the caller's category scope
-    included), so the count is the generation's own read (shared/persona_feedback_preview.py).
+    included), so the count is the generation's own read (shared/persona_feedback_preview.py), of ``workspace``'s
+    feedback (the request's scope, 3h-S8 part 5; the deployment's for None).
     """
     if not isinstance(mode, str) or mode not in persona_feedback_preview.PREVIEW_MODES:
         raise ValidationError(f"mode must be one of: {', '.join(persona_feedback_preview.PREVIEW_MODES)}")
     if purpose not in FEEDBACK_PREVIEW_PURPOSES:
         raise ValidationError(f"purpose must be one of: {', '.join(FEEDBACK_PREVIEW_PURPOSES)}")
-    answer = persona_feedback_preview.preview_feedback(feedback_table, project_id, filters, mode)
+    answer = persona_feedback_preview.preview_feedback(feedback_table, project_id, filters, mode, workspace=workspace)
     sample_limit = persona_context_budget()[1] if purpose == 'personas' else None
     return {**answer, 'sample_limit': sample_limit}
 
@@ -2601,7 +2612,8 @@ def _build_persona_items(
 
 
 def _avatar_for(project_id: str, persona_id: str, persona: dict) -> dict:
-    return generate_persona_avatar({'persona_id': persona_id, **persona}, project_id=project_id)
+    # deployment: the persona generation, refused in a workspace until its 3h-S8 part (NOT_YET).
+    return generate_persona_avatar({'persona_id': persona_id, **persona}, project_id=project_id, workspace=None)
 
 
 def _count_avatar_failure(persona_id: str, reason: str) -> None:
@@ -3853,7 +3865,8 @@ def regenerate_persona_avatar(project_id: str, persona_id: str) -> dict:
 
     # Generate new avatar, stamping the owner: a regeneration also re-stamps an
     # object written before ownership was recorded.
-    avatar_result = generate_persona_avatar(item, project_id=project_id)
+    # deployment: the avatars' assist, refused in a workspace until 3h-S6 (NOT_YET), as its read above.
+    avatar_result = generate_persona_avatar(item, project_id=project_id, workspace=None)
 
     if not avatar_result.get('avatar_url'):
         raise _avatar_job_error(avatar_result.get('failure'))

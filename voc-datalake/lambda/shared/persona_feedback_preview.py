@@ -13,7 +13,8 @@ two modes, which the persona and research wizards request at the same time:
   its own partition keyed by a hash, so a scan reads rows in an order unrelated to when
   they were imported: a random sample), keeps the rows the request admits, and scales by
   the index's ``ItemCount``. About 0.3 s. Too thin a sample answers ``matched: None``
-  rather than a misleading zero; the wizard then waits for the exact count.
+  rather than a misleading zero; the wizard then waits for the exact count. A workspace's
+  estimate is always that answer, with no scan (the index holds every scope's rows).
 
 Answers are cached per container for ``CACHE_SECONDS``, keyed on the project, the
 selection (order-independent) and the caller's category scope. An exact count also
@@ -33,7 +34,7 @@ from shared.feedback import context_request, read_context_pool, window_cutoff
 from shared.feedback_sampling import POOL_FIELDS
 from shared.indexes import FEEDBACK_BY_ID_INDEX
 from shared.time_budget import WalkBudget
-from shared.ws_repo import is_workspace_key
+from shared.ws_repo import WorkspaceScope, is_workspace_key
 
 MODE_EXACT: Final = 'exact'
 MODE_ESTIMATE: Final = 'estimate'
@@ -72,10 +73,17 @@ def _canonical(value: object) -> object:
     return value
 
 
-def cache_key(project_id: str, filters: Mapping[str, Any], mode: str) -> str:
-    """One cache entry per project, mode, selection (click order ignored) and category scope."""
+def cache_key(project_id: str, filters: Mapping[str, Any], mode: str, *, workspace: WorkspaceScope | None) -> str:
+    """One cache entry per workspace, project, mode, selection (click order ignored) and category scope.
+
+    The workspace is part of the key (3h-S8, part 5): a workspace's project may carry the same id as the deployment's
+    or another workspace's, and one scope's count must never answer another's. The deployment's key is the one used
+    before (no ``workspace`` member), so a warm container keeps its entries."""
     scope = {key: _canonical(filters.get(key)) for key in _SCOPE_KEYS}
-    return json.dumps({'project': project_id, 'mode': mode, 'scope': scope}, sort_keys=True, default=str)
+    entry: dict[str, Any] = {'project': project_id, 'mode': mode, 'scope': scope}
+    if workspace is not None:
+        entry['workspace'] = workspace.ws
+    return json.dumps(entry, sort_keys=True, default=str)
 
 
 def _cached(key: str, now: float) -> dict[str, Any] | None:
@@ -96,9 +104,11 @@ def _answer(matched: int | None, *, lower_bound: bool, estimated: bool) -> dict[
     return {'matched': matched, 'matched_is_lower_bound': lower_bound, 'estimated': estimated}
 
 
-def exact_count(feedback_table: Any, filters: dict, *, clock: Clock = time.monotonic) -> dict[str, Any]:
-    """How many reviews the generation's own read admits, within ``EXACT_BUDGET_SECONDS``."""
-    request = context_request(feedback_table, filters, workspace=None)
+def exact_count(feedback_table: Any, filters: dict, *, workspace: WorkspaceScope | None,
+                clock: Clock = time.monotonic) -> dict[str, Any]:
+    """How many reviews the generation's own read admits in ``workspace`` (its own partitions; the deployment's for
+    None), within ``EXACT_BUDGET_SECONDS``."""
+    request = context_request(feedback_table, filters, workspace=workspace)
     if request is None:
         return _answer(0, lower_bound=False, estimated=False)
     pool = read_context_pool(feedback_table, request, budget=WalkBudget(seconds=EXACT_BUDGET_SECONDS, clock=clock))
@@ -163,12 +173,19 @@ def _round_significant(value: float) -> int:
 
 
 def estimate_count(
-    feedback_table: Any, filters: dict, *, pages: int = ESTIMATE_SAMPLE_PAGES, clock: Clock = time.monotonic,
+    feedback_table: Any, filters: dict, *, workspace: WorkspaceScope | None, pages: int = ESTIMATE_SAMPLE_PAGES,
+    clock: Clock = time.monotonic,
 ) -> dict[str, Any]:
-    """A sampled estimate of :func:`exact_count`; ``matched`` None when the sample is too thin."""
-    request = context_request(feedback_table, filters, workspace=None)
+    """A sampled estimate of :func:`exact_count`; ``matched`` None when the sample is too thin.
+
+    In a workspace it is always too thin, and nothing is scanned (3h-S8, part 5): the index is the deployment's whole
+    feedback, so a sample would read other scopes' rows into the Lambda, and its ItemCount is a deployment-wide size.
+    The wizard then waits for the exact count, which reads only the workspace's own partitions."""
+    request = context_request(feedback_table, filters, workspace=workspace)
     if request is None:
         return _answer(0, lower_bound=False, estimated=False)
+    if workspace is not None:
+        return _answer(None, lower_bound=False, estimated=True)
     sample, complete = _scan_sample(feedback_table, pages)
     # A workspace's item is in the index too (its gsi4pk is `WS#{ws}#FEEDBACK#…`) but never in this deployment-wide
     # count: it is left out of the floor's days and of `matched`, while `len(sample)` keeps it, so the sample's share
@@ -186,23 +203,25 @@ def estimate_count(
 
 
 def preview_feedback(
-    feedback_table: Any, project_id: str, filters: dict, mode: str, *, clock: Clock = time.monotonic,
+    feedback_table: Any, project_id: str, filters: dict, mode: str, *, workspace: WorkspaceScope | None,
+    clock: Clock = time.monotonic,
 ) -> dict[str, Any]:
-    """The answer for ``mode``, from the cache when it holds one (an exact count beats an estimate)."""
+    """The answer for ``mode`` in ``workspace`` (the request's scope; the deployment's for None), from the cache when
+    it holds one of that scope (an exact count beats an estimate)."""
     if mode not in PREVIEW_MODES:
         raise ValueError(f"mode must be one of: {', '.join(PREVIEW_MODES)}")
     now = clock()
-    exact_key = cache_key(project_id, filters, MODE_EXACT)
+    exact_key = cache_key(project_id, filters, MODE_EXACT, workspace=workspace)
     cached = _cached(exact_key, now)
     if cached is None and mode == MODE_ESTIMATE:
-        cached = _cached(cache_key(project_id, filters, MODE_ESTIMATE), now)
+        cached = _cached(cache_key(project_id, filters, MODE_ESTIMATE, workspace=workspace), now)
     if cached is not None:
         return dict(cached)
     if mode == MODE_ESTIMATE:
-        result = estimate_count(feedback_table, filters, clock=clock)
-        _store(cache_key(project_id, filters, MODE_ESTIMATE), now, result)
+        result = estimate_count(feedback_table, filters, workspace=workspace, clock=clock)
+        _store(cache_key(project_id, filters, MODE_ESTIMATE, workspace=workspace), now, result)
         return dict(result)
-    result = exact_count(feedback_table, filters, clock=clock)
+    result = exact_count(feedback_table, filters, workspace=workspace, clock=clock)
     if not result['matched_is_lower_bound']:
         _store(exact_key, now, result)
     return dict(result)

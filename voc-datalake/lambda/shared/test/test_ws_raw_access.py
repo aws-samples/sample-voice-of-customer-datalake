@@ -293,7 +293,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # (get_aggregates_table), projects_handler.py's prototype routes read the projects table five more times.
     # 3h-S3a: -4 accessor calls: the project core routes' store calls pass the request's scope
     # (shared/project_request_scope.py).
-    'lambda/api/projects.py': (3, {'batch': 3, 'copy_object': 1, 'get_aggregates_table': 1, 'get_feedback_table': 1, 'get_jobs_table': 1, 'get_projects_table': 1, 'meta.client': 2, 'project accessor(workspace=None)': 10, 'transact': 2}),
+    # 3h-S8 part 5: +2 accessor calls: the avatar wrapper's workspace is required, so its two deployment callers (the
+    # persona generation, its part later, and the avatars' assist, 3h-S6) name None where the wrapper did before.
+    'lambda/api/projects.py': (3, {'batch': 3, 'copy_object': 1, 'get_aggregates_table': 1, 'get_feedback_table': 1, 'get_jobs_table': 1, 'get_projects_table': 1, 'meta.client': 2, 'project accessor(workspace=None)': 12, 'transact': 2}),
     # 3h-S1b: +2 accessor calls, the job row (`create_job` in `_started_job`) and the project assist
     # (`assist_jobs.start`). 3h-S8, part 1: -1, the job row (`create_job`) takes the request's scope; part 2: -1,
     # the project assist's start (`assist_jobs.start`) takes it too; part 3: -2, a document's persona review and
@@ -353,8 +355,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # 3h-S1b: +5 accessor calls, the chain's job progress and outcome (`JobContext`, `update_job_status`).
     # 3h-S8 part 4: -5, those five take the run's scope (each Step Functions step's `run_scope`).
     'lambda/jobs/document_generator/handler.py': (3, {'Table': 6, 'delete_objects': 1, 'get_jobs_table': 2, 'put_object': 1}),
-    'lambda/jobs/document_merger/handler.py': (3, {'Table': 2, 'project accessor(workspace=None)': 1}),
-    'lambda/jobs/persona_importer/handler.py': (3, {'Table': 1, 'project accessor(workspace=None)': 1}),
+    # 3h-S8 part 5: -1 each, the merge's and the import's accessor calls take the job's scope.
+    'lambda/jobs/document_merger/handler.py': (3, {'Table': 2}),
+    'lambda/jobs/persona_importer/handler.py': (3, {'Table': 1}),
     'lambda/jobs/radar_scan/handler.py': (3, {'Table': 1}),
     'lambda/jobs/retention/boards.py': (3, {'raw/': 1}),
     'lambda/jobs/retention/boards_rekey.py': (3, {'meta.client': 1, 'transact': 1}),

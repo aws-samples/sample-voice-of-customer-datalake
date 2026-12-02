@@ -5,6 +5,7 @@ the real index shapes; the estimate's scaling and the cache are checked with a s
 """
 from __future__ import annotations
 
+import json
 from collections import OrderedDict
 from typing import Any
 from unittest.mock import MagicMock
@@ -19,6 +20,7 @@ from shared.feedback import get_feedback_context
 from shared.test.walk_fixtures import day as walk_day
 from shared.test.walk_fixtures import unhurried_walks
 from shared.time_budget import WalkBudget
+from shared.ws_repo import WorkspaceScope
 
 TODAY_ROWS = 300
 OLDER_ROWS = 40
@@ -84,42 +86,42 @@ def _expected(**match: str) -> int:
 
 class TestTheExactCountIsTheGenerationsRead:
     def test_every_matching_review_in_the_window(self, table):
-        answer = preview.exact_count(table, {'days': 30})
+        answer = preview.exact_count(table, {'days': 30}, workspace=None)
         assert answer == {'matched': len(_rows()), 'matched_is_lower_bound': False, 'estimated': False}
 
     def test_filters_narrow_it_like_the_generation(self, table):
         filters = {'days': 30, 'sources': ['web'], 'sentiments': ['negative']}
-        matched = preview.exact_count(table, filters)['matched']
+        matched = preview.exact_count(table, filters, workspace=None)['matched']
         assert matched == _expected(source_platform='web', sentiment_label='negative')
         # The generation's read of the same filters draws from exactly that many.
         assert len(get_feedback_context(table, filters, limit=10_000, workspace=None)) == matched
 
     def test_a_shorter_window_counts_only_its_days(self, table):
-        assert preview.exact_count(table, {'days': 1})['matched'] == TODAY_ROWS
+        assert preview.exact_count(table, {'days': 1}, workspace=None)['matched'] == TODAY_ROWS
 
     def test_the_callers_category_scope_applies(self, table):
         scope = scope_to_config(CategoryScope(all=False, categories=frozenset({'delivery'})))
-        matched = preview.exact_count(table, {'days': 30, 'category_scope': scope})['matched']
+        matched = preview.exact_count(table, {'days': 30, 'category_scope': scope}, workspace=None)['matched']
         assert matched == _expected(category='delivery')
 
     def test_a_read_cut_by_the_budget_is_a_lower_bound(self, table, monkeypatch):
         monkeypatch.setattr(preview, 'WalkBudget', WalkBudget)
         ticks = iter(range(0, 10_000, 30))
-        answer = preview.exact_count(table, {'days': 30}, clock=lambda: float(next(ticks)))
+        answer = preview.exact_count(table, {'days': 30}, workspace=None, clock=lambda: float(next(ticks)))
         assert answer['matched_is_lower_bound'] is True
         assert answer['matched'] < len(_rows())
 
 
 class TestTheEstimate:
     def test_a_sample_that_covers_the_whole_index_is_the_count(self, table):
-        answer = preview.estimate_count(table, {'days': 30, 'categories': ['billing']})
+        answer = preview.estimate_count(table, {'days': 30, 'categories': ['billing']}, workspace=None)
         assert answer == {'matched': _expected(category='billing'), 'matched_is_lower_bound': False,
                           'estimated': True}
 
     def test_a_partial_sample_is_scaled_by_the_index_item_count(self):
         rows = [_review(n, 0) for n in range(100)]
         stub = _stub_table(rows, item_count=10_000)
-        answer = preview.estimate_count(stub, {'days': 30, 'sources': ['web']}, pages=1)
+        answer = preview.estimate_count(stub, {'days': 30, 'sources': ['web']}, workspace=None, pages=1)
         web = sum(1 for row in rows if row['source_platform'] == 'web')  # 66 of 100
         assert answer['matched'] == round(web / 100 * 10_000, -2)
         assert answer['estimated'] is True
@@ -130,13 +132,13 @@ class TestTheEstimate:
         rows = [_review(n, 0) for n in range(100)]
         rows[:50] = [{**row, 'pk': f'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#{row["pk"]}'} for row in rows[:50]]
         stub = _stub_table(rows, item_count=10_000)
-        answer = preview.estimate_count(stub, {'days': 30, 'sources': ['web']}, pages=1)
+        answer = preview.estimate_count(stub, {'days': 30, 'sources': ['web']}, workspace=None, pages=1)
         deployment_web = sum(1 for row in rows[50:] if row['source_platform'] == 'web')
         assert answer['matched'] == round(deployment_web / 100 * 10_000, -2)
 
     def test_a_thin_sample_says_nothing_rather_than_zero(self):
         stub = _stub_table([_review(n, 0) for n in range(5)], item_count=10_000)
-        assert preview.estimate_count(stub, {'days': 30}, pages=1)['matched'] is None
+        assert preview.estimate_count(stub, {'days': 30}, workspace=None, pages=1)['matched'] is None
 
     def test_the_day_walk_floor_is_the_newest_days_with_data(self):
         request = MagicMock(days=400, max_dated_days=2, by_category=False)
@@ -161,29 +163,76 @@ class TestTheCache:
         monkeypatch.setattr(preview, 'exact_count', exact)
         monkeypatch.setattr(preview, 'estimate_count', estimate)
         filters = {'days': 30, 'sources': ['a', 'b']}
-        preview.preview_feedback(None, 'p1', filters, 'exact', clock=lambda: 0.0)
+        preview.preview_feedback(None, 'p1', filters, 'exact', workspace=None, clock=lambda: 0.0)
         reordered = {'days': 30, 'sources': ['b', 'a']}
-        assert preview.preview_feedback(None, 'p1', reordered, 'estimate', clock=lambda: 10.0)['matched'] == 7
+        assert preview.preview_feedback(None, 'p1', reordered, 'estimate', workspace=None,
+                                        clock=lambda: 10.0)['matched'] == 7
         estimate.assert_not_called()
         assert exact.call_count == 1
 
     def test_it_expires_and_is_kept_apart_per_project_and_scope(self, monkeypatch):
         exact = MagicMock(return_value={'matched': 7, 'matched_is_lower_bound': False, 'estimated': False})
         monkeypatch.setattr(preview, 'exact_count', exact)
-        preview.preview_feedback(None, 'p1', {'days': 30}, 'exact', clock=lambda: 0.0)
-        preview.preview_feedback(None, 'p2', {'days': 30}, 'exact', clock=lambda: 1.0)
+        preview.preview_feedback(None, 'p1', {'days': 30}, 'exact', workspace=None, clock=lambda: 0.0)
+        preview.preview_feedback(None, 'p2', {'days': 30}, 'exact', workspace=None, clock=lambda: 1.0)
         preview.preview_feedback(None, 'p1', {'days': 30, 'category_scope': {'categories': ['x']}}, 'exact',
-                                 clock=lambda: 2.0)
-        preview.preview_feedback(None, 'p1', {'days': 30}, 'exact', clock=lambda: preview.CACHE_SECONDS + 1.0)
+                                 workspace=None, clock=lambda: 2.0)
+        preview.preview_feedback(None, 'p1', {'days': 30}, 'exact', workspace=None,
+                                 clock=lambda: preview.CACHE_SECONDS + 1.0)
         assert exact.call_count == 4
 
     def test_a_lower_bound_is_never_cached(self, monkeypatch):
         exact = MagicMock(return_value={'matched': 7, 'matched_is_lower_bound': True, 'estimated': False})
         monkeypatch.setattr(preview, 'exact_count', exact)
         for _ in range(2):
-            preview.preview_feedback(None, 'p1', {'days': 30}, 'exact', clock=lambda: 0.0)
+            preview.preview_feedback(None, 'p1', {'days': 30}, 'exact', workspace=None, clock=lambda: 0.0)
         assert exact.call_count == 2
 
     def test_an_unknown_mode_is_refused(self):
         with pytest.raises(ValueError, match='mode must be one of'):
-            preview.preview_feedback(None, 'p1', {}, 'guess')
+            preview.preview_feedback(None, 'p1', {}, 'guess', workspace=None)
+
+
+# ── A workspace's count (3h-S8, part 5) ──────────────────────────────────────────────────────────────────────────
+
+WS_A = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+WS_B = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9')
+
+
+def _in(scope: WorkspaceScope, row: dict) -> dict:
+    return {**row, 'pk': f'WS#{scope.ws}#{row["pk"]}'}
+
+
+class TestAWorkspacesCount:
+    def test_the_estimate_in_a_workspace_scans_nothing_and_waits_for_the_exact_count(self):
+        """The index is the deployment's whole feedback (every scope's rows): a workspace's estimate never scans it
+        (that would read other scopes' rows into the Lambda) nor scales by its ItemCount (a deployment-wide size).
+        It answers too thin, so the wizard waits for the exact count, which reads only the workspace's partitions."""
+        rows = [_review(n, 0) for n in range(100)]
+        rows[:30] = [_in(WS_A, row) for row in rows[:30]]
+        rows[30:60] = [_in(WS_B, row) for row in rows[30:60]]
+        stub = _stub_table(rows, item_count=10_000)
+        answer = preview.estimate_count(stub, {'days': 30}, workspace=WS_A, pages=1)
+        assert answer == {'matched': None, 'matched_is_lower_bound': False, 'estimated': True}
+        stub.scan.assert_not_called()
+        stub.meta.client.describe_table.assert_not_called()
+
+    def test_the_exact_count_reads_through_the_workspaces_request(self, monkeypatch):
+        seen = MagicMock(return_value=None)
+        monkeypatch.setattr(preview, 'context_request', seen)
+        assert preview.exact_count(MagicMock(), {'days': 30}, workspace=WS_B)['matched'] == 0
+        assert seen.call_args.kwargs == {'workspace': WS_B}
+
+    def test_one_scopes_cached_answer_never_answers_another(self, monkeypatch):
+        exact = MagicMock(side_effect=lambda _table, _filters, *, workspace, **_clock: {
+            'matched': {None: 1, WS_A: 2, WS_B: 3}[workspace], 'matched_is_lower_bound': False, 'estimated': False})
+        monkeypatch.setattr(preview, 'exact_count', exact)
+        answers = [preview.preview_feedback(None, 'p1', {'days': 30}, 'exact', workspace=scope,
+                                            clock=lambda: 0.0)['matched'] for scope in (WS_A, None, WS_B, WS_A)]
+        assert (answers, exact.call_count) == ([2, 1, 3, 2], 3)
+
+    def test_the_deployments_cache_key_is_the_one_it_always_was(self):
+        assert preview.cache_key('p1', {'days': 30}, 'exact', workspace=None) == json.dumps(
+            {'project': 'p1', 'mode': 'exact', 'scope': {key: (30 if key == 'days' else None)
+                                                        for key in preview._SCOPE_KEYS}},
+            sort_keys=True, default=str)

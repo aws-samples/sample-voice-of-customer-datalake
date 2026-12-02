@@ -16,7 +16,7 @@ import json
 from collections.abc import Generator, Iterator
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, field
-from typing import Any, Final
+from typing import Any, ClassVar, Final
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -25,34 +25,28 @@ from moto import mock_aws
 
 from api.test.moto_helpers import pk_sk_table
 from jobs.document_generator import handler as H
+from jobs.test.workspace_stores import JOB, PROJECT, WS, JobStores
+from jobs.test.workspace_stores import project_partition as _pk
+from jobs.test.workspace_stores import scope_of as _scope
 from shared import job_knowledge
 from shared.company_context import COMPANY_CONTEXT_PK, put_company_context
 from shared.prompt_labels import PromptLabels
 from shared.ws_repo import WorkspaceScope
 
-WS: Final = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 WS_B: Final = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
 #: A workspace with no company context of its own.
 WS_EMPTY: Final = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7DA'
-PROJECT: Final = 'p1'
-JOB: Final = 'job_1'
 CONFIG: Final = {'doc_type': 'prd', 'title': 'Faster refunds', 'feature_idea': 'Refund in a day',
                  'data_sources': {'feedback': True, 'personas': True}}
 MEMORY: Final = 'Deployment memory: refunds are slow'
 SAVED: Final = {'document_id': 'prd_1', 'title': 'Faster refunds'}
 
 
-def _scope(ws: str | None) -> WorkspaceScope | None:
-    return None if ws is None else WorkspaceScope(ws)
-
-
-def _pk(ws: str | None) -> str:
-    return f'PROJECT#{PROJECT}' if ws is None else f'WS#{ws}#PROJECT#{PROJECT}'
-
-
 @dataclass
-class Stores:
+class Stores(JobStores):
     """The handler's store calls, recorded."""
+
+    SCOPED: ClassVar[tuple[str, ...]] = ('feedback', 'labels', 'product', 'allocation', 'persist')
 
     resource: MagicMock
     projects: MagicMock
@@ -62,16 +56,7 @@ class Stores:
     allocation: MagicMock = field(default_factory=lambda: MagicMock(return_value=None))
     persist: MagicMock = field(default_factory=lambda: MagicMock(return_value=dict(SAVED)))
     chain: MagicMock = field(default_factory=lambda: MagicMock(return_value=['problem', 'solution', 'PRD TEXT']))
-    status: MagicMock = field(default_factory=MagicMock)
-    notice: MagicMock = field(default_factory=MagicMock)
     puts: dict[str, str] = field(default_factory=dict)
-
-    def scopes(self) -> dict[str, set[Any]]:
-        """Each store called, with the set of ``workspace`` values its calls passed (``'MISSING'``: none passed)."""
-        return {name: {c.kwargs.get('workspace', 'MISSING') for c in mock.call_args_list}
-                for name, mock in (('feedback', self.feedback), ('labels', self.labels), ('product', self.product),
-                                   ('allocation', self.allocation), ('persist', self.persist),
-                                   ('status', self.status), ('notice', self.notice)) if mock.call_args_list}
 
 
 def _put(stores: Stores) -> Any:
@@ -153,6 +138,23 @@ def test_a_product_report_job_runs_generate_report_in_its_scope(ws):
             'success': True, 'document_id': 'rep', 'title': 'Report'}
     report.assert_called_once_with(PROJECT, {'response_language': None, 'title': 'R'}, workspace=_scope(ws))
     assert stores.status.call_args.kwargs['workspace'] == _scope(ws)
+
+
+def test_a_workspaces_product_report_through_the_lambdas_entry_reaches_the_report_in_that_workspace(lambda_context):
+    """The Lambda's own entry, as the route invokes it (no ``step``: the direct shape): ``job_handler`` lets the
+    report's work run in the event's workspace (``PER_WORKSPACE_WORKS``), and ``generate_report`` is handed it; the
+    job row completes there and is never marked failed."""
+    report = MagicMock(return_value={'document': {'document_id': 'rep', 'title': 'Report'}})
+    event = {'project_id': PROJECT, 'job_id': JOB, 'workspace_id': WS_B,
+             'doc_config': {'doc_type': 'product_report', 'title': 'R', 'response_language': 'ja'}}
+    with _stores() as stores, patch('api.product_context.generate_report', report), \
+            patch('shared.jobs.claim_job_execution', return_value=True) as claim:
+        assert H.lambda_handler(event, lambda_context) == {'success': True, 'document_id': 'rep', 'title': 'Report'}
+    assert claim.call_args.kwargs['workspace'] == WorkspaceScope(WS_B)
+    report.assert_called_once_with(PROJECT, {'response_language': 'ja', 'title': 'R'}, workspace=WorkspaceScope(WS_B))
+    assert [c.args[2] for c in stores.status.call_args_list][-1] == 'completed'
+    assert 'failed' not in [c.args[2] for c in stores.status.call_args_list]
+    assert stores.scopes()['status'] == {WorkspaceScope(WS_B)}
 
 
 # ── The Step Functions path ────────────────────────────────────────────────────────────────────────────────────────

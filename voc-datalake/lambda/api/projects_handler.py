@@ -157,6 +157,7 @@ from shared.exceptions import (
     ValidationError,
 )
 from shared.focus_group_documents import FOCUS_GROUP_TYPE
+from shared.ingest_tables import scoped_calls
 from shared.jobs import create_job
 from shared.logging import logger, tracer
 from shared.persona_import import validate_import_config
@@ -360,6 +361,14 @@ DOC_ASSIST_ROUTES: Final = frozenset({('POST', f'{_DOC}/persona-review'), ('POST
 GENERATOR_ROUTES: Final = frozenset({
     ('POST', f'{_P}/document'), ('POST', f'{_P}/product-report'), ('POST', f'{_P}/decisions/<document_id>/pursue'),
 })
+#: A job's delete, the wizards' live count, the persona import and a documents merge (3h-S8, part 5): the delete
+#: removes the request's scope's job row, the count reads that workspace's feedback (its cache keyed by the scope), and
+#: the import and the merge start their job there (the AI-writing check's owner read there, the job row there, the
+#: worker's event naming the workspace), and their workers run there.
+JOB_WORK_ROUTES: Final = frozenset({
+    ('DELETE', f'{_P}/jobs/<job_id>'), ('POST', f'{_P}/feedback-preview'), ('POST', f'{_P}/personas/import'),
+    ('POST', f'{_P}/documents/merge'),
+})
 
 #: The route families threaded after 3h-S3a, each proved by an isolation suite of its own (the file named), so the
 #: core routes' suite (test_project_routes_workspace.py) covers exactly ``THREADED_ROUTES`` minus these.
@@ -375,6 +384,7 @@ THREADED_FAMILIES: Final[dict[str, frozenset[tuple[str, str]]]] = {
     'test_assists_workspace.py': ASSIST_ROUTES,
     'test_document_assists_workspace.py': DOC_ASSIST_ROUTES,
     'test_generator_routes_workspace.py': GENERATOR_ROUTES,
+    'test_job_work_routes_workspace.py': JOB_WORK_ROUTES,
 }
 
 #: The routes that act in the request's workspace (3h-S3a; the product routes since 3h-S3b, the decisions, the
@@ -437,13 +447,9 @@ NOT_YET: Final[dict[tuple[str, str], str]] = {
               ('POST', f'{_PROTO}/walkthrough/draft'), ('POST', f'{_P}/build-prototype')),
     # The jobs and the assists (the job list and status and the Product tab's extract since 3h-S8's part 1, the three
     # feedback assists since its part 2, a document's persona review and "Revise from comments" since its part 3, the
-    # PRD / PR-FAQ, the product report and a decision's Pursue since its part 4).
-    **_family('3h-S8',
-              # A job's delete (its row is the deployment's job work until the jobs move).
-              ('DELETE', f'{_P}/jobs/<job_id>'),
-              ('POST', f'{_P}/personas/import'), ('POST', f'{_P}/feedback-preview'),
-              ('POST', f'{_P}/personas/generate'), ('POST', f'{_P}/research'),
-              ('POST', f'{_P}/documents/merge')),
+    # PRD / PR-FAQ, the product report and a decision's Pursue since its part 4, a job's delete, the live count, the
+    # persona import and a documents merge since its part 5).
+    **_family('3h-S8', ('POST', f'{_P}/personas/generate'), ('POST', f'{_P}/research')),
 }
 #: The reads that resolve fresh anyway: the member picker answers addresses, so a member removed a moment ago in
 #: another container must not list them.
@@ -1055,14 +1061,16 @@ def _start_avatar_assist(project_id: str, persona_id: str) -> Response:
 @app.post("/projects/<project_id>/feedback-preview")
 @tracer.capture_method
 def api_preview_feedback(project_id: str):
-    """The persona / research wizards' live "N reviews match" (``mode``: estimate | exact)."""
+    """The persona / research wizards' live "N reviews match" (``mode``: estimate | exact), of the request's scope's
+    feedback (3h-S8, part 5)."""
     body = json_object_body(app)
     filters = {
         **feedback_filters_from_body(body),
         'date_basis': validate_date_basis(body.get('date_basis')),
         category_access.SCOPE_CONFIG_KEY: _caller_category_scope(),
     }
-    return projects.preview_feedback(project_id, filters, body.get('mode'), body.get('purpose', 'personas'))
+    return projects.preview_feedback(project_id, filters, body.get('mode'), body.get('purpose', 'personas'),
+                                     workspace=_request_scope().workspace)
 
 
 @app.post("/projects/<project_id>/personas/generate")
@@ -1461,7 +1469,7 @@ def api_merge_documents(project_id: str):
             f'output_type must be one of: {", ".join(MERGE_OUTPUT_TYPES)} '
             f'(got {type(output_type).__name__})'
         )
-    _require_ai_writing(project_id, output_type, None)  # the merge job: the deployment's (3h-S8)
+    _require_ai_writing(project_id, output_type, _request_scope().workspace)
     # Always a copy carrying the starter's scope (never the request body itself).
     merge_config = {**body, category_access.SCOPE_CONFIG_KEY: _caller_category_scope()}
     if output_type in MERGE_VERSIONED_DOCUMENT_TYPES:
@@ -1635,12 +1643,15 @@ def _job_list(project_id: str) -> dict:
 @app.delete("/projects/<project_id>/jobs/<job_id>")
 @tracer.capture_method
 def api_delete_job(project_id: str, job_id: str):
-    return _delete_job_row(project_id, job_id)
+    return _delete_job_row(project_id, job_id, workspace=_request_scope().workspace)
 
 
-def _delete_job_row(project_id: str, job_id: str) -> dict:
-    """Delete one job row of the project (a missing row is no error); the job DELETE and a draft's Discard."""
-    get_jobs_table().delete_item(Key={'pk': project_pk(project_id, workspace=None), 'sk': f'JOB#{job_id}'})
+def _delete_job_row(project_id: str, job_id: str, *, workspace: WorkspaceScope | None) -> dict:
+    """Delete one job row of the project in ``workspace`` (a missing row is no error); the job DELETE (the request's
+    scope, 3h-S8 part 5) and a draft's Discard. In a workspace through its view of voc-jobs, which refuses a key
+    outside it; without one the request sent before."""
+    scoped_calls(get_jobs_table(), workspace).delete_item(
+        Key={'pk': project_pk(project_id, workspace=workspace), 'sk': f'JOB#{job_id}'})
     return {'success': True}
 
 
@@ -5417,7 +5428,8 @@ def api_discard_prototype_draft(project_id: str, document_id: str, draft_id: str
         raise NotFoundError(prototype_drafts.DRAFT_NOT_FOUND)
     prototype_drafts.drafted_base(get_projects_table(), project_id, document, {'base_document_id': base_id},
                                   workspace=None)
-    return _delete_job_row(project_id, draft_id)
+    # deployment: a prototype draft, refused in a workspace by name until 3h-S7 (NOT_YET), as its reads above.
+    return _delete_job_row(project_id, draft_id, workspace=None)
 
 
 @app.get("/projects/<project_id>/prototypes/<document_id>/outline")

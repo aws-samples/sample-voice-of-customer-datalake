@@ -218,7 +218,10 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # readers take the keyword, the persona generation's read, its two pre-checks and the research fallback naming
     # the deployment (+4); the prompt labels' keyword names it for the persona generation and the research
     # fallback (+2).
-    'lambda/api/projects.py': 37,
+    # +1 (3h-S8, part 5): the avatar wrapper (`generate_persona_avatar`) takes a required workspace (the import's is
+    # its job's): its own literal leaves (-1), its two deployment callers name it, the persona generation (its part
+    # is later) and the avatars' assist (3h-S6) (+2).
+    'lambda/api/projects.py': 38,
     # +6 -4 (3h-S1b): the job row (`create_job` in `_started_job`), the project assist (`assist_jobs.start`) and the
     # four decision routes name the deployment; the four `version_html` calls pass their PrototypeStore's
     # `store.workspace` (the S1 follow-up).
@@ -237,7 +240,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # the job's scope (the starts' document, reviewers and threads, the works' document, reviewers, evidence and pass).
     # -3 (3h-S8, part 4): Pursue's decision read and its seeded job's note, and the methodology forecast's project
     # read (`_methodology_items`), take the request's scope.
-    'lambda/api/projects_handler.py': 13,
+    # -1 (3h-S8, part 5): a job's delete removes the request's scope's row (`_delete_job_row`'s key).
+    'lambda/api/projects_handler.py': 12,
     # +3 each (3h-S1b): the caller's own assists outside any project (`start_owned`, `owner_pk`, `get`).
     'lambda/api/scrapers_handler.py': 3,
     # +6 (S1c-b): the company context's and a person's own objectives' routes (their reads and writes), the
@@ -256,9 +260,7 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # here too (marked `# deployment:` on the line; no production path reaches it, and the prototype is refused in a
     # workspace, 3h-S7).
     'lambda/jobs/document_generator/handler.py': 14,
-    # +1 (3h-S8, part 2): the feedback window's keyword names the deployment (the merge's job is a later part).
-    'lambda/jobs/document_merger/handler.py': 7,
-    'lambda/jobs/persona_importer/handler.py': 2,
+    # (3h-S8, part 5: the merger's 7 and the persona importer's 2 left: both run in their job's scope.)
     'lambda/jobs/retention/registries.py': 2,
     # +1 (3h-S1b): the deployment's upload (`projects/…`), handed to `_extract_document`; a workspace's upload passes
     # the workspace id its key and claim named.
@@ -306,8 +308,7 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +6 (3h-S1b): the promote route, the source project's META, its persona count, the library read and the two
     # copies (the copy's company-or-project kind is `source_kind`).
     'lambda/shared/persona_copy_routes.py': 7,
-    # +2 (3h-S8, part 2): the wizards' live count reads the deployment's feedback window (its route is a later part).
-    'lambda/shared/persona_feedback_preview.py': 2,
+    # (3h-S8, part 5: the live count's 2 left: it reads the request's scope's feedback window.)
     # -2 +1 (3h-S3c, 7.121.00): the persona's and the META's keys take the workspace; a focus group's lineage check
     # (`visible_ids`) names the deployment, its save refused in a workspace (api/projects.py FOCUS_GROUPS_STORE).
     'lambda/shared/persona_grounding.py': 1,

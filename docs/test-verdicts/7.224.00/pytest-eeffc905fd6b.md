@@ -1,12 +1,12 @@
 ---
 item: 7.224.00
 test: voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet
-digest: dd2dd39d64ebe969f2dec7aca13a40457b79c9050c2498e2635db5458919b91b
+digest: a3367caacbadab3b1c0fe5df39faa9359622e1c24ad1e51c20ca84cfee41d255
 verdict: ACCEPT
-evaluator: voc-eval/131
+evaluator: voc-eval/135
 author: voc-mp-c/author
-sha: 1a008d39b
-tree: bfb0f5c0d622d178cbc12c384356e55e52192aa7
+sha: 29b53bc5b
+tree: fe1b71ecf7928d4223583c067d212d924cfc32a8
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ The memory store, the agents stores, the memory extractor, the company context a
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 1a008d39b, the carry's base.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 29b53bc5b, the carry's base.
 
 ## Break
 
@@ -52,11 +52,11 @@ diff --git a/voc-datalake/lambda/shared/company_context.py b/voc-datalake/lambda
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py F      [100%]
-voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:712: in test_the_literal_nones_match_the_ratchet
+voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:713: in test_the_literal_nones_match_the_ratchet
 E   AssertionError: literal workspace=None calls differ from LITERAL_NONE (lower an entry when a call moves): {'lambda/shared/company_context.py': {'allowed': 0, 'found': 1}}
 E   assert not {'lambda/shared/company_context.py': {'allowed': 0, 'found': 1}}
 FAILED voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet
-========================= 1 failed, 1 warning in 7.98s =========================
+========================= 1 failed, 1 warning in 7.63s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `company_context.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-========================= 1 passed, 1 warning in 8.11s =========================
+========================= 1 passed, 1 warning in 7.67s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-========================= 1 passed, 1 warning in 8.04s =========================
+========================= 1 passed, 1 warning in 7.55s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-========================= 1 passed, 1 warning in 7.91s =========================
+========================= 1 passed, 1 warning in 7.58s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +93,4 @@ voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/131 on voc-lead's carry of voc-mp-c's c99f939c7 as 7.224.00 (tree cd4962a6, at 1a008d39b), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/131 after voc-lead's two landing fixes on 7.224.00 (tree bfb0f5c0, at 1a008d39b: a shared store stub in memory_fixtures.py, and agents_store's write_last_run_status with the guard's counts moved), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/135 on voc-lead's carry of voc-mp-e's d7ba9cf58 as 7.227.00 (tree fe1b71ec, at 29b53bc5b): its file moved its helpers into the shared test modules (api/test/workspace_route_cases.py, jobs/test/workspace_stores.py) or the guard's ratchet moved, which moved its digest; this test's own body is unchanged (or calls the moved helper by its new name). The Break, Red and Green above are this run's.

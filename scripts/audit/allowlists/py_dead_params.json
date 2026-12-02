@@ -1,5 +1,3 @@
 {
-  "entries": [
-    {"key": "lambda/shared/feedback.py::context_request(workspace)", "kind": "constant-arg", "reason": "The keyword guard (shared/test/test_project_workspace_keyword.py GUARDED, 7.195.00) requires `workspace` on every shared.feedback window reader, so no caller can read the deployment's partitions by default. Its two production callers, the persona wizards' live count (shared/persona_feedback_preview.py), name the deployment until their route takes the workspace in a later part of 3h-S8 (`POST /projects/{id}/feedback-preview`, NOT_YET); drop this entry then."}
-  ]
+  "entries": []
 }

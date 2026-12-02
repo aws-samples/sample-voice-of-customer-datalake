@@ -505,7 +505,7 @@ class TestRegeneratePersonaAvatar:
                 patch.object(projects, 'get_avatar_cdn_url', return_value='https://cdn/signed') as sign, \
                 patch.object(projects, '_sweep_superseded_avatar') as sweep:
             result = projects.regenerate_persona_avatar('p1', 'per_1')
-        generate.assert_called_once_with(persona, project_id='p1')
+        generate.assert_called_once_with(persona, project_id='p1', workspace=None)  # the avatars' assist (3h-S6)
         assert _only_kwargs(table.update_item) == {
             'Key': PERSONA_KEY,
             'UpdateExpression': 'SET avatar_url = :url, avatar_prompt = :prompt, updated_at = :now',

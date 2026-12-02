@@ -328,7 +328,8 @@ class TestTheAvatarStep:
 
         (shown, bucket), owner = mock_avatar_generation.call_args
         persisted = _put_item(mock_dynamodb)
-        assert (bucket, owner) == ('test-raw-data-bucket', {'project_id': persisted['pk'].removeprefix('PROJECT#')})
+        assert (bucket, owner) == ('test-raw-data-bucket', {'project_id': persisted['pk'].removeprefix('PROJECT#'),
+                                                            'workspace': None})
         assert 'avatar_url' not in shown
         assert shown == {k: v for k, v in persisted.items() if k not in ('avatar_url', 'avatar_prompt')}
         assert shown is not persisted

@@ -18,6 +18,113 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.227.00] - 2026-12-02
+
+The job delete, the feedback preview, a persona import and a documents merge take their workspace (the fifth part of
+slice 3h-S8 of docs/multi-workspace.md's project plan, its first half, S8-5a; no production behaviour change): with the
+seam's `RESOLVE` off, as in every deployment until the flip (3h-S12), all four are the deployment's exactly as before.
+Tests turn the seam on to prove the routes and their workers are ready.
+
+### Changed
+
+- **The routes threaded** (`api/projects_handler.py` `JOB_WORK_ROUTES`, their own isolation suite in
+  `THREADED_FAMILIES`): `DELETE /projects/{id}/jobs/{job_id}`, `POST /projects/{id}/feedback-preview`,
+  `POST /projects/{id}/personas/import` and `POST /projects/{id}/documents/merge`. Four `NOT_YET` entries leave.
+  - The job delete removes the job row in the request's scope (`_delete_job_row`, a required `workspace`); a prototype
+    draft's Discard names the deployment (3h-S7).
+  - The feedback preview counts the workspace's own feedback: its exact read and its cache key take the workspace
+    (the deployment's key unchanged). In a workspace the estimate is not taken: it would scan the deployment-wide
+    feedback index, reading other scopes' rows, and its scaling would show a deployment-wide size. It answers "too
+    thin" at once, and the wizard waits for the exact count, which reads the workspace's own partitions only. The
+    deployment's estimate as before.
+  - A merge checks the AI writing gate on the workspace's project's owner; the import and the merge start their job
+    there.
+  - The model pick and its attribution stay the deployment's in both workers (decision 6's exception, as 7.220.00).
+- **The workers run in the job's workspace**: the persona importer (`jobs/persona_importer/handler.py`) writes the
+  persona, its listing and the project's count there; the document merger (`jobs/document_merger/handler.py`) reads
+  that workspace's feedback and documents and writes the merged document, its counter and the job's progress there.
+- **A workspace's persona gets no avatar until 3h-S6 serves workspace avatars** (voc-lead, 2026-12-02):
+  `api/projects.py` `generate_persona_avatar`, the one entry every caller goes through, asks for no image and writes
+  nothing in a workspace (an object under `ws/{ws}/avatars/` would be billed and never shown), logs
+  "avatar skipped: workspace avatars are served from 3h-S6", and answers no avatar, so the persona shows the no-avatar
+  fallback. The deployment's avatars as before. Its `workspace` is a required keyword.
+
+### Open
+
+- Persona generation and research take their workspace next (S8-5b), with the feedback boards' requests refused and
+  skipped in a workspace as 7.220.00 did for documents; until then both stay in `NOT_YET`.
+- Avatars in a workspace: generated from 3h-S6, which lifts the skip in the same slice.
+
+### Upgrade notes
+
+- Nothing to do: no workspace reaches these routes until the flip.
+
+### Tests
+
+- `lambda/api/test/test_job_work_routes_workspace.py` (new, 33 cases, with the seam on, in moto): an outsider naming A
+  gets the one 404 of a workspace id that names no workspace, nothing read; B's member gets, for A's project, the 404 of
+  a project that exists nowhere; a member's job delete, preview, import or merge runs in A (the row, the count, the
+  event naming A); a delete from A of a job id only B and the deployment hold removes nothing; the preview's estimate
+  in A scans nothing; an autonomous PRD merge in A follows A's project owner's AI writing, never the deployment twin's
+  (refused, and the reverse started); A's viewer does none; with the seam off, the deployment's whatever the header
+  names. Seen red: 15 on the unfixed code (the 16 others then pin unchanged behaviour), 3 of them again under the
+  preview's mutants; in review, the two merge-gate cases (red with the gate's scope set back to the deployment's), the
+  cross-workspace delete (red with the delete unscoped) and the estimate case (red on the scanning estimate).
+- `lambda/jobs/persona_importer/test/test_persona_import_workspace.py` (new, 5 cases; the first 4 red first, and in
+  review a workspace import through the real avatar wrapper that makes no avatar, red with the skip removed) and
+  `lambda/jobs/document_merger/test/test_merge_job_workspace.py` (new, 6 cases; 4 red first, the two deployment cases
+  green, as they must be): each worker reads and writes its job's scope only.
+- `lambda/api/test/test_workspace_avatar_skip.py` (new, 2 cases): in a workspace no image is asked for, nothing is
+  written and the skip is logged; the deployment's avatar as before. Red first: the workspace case.
+- voc-lead's two gaps from 7.220.00: `test_document_jobs_workspace.py` takes a workspace's product report through the
+  state machine's entry (red with `product_report` taken out of `_per_workspace_work`);
+  `test_generator_routes_workspace.py` seeds a deployment context under A's project id and asserts it absent from
+  A's report, twice (both red with the workspace taken out of `generate_report`'s context read: the gap was real).
+- `lambda/shared/test/test_persona_feedback_preview.py` (+4): the exact count and the cache key in a workspace, the
+  estimate in a workspace scanning nothing (red on the scanning estimate); the deployment's key unchanged (green by
+  design). The changed calls' shapes in
+  the projects, avatar and importer suites name the scope.
+- The ratchets move: `LITERAL_NONE` for `api/projects.py` 37 to 38 (the avatar's two deployment callers name it),
+  `api/projects_handler.py` 13 to 12, and `jobs/document_merger/handler.py`, `jobs/persona_importer/handler.py` and
+  `shared/persona_feedback_preview.py` leave the list; test_ws_raw_access.py's accessor count for `api/projects.py` 10
+  to 12, the merger's and the importer's leave its list.
+- Digests this moves once, for an evaluator to judge again: 21 accepted tests whose files this change edits.
+  14 of 7.220.00's (test_generator_routes_workspace.py and test_document_jobs_workspace.py take voc-lead's two
+  gaps), 3 of 7.219.00's and 3 of 7.224.00's (the keyword guard's ratchet), 1 of 7.201.00's
+  (test_projects_mutation_1_1265.py's call shapes).
+- Shared test helpers, so the new suites are not copies of 7.220.00's: `lambda/api/test/workspace_route_cases.py`
+  (the route shape, the call, `nothing_changes`, the outsider's and the other member's checks, the started job) for
+  the generator's and the job work's route suites, and `lambda/jobs/test/workspace_stores.py` (the recorded stores
+  and their scopes) for the three workers' suites. Every registered test keeps its name and its assertions. The
+  helper module asserts, so `voc-datalake/ruff.toml` gives it the S101 entry the other test-support modules have.
+- The merge-gate cases read the real AI mode through the conftest mock's `side_effect` (a fixture), never by
+  reassigning the module's function: the reassignment outlived the cases and turned `test_ai_mode.py` red when it
+  ran after them (seen red, then green in both orders).
+- `shared/jobs.py` `every_work`: the one predicate the importer and the merger hand `job_handler` (all of their job's
+  work is per workspace); the dead-params allowlist's one entry (`feedback.context_request`'s `workspace`, used now)
+  leaves it.
+- Found in passing, older than this change: `test_company_personas_routes.py`'s promote and copy-in cases go red when
+  `test_projects_mutation_1266_2671.py` runs before them (both alone green); the same on 4e42b3a02's own files. A
+  follow-up, not this slice's.
+
+### Tenet check
+
+Tenets touched: D8, 6, 7 (TENETS.md).
+
+- D8, each workspace its own boundary: a workspace's preview counts its own feedback, its import and merge read and
+  write its own rows, and its job delete removes only its own job row; the outsider's 404 comes before any read.
+- 6, built as a service: the same jobs per workspace, the deployment's path unchanged.
+- 7, pay per use: no avatar is generated in a workspace while nothing would show it.
+
+- No access across workspaces; no memory or board request reaches these four. The preview's estimate is not taken in
+  a workspace, so no deployment-wide scan reads other scopes' rows and no deployment-wide size is shown.
+- The same bounded reads and writes on the workspace's own partitions: no new hot key and no whole-partition read. A
+  workspace's preview reads less than the deployment's (no estimate scan), the exact count its own partitions.
+
+What it is not: not persona generation or research (S8-5b), not workspace avatars (3h-S6), not the prototypes (3h-S7),
+not the flip.
+
+
 ## [7.226.00] - 2026-12-02
 
 A root file a package's mapper cited is that package's evidence, and a claim kept with fewer citations than it was

@@ -1,12 +1,12 @@
 ---
 item: 7.220.00
 test: voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py::test_the_deployments_prd_is_grounded_as_before
-digest: fc4c92b3d2498ad29282354df783c297554344b26d52b62d02f752a1f8bfb9ea
+digest: 439860ffaa99f3e8a10cfdabd8b9182a3d0f4873bbd180c0a32c7fce5c45d109
 verdict: ACCEPT
-evaluator: voc-eval/127
+evaluator: voc-eval/135
 author: voc-mp-e/author
-sha: 24f3a1e74
-tree: 88ca6bd6fd8b90ed3bd4ccc25ff4fc5c67532477
+sha: 29b53bc5b
+tree: fe1b71ecf7928d4223583c067d212d924cfc32a8
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ Pursue and the document generator take the workspace (3h S8-4): a workspace's PR
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py::test_the_deployments_prd_is_grounded_as_before
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 24f3a1e74, the carry's base.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 29b53bc5b, the carry's base.
 
 ## Break
 
@@ -36,7 +36,7 @@ No memory is recalled anywhere, the deployment's documents included.
 diff --git a/voc-datalake/lambda/shared/grounding.py b/voc-datalake/lambda/shared/grounding.py
 --- a/voc-datalake/lambda/shared/grounding.py
 +++ b/voc-datalake/lambda/shared/grounding.py
-@@ -155,7 +155,7 @@
+@@ -156,7 +156,7 @@
      personal_sub = caller_sub if policy == POLICY_PRIVATE else None
      hidden = _hidden_for(scope, aggregates_table, workspace=workspace)
      context = company_context_block(aggregates_table, personal_sub, hidden, workspace=workspace)
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/shared/grounding.py b/voc-datalake/lambda/share
 ```
 collected 1 item
 voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py F [100%]
-voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py:273: in test_the_deployments_prd_is_grounded_as_before
+voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py:275: in test_the_deployments_prd_is_grounded_as_before
 E   AssertionError: assert (['Deployment'], False) == (['Deployment'], True)
 E     
 E     At index 1 diff: False != True
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py::test_the_deployments_prd_is_grounded_as_before
-========================= 1 failed, 1 warning in 0.64s =========================
+========================= 1 failed, 1 warning in 0.54s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `grounding.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.59s =========================
+========================= 1 passed, 1 warning in 0.50s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+========================= 1 passed, 1 warning in 0.51s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/127 on voc-lead's carry of voc-mp-e's c81839e23 as 7.220.00 (tree 88ca6bd6, at 24f3a1e74), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/135 on voc-lead's carry of voc-mp-e's d7ba9cf58 as 7.227.00 (tree fe1b71ec, at 29b53bc5b): its file moved its helpers into the shared test modules (api/test/workspace_route_cases.py, jobs/test/workspace_stores.py) or the guard's ratchet moved, which moved its digest; this test's own body is unchanged (or calls the moved helper by its new name). The Break, Red and Green above are this run's.

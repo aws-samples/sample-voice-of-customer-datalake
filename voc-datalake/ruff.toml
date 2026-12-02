@@ -102,6 +102,7 @@ max-returns = 8
 "lambda/api/test/global_mcp_world.py" = ["S101"]          # test-support module: its helpers assert the MCP frames
 "lambda/api/test/instrumentation.py" = ["S101"]           # test-support module: asserts a route keeps its tracer wrapper
 "lambda/agents/test/document_node_cases.py" = ["S101"]   # shared test cases subclassed by the write_prd/write_prfaq suites
+"lambda/api/test/workspace_route_cases.py" = ["S101"]    # test-support module: the job routes' workspace isolation checks
 "lambda/api/scrapers_handler.py" = ["S310"]               # http(s) only after validate_url; every hop re-validated and its socket pinned to a vetted IP
 "lambda/conftest.py" = ["S603"]           # fixed argv: sys.executable -c <constant code>
 "lambda/shared/test/test_bedrock_retry_policy.py" = ["S603"]  # fresh interpreter, fixed argv

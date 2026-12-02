@@ -1,0 +1,115 @@
+"""A documents merge runs in its job's workspace (3h-S8, part 5).
+
+A workspace's merge (its event's ``workspace_id``, api/projects_handler.py ``_job_event``) reads that workspace's
+project (its documents and personas), its feedback window, and saves the merged document there (a PRD / PR-FAQ's
+allocation and versioned save, a custom document's counted create and listing), with the job's progress and outcome
+on that workspace's job row. Without a workspace every call names the deployment, as before.
+
+The stores are patched on the handler module and in shared/jobs.py (each call's ``workspace`` is what is pinned).
+"""
+from __future__ import annotations
+
+from collections.abc import Generator
+from contextlib import ExitStack, contextmanager
+from dataclasses import dataclass, field
+from typing import ClassVar, Final
+from unittest.mock import MagicMock, patch
+
+import pytest
+from boto3.dynamodb.conditions import Key
+
+from jobs.document_merger import handler as H
+from jobs.test.workspace_stores import JOB, PROJECT, WS, JobStores
+from jobs.test.workspace_stores import project_partition as _pk
+from jobs.test.workspace_stores import scope_of as _scope
+from shared.ws_repo import WorkspaceScope
+
+SAVED: Final = {'document_id': 'doc_1', 'title': 'Merged'}
+
+
+def _config(output_type: str) -> dict:
+    return {'output_type': output_type, 'title': 'Merged', 'instructions': 'Join them',
+            'selected_document_ids': ['d1', 'd2'], 'selected_persona_ids': ['pe1'], 'use_feedback': True}
+
+
+@dataclass
+class Stores(JobStores):
+    """The merge's store calls, recorded."""
+
+    SCOPED: ClassVar[tuple[str, ...]] = ('feedback', 'allocation', 'persist', 'counted')
+
+    projects: MagicMock
+    feedback: MagicMock = field(default_factory=lambda: MagicMock(return_value=[]))
+    allocation: MagicMock = field(default_factory=lambda: MagicMock(return_value=None))
+    persist: MagicMock = field(default_factory=lambda: MagicMock(return_value=dict(SAVED)))
+    counted: MagicMock = field(default_factory=lambda: MagicMock(return_value=dict(SAVED)))
+
+
+@contextmanager
+def _stores() -> Generator[Stores, None, None]:
+    projects = MagicMock(name='projects')
+    projects.query.return_value = {'Items': [
+        {'sk': 'DOC#d1', 'document_id': 'd1', 'title': 'One', 'content': 'first'},
+        {'sk': 'PRD#d2', 'document_id': 'd2', 'title': 'Two', 'content': 'second'},
+        {'sk': 'PERSONA#pe1', 'persona_id': 'pe1', 'name': 'Pat'},
+    ]}
+    resource = MagicMock()
+    resource.Table.side_effect = lambda name: projects if name == H.PROJECTS_TABLE else MagicMock(name=name)
+    stores = Stores(projects)
+    with ExitStack() as stack:
+        for name, mock in {'get_dynamodb_resource': MagicMock(return_value=resource),
+                           'query_feedback_by_date': stores.feedback,
+                           'get_versioned_document_by_allocation': stores.allocation,
+                           'persist_versioned_document': stores.persist,
+                           'create_counted_project_child': stores.counted,
+                           'converse': MagicMock(return_value='MERGED TEXT')}.items():
+            stack.enter_context(patch.object(H, name, mock))
+        stack.enter_context(patch('shared.jobs.update_job_status', stores.status))
+        stack.enter_context(patch('shared.jobs.notify_project_job', stores.notice))
+        yield stores
+
+
+def _merge(ws: str | None, output_type: str) -> dict:
+    event = {'project_id': PROJECT, 'job_id': JOB, 'merge_config': _config(output_type)}
+    if ws is not None:
+        event['workspace_id'] = ws
+    return H.handle_job(event)
+
+
+@pytest.mark.parametrize('ws', [WS, None])
+def test_a_prd_merge_reads_and_saves_in_its_scope(ws):
+    with _stores() as stores:
+        assert _merge(ws, 'prd') == {'success': True, **SAVED}
+    scope = {_scope(ws)}
+    assert stores.scopes() == {'feedback': scope, 'allocation': scope, 'persist': scope, 'status': scope,
+                               'notice': scope}
+    stores.projects.query.assert_called_once_with(KeyConditionExpression=Key('pk').eq(_pk(ws)))
+    item_fields = stores.persist.call_args.args[5]
+    assert item_fields['gsi1pk'] == f'{_pk(ws)}#DOCUMENTS'
+    assert stores.status.call_args.args[2] == 'completed'
+
+
+@pytest.mark.parametrize('ws', [WS, None])
+def test_a_custom_merge_is_created_and_listed_in_its_scope(ws):
+    with _stores() as stores:
+        assert _merge(ws, 'custom')['document_id'] == 'doc_1'
+    assert stores.scopes()['counted'] == {_scope(ws)}
+    _table, project_id, counter, build = stores.counted.call_args.args
+    item = build('doc_9')
+    assert (project_id, counter, item['pk'], item['sk'], item['gsi1pk']) == (
+        PROJECT, 'doc', _pk(ws), 'DOC#doc_9', f'{_pk(ws)}#DOCUMENTS')
+
+
+def test_a_workspaces_merge_is_never_refused_before_it_runs():
+    with _stores() as stores:
+        _merge(WS, 'prfaq')
+    stores.projects.query.assert_called_once()
+    assert 'failed' not in [c.args[2] for c in stores.status.call_args_list]
+
+
+def test_a_replayed_merge_answers_its_scopes_committed_document():
+    with _stores() as stores:
+        stores.allocation.return_value = {'document_id': 'prd_old', 'title': 'Old'}
+        assert _merge(WS, 'prd') == {'success': True, 'document_id': 'prd_old', 'title': 'Old'}
+    assert stores.allocation.call_args.kwargs['workspace'] == WorkspaceScope(WS)
+    stores.projects.query.assert_not_called()

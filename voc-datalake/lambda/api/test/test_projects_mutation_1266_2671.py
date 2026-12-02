@@ -736,7 +736,7 @@ class TestBuildingThePersonaItems:
 def test_the_avatar_call_carries_the_persona_id_and_the_project():
     with patch.object(projects, 'generate_persona_avatar', return_value={'avatar_url': 'u'}) as gen:
         assert projects._avatar_for('proj-1', 'persona_1', {'name': 'Ada'}) == {'avatar_url': 'u'}
-    gen.assert_called_once_with({'persona_id': 'persona_1', 'name': 'Ada'}, project_id='proj-1')
+    gen.assert_called_once_with({'persona_id': 'persona_1', 'name': 'Ada'}, project_id='proj-1', workspace=None)
 
 
 class TestEveryMissingAvatarIsCountedOnceAndNamed:

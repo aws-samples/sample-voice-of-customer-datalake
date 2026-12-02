@@ -17,17 +17,25 @@ decision ``dec1`` in each scope and a persona in A's project only.
 from __future__ import annotations
 
 import json
-from collections.abc import Generator
-from contextlib import contextmanager
 from typing import Any, Final, NamedTuple
 from unittest.mock import MagicMock, patch
 
 import pytest
-from test_jobs_workspace import NO_WORKSPACE, OUTSIDERS, SCOPES, WS_NONE, JobWorld
+from test_jobs_workspace import OUTSIDERS, SCOPES, JobWorld
 from test_jobs_workspace import world as job_world
-from test_product_routes_workspace import BEA, ED, NOW, P_A, P_B, P_DEP, UNKNOWN, VI, WS_A, WS_B, _pk
 from test_product_routes_workspace import DEPLOYMENT_ADMIN as DAN
+from test_product_routes_workspace import ED, NOW, P_A, P_B, P_DEP, VI, WS_A, WS_B, _pk
 from test_product_routes_workspace import world as product_world
+from workspace_route_cases import (
+    Answer,
+    a_job_started_in,
+    assert_an_outsider_gets_no_workspace,
+    assert_another_workspaces_member_gets_a_missing_projects_404,
+    assert_the_deployments_job_started,
+    call,
+    nothing_changes,
+    the_one_invoke,
+)
 
 import product_context
 import projects_handler
@@ -76,18 +84,13 @@ ROUTES: Final[dict[str, Route]] = {
 }
 
 
-def _call(world: JobWorld, name: str, claims: dict, project_id: str, ws: str | None) -> tuple[int, Any]:
-    route = ROUTES[name]
-    return world(route.method, f'/projects/{project_id}{route.rest}', claims, ws=ws, body=route.body)
+#: What an outsider's call never reaches: the project gate's read and Pursue's decision read.
+GENERATOR_GATE_READS: Final = ((projects_handler.project_gate, 'read_gate_meta'),
+                               (projects_handler.decision_records, 'stored_decision'))
 
 
-@contextmanager
-def _nothing_changes(world: JobWorld) -> Generator[None, None, None]:
-    """The block writes no row anywhere and starts no job."""
-    before = world.all_rows()
-    yield
-    assert world.all_rows() == before
-    world.invoke.assert_not_called()
+def _call(world: JobWorld, name: str, claims: dict, project_id: str, ws: str | None) -> Answer:
+    return call(world, ROUTES[name], claims, project_id, ws)
 
 
 def test_every_threaded_generator_route_has_its_isolation_case():
@@ -103,20 +106,13 @@ def test_every_threaded_generator_route_has_its_isolation_case():
 @pytest.mark.parametrize('outsider', sorted(OUTSIDERS))
 @pytest.mark.parametrize('name', sorted(ROUTES))
 def test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_and_nothing_is_touched(world, name, outsider):
-    claims, ws = OUTSIDERS[outsider]
-    with _nothing_changes(world), \
-            patch.object(projects_handler.project_gate, 'read_gate_meta', side_effect=AssertionError('gate read')), \
-            patch.object(projects_handler.decision_records, 'stored_decision',
-                         side_effect=AssertionError('decision read')):
-        assert [_call(world, name, claims, P_A, each) for each in (ws, WS_NONE)] == [NO_WORKSPACE, NO_WORKSPACE]
+    assert_an_outsider_gets_no_workspace(GENERATOR_GATE_READS, world, ROUTES[name], outsider)
 
 
 @pytest.mark.parametrize('name', sorted(ROUTES))
 def test_another_workspaces_member_gets_a_missing_projects_404(world, name):
     """B's admin, in B, addressing A's project: what a project id that exists nowhere gets, nothing started."""
-    with _nothing_changes(world):
-        refused, nowhere = (_call(world, name, BEA, project_id, WS_B) for project_id in (P_A, UNKNOWN))
-    assert (refused[0], refused) == (404, nowhere)
+    assert_another_workspaces_member_gets_a_missing_projects_404(world, ROUTES[name])
 
 
 # ── In the workspace ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -131,12 +127,9 @@ def _rows_outside(world: JobWorld, ws: str) -> tuple[list[dict], list[dict]]:
 def test_a_members_generation_starts_its_job_in_their_workspace(world, name):
     """The job row is A's; the generator's event names A and the doc_type; nothing of B or the deployment changes."""
     others = _rows_outside(world, WS_A)
-    status, answer = _call(world, name, ED, P_A, WS_A)
-    assert status in (200, 202), answer
-    job_id = answer['job_id']
-    row = world.jobs.get_item(Key={'pk': SCOPES['A'][0], 'sk': f'JOB#{job_id}'})['Item']
-    assert (row['initiated_by'], row['gsi1pk']) == ('sub-ed', f'WS#{WS_A}#STATUS#pending')
-    [(function, event)] = [entry.args for entry in world.invoke.call_args_list]
+    job_id, row = a_job_started_in(world, 'A', _call(world, name, ED, P_A, WS_A), 'sub-ed')
+    assert row['gsi1pk'] == f'WS#{WS_A}#STATUS#pending'
+    function, event = the_one_invoke(world)
     assert function == projects_handler.DOCUMENT_GENERATOR_FUNCTION
     assert (event.get('workspace_id'), event['project_id'], event['job_id'], event['doc_config']['doc_type']) == (
         WS_A, P_A, job_id, ROUTES[name].doc_type)
@@ -168,7 +161,7 @@ def test_pursue_reads_its_workspaces_decision_and_notes_the_job_there(world):
 def test_pursue_of_a_decision_only_in_another_scope_is_not_found_in_the_workspace(world):
     """The deployment's decision of the same id is not A's: A's own removed, Pursue answers 404, nothing started."""
     world.world.projects.delete_item(Key={'pk': _pk(WS_A, P_A), 'sk': 'DOC#dec1'})
-    with _nothing_changes(world):
+    with nothing_changes(world):
         status, answer = _call(world, 'pursue', ED, P_A, WS_A)
     assert (status, answer.get('error')) == (404, 'Decision not found')
 
@@ -199,7 +192,7 @@ NO_BOARDS: Final = ("Feedback board requests aren't available in workspaces yet:
 def test_a_workspace_document_asking_for_board_requests_is_refused_and_nothing_starts(world, doc_type):
     """The boards' one table is the deployment's (shared/feature_boards_store.py has no workspace path): a 400 that
     says what to do, before any job row or event."""
-    with _nothing_changes(world):
+    with nothing_changes(world):
         answer = world('POST', f'/projects/{P_A}/document', ED, ws=WS_A, body={**WITH_REQUESTS, 'doc_type': doc_type})
     assert (answer[0], answer[1].get('error')) == (400, NO_BOARDS)
 
@@ -233,7 +226,7 @@ def test_pursue_never_asks_for_board_requests():
 
 @pytest.mark.parametrize('name', sorted(ROUTES))
 def test_a_workspace_viewer_starts_none(world, name):
-    with _nothing_changes(world):
+    with nothing_changes(world):
         assert _call(world, name, VI, P_A, WS_A)[0] == 403
 
 
@@ -260,15 +253,47 @@ def test_the_product_reports_work_reads_and_saves_in_its_workspace(world):
     assert _rows_outside(world, WS_A)[1] == before[1]
 
 
+#: A product context the deployment holds under A's project id (its id-twin partition, ``PROJECT#{P_A}``): what a
+#: report that read the deployment's context would take its title and its gate from.
+TWIN_NAME: Final = 'deployment twin of alderbrook'
+
+
+def _seed_deployment_twin_context(world: JobWorld) -> None:
+    world.world.projects.put_item(Item={'pk': _pk(None, P_A), 'sk': 'PRODUCT_CONTEXT', 'product_name': TWIN_NAME,
+                                        'one_liner': 'The twin in one line', 'created_at': NOW, 'updated_at': NOW})
+
+
+def _report_in_a(body: dict | None = None) -> dict:
+    with patch('shared.converse.converse', return_value='# Product description'):
+        return product_context.generate_report(P_A, body or {}, workspace=WorkspaceScope(WS_A))
+
+
+def test_the_reports_own_context_read_is_the_workspaces_not_the_deployments_twin(world):
+    """The report's context read (its title, its gate) is A's own: the deployment's context of the same project id is
+    never its title."""
+    _seed_deployment_twin_context(world)
+    saved = _report_in_a()['document']
+    assert saved['title'] == 'Product description: alderbrook'
+    assert world.world.row(WS_A, P_A, f'PRODUCT_REPORT#{saved["document_id"]}')['title'] == saved['title']
+
+
+def test_a_workspace_project_with_nothing_to_report_is_refused_whatever_its_deployment_twin_holds(world):
+    """A's project emptied (no context, no source): the 400 that says what to add, though the deployment's twin
+    partition has fields; nothing is saved."""
+    _seed_deployment_twin_context(world)
+    for sk in ('PRODUCT_CONTEXT', 'PRODUCT_DOC#d1'):
+        world.world.projects.delete_item(Key={'pk': _pk(WS_A, P_A), 'sk': sk})
+    before = world.world.rows()
+    with pytest.raises(product_context.ValidationError, match=r'^Add at least one product context field'):
+        _report_in_a()
+    assert world.world.rows() == before
+
+
 # ── The seam off: production, unchanged ──────────────────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize('name', sorted(ROUTES))
 def test_with_the_seam_off_a_generation_starts_the_deployments_job_whatever_the_header(world, monkeypatch, name):
     monkeypatch.setattr(project_request_scope, 'RESOLVE', False)
-    status, answer = _call(world, name, DAN, P_DEP, WS_A)
-    assert status in (200, 202), answer
-    assert world.jobs.get_item(Key={'pk': SCOPES['deployment'][0], 'sk': f'JOB#{answer["job_id"]}'}).get('Item')
-    [(_, event)] = [entry.args for entry in world.invoke.call_args_list]
-    assert 'workspace_id' not in event
+    assert_the_deployments_job_started(world, _call(world, name, DAN, P_DEP, WS_A))
     assert [row for row in world.job_rows() if row['pk'].startswith('WS#')] == [
         row for row in world.job_rows() if row['sk'] == 'JOB#job_1' and row['pk'].startswith('WS#')]

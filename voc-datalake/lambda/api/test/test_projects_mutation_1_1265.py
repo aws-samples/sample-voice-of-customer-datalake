@@ -238,8 +238,10 @@ class TestModuleWiring:
 class TestWrappers:
     def test_the_avatar_wrapper_forwards_every_argument_in_order(self):
         with patch.object(projects, '_generate_persona_avatar', return_value={'avatar_url': 'u'}) as inner:
-            result = projects.generate_persona_avatar({'name': 'A'}, 'bucket', 'proj_1')
+            result = projects.generate_persona_avatar({'name': 'A'}, 'bucket', 'proj_1', workspace=None)
         assert result == {'avatar_url': 'u'}
+        # The deployment's scope is forwarded too; a workspace's avatar is skipped until 3h-S6
+        # (test_workspace_avatar_skip.py).
         inner.assert_called_once_with({'name': 'A'}, 'bucket', 'proj_1', workspace=None)
 
     def test_the_feedback_wrapper_reads_the_module_table_with_the_given_limit(self):

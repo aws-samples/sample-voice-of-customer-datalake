@@ -11,7 +11,7 @@ index partition outside it; without one (None, spelled out at every call since 7
 request is the one sent before. ``job_handler``
 reads the workspace from the job's event (shared/ws_repo.py ``event_scope``) and hands it to every job-row call; a
 work is per workspace only when its handler names it (``per_workspace``, since 3h-S8: the document generator's product
-extract, PRD, PR/FAQ and product report), and any
+extract, PRD, PR/FAQ and product report, the merger and the persona importer), and any
 other job event that names a workspace marks its own row failed and does nothing else
 (shared/project_keys.py ``PROJECT_JOB_WORK_STORE``). Nothing reads
 ``gsi1-by-status``, so no sweeper or lister has to fan out over the workspaces' status partitions.
@@ -403,6 +403,12 @@ def _require_work_in_scope(workspace: WorkspaceScope | None,
         require_deployment(workspace, PROJECT_JOB_WORK_STORE)
 
 
+def every_work(_config: Mapping[str, Any]) -> bool:
+    """``job_handler``'s ``per_workspace`` for a handler whose every work takes the job's workspace (whatever its
+    config): the merger and the persona importer since 3h-S8, part 5."""
+    return True
+
+
 def job_handler(error_message: str = 'Job execution failed', *,
                 per_workspace: Callable[[Mapping[str, Any]], bool] | None = None):
     """Decorator for async job handlers that standardizes error handling and status updates.
@@ -420,7 +426,8 @@ def job_handler(error_message: str = 'Job execution failed', *,
     no workspace raises ValueError before any row is touched) keys every job-row call: the claim, the redelivery,
     the progress, the outcome and the notice. A work ``per_workspace`` does not name fails in a workspace
     (``NotPerWorkspaceError``, the 5xx path below) before the decorated function runs; one it names runs with
-    ``ctx.workspace`` set (since 3h-S8: the document generator's product extract, PRD, PR/FAQ and product report).
+    ``ctx.workspace`` set (since 3h-S8: the document generator's product extract, PRD, PR/FAQ and product report;
+    the merger and the persona importer since its part 5).
 
     Failure contract:
         - An ApiError with a 4xx status (ValidationError, NotFoundError,

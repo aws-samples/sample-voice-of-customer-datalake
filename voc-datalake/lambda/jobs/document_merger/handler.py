@@ -28,12 +28,13 @@ from shared.document_versions import (
 from shared.feedback import query_feedback_by_date
 from shared.feedback_sampling import input_feedback_fields, input_feedback_ids
 from shared.invocation_cost import instrumented_handler
-from shared.jobs import JobContext, job_handler
+from shared.jobs import JobContext, every_work, job_handler
 from shared.logging import logger
 from shared.persona_context import personas_prompt_context
 from shared.project_keys import document_listing, project_pk
 from shared.project_writes import create_counted_project_child
 from shared.timestamps import now_iso
+from shared.ws_repo import WorkspaceScope
 
 # Prototype HTML is created only by the prototype generator. Unchecked merger
 # values, including ``prototype``, stay on the custom DOC# path.
@@ -107,8 +108,10 @@ def _personas_context(
     return persona_text or None, used_persona_ids
 
 
-def _feedback_context(feedback_table: Any, merge_config: dict) -> tuple[str | None, list[dict]]:
-    """The customer-feedback prompt block (None when no feedback) and the reviews in it, in prompt order."""
+def _feedback_context(feedback_table: Any, merge_config: dict, *,
+                      workspace: WorkspaceScope | None) -> tuple[str | None, list[dict]]:
+    """The customer-feedback prompt block (None when no feedback) and the reviews in it, in prompt order, from
+    ``workspace``'s feedback window (the deployment's for None)."""
     feedback_items = query_feedback_by_date(
         feedback_table,
         days=merge_config.get('days', 30),
@@ -118,7 +121,7 @@ def _feedback_context(feedback_table: Any, merge_config: dict) -> tuple[str | No
         # The starter's scope, captured at job start (projects_handler).
         category_scope=category_access.scope_from_config(
             merge_config.get(category_access.SCOPE_CONFIG_KEY)),
-        workspace=None,
+        workspace=workspace,
     )
     if not feedback_items:
         return None, []
@@ -131,8 +134,10 @@ def _feedback_context(feedback_table: Any, merge_config: dict) -> tuple[str | No
 
 def _save_merged_document(
     projects_table: Any, project_id: str, document_type: str, title: str, job_id: str,
-    item_fields: dict,
+    item_fields: dict, *, workspace: WorkspaceScope | None,
 ) -> Mapping[str, Any]:
+    """Save the merged document in ``workspace``'s project (a PRD / PR-FAQ versioned, anything else a counted
+    ``DOC#``); the deployment's for None."""
     if document_type in MERGE_VERSIONED_DOCUMENT_TYPES:
         return persist_versioned_document(
             projects_table,
@@ -140,27 +145,29 @@ def _save_merged_document(
             document_type,
             title,
             job_id,
-            item_fields, workspace=None,
+            item_fields, workspace=workspace,
         )
     def build(doc_id: str) -> dict:
         return {
             **item_fields,
-            'pk': project_pk(project_id, workspace=None),
+            'pk': project_pk(project_id, workspace=workspace),
             'sk': f'DOC#{doc_id}',
             'document_id': doc_id,
             'document_type': document_type,
             'title': title,
         }
 
-    return create_counted_project_child(projects_table, project_id, 'doc', build, workspace=None)
+    return create_counted_project_child(projects_table, project_id, 'doc', build, workspace=workspace)
 
 
-@job_handler(error_message='Document merge failed')
+# All of the merge's work is per workspace (3h-S8, part 5): its documents, personas, feedback and save are the job's.
+@job_handler(error_message='Document merge failed', per_workspace=every_work)
 def handle_job(ctx: JobContext, project_id: str, job_id: str, merge_config: dict) -> dict:
     """Handle async document merge job.
 
     Args:
-        ctx: Job context for progress updates
+        ctx: Job context for progress updates (``ctx.workspace``: the job's scope, None the deployment's; every read
+            and write below is that scope's)
         project_id: Project ID
         job_id: Job ID
         merge_config: Merge configuration (output_type, title, instructions, selected_document_ids, etc.)
@@ -168,6 +175,7 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, merge_config: dict
     Returns:
         Result dict with document_id and title
     """
+    workspace = ctx.workspace
     dynamodb = get_dynamodb_resource()
     projects_table = dynamodb.Table(PROJECTS_TABLE)
     feedback_table = dynamodb.Table(FEEDBACK_TABLE)
@@ -179,7 +187,7 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, merge_config: dict
     )
     if document_type in MERGE_VERSIONED_DOCUMENT_TYPES:
         existing = get_versioned_document_by_allocation(
-            projects_table, project_id, document_type, job_id, workspace=None,
+            projects_table, project_id, document_type, job_id, workspace=workspace,
         )
         if existing is not None:
             return {
@@ -193,7 +201,7 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, merge_config: dict
     selected_doc_ids = merge_config.get('selected_document_ids', [])
     selected_persona_ids = merge_config.get('selected_persona_ids', [])
 
-    resp = projects_table.query(KeyConditionExpression=Key('pk').eq(project_pk(project_id, workspace=None)))
+    resp = projects_table.query(KeyConditionExpression=Key('pk').eq(project_pk(project_id, workspace=workspace)))
     all_items = resp.get('Items', [])
 
     selected_docs = [
@@ -219,7 +227,7 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, merge_config: dict
     feedback_text, used_reviews = None, []
     if merge_config.get('use_feedback', False):
         ctx.update_progress(40, 'fetching_feedback')
-        feedback_text, used_reviews = _feedback_context(feedback_table, merge_config)
+        feedback_text, used_reviews = _feedback_context(feedback_table, merge_config, workspace=workspace)
     if feedback_text:
         context_parts.append(feedback_text)
 
@@ -238,7 +246,7 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, merge_config: dict
     ctx.update_progress(90, 'saving_document')
     now = now_iso()
     item_fields = {
-        **document_listing(project_id, now, workspace=None),
+        **document_listing(project_id, now, workspace=workspace),
         'content': content,
         'job_id': job_id,
         # Unchanged: the requested ids, in the merger's own long-standing shape.
@@ -256,7 +264,8 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, merge_config: dict
         # The reviews the merge prompt held (#236); ids only, no review text.
         **input_feedback_fields(input_feedback_ids(used_reviews)),
     }
-    item = _save_merged_document(projects_table, project_id, document_type, title, job_id, item_fields)
+    item = _save_merged_document(projects_table, project_id, document_type, title, job_id, item_fields,
+                                 workspace=workspace)
     return {'document_id': item['document_id'], 'title': item['title']}
 
 
