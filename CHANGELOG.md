@@ -18,6 +18,80 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.229.00] - 2026-12-02
+
+A citation of lines together, `path:first-last`, is kept whole (the Mac's b- check of 7.223.00, run
+01M8V6RFSDHM52JPCK331BA2ZT: the tests mapper's *divide by zero* cited only `tests/test_ops.py:18-20` and *coverage
+gaps* only `:1-20`, both dropped for their citation, and *tested operations* kept only `:3` of its five citations).
+
+### Fixed
+
+- **What went wrong:** the run's end kept a citation only as `path:line` (`knowledge/notes.py`
+  `CitationRules.valid`), so a mapper citing the lines of a test or a block together lost the citation, and a note
+  with no other lost the note. The harness's check (7.225.00) refused a span so the model re-cited single lines; the
+  b- check's run was on images before it.
+- **One reading of a cited line or span** (`runtime/outputs.py` `cited_span`): `path:line`, or `path:first-last`
+  with ASCII digits (at most 9 each) and the first line no later than the last; anything else is no citation of
+  lines. The harness's check (`write_notes`), the run's end (`CitationRules`) and the refresh's check
+  (`knowledge/understand.py` `citation_check`) all read it.
+  - The run's end keeps a span whose both ends lie in what the shard was shown (when it knows), from line 1.
+  - The refresh's check holds a kept span to the file's end by its last line.
+  - The harness's check refuses a span starting at line 0 or ending past the file's end, and one that runs
+    backwards. A span is near a name the claim gives when any of its lines is (`_near`: from one line before an
+    occurrence to fifteen after, or a definition line up to fifteen above). Its refusal shows each span as cited.
+  - `read_file`'s description says a span may be cited (`path:first-last`). The mapper's skill is unchanged.
+- **The 7.225.00 check's "a range" refusal is gone**: its test's case is now a backwards span, still refused, and a
+  bare path is refused as before, in the new words ("cite path:line or path:first-last …").
+
+### Upgrade notes
+
+- **Rebuild and push the four engineering images (v7229 or later), then deploy their digests**, as for 7.225.00: the
+  check is the harness's. The run's end and the refresh are the Lambdas'.
+
+### Tests
+
+- `runtime/test/test_engineering_ranged_citations.py` (new):
+  - `test_the_b_checks_ranged_citations_are_kept_whole`: the run's three notes, each with every citation, red on the
+    run's end before;
+  - `test_a_cited_line_or_span_is_read_one_way`: a line, a span, a span of one, line 0, backwards, no last, no first,
+    three ends, a fullwidth or an Arabic digit, no line, no path, ten digits;
+  - `test_the_run_s_end_keeps_a_span_with_both_ends_in_what_was_shown`;
+    `test_a_span_from_line_zero_is_refused_with_no_window_shown`;
+    `test_a_span_ending_past_the_largest_line_is_refused_with_no_window_shown`;
+  - `test_the_refresh_checks_a_spans_last_line`;
+  - the harness's: `test_the_harness_takes_a_span_of_the_lines_a_claim_is_about`,
+    `test_a_span_past_the_files_end_is_refused_by_its_last_line`, `test_a_span_starting_at_line_zero_is_refused`,
+    `test_a_span_is_near_a_name_when_any_of_its_lines_is`, `test_a_span_running_on_past_the_window_is_still_near`,
+    `test_a_span_holding_a_definition_line_covers_the_body_below_it`, `test_the_refusal_shows_a_span_as_it_was_cited`.
+- `runtime/test/test_engineering_citations.py` changes one case of
+  `test_a_citation_of_no_line_of_the_checkout_is_refused` (a range, now taken, becomes a backwards span) and the
+  shape refusal's words: the file's digest moves, so its 7.225.00 tests need re-evaluating.
+- Each rule has a one-part break that turns a test red at its own assertion (16 breaks). The engineering and agents
+  tests pass (9429).
+- No e2e: no screen shows a citation's shape.
+
+### Open
+
+- **A backwards span's refusal is pinned only by unregistered cases** (`[backwards]` of the read-one-way and
+  the run's-end tests, 7.225.00's `[a-backwards-span]`), which run in every validate; registering one brings it
+  into the gate (the evaluator's note; a follow-up).
+- **Watch on the next b- check:** a whole-file span cited for a claim that names a code identifier (it passes the
+  near rule by design, since a claim of absence, "percent_of has no test", the b- check's `:1-20`, cites the file
+  it read).
+- The mapper's skill (`templates/orchestration/agents/mapper/SKILL.md`) and the session mapper's prompt
+  (`knowledge/mapper.py`) still say `path:line`: a span is kept when a model writes one, and `read_file`'s
+  description says it may; telling the skill is a follow-up.
+
+### Tenet check
+
+- **Advanced:** D4 (a claim keeps the evidence its mapper cited, lines together included); 2 (an artifact cites its
+  evidence as it was read).
+- **Held:** D8 (the same checkout's files only); 4 (the rule is the server's and the harness's); 7 (no new resource
+  or call: the same reads).
+- 1, 3, 5, 6, D1-D3 and D5-D7 untouched.
+- **What it is not:** no change to what a mapper may read, no span over another file, no correction of a citation;
+  a whole-file span passes the near rule (Open).
+
 ## [7.228.00] - 2026-12-02
 
 Developer feedback on 7.05.01 (package version 7.5.1; Windows, mock mode): `npm run dev` starts on Windows again, the README says which

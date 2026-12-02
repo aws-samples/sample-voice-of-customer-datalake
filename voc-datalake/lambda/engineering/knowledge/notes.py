@@ -5,7 +5,8 @@
 
 Model output is data: a line off the schema is dropped and counted, never trusted. A citation is one of three
 shapes, each checked against what the shard itself read (``CitationRules``, narrowed per shard by the mapper):
-``path:line`` (a path of path characters, no ``..``, a line from 1; one of the shard's files, and a line it showed),
+``path:line`` or ``path:first-last`` (a path of path characters, no ``..``, lines from 1; one of the shard's files,
+and lines it showed),
 a full commit sha (one of the shard's history window), or the URL of a review comment on the connection's own
 repository (GitHub ``…/pull/<n>#discussion_r<id>``, ``#issuecomment-<id>``, ``#pullrequestreview-<id>``; GitLab
 ``…/-/merge_requests/<n>#note_<id>``) that appears in the shard's pull request page; nothing else: no other host, no
@@ -29,7 +30,7 @@ from engineering.knowledge.workspaces import ROOT
 from engineering.quality_gate.text import redact
 from engineering.runtime.outputs import NOTE_KINDS as KINDS
 from engineering.runtime.outputs import NOTE_SCHEMA as SCHEMA
-from engineering.runtime.outputs import is_cited_path
+from engineering.runtime.outputs import cited_span, is_cited_path
 from engineering.workspace.findings import schema_line
 from engineering.workspace.layout import SHA
 from shared.pii_redaction import redact_text
@@ -74,13 +75,17 @@ class CitationRules:
                     and (self.urls is None or citation in self.urls))
         if SHA.fullmatch(citation):
             return self.shas is None or citation in self.shas
-        path, _, line = citation.rpartition(':')
+        # (the Mac's b- check of 7.223.00) a line or a span of lines, ``path:first-last``, each end held to the rules
+        span = cited_span(citation)
+        if span is None:
+            return False
+        path, first, last = span
         # A path is repository text too: one that reads as personal data (an e-mail address) is not cited.
         shown = (self.lines or {}).get(path)
-        return (line.isdigit() and redact_text(path).text == path and 0 < int(line) <= 10_000_000
+        return (redact_text(path).text == path and first > 0 and last <= 10_000_000
                 and is_cited_path(path)
                 and (self.paths is None or path in self.paths)
-                and (shown is None or shown[0] <= int(line) <= shown[1]))
+                and (shown is None or (shown[0] <= first and last <= shown[1])))
 
     def comment_urls(self, text: str) -> set[str]:
         """The review comment URLs of the connection's repository that ``text`` (a pull request read) holds."""

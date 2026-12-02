@@ -1,0 +1,96 @@
+---
+item: 7.229.00
+test: voc-datalake/lambda/engineering/runtime/test/test_engineering_ranged_citations.py::test_the_run_s_end_keeps_a_span_with_both_ends_in_what_was_shown[inside]
+digest: 5fb985b5798b7b20fd701fcfab6c468b9262392d2dfcdcfc36664cac033bc651
+verdict: ACCEPT
+evaluator: voc-eval/137
+author: voc-mp-b/author
+sha: ec52a0d28
+tree: f48fa009d94eb31027e15c11b762160c14ac8ddb
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+A citation of lines together, `path:first-last`, is kept whole (the Mac's b- check of 7.223.00, where ranged citations were dropped): one reading of a line or span (`outputs.cited_span`, a backwards span none) at the harness's write_notes check, the run's end and the refresh's check; a span is kept when both ends lie in what was shown, refused past the file's end by its last line or from line 0, and near a name when any of its lines is; the refusal shows a span as it was cited.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q 'voc-datalake/lambda/engineering/runtime/test/test_engineering_ranged_citations.py::test_the_run_s_end_keeps_a_span_with_both_ends_in_what_was_shown[inside]'
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at ec52a0d28, the carry's base.
+
+## Break
+
+The run's end refuses a span ending on the last line it showed.
+
+```diff
+diff --git a/voc-datalake/lambda/engineering/knowledge/notes.py b/voc-datalake/lambda/engineering/knowledge/notes.py
+--- a/voc-datalake/lambda/engineering/knowledge/notes.py
++++ b/voc-datalake/lambda/engineering/knowledge/notes.py
+@@ -85,7 +85,7 @@
+         return (redact_text(path).text == path and first > 0 and last <= 10_000_000
+                 and is_cited_path(path)
+                 and (self.paths is None or path in self.paths)
+-                and (shown is None or (shown[0] <= first and last <= shown[1])))
++                and (shown is None or (shown[0] <= first and last < shown[1])))
+ 
+     def comment_urls(self, text: str) -> set[str]:
+         """The review comment URLs of the connection's repository that ``text`` (a pull request read) holds."""
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_ranged_citations.py F [100%]
+voc-datalake/lambda/engineering/runtime/test/test_engineering_ranged_citations.py:63: in test_the_run_s_end_keeps_a_span_with_both_ends_in_what_was_shown
+E   AssertionError: assert False is True
+E    +  where False = valid('src/a.py:3-9')
+E    +    where valid = CitationRules(host='github', web_url='https://github.com/example/app', paths=None, shas=None, urls=None, lines={'src/a.py': (2, 9)}).valid
+FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_ranged_citations.py::test_the_run_s_end_keeps_a_span_with_both_ends_in_what_was_shown[inside]
+========================= 1 failed, 1 warning in 0.27s =========================
+```
+
+## Green
+
+After `notes.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_ranged_citations.py . [100%]
+========================= 1 passed, 1 warning in 0.23s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_ranged_citations.py . [100%]
+========================= 1 passed, 1 warning in 0.23s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/runtime/test/test_engineering_ranged_citations.py . [100%]
+========================= 1 passed, 1 warning in 0.23s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** The run s end keeps a span with both ends in what was shown.
+- **Real path.** The real `cited_span`, `CitationRules`, the refresh's `citation_check`, and the harness's `write_notes` over a real checkout in a temporary folder, with the run's end over moto; nothing of the rules mocked.
+- **Not a tautology.** The expected spans, refusals and kept citations are the test's literals over its own files, not values computed.
+- **Fails on the break.** With the break (the run's end refuses a span ending on the last line it showed), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/137 on voc-lead's carry of voc-mp-b's ec51f6ac7 as 7.229.00 (tree a50d2e58, at ec52a0d28), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/137 after voc-lead's landing fix (tree f48fa009, at ec52a0d28): the test file's helper `_cited` now builds its pack through 7.226.00's `_tests_pack` (jscpd's clone), which moved its digest; the steps and every assertion are the same. The Break, Red and Green above are this run's.

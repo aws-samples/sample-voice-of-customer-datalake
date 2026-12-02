@@ -122,6 +122,24 @@ def is_cited_path(path: str) -> bool:
     return CITED_PATH.fullmatch(path) is not None and '..' not in parts and '' not in parts
 
 
+_SPAN: Final = re.compile(r'([0-9]{1,9})(?:-([0-9]{1,9}))?')
+
+
+def cited_span(citation: str) -> tuple[str, int, int] | None:
+    """(the Mac's b- check of 7.223.00, where `tests/test_ops.py:18-20` and `:1-20` were dropped) A ``path:line`` or
+    ``path:first-last`` citation as its path and its first and last line (one line: both the same); None for any
+    other shape, a span that runs backwards among them. Line 0 is returned: the readers say it names no line. The one
+    reading of a cited line for the harness's check (``write_notes``), the run's end (knowledge/notes.py
+    ``CitationRules``) and the refresh's (knowledge/understand.py ``citation_check``)."""
+    path, _, lines = citation.rpartition(':')
+    match = _SPAN.fullmatch(lines)
+    if not path or match is None:
+        return None
+    first = int(match[1])
+    last = int(match[2]) if match[2] is not None else first
+    return (path, first, last) if first <= last else None
+
+
 def numbered(text: str, first: int = 1) -> str:
     """``text`` with each line shown as ``<n>| <line>``, from ``first``, as a citation names it (``lines_of``)."""
     return '\n'.join(f'{n:>6}| {line}' for n, line in enumerate(lines_of(text), start=first))

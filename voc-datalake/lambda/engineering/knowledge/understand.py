@@ -22,6 +22,7 @@ from engineering.knowledge.shards import Budget, Entry, file_shards, history_sha
 from engineering.knowledge.store import Actor, PackStore, PackVersion
 from engineering.knowledge.workspaces import ROOT, Package
 from engineering.quality_gate.models import ModelClient
+from engineering.runtime.outputs import cited_span
 from engineering.workspace.layout import agent_shard_key, parse_agent_key
 from engineering.workspace.store import WorkspaceStore
 
@@ -93,8 +94,8 @@ def _owner(path: str, packages: Collection[str]) -> str:
 def citation_check(sources: Sources, package: str = ROOT, packages: Collection[str] = ()
                    ) -> Callable[[str], bool | None]:
     """Whether the refresh's commit holds a kept ``path:line`` citation (7.210.00): False when a path of ``package``
-    (``packages``: every package's path, to tell its files from another's) is not among its files, or the line is
-    past the file's end as the mapper numbers lines; True when it is there; None when not known (a commit, a review
+    (``packages``: every package's path, to tell its files from another's) is not among its files, or the line
+    (a span's last, ``path:first-last``) is past the file's end as the mapper numbers lines; True when it is there; None when not known (a commit, a review
     comment, another package's path, which a person's edit may cite, a file that cannot be read, or past the read
     bounds). Each file is read once."""
     sizes = {entry.ref: entry.size for entry in sources.files}
@@ -103,9 +104,10 @@ def citation_check(sources: Sources, package: str = ROOT, packages: Collection[s
 
     def check(citation: str) -> bool | None:
         nonlocal spent
-        path, _, line = citation.rpartition(':')
-        if citation.startswith('https://') or not path or not (line.isascii() and line.isdigit()) or int(line) < 1:
+        span = None if citation.startswith('https://') else cited_span(citation)
+        if span is None or span[1] < 1:
             return None
+        path, _, last = span
         if path not in sizes:
             return False if _owner(path, packages) == package else None
         if path not in lengths:
@@ -117,7 +119,7 @@ def citation_check(sources: Sources, package: str = ROOT, packages: Collection[s
             text = sources.read(path)
             lengths[path] = None if text is None else line_count(text)
         length = lengths[path]
-        return None if length is None else int(line) <= length
+        return None if length is None else last <= length
 
     return check
 

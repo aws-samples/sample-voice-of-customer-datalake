@@ -134,8 +134,8 @@ def test_the_right_lines_are_written(tmp_path: Path) -> None:
 @pytest.mark.parametrize(('citation', 'said'), [
     ('calculator/ops.py:26', "past the file's end (it has 25 lines)"),
     ('calculator/ops.py:0', 'lines are numbered from 1'),
-    ('calculator/ops.py:18-19', 'cite one line as path:line (no range)'),
-    ('calculator/ops.py', 'cite one line as path:line (no range)'),
+    ('calculator/ops.py:19-18', 'cite path:line or path:first-last'),
+    ('calculator/ops.py', 'cite path:line or path:first-last'),
     ('calculator/gone.py:1', 'no such file in the checkout'),
     ('calculator/gone/a.py:1', 'no such file in the checkout'),
     ('../etc/passwd:1', 'name the path as the checkout does'),
@@ -143,7 +143,7 @@ def test_the_right_lines_are_written(tmp_path: Path) -> None:
     ('./calculator/ops.py:3', 'name the path as the checkout does'),
     ('calculator//ops.py:3', 'name the path as the checkout does'),
     ('calculator/my ops.py:3', 'name the path as the checkout does'),
-], ids=['past-the-end', 'line-zero', 'a-range', 'a-bare-path', 'no-such-file', 'no-such-folder', 'outside',
+], ids=['past-the-end', 'line-zero', 'a-backwards-span', 'a-bare-path', 'no-such-file', 'no-such-folder', 'outside',
        'absolute', 'dot-segment', 'empty-segment', 'a-space'])
 def test_a_citation_of_no_line_of_the_checkout_is_refused(tmp_path: Path, citation: str, said: str) -> None:
     w = _mapper(tmp_path)

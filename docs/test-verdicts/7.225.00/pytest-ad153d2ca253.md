@@ -1,12 +1,12 @@
 ---
 item: 7.225.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py::test_the_mappers_read_shows_each_lines_number
-digest: a2427cad7a4655bbec918b92fd08c75a63926809ce19ef3fcaedd94eb3ce02ab
+digest: 1cf68e21094b98f8e91c62099d87ef757c4fc1b37b6f52144a73f03d2e131467
 verdict: ACCEPT
-evaluator: voc-eval/133
+evaluator: voc-eval/137
 author: voc-mp-b/author
-sha: 9d53c124f
-tree: 28ff6acfbbf40889aa6a7a23c414c81237b170c3
+sha: ec52a0d28
+tree: a50d2e580f3adedff730b3b62f8fd29f3159a37a
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ A mapper reads numbered lines, and each `path:line` citation is checked against 
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py::test_the_mappers_read_shows_each_lines_number
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 9d53c124f, the carry's base.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at ec52a0d28, the carry's base.
 
 ## Break
 
@@ -53,10 +53,10 @@ diff --git a/voc-datalake/lambda/engineering/runtime/harness/tools.py b/voc-data
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py F [100%]
 voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py:58: in test_the_mappers_read_shows_each_lines_number
-E   assert '    18|     if b == 0:' in '<<<DATA file:calculator/ops.py 6637df62162e51df>>>\n"""Calculator operations."""\n\n\ndef add(a, b):\n    return a + ..."percent_of(15, 200) == 30."""\n    return value * pct / 100\n\n<<<END DATA file:calculator/ops.py 6637df62162e51df>>>'
-E    +  where '<<<DATA file:calculator/ops.py 6637df62162e51df>>>\n"""Calculator operations."""\n\n\ndef add(a, b):\n    return a + ..."percent_of(15, 200) == 30."""\n    return value * pct / 100\n\n<<<END DATA file:calculator/ops.py 6637df62162e51df>>>' = ToolResult(text='<<<DATA file:calculator/ops.py 6637df62162e51df>>>\n"""Calculator operations."""\n\n\ndef add(a, b):\...\n\n<<<END DATA file:c
+E   assert '    18|     if b == 0:' in '<<<DATA file:calculator/ops.py c728f1fb41c1fb4b>>>\n"""Calculator operations."""\n\n\ndef add(a, b):\n    return a + ..."percent_of(15, 200) == 30."""\n    return value * pct / 100\n\n<<<END DATA file:calculator/ops.py c728f1fb41c1fb4b>>>'
+E    +  where '<<<DATA file:calculator/ops.py c728f1fb41c1fb4b>>>\n"""Calculator operations."""\n\n\ndef add(a, b):\n    return a + ..."percent_of(15, 200) == 30."""\n    return value * pct / 100\n\n<<<END DATA file:calculator/ops.py c728f1fb41c1fb4b>>>' = ToolResult(text='<<<DATA file:calculator/ops.py c728f1fb41c1fb4b>>>\n"""Calculator operations."""\n\n\ndef add(a, b):\...\n\n<<<END DATA file:c
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py::test_the_mappers_read_shows_each_lines_number
-========================= 1 failed, 1 warning in 0.22s =========================
+========================= 1 failed, 1 warning in 0.38s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `tools.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [100%]
-========================= 1 passed, 1 warning in 0.18s =========================
+========================= 1 passed, 1 warning in 0.22s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [100%]
-========================= 1 passed, 1 warning in 0.18s =========================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [100%]
-========================= 1 passed, 1 warning in 0.19s =========================
+========================= 1 passed, 1 warning in 0.21s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_citations.py . [10
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/133 on voc-lead's carry of voc-mp-b's 5f973e802 as 7.225.00 (tree 28ff6acf, at 9d53c124f), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/137 on voc-lead's carry of voc-mp-b's ec51f6ac7 as 7.229.00 (tree a50d2e58, at ec52a0d28): its file changed one case of another test (a range, now taken, became a backwards span) and the shape refusal's words, which moved its digest; this test is unchanged. The Break, Red and Green above are this run's.

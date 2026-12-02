@@ -67,6 +67,7 @@ from engineering.runtime.outputs import (
     PULL_REQUEST_READY,
     SEVERITIES,
     STOP_REASON,
+    cited_span,
     encode_package,
     is_cited_path,
     is_submitted_patch,
@@ -167,7 +168,7 @@ def _note(item: Mapping[str, Any], package: str) -> dict[str, Any]:
     citations = item.get('citations')
     if (not isinstance(citations, list) or not 0 < len(citations) <= MAX_CITATIONS
             or not all(isinstance(c, str) and 0 < len(c) <= 600 for c in citations)):
-        raise ValueError(f'a note cites 1-{MAX_CITATIONS} places (path:line)')
+        raise ValueError(f'a note cites 1-{MAX_CITATIONS} places (path:line or path:first-last)')
     return {'schema': NOTE_SCHEMA, 'kind': item['kind'], 'package': package,
             'subject': _text(item, 'subject', 80, required=False), 'claim': _text(item, 'claim', MAX_CLAIM),
             'citations': list(citations)}
@@ -184,7 +185,8 @@ MAX_CITATION_PROBLEMS: Final = 20
 #: name after a dot, a ``/`` or a ``:`` is a member's, a path's or a module's part: its own definition may be anywhere.
 _IDENTIFIER: Final = re.compile(r'(?<![\w./:])[A-Za-z_]\w*(?:\(\))?')
 _CODE_SPAN: Final = re.compile(r'`([^`\n]*)`')
-#: The citations the run's end keeps (knowledge/notes.py ``CitationRules``) besides ``path:line``: a full commit sha
+#: The citations the run's end keeps (knowledge/notes.py ``CitationRules``) besides ``path:line`` and
+#: ``path:first-last``: a full commit sha
 #: (runtime/checkpoints.py's ``SHA``) and a review comment's URL (its host's own shape, checked there).
 
 
@@ -203,13 +205,15 @@ _DEFINITION: Final = re.compile(r'\s*(?:(?:export|default|async|pub(?:\([\w:]+\)
                                 r'(?:def|class|function|fn|func|impl|struct|enum|interface|trait|fun)\b')
 
 
-def _near(cited: int, occurs: int, lines: Sequence[str]) -> bool:
-    """A cited line is at an occurrence of a name: at most ``BEFORE_LINES`` before it or ``AFTER_LINES`` after it, or
-    a definition line (``_DEFINITION``) at most ``AFTER_LINES`` above it (a claim about a function may cite its
-    ``def``; review round 1)."""
-    if occurs - BEFORE_LINES <= cited <= occurs + AFTER_LINES:
+def _near(first: int, last: int, occurs: int, lines: Sequence[str]) -> bool:
+    """A cited line, or any line of a cited span ``first``-``last`` (one line: both the same), is at an occurrence of a
+    name: at most ``BEFORE_LINES`` before it or ``AFTER_LINES`` after it, or a definition line (``_DEFINITION``) at
+    most ``AFTER_LINES`` above it (a claim about a function may cite its ``def``; review round 1)."""
+    if first <= occurs + AFTER_LINES and last >= occurs - BEFORE_LINES:
         return True
-    return cited < occurs <= cited + AFTER_LINES and bool(_DEFINITION.match(lines[cited - 1]))
+    # (the span's lines that may be a definition above the occurrence: at most AFTER_LINES of them)
+    return any(_DEFINITION.match(lines[cited - 1])
+               for cited in range(max(first, occurs - AFTER_LINES), min(last, occurs - 1) + 1))
 
 
 def _occurs(name: str, lines: Sequence[str]) -> list[int]:
@@ -219,15 +223,18 @@ def _occurs(name: str, lines: Sequence[str]) -> list[int]:
 
 
 def _cited_line(citation: str, texts: dict[str, list[str] | None],
-                read: Callable[[str], str]) -> tuple[str, int] | str | None:
-    """A citation's file and line when it names a line of the checkout (``texts`` keeps each file read, ``None`` for
-    one the checkout does not hold), what is wrong with it otherwise, and ``None`` for a sha or a URL (not checked
-    further here)."""
+                read: Callable[[str], str]) -> tuple[str, int, int] | str | None:
+    """A citation's file and its first and last line when it names lines of the checkout (``path:line``, or
+    ``path:first-last`` since the Mac's b- check of 7.223.00; ``texts`` keeps each file read, ``None`` for one the
+    checkout does not hold), what is wrong with it otherwise, and ``None`` for a sha or a URL (not checked further
+    here)."""
     if citation.startswith('https://') or SHA.fullmatch(citation):
         return None
-    path, _, number = citation.rpartition(':')
-    if not path or not (number.isascii() and number.isdigit()):
-        return 'cite one line as path:line (no range), a full commit sha or a review comment\'s URL'
+    span = cited_span(citation)
+    if span is None:
+        return ('cite path:line or path:first-last (the first line no later than the last), a full commit sha or a '
+                'review comment\'s URL')
+    path, first, last = span
     if not is_cited_path(path) or '.' in path.split('/'):
         # (the run's end drops any other path unseen; a "." segment names no listed path: review round 2)
         return ('name the path as the checkout does: letters, digits and _ . / @ + - only, relative, no ./, // '
@@ -241,11 +248,11 @@ def _cited_line(citation: str, texts: dict[str, list[str] | None],
     lines = texts[path]
     if lines is None:
         return 'no such file in the checkout'
-    if int(number) == 0:
+    if first == 0:
         return 'lines are numbered from 1'
-    if int(number) > len(lines):
+    if last > len(lines):
         return f'past the file\'s end (it has {len(lines)} lines)'
-    return path, int(number)
+    return path, first, last
 
 
 def citation_problems(rows: Sequence[Mapping[str, Any]], read: Callable[[str], str]) -> list[str]:
@@ -254,25 +261,27 @@ def citation_problems(rows: Sequence[Mapping[str, Any]], read: Callable[[str], s
     when there is none): a file that is not the checkout's, a line past its end, and a code identifier the claim names
     that occurs in a cited file but where none of the note's citations of that file lies near (``_near``: around an
     occurrence, or the definition line above it; naming the lines where it does occur), and a citation of none of the
-    shapes the run's end keeps (a range, a bare path: it would drop the citation unseen; review round 2). A commit's
+    shapes the run's end keeps (a bare path, a span that runs backwards: it would drop the citation unseen; review
+    round 2; a span ``path:first-last`` is kept since the Mac's b- check of 7.223.00). A commit's
     sha and a comment's URL are not checked further here. Empty: every citation holds."""
     problems: list[str] = []
     texts: dict[str, list[str] | None] = {}
     for index, row in enumerate(rows, start=1):
-        cited: dict[str, list[int]] = {}
+        cited: dict[str, list[tuple[int, int]]] = {}
         for citation in row['citations']:
             line = _cited_line(citation, texts, read)
             if isinstance(line, str):
                 problems.append(f'note {index}: {citation}: {line}')
             elif line is not None:
-                cited.setdefault(line[0], []).append(line[1])
+                cited.setdefault(line[0], []).append((line[1], line[2]))
         for name in _identifiers(str(row['claim'])):
-            for path, numbers in cited.items():
+            for path, spans in cited.items():
                 lines = texts[path] or []
                 where = _occurs(name, lines)
-                if where and not any(_near(n, w, lines) for n in numbers for w in where):
+                if where and not any(_near(first, last, w, lines) for first, last in spans for w in where):
+                    shown = ', '.join(str(first) if first == last else f'{first}-{last}' for first, last in spans)
                     problems.append(f'note {index}: {name} is not at its citations of {path} '
-                                    f'({", ".join(map(str, numbers))}); it is on line(s) '
+                                    f'({shown}); it is on line(s) '
                                     f'{", ".join(map(str, where[:10]))} (or add a citation of the definition line of the body '
                                     'it is in)')
     return problems[:MAX_CITATION_PROBLEMS]

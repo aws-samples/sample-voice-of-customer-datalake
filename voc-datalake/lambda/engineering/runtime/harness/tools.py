@@ -368,7 +368,7 @@ NUMBERED_ROLES: Final = frozenset({'mapper'})
 
 READ_TOOLS: Final = (
     ToolSpec('read_file', 'Read one file of the checkout. With `numbered`, each line is shown as `<n>| <line>`, '
-             'numbered as git numbers it: cite `path:line` by those numbers.',
+             'numbered as git numbers it: cite `path:line` (or `path:first-last` for lines together) by those numbers.',
              {'path': _PATH, 'numbered': {'type': 'boolean', 'description': 'Show each line with its number.'}},
              ('path',)),
     ToolSpec('list_files', 'List a directory of the checkout ("" for its root).', {'path': _PATH}),
