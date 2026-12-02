@@ -53,15 +53,19 @@ from engineering.quality_gate.text import data_block, nonce
 from engineering.rows import get_row, partition_rows, transact_or_refuse
 from engineering.rows import number_value as _number
 from engineering.rows import text_value as _text
-from engineering.workspace.layout import CONNECTION, SHA, LayoutError, encode_package, knowledge_key
+from engineering.workspace.layout import CONNECTION, SHA, LayoutError, decode_package, encode_package, knowledge_key
 from engineering.workspace.store import WorkspaceStore
 from shared.aws import is_conditional_check_failure
+from shared.logging import logger
 
 DRAFT, APPROVED, REJECTED = 'draft', 'approved', 'rejected'
 #: The longest reason a rejection keeps (the Agents API's bound on a decision's reason).
 MAX_REJECT_REASON: Final = 500
 PACK_OBJECT = 'pack.json'
 RUN_PREFIX: Final = 'KPACKRUN#'
+#: (the fan-out fix) At most this many of a connection's KPACK# rows are read to list its packages, as the knowledge
+#: overview reads them (shared/agents_engineering_knowledge_routes.py MAX_PACK_ROWS).
+MAX_LISTED_ROWS: Final = 5_000
 #: Every attribute a run's drafts write (the counter's ``versions``, a version's row, the run's ``KPACKRUN#`` row and its
 #: ``drafted`` and ``failed`` outcomes): all the runtime's grant lets it put in a repository's partition for them
 #: (lib/stacks/engineering-runtime-grants.ts ``PACK_DRAFT_ATTRIBUTES``; a test holds the two equal). Never an
@@ -292,6 +296,26 @@ class PackStore:
         if item is None:
             raise PackNotFound('no such version')
         return PackVersion.from_item(item)
+
+    def packages(self, ws: str, connection: str) -> tuple[str, ...]:
+        """The connection's packages that have a pack (any version, draft or approved), sorted: the KPACK# counter rows
+        of its partition, read at most ``MAX_LISTED_ROWS`` deep (the versions' rows share the prefix). A segment the
+        store would never write is skipped."""
+        rows = partition_rows(self.client, self.table, repo_pk(ws, connection), 'KPACK#', max_items=MAX_LISTED_ROWS)
+        if len(rows) >= MAX_LISTED_ROWS:
+            # (packages later in key order may be missing from the list: said, never silent; review round 1)
+            logger.warning('knowledge packs: the package listing reached its row cap; later packages may be left out',
+                           extra={'connection_id': connection, 'cap': MAX_LISTED_ROWS})
+        found: set[str] = set()
+        for item in rows:
+            sk = item['sk']['S']
+            if sk.count('#') != 1:
+                continue
+            try:
+                found.add(decode_package(sk.removeprefix('KPACK#')))
+            except LayoutError:
+                continue
+        return tuple(sorted(found))
 
     def versions(self, ws: str, connection: str, package: str) -> list[PackVersion]:
         """Every version of the package, oldest first (D1: none is ever replaced)."""

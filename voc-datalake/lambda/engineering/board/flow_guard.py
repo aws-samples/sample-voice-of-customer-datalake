@@ -16,7 +16,8 @@ A run without a flow is as before: a post or launch names no step, and the coord
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping, Sequence
+import posixpath
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
@@ -26,9 +27,10 @@ from engineering.connectors.identity import WORKSPACE
 from engineering.flow.assertion_record import Read, record_assertions
 from engineering.flow.conductor import Flow, FlowError, Plan
 from engineering.flow.ledger import FINAL_GO_ROLE, GATE_RUNNER_ROLE, ReadRecord, checked_go, newest_record
-from engineering.flow.record import DONE, FAN_OUT, FlowRecord, step_sk
+from engineering.flow.record import ADDED, DONE, FAN_OUT, FlowRecord, step_sk
 from engineering.runtime.checkout import check_sparse_path
 from engineering.runtime.interface import RuntimeRefused
+from shared.logging import logger
 
 NO_FLOW = 'this run follows no flow: a task names no step (the coordinator plans from the run\'s goal)'
 #: The longest step id the board takes (shared/workflow_schema.py's ids are at most 64 characters), and shard.
@@ -97,15 +99,26 @@ def _path(path: str) -> str:
         raise BoardError('invalid', str(exc)[:200]) from exc
 
 
+def _plain(path: str) -> bool:
+    """``path`` is a shard as the map takes one: a plain repository path in its one normal form."""
+    try:
+        return check_sparse_path(path) == path == posixpath.normpath(path)
+    except RuntimeRefused:
+        return False
+
+
 class FlowGuard:
-    def __init__(self, store: BoardStore, read: ReadRecord | None = None, outputs: Read | None = None) -> None:
+    def __init__(self, store: BoardStore, read: ReadRecord | None = None, outputs: Read | None = None, *,
+                 packaged: Callable[[str], Sequence[str]] | None = None) -> None:
         """``read``: a gate record by its key (``ledger.read_gate_record`` on the workspace), so a quality gate's
         verdict is the GO ledger's; without it, a gate whose final go ended is never taken for a GO. ``outputs``: a
         task's recorded output by its key (7.51.00), which a done step's assertions read (``assertion_record.py``);
-        without it, none are recorded."""
+        without it, none are recorded. ``packaged`` (the fan-out fix): the packages the run's connection already has
+        a pack for, which a map step by packages always covers (none: the coordinator's list stands)."""
         self.store = store
         self.read = read
         self.outputs = outputs
+        self.packaged = packaged
         self.record = FlowRecord(store.client, store.table)
 
     def _flow(self, run_id: str) -> Flow | None:
@@ -238,12 +251,37 @@ class FlowGuard:
             raw = body.get('shards')
             if not isinstance(raw, list) or not all(isinstance(shard, str) for shard in raw):
                 raise BoardError('invalid', '"shards" is a list of repository paths')
-            shards = [_path(shard) for shard in raw]
+            # (the fan-out fix: each path in its one normal form, so `./calculator` is the package `calculator`, whose
+            # pack it is, never a second package of its own; a duplicate after it is refused as any is)
+            shards = [posixpath.normpath(_path(shard)) for shard in raw]
             refusal = plan.fan_out_refusal(step, shards)
             if refusal is not None:
                 raise BoardError('conflict', refusal)
-            recorded = self.record.record(WORKSPACE, run_id, step, FAN_OUT, actor=actor, at=at, shards=shards)
+            shards, added = self._with_packaged(run_id, plan, step, shards)
+            recorded = self.record.record(WORKSPACE, run_id, step, FAN_OUT, actor=actor, at=at, shards=shards,
+                                          extra={ADDED: json.dumps(added)} if added else None)
+            after = self.plan(run_id)
+            return {'step': step, 'recorded': recorded, 'shards': shards, 'added': added,
+                    'flow': None if after is None else after.view()}
         else:
             raise BoardError('invalid', '"action" is complete or fan_out')
         after = self.plan(run_id)
         return {'step': step, 'recorded': recorded, 'flow': None if after is None else after.view()}
+
+    def _with_packaged(self, run_id: str, plan: Plan, step: str, shards: list[str]) -> tuple[list[str], list[str]]:
+        """(the fan-out fix, the b- check of 7.218.00) A map step by packages covers every package the run's
+        connection already has a pack for, whatever the coordinator listed: its shards, then those it left out, in
+        order, up to the step's ``shard_cap``; and which were added. A refresh so never skips a package it has
+        knowledge of (the coordinator once listed calculator only, and tests' notes were lost)."""
+        flow_step = plan.flow.steps[step]
+        if self.packaged is None or flow_step.params.get('shard_by') != 'packages':
+            return shards, []
+        cap = int(flow_step.params.get('shard_cap', 200))
+        # (the shards are normal already, `step`; a stored path the shard rule refuses is never added, since its
+        # mapper's task could never be posted and the map would wait for it for ever)
+        missing = [package for package in self.packaged(run_id) if package not in shards and _plain(package)]
+        added = missing[:max(0, cap - len(shards))]
+        if len(added) < len(missing):
+            logger.warning('engineering board: a map step\'s shard cap left packages with a pack out', extra={
+                'run_id': run_id, 'step': step, 'left_out': len(missing) - len(added), 'cap': cap})
+        return [*shards, *added], added

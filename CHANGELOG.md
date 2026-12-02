@@ -18,6 +18,112 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.223.00] - 2026-12-02
+
+A refresh never skips a package that already has a knowledge pack, a note reaches the package it is about, and every
+note a run's end drops is reported (the Mac's b- check of 7.218.00, run 01M8TR1E, ~/reports/voc-7218-live-verdict.txt:
+P2's data loss, by a new cause).
+
+### Fixed
+
+- **What went wrong:**
+  - The map step's packages were the coordinator model's choice. Its skill says to list them with list_files and
+    record them with `fan_out`, and in that run it listed `calculator` only.
+  - The connection's `tests` pack got no mapper. The one mapper read tests/ too, so its notes about tests/ were
+    labelled `calculator` (7.216.00's harness rule).
+  - The run's end dropped them with the package-prefix citation rule, counted, never reported. 7.216.00's re-attribution
+    and its "undrafted fanned-out package" report were never reached.
+- **A map step by packages covers every package that already has a pack.**
+  - The board, not the model, adds them (`board/flow_guard.py` `_with_packaged`). The fan-out takes the coordinator's
+    shards, then each package the connection has a pack for (any version, draft or approved: `PackStore.packages`)
+    that it left out, in order, up to the step's `shard_cap`.
+  - The fan-out row records which it added (`flow.record.ADDED`), and the answer names them. The coordinator's
+    `fan_out` tool tells the model to post a task for each.
+  - A first run has no packs, so the model's list stands. A map by history or by a pull request's pages gets nothing
+    added.
+  - The coordinator's shards are recorded in their one normal form, so `./calculator` listed is the package
+    `calculator`, whose pack it is, never a second package that drafts nothing (the commit review's must-fix). A
+    stored package the shard rule refuses is never added: its mapper's task could never be posted, and the map would
+    wait for it for ever.
+  - Packages the cap leaves out are logged with their count. A pack listing that reaches its row cap
+    (`MAX_LISTED_ROWS`; versions share the KPACK# prefix) is logged too, never silent.
+  - A pack listing that fails fails the `fan_out` before any row is written: the step stays ready, and the
+    coordinator's retry lists again. This fails closed, since a map that cannot know its packages records nothing.
+- **A note goes to the package it is about.** At a run's end, a note none of whose path citations lies in its own
+  package, and all of which lie in one other package that a mapper of the run recorded notes for, is moved to that
+  package's draft and relabelled (`runtime/understand_end.py` `_route`). Those are exactly the notes the
+  package-prefix rule would drop.
+  - A note citing any path of its own package stays. So the root's notes, and a parent package's, never move into a
+    package nested in them (review round 1).
+  - The moved note's draft names the mapper that wrote it beside the package's own (D4).
+  - Each notes object stays an object of its own, so `parse_notes`' bounds hold per object as before. A line the
+    relabel would put past the line bound stays where it was.
+  - A note about a package with no mapper is dropped, as before, even when the root is mapped. The run's end has no
+    layout, so a path in no mapped package may lie in a package of its own, and a note about it never moves to the
+    root (round 2).
+- **Every dropped note is reported.** The run's end logs each one: its run, its package, its mapper tasks, its subject
+  and why it was dropped (`notes.NoteBatch.dropped_subjects`, the package, citation and cap drops). At most 50 are
+  logged one by one per notes object, then a count.
+  - No claim text goes in the log. The subject is model-written but bounded: at most 80 characters of
+    `[a-z0-9 ._-]`, redacted.
+  - A line off the schema has no subject and is only counted, as before.
+  - A package the board added for its pack and left empty says so (`added_for_its_pack`), so an empty package reads
+    as empty, the package perhaps removed from the repository, never as missing.
+  - Reporting drops on the run's row is a stored-data change, left for later if the Mac asks (voc-lead's 07:15).
+
+### Upgrade notes
+
+- **Rebuild and push the four engineering images (v7223 or later), then deploy their digests**, as for 7.216.00: the
+  coordinator's `fan_out` answer is the harness's. The board's union and the run's end are the Lambdas' and need only
+  the deploy. The Mac's b- check of P2 needs both.
+
+### Tests
+
+- `board/test/test_fanout_packs.py` (new):
+  - `test_a_package_with_a_pack_the_coordinator_left_out_is_fanned_out_too`: the b- check's case, calculator listed
+    and tests packaged. Red with the board's union removed (the code before).
+  - `test_the_coordinators_list_stands_when_it_covers_every_packaged_package_or_none_is_known`;
+  - `test_a_map_by_anything_but_packages_gets_no_package_added`;
+  - `test_the_added_packages_stop_at_the_steps_shard_cap_and_those_left_out_are_logged`;
+  - `test_a_package_listed_by_another_spelling_of_its_path_is_its_one_package`;
+  - `test_a_stored_package_the_shard_rule_refuses_is_never_added`;
+  - `test_a_pack_listing_that_fails_fails_the_fan_out_before_any_row_so_a_retry_can_list_again`.
+- `runtime/test/test_engineering_understand_routing.py` (new):
+  - `test_a_note_citing_only_another_mapped_package_reaches_that_packages_draft`;
+  - `test_a_moved_notes_draft_names_the_mapper_that_wrote_it`;
+  - `test_a_note_of_a_package_citing_a_package_nested_in_it_stays_its_own` (the root and a parent: review round 1's
+    case, red with a note's own-package citations ignored);
+  - `test_a_note_about_a_package_with_no_mapper_is_dropped_even_when_the_root_is_mapped`;
+  - `test_a_note_about_a_package_no_mapper_recorded_is_dropped_and_logged_by_its_task_subject_and_reason` (and no
+    claim text in the log);
+  - `test_a_package_the_board_added_for_its_pack_and_left_empty_is_logged_as_empty`.
+- `knowledge/test/test_store_packages.py` (new): `PackStore.packages` lists each packaged package once, sorted, skips
+  a counter row the store would never write, and says when it reaches its row cap.
+- `runtime/test/test_engineering_coordinator_fanout.py` (new): the coordinator is told to post a task for each
+  package the board added, and nothing more when none is.
+- Each is red at its own assertion on a one-part break of the fix. The tests are in new files, so no accepted
+  test's digest moves. The engineering and agents tests pass (9356).
+- No e2e: the dev mock serves fixed runs and never fans a map out, so no screen can show it.
+
+### Tenet check
+
+- **Advanced:**
+  - 1 (data first): a package's notes are never lost to a model's partial list, a root's or parent's notes never
+    leave it, and no note is dropped unreported.
+  - D4: each dropped note is reported by its run, tasks and reason, and a moved note's draft names the mapper that
+    wrote it.
+- **Held:**
+  - D8: a note moves only to another package of the same run and connection.
+  - 3: people still approve every draft. One new influence: a mapper, which repository text may steer, can put a
+    note into another mapped package's draft by citing only that package's paths. The approver of that draft sees it.
+- **Scale:** the board's fan_out reads the run's connection's KPACK# rows once per map step, a prefix Query capped at
+  `MAX_LISTED_ROWS` (5,000), on a partition the role already queries, with no new grant.
+  - The versions' rows share the prefix, so a connection with a long history can reach the cap. That is logged,
+    and a follow-up can read the counter rows alone.
+- 2, 4-7, D1-D3 and D5-D7 untouched.
+- **What it is not:** no run-row field and no new route. The coordinator's skill text is unchanged: the tool's answer
+  tells it what the board added.
+
 ## [7.222.00] - 2026-12-02
 
 Tooling only: a test pins that an edit never takes a person's claim out through a likely rewording (voc-eval/124's

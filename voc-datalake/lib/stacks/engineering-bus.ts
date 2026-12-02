@@ -331,7 +331,8 @@ export class EngineeringBus extends Construct {
   private createBoardApi(props: EngineeringBusProps): { fn: lambda.Function; url: string } {
     const role = workerRole(this, 'BoardRole');
     this.addPublisher('Board', role, 'voc.engineering/board');
-    // Query: the inbox op reads the caller's INBOX# rows (board/inbox.py).
+    // Query: the inbox op reads the caller's INBOX# rows (board/inbox.py); a map step's fan_out reads the run's
+    // connection's KPACK# rows, its packages with a pack (knowledge/store.py `packages`, bounded).
     // ConditionCheckItem: a flow step's checks in the board's own transactions (a post, a launch or a board's close
     // held to the step not being closed and to its post count: lambda/engineering/board/store.py, flow/record.py).
     props.engineeringTable.grant(role, ...TABLE_ACTIONS, 'dynamodb:Query', 'dynamodb:ConditionCheckItem');

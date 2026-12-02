@@ -7659,6 +7659,207 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.223.00",
+      "aliases": [
+        "7.223.0"
+      ],
+      "title": "A refresh never skips a package that already has a knowledge pack, a note reaches the package it is about, and every note a run's end drops is reported (the Mac's b- check of 7.218.00, run 01M8TR1E,…",
+      "source": {
+        "changelog": "7.223.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/board/test/test_fanout_packs.py::test_a_package_with_a_pack_the_coordinator_left_out_is_fanned_out_too",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/130",
+          "accepted_at": "0f2ae766f",
+          "digest": "34325a2dc114b3a9b8b4ae0d4a699ffbe678e66e6994962987992035cd5eeba7",
+          "verdict": "docs/test-verdicts/7.223.00/pytest-79efb3ce6643.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/board/test/test_fanout_packs.py::test_the_coordinators_list_stands_when_it_covers_every_packaged_package_or_none_is_known",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/130",
+          "accepted_at": "0f2ae766f",
+          "digest": "34325a2dc114b3a9b8b4ae0d4a699ffbe678e66e6994962987992035cd5eeba7",
+          "verdict": "docs/test-verdicts/7.223.00/pytest-d29296ba8759.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/board/test/test_fanout_packs.py::test_a_map_by_anything_but_packages_gets_no_package_added",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/130",
+          "accepted_at": "0f2ae766f",
+          "digest": "34325a2dc114b3a9b8b4ae0d4a699ffbe678e66e6994962987992035cd5eeba7",
+          "verdict": "docs/test-verdicts/7.223.00/pytest-7a653050a893.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/board/test/test_fanout_packs.py::test_the_added_packages_stop_at_the_steps_shard_cap_and_those_left_out_are_logged",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/130",
+          "accepted_at": "0f2ae766f",
+          "digest": "34325a2dc114b3a9b8b4ae0d4a699ffbe678e66e6994962987992035cd5eeba7",
+          "verdict": "docs/test-verdicts/7.223.00/pytest-8599fe978044.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lambda/engineering/board/test/test_fanout_packs.py::test_the_added_packages_stop_at_the_steps_shard_cap"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py::test_a_note_citing_only_another_mapped_package_reaches_that_packages_draft",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/130",
+          "accepted_at": "0f2ae766f",
+          "digest": "5f238928086a2aff7600a316358a3fd48ea81b74cc4232d2f5cc33050b0bfedd",
+          "verdict": "docs/test-verdicts/7.223.00/pytest-25ad1ef3de37.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py::test_a_note_about_a_package_no_mapper_recorded_is_dropped_and_logged_by_its_task_subject_and_reason",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/130",
+          "accepted_at": "0f2ae766f",
+          "digest": "5f238928086a2aff7600a316358a3fd48ea81b74cc4232d2f5cc33050b0bfedd",
+          "verdict": "docs/test-verdicts/7.223.00/pytest-23bec9798e51.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py::test_a_package_the_board_added_for_its_pack_and_left_empty_is_logged_as_empty",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/130",
+          "accepted_at": "0f2ae766f",
+          "digest": "5f238928086a2aff7600a316358a3fd48ea81b74cc4232d2f5cc33050b0bfedd",
+          "verdict": "docs/test-verdicts/7.223.00/pytest-3f881f91e91f.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_store_packages.py::test_each_package_with_any_version_is_listed_once_sorted_and_another_connections_never",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/130",
+          "accepted_at": "0f2ae766f",
+          "digest": "3dcebb89b583e1aff1151105a7c9be8190fe41fc6305fea1e7e156d06f270813",
+          "verdict": "docs/test-verdicts/7.223.00/pytest-39f9cf42ed27.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_store_packages.py::test_a_counter_row_the_store_would_never_write_is_skipped",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/130",
+          "accepted_at": "0f2ae766f",
+          "digest": "3dcebb89b583e1aff1151105a7c9be8190fe41fc6305fea1e7e156d06f270813",
+          "verdict": "docs/test-verdicts/7.223.00/pytest-79b9a64d0604.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_coordinator_fanout.py::test_the_coordinator_is_told_to_post_a_task_for_each_package_the_board_added",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/130",
+          "accepted_at": "0f2ae766f",
+          "digest": "913ae9bc15cb6aa4989b7dd1786566539a9f1746d2a2b67d568b0a6911f377fc",
+          "verdict": "docs/test-verdicts/7.223.00/pytest-ba78e61c47be.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_coordinator_fanout.py::test_a_fan_out_the_board_added_nothing_to_answers_the_flow_alone",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/130",
+          "accepted_at": "0f2ae766f",
+          "digest": "913ae9bc15cb6aa4989b7dd1786566539a9f1746d2a2b67d568b0a6911f377fc",
+          "verdict": "docs/test-verdicts/7.223.00/pytest-59188c52ed2e.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/board/test/test_fanout_packs.py::test_a_package_listed_by_another_spelling_of_its_path_is_its_one_package",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/130",
+          "accepted_at": "0f2ae766f",
+          "digest": "34325a2dc114b3a9b8b4ae0d4a699ffbe678e66e6994962987992035cd5eeba7",
+          "verdict": "docs/test-verdicts/7.223.00/pytest-49ea5eef3dea.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lambda/engineering/board/test/test_fanout_packs.py::test_a_package_listed_by_another_spelling_of_its_path_is_not_mapped_twice"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/board/test/test_fanout_packs.py::test_a_pack_listing_that_fails_fails_the_fan_out_before_any_row_so_a_retry_can_list_again",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/130",
+          "accepted_at": "0f2ae766f",
+          "digest": "34325a2dc114b3a9b8b4ae0d4a699ffbe678e66e6994962987992035cd5eeba7",
+          "verdict": "docs/test-verdicts/7.223.00/pytest-15be6d97e2b9.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py::test_a_moved_notes_draft_names_the_mapper_that_wrote_it",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/130",
+          "accepted_at": "0f2ae766f",
+          "digest": "5f238928086a2aff7600a316358a3fd48ea81b74cc4232d2f5cc33050b0bfedd",
+          "verdict": "docs/test-verdicts/7.223.00/pytest-9573038c79bd.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py::test_a_note_of_a_package_citing_a_package_nested_in_it_stays_its_own[the-root]",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/130",
+          "accepted_at": "0f2ae766f",
+          "digest": "5f238928086a2aff7600a316358a3fd48ea81b74cc4232d2f5cc33050b0bfedd",
+          "verdict": "docs/test-verdicts/7.223.00/pytest-9513d4808cb3.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_store_packages.py::test_a_listing_that_reaches_its_row_cap_says_so",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/130",
+          "accepted_at": "0f2ae766f",
+          "digest": "3dcebb89b583e1aff1151105a7c9be8190fe41fc6305fea1e7e156d06f270813",
+          "verdict": "docs/test-verdicts/7.223.00/pytest-0ab7f0e12237.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/board/test/test_fanout_packs.py::test_a_stored_package_the_shard_rule_refuses_is_never_added",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/130",
+          "accepted_at": "0f2ae766f",
+          "digest": "34325a2dc114b3a9b8b4ae0d4a699ffbe678e66e6994962987992035cd5eeba7",
+          "verdict": "docs/test-verdicts/7.223.00/pytest-44a8289f6534.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_routing.py::test_a_note_about_a_package_with_no_mapper_is_dropped_even_when_the_root_is_mapped",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/130",
+          "accepted_at": "0f2ae766f",
+          "digest": "5f238928086a2aff7600a316358a3fd48ea81b74cc4232d2f5cc33050b0bfedd",
+          "verdict": "docs/test-verdicts/7.223.00/pytest-1851d421ed5a.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

@@ -51,6 +51,9 @@ from shared.logging import logger
 FLOW_SK: Final = 'FLOW'
 STEP_PREFIX: Final = 'STEP#'
 FAN_OUT, DONE, NOT_YET_RUN, DECISION, VERDICT = 'fan_out', 'done', 'not_yet_run', 'decision', 'verdict'
+#: (the fan-out fix) A fan_out row's attribute: the packages the board added to the coordinator's list (a JSON list),
+#: those the connection already had a pack for (board/flow_guard.py ``_with_packaged``).
+ADDED: Final = 'added'
 INHERITED: Final = 'inherited'
 KINDS: Final = frozenset({FAN_OUT, DONE, NOT_YET_RUN, DECISION, VERDICT, INHERITED})
 #: The flows kept per warm container (a run's copy never changes once written, so a found one is kept).

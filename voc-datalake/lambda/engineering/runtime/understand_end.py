@@ -30,7 +30,7 @@ retrospective goes on. A package whose publish fails is logged and the next one 
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Final
 
@@ -38,7 +38,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from engineering.board.model import Task
 from engineering.connectors.identity import WORKSPACE
-from engineering.flow.record import STEP_PREFIX, board_state
+from engineering.flow.record import ADDED, STEP_PREFIX, board_state
 from engineering.knowledge.notes import MAX_LINE_BYTES, MAX_NOTES, CitationRules, Note, NoteBatch, parse_notes
 from engineering.knowledge.refresh import publish_refresh
 from engineering.knowledge.store import Actor, PackError, PackStore
@@ -84,6 +84,22 @@ class _Mapped:
 
     keys: list[str] = field(default_factory=list)
     agents: set[str] = field(default_factory=set)
+    #: (the fan-out fix) The mapper tasks that recorded them, named when a note of theirs is dropped.
+    tasks: set[str] = field(default_factory=set)
+
+
+def added_packages(client: Any, table: str, run_id: str) -> frozenset[str]:
+    """(the fan-out fix) The packages the board added to the run's map steps because they already had a pack
+    (``flow.record.ADDED`` on a fan_out row)."""
+    added: set[str] = set()
+    for row in run_rows(client, table, WORKSPACE, run_id, STEP_PREFIX):
+        try:
+            listed = json.loads(row.get(ADDED, {}).get('S', '[]'))
+        except ValueError:
+            continue
+        if isinstance(listed, list):
+            added.update(path for path in listed if isinstance(path, str))
+    return frozenset(added)
 
 
 def fanned_packages(client: Any, table: str, run_id: str) -> tuple[str, ...]:
@@ -121,6 +137,7 @@ def mapped_packages(tasks: Sequence[Task], packages: Sequence[str], run_id: str,
                 mapped = found.setdefault(task.shard, _Mapped())
                 mapped.keys.append(key)
                 mapped.agents.add(agent)
+                mapped.tasks.add(task.task_id)
             elif key.endswith('.jsonl'):
                 refused += 1
         if refused:
@@ -169,27 +186,114 @@ def _read(workspace: Any, key: str) -> str | None:
     return None if body is None else body.decode('utf-8', errors='replace')
 
 
-def read_notes(workspace: Any, mapped: Mapping[str, _Mapped], run_id: str = ''
-               ) -> tuple[dict[str, list[Note]], list[str]]:
+#: (the fan-out fix) At most this many dropped notes of one notes object are logged one by one; the rest are counted.
+MAX_LOGGED_DROPS: Final = 50
+
+
+def _holder(path: str, packages: Collection[str]) -> str | None:
+    """The package of ``packages`` other than the root a repository path lies in: the longest one it is under; None
+    when it lies in none. Never the root by default: the run's end has no layout, so a path in no mapped package may
+    lie in a package with no mapper, and a note about it is dropped as before, never moved to the root (round 2)."""
+    holding = [p for p in packages if p != ROOT and under(path, p)]
+    return max(holding, key=len) if holding else None
+
+
+def _route(texts: Mapping[str, Sequence[str]]) -> tuple[dict[str, list[str]], dict[str, set[str]]]:
+    """(the fan-out fix) Each package's notes objects, with a note whose path citations all lie in one other package
+    of ``texts``, none in its own, moved to that package, relabelled: a mapper that read two packages labels every
+    note its own (7.216.00), so a note about the other one would be dropped by the package-prefix rule. A line that is
+    not a note, cites no path, or cites any path of its own package stays where it is (so the root's notes, and a
+    parent's, never move into a package nested in them). Each object stays an object of its own (its moved lines
+    another one), so the per-object bounds of ``parse_notes`` hold as before. Also each package's sources: the
+    packages it took lines from."""
+    routed: dict[str, list[str]] = {package: [] for package in texts}
+    sources: dict[str, set[str]] = {}
+    for package, objects in texts.items():
+        for text in objects:
+            parts: dict[str, list[str]] = {}
+            for raw in text.splitlines():
+                target, line = _destination(raw, package, texts.keys())
+                parts.setdefault(target, []).append(line)
+                if target != package:
+                    sources.setdefault(target, set()).add(package)
+            for target, lines in parts.items():
+                routed[target].append('\n'.join(lines))
+    return routed, sources
+
+
+def _destination(raw: str, package: str, packages: Collection[str]) -> tuple[str, str]:
+    """Where one notes line goes (``_route``), and the line as it goes there."""
+    try:
+        data = json.loads(raw) if raw.strip() else None
+    except ValueError:
+        return package, raw
+    if not isinstance(data, dict):
+        return package, raw
+    citations = data.get('citations')
+    if not isinstance(citations, list):
+        return package, raw
+    paths = [c.rpartition(':')[0] for c in citations if isinstance(c, str) and ':' in c and not c.startswith('https://')]
+    if not paths or any(under(path, package) for path in paths):
+        # (a note citing its own package's code stays: only one the package-prefix rule would drop moves, so the
+        # root's notes, and a parent package's, never leave it for a package nested in it; review round 1)
+        return package, raw
+    holders = {_holder(path, packages) for path in paths}
+    other = next(iter(holders)) if len(holders) == 1 else None
+    if other is None or other == package:
+        return package, raw
+    moved = json.dumps({**data, 'package': other}, ensure_ascii=False)
+    # (a line the relabel would put past the line bound stays, to be dropped and reported as before)
+    return (other, moved) if len(moved.encode()) <= MAX_LINE_BYTES else (package, raw)
+
+
+def _log_drops(run_id: str, package: str, found: _Mapped, batch: NoteBatch) -> None:
+    """(the fan-out fix) Each note of one notes object of ``package`` dropped, by its tasks, subject and reason, at
+    most ``MAX_LOGGED_DROPS``, then a count. No claim text: a claim is repository text. The subject is model-written
+    too, but bounded (``notes.subject_of``: at most 80 characters of ``[a-z0-9 ._-]``, redacted)."""
+    for reason, subject in batch.dropped_subjects[:MAX_LOGGED_DROPS]:
+        logger.warning('engineering pack: a note was dropped', extra={
+            'run_id': run_id, 'package': package, 'tasks': sorted(found.tasks)[:20], 'subject': subject,
+            'reason': reason})
+    if len(batch.dropped_subjects) > MAX_LOGGED_DROPS:
+        logger.warning('engineering pack: more notes were dropped', extra={
+            'run_id': run_id, 'package': package, 'count': len(batch.dropped_subjects) - MAX_LOGGED_DROPS})
+
+
+def read_notes(workspace: Any, mapped: Mapping[str, _Mapped], run_id: str = '',
+               added: Collection[str] = ()) -> tuple[dict[str, list[Note]], list[str]]:
     """Each mapped package's notes, and the packages with a notes object that could not be read (not drafted). A
-    package left with no notes is logged by name with why its notes were dropped (7.216.00: never only a count)."""
-    notes: dict[str, list[Note]] = {}
+    note whose citations all lie in another mapped package is that package's (``_route``); each dropped note is
+    logged (``_log_drops``); a package left with no notes is logged by name with why (7.216.00), saying when the
+    board ``added`` it for its pack, so an empty package reads as empty, never as missing."""
     unreadable: list[str] = []
+    texts: dict[str, list[str]] = {}
     for package, found in mapped.items():
-        texts = [_read(workspace, key) for key in found.keys]
-        if any(text is None for text in texts):
+        read = [_read(workspace, key) for key in found.keys]
+        if any(text is None for text in read):
             unreadable.append(package)
             continue
-        batches = [package_notes(text, package) for text in texts if text is not None]
+        texts[package] = [text for text in read if text is not None]
+    notes: dict[str, list[Note]] = {}
+    routed, sources = _route(texts)
+    # (D4: a moved note's draft names the mappers that wrote it, beside the package's own: each source's own, read
+    # before any merge, so chained moves credit the same mappers whatever the order)
+    own = {package: (frozenset(found.agents), frozenset(found.tasks)) for package, found in mapped.items()}
+    for target, from_packages in sources.items():
+        for source in from_packages:
+            mapped[target].agents.update(own[source][0])
+            mapped[target].tasks.update(own[source][1])
+    for package, objects in routed.items():
+        batches = [package_notes(text, package) for text in objects]
         notes[package] = [note for batch in batches for note in batch.notes]
+        dropped: dict[str, int] = {}
+        for batch in batches:
+            _log_drops(run_id, package, mapped[package], batch)
+            for reason, count in batch.dropped.items():
+                dropped[reason] = dropped.get(reason, 0) + count
         if not notes[package]:
-            dropped: dict[str, int] = {}
-            for batch in batches:
-                for reason, count in batch.dropped.items():
-                    dropped[reason] = dropped.get(reason, 0) + count
             logger.warning('engineering pack: a package left with no notes is not drafted',
-                           extra={'run_id': run_id, 'package': package, 'objects': len(texts),
-                                  'dropped': dropped})
+                           extra={'run_id': run_id, 'package': package, 'objects': len(texts[package]),
+                                  'dropped': dropped, 'added_for_its_pack': package in added})
     return notes, unreadable
 
 
@@ -237,7 +341,7 @@ def _draft(run_id: str, *, client: Any, table: str, workspace: Any, store: PackS
         # (7.216.00) A fanned-out package no done mapper recorded notes of its own for: not drafted, and said so.
         logger.warning('engineering pack: fanned-out packages with no mapper notes of their own; not drafted',
                        extra={'run_id': run_id, 'packages': unmapped[:20], 'count': len(unmapped)})
-    notes, unreadable = read_notes(workspace, mapped, run_id)
+    notes, unreadable = read_notes(workspace, mapped, run_id, added_packages(client, table, run_id))
     empty = tuple(package for package, found in notes.items() if not found)
     to_draft = {package: found for package, found in notes.items() if found}
     if not to_draft and not unreadable:

@@ -420,9 +420,22 @@ class BoardApi:
         self.templates = templates or bundled()
         self.skill = skill or self.templates.skill
         self.images = images
-        self.flows = FlowGuard(store, gate_records, outputs)
+        self.flows = FlowGuard(store, gate_records, outputs, packaged=self._packaged if knowledge is not None else None)
         self.skills = skills
         self.memories = memory
+
+    def _packaged(self, run_id: str) -> tuple[str, ...]:
+        """(the fan-out fix) The packages the run's connection already has a pack for: a map step by packages always
+        covers them (``FlowGuard.step``). None known without a connection (a conflict elsewhere, never here)."""
+        # (``PackStore.packages``; a knowledge reader without it lists none)
+        listing = getattr(self.knowledge, 'packages', None)
+        connection = self._meta(run_id).get('connection', {}).get('S', '')
+        if not connection or not callable(listing):
+            return ()
+        listed: Any = listing(WORKSPACE, connection)
+        if not isinstance(listed, (list, tuple)):
+            return ()
+        return tuple(path for path in listed if isinstance(path, str))
 
     def _meta(self, run_id: str) -> Mapping[str, Any]:
         meta = self.store.meta(WORKSPACE, run_id)

@@ -121,6 +121,9 @@ class NoteBatch:
     dropped: Mapping[str, int] = field(default_factory=dict)
     #: Citations removed from notes that were kept.
     citations_removed: int = 0
+    #: (the fan-out fix) Each line dropped for its package, its citations or the cap: (reason, the note's subject), so
+    #: a drop is reported by note, never only counted. A line off the schema has no subject to name.
+    dropped_subjects: tuple[tuple[str, str], ...] = ()
 
 
 def safe_text(text: str, limit: int) -> str:
@@ -162,6 +165,7 @@ def parse_notes(text: str, package: str, rules: CitationRules, packages: Collect
     and is dropped."""
     notes: list[Note] = []
     dropped: dict[str, int] = {}
+    subjects: list[tuple[str, str]] = []
     removed = 0
     for raw in text.splitlines():
         data = _fields(raw) if raw.strip() else {}
@@ -172,16 +176,18 @@ def parse_notes(text: str, package: str, rules: CitationRules, packages: Collect
         named = data.get('package', package)
         if root_is_own and named == ROOT:
             named = package
+        reason = ''
+        kept: tuple[str, ...] = ()
         if not isinstance(named, str) or named not in packages:
-            _drop(dropped, 'package')
-            continue
-        kept = tuple(sorted({c for c in data['citations'] if isinstance(c, str) and rules.valid(c)}))[:MAX_CITATIONS]
-        if not kept:
-            _drop(dropped, 'citation')
-        elif len(notes) >= MAX_NOTES:
-            _drop(dropped, 'cap')
+            reason = 'package'
         else:
-            removed += len(data['citations']) - len(kept)
-            notes.append(Note(kind=str(data['kind']), package=named, claim=safe_text(data['claim'], MAX_CLAIM),
-                              citations=kept, subject=subject_of(data.get('subject'))))
-    return NoteBatch(tuple(notes), dropped, removed)
+            kept = tuple(sorted({c for c in data['citations'] if isinstance(c, str) and rules.valid(c)}))[:MAX_CITATIONS]
+            reason = 'citation' if not kept else 'cap' if len(notes) >= MAX_NOTES else ''
+        if reason:
+            _drop(dropped, reason)
+            subjects.append((reason, subject_of(data.get('subject'))))
+            continue
+        removed += len(data['citations']) - len(kept)
+        notes.append(Note(kind=str(data['kind']), package=str(named), claim=safe_text(data['claim'], MAX_CLAIM),
+                          citations=kept, subject=subject_of(data.get('subject'))))
+    return NoteBatch(tuple(notes), dropped, removed, tuple(subjects))

@@ -175,8 +175,17 @@ def _flow_tools(context: Built, result: Callable[..., Built], as_data: Callable[
     def fan_out(arguments: Mapping[str, Any]) -> Built:
         step, shards = bounded(arguments, 'step', MAX_STEP), _shards(arguments)
         answer = context.planner.record_step(run_id=context.run_id, step=step, action='fan_out', shards=shards)
-        context.progress(f'listed {len(shards)} shards for step {step}')
-        return result(as_data('flow', json.dumps(answer.get('flow'))))
+        # (the fan-out fix) the board adds the packages the connection already has a pack for: say which, so the
+        # coordinator posts their tasks too
+        raw = answer.get('added')
+        added = [path for path in raw if isinstance(path, str)] if isinstance(raw, list) else []
+        context.progress(f'listed {len(shards)} shards for step {step}'
+                         + (f', and the board added {len(added)} with a pack already' if added else ''))
+        flow = as_data('flow', json.dumps(answer.get('flow')))
+        if not added:
+            return result(flow)
+        return result(as_data('added', json.dumps(added)) + '\nThe board added these packages, which already have '
+                      'knowledge packs, to the map: post a task for each of them too.\n' + flow)
 
     return {'read_flow': read_flow, 'complete_step': complete_step, 'fan_out': fan_out}
 
