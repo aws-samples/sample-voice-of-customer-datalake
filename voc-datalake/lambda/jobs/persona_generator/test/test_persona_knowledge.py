@@ -40,7 +40,8 @@ def test_grounding_uses_product_and_customer_kinds_under_the_starter_scope():
         persona_knowledge.persona_grounding({})
     first, second = grounding.call_args_list
     assert first.args == ('clinic staff billing', scope)
-    assert (first.kwargs, second.args[0]) == ({'kinds': PERSONA_MEMORY_KINDS}, persona_knowledge.PERSONA_QUERY_FALLBACK)
+    assert (first.kwargs, second.args[0]) == ({'kinds': PERSONA_MEMORY_KINDS, 'workspace': None},
+                                              persona_knowledge.PERSONA_QUERY_FALLBACK)
 
 
 def test_a_persona_records_the_company_memories_it_was_built_with():

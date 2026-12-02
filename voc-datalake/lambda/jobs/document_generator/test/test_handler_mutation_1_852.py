@@ -99,7 +99,8 @@ def _projects_table(items: list[dict]) -> MagicMock:
 class TestGatherContext:
     def test_nothing_requested_reads_nothing_and_records_zeroes(self):
         ctx, projects, feedback = MagicMock(), _projects_table([]), MagicMock()
-        gathered = handler._gather_context(ctx, projects, feedback, 'p1', {'data_sources': {'feedback': False}})
+        gathered = handler._gather_context(ctx, projects, feedback, 'p1', {'data_sources': {'feedback': False}},
+                                           workspace=None)
         assert gathered == handler.GatheredContext(
             '', '', {'sources': [], 'selected_document_count': 0, 'feedback_count': 0, 'persona_ids': []},
             handler.FeedbackSample('', 0, False),
@@ -112,15 +113,17 @@ class TestGatherContext:
         # M1: an absent `feedback` reads feedback (a headless request grounds the document).
         ctx = MagicMock()
         with patch.object(handler, '_feedback_context', return_value=handler.FeedbackSample('FB', 2, False)) as read:
-            gathered = handler._gather_context(ctx, _projects_table([]), MagicMock(), 'p1', doc_config)
+            gathered = handler._gather_context(ctx, _projects_table([]), MagicMock(), 'p1', doc_config, workspace=None)
         read.assert_called_once()
+        assert read.call_args.kwargs == {'workspace': None}
         assert gathered.feedback.items_used == 2
 
     def test_each_source_reports_its_progress_in_order(self):
         ctx = MagicMock()
         sources = {'feedback': True, 'personas': True, 'documents': True}
         with patch.object(handler, '_feedback_context', return_value=handler.FeedbackSample('FB', 1, False)):
-            handler._gather_context(ctx, _projects_table([]), MagicMock(), 'p1', {'data_sources': sources})
+            handler._gather_context(ctx, _projects_table([]), MagicMock(), 'p1', {'data_sources': sources},
+                                    workspace=None)
         assert ctx.update_progress.call_args_list == [
             call(20, 'fetching_feedback'), call(30, 'fetching_personas'), call(40, 'fetching_documents'),
         ]
@@ -128,7 +131,7 @@ class TestGatherContext:
     def test_project_items_are_queried_once_by_the_project_key(self):
         projects = _projects_table([])
         handler._gather_context(MagicMock(), projects, MagicMock(), 'p1',
-                                {'data_sources': {'personas': True, 'research': True}})
+                                {'data_sources': {'personas': True, 'research': True}}, workspace=None)
         projects.query.assert_called_once_with(KeyConditionExpression=Key('pk').eq('PROJECT#p1'))
 
     def test_documents_follow_the_feedback_after_one_blank_line(self):
@@ -136,7 +139,7 @@ class TestGatherContext:
         with patch.object(handler, '_feedback_context', return_value=handler.FeedbackSample('FB', 1, False)):
             gathered = handler._gather_context(
                 MagicMock(), _projects_table(items), MagicMock(), 'p1',
-                {'data_sources': {'feedback': True, 'documents': True}},
+                {'data_sources': {'feedback': True, 'documents': True}}, workspace=None,
             )
         assert gathered.feedback_context == 'FB\n\n## Reference Documents\n\n### Spec\nbody'
 
@@ -147,7 +150,7 @@ class TestFeedbackFetch:
         with patch.object(handler, 'query_feedback_by_date', return_value=[]) as fetch, \
                 patch.object(handler, 'surface_context_window_tokens',
                              return_value=TEST_CONTEXT_WINDOW_TOKENS) as window:
-            handler._feedback_context(table, doc_config)
+            handler._feedback_context(table, doc_config, workspace=None)
         fetch.assert_called_once()
         assert fetch.call_args.args == (table,)
         return fetch, window
@@ -181,7 +184,7 @@ class TestFeedbackFetch:
                 patch.object(handler, 'feedback_char_budget', return_value=100_000), \
                 patch.object(handler, 'feedback_item_limit', return_value=2), \
                 patch.object(handler, 'logger') as log:
-            sample = handler._feedback_context(MagicMock(), {})
+            sample = handler._feedback_context(MagicMock(), {}, workspace=None)
         assert (sample.items_used, sample.truncated) == (2, True)
         log.info.assert_called_once_with(
             '[DOCUMENT] Feedback context does not cover every matching item',
@@ -268,7 +271,7 @@ class TestOptionalSectionsDegrade:
     def test_a_failed_product_context_logs_and_falls_back(self):
         with patch.dict(sys.modules, _failing_producer('build_product_context_block', RuntimeError('x'))), \
                 patch.object(handler, 'logger') as log:
-            assert handler._product_context('p1') == (handler.NO_PRODUCT_CONTEXT, False)
+            assert handler._product_context('p1', workspace=None) == (handler.NO_PRODUCT_CONTEXT, False)
         log.exception.assert_called_once_with(
             'Failed to build product context (non-fatal; using the placeholder)')
 
@@ -353,7 +356,7 @@ class TestDocumentItem:
     def test_fields_are_exact(self):
         fields = handler._document_item_fields(
             'p1', 'j1', 'idea', 'body', {'d': 1}, {'problem': 'x'}, {'feedback_items_used': 3},
-            {'date_basis': 'review'})
+            {'date_basis': 'review'}, workspace=None)
         now = fields['created_at']
         assert fields == {
             'gsi1pk': 'PROJECT#p1#DOCUMENTS', 'gsi1sk': now, 'feature_idea': 'idea', 'content': 'body',
@@ -363,7 +366,8 @@ class TestDocumentItem:
 
     def test_a_replay_completes_the_job_with_the_existing_document(self):
         with patch.object(handler, 'update_job_status') as status:
-            result = handler._complete_with_existing('p1', 'j1', {'document_id': 'd1', 'title': 'T', 'x': 1})
+            result = handler._complete_with_existing('p1', 'j1', {'document_id': 'd1', 'title': 'T', 'x': 1},
+                                                     workspace=None)
         assert result == {'document_id': 'd1', 'title': 'T'}
         status.assert_called_once_with('p1', 'j1', 'completed', 100, 'complete', result=result, workspace=None)
 

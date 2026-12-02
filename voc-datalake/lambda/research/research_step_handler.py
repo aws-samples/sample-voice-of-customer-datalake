@@ -228,6 +228,7 @@ def _research_grounding(job_id: str, config: dict) -> Grounding:
     """
     grounding = shared_grounding(
         str(config.get('question') or ''), config.get(category_access.SCOPE_CONFIG_KEY),
+        workspace=None,  # deployment: a research step is refused in a workspace until its 3h-S8 part
     )
     if not grounding.text:
         return grounding

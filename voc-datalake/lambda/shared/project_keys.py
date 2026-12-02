@@ -105,9 +105,12 @@ REVIEW_REGISTRIES_MARKER_KEY: Final = {'pk': DEPLOYMENT_LINK_REGISTRY_PK, 'sk': 
 #: copy, the voice sessions, the persona grounding, the participants' gate) refuse a workspace under this name.
 PROJECT_GATE_STORE: Final = 'Project gate'
 #: The work of a project job (since 7.29.00: the document generator and merger, the persona generator and importer,
-#: the research steps). Its job row is per workspace (shared/jobs.py), but the work reads the deployment's feedback,
-#: its prompt labels and company context, and writes under the deployment's object prefixes, so a job event that
-#: names a workspace marks its own row failed and does nothing else until the switch (3h).
+#: the research steps). Its job row is per workspace (shared/jobs.py); a work runs in a workspace only when its handler
+#: names it (``job_handler``'s ``per_workspace``): since 3h-S8 the document generator's product extract, PRD, PR/FAQ
+#: and product report, on its direct path and every Step Functions step. Every other work (the generator's prototype
+#: build and drafts, the merger, the persona generator and importer, the research steps) still reads the deployment's
+#: feedback, labels, company context or objects, so a job event of it that names a workspace marks its own row failed
+#: and does nothing else.
 PROJECT_JOB_WORK_STORE: Final = 'Project job work'
 #: voc-agent-run's agent runs and plans (agents/conductor, agents/nodes, agents/persona_panel): the agent rows are the
 #: deployment's, and a plan takes its workspace from its own META, so a state that names one is refused (since 7.29.00),

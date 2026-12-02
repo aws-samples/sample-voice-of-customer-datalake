@@ -28,12 +28,13 @@ SCOPE = {'all': False, 'categories': ['billing']}
 
 class TestDocumentGrounding:
     def test_asked_for_the_feature_idea_under_the_starter_scope(self, no_company_knowledge):
-        handler._document_grounding({'feature_idea': 'Faster refunds', 'title': 'T', 'category_scope': SCOPE})
-        no_company_knowledge.assert_called_once_with('Faster refunds', SCOPE)
+        handler._document_grounding({'feature_idea': 'Faster refunds', 'title': 'T', 'category_scope': SCOPE},
+                                    workspace=None)
+        no_company_knowledge.assert_called_once_with('Faster refunds', SCOPE, workspace=None)
 
     def test_falls_back_to_the_title_then_the_given_query(self, no_company_knowledge):
-        handler._document_grounding({'title': 'Refund PRD'})
-        handler._document_grounding({}, fallback_query='Prototype: Shop')
+        handler._document_grounding({'title': 'Refund PRD'}, workspace=None)
+        handler._document_grounding({}, fallback_query='Prototype: Shop', workspace=None)
         assert [c.args for c in no_company_knowledge.call_args_list] == [('Refund PRD', None), ('Prototype: Shop', None)]
 
     def test_the_legacy_company_block_is_read_without_a_sub(self, monkeypatch):
@@ -42,7 +43,7 @@ class TestDocumentGrounding:
                 patch.object(handler, 'design_system_block', return_value=''), \
                 patch.object(handler, 'get_dynamodb_resource'):
             handler._org_context_blocks()
-        assert (len(company.call_args.args), company.call_args.kwargs) == (1, {})
+        assert (len(company.call_args.args), company.call_args.kwargs) == (1, {'workspace': None})
 
     def test_a_grounding_replaces_the_company_block(self):
         with patch.object(handler, 'company_context_block') as company, \
@@ -80,7 +81,7 @@ class TestChainSteps:
         }
         for name, value in stubs.items():
             monkeypatch.setattr(handler, name, value)
-        handler._build_steps('p1', 'j1', {'doc_type': 'prd', 'feature_idea': 'x'})
+        handler._build_steps('p1', 'j1', {'doc_type': 'prd', 'feature_idea': 'x'}, workspace=None)
         steps = json.loads(puts['scratch/document_jobs/j1/steps.txt'])
         derivation = json.loads(puts['scratch/document_jobs/j1/derivation.txt'])
         assert captured['product_context'] == f'PRODUCT\n\n{KNOWLEDGE}'

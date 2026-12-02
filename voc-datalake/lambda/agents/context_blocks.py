@@ -47,8 +47,9 @@ def company_context() -> str:
     """The ``<company_context>`` block (vision + objectives), or ''.
 
     Agents act as a principal, not a person, so no personal context (``sub``) is added.
+    The deployment's: an agent run's company context per workspace is 3g3-r's.
     """
-    return _safe(lambda: _company_context_block(_aggregates_table()))
+    return _safe(lambda: _company_context_block(_aggregates_table(), workspace=None))
 
 
 def design_system() -> str:

@@ -1,12 +1,12 @@
 ---
 item: 7.123.00
 test: voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_workspaces_scoring_setup_is_its_own
-digest: bfcede38de111dcb6e3c2a64820c6cc04bc64f703d1e9144dc3cdfb23338a103
+digest: 157e3f83516ab4e27a2f12fce94022e98241936e0e0decb8d9799724f22006a2
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/127
 author: voc-mp-d/author
-sha: e47b74861
-tree: aa1cb7fd51fd98c0428bf6f0d1922a75d80aa24d
+sha: 24f3a1e74
+tree: 88ca6bd6fd8b90ed3bd4ccc25ff4fc5c67532477
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ The prioritization board takes the request's workspace through 7.103.00's seam (
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_workspaces_scoring_setup_is_its_own
 ```
 
-Every run below is this command, run from the root of a scratch tree whose files were written from the staged blobs
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 24f3a1e74, the carry's base.
 of the change (tree e9efc134 on voc-mp-d's 0b0356f7e, `git show :PATH`), on Python 3.15.2. Recorded at 31cd8ce0d
 (7.116.00, on origin and an ancestor of the author's HEAD), as voc-lead asked. The author's tree was not edited.
 
@@ -52,33 +52,40 @@ diff --git a/voc-datalake/lambda/shared/prioritization_axes.py b/voc-datalake/la
 ## Red
 
 ```
-__________________ test_a_workspaces_scoring_setup_is_its_own __________________
-<scratch>/voc-datalake/lambda/api/test/test_board_routes_workspace.py:206: in test_a_workspaces_scoring_setup_is_its_own
-    assert [item['sk'] for item in _board(world, BOARD_A)] == ['CONFIG']
+collected 1 item
+voc-datalake/lambda/api/test/test_board_routes_workspace.py F            [100%]
+voc-datalake/lambda/api/test/test_board_routes_workspace.py:206: in test_a_workspaces_scoring_setup_is_its_own
 E   AssertionError: assert [] == ['CONFIG']
 E     
 E     Right contains one more item: 'CONFIG'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_workspaces_scoring_setup_is_its_own
-============================== 1 failed in 0.82s ===============================
+FAILED voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_workspaces_scoring_setup_is_its_own
+========================= 1 failed, 1 warning in 0.85s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `prioritization_axes.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_workspaces_scoring_setup_is_its_own
-============================== 1 passed in 0.77s ===============================
-```
-
-```
-============================== 1 passed in 0.76s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 ```
-============================== 1 passed in 0.89s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
+========================= 1 passed, 1 warning in 0.80s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
+========================= 1 passed, 1 warning in 0.86s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -90,3 +97,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_board_routes_workspace.py::te
 - **Stable.** Green 3/3 after the restore (and the whole file, 44 passed, before the breaks); moto, no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/127 on voc-lead's carry of voc-mp-e's c81839e23 as 7.220.00 (tree 88ca6bd6, at 24f3a1e74): its file or one it imports changed (S8-4's suites and fixtures), which moved its digest. The Break, Red and Green above are this run's.

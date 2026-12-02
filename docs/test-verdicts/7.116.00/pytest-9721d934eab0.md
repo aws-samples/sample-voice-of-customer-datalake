@@ -1,12 +1,12 @@
 ---
 item: 7.116.00
 test: voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_with_the_seam_off_a_decision_is_created_in_the_deployments_project_whatever_the_header
-digest: 02ac370f87f9da97c2d2a88f8ee9745674e6cb9ed8b8c9edc6889e2ae4653110
+digest: 4d2c557c4e0fa59ee30345035ea3cd4308b487729b903b98c902d19cd4b6c05d
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/127
 author: voc-mp-d/author
-sha: e47b74861
-tree: aa1cb7fd51fd98c0428bf6f0d1922a75d80aa24d
+sha: 24f3a1e74
+tree: 88ca6bd6fd8b90ed3bd4ccc25ff4fc5c67532477
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ A project's decision create and edit take the request's workspace through 7.103.
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_with_the_seam_off_a_decision_is_created_in_the_deployments_project_whatever_the_header
 ```
 
-Every run below is this command, run from the root of a scratch tree whose files were written from the staged blobs
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 24f3a1e74, the carry's base.
 of the change (tree 0c65aa10 on 6df974e61, after 7.118.00 changed the helper suite it imports, `git show :PATH`), on Python 3.15.2. The author's tree was not edited.
 
 ## Break
@@ -51,30 +51,37 @@ diff --git a/voc-datalake/lambda/shared/project_request_scope.py b/voc-datalake/
 ## Red
 
 ```
-_ test_with_the_seam_off_a_decision_is_created_in_the_deployments_project_whatever_the_header _
-<scratch>/voc-datalake/lambda/api/test/test_decision_routes_workspace.py:231: in test_with_the_seam_off_a_decision_is_created_in_the_deployments_project_whatever_the_header
-    assert status == 200
+collected 1 item
+voc-datalake/lambda/api/test/test_decision_routes_workspace.py F         [100%]
+voc-datalake/lambda/api/test/test_decision_routes_workspace.py:220: in test_with_the_seam_off_a_decision_is_created_in_the_deployments_project_whatever_the_header
 E   assert 404 == 200
-FAILED <scratch>/voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_with_the_seam_off_a_decision_is_created_in_the_deployments_project_whatever_the_header
-============================== 1 failed in 0.73s ===============================
+FAILED voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_with_the_seam_off_a_decision_is_created_in_the_deployments_project_whatever_the_header
+========================= 1 failed, 1 warning in 0.88s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `project_request_scope.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_with_the_seam_off_a_decision_is_created_in_the_deployments_project_whatever_the_header
-============================== 1 passed in 0.74s ===============================
-```
-
-```
-============================== 1 passed in 0.74s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_decision_routes_workspace.py .         [100%]
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 ```
-============================== 1 passed in 0.72s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_decision_routes_workspace.py .         [100%]
+========================= 1 passed, 1 warning in 0.90s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_decision_routes_workspace.py .         [100%]
+========================= 1 passed, 1 warning in 0.86s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -93,3 +100,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_decision_routes_workspace.py:
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Re-recorded.** Moved to 328e8c631 (tree ab7912ea) when this release was carried onto origin: its test file, the suite it imports and every product file of the break are byte-identical to the tree judged (0c65aa10), so the break, the red and the greens above stand.
 - **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/127 on voc-lead's carry of voc-mp-e's c81839e23 as 7.220.00 (tree 88ca6bd6, at 24f3a1e74): its file or one it imports changed (S8-4's suites and fixtures), which moved its digest. The Break, Red and Green above are this run's.

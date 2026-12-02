@@ -69,9 +69,24 @@ def test_a_workspaces_extract_job_runs_in_its_workspace():
     assert notice.call_args.kwargs['workspace'] == WorkspaceScope(WS)
 
 
-@pytest.mark.parametrize('doc_type', ['prd', 'prfaq', 'product_report', 'build_prototype', 'prototype_draft'])
+def test_the_works_that_take_a_workspace_are_named():
+    """The extract (3h-S8 part 1), the PRD, the PR/FAQ and the product report (part 4) take the workspace; the
+    prototype and its drafts (3h-S7) do not."""
+    taken = {doc_type for doc_type in ('product_extract', 'prd', 'prfaq', 'product_report', 'build_prototype',
+                                       'prototype_draft', None) if H._per_workspace_work({'doc_type': doc_type})}
+    assert taken == {'product_extract', 'prd', 'prfaq', 'product_report'}
+
+
+def test_a_config_without_a_doc_type_is_a_prd_and_takes_the_workspace():
+    """``handle_job`` reads a config with no ``doc_type`` as a PRD (``doc_config.get('doc_type', 'prd')``), so its
+    work is per workspace as a PRD's is; a ``doc_type`` of None names no work and is refused."""
+    assert (H._per_workspace_work({}), H._per_workspace_work({'title': 'T'})) == (True, True)
+    assert H._per_workspace_work({'doc_type': None}) is False
+
+
+@pytest.mark.parametrize('doc_type', ['build_prototype', 'prototype_draft'])
 def test_every_other_work_of_a_workspaces_job_is_refused_before_it_runs(doc_type):
-    """Only the extract takes a workspace (``_per_workspace_work``): any other work fails its own row in A, named,
+    """The prototype pair does not take a workspace (``_per_workspace_work``): its work fails its own row in A, named,
     before anything of it runs (its tables are never opened)."""
     resource = _resource()
     event = {'project_id': 'p1', 'job_id': 'job_1', 'doc_config': {'doc_type': doc_type}, 'workspace_id': WS}

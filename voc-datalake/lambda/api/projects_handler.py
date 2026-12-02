@@ -353,6 +353,13 @@ ASSIST_ROUTES: Final = frozenset({
 #: A document's two assists (3h-S8, part 3): its persona review and "Revise from comments" (with a pass's proposal
 #: saved through the document's PUT, already threaded).
 DOC_ASSIST_ROUTES: Final = frozenset({('POST', f'{_DOC}/persona-review'), ('POST', f'{_DOC}/revise-from-comments')})
+#: The document generator's written documents (3h-S8, part 4): the PRD and the PR/FAQ, the product report and a Pursue
+#: decision's seeded PR/FAQ start their job in the request's scope (the AI-writing check's owner, the methodology's
+#: artifacts and Pursue's decision read there, the job row there, its event or state machine input naming the
+#: workspace), and the generator runs them there, grounded in that workspace's own company context with no memory.
+GENERATOR_ROUTES: Final = frozenset({
+    ('POST', f'{_P}/document'), ('POST', f'{_P}/product-report'), ('POST', f'{_P}/decisions/<document_id>/pursue'),
+})
 
 #: The route families threaded after 3h-S3a, each proved by an isolation suite of its own (the file named), so the
 #: core routes' suite (test_project_routes_workspace.py) covers exactly ``THREADED_ROUTES`` minus these.
@@ -367,6 +374,7 @@ THREADED_FAMILIES: Final[dict[str, frozenset[tuple[str, str]]]] = {
     'test_jobs_workspace.py': JOB_ROUTES,
     'test_assists_workspace.py': ASSIST_ROUTES,
     'test_document_assists_workspace.py': DOC_ASSIST_ROUTES,
+    'test_generator_routes_workspace.py': GENERATOR_ROUTES,
 }
 
 #: The routes that act in the request's workspace (3h-S3a; the product routes since 3h-S3b, the decisions, the
@@ -428,14 +436,14 @@ NOT_YET: Final[dict[tuple[str, str], str]] = {
               ('GET', f'{_PROTO}/walkthrough'), ('PUT', f'{_PROTO}/walkthrough'),
               ('POST', f'{_PROTO}/walkthrough/draft'), ('POST', f'{_P}/build-prototype')),
     # The jobs and the assists (the job list and status and the Product tab's extract since 3h-S8's part 1, the three
-    # feedback assists since its part 2, a document's persona review and "Revise from comments" since its part 3). A
-    # decision's Pursue (since 3h-S3c threaded the decisions' create and edit) starts the PR/FAQ generation.
-    **_family('3h-S8', ('POST', f'{_P}/decisions/<document_id>/pursue'),
+    # feedback assists since its part 2, a document's persona review and "Revise from comments" since its part 3, the
+    # PRD / PR-FAQ, the product report and a decision's Pursue since its part 4).
+    **_family('3h-S8',
               # A job's delete (its row is the deployment's job work until the jobs move).
               ('DELETE', f'{_P}/jobs/<job_id>'),
               ('POST', f'{_P}/personas/import'), ('POST', f'{_P}/feedback-preview'),
-              ('POST', f'{_P}/personas/generate'), ('POST', f'{_P}/research'), ('POST', f'{_P}/document'),
-              ('POST', f'{_P}/documents/merge'), ('POST', f'{_P}/product-report')),
+              ('POST', f'{_P}/personas/generate'), ('POST', f'{_P}/research'),
+              ('POST', f'{_P}/documents/merge')),
 }
 #: The reads that resolve fresh anyway: the member picker answers addresses, so a member removed a moment ago in
 #: another container must not list them.
@@ -710,10 +718,11 @@ def _require_project_exists(project_id: str, workspace: WorkspaceScope | None) -
         raise NotFoundError(project_gate.PROJECT_NOT_FOUND)
 
 
-def _methodology_items(project_id: str) -> list[dict]:
-    """The keys of one project's artifacts, enough for shared/methodology.py (no content read)."""
+def _methodology_items(project_id: str, *, workspace: WorkspaceScope | None) -> list[dict]:
+    """The keys of one project's artifacts, enough for shared/methodology.py (no content read), in ``workspace``'s
+    project (the request's scope)."""
     return query_all(get_projects_table(), {
-        'KeyConditionExpression': Key('pk').eq(project_pk(project_id, workspace=None)),
+        'KeyConditionExpression': Key('pk').eq(project_pk(project_id, workspace=workspace)),
         'ConsistentRead': True,
         'ProjectionExpression': 'sk, document_id, persona_id',
     })
@@ -1167,7 +1176,7 @@ def api_run_research(project_id: str):
     state_machine_arn = os.environ.get('RESEARCH_STATE_MACHINE_ARN', '')
     # The methodology is read before anything starts: a failed read is a 500 with no job and no paid run.
     # Research reads personas only when some are selected: say so when it runs without.
-    assessment = methodology.assess('research', _methodology_items(project_id),
+    assessment = methodology.assess('research', _methodology_items(project_id, workspace=_request_scope().workspace),
                                     used={'personas': bool(research_config['selected_persona_ids'])})
     # 400 before any job row or execution when nothing matches (F1). Only on the
     # Step Functions path: the fallback (run_research) makes its own check.
@@ -1308,7 +1317,7 @@ def api_generate_document(project_id: str):
     # Validated BEFORE create_job, so a rejected request leaves no job row
     # describing work nobody will do, and bills no Bedrock call.
     doc_type = _validated_doc_type(body.get('doc_type'))
-    _require_ai_writing(project_id, doc_type, None)  # the generator's route: the deployment's (3h-S8)
+    _require_ai_writing(project_id, doc_type, _request_scope().workspace)
     title, _ = split_versioned_title(body.get('title', 'Untitled'))
     # A COPY, so the resolved values reach the stored config without rewriting
     # the request as received: `json_body` is a cached_property, and mutating it
@@ -1320,6 +1329,11 @@ def api_generate_document(project_id: str):
     # than as the default, and a null crashes it on `.upper()` after the job row
     # already exists.
     options = feature_request_context.document_options(body)
+    # The feedback boards' requests live in the deployment's one table (no workspace path yet): a workspace's
+    # document cannot read them, so asking is a 400 before any job (the generator skips them there too).
+    if _request_scope().workspace is not None and \
+            options['data_sources'][feature_request_context.DATA_SOURCE_KEY] is True:
+        raise ValidationError(feature_request_context.NOT_IN_WORKSPACE_MESSAGE)
     # Feedback ON unless the body says false (M1): a headless POST that names no
     # data sources still grounds the document in customer evidence.
     options['data_sources'] = methodology.data_sources_with_defaults(options['data_sources'])
@@ -1338,9 +1352,11 @@ def _start_document_generation(project_id: str, doc_config: dict) -> tuple[str, 
 
     Answers the job id and the request's methodology assessment (shared/methodology.py),
     which also rides in the job config so the generator can finish it on the document.
+    The project's artifacts, the job row and its event are the request's scope's (3h-S8, part 4).
     """
     doc_type = doc_config['doc_type']
-    assessment = methodology.for_document_request(doc_type, _methodology_items(project_id), doc_config)
+    assessment = methodology.for_document_request(
+        doc_type, _methodology_items(project_id, workspace=_request_scope().workspace), doc_config)
     doc_config['methodology'] = assessment
     job_id = _started_job(project_id, f'generate_{doc_type}', 'doc_config', doc_config, status='pending')
 
@@ -1395,17 +1411,18 @@ def api_update_decision(project_id: str, document_id: str):
 @tracer.capture_method
 def api_pursue_decision(project_id: str, document_id: str):
     """Seed the PR/FAQ chain from a Pursue decision: the ordinary PR/FAQ generation,
-    with the decision as its first reference document. A user action, never automatic. The deployment's: refused in
-    a workspace by the middleware until the jobs move (3h-S8)."""
-    _require_ai_writing(project_id, 'prfaq', None)  # a job: the deployment's (3h-S8)
+    with the decision as its first reference document. A user action, never automatic. In the request's scope (3h-S8,
+    part 4): its decision is read there, the job starts there and the seeded job is noted on that decision."""
+    workspace = _request_scope().workspace
+    _require_ai_writing(project_id, 'prfaq', workspace)
     table = get_projects_table()
-    decision = decision_records.stored_decision(table, project_id, document_id, workspace=None)
+    decision = decision_records.stored_decision(table, project_id, document_id, workspace=workspace)
     doc_config = {
         **decision_records.pursue_doc_config(decision, json_object_body(app)),
         category_access.SCOPE_CONFIG_KEY: _caller_category_scope(),
     }
     job_id, assessment = _start_document_generation(project_id, doc_config)
-    decision_records.record_seeded_prfaq(table, decision, job_id, workspace=None)
+    decision_records.record_seeded_prfaq(table, decision, job_id, workspace=workspace)
     return Response(
         status_code=202,
         content_type=content_types.APPLICATION_JSON,
@@ -5591,9 +5608,11 @@ def api_build_prototype(project_id: str):
     }
     # The no-source build used to fail only inside the job, after this 202: it is
     # refused here now (409), before any job row (tenet 2, shared/methodology.py).
-    assessment = methodology.for_prototype_request(_methodology_items(project_id))
+    # The request's scope (the deployment's: the route is refused in a workspace until 3h-S7, NOT_YET).
+    workspace = _request_scope().workspace
+    assessment = methodology.for_prototype_request(_methodology_items(project_id, workspace=workspace))
     if methodology.is_blocked(assessment):
-        _require_project_exists(project_id, None)  # the prototype build: the deployment's (3h-S7)
+        _require_project_exists(project_id, workspace)
         raise ConflictError('No PRD or PR/FAQ found for this project. Generate at least one first.')
     doc_config['methodology'] = assessment
     return {**_started_generator_job(project_id, 'build_prototype', doc_config, 'Prototype build started.'),

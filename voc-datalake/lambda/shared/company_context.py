@@ -547,19 +547,23 @@ def design_system_text(design: dict) -> str:
     return '\n\n'.join(p for p in parts if p)[:DESIGN_BLOCK_CAP]
 
 
-def company_context_block(table: Any, sub: str | None = None, hidden: HiddenNames | None = None) -> str:
+def company_context_block(table: Any, sub: str | None = None, hidden: HiddenNames | None = None, *,
+                          workspace: WorkspaceScope | None) -> str:
     """``<company_context>`` DATA block (company vision/objectives + the user's own) or ''.
 
     ``hidden``: the category names the reader may not see — vision paragraphs and
     company objectives naming one are left out (``shared.scope_names``).
+    ``workspace``: whose rows are read (None: the deployment's): a workspace's company context and a person's own
+    objectives in it, never the deployment's (3h-S8; a workspace with none gets ''). Required, as the feedback
+    window's is: a caller that names no scope fails rather than reading the deployment's into a workspace's prompt.
     Never raises: a missing table or a failed read costs the prompt this block,
     never the generation.
     """
     if table is None:
         return ''
     try:
-        company = scoped_company_context(get_company_context(table), hidden)
-        personal = get_my_context(table, sub) if sub else None
+        company = scoped_company_context(get_company_context(table, workspace), hidden)
+        personal = get_my_context(table, sub, workspace) if sub else None
     except Exception as e:  # noqa: BLE001 - optional prompt context must never fail a generation
         logger.warning(f'Company context unavailable for prompt: {type(e).__name__}')
         return ''

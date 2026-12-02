@@ -41,7 +41,9 @@ def persona_grounding(filters: dict) -> Grounding:
     if isinstance(categories, list):
         parts.extend(c for c in categories if isinstance(c, str))
     query = ' '.join(p for p in parts if p) or PERSONA_QUERY_FALLBACK
-    return shared_grounding(query, filters.get(category_access.SCOPE_CONFIG_KEY), kinds=PERSONA_MEMORY_KINDS)
+    # deployment: the persona generation is refused in a workspace until its 3h-S8 part (NOT_YET).
+    return shared_grounding(query, filters.get(category_access.SCOPE_CONFIG_KEY), kinds=PERSONA_MEMORY_KINDS,
+                            workspace=None)
 
 
 def with_persona_knowledge(chain_steps: list[dict], knowledge: Grounding | None) -> list[dict]:

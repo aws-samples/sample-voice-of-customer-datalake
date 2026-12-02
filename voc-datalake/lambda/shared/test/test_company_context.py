@@ -37,23 +37,23 @@ class TestReads:
 
 class TestBlocks:
     def test_empty_when_nothing_configured(self, table):
-        assert cc.company_context_block(table) == ''
+        assert cc.company_context_block(table, workspace=None) == ''
         assert cc.design_system_block(table) == ''
-        assert cc.company_context_block(None) == ''
+        assert cc.company_context_block(None, workspace=None) == ''
 
     def test_company_block_contents(self, table):
         table.put_item(Item={'pk': cc.COMPANY_CONTEXT_PK, 'sk': 'config', 'vision': 'Be loved',
                              'objectives': [_objective(id='obj_0123456789ab', horizon='date', due='2027-01-01')]})
         table.put_item(Item={'pk': cc.user_context_pk('sub-1'), 'sk': 'config', 'objectives': [
             {'id': 'obj_aaaaaaaaaaaa', 'title': 'Cut churn', 'description': '', 'kpis': [{'name': 'Churn', 'target': '2', 'unit': '%'}]}]})
-        block = cc.company_context_block(table, 'sub-1')
+        block = cc.company_context_block(table, 'sub-1', workspace=None)
         assert block.startswith('<company_context>')
         assert 'Company vision:\nBe loved' in block
         assert '- Grow retention (dated, due 2027-01-01): Keep users' in block
         assert "The requesting user's own objectives" in block
         assert 'KPI Churn: target 2 %' in block
         # Without a sub, nothing personal.
-        assert 'Cut churn' not in cc.company_context_block(table)
+        assert 'Cut churn' not in cc.company_context_block(table, workspace=None)
 
     def test_design_block_uses_tokens_and_ready_summaries_only(self, table):
         table.put_item(Item={'pk': cc.DESIGN_SYSTEM_PK, 'sk': 'config', 'guidelines': 'Use cards.', 'tokens': {

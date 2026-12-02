@@ -784,7 +784,7 @@ class _Report:
              patch('shared.converse.converse', self.converse), \
              patch('shared.project_writes.put_project_item_and_increment', self.write):
             # create_counted_project_child mints the id and makes this one write.
-            return pc.generate_report('p1', body)
+            return pc.generate_report('p1', body, workspace=None)
 
 
 @pytest.mark.usefixtures('frozen_clock', 'fixed_id_suffix')
@@ -792,7 +792,7 @@ class TestGenerateReport:
     @pytest.mark.usefixtures('no_table')
     def test_an_unconfigured_table_is_a_configuration_error(self):
         with pytest.raises(ConfigurationError) as exc:
-            pc.generate_report('p1', {})
+            pc.generate_report('p1', {}, workspace=None)
         assert str(exc.value) == 'Projects table not configured'
 
     def test_the_prompt_the_model_and_the_saved_report(self, table):

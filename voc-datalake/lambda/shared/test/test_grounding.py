@@ -36,7 +36,7 @@ def world(monkeypatch):
 
 def _ground(world, policy, **kwargs):
     return build_grounding(query='how fast are refunds', policy=policy, aggregates_table=world.aggregates,
-                           memory_table=world.memory, caller_sub='sub-user', **kwargs)
+                           memory_table=world.memory, caller_sub='sub-user', workspace=None, **kwargs)
 
 
 class TestSharedPolicy:
@@ -72,7 +72,7 @@ class TestPrivatePolicy:
 
 class TestDegrades:
     def test_nothing_configured_is_empty(self):
-        assert build_grounding(query='q', policy=POLICY_SHARED) == grounding.Grounding()
+        assert build_grounding(query='q', policy=POLICY_SHARED, workspace=None) == grounding.Grounding()
 
     def test_failed_recall_keeps_the_context(self, world):
         with patch.object(grounding.memory_store, 'retrieve', side_effect=RuntimeError('boom')):
@@ -81,12 +81,12 @@ class TestDegrades:
 
     def test_blank_query_skips_recall(self, world):
         with patch.object(grounding.memory_store, 'retrieve') as retrieve:
-            build_grounding(query='  ', policy=POLICY_SHARED, memory_table=world.memory)
+            build_grounding(query='  ', policy=POLICY_SHARED, memory_table=world.memory, workspace=None)
         retrieve.assert_not_called()
 
     def test_unknown_policy_raises(self):
         with pytest.raises(ValueError, match="Unknown grounding policy: 'public'"):
-            build_grounding(query='q', policy='public')
+            build_grounding(query='q', policy='public', workspace=None)
 
     def test_scope_is_passed_to_retrieve(self, world):
         scope = CategoryScope(all=False, categories=frozenset({'billing'}))

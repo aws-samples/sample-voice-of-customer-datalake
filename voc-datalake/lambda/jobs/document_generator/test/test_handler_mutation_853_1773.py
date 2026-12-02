@@ -29,7 +29,6 @@ import pytest
 from jobs.document_generator import handler as H
 from shared.exceptions import ServiceError
 from shared.grounding import Grounding
-from shared.project_keys import NotPerWorkspaceError
 from shared.prototype_walkthrough import inject_walkthrough
 from shared.test.instrumentation_fixtures import INSTRUMENTED_HANDLER_LAYERS, handler_layers
 from shared.ws_repo import WorkspaceScope
@@ -219,7 +218,7 @@ class TestProductContextSection:
     def test_a_placeholder_adds_nothing(self):
         with patch.object(H, '_product_context', return_value=('(none)', False)) as read:
             assert H._product_context_section(PROJECT, {'use_product_context': True}) == ('', False)
-        read.assert_called_once_with(PROJECT)
+        read.assert_called_once_with(PROJECT, workspace=None)  # the prototype build: the deployment's (3h-S7)
 
     def test_a_block_is_capped_at_12000(self):
         with patch.object(H, '_product_context', return_value=('p' * 12001, True)):
@@ -492,7 +491,7 @@ class _Tables:
 class TestHandleJob:
     def _run(self, config, **patches):
         tables = _Tables()
-        ctx = MagicMock()
+        ctx = MagicMock(workspace=None)  # the deployment's job (a workspace's: test_document_jobs_workspace.py)
         with patch.object(H, 'get_dynamodb_resource', return_value=tables.resource), \
                 _patched(**patches):
             result = inspect.unwrap(H.handle_job)(ctx, PROJECT, JOB, config)
@@ -515,7 +514,7 @@ class TestHandleJob:
         with patch('api.product_context.generate_report', report):
             result, ctx, _ = self._run({'doc_type': 'product_report', 'title': 'R', 'response_language': 'ja'})
         assert result == {'document_id': 'rep', 'title': 'Report'}
-        report.assert_called_once_with(PROJECT, {'response_language': 'ja', 'title': 'R'})
+        report.assert_called_once_with(PROJECT, {'response_language': 'ja', 'title': 'R'}, workspace=None)
         assert ctx.update_progress.call_args_list == [
             call(10, 'gathering_context'), call(50, 'generating_report'), call(100, 'saved'),
         ]
@@ -525,7 +524,7 @@ class TestHandleJob:
         with patch('api.product_context.generate_report', report):
             result, _, _ = self._run({'doc_type': 'product_report'})
         assert result == {'document_id': None, 'title': None}
-        report.assert_called_once_with(PROJECT, {'response_language': None, 'title': 'Untitled'})
+        report.assert_called_once_with(PROJECT, {'response_language': None, 'title': 'Untitled'}, workspace=None)
 
     def test_a_missing_product_context_module_is_reported(self):
         with patch.dict('sys.modules', {'api.product_context': None}), \
@@ -583,9 +582,10 @@ class TestHandleJob:
         assert result == {'document_id': 'n', 'title': 'Saved', 'feedback_items_used': 3, 'methodology': {'m': 1}}
         mocks['_final_methodology'].assert_called_once_with(config, gathered)
         chain_type.assert_called_once_with('prfaq')
-        mocks['_gather_context'].assert_called_once_with(ctx, tables.projects, tables.feedback, PROJECT, config)
-        mocks['_product_context'].assert_called_once_with(PROJECT)
-        mocks['_document_grounding'].assert_called_once_with(config)
+        mocks['_gather_context'].assert_called_once_with(ctx, tables.projects, tables.feedback, PROJECT, config,
+                                                         workspace=None)
+        mocks['_product_context'].assert_called_once_with(PROJECT, workspace=None)
+        mocks['_document_grounding'].assert_called_once_with(config, workspace=None)
         mocks['_with_org_context'].assert_called_once_with('PCTX', GROUNDED)
         mocks['_generate_chain_document'].assert_called_once_with(
             ctx, spec, 'idea', 'FB', 'PE', config, 'PCTX+ORG', grounding=GROUNDED,
@@ -598,7 +598,7 @@ class TestHandleJob:
         mocks['_date_basis_fields'].assert_called_once_with(config)
         mocks['_document_item_fields'].assert_called_once_with(
             PROJECT, JOB, 'idea', 'CONTENT', {'d': 1}, {'a': 1},
-            {'feedback_items_used': 3, 'input_feedback_ids': ['f1']}, {'date_basis': 'b'}, {'m': 1},
+            {'feedback_items_used': 3, 'input_feedback_ids': ['f1']}, {'date_basis': 'b'}, {'m': 1}, workspace=None,
         )
         mocks['persist_versioned_document'].assert_called_once_with(
             tables.projects, PROJECT, 'prfaq', 'Mine', JOB, {'fields': 1}, workspace=None,
@@ -689,7 +689,7 @@ class TestBuildSteps:
         with patch.object(H, 'get_dynamodb_resource', return_value=tables.resource), \
                 patch.object(H, 'JobContext', job_context), patch.object(H, '_put_text', puts), \
                 _patched(**patches):
-            result = H._build_steps(PROJECT, JOB, config)
+            result = H._build_steps(PROJECT, JOB, config, workspace=None)
         return result, job_context, tables, puts
 
     def test_a_replay_completes_with_the_committed_document(self):
@@ -702,7 +702,7 @@ class TestBuildSteps:
         )
         assert result == {'doc_type': 'prd', 'title': 'Committed', 'feature_idea': 'i',
                           'num_steps': 0, 'replayed': True}
-        complete.assert_called_once_with(PROJECT, JOB, existing)
+        complete.assert_called_once_with(PROJECT, JOB, existing, workspace=None)
         job_context.assert_called_once_with(PROJECT, JOB, workspace=None)
         job_context.return_value.update_progress.assert_called_once_with(10, 'gathering_context')
         puts.assert_not_called()
@@ -730,7 +730,8 @@ class TestBuildSteps:
         assert result == {'doc_type': 'prfaq', 'title': 'T', 'feature_idea': 'idea',
                           'num_steps': 2, 'replayed': False}
         allocation.assert_called_once_with(tables.projects, PROJECT, 'prfaq', JOB, workspace=None)
-        gather.assert_called_once_with(job_context.return_value, tables.projects, tables.feedback, PROJECT, config)
+        gather.assert_called_once_with(job_context.return_value, tables.projects, tables.feedback, PROJECT, config,
+                                       workspace=None)
         spec.build_steps.assert_called_once_with(
             feature_idea='idea', personas_context='PE', feedback_context='FB',
             product_context='PC+ORG', response_language='ko',
@@ -771,7 +772,7 @@ class TestRunOneStep:
         with patch.object(H, '_get_text', side_effect=store.__getitem__), \
                 patch.object(H, '_put_text') as put, patch.object(H, 'converse', converse), \
                 patch.object(H, 'JobContext', job_context), patch.object(H, 'logger') as log:
-            H._run_one_step(PROJECT, JOB, index)
+            H._run_one_step(PROJECT, JOB, index, workspace=None)
         return converse, job_context, put, log
 
     def test_the_first_step_uses_every_default(self):
@@ -840,7 +841,7 @@ class TestAssembleAndSave:
         tables = _Tables()
         with patch.object(H, 'get_dynamodb_resource', return_value=tables.resource), \
                 patch.multiple(H, **mocks), patch.object(H, 'logger') as log:
-            result = H._assemble_and_save(PROJECT, JOB, 'prd', 'Title', 'idea', num_steps)
+            result = H._assemble_and_save(PROJECT, JOB, 'prd', 'Title', 'idea', num_steps, workspace=None)
         return result, tables, log
 
     def test_a_replay_completes_with_the_committed_document(self):
@@ -849,7 +850,7 @@ class TestAssembleAndSave:
         assert result == {'done': 1}
         mocks['get_versioned_document_by_allocation'].assert_called_once_with(tables.projects, PROJECT, 'prd', JOB,
                                                                               workspace=None)
-        mocks['_complete_with_existing'].assert_called_once_with(PROJECT, JOB, {'document_id': 'e'})
+        mocks['_complete_with_existing'].assert_called_once_with(PROJECT, JOB, {'document_id': 'e'}, workspace=None)
         mocks['_get_text'].assert_not_called()
 
     def test_results_are_assembled_saved_cleaned_and_completed(self):
@@ -861,7 +862,7 @@ class TestAssembleAndSave:
             'Title', ['<scratch/document_jobs/job_1/result_0.txt>', '<scratch/document_jobs/job_1/result_1.txt>'],
         ))
         mocks['_document_item_fields'].assert_called_once_with(
-            PROJECT, JOB, 'idea', 'DOC', {'d': 1}, {'an': 1}, {'u': 1}, {'b': 1}, {},
+            PROJECT, JOB, 'idea', 'DOC', {'d': 1}, {'an': 1}, {'u': 1}, {'b': 1}, {}, workspace=None,
         )
         mocks['persist_versioned_document'].assert_called_once_with(
             tables.projects, PROJECT, 'prd', 'Title', JOB, {'f': 1}, workspace=None,
@@ -930,20 +931,20 @@ class TestLambdaHandlerDispatch:
         build = MagicMock(return_value={'g': 1})
         event = {'step': 'gather', 'project_id': PROJECT, 'job_id': JOB, 'doc_config': {'c': 1}}
         assert self._invoke(event, lambda_context, _build_steps=build)[0] == {'g': 1}
-        build.assert_called_once_with(PROJECT, JOB, {'c': 1})
+        build.assert_called_once_with(PROJECT, JOB, {'c': 1}, workspace=None)
 
     def test_run_step_runs_one_and_echoes_its_index(self, lambda_context):
         run = MagicMock()
         event = {'step': 'run_step', 'project_id': PROJECT, 'job_id': JOB, 'index': 3}
         assert self._invoke(event, lambda_context, _run_one_step=run)[0] == {'index': 3}
-        run.assert_called_once_with(PROJECT, JOB, 3)
+        run.assert_called_once_with(PROJECT, JOB, 3, workspace=None)
 
     def test_save_assembles(self, lambda_context):
         save = MagicMock(return_value={'s': 1})
         event = {'step': 'save', 'project_id': PROJECT, 'job_id': JOB, 'doc_type': 'prd',
                  'title': 'T', 'feature_idea': 'i', 'num_steps': 4}
         assert self._invoke(event, lambda_context, _assemble_and_save=save)[0] == {'s': 1}
-        save.assert_called_once_with(PROJECT, JOB, 'prd', 'T', 'i', 4)
+        save.assert_called_once_with(PROJECT, JOB, 'prd', 'T', 'i', 4, workspace=None)
 
     def test_error_fails_the_job(self, lambda_context):
         fail = MagicMock(return_value={'success': False})
@@ -956,15 +957,27 @@ class TestLambdaHandlerDispatch:
             H.lambda_handler({'step': 'bogus', 'project_id': PROJECT, 'job_id': JOB}, lambda_context)
         assert str(raised.value) == 'Unknown step: bogus'
 
-    # The run's workspace (7.29.00): a state's run_scope (lambda/shared/ws_repo.py event_scope).
-    @pytest.mark.parametrize('step', ['gather', 'run_step', 'save'])
-    def test_a_workspace_runs_state_refuses_its_work_before_any_read(self, lambda_context, step):
-        work = MagicMock()
+    # The run's workspace (7.29.00): a state's run_scope (lambda/shared/ws_repo.py event_scope); since 3h-S8 part 4
+    # each step's work runs in it.
+    @pytest.mark.parametrize(('step', 'work_name', 'args'), [
+        ('gather', '_build_steps', (PROJECT, JOB, {})),
+        ('run_step', '_run_one_step', (PROJECT, JOB, 0)),
+        ('save', '_assemble_and_save', (PROJECT, JOB, 'prd', 'T', 'i', 3)),
+    ])
+    def test_a_workspace_runs_state_runs_its_work_in_that_workspace(self, lambda_context, step, work_name, args):
+        work = MagicMock(return_value={})
         event = {'step': step, 'project_id': PROJECT, 'job_id': JOB, 'run_scope': {'workspace_id': WS},
                  'doc_config': {}, 'index': 0, 'doc_type': 'prd', 'title': 'T', 'feature_idea': 'i', 'num_steps': 3}
-        with pytest.raises(NotPerWorkspaceError, match=r'^Project job work is not per workspace yet$'):
-            self._invoke(event, lambda_context, _build_steps=work, _run_one_step=work, _assemble_and_save=work,
-                         _read_scratch_json=work)
+        self._invoke(event, lambda_context, **{work_name: work}, _read_scratch_json=MagicMock(return_value={}))
+        work.assert_called_once_with(*args, workspace=WorkspaceScope(WS))
+
+    @pytest.mark.parametrize('run_scope', [{'workspace_id': 'nope'}, None, [WS]])
+    def test_a_step_whose_scope_names_no_workspace_raises_before_any_read(self, lambda_context, run_scope):
+        """Never run deployment-wide on a guess (shared/ws_repo.py ``event_scope``)."""
+        work = MagicMock()
+        event = {'step': 'gather', 'project_id': PROJECT, 'job_id': JOB, 'run_scope': run_scope, 'doc_config': {}}
+        with pytest.raises(ValueError, match='workspace'):
+            self._invoke(event, lambda_context, _build_steps=work)
         work.assert_not_called()
 
     def test_a_workspace_runs_error_state_fails_its_own_job_row(self, lambda_context):
@@ -985,7 +998,7 @@ class TestLambdaHandlerDispatch:
         build = MagicMock(return_value={'g': 1})
         event = {'step': 'gather', 'project_id': PROJECT, 'job_id': JOB, 'doc_config': {'c': 1}, 'run_scope': {}}
         assert self._invoke(event, lambda_context, _build_steps=build)[0] == {'g': 1}
-        build.assert_called_once_with(PROJECT, JOB, {'c': 1})
+        build.assert_called_once_with(PROJECT, JOB, {'c': 1}, workspace=None)
 
     def test_the_error_step_writes_the_workspaces_job_row(self):
         with patch('shared.jobs.get_jobs_table') as jobs_table, patch.object(H, 'logger'):

@@ -80,7 +80,7 @@ class TestEveryBuilderIsBestEffort:
              patch.object(context_blocks, '_company_context_block',
                           return_value=' <company_context>V</company_context> ') as builder:
             assert context_blocks.company_context() == '<company_context>V</company_context>'
-        builder.assert_called_once_with(table)
+        builder.assert_called_once_with(table, workspace=None)
 
     def test_design_system_hands_its_builder_the_aggregates_table_and_strips(self):
         table = object()

@@ -1,12 +1,12 @@
 ---
 item: 7.126.00
 test: voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_workspace_deletes_record_names_its_workspace
-digest: a66236b61596ea5256cb8e242503a02caf9aafdfd54c46623d196e52a29b02db
+digest: cb2e805009827f716b560149e316e39484d291b201bb4609160caced58d69d9a
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/127
 author: voc-mp-d/author
-sha: e47b74861
-tree: aa1cb7fd51fd98c0428bf6f0d1922a75d80aa24d
+sha: 24f3a1e74
+tree: 88ca6bd6fd8b90ed3bd4ccc25ff4fc5c67532477
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ A project's document delete and persona delete take the request's workspace thro
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_workspace_deletes_record_names_its_workspace
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` was made equal to the author's tree (ebdb83af), on Python 3.15.2. The author's tree was not edited.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 24f3a1e74, the carry's base.
 
 ## Break
 
@@ -36,7 +36,7 @@ A delete's `AUDIT#delete` target no longer names the workspace (`delete_target` 
 diff --git a/voc-datalake/lambda/shared/delete_audit.py b/voc-datalake/lambda/shared/delete_audit.py
 --- a/voc-datalake/lambda/shared/delete_audit.py
 +++ b/voc-datalake/lambda/shared/delete_audit.py
-@@ -157,7 +157,7 @@
+@@ -170,7 +170,7 @@
      """A delete record's target: the ids, and the workspace's id when the delete was a workspace's (the record stays in
      the deployment's ``AUDIT#delete`` partition, naming it, as a product document's delete does since 7.106.00); a
      deployment's delete names none, as before."""
@@ -50,33 +50,40 @@ diff --git a/voc-datalake/lambda/shared/delete_audit.py b/voc-datalake/lambda/sh
 ## Red
 
 ```
-_____________ test_a_workspace_deletes_record_names_its_workspace ______________
-<scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py:169: in test_a_workspace_deletes_record_names_its_workspace
-    assert targets == [('document', WS_A), ('document_revisions', WS_A), ('persona', WS_A)]
+collected 1 item
+voc-datalake/lambda/api/test/test_deletes_workspace.py F                 [100%]
+voc-datalake/lambda/api/test/test_deletes_workspace.py:169: in test_a_workspace_deletes_record_names_its_workspace
 E   AssertionError: assert [('document',...rsona', None)] == [('document',...2Y4A5B6C7D8')]
 E     
 E     At index 0 diff: ('document', None) != ('document', 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_workspace_deletes_record_names_its_workspace
-============================== 1 failed in 1.06s ===============================
+FAILED voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_workspace_deletes_record_names_its_workspace
+========================= 1 failed, 1 warning in 1.20s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `delete_audit.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_workspace_deletes_record_names_its_workspace
-============================== 1 passed in 0.83s ===============================
-```
-
-```
-============================== 1 passed in 0.95s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
+========================= 1 passed, 1 warning in 1.17s =========================
 ```
 
 ```
-============================== 1 passed in 1.07s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
+========================= 1 passed, 1 warning in 1.22s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
+========================= 1 passed, 1 warning in 1.17s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -88,3 +95,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_
 - **Stable.** Green 3/3 after the restore (and the whole file, 17 passed, before the breaks); moto, no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/127 on voc-lead's carry of voc-mp-e's c81839e23 as 7.220.00 (tree 88ca6bd6, at 24f3a1e74): its file or one it imports changed (S8-4's suites and fixtures), which moved its digest. The Break, Red and Green above are this run's.

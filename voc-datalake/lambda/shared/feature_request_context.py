@@ -40,6 +40,11 @@ SECTION_HEADING: Final = (
     'Cite one as [FR:<request_id>] (never as a review), and weigh it by its supporters.'
 )
 BOARD_IDS_MESSAGE: Final = f'{BOARD_IDS_FIELD} must be a list of at most {MAX_BOARD_IDS} board ids'
+#: The 400 of a workspace's document asking for the boards' requests (3h-S8, part 4): the boards' one table
+#: (voc-feature-requests, shared/feature_boards_store.py) is the deployment's, with no workspace path yet, so a
+#: workspace's PRD / PR-FAQ never reads it (the generator skips it too, jobs/document_generator ``_gather_context``).
+NOT_IN_WORKSPACE_MESSAGE: Final = (f"Feedback board requests aren't available in workspaces yet: leave "
+                                   f'data_sources.{DATA_SOURCE_KEY} off.')
 _SEPARATOR: Final = '\n\n'
 
 

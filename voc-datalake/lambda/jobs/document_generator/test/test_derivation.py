@@ -173,9 +173,10 @@ class TestProductContextFlag:
         fake = MagicMock()
         fake.build_product_context_block.return_value = '### Structured product context\n**Product**: Acme'
         with patch.dict(sys.modules, {'api.product_context': fake}):
-            block, included = _product_context('proj_1')
+            block, included = _product_context('proj_1', workspace=None)
 
         assert included is True
+        fake.build_product_context_block.assert_called_once_with('proj_1', workspace=None)
         assert block == '### Structured product context\n**Product**: Acme'
 
     def test_the_empty_placeholder_reports_not_included(self):
@@ -184,7 +185,7 @@ class TestProductContextFlag:
         fake = MagicMock()
         fake.build_product_context_block.return_value = '(No product context provided.)'
         with patch.dict(sys.modules, {'api.product_context': fake}):
-            _, included = _product_context('proj_1')
+            _, included = _product_context('proj_1', workspace=None)
 
         assert included is False
 
@@ -194,7 +195,7 @@ class TestProductContextFlag:
         fake = MagicMock()
         fake.build_product_context_block.side_effect = RuntimeError('table gone')
         with patch.dict(sys.modules, {'api.product_context': fake}):
-            block, included = _product_context('proj_1')
+            block, included = _product_context('proj_1', workspace=None)
 
         assert block == '(No product context provided.)'
         assert included is False
@@ -333,7 +334,7 @@ class TestStepFunctionsPath:
 
         _assemble_and_save(
             sample_job_event['project_id'], sample_job_event['job_id'],
-            'prd', 'Test PRD', 'Improve onboarding', 3,
+            'prd', 'Test PRD', 'Improve onboarding', 3, workspace=None,
         )
 
         assert _saved_item(mock_dynamodb)['derivation'] == EMPTY_DERIVATION

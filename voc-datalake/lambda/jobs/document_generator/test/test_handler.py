@@ -213,7 +213,7 @@ class TestDocumentGeneratorHandler:
             'category_scope': {'all': False, 'categories': ['delivery']},
         }
         with patch.object(handler, 'query_feedback_by_date', return_value=[]) as fetch:
-            handler._gather_context(MagicMock(), MagicMock(), MagicMock(), 'p1', doc_config)
+            handler._gather_context(MagicMock(), MagicMock(), MagicMock(), 'p1', doc_config, workspace=None)
 
         assert fetch.call_args.kwargs['category_scope'] == CategoryScope(
             all=False, categories=frozenset({'delivery'}))

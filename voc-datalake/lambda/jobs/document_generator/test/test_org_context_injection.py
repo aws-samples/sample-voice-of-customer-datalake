@@ -77,13 +77,13 @@ def _capture_chain_steps(monkeypatch, builder_name: str, doc_type: str) -> dict:
     monkeypatch.setattr(handler, '_gather_context', lambda *_a, **_k: handler.GatheredContext('', '', {
         'sources': [], 'selected_document_count': 0, 'feedback_count': 0, 'persona_ids': []},
         handler.NO_FEEDBACK))
-    monkeypatch.setattr(handler, '_product_context', lambda _pid: (handler.NO_PRODUCT_CONTEXT, False))
-    monkeypatch.setattr(handler, '_document_grounding', lambda _cfg: handler.Grounding(text=COMPANY))
+    monkeypatch.setattr(handler, '_product_context', lambda _pid, **_k: (handler.NO_PRODUCT_CONTEXT, False))
+    monkeypatch.setattr(handler, '_document_grounding', lambda _cfg, **_k: handler.Grounding(text=COMPANY))
     monkeypatch.setattr(handler, '_put_text', lambda key, _text: key)
     monkeypatch.setattr(handler, 'get_dynamodb_resource', MagicMock)
     monkeypatch.setattr(handler, 'design_system_block', lambda *_a, **_k: DESIGN)
     monkeypatch.setattr(handler.JobContext, 'update_progress', lambda *_a, **_k: None)
-    handler._build_steps('p1', 'j1', {'doc_type': doc_type, 'feature_idea': 'x'})
+    handler._build_steps('p1', 'j1', {'doc_type': doc_type, 'feature_idea': 'x'}, workspace=None)
     return captured
 
 

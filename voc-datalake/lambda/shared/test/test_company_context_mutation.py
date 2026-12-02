@@ -511,13 +511,13 @@ class TestBlocks:
     def test_company_block_with_personal(self):
         table = _table({('SETTINGS#company_context', 'config'): {'vision': 'V'},
                         ('USERCTX#sub-1', 'config'): {'objectives': [{'title': 'M'}]}})
-        assert cc.company_context_block(table, 'sub-1') == (
+        assert cc.company_context_block(table, 'sub-1', workspace=None) == (
             f'<company_context>\n{DATA_NOTICE}\n\nCompany vision:\nV\n\n'
             "The requesting user's own objectives:\n- M\n</company_context>")
 
     def test_company_block_without_sub_reads_no_personal_row(self):
         table = _table({('SETTINGS#company_context', 'config'): {'vision': 'V'}})
-        assert cc.company_context_block(table) == f'<company_context>\n{DATA_NOTICE}\n\nCompany vision:\nV\n</company_context>'
+        assert cc.company_context_block(table, workspace=None) == f'<company_context>\n{DATA_NOTICE}\n\nCompany vision:\nV\n</company_context>'
         table.get_item.assert_called_once_with(Key={'pk': 'SETTINGS#company_context', 'sk': 'config'})
 
     def test_design_block(self):
@@ -525,7 +525,7 @@ class TestBlocks:
         assert cc.design_system_block(table) == f'<design_system>\n{DATA_NOTICE}\n\nGuidelines:\nG\n</design_system>'
 
     def test_no_table(self):
-        assert cc.company_context_block(None, 's') == ''
+        assert cc.company_context_block(None, 's', workspace=None) == ''
         assert cc.design_system_block(None) == ''
 
     def test_failed_reads_log_and_return_empty(self):
@@ -533,7 +533,7 @@ class TestBlocks:
         broken.get_item.side_effect = RuntimeError('boom')
         broken.query.side_effect = KeyError('boom')
         with patch.object(cc, 'logger') as logger:
-            assert cc.company_context_block(broken, 's') == ''
+            assert cc.company_context_block(broken, 's', workspace=None) == ''
             assert cc.design_system_block(broken) == ''
         assert logger.warning.call_args_list[0].args == ('Company context unavailable for prompt: RuntimeError',)
         assert logger.warning.call_args_list[1].args == ('Design system unavailable for prompt: RuntimeError',)

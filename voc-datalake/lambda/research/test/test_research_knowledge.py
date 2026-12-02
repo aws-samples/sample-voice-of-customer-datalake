@@ -38,7 +38,7 @@ def initialize():
 class TestInitialize:
     def test_grounding_is_asked_for_the_question_under_the_starter_scope(self, initialize, no_company_knowledge):
         initialize(CONFIG)
-        no_company_knowledge.assert_called_once_with('Why are refunds slow?', SCOPE)
+        no_company_knowledge.assert_called_once_with('Why are refunds slow?', SCOPE, workspace=None)
 
     def test_grounded_text_is_stashed_and_only_a_flag_rides_the_state(self, initialize, no_company_knowledge,
                                                                        scratch_s3):

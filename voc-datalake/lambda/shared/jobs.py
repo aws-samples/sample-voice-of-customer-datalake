@@ -10,7 +10,8 @@ A job's row is ``JOB#{job_id}`` in its project's partition of voc-jobs, listed o
 index partition outside it; without one (None, spelled out at every call since 7.102.00, 3h-S1b: no default) every
 request is the one sent before. ``job_handler``
 reads the workspace from the job's event (shared/ws_repo.py ``event_scope``) and hands it to every job-row call; a
-work is per workspace only when its handler names it (``per_workspace``, since 3h-S8: the product extract), and any
+work is per workspace only when its handler names it (``per_workspace``, since 3h-S8: the document generator's product
+extract, PRD, PR/FAQ and product report), and any
 other job event that names a workspace marks its own row failed and does nothing else
 (shared/project_keys.py ``PROJECT_JOB_WORK_STORE``). Nothing reads
 ``gsi1-by-status``, so no sweeper or lister has to fan out over the workspaces' status partitions.
@@ -419,7 +420,7 @@ def job_handler(error_message: str = 'Job execution failed', *,
     no workspace raises ValueError before any row is touched) keys every job-row call: the claim, the redelivery,
     the progress, the outcome and the notice. A work ``per_workspace`` does not name fails in a workspace
     (``NotPerWorkspaceError``, the 5xx path below) before the decorated function runs; one it names runs with
-    ``ctx.workspace`` set (since 3h-S8: the product extract).
+    ``ctx.workspace`` set (since 3h-S8: the document generator's product extract, PRD, PR/FAQ and product report).
 
     Failure contract:
         - An ApiError with a 4xx status (ValidationError, NotFoundError,

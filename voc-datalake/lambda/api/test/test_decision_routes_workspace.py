@@ -5,7 +5,7 @@ the request's scope from shared/project_request_scope.py ``project_scope`` and p
 shared/decision_records.py. Until the flip (3h-S12) ``RESOLVE`` is off, so ``X-Workspace-Id`` is ignored and every
 decision is the deployment's, exactly as before (pinned below). These cases turn ``RESOLVE`` on, in moto, with two
 workspaces, A and B, each with a project, and a deployment project beside them. Pursue starts the PR/FAQ generation,
-a job: it stays refused in a workspace by name until the jobs move (3h-S8).
+a job: since 3h-S8 part 4 it runs in the workspace with the generator's routes (test_generator_routes_workspace.py).
 """
 from __future__ import annotations
 
@@ -196,17 +196,6 @@ def test_a_workspace_viewer_writes_no_decision(world, name):
     _seed_decision(world.table, f'WS#{WS_A}#PROJECT#{P_A}')
     before = _rows(world.table)
     assert world(method, f'/projects/{P_A}{rest}', VI, ws=WS_A, body=body)[0] == 403
-    assert _rows(world.table) == before
-
-
-def test_pursue_is_refused_in_a_workspace_by_its_jobs_slice_and_reads_nothing(world):
-    """Pursue starts the PR/FAQ generation, a job of the deployment's until 3h-S8."""
-    _seed_decision(world.table, f'WS#{WS_A}#PROJECT#{P_A}')
-    before = _rows(world.table)
-    with _no_reads(), patch('projects_handler.logger') as log:
-        assert world('POST', f'/projects/{P_A}/decisions/dec1/pursue', ED, ws=WS_A, body={})[0] == 500
-    assert ('The projects route POST /projects/<project_id>/decisions/<document_id>/pursue (3h-S8) '
-            'is not per workspace yet') in str(log.exception.call_args)
     assert _rows(world.table) == before
 
 

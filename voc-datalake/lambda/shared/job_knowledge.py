@@ -21,16 +21,20 @@ from typing import Any
 from shared import category_access, memory_store
 from shared.grounding import GROUNDING_GUIDANCE, POLICY_SHARED, Grounding, build_grounding
 from shared.tables import get_aggregates_table
+from shared.ws_repo import WorkspaceScope
 
 #: Memory kinds a persona may draw on: product facts and customer segments only.
 PERSONA_MEMORY_KINDS = ('product', 'customer')
 
 
-def shared_grounding(query: str, scope_config: object, *, kinds: Iterable[str] | None = None) -> Grounding:
+def shared_grounding(query: str, scope_config: object, *, kinds: Iterable[str] | None = None,
+                     workspace: WorkspaceScope | None) -> Grounding:
     """Company context + company memories for ``query``, limited to the starter's scope.
 
     ``scope_config`` is the job config's ``category_access.SCOPE_CONFIG_KEY``
     value (None for a legacy job, which reads unrestricted like its feedback).
+    ``workspace``: the job's (None: the deployment's; required). In one, the workspace's own company context only and
+    no memory (``build_grounding``).
     """
     return build_grounding(
         query=query,
@@ -39,6 +43,7 @@ def shared_grounding(query: str, scope_config: object, *, kinds: Iterable[str] |
         memory_table=memory_store.get_memory_table(),
         scope=category_access.scope_from_config(scope_config),
         kinds=kinds,
+        workspace=workspace,
     )
 
 

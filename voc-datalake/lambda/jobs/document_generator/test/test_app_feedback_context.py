@@ -18,5 +18,5 @@ def test_a_document_is_written_from_no_micro_feedback(monkeypatch):
         {'pk': 'SOURCE#feedback_form', 'sk': 'FEEDBACK#app1', 'feedback_id': 'app1', 'date': today_utc(),
          'original_text': 'The tool is slow', 'source_platform': 'feedback_form', 'tags': ['voc_app']},
     ]}
-    sample = handler._feedback_context(table, {'days': 7})
+    sample = handler._feedback_context(table, {'days': 7}, workspace=None)
     assert [set(sample.input_ids), 'The tool is slow' in sample.context] == [{'c1'}, False]

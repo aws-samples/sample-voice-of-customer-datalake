@@ -80,7 +80,7 @@ def _run_report(table: MagicMock, ctx: dict, s3: MagicMock | None = None) -> dic
             patch.object(product_context, '_s3', return_value=s3 or _fake_s3()), \
             patch.object(shared.converse, 'converse',
                          return_value='# Product description') as converse:
-        result = product_context.generate_report('proj-1', {})
+        result = product_context.generate_report('proj-1', {}, workspace=None)
 
     return {
         'result': result,

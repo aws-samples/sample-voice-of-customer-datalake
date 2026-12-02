@@ -18,6 +18,104 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.220.00] - 2026-12-02
+
+The PRD, the PR/FAQ, the product report and a decision's Pursue take their workspace (the fourth part of slice 3h-S8
+of docs/multi-workspace.md's project plan; no production behaviour change): with the seam's `RESOLVE` off, as in every
+deployment until the flip (3h-S12), all four are the deployment's exactly as before. Tests turn the seam on to prove
+the routes and the document generator are ready.
+
+### Changed
+
+- **The routes threaded** (`api/projects_handler.py` `GENERATOR_ROUTES`, their own isolation suite in
+  `THREADED_FAMILIES`): `POST /projects/{id}/document` (PRD and PR/FAQ), `POST /projects/{id}/product-report` and
+  `POST /projects/{id}/decisions/{document_id}/pursue`. Each checks the AI writing gate, reads the methodology's
+  project items and (Pursue) the decision in the request's scope, starts its job there (the job row in the workspace's
+  project partition, its event or the state machine's input naming the workspace) and Pursue notes the seeded PR/FAQ on
+  that scope's decision.
+- **The document generator runs them in the job's workspace** (`jobs/document_generator/handler.py`
+  `_per_workspace_work`: the extract, the PRD, the PR/FAQ and the product report; the prototype and its drafts stay
+  refused, 3h-S7): the direct path and the state machine's gather, run and save steps (the run's `run_scope`, whose
+  blanket refusal is gone) read that workspace's feedback, category names, project personas and documents and product
+  context, and write the document, its counter and the job's progress there. The product report
+  (`api/product_context.py` `generate_report`) reads and saves in its workspace.
+- **A workspace's documents are grounded in its own company knowledge** (`shared/grounding.py` `build_grounding`,
+  `shared/job_knowledge.py` `shared_grounding`): its own company context and category names, never the deployment's;
+  a workspace with none gets none, and the document is still generated. Its memories join when the memory store takes
+  a workspace (3h-S1c-b): until then no memory is recalled in a workspace. The grounding's `workspace` is a required
+  keyword, so a caller that forgets it fails rather than grounding in the deployment's; the deployment-only callers
+  (personas, research, the briefing, agent runs, the prototype) name it.
+- **Feedback-board requests stay out of a workspace's documents:** the boards are not per workspace yet, so in a
+  workspace `POST …/document` with `data_sources.feature_requests` on answers 400 ("Feedback board requests aren't
+  available in workspaces yet: leave data_sources.feature_requests off."), before any job starts, and the generator
+  never reads the boards in a workspace even if the flag reaches it. Pursue's seeded PR/FAQ never asks for them. In
+  the deployment, nothing changes.
+- The model calls still ask the deployment's pick for their surfaces (decision 6's exception, as the other jobs').
+- Left as they are, written down for the slices that own them: the feedback boards join a workspace with their own
+  slice; the state machine's working text stays under the deployment-wide `scratch/document_jobs/{job_id}/` prefix
+  (deleted at the save step); the model calls of a job are not yet attributed to a workspace (true of the deployment's
+  jobs and the extract too). The generation wizard says nothing when a start fails (a 400 included): fixed next, on
+  its own.
+
+### Upgrade notes
+
+- Nothing to do: no workspace reaches these routes until the flip.
+
+### Tests
+
+- `lambda/api/test/test_generator_routes_workspace.py` (new, 41 cases, with the seam on, in moto, on
+  test_jobs_workspace.py's world): an outsider naming A gets the one 404 of a workspace id that names no workspace,
+  nothing read; B's member gets, for A's project, the 404 of a project that exists nowhere; a member's PRD, PR/FAQ,
+  product report or Pursue starts its job in A (the row in A, the event naming A; through the state machine, its input
+  naming A); the methodology forecast reads A's project; Pursue reads A's decision and notes the job there, and a
+  decision only in another scope is not found in A; the product report's work reads and saves in A; A's viewer starts
+  none; with the seam off, the deployment's job whatever the header names; a workspace's PRD or PR/FAQ asking for
+  board requests gets the 400 and nothing starts, while with the flag off it starts, and the deployment's with the flag
+  as before; Pursue never asks for them. Seen red on 7.217.01's code: 22 of the 41 (the green 19 are the outsiders'
+  404s, the seam off, and the flag-off, deployment and Pursue guards).
+- `lambda/jobs/document_generator/test/test_document_jobs_workspace.py` (new, 20 cases): a workspace's PRD and PR/FAQ
+  read and write that workspace's rows on the direct path, and the state machine's gather, run and save steps (and a
+  replayed gather or save) in their run's scope; the product report runs in its scope; a workspace's PRD prompt holds
+  its own company context and no memory, one with none gets none and is still generated, the deployment's is grounded
+  as before; in a workspace the boards are never read, on the direct path and the gather step, even when asked, and
+  the document is still saved; the deployment's still reads them. Seen red: 16 of the 20 (both refusals; the
+  deployment's cases on the new grounding keyword; the boards read in a workspace).
+- `lambda/shared/test/test_grounding_workspace.py` (new, 13 cases): a workspace's grounding holds its own company
+  context only, recalls no memory, is empty with none, and a restricted starter is scoped by that workspace's
+  categories; without a workspace, the deployment's as before; `workspace` is a required keyword of the three
+  functions. Seen red: 12 of the 13.
+- `test_product_extract_dispatch.py`: the works refused in a workspace are the prototype pair, pinned, and a config
+  without a `doc_type` is a PRD (a guard; seen red with the default removed);
+  `test_decision_routes_workspace.py`: Pursue's refusal leaves it (the generator suite pins it threaded); the
+  generator's and the product context's suites name the scope at the changed calls.
+- Digests this moves once, for an evaluator to judge again: 43 accepted tests whose files this change edits or that
+  import one of them. Most move because `test_decision_routes_workspace.py` (its Pursue refusal leaves it) is the world
+  four other suites import: the persona grounding, board, deletes and comment suites (7.116.00, 7.121.00, 7.123.00,
+  7.126.00, 7.129.00, 7.172.00); the others are `test_product_context_injection.py` (7.112.00) and
+  `test_product_extract_dispatch.py` (7.194.00). Two accepted entries leave the registry with the cases they named:
+  7.116.00's Pursue refusal and 7.194.00's `[prd]` refusal, each item keeping its other accepted tests.
+- The ratchets move: `LITERAL_NONE` for `jobs/document_generator/handler.py` 28 to 13, `api/projects_handler.py` 16
+  to 13, `api/product_context.py` 6 to 1; test_ws_raw_access.py's accessor counts for both leave its list.
+
+### Tenet check
+
+Tenets touched: D8, 6, 2, 3 (TENETS.md).
+
+- D8, each workspace its own boundary: a workspace's written documents read and write that workspace's rows only, and
+  are grounded in its own company knowledge, never the deployment's or another's; its memories and the boards'
+  requests stay out until they are per workspace.
+- 6, built as a service: the same jobs, per workspace, with the deployment's path unchanged.
+- 2: the methodology's forecast reads the workspace's project.
+- 3: the AI writing gate is checked on the workspace's project; a person's own AI mode is still read from the
+  deployment (3h-S3c's open point).
+
+- No access across workspaces: the outsider's 404 comes before any read; no memory crosses into a workspace.
+- The same reads and writes as the deployment's, on the workspace's own partitions: no new hot key and no
+  whole-partition read.
+
+What it is not: not the prototypes (3h-S7), not research, personas, merges or the job delete (3h-S8's other parts), not
+memories in a workspace (3h-S1c-b), not the flip.
+
 ## [7.219.01] - 2026-12-02
 
 Tooling only, no product change: KB-2's three tidy-ups. The engineering images' Python is in the ruff gate, the

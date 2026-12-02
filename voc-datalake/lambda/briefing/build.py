@@ -121,7 +121,8 @@ def org_layer(tables: Tables, scope: CategoryScope, now: datetime, marker: str) 
     alerts = [c for c in cards if c.kind.startswith(ALERT_PREFIX)]
     grounding = build_grounding(query='customer feedback trends, risks and opportunities this week',
                                 policy=POLICY_SHARED, aggregates_table=tables.aggregates,
-                                memory_table=tables.memory, scope=scope)
+                                memory_table=tables.memory, scope=scope,
+                                workspace=None)  # deployment: the briefing is the deployment's until 3h-S10
     words = write_org([c for c in cards if not c.kind.startswith(ALERT_PREFIX)], grounding.text, key['sk'])
     org = OrgLayer(alerts + words.cards + within_scope(words.extra, scope), words.summary, words.model_calls)
     tables.aggregates.put_item(Item=to_dynamo({
@@ -161,7 +162,8 @@ def _write_for_reader(tables: Tables, reader: Reader, scope: CategoryScope, card
     instructions = str(settings['instructions'])
     grounding = build_grounding(query=instructions or 'what matters in customer feedback today',
                                 policy=POLICY_PRIVATE, aggregates_table=tables.aggregates,
-                                memory_table=tables.memory, caller_sub=reader.sub, scope=scope)
+                                memory_table=tables.memory, caller_sub=reader.sub, scope=scope,
+                                workspace=None)  # deployment: the briefing is the deployment's until 3h-S10
     return write_personal(PersonalInput(
         cards=cards, grounding_text=grounding.text, instructions=instructions, language=str(settings['language']),
         projects=my_project_names(tables.projects, reader.sub), day=day,

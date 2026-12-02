@@ -171,7 +171,7 @@ class TestTheReportGateAgreesWithTheInjection:
                 patch.object(product_context, 'get_context', return_value=_empty_context()), \
                 patch.object(shared.converse, 'converse', return_value='# Report'), \
                 pytest.raises(ValidationError):
-            product_context.generate_report('proj-1', {})
+            product_context.generate_report('proj-1', {}, workspace=None)
 
     def test_a_text_only_project_still_passes_the_gate(self):
         """Vacuity guard for the test above: the gate must be refusing the image,

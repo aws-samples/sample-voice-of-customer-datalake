@@ -33,6 +33,7 @@ from shared.exceptions import ServiceError
 from shared.logging import logger
 from shared.prompt_safety import data_block
 from shared.scope_names import HIDE_ALL, HiddenNames, hidden_names_for
+from shared.ws_repo import WorkspaceScope
 
 POLICY_SHARED = 'shared'
 POLICY_PRIVATE = 'private'
@@ -109,8 +110,10 @@ def _recall(memory_table: Any, query: str, *, policy: str, caller_sub: str | Non
         return []
 
 
-def _hidden_for(scope: CategoryScope | None, aggregates_table: Any) -> HiddenNames | None:
-    """The category names a restricted ``scope`` may not read (None when it sees every category).
+def _hidden_for(scope: CategoryScope | None, aggregates_table: Any, *,
+                workspace: WorkspaceScope | None) -> HiddenNames | None:
+    """The category names a restricted ``scope`` may not read (None when it sees every category), against
+    ``workspace``'s categories config (the deployment's without one).
 
     Fails closed: when the categories config cannot be read, every statement counts as
     naming a hidden category, so a restricted reader gets no memory or company context.
@@ -118,7 +121,7 @@ def _hidden_for(scope: CategoryScope | None, aggregates_table: Any) -> HiddenNam
     if aggregates_table is None:
         return None if scope is None or scope.categories_all else HIDE_ALL
     try:
-        return hidden_names_for(scope, aggregates_table)
+        return hidden_names_for(scope, aggregates_table, workspace)
     except ServiceError:
         return HIDE_ALL
 
@@ -126,7 +129,7 @@ def _hidden_for(scope: CategoryScope | None, aggregates_table: Any) -> HiddenNam
 def build_grounding(*, query: str, policy: str, aggregates_table: Any = None,
                     memory_table: Any = None, caller_sub: str | None = None,
                     scope: CategoryScope | None = None, kinds: Iterable[str] | None = None,
-                    k: int = DEFAULT_MEMORY_K) -> Grounding:
+                    k: int = DEFAULT_MEMORY_K, workspace: WorkspaceScope | None) -> Grounding:
     """Company context + memories for ``query`` under ``policy``.
 
     Args:
@@ -138,6 +141,11 @@ def build_grounding(*, query: str, policy: str, aggregates_table: Any = None,
             from categories outside it, and memories or company-context lines
             that NAME such a category, are left out.
         kinds: restrict memories to these kinds (personas: product, customer).
+        workspace: whose company knowledge (None: the deployment's; required, so a caller cannot forget it). In a
+            workspace the company context and the
+            category names are that workspace's own (none there: no block), and NO memory is recalled: the memory
+            store has no workspace path yet (docs/multi-workspace.md, 3h-S1c-b), so recalling would put the
+            deployment's memories into a workspace's document (3h-S8, the coordinator's decision of 2026-12-02).
 
     Raises:
         ValueError: for an unknown policy (a literal at every call site).
@@ -145,10 +153,10 @@ def build_grounding(*, query: str, policy: str, aggregates_table: Any = None,
     if policy not in POLICIES:
         raise ValueError(f'Unknown grounding policy: {policy!r}')
     personal_sub = caller_sub if policy == POLICY_PRIVATE else None
-    hidden = _hidden_for(scope, aggregates_table)
-    context = company_context_block(aggregates_table, personal_sub, hidden)
-    recalled = _recall(memory_table, query, policy=policy, caller_sub=personal_sub,
-                       scope=scope, hidden=hidden, kinds=kinds, k=k)
+    hidden = _hidden_for(scope, aggregates_table, workspace=workspace)
+    context = company_context_block(aggregates_table, personal_sub, hidden, workspace=workspace)
+    recalled = [] if workspace is not None else _recall(
+        memory_table, query, policy=policy, caller_sub=personal_sub, scope=scope, hidden=hidden, kinds=kinds, k=k)
     memories = memory_block(recalled)
     company_ids = [r['memory_id'] for r in recalled
                    if not _is_personal(r) and isinstance(r.get('memory_id'), str)]

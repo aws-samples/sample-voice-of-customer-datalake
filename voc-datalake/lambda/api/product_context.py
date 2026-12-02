@@ -748,12 +748,15 @@ def _product_context_included(has_any: object, docs: list[dict] | None) -> bool:
 
 
 @tracer.capture_method
-def generate_report(project_id: str, body: dict) -> dict:
+def generate_report(project_id: str, body: dict, *, workspace: WorkspaceScope | None) -> dict:
     """
     Synthesize the structured product context + uploaded internal docs into a polished
     'Product/Service Description' report and persist it as a ProjectDocument that shows
     up in the Documents tab. The report is what other generators (PRD, PR/FAQ) implicitly
     reference, but having it as a saved doc lets the user read, edit, share, and export it.
+
+    ``workspace``: the job's scope (3h-S8, part 4): the project's context, its ready sources and the saved document
+    and its count are that workspace's (the deployment's for None).
     """
     from shared.converse import converse
 
@@ -763,8 +766,7 @@ def generate_report(project_id: str, body: dict) -> dict:
     response_language = (body or {}).get('response_language')
     title_override = ((body or {}).get('title') or '').strip()
 
-    # The deployment's project: the report is a document-generator job, refused in a workspace (3h-S8).
-    ctx = get_context(project_id, workspace=None)['context']
+    ctx = get_context(project_id, workspace=workspace)['context']
     has_any = any(ctx.get(k) for k in STRING_FIELDS) or ctx.get(CURRENT_STATE)
     # ONE read of the document list, handed to BOTH the gate below and the block
     # that follows. Reading it twice was a time-of-check/time-of-use race: the
@@ -785,14 +787,14 @@ def generate_report(project_id: str, body: dict) -> dict:
     # short-circuits, so the second read only ever happened on this path, which is
     # exactly the project whose documents are its only content. A project with
     # fields is one query either way; a documents-only project used to be two.
-    docs = None if has_any else _injectable_docs(project_id, workspace=None)
+    docs = None if has_any else _injectable_docs(project_id, workspace=workspace)
     # No fields and no injectable documents? then there is nothing to summarize.
     if not has_any and not docs:
         raise ValidationError(
             'Add at least one product context field or upload an internal document before generating a report.'
         )
 
-    context_block = build_product_context_block(project_id, docs=docs, workspace=None)
+    context_block = build_product_context_block(project_id, docs=docs, workspace=workspace)
 
     from shared.prompts import get_response_language_instruction
     language_instruction = get_response_language_instruction(response_language)
@@ -842,7 +844,7 @@ def generate_report(project_id: str, body: dict) -> dict:
 
     def build(report_id: str) -> dict:
         return {
-            **document_keys(project_id, f'PRODUCT_REPORT#{report_id}', now, workspace=None),
+            **document_keys(project_id, f'PRODUCT_REPORT#{report_id}', now, workspace=workspace),
             'document_id': report_id,
             'document_type': 'product_report',
             'title': title,
@@ -864,7 +866,7 @@ def generate_report(project_id: str, body: dict) -> dict:
         }
 
     item = create_counted_project_child(
-        projects_table, project_id, 'product_report', build, now=now_dt, workspace=None,
+        projects_table, project_id, 'product_report', build, now=now_dt, workspace=workspace,
     )
     return {'success': True, 'document': item}
 

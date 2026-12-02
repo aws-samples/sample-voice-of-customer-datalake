@@ -1,12 +1,12 @@
 ---
 item: 7.172.00
 test: voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_the_board_offers_a_rows_delete_exactly_to_whom_its_route_accepts[ws-admin-outside-admins]
-digest: bfcede38de111dcb6e3c2a64820c6cc04bc64f703d1e9144dc3cdfb23338a103
+digest: 157e3f83516ab4e27a2f12fce94022e98241936e0e0decb8d9799724f22006a2
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/127
 author: voc-mp-c/author
-sha: e47b74861
-tree: aa1cb7fd51fd98c0428bf6f0d1922a75d80aa24d
+sha: 24f3a1e74
+tree: 88ca6bd6fd8b90ed3bd4ccc25ff4fc5c67532477
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ A fix: the prioritization page offered the scoring setup's editor and a row's de
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q 'voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_the_board_offers_a_rows_delete_exactly_to_whom_its_route_accepts[ws-admin-outside-admins]'
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` was made equal to the author's staged tree (8de516ac, voc-mp-c), on Python 3.15.2, one test at a time. The author's tree was not edited. Recorded at 15c51a36e (origin, an ancestor of the author's HEAD); the break's file exists there.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 24f3a1e74, the carry's base.
 
 ## Break
 
@@ -36,7 +36,7 @@ The board's read answers no one as its admin (`board_admin` false whatever `_req
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -4300,7 +4300,7 @@
+@@ -4327,7 +4327,7 @@
          'axes': axes_mod.wire_axes(setup['axes']),
          'config_version': setup['config_version'],
          # Whether this caller administers the board (``is_board_admin``, the setup save's and the row delete's gate).
@@ -50,31 +50,38 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 ## Red
 
 ```
-_ test_the_board_offers_a_rows_delete_exactly_to_whom_its_route_accepts[ws-admin-outside-admins] _
-<scratch>/voc-datalake/lambda/api/test/test_board_routes_workspace.py:258: in test_the_board_offers_a_rows_delete_exactly_to_whom_its_route_accepts
-    assert board['board_admin'] is can, name
+collected 1 item
+voc-datalake/lambda/api/test/test_board_routes_workspace.py F            [100%]
+voc-datalake/lambda/api/test/test_board_routes_workspace.py:258: in test_the_board_offers_a_rows_delete_exactly_to_whom_its_route_accepts
 E   AssertionError: the workspace admin, outside the admins group
 E   assert False is True
-FAILED <scratch>/voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_the_board_offers_a_rows_delete_exactly_to_whom_its_route_accepts[ws-admin-outside-admins]
-============================== 1 failed in 0.78s ===============================
+FAILED voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_the_board_offers_a_rows_delete_exactly_to_whom_its_route_accepts[ws-admin-outside-admins]
+========================= 1 failed, 1 warning in 0.86s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `projects_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_the_board_offers_a_rows_delete_exactly_to_whom_its_route_accepts[ws-admin-outside-admins]
-============================== 1 passed in 0.73s ===============================
-```
-
-```
-============================== 1 passed in 0.72s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
 
 ```
-============================== 1 passed in 0.71s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
+========================= 1 passed, 1 warning in 0.82s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -85,3 +92,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_board_routes_workspace.py::te
 - **Stable.** Green 3/3 after the restore (and its file, 53 passed, before the break); no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/127 on voc-lead's carry of voc-mp-e's c81839e23 as 7.220.00 (tree 88ca6bd6, at 24f3a1e74): its file or one it imports changed (S8-4's suites and fixtures), which moved its digest. The Break, Red and Green above are this run's.

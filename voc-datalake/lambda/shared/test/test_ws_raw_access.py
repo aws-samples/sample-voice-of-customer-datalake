@@ -279,8 +279,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # stores now (shared/product_proposals.py ``write_context``, shared/product_sources.py ``put_source``).
     # 3h-S3b (7.106.00): 1 fewer: the delete's citing documents take the request's scope; the product report's counted
     # create stays the deployment's (its job is 3h-S8's).
-    'lambda/api/product_context.py': (3, {'generate_presigned_url': 1, 'get_projects_table': 1,
-                                          'project accessor(workspace=None)': 1}),
+    # 3h-S8 part 4: 1 fewer: the product report's counted create takes its job's scope.
+    'lambda/api/product_context.py': (3, {'generate_presigned_url': 1, 'get_projects_table': 1}),
     # transact: 2, one of them the client's method kept as `transact` and called later.
     # voc-wiki's prototype builder (merged in 7.33.00): projects.py's prototype store reads the pin forms' table
     # (get_aggregates_table), projects_handler.py's prototype routes read the projects table five more times.
@@ -342,7 +342,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # Since 7.33.00 (voc-wiki) a prototype draft reads and records its job row (get_jobs_table) and the HTML puts
     # moved to shared/prototype_versions.py and shared/prototype_drafts.py.
     # 3h-S1b: +5 accessor calls, the chain's job progress and outcome (`JobContext`, `update_job_status`).
-    'lambda/jobs/document_generator/handler.py': (3, {'Table': 6, 'delete_objects': 1, 'get_jobs_table': 2, 'project accessor(workspace=None)': 5, 'put_object': 1}),
+    # 3h-S8 part 4: -5, those five take the run's scope (each Step Functions step's `run_scope`).
+    'lambda/jobs/document_generator/handler.py': (3, {'Table': 6, 'delete_objects': 1, 'get_jobs_table': 2, 'put_object': 1}),
     'lambda/jobs/document_merger/handler.py': (3, {'Table': 2, 'project accessor(workspace=None)': 1}),
     'lambda/jobs/persona_importer/handler.py': (3, {'Table': 1, 'project accessor(workspace=None)': 1}),
     'lambda/jobs/radar_scan/handler.py': (3, {'Table': 1}),

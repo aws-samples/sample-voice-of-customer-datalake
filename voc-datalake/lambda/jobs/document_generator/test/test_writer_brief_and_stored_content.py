@@ -54,7 +54,7 @@ class TestTheSaveGuard:
     def test_a_stored_document_keeps_no_data_block(self):
         fields = H._document_item_fields(
             'p1', 'job_1', AGENT_CONTEXT, f'# PR/FAQ: {AGENT_CONTEXT}\n\n## Press Release\n\nText < 5 days.',
-            {}, {}, {}, {},
+            {}, {}, {}, {}, workspace=None,
         )
 
         for key in ('content', 'feature_idea'):

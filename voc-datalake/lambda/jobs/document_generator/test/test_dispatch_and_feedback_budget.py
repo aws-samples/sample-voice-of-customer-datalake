@@ -35,7 +35,7 @@ def _reviews(count: int) -> list[dict]:
 def _sample(reviews: list[dict]) -> tuple[handler.FeedbackSample, MagicMock]:
     """``_feedback_context`` over ``reviews``, plus the patched fetch it called."""
     with patch.object(handler, 'query_feedback_by_date', return_value=reviews) as fetch:
-        return handler._feedback_context(MagicMock(), {}), fetch
+        return handler._feedback_context(MagicMock(), {}, workspace=None), fetch
 
 
 def _save_with_scratch(read) -> tuple[MagicMock, MagicMock]:
@@ -47,7 +47,7 @@ def _save_with_scratch(read) -> tuple[MagicMock, MagicMock]:
             patch.object(handler, 'update_job_status') as status, \
             patch.object(handler, 'persist_versioned_document',
                          return_value={'document_id': 'prd_1', 'title': 'T (v1)'}) as persist:
-        handler._assemble_and_save('p1', 'j1', 'prd', 'T', 'idea', 3)
+        handler._assemble_and_save('p1', 'j1', 'prd', 'T', 'idea', 3, workspace=None)
     return persist, status
 
 
@@ -80,7 +80,7 @@ class TestUnknownDocTypeMakesNoModelCall:
         with patch.object(handler, '_gather_context') as gather, \
                 patch.object(handler, '_put_text') as put, \
                 pytest.raises(handler.UnsupportedDocTypeError, match=UNKNOWN_DOC_TYPE):
-            handler._build_steps('p1', 'j1', doc_config)
+            handler._build_steps('p1', 'j1', doc_config, workspace=None)
         assert gather.call_count == 0
         assert put.call_count == 0
 
@@ -88,7 +88,7 @@ class TestUnknownDocTypeMakesNoModelCall:
     def test_save_step_raises_before_reading_results(self):
         with patch.object(handler, '_get_text') as read, \
                 pytest.raises(handler.UnsupportedDocTypeError, match='supported: prd, prfaq'):
-            handler._assemble_and_save('p1', 'j1', UNKNOWN_DOC_TYPE, 'T', 'idea', 3)
+            handler._assemble_and_save('p1', 'j1', UNKNOWN_DOC_TYPE, 'T', 'idea', 3, workspace=None)
         assert read.call_count == 0
 
 
@@ -114,7 +114,7 @@ class TestFeedbackBudget:
         reviews = _reviews(10)
         with patch.object(handler, 'feedback_char_budget', return_value=600), \
                 patch.object(handler, 'query_feedback_by_date', return_value=reviews):
-            sample = handler._feedback_context(MagicMock(), {})
+            sample = handler._feedback_context(MagicMock(), {}, workspace=None)
         assert 0 < sample.items_used < 10
         assert sample.truncated is True
 
@@ -185,7 +185,7 @@ class TestDateBasisIsRecorded:
         doc_config = {**prd_generation_event['doc_config'], 'date_basis': 'REVIEW'}
         with patch.object(handler, 'query_feedback_by_date', return_value=[]), \
                 patch.object(handler, '_put_text') as put:
-            handler._build_steps('p1', 'j1', doc_config)
+            handler._build_steps('p1', 'j1', doc_config, workspace=None)
         stashed = {c.args[0]: c.args[1] for c in put.call_args_list}
         assert json.loads(stashed[handler._scratch_key('j1', 'date_basis')]) == {'date_basis': 'review'}
 
@@ -201,7 +201,7 @@ class TestFeedbackCorpusIsRecorded:
         reviews = _identified_reviews(10)
         with patch.object(handler, 'feedback_char_budget', return_value=600), \
                 patch.object(handler, 'query_feedback_by_date', return_value=reviews):
-            sample = handler._feedback_context(MagicMock(), {})
+            sample = handler._feedback_context(MagicMock(), {}, workspace=None)
         text_of = {review['feedback_id']: review['original_text'] for review in reviews}
         stored = set(sample.input_ids)
         # Judged against the prompt itself, not the helper's own "first N" rule: every stored id's review
@@ -225,7 +225,7 @@ class TestFeedbackCorpusIsRecorded:
     def test_gather_stashes_the_ids_beside_the_usage(self, prd_generation_event):
         with patch.object(handler, 'query_feedback_by_date', return_value=_identified_reviews(2)), \
                 patch.object(handler, '_put_text') as put:
-            handler._build_steps('p1', 'j1', prd_generation_event['doc_config'])
+            handler._build_steps('p1', 'j1', prd_generation_event['doc_config'], workspace=None)
         stashed = {c.args[0]: c.args[1] for c in put.call_args_list}
         usage = json.loads(stashed[handler._scratch_key('j1', 'feedback_usage')])
         assert usage['input_feedback_ids'] == ['fb0', 'fb1']

@@ -175,7 +175,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # the PRD / PR-FAQ and visual-brief blocks' reads.
     # -1 (3h-S8, part 2): the product-context block reads its caller's scope (its context and ready sources); the
     # report's own call names the deployment.
-    'lambda/api/product_context.py': 6,
+    # -5 (3h-S8, part 4): the product report takes its job's scope (its context, sources, block, document keys and
+    # counted create); what stays is the visual brief block's read (the prototype build's, 3h-S7).
+    'lambda/api/product_context.py': 1,
     # 3 more since 7.101.00 (3h-S2): the sharing summary and the email redaction take the project's scope, so the list
     # (`list_projects`: its summary and its redaction), `get_project` and `get_project_members` name the deployment,
     # while `_with_sharing_fields` and the create pass theirs on. Lifted with the projects routes' slice.
@@ -211,7 +213,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # `assist_jobs.start`'s workspace).
     # -9 (3h-S8, part 3): a document's persona review and "Revise from comments" read and write in the request's and
     # the job's scope (the starts' document, reviewers and threads, the works' document, reviewers, evidence and pass).
-    'lambda/api/projects_handler.py': 16,
+    # -3 (3h-S8, part 4): Pursue's decision read and its seeded job's note, and the methodology forecast's project
+    # read (`_methodology_items`), take the request's scope.
+    'lambda/api/projects_handler.py': 13,
     # +3 each (3h-S1b): the caller's own assists outside any project (`start_owned`, `owner_pk`, `get`).
     'lambda/api/scrapers_handler.py': 3,
     'lambda/api/settings_handler.py': 3,
@@ -220,7 +224,11 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # deployment's (the error step alone passes the run's scope).
     # +2 (3h-S8, part 2): the product-context block's and the feedback window's keywords name the deployment for the
     # PRD / PR-FAQ chain (its job is 3h-S8's later part); +1 the prompt labels'.
-    'lambda/jobs/document_generator/handler.py': 28,
+    # -15 (3h-S8, part 4): the PRD / PR-FAQ chain and the product report run in their job's scope, on the direct path
+    # and every Step Functions step: the project's partition, the feedback window and labels, the product context, the
+    # allocation, the listing and the save, and each step's job progress and outcome. What stays is the prototype
+    # build's and its drafts' (3h-S7).
+    'lambda/jobs/document_generator/handler.py': 13,
     # +1 (3h-S8, part 2): the feedback window's keyword names the deployment (the merge's job is a later part).
     'lambda/jobs/document_merger/handler.py': 7,
     'lambda/jobs/persona_importer/handler.py': 2,
