@@ -125,6 +125,37 @@ def test_register_records_a_resolved_test_with_its_digest(repo: Path):
     assert entry_of(repo, '7.76.00', 'e2e')['runner'] == 'playwright'
 
 
+def test_register_drives_names_the_files_a_test_runs(repo: Path, capsys: pytest.CaptureFixture[str]):
+    planted.write(repo, 'voc-datalake/scripts/run_check.sh', 'echo one\n')
+    assert run(repo, 'register', '7.76.00', planted.PYTEST_ID, '--session', 'h2/a',
+               '--drives', 'voc-datalake/scripts/run_check.sh') == 0, out_of(capsys)
+    got = entry_of(repo, '7.76.00', 'unit')
+    assert got['drives'] == ['voc-datalake/scripts/run_check.sh']
+    assert 'voc-datalake/scripts/run_check.sh' in resolve.resolve(repo, got).files
+    assert got['digest'] == resolve.resolve(repo, got).digest
+    assert run(repo, 'register', '7.76.00', planted.SPEC_ID, '--session', 'h2/a',
+               '--drives', 'voc-datalake/scripts/nowhere.sh') == 2
+    assert 'drives voc-datalake/scripts/nowhere.sh, which is no file of the repository' in out_of(capsys)
+
+
+@pytest.mark.parametrize(('drives', 'problem'), [
+    ('voc-datalake/scripts/run_check.sh', 'drives must be a list of repository paths'),
+    ([], 'drives must be a list of repository paths'),
+    (['voc-datalake/scripts/run_check.sh', 'voc-datalake/scripts/run_check.sh'], 'drives names a path twice'),
+])
+def test_check_refuses_a_drives_field_that_is_not_a_list_of_paths(drives: Any, problem: str):
+    entry = {**resolve.entry_from_id(planted.PYTEST_ID), 'written_by': 'h2/a', 'accepted_by': None,
+             'accepted_at': None, 'digest': 'd', 'verdict': None, 'rejections': [], 'drives': drives}
+    assert problem in checks._entry_shape('unit', entry)
+
+
+def test_a_drives_field_of_paths_is_a_known_key():
+    entry = {**resolve.entry_from_id(planted.PYTEST_ID), 'written_by': 'h2/a', 'accepted_by': None,
+             'accepted_at': None, 'digest': 'd', 'verdict': None, 'rejections': [],
+             'drives': ['voc-datalake/scripts/run_check.sh']}
+    assert checks._entry_shape('unit', entry) == []
+
+
 def test_the_session_comes_from_the_environment_when_not_given(repo: Path, monkeypatch: pytest.MonkeyPatch,
                                                                capsys: pytest.CaptureFixture[str]):
     assert register(repo, '7.76.00', planted.PYTEST_ID, session=None) == 2
@@ -1290,6 +1321,14 @@ def test_a_conflicted_index_entry_is_no_break_file(repo: Path, capsys: pytest.Ca
     path = accept_setup(repo)
     rows = ''.join(f'100644 {"0" * 40} {stage}\t{WIDGET}\n' for stage in (1, 2, 3))   # a merge left unresolved
     git = planted.FakeGit(base={}, missing=(WIDGET,), staged={WIDGET: rows})
+    assert decide(repo, 'accept', path, git=git) == 2
+    assert NOT_THERE in out_of(capsys)
+
+
+def test_a_lone_unmerged_index_row_is_no_break_file(repo: Path, capsys: pytest.CaptureFixture[str]):
+    # One row at stage 2 (a conflict "added by us": no stage 1 or 3 beside it): only a stage-0 row is staged.
+    path = accept_setup(repo)
+    git = planted.FakeGit(base={}, missing=(WIDGET,), staged={WIDGET: f'100644 {"0" * 40} 2\t{WIDGET}\n'})
     assert decide(repo, 'accept', path, git=git) == 2
     assert NOT_THERE in out_of(capsys)
 

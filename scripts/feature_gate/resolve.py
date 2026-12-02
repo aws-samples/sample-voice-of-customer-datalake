@@ -39,8 +39,18 @@ VITEST_SUITES = (
 )
 CDK_TIMEOUT_MS = 30000   # validate.sh's VALIDATE_VITEST_TIMEOUT_MS default for the CDK suite
 E2E_DIR = 'voc-datalake/frontend/e2e/'
-MOCK_ENV = 'voc-datalake/frontend/e2e/lib/env.ts'
+# The specs the mock run takes (MOCK_SPEC_NAMES), a file of its own: it decides which specs run, not what one tests,
+# so it is in no digest, by this exact path (G4: a new spec no longer moves every registered mock e2e's digest);
+# _mock_problem still refuses a registered spec that is not in it.
+MOCK_SPECS_FILE = 'voc-datalake/frontend/e2e/lib/mock-specs.ts'
+SPEC_NAME_RE = re.compile(r'[a-z0-9][a-z0-9-]*')   # a mock list name: tests/<name>.spec.ts
 UNIT_RUNNERS = ('pytest', 'vitest')
+DRIVES_KEY = 'drives'   # an entry's optional list of the repository files the test runs through a subprocess (G6)
+# A test file that starts a process (G6): its entry should name the repository files it runs (`drives`), which the
+# digest cannot find from imports. Only a hint: a note in the evaluator's brief when the entry names none.
+SUBPROCESS_PY = re.compile(r'\bsubprocess\.\w+\s*\(|\bos\.(?:system|popen|exec\w*|spawn\w*)\s*\(|\bPopen\s*\('
+                           r'|\bcreate_subprocess_(?:exec|shell)\s*\(')
+SUBPROCESS_JS = re.compile(r'\b(?:spawn|spawnSync|execFile|execFileSync|execSync|fork)\s*\(')
 E2E_RUNNERS = ('playwright',)
 RUNNERS = UNIT_RUNNERS + E2E_RUNNERS
 
@@ -172,7 +182,9 @@ def _relative_imports(root: Path, path: str, source: str) -> list[str]:
 def _python_imports(root: Path, path: str, source: str, problems: list[str]) -> list[str]:
     """The repository modules a pytest file imports (one level): ``import a.b`` / ``from a.b import c`` found from the
     test's folder or any folder above it up to the pytest rootdir (as the suite's conftest puts them on sys.path), a
-    relative ``from .x import y`` from the test's own package (one above the repository is a problem line)."""
+    relative ``from .x import y`` from the test's own package (one above the repository is a problem line). For
+    ``from a.b import c`` both ``a/b`` (its ``.py`` or ``__init__.py``) and, when it is one, the module ``a/b/c``
+    (``c.py`` or ``c/__init__.py``): a helper module imported from its package is the test's own side (G5)."""
     try:
         tree = ast.parse(source)
     except (SyntaxError, ValueError, RecursionError, MemoryError):
@@ -189,9 +201,13 @@ def _python_imports(root: Path, path: str, source: str, problems: list[str]) -> 
                                 f'(from {"." * node.level}{node.module or ""} import)')
                 continue
             base = here.parents[node.level - 2] if node.level > 1 else here
-            wanted = [([base], node.module or a.name) for a in node.names]
+            if node.module:
+                wanted = [([base], node.module),
+                          *[([base], f'{node.module}.{a.name}') for a in node.names if a.name != '*']]
+            else:
+                wanted = [([base], a.name) for a in node.names]
         elif isinstance(node, ast.ImportFrom) and node.module:
-            wanted = [(roots, node.module)]
+            wanted = [(roots, node.module), *[(roots, f'{node.module}.{a.name}') for a in node.names if a.name != '*']]
         else:
             continue
         for folders, module in wanted:
@@ -250,8 +266,8 @@ def _digest(root: Path, files: list[str]) -> str:
 # ---- vitest / Playwright ----
 
 def mock_spec_names(root: Path) -> list[str] | None:
-    """The spec names the mock run takes: the string literals of ``MOCK_SPEC_NAMES = [...]`` in the e2e env module."""
-    path = root / MOCK_ENV
+    """The spec names the mock run takes: the string literals of ``MOCK_SPEC_NAMES = [...]`` in MOCK_SPECS_FILE."""
+    path = root / MOCK_SPECS_FILE
     if not path.is_file():
         return None
     tokens = jsscan.tokenize(path.read_text(encoding='utf-8'))
@@ -272,13 +288,48 @@ def mock_spec_names(root: Path) -> list[str] | None:
     return None
 
 
+def mock_specs_problem(root: Path) -> str | None:
+    """Why MOCK_SPECS_FILE is not the list alone (``export const MOCK_SPEC_NAMES[: readonly string[]] = ['a', ...]``,
+    comments aside): the digests leave the file out only because the list is all it holds, so anything else in it
+    (a helper, a second export) is refused rather than hidden from every digest."""
+    path = root / MOCK_SPECS_FILE
+    if not path.is_file():
+        return None
+    tokens = [(t.kind, t.value) for t in jsscan.tokenize(path.read_text(encoding='utf-8'))]
+    head = [('id', 'export'), ('id', 'const'), ('id', 'MOCK_SPEC_NAMES')]
+    typed = [('punct', ':'), ('id', 'readonly'), ('id', 'string'), ('punct', '['), ('punct', ']')]
+    k = len(head)
+    ok = tokens[:k] == head
+    if ok and tokens[k:k + len(typed)] == typed:
+        k += len(typed)
+    ok = ok and tokens[k:k + 2] == [('punct', '='), ('punct', '[')]
+    k += 2
+    want_str = True
+    bad_name = None
+    while ok and k < len(tokens) and tokens[k] != ('punct', ']'):
+        # (each name a spec's file name: env.ts joins them into a RegExp, unescaped)
+        if want_str and tokens[k][0] == 'str' and SPEC_NAME_RE.fullmatch(str(tokens[k][1])) is None:
+            bad_name = str(tokens[k][1])
+        ok = tokens[k][0] == 'str' if want_str else tokens[k] == ('punct', ',')
+        want_str = not want_str
+        k += 1
+    ok = ok and k < len(tokens) and tokens[k + 1:] in ([], [('punct', ';')])
+    if ok and bad_name is not None:
+        return (f'{MOCK_SPECS_FILE}: {bad_name!r} is no spec file name (tests/<name>.spec.ts, [a-z0-9][a-z0-9-]*): '
+                'env.ts joins the names into a pattern, unescaped')
+    if ok:
+        return None
+    return (f'{MOCK_SPECS_FILE} holds more than the MOCK_SPEC_NAMES list: the gate leaves it out of every digest only '
+            'as the list alone, so anything else belongs in another file (env.ts)')
+
+
 def _mock_problem(root: Path, spec: str) -> str | None:
     names = mock_spec_names(root)
     if names is None:
-        return f'{spec}: no MOCK_SPEC_NAMES list in {MOCK_ENV}'
+        return f'{spec}: no MOCK_SPEC_NAMES list in {MOCK_SPECS_FILE}'
     name = PurePosixPath(spec).name.removesuffix('.spec.ts')
     if name not in names:
-        return f'{spec}: {name} is not in MOCK_SPEC_NAMES ({MOCK_ENV}), so the mock run skips it'
+        return f'{spec}: {name} is not in MOCK_SPEC_NAMES ({MOCK_SPECS_FILE}), so the mock run skips it'
     return None
 
 
@@ -334,14 +385,41 @@ def resolve(root: Path, entry: dict[str, Any]) -> Resolved:
             out.problems.append(problem)
         _resolve_js(source, rest, str(runner), out)
         out.files = [path, *_configs(root, str(runner), path), *_relative_imports(root, path, source)]
+    _add_drives(root, entry, source, out)
+    if (runner == 'playwright' or MOCK_SPECS_FILE in out.files) and (problem := mock_specs_problem(root)):
+        out.problems.append(problem)
     # Every file the digest reads is the repository's own: never through a link, never resolving outside the root.
     refused = {f: why for f in out.files if (why := _unsafe(root, f))}
     out.problems += list(refused.values())
     # Product code the test imports is what the test proves, not the test: an edit there must not void its acceptance.
-    # The test's own side (its file, helpers, fixtures, conftest, configs) stays in the digest.
-    out.files = [f for k, f in enumerate(out.files) if f not in refused and (k == 0 or not verdict.is_product_path(f))]
+    # The test's own side (its file, helpers, fixtures, conftest, configs) stays in the digest. The mock list is in
+    # none (MOCK_SPECS_FILE).
+    out.files = [f for k, f in enumerate(out.files) if f not in refused and (k == 0 or not verdict.is_product_path(f))
+                 and f != MOCK_SPECS_FILE]
     out.digest = _digest(root, out.files)
     return out
+
+
+def _add_drives(root: Path, entry: dict[str, Any], source: str, out: Resolved) -> None:
+    """The files the test runs through a subprocess (the entry's ``drives``: a script it starts, another test file)
+    join its digest under an import's rules (G6); a path that is no file of the repository is a problem. A test file
+    that starts a process while its entry names none gets a note for the evaluator (it may drive a repository file)."""
+    drives = entry.get(DRIVES_KEY)
+    drives = [d for d in drives if isinstance(d, str)] if isinstance(drives, list) else []   # (check: the shape)
+    for rel in drives:
+        if not _canonical(rel):
+            out.problems.append(f'drives {rel}: not a repository path in canonical form (relative to the root, no ./, '
+                                '//, ..)')
+        elif not (root / rel).is_file():
+            out.problems.append(f'drives {rel}, which is no file of the repository')
+        elif verdict.is_product_path(rel):
+            out.notes.append(f'drives {rel}, product code: what the test proves, so it is not in the digest')
+        elif rel not in out.files:
+            out.files.append(rel)
+    pattern = SUBPROCESS_PY if out.file.endswith('.py') else SUBPROCESS_JS
+    if not drives and pattern.search(source):
+        out.notes.append(f'{out.file} starts a subprocess and the entry names no `drives`: if the test runs a '
+                         'repository file (a script, another test), register it with --drives so it is in the digest')
 
 
 def collect_command(node: str) -> str:

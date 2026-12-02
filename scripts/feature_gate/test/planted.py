@@ -120,11 +120,15 @@ addopts = -v --ignore=frontend --ignore=lambda/layers
 norecursedirs = cdk.out .venv node_modules dist frontend .git layers _template
 """
 
-ENV_TS = """export const MOCK_SPEC_NAMES: readonly string[] = [
+MOCK_SPECS_TS = """export const MOCK_SPEC_NAMES: readonly string[] = [
   'error-states', 'widget',
   // a comment
   'memory',
 ]
+"""
+
+ENV_TS = """import { MOCK_SPEC_NAMES } from './mock-specs'
+export { MOCK_SPEC_NAMES }
 export const OTHER = ['nope']
 """
 
@@ -190,6 +194,7 @@ def plant(root: Path, slices: dict[str, list[dict[str, Any]]] | None = None) -> 
     write(root, 'voc-datalake/lambda/api/test/test_widget.py', PYTEST_FILE)
     write(root, 'voc-datalake/frontend/src/widget.test.ts', VITEST_FILE)
     write(root, 'voc-datalake/frontend/e2e/lib/env.ts', ENV_TS)
+    write(root, 'voc-datalake/frontend/e2e/lib/mock-specs.ts', MOCK_SPECS_TS)
     write(root, 'voc-datalake/frontend/e2e/tests/widget.spec.ts', SPEC_FILE)
     write_registry(root, default_items() if slices is None else slices)
     return root

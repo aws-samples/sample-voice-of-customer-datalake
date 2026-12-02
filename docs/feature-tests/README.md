@@ -235,12 +235,25 @@ a `package.json` before 7.105.0, and not descending from the line's bootstrap co
 - `unit` holds pytest and vitest entries, `e2e` holds Playwright ones.
 - An entry `register --replace` wrote also holds `replaced_by` (the session that replaced it, a session id) and
   `replaces` (the old test's id); `written_by` stays the old entry's author. Both are optional, and only those two.
+- An entry may hold `drives`: the repository files the test runs through a subprocess (a script it starts with node
+  or bash, another test file it hands to pytest), which no import shows (`register --drives <path>`, repeated for
+  each). They join the digest under an import's rules (canonical, inside the repository, never through a link;
+  product files left out, with a note in the brief), so an edit to a driven script voids the acceptance; `check`
+  refuses a path that is no file of the repository or not in canonical form, a `drives` that is not a non-empty list
+  of paths, and a path named twice. A test file that starts
+  a process (`subprocess.*(`, `os.system(`, `os.popen(`, `os.exec*(`, `os.spawn*(`, `Popen(`,
+  `create_subprocess_exec(`, `create_subprocess_shell(`; `spawn(`, `spawnSync(`, `execFile(`, `execFileSync(`,
+  `execSync(`, `fork(`) while its entry names no `drives` gets a note in the evaluator's brief: the evaluator sees
+  whether it runs a repository file.
 - `written_by` is the author's session; `accepted_by` the evaluator's (null until accepted); `accepted_at` the sha
   the verdict was given on; `verdict` the verdict file; `digest` sha256 over the test's **whole file**, its suite's
   config (`voc-datalake/pytest.ini`, the package's `vitest.config.ts` and the `setupFiles` / `globalSetup` it names,
-  the e2e `playwright.config.ts`) and, for pytest, every `conftest.py` from its folder up to the repository root and
-  the repository modules it imports (one level), for vitest and Playwright the files it imports by a relative path
-  (one level): a change to a neighbour, a fixture, a helper or the config is a change to what the test runs.
+  the e2e `playwright.config.ts`; the stream suite's `voc-datalake/lambda/stream/vitest.config.ts` too, which sits
+  under `lambda/` but is test tooling, as the frontend's and the CDK app's configs are) and, for pytest, every
+  `conftest.py` from its folder up to the repository root and the repository modules it imports (one level; for
+  `from pkg import name`, both `pkg` and, when it is one, the module `pkg/name.py` or `pkg/name/__init__.py`), for
+  vitest and Playwright the files it imports by a relative path (one level): a change to a neighbour, a fixture, a
+  helper or the config is a change to what the test runs.
   **Product code is left out** (any file under the product roots below): it is what the test proves, so a product
   edit never voids an acceptance; the test's own side (its file, helpers, fixtures, conftest, configs) stays in. What
   it does **not** cover either: `__init__.py` files on the way to the test, `__mocks__` folders, plugins named in
@@ -275,7 +288,9 @@ condition or a literal one such as `true`, an options object `{ skip: true }` / 
 it or at file level), a file holding a
 `.only`, a title
 built at run time (a template with `${…}`), a title named twice, and a Playwright spec the mock run does not take
-(not in `MOCK_SPEC_NAMES`, `voc-datalake/frontend/e2e/lib/env.ts`). A conditional `test.skip(cond, …)` in a
+(not in `MOCK_SPEC_NAMES`, `voc-datalake/frontend/e2e/lib/mock-specs.ts`: the list alone, a file that no digest
+reads, by its path, so a new mock spec moves no registered test's digest; the gate refuses the file if it holds
+anything but the list, or a name that is no spec file's, `[a-z0-9][a-z0-9-]*`). A conditional `test.skip(cond, …)` in a
 Playwright test is a note in the brief. A skip decided at run time is not seen statically: `run` will prove it.
 
 An accepted entry holds while its verdict does: the verdict file is at its place (under `docs/test-verdicts/`),
@@ -406,9 +421,11 @@ section). An ACCEPT has:
   `project_bundle/`, `projects/`, `retention/` and `workspaces/` under `voc-datalake/scripts/`, and its
   `project-import.py` (not the tooling beside them, nor a read-only script such as `ops/log_sweep.py`); never a test file, a
   `test/`, `tests/`, `__tests__/`, `test-support/`, `e2e/`, `fixtures/`, `__fixtures__/`, `__mocks__/` or `mocks/`
-  folder or a `*fixtures*` file), exists at the verdict's sha
+  folder or a `*fixtures*` file, nor the stream suite's `vitest.config.ts`, which is test tooling), exists at the
+  verdict's sha
   (`git cat-file -e <sha>:<path>`) or, for a file the release adds, in git's index as a regular file (`git ls-files
-  --stage`, mode 100644 or 100755; not a link, never an untracked file): at the accept the release's files are
+  --stage`, mode 100644 or 100755, stage 0: not a link, never an untracked file, never a conflict's row, even one
+  alone): at the accept the release's files are
   staged, and in CI the index is HEAD's tree (the evaluator broke it in a scratch of the sha plus the release's
   files; if that file is later removed or renamed, the record is re-judged), and changes at least one line that is not
   a comment, under a normal repository path (no `..`, `./`, `//` or leading `/`) (a file starts at `diff --git`, or at

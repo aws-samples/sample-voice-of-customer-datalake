@@ -250,6 +250,10 @@ def test_a_reject_needs_its_reasons_and_command_only():
     ('voc-datalake/scripts/evals/run.py', False),
     ('voc-datalake/scripts/capacity/model.py', False),
     ('voc-datalake/scripts/projectsx/a.py', False),
+    ('voc-datalake/lambda/stream/vitest.config.ts', False),    # the stream suite's config: test tooling, as the
+                                                                # frontend's and the CDK app's are
+    ('voc-datalake/lambda/stream/src/vitest.config.ts', True),  # only the package's own config, by its path
+    ('voc-datalake/lambda/stream/src/index.ts', True),
 ])
 def test_product_paths(path: str, product: bool):
     assert verdict.is_product_path(path) is product

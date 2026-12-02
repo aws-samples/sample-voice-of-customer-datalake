@@ -1,12 +1,12 @@
 ---
 item: 7.188.00
 test: voc-datalake/frontend/e2e/tests/erasure-review-copies.spec.ts::erasure review list: uploads and stored copies > a stored copy is listed apart from uploads, saying why it was kept and that nothing was deleted
-digest: 8491936e55f554cbeaa57cbec71eb376846c4440756df54a0e94fb2dc3c6e8f5
+digest: fec5b1f682270b53e7f061e16a948b276370eeff8b8caa3da00c685c3852e52b
 verdict: ACCEPT
-evaluator: voc-eval/113
+evaluator: voc-eval/123
 author: voc-mp-c/author
-sha: 560b1667f
-tree: bf2cfac68a91825b81f8aa8fc9428b2e2ae67161
+sha: e60e59184
+tree: 862d772b2e71e1125d6e6933e3c0e0643428151d
 checks:
   tests_item: true
   real_path: true
@@ -106,3 +106,4 @@ mock:
 - **Judged again** by voc-eval/95 on voc-lead's carry of 7.188.00 onto 7.186.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 1932f7f5, at a6f0f548a; the spec or a file it imports moved, so its digest did): the same break, red at toHaveText (18.9s), then green 3/3 (3.9 s, 3.7 s, 5.1 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 881b4473, at c86d8cde6; the spec or a file it imports moved, so its digest did): the same break, red at toHaveText (18.9s), then green 3/3 (3.8 s, 3.7 s, 3.6 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/113 on voc-lead's carry of 7.177.00 as 7.212.00 (env.ts's MOCK_SPEC_NAMES gains knowledge-reject; tree bf2cfac6, at 560b1667f; the spec or a file it imports moved, so its digest did): the same break, red at toHaveText (18.9s), then green 3/3 (3.8 s, 3.8 s, 3.9 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
+- **Judged again** by voc-eval/123 on voc-lead's carry of voc-mp-e's 9f776afc6 as 7.217.01 (MOCK_SPEC_NAMES moved out of env.ts into e2e/lib/mock-specs.ts, which no digest reads; env.ts changed once, so the spec's digest did; tree 862d772b, at e60e59184): the same break, red at toHaveText (19.0s), then green 3/3 (3.9s, 3.7s, 3.7s), with the brief's mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.

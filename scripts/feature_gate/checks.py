@@ -26,6 +26,7 @@ from . import gitio, items, ratchet, records, registry, resolve, verdict
 
 ENTRY_KEYS = ('written_by', 'accepted_by', 'accepted_at', 'digest', 'verdict', 'rejections')
 REPLACE_KEYS = ('replaced_by', 'replaces')   # optional: `register --replace` writes them (who replaced it, and what)
+DRIVES_KEY = resolve.DRIVES_KEY   # optional: `register --drives`, the files the test runs through a subprocess (G6)
 RUNNER_KEYS = {'pytest': ('node',), 'vitest': ('suite', 'file', 'name'), 'playwright': ('spec', 'title')}
 LAYER_RUNNERS = {'unit': resolve.UNIT_RUNNERS, 'e2e': resolve.E2E_RUNNERS}
 
@@ -149,7 +150,7 @@ def _entry_shape(layer: str, entry: dict[str, Any]) -> list[str]:
     runner = entry.get('runner')
     if runner not in LAYER_RUNNERS[layer]:
         return [f'{layer}: runner must be one of {", ".join(LAYER_RUNNERS[layer])} (got {runner!r})']
-    allowed = {'runner', *RUNNER_KEYS[str(runner)], *ENTRY_KEYS, 'needs_rewrite', *REPLACE_KEYS}
+    allowed = {'runner', *RUNNER_KEYS[str(runner)], *ENTRY_KEYS, 'needs_rewrite', *REPLACE_KEYS, DRIVES_KEY}
     out = [f'missing {key!r}' for key in (*RUNNER_KEYS[str(runner)], *ENTRY_KEYS) if key not in entry]
     out += [f'unknown key {key!r}' for key in entry if key not in allowed]
     if out:
@@ -164,6 +165,12 @@ def _entry_shape(layer: str, entry: dict[str, Any]) -> list[str]:
         out.append('replaced_by must be a session id')
     if 'replaces' in entry and not (isinstance(entry['replaces'], str) and entry['replaces']):
         out.append('replaces must be the id of the test it replaced')
+    if DRIVES_KEY in entry:
+        drives = entry[DRIVES_KEY]
+        if not (isinstance(drives, list) and drives and all(isinstance(d, str) and d for d in drives)):
+            out.append('drives must be a list of repository paths')
+        elif len(set(drives)) != len(drives):
+            out.append('drives names a path twice')
     return out
 
 

@@ -5,8 +5,9 @@ All notable changes to the Voice of Customer (VoC) Data Lake are recorded here. 
 
 **Versioning.** Releases are numbered `MAJOR.MINOR.PATCH` and written here with minor and patch
 parts of at least two digits (`2.09.00`; `7.100.00` follows `7.99.00`). `package.json` (repo root,
-`voc-datalake/`, `voc-datalake/frontend/`) carries the same number in strict SemVer (`2.9.0`), because npm rejects leading zeros; `scripts/check-version.mjs`
-(a `validate.sh` step) fails when the two disagree. A **major** bump marks a redesign or a breaking
+`voc-datalake/`, `voc-datalake/frontend/`) and its `package-lock.json` (its `version` and `packages[""].version`)
+carry the same number in strict SemVer (`2.9.0`), because npm rejects leading zeros; `scripts/check-version.mjs`
+(a `validate.sh` step) fails when they disagree. A **major** bump marks a redesign or a breaking
 change to an API, a stack or stored data; a **minor** bump adds or changes behaviour; a **patch** is a
 fix, a test, a doc or tooling only. Every change that lands bumps the version and adds its entry here
 (see `.kiro/steering/changelog.md`). `2.x` starts with the Kiro redesign; `0.x` releases are kept below.
@@ -16,6 +17,73 @@ The frontend build identifier is the short git commit SHA injected at build time
 the platform package version.
 
 ## [Unreleased]
+
+## [7.217.01] - 2026-12-01
+
+Tooling only: six fixes, five to the roadmap gate (`scripts/feature_gate/`) and one to the version check, so a
+test's digest covers what the test really runs, and nothing it does not. No change to the app, its build or its
+stacks.
+
+### Fixed
+
+- **A conflict's lone index row counted as a staged file.** The gate's check that a file the release adds is staged
+  read the mode only, so a single unmerged row (stage 2 of an "added by us" conflict) passed. It now needs stage 0.
+- **A helper module imported from its package was out of the digest (G5).** For `from pkg import mod`, a pytest
+  digest read `pkg/__init__.py` only, so an edit to `pkg/mod.py` (or `pkg/mod/__init__.py`) never voided an
+  acceptance. Both are read now, for a relative `from .pkg import mod` too; a name that is no module adds nothing.
+- **Every new mock spec moved every registered mock e2e's digest (G4).** The mock run's list, `MOCK_SPEC_NAMES`, was
+  in `e2e/lib/env.ts`, which every mock spec imports, so adding a name moved every registered mock e2e's digest
+  (12 accepted today, of 15 registered) each time. The
+  list now has a file of its own, `e2e/lib/mock-specs.ts` (re-exported by `env.ts`), and the gate leaves exactly that
+  file out of every digest, by its path, and refuses it if it holds anything but the list of spec names. The list
+  decides which specs run, not what one tests; the gate still refuses a registered mock spec that is not in it.
+- **A script a test runs through a subprocess was out of its digest (G6).** A registered entry may now name it:
+  `drives`, the repository files the test runs (`register --drives <path>`, repeated). They join the digest under an
+  import's rules (a product file stays out, with a note), and `check` refuses a path that is no repository file. A
+  test file that starts a process while its entry names no `drives` gets a note in the evaluator's brief.
+  Backfilled: the one registered test that runs repository files (the AWS client cache isolation test, which hands
+  two test files to pytest).
+- **The stream suite's config counted as product code.** `lambda/stream/vitest.config.ts` sits under `lambda/`, so
+  the gate treated it as product code and left it out of the stream tests' digests, while the frontend's and the CDK
+  app's configs are in theirs. It is test tooling now, by its exact path, and in the stream tests' digests.
+- **The version check read only `package.json`.** It now also checks each `package-lock.json`'s own `version` and its
+  root package's `packages[""].version`, with the same strict-SemVer rule (no leading zero).
+
+### Tests
+
+- In `scripts/feature_gate/test/` (the "features: roadmap gate" step), each red before its fix:
+  - "a lone unmerged index row is no break file" (a stage-2 row);
+  - "a module imported from its package is in the digest", and its relative form;
+  - "the mock list file is in no digest, a sibling is", "a new mock spec name moves no digest" and "a mock list file
+    that holds more than the list is refused" (3 cases), "a mock list name that is no spec name is refused" (5
+    cases); "the mock list file in its accepted forms" (3 cases) and "the repository's own mock list is the list
+    alone" (guards);
+  - "the files a test drives are in its digest", "a driven file that is not one is a problem" (2 cases), "a test
+    that starts a subprocess without drives gets a note" (6 cases, and the vitest form), "register drives names the
+    files a test runs", "check refuses a drives field that is not a list of paths" (3 cases), "a drives field of paths
+    is a known key"; "a driven product file stays out of the digest" (its note red before), "a drives value that
+    is not a list is no crash";
+  - "the stream suite's config is in its tests' digest", and `test_product_paths`' new case (two more beside it,
+    the stream package's product files, are guards).
+- In `scripts/check-version.test.mjs`: "reads every package.json and both versions of its package-lock.json", "names
+  a lock whose version or root package lags the release", "refuses a lock version with the CHANGELOG's padding, or a
+  lock with no root package", and "the repository's own packages and locks carry its newest release" (a guard: its
+  red before was only the missing function).
+- Proof: each test above, but the guards named, fails without its fix.
+- Digests this moves once, for an evaluator to judge again: 15 accepted tests. Twelve mock e2e tests, in nine spec files
+  (`env.ts` changes once, as the list moves out), the two KB-2 tests that import a helper from their test package (G5),
+  and the backfilled cache isolation test (G6).
+- Siblings: the other readers of the mock list (the e2e unit spec, `playwright.config.ts` through `env.ts`) take it
+  through `env.ts`'s re-export, unchanged; no other registered test starts a process that runs a repository file.
+
+### Tenet check
+
+Tenets touched: none (TENETS.md): the test tooling only.
+
+- No data, route, stack or stored-data change. In the CDK baseline only the template hashes move, with the version.
+
+What it is not: no change to what any test asserts, which tests the mock run takes, or what counts as product code
+but the one stream config.
 
 ## [7.217.00] - 2026-12-01
 

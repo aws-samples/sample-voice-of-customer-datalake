@@ -1,12 +1,12 @@
 ---
 item: 7.122.00
 test: voc-datalake/frontend/e2e/tests/source-default-pii.spec.ts::sources without a profile: redact by default > mock: the legacy hint, Add at Redact, switch the default, save, reload; the contact notice
-digest: 33722d0ea2b8daf2c7120ee3cbf45da6099205a4df3e23f3055cbf4c417d301e
+digest: 276d4458efb56cc94ce4c2b9995712e528f3033d0923c1c7311a7a9b8ec13c8b
 verdict: ACCEPT
-evaluator: voc-eval/113
+evaluator: voc-eval/123
 author: voc-p7110-00/author
-sha: 560b1667f
-tree: bf2cfac68a91825b81f8aa8fc9428b2e2ae67161
+sha: e60e59184
+tree: 862d772b2e71e1125d6e6933e3c0e0643428151d
 checks:
   tests_item: true
   real_path: true
@@ -110,3 +110,4 @@ each run):
 - **Judged again** by voc-eval/95 on voc-lead's carry of 7.188.00 onto 7.186.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 1932f7f5, at a6f0f548a; the spec or a file it imports moved, so its digest did): the same break, red at the step's own `PUT /settings/sources body` check (4.4s), then green 3/3 (8.0 s, 7.7 s, 7.8 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 881b4473, at c86d8cde6; the spec or a file it imports moved, so its digest did): the same break, red at the step's own `PUT /settings/sources body` check (4.9s), then green 3/3 (10.9 s, 10.5 s, 8.2 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/113 on voc-lead's carry of 7.177.00 as 7.212.00 (env.ts's MOCK_SPEC_NAMES gains knowledge-reject; tree bf2cfac6, at 560b1667f; the spec or a file it imports moved, so its digest did): the same break, red at the step's own `PUT /settings/sources body` check (4.3s), then green 3/3 (7.8 s, 8.3 s, 7.7 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
+- **Judged again** by voc-eval/123 on voc-lead's carry of voc-mp-e's 9f776afc6 as 7.217.01 (MOCK_SPEC_NAMES moved out of env.ts into e2e/lib/mock-specs.ts, which no digest reads; env.ts changed once, so the spec's digest did; tree 862d772b, at e60e59184): the same break, red at the step's own `PUT /settings/sources body` check (4.3s), then green 3/3 (7.7s, 7.7s, 8.8s), with the brief's mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.

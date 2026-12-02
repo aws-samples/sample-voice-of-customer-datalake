@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The dev-mock e2e run (7.185.00), a validate.sh step (lane `e2e`, group `e2e-mock`; opt-in): every spec of the e2e suite's mock
-# run (voc-datalake/frontend/e2e/lib/env.ts MOCK_SPEC_NAMES) against the dev mock and Vite, started here and stopped
+# run (voc-datalake/frontend/e2e/lib/mock-specs.ts MOCK_SPEC_NAMES) against the dev mock and Vite, started here and stopped
 # here.
 #
 #   bash scripts/mock-e2e.sh            start the mock and Vite, run the specs, stop both; Playwright's exit code

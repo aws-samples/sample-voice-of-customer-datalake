@@ -1,12 +1,12 @@
 ---
 item: 7.133.00
 test: voc-datalake/frontend/e2e/tests/retention-windows.spec.ts::retention windows: the platform row > saving a window writes the platform row first, then profiles without windows
-digest: 400c650fc7b3dd54c978e6e8f5fed01b4f1e78aaa4ff21fe4a4303731700a464
+digest: 22de59f8161d3c171c96387a83bb8aa28ea073d86aaf5067da6c9a4eef1733e0
 verdict: ACCEPT
-evaluator: voc-eval/113
+evaluator: voc-eval/123
 author: voc-m0c/author
-sha: 560b1667f
-tree: bf2cfac68a91825b81f8aa8fc9428b2e2ae67161
+sha: e60e59184
+tree: 862d772b2e71e1125d6e6933e3c0e0643428151d
 checks:
   tests_item: true
   real_path: true
@@ -109,3 +109,4 @@ run):
 - **Judged again** by voc-eval/95 on voc-lead's carry of 7.188.00 onto 7.186.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 1932f7f5, at a6f0f548a; the spec or a file it imports moved, so its digest did): the same break, red at the step's own order check (4.7s), then green 3/3 (6.3 s, 6.3 s, 6.0 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 881b4473, at c86d8cde6; the spec or a file it imports moved, so its digest did): the same break, red at the step's own order check (4.3s), then green 3/3 (6.2 s, 6.0 s, 6.1 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/113 on voc-lead's carry of 7.177.00 as 7.212.00 (env.ts's MOCK_SPEC_NAMES gains knowledge-reject; tree bf2cfac6, at 560b1667f; the spec or a file it imports moved, so its digest did): the same break, red at the step's own order check (4.3s), then green 3/3 (6.1 s, 6.0 s, 6.0 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
+- **Judged again** by voc-eval/123 on voc-lead's carry of voc-mp-e's 9f776afc6 as 7.217.01 (MOCK_SPEC_NAMES moved out of env.ts into e2e/lib/mock-specs.ts, which no digest reads; env.ts changed once, so the spec's digest did; tree 862d772b, at e60e59184): the same break, red at the step's own `the windows first, then the profiles` check (5.8s), then green 3/3 (6.2s, 6.1s, 6.1s), with the brief's mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.

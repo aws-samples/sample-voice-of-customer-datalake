@@ -34,6 +34,10 @@ OPERATOR_FOLDERS = ('conversations', 'mcp_tokens', 'memory', 'project_bundle', '
 OPERATOR_FILES = ('voc-datalake/scripts/project-import.py',)   # the bundle import's entry point: it writes
 PRODUCT_ROOTS = ('voc-datalake/lambda/', 'voc-datalake/frontend/src/', 'voc-datalake/lib/',
                  *(f'voc-datalake/scripts/{folder}/' for folder in OPERATOR_FOLDERS))
+# Test tooling inside a product root, by its exact path: the stream suite's vitest config sits under lambda/ (its
+# package is lambda/stream), but it is test tooling as the frontend's and the CDK app's configs are, and in its tests'
+# digests (resolve.py) as theirs are in theirs.
+TOOLING_FILES = ('voc-datalake/lambda/stream/vitest.config.ts',)
 COMMENT_STARTS = ('#', '//', '/*', '*', '*/', '<!--')
 FAILURE_RE = re.compile(r'\b(FAILED|FAIL|failed|AssertionError|Error)\b|[\N{BALLOT X}\N{MULTIPLICATION SIGN}]')   # vitest's marks
 PASSED_RE = re.compile(r'(?<![\d.])\b1 passed\b')
@@ -143,10 +147,10 @@ def read_file(root: Path, rel: str, what: str = 'verdict file') -> tuple[Verdict
 def is_product_path(path: str) -> bool:
     """Product code a break may touch: lambda/** (stream/src too), frontend/src/**, lib/**, and the operator scripts'
     folders under scripts/ and the bundle import's entry point (never the build, gate or mutation tooling beside them),
-    never a test, its support or a fixture."""
+    never a test, its support, a fixture or the test tooling named in TOOLING_FILES (the stream suite's config)."""
     if path in OPERATOR_FILES:
         return True
-    if not path.startswith(PRODUCT_ROOTS):
+    if path in TOOLING_FILES or not path.startswith(PRODUCT_ROOTS):
         return False
     parts = path.split('/')
     return not (TEST_SEGMENTS & set(parts[:-1]) or TEST_FILE_RE.search(parts[-1]) or 'fixtures' in parts[-1])

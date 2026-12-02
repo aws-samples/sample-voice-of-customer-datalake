@@ -9,7 +9,7 @@ CHANGELOG from 5.00.00 to 5.34.00. Update this file in the same change as a new 
   or the design track, but no spec drives its flow; the gap is named.
 - **Missing**: no spec yet; the reason is named.
 
-`M` = also runs against the local dev mock (`MOCK_SPEC_NAMES` in `lib/env.ts`). Every location in the tables is in
+`M` = also runs against the local dev mock (`MOCK_SPEC_NAMES` in `lib/mock-specs.ts`). Every location in the tables is in
 `lib/inventory.ts`, so `screens.spec.ts` and the design track visit it whatever else covers it.
 
 ## Signed-in pages

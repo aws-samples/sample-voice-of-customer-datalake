@@ -1,12 +1,12 @@
 ---
 item: 7.207.00
 test: voc-datalake/lambda/engineering/codekb/test/test_reader.py::test_a_db_with_an_extra_trigger_is_refused
-digest: 4e33a31c6b428f779342d57e32e05f396d9111d9147a381ca2bca19f35dc0afc
+digest: 573f14e0fd3513f77863ccb9f89dae68033476c1df24fa63eb4611ea4367efa5
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/123
 author: voc-mp-e/author
-sha: 6f7c469d0
-tree: 1a457cf716380d53d74b376141f33305a132bb79
+sha: e60e59184
+tree: 862d772b2e71e1125d6e6933e3c0e0643428151d
 checks:
   tests_item: true
   real_path: true
@@ -28,7 +28,7 @@ read or written.
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/engineering/codekb/test/test_reader.py::test_a_db_with_an_extra_trigger_is_refused
 ```
 
-Every run below is this command, run from the root of a scratch tree at 6f7c469d0 (the staged change's base) whose
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at e60e59184, the carry's base.
 `voc-datalake/lambda` was made equal to the staged tree (`diff -rq` empty). `-c`, `--rootdir` and the node id point
 into that tree (`<scratch>`). `-p no:xdist` and `-rA` were added, and the author's test-only tree-sitter wheels were
 put on `PYTHONPATH`. Interpreter: CPython 3.15.2. The author's tree was not edited.
@@ -38,40 +38,55 @@ put on `PYTHONPATH`. Interpreter: CPython 3.15.2. The author's tree was not edit
 The schema check no longer counts an extra trigger, in the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/lambda/engineering/codekb/schema.py b/voc-datalake/lambda/engineering/codekb/schema.py
 --- a/voc-datalake/lambda/engineering/codekb/schema.py
 +++ b/voc-datalake/lambda/engineering/codekb/schema.py
-@@ -105,1 +105,2 @@
+@@ -102,7 +102,8 @@
+     """What differs from ``voc-kb/1`` (empty when the file's schema is exactly it)."""
+     found = entries(conn)
+     problems = [f'missing {kind} {name}' for kind, name, _table, _sql in sorted(_REQUIRED - found)]
 -    problems += [f'unexpected {kind} {name}' for kind, name, _table, _sql in sorted(found - _REQUIRED - _STATS)]
 +    problems += [f'unexpected {kind} {name}' for kind, name, _table, _sql in sorted(found - _REQUIRED - _STATS)
 +                 if kind != 'trigger']
+     application_id = conn.execute('PRAGMA application_id').fetchone()[0]
+     if application_id != APPLICATION_ID:
+         problems.append(f'application_id {application_id:#x}, not {APPLICATION_ID:#x}')
 ```
 
 ## Red
 
 ```
-__________________ test_a_db_with_an_extra_trigger_is_refused __________________
-<scratch>/voc-datalake/lambda/engineering/codekb/test/test_reader.py:38: in test_a_db_with_an_extra_trigger_is_refused
+collected 1 item
+voc-datalake/lambda/engineering/codekb/test/test_reader.py F             [100%]
+voc-datalake/lambda/engineering/codekb/test/test_reader.py:38: in test_a_db_with_an_extra_trigger_is_refused
 E   Failed: DID NOT RAISE KbError
-FAILED <scratch>/voc-datalake/lambda/engineering/codekb/test/test_reader.py::test_a_db_with_an_extra_trigger_is_refused
-============================== 1 failed in 0.30s ===============================
+FAILED voc-datalake/lambda/engineering/codekb/test/test_reader.py::test_a_db_with_an_extra_trigger_is_refused
+========================= 1 failed, 1 warning in 0.38s =========================
 ```
 
 ## Green
 
-After `schema.py` was copied back and compared byte-identical to the staged file:
+After `schema.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/engineering/codekb/test/test_reader.py::test_a_db_with_an_extra_trigger_is_refused
-============================== 1 passed in 0.26s ===============================
-```
-
-```
-============================== 1 passed in 0.26s ===============================
+collected 1 item
+voc-datalake/lambda/engineering/codekb/test/test_reader.py .             [100%]
+========================= 1 passed, 1 warning in 0.29s =========================
 ```
 
 ```
-============================== 1 passed in 0.25s ===============================
+collected 1 item
+voc-datalake/lambda/engineering/codekb/test/test_reader.py .             [100%]
+========================= 1 passed, 1 warning in 0.28s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/engineering/codekb/test/test_reader.py .             [100%]
+========================= 1 passed, 1 warning in 0.27s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -84,3 +99,4 @@ PASSED <scratch>/voc-datalake/lambda/engineering/codekb/test/test_reader.py::tes
 - **stable_3x**: three green runs, each alone, with no clock or sleep.
 - **runs_in_gate**: a module-level `test_` function under the testpaths, with no skip mark. Like the file's others it
   builds its KB with tree-sitter, so the gate's environment needs it (the Mac's install is asked).
+- **Re-recorded** by voc-eval/123 on the carry of voc-mp-e's 9f776afc6 as 7.217.01 (tree 862d772b, at e60e59184): the roadmap gate's digest rules changed (G5 takes a module imported from its package; G6 adds the files a test drives), which moved its digest; this test is unchanged. The Break, Red and Green above are this run's.

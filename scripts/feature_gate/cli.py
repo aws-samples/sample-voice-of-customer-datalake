@@ -265,9 +265,11 @@ def cmd_register(ctx: Ctx, args: argparse.Namespace) -> int:
         if existing is not None:
             raise Refused(f'{args.test} is already registered for {args.item}')
         try:
-            fields = resolve.entry_from_id(args.test)
+            fields: dict[str, Any] = resolve.entry_from_id(args.test)
         except ValueError as err:
             raise Refused(str(err)) from err
+        if args.drives:
+            fields[resolve.DRIVES_KEY] = list(dict.fromkeys(args.drives))
         _same_test(item, fields, old)
         found = resolve.resolve(ctx.root, fields)
         problems = found.problems or resolve.case_problems(ctx.root, fields)
@@ -610,6 +612,9 @@ def _parser() -> argparse.ArgumentParser:
             cmd.add_argument('--replace', metavar='OLD_TEST',
                              help="a test of the item by the session's own root, never accepted nor rejected, that "
                                   'this one takes the place of (its author kept)')
+            cmd.add_argument('--drives', metavar='PATH', action='append',
+                             help='a repository file the test runs through a subprocess (a script, another test), '
+                                  'in its digest; repeat for each')
     exempt = sub.add_parser('exempt', help='propose an exemption for an item')
     exempt.add_argument('item')
     exempt.add_argument('--layer', required=True, choices=registry.LAYERS)

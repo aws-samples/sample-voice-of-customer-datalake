@@ -1,12 +1,12 @@
 ---
 item: 7.172.00
 test: voc-datalake/frontend/e2e/tests/prioritization.spec.ts::prioritization and room voting > the setup button follows the board's own answer: the editor only to whom the save accepts
-digest: e474ab005608e0e08664049bc65006ee7b438336c3545f2330fa0ea781fc31f8
+digest: 287dc0817d08ce8ee0b91c6ff71379567ac4a4e91a0c8778d70526e9b8668a85
 verdict: ACCEPT
-evaluator: voc-eval/113
+evaluator: voc-eval/123
 author: voc-mp-c/author
-sha: 560b1667f
-tree: bf2cfac68a91825b81f8aa8fc9428b2e2ae67161
+sha: e60e59184
+tree: 862d772b2e71e1125d6e6933e3c0e0643428151d
 checks:
   tests_item: true
   real_path: true
@@ -113,3 +113,4 @@ Restored from a byte copy (compared equal to the staged file; vite reloaded it),
 - **Judged again** by voc-eval/95 on voc-lead's carry of 7.188.00 onto 7.186.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 1932f7f5, at a6f0f548a; the spec or a file it imports moved, so its digest did): the same break, red at toHaveCount (22.8s), then green 3/3 (9.1 s, 8.1 s, 8.6 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 881b4473, at c86d8cde6; the spec or a file it imports moved, so its digest did): the same break, red at toHaveCount (22.9s), then green 3/3 (9.1 s, 8.3 s, 8.5 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/113 on voc-lead's carry of 7.177.00 as 7.212.00 (env.ts's MOCK_SPEC_NAMES gains knowledge-reject; tree bf2cfac6, at 560b1667f; the spec or a file it imports moved, so its digest did): the same break, red at toHaveCount (22.7s), then green on 6 of 7 runs: in the batch its first green run failed (its output was not kept, so its cause is not known) and the next two passed (12.0 s, 8.2 s); run alone 4 more times on fresh mocks, it passed all 4, with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
+- **Judged again** by voc-eval/123 on voc-lead's carry of voc-mp-e's 9f776afc6 as 7.217.01 (MOCK_SPEC_NAMES moved out of env.ts into e2e/lib/mock-specs.ts, which no digest reads; env.ts changed once, so the spec's digest did; tree 862d772b, at e60e59184): the same break, red at toHaveCount (23.0s), then green 3/3 (8.1s, 8.1s, 8.2s), with the brief's mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.

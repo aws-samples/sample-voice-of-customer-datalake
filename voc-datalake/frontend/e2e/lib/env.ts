@@ -6,6 +6,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { MOCK_SPEC_NAMES } from './mock-specs'
+
 function required(name: string): string {
   const value = process.env[name]
   if (value === undefined || value.trim() === '') {
@@ -25,68 +27,9 @@ export type Role = 'admin' | 'user'
  */
 export const MOCK = process.env['E2E_MOCK'] === '1'
 
-/**
- * The specs (tests/<name>.spec.ts) that model the dev mock as well as
- * production. Under `E2E_MOCK=1` playwright.config.ts runs only these, as the
- * admin (a spec may still skip what the mock cannot model, as `sharing` does);
- * the rest of the suite is production-only. The design track
- * (playwright.design.config.ts) has its own mock projects.
- */
-export const MOCK_SPEC_NAMES: readonly string[] = [
-  'error-states', 'memory', 'connect', 'request-counts', 'prioritization-requests', 'modals', 'sharing',
-  's2-workflow-rebuild', 'prioritization', 'account', 'in-page-tabs', 'i18n-smoke', 'network',
-  'concurrency', 'auth-session', 'assistant-notifications', 'flows-matrix', 'prototype-enlarge',
-  // 5.35 coverage (COVERAGE.md): the 5.00–5.34 features.
-  'participants', 'unsubscribe', 'feature-requests', 'feedback-boards', 'board', 'product-interview', 'workflow-history', 'radar',
-  'decisions', 'persona-avatars', 'surfaces',
-  // Issue #411: CSV dataset re-upload updates (writes feedback, so mock only).
-  'csv-dataset-update',
-  // 6.12.00: the workspace picker, /workspace/{slug} and X-Workspace-Id (the mock's two workspaces; mock only).
-  'workspaces',
-  // 6.13.00: the platform console and the members page (creates workspaces and changes memberships; mock only).
-  'workspace-admin',
-  // 6.14.00: the two-workspace check (another workspace's id and address answer not-found; mock only).
-  'cross-workspace',
-  // 7.40.00: a workspace's life on a deployment (create … delete); it skips on the mock, whose side is workspace-admin.
-  'workspace-lifecycle',
-  // 6.05: the document canvas (needs the mock's read-only project; mock only until run on a deployment).
-  'document-canvas',
-  // The document canvas's accessibility and widths (mock only, as document-canvas).
-  'document-canvas-a11y',
-  // The Documents tab's list in its four sections (the mock project's fixed counts; mock only).
-  'document-sections',
-  // The canvas on 60,000- and 200,000-character documents (creates them; mock only, as the canvas spec).
-  'document-canvas-perf',
-  // The Prototype builder (docs/prototype-builder.md): Back to vN writes a version (mock only).
-  'prototype-back',
-  // Prototype drafts: Apply writes a version, Discard deletes a job (mock only).
-  'prototype-draft',
-  // The prototype Feedback view (builds two prototype versions; mock only).
-  'prototype-feedback',
-  // Incorporate (part 3): a draft from tester pins, Apply's marks and replies (mock only).
-  'prototype-incorporate',
-  // The guided walkthrough (part 1): starts once, replays, the editor saves a version (mock only).
-  'prototype-walkthrough',
-  // 7.55.00: Feedback Forms v2, the owner's test plan (the viewer's permission steps are production only).
-  'feedback-forms-v2',
-  // 7.104.00: the Product tab's sources, extract and review (production extracts only with E2E_PRODUCT_EXTRACT=1).
-  'product-sources',
-  // 7.122.00: Sources without a profile and the contact notice (the save changes a deployment's privacy default; mock only).
-  'source-default-pii',
-  // 7.133.00: the retention windows' platform row (changes a window, which deletes data on a deployment; mock only).
-  'retention-windows',
-  // 7.170.00: an erasure by email's prioritization ballots outcome in the panel (starts erasure jobs; mock only).
-  'erasure-board-ballots',
-  // 7.182.00, the KB-1 P3: the setup guide's review steps done and who decided them by name (the mock's approvals;
-  // mock only).
-  'setup-guide-reviews',
-  // 7.188.00: the erasure review list's uploads and stored copies, apart (the mock's seeded job; mock only).
-  'erasure-review-copies',
-  // 7.210.00: the knowledge review shows what a refresh kept and dropped (the mock's marked v2; mock only).
-  'knowledge-refresh-marks',
-  // The owner's 08:48: a knowledge-pack version rejected with a reason (writes a rejection; mock only).
-  'knowledge-reject',
-]
+// The specs the mock run takes are in mock-specs.ts, a file of their own (the roadmap gate leaves it out of every
+// registered test's digest, so a new spec moves none); re-exported here for the suite.
+export { MOCK_SPEC_NAMES }
 
 /** Matches a path of one of `MOCK_SPEC_NAMES` (Playwright `testMatch`). */
 export const MOCK_SPECS = new RegExp(`(?:^|/)(?:${MOCK_SPEC_NAMES.join('|')})\\.spec\\.ts$`)

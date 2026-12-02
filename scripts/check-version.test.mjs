@@ -1,7 +1,10 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
-import { readFileSync } from 'node:fs'
-import { newestRelease, releaseOrderProblems, semverParts, versionProblems } from './check-version.mjs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { newestRelease, packageVersions, releaseOrderProblems, semverParts, versionProblems } from './check-version.mjs'
 
 const CHANGELOG = `# Changelog
 
@@ -112,4 +115,66 @@ test('a two-digit release still reads and prints as before (2.09.00 is 2.9.0)', 
 test("the repository's own CHANGELOG.md is in order", () => {
   const changelog = readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8')
   assert.deepEqual(releaseOrderProblems(changelog), [])
+})
+
+/** A tree with the three packages, each with a package.json and a package-lock.json at the given versions. */
+function tree(versions) {
+  const root = mkdtempSync(join(tmpdir(), 'check-version-'))
+  for (const [folder, { pkg: version, lock, lockRoot }] of Object.entries(versions)) {
+    mkdirSync(join(root, folder), { recursive: true })
+    writeFileSync(join(root, folder, 'package.json'), JSON.stringify({ name: 'x', version }))
+    const packages = lockRoot === undefined ? {} : { '': { name: 'x', version: lockRoot } }
+    writeFileSync(join(root, folder, 'package-lock.json'), JSON.stringify({ name: 'x', version: lock, packages }))
+  }
+  return root
+}
+const same = (version) => ({ pkg: version, lock: version, lockRoot: version })
+
+test('reads every package.json and both versions of its package-lock.json', () => {
+  const root = tree({ '.': same('2.9.0'), 'voc-datalake': same('2.9.0'), 'voc-datalake/frontend': same('2.9.0') })
+  try {
+    assert.deepEqual(packageVersions(root).map(({ path }) => path), [
+      'package.json', 'package-lock.json (version)', 'package-lock.json (packages[""].version)',
+      'voc-datalake/package.json', 'voc-datalake/package-lock.json (version)',
+      'voc-datalake/package-lock.json (packages[""].version)',
+      'voc-datalake/frontend/package.json', 'voc-datalake/frontend/package-lock.json (version)',
+      'voc-datalake/frontend/package-lock.json (packages[""].version)'])
+    assert.deepEqual(versionProblems(CHANGELOG, packageVersions(root)), [])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('names a lock whose version or root package lags the release', () => {
+  const root = tree({ '.': same('2.9.0'), 'voc-datalake': { pkg: '2.9.0', lock: '2.8.0', lockRoot: '2.9.0' },
+    'voc-datalake/frontend': { pkg: '2.9.0', lock: '2.9.0', lockRoot: '2.8.0' } })
+  try {
+    assert.deepEqual(versionProblems(CHANGELOG, packageVersions(root)), [
+      'voc-datalake/package-lock.json (version) is 2.8.0, but CHANGELOG.md\'s newest release is 2.09.00 (expected "2.9.0")',
+      'voc-datalake/frontend/package-lock.json (packages[""].version) is 2.8.0, but CHANGELOG.md\'s newest release is ' +
+        '2.09.00 (expected "2.9.0")'])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test("refuses a lock version with the CHANGELOG's padding, or a lock with no root package", () => {
+  const padded = tree({ '.': { pkg: '2.9.0', lock: '2.09.00', lockRoot: '2.9.0' }, 'voc-datalake': same('2.9.0'),
+    'voc-datalake/frontend': same('2.9.0') })
+  const rootless = tree({ '.': same('2.9.0'), 'voc-datalake': { pkg: '2.9.0', lock: '2.9.0' },
+    'voc-datalake/frontend': same('2.9.0') })
+  try {
+    assert.throws(() => versionProblems(CHANGELOG, packageVersions(padded)), /package-lock\.json \(version\): .*leading zero/)
+    assert.throws(() => versionProblems(CHANGELOG, packageVersions(rootless)),
+      /voc-datalake\/package-lock\.json \(packages\[""\]\.version\): version undefined is not MAJOR\.MINOR\.PATCH/)
+  } finally {
+    rmSync(padded, { recursive: true, force: true })
+    rmSync(rootless, { recursive: true, force: true })
+  }
+})
+
+test("the repository's own packages and locks carry its newest release", () => {
+  const root = fileURLToPath(new URL('..', import.meta.url))
+  const changelog = readFileSync(join(root, 'CHANGELOG.md'), 'utf8')
+  assert.deepEqual(versionProblems(changelog, packageVersions(root)), [])
 })

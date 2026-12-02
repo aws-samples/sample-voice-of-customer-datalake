@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
 
 import planted
@@ -151,10 +152,117 @@ def test_the_pytest_digest_covers_its_test_side_imports_not_product_code(repo: P
     assert found(repo, f'{WIDGET_PY}::test_x').digest != before
 
 
+def test_a_module_imported_from_its_package_is_in_the_digest(repo: Path):
+    # G5: `from pkg import mod` imports pkg/mod.py (or pkg/mod/__init__.py), not only pkg/__init__.py: an edit to the
+    # helper module voids the acceptance. A name that is no module (a function of pkg) adds nothing.
+    planted.write(repo, 'voc-datalake/lambda/api/test/support/__init__.py', '')
+    planted.write(repo, 'voc-datalake/lambda/api/test/support/rows.py', 'N = 1\n')
+    planted.write(repo, 'voc-datalake/lambda/api/test/support/pack/__init__.py', 'M = 1\n')
+    plant_py(repo, WIDGET_PY, 'from support import rows, pack, not_a_module\n\n\n'
+                              'def test_x():\n    assert rows.N == pack.M\n')
+    got = found(repo, f'{WIDGET_PY}::test_x')
+    assert got.files == [WIDGET_PY, 'voc-datalake/lambda/conftest.py', 'voc-datalake/pytest.ini',
+                         'voc-datalake/lambda/api/test/support/__init__.py',
+                         'voc-datalake/lambda/api/test/support/rows.py',
+                         'voc-datalake/lambda/api/test/support/pack/__init__.py']
+    before = got.digest
+    planted.write(repo, 'voc-datalake/lambda/api/test/support/rows.py', 'N = 2\n')
+    assert found(repo, f'{WIDGET_PY}::test_x').digest != before
+
+
+def test_a_module_imported_relatively_from_its_package_is_in_the_digest(repo: Path):
+    # The same for `from .pkg import mod`, from the test's own package.
+    planted.write(repo, 'voc-datalake/lambda/api/test/support/__init__.py', '')
+    planted.write(repo, 'voc-datalake/lambda/api/test/support/rows.py', 'N = 1\n')
+    plant_py(repo, WIDGET_PY, 'from .support import rows\n\n\ndef test_x():\n    assert rows.N\n')
+    files = found(repo, f'{WIDGET_PY}::test_x').files
+    assert 'voc-datalake/lambda/api/test/support/rows.py' in files
+
+
+DRIVEN = 'voc-datalake/scripts/run_check.sh'
+
+
+def test_the_files_a_test_drives_are_in_its_digest(repo: Path):
+    # G6: a script the test starts through a subprocess is the test's own side, named by the entry's `drives`.
+    planted.write(repo, DRIVEN, 'echo one\n')
+    plant_py(repo, WIDGET_PY, 'import subprocess\n\n\ndef test_x():\n    assert subprocess.run(["bash", "x"]).returncode == 0\n')
+    entry = {**entry_for(f'{WIDGET_PY}::test_x'), 'drives': [DRIVEN]}
+    got = resolve.resolve(repo, entry)
+    assert got.problems == []
+    assert got.files[-1] == DRIVEN
+    assert got.notes == []
+    before = got.digest
+    planted.write(repo, DRIVEN, 'echo two\n')
+    assert resolve.resolve(repo, entry).digest != before
+
+
+@pytest.mark.parametrize(('drives', 'problem'), [
+    (['voc-datalake/scripts/missing.sh'], 'drives voc-datalake/scripts/missing.sh, which is no file of the repository'),
+    (['./voc-datalake/scripts/run_check.sh'], ('drives ./voc-datalake/scripts/run_check.sh: not a repository path in '
+                                               'canonical form (relative to the root, no ./, //, ..)')),
+])
+def test_a_driven_file_that_is_not_one_is_a_problem(repo: Path, drives: list[str], problem: str):
+    planted.write(repo, DRIVEN, 'echo one\n')
+    plant_py(repo, WIDGET_PY, 'def test_x():\n    assert 1\n')
+    got = resolve.resolve(repo, {**entry_for(f'{WIDGET_PY}::test_x'), 'drives': drives})
+    assert got.problems == [problem]
+
+
+def test_a_driven_product_file_stays_out_of_the_digest(repo: Path):
+    # As for an import: product code the test drives is what it proves.
+    plant_py(repo, WIDGET_PY, 'def test_x():\n    assert 1\n')
+    got = resolve.resolve(repo, {**entry_for(f'{WIDGET_PY}::test_x'), 'drives': ['voc-datalake/lambda/api/widget.py']})
+    assert got.problems == []
+    assert 'voc-datalake/lambda/api/widget.py' not in got.files
+    # (and the evaluator's brief says so, rather than the entry seeming to cover it)
+    assert got.notes == [('drives voc-datalake/lambda/api/widget.py, product code: what the test proves, so it is not '
+                          'in the digest')]
+
+
+def test_a_drives_value_that_is_not_a_list_is_no_crash(repo: Path):
+    plant_py(repo, WIDGET_PY, 'def test_x():\n    assert 1\n')
+    assert resolve.resolve(repo, {**entry_for(f'{WIDGET_PY}::test_x'), 'drives': 7}).problems == []
+
+
+@pytest.mark.parametrize('source', [
+    'import subprocess\n\n\ndef test_x():\n    subprocess.run(["x"])\n',
+    'import os\n\n\ndef test_x():\n    os.system("x")\n',
+    'import os\n\n\ndef test_x():\n    os.popen("x")\n',
+    'import os\n\n\ndef test_x():\n    os.execv("x", [])\n',
+    'from subprocess import Popen\n\n\ndef test_x():\n    Popen(["x"])\n',
+    'import asyncio\n\n\ndef test_x():\n    asyncio.create_subprocess_exec("x")\n',
+])
+def test_a_test_that_starts_a_subprocess_without_drives_gets_a_note(repo: Path, source: str):
+    plant_py(repo, WIDGET_PY, source)
+    got = found(repo, f'{WIDGET_PY}::test_x')
+    assert got.problems == []
+    assert got.notes == [(f'{WIDGET_PY} starts a subprocess and the entry names no `drives`: if the test runs a '
+                          'repository file (a script, another test), register it with --drives so it is in the digest')]
+
+
+def test_a_vitest_file_that_spawns_without_drives_gets_the_note_too(repo: Path):
+    planted.write(repo, 'voc-datalake/frontend/src/widget.test.ts',
+                  "import { spawnSync } from 'node:child_process'\n"
+                  "describe('Widget', () => {\n  it('counts', () => { spawnSync('x') })\n})\n")
+    assert any('starts a subprocess' in n for n in found(repo, planted.VITEST_ID).notes)
+
+
 def test_a_relative_import_above_the_tree_is_a_problem_not_a_crash(repo: Path):
     plant_py(repo, WIDGET_PY, 'from ......... import far\n\n\ndef test_x():\n    assert 1\n')
     assert only_problem(repo, f'{WIDGET_PY}::test_x') == (
         f'{WIDGET_PY} line 1: a relative import above the repository (from ......... import)')
+
+
+def test_the_stream_suite_s_config_is_in_its_tests_digest(repo: Path):
+    # lambda/stream/vitest.config.ts sits under lambda/ but is the stream suite's test tooling, as the frontend's and the
+    # CDK app's configs are theirs: in the digest, so an edit to it voids the stream tests' acceptances.
+    planted.write(repo, 'voc-datalake/lambda/stream/vitest.config.ts', 'export default {}\n')
+    planted.write(repo, 'voc-datalake/lambda/stream/src/a.test.ts', "describe('A', () => {\n  it('b', () => {})\n})\n")
+    got = found(repo, 'voc-datalake/lambda/stream/src/a.test.ts::A > b')
+    assert got.files == ['voc-datalake/lambda/stream/src/a.test.ts', 'voc-datalake/lambda/stream/vitest.config.ts']
+    before = got.digest
+    planted.write(repo, 'voc-datalake/lambda/stream/vitest.config.ts', 'export default { test: {} }\n')
+    assert found(repo, 'voc-datalake/lambda/stream/src/a.test.ts::A > b').digest != before
 
 
 def test_the_vitest_digest_covers_the_setup_files_its_config_names(repo: Path):
@@ -403,11 +511,71 @@ def test_a_spec_the_mock_does_not_run_is_refused(repo: Path):
     rel = 'voc-datalake/frontend/e2e/tests/prod-only.spec.ts'
     planted.write(repo, rel, spec_with('    await page.goto("/")'))
     assert only_problem(repo, f'{rel}::Widget page > shows the count') == (
-        f'{rel}: prod-only is not in MOCK_SPEC_NAMES (voc-datalake/frontend/e2e/lib/env.ts), so the mock run skips it')
+        f'{rel}: prod-only is not in MOCK_SPEC_NAMES (voc-datalake/frontend/e2e/lib/mock-specs.ts), so the mock run skips it')
 
 
 def test_the_mock_list_is_read_from_its_literals(repo: Path):
     assert resolve.mock_spec_names(repo) == ['error-states', 'widget', 'memory']
+
+
+MOCK_SPECS = 'voc-datalake/frontend/e2e/lib/mock-specs.ts'
+
+
+def test_the_mock_list_file_is_in_no_digest_a_sibling_is(repo: Path):
+    # G4: the list decides which specs the mock run takes, not what one tests: no digest reads mock-specs.ts, even for
+    # a spec that imports it directly; only that one file, by its path (a sibling mock-specs2.ts stays in).
+    planted.write(repo, 'voc-datalake/frontend/e2e/lib/mock-specs2.ts', 'export const B = 1\n')
+    planted.write(repo, 'voc-datalake/frontend/e2e/tests/widget.spec.ts',
+                  "import { MOCK_SPEC_NAMES } from '../lib/mock-specs'\nimport { B } from '../lib/mock-specs2'\n"
+                  + spec_with('    await page.goto("/")'))
+    files = found(repo, planted.SPEC_ID).files
+    assert MOCK_SPECS not in files
+    assert 'voc-datalake/frontend/e2e/lib/mock-specs2.ts' in files
+
+
+@pytest.mark.parametrize('extra', ["export const OTHER = 1\n", "export function names() { return [] }\n",
+                                   "'one-more'\n"])
+def test_a_mock_list_file_that_holds_more_than_the_list_is_refused(repo: Path, extra: str):
+    # The digests leave mock-specs.ts out only because the list is all it holds: anything else in it is refused.
+    planted.write(repo, MOCK_SPECS, planted.MOCK_SPECS_TS + extra)
+    assert (f'{MOCK_SPECS} holds more than the MOCK_SPEC_NAMES list: the gate leaves it out of every digest only as '
+            'the list alone, so anything else belongs in another file (env.ts)') in found(repo, planted.SPEC_ID).problems
+
+
+@pytest.mark.parametrize('text', [
+    '// the list\n' + planted.MOCK_SPECS_TS.replace(']\n', '];\n') + '// end\n',   # a semicolon, comments around
+    "export const MOCK_SPEC_NAMES = ['a', 'b-2']\n",                                # untyped, no trailing comma
+    'export const MOCK_SPEC_NAMES: readonly string[] = []\n',                        # empty
+])
+def test_the_mock_list_file_in_its_accepted_forms(repo: Path, text: str):
+    planted.write(repo, MOCK_SPECS, text)
+    assert resolve.mock_specs_problem(repo) is None
+
+
+@pytest.mark.parametrize('name', ['x)(?!)(?:', 'Upper', '-lead', 'a b', ''])
+def test_a_mock_list_name_that_is_no_spec_name_is_refused(repo: Path, name: str):
+    # env.ts joins the names into a RegExp, unescaped: a name is a spec file's name, nothing else.
+    planted.write(repo, MOCK_SPECS, f"export const MOCK_SPEC_NAMES = ['widget', {json.dumps(name)}]\n")
+    assert resolve.mock_specs_problem(repo) == (
+        f'{MOCK_SPECS}: {name!r} is no spec file name (tests/<name>.spec.ts, [a-z0-9][a-z0-9-]*): env.ts joins the '
+        'names into a pattern, unescaped')
+
+
+def test_the_repository_s_own_mock_list_is_the_list_alone():
+    root = Path(__file__).resolve().parents[3]
+    assert (root / MOCK_SPECS).is_file()
+    assert resolve.mock_specs_problem(root) is None
+
+
+def test_a_new_mock_spec_name_moves_no_digest(repo: Path):
+    planted.write(repo, 'voc-datalake/frontend/e2e/tests/widget.spec.ts',
+                  "import { MOCK } from '../lib/env'\nimport { MOCK_SPEC_NAMES } from '../lib/mock-specs'\n"
+                  + spec_with('    await page.goto("/")'))
+    got = found(repo, planted.SPEC_ID)
+    assert 'voc-datalake/frontend/e2e/lib/env.ts' in got.files
+    planted.write(repo, MOCK_SPECS, planted.MOCK_SPECS_TS.replace("'memory',", "'memory', 'a-new-spec',"))
+    assert resolve.mock_spec_names(repo) == ['error-states', 'widget', 'memory', 'a-new-spec']
+    assert found(repo, planted.SPEC_ID).digest == got.digest
 
 
 def test_a_title_named_twice_is_ambiguous(repo: Path):

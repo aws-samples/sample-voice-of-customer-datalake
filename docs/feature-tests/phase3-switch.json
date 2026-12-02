@@ -1142,9 +1142,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts",
           "title": "workspace administration > a platform admin cannot create a workspace with the reserved slug default",
           "written_by": "voc-lead-3h/m0b",
-          "accepted_by": "voc-eval/113",
-          "accepted_at": "560b1667f",
-          "digest": "c3041947e28bd66ae7cd9968d560f907aa9b0893d7dd528acccdda1859b68168",
+          "accepted_by": "voc-eval/123",
+          "accepted_at": "e60e59184",
+          "digest": "36a1ab90012afb78cb877b065b7defa431d9c9f46c373f2a6197a28d78509b5a",
           "verdict": "docs/test-verdicts/7.110.00/playwright-9ecf82deb291.md",
           "rejections": []
         }
@@ -1552,9 +1552,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/source-default-pii.spec.ts",
           "title": "sources without a profile: redact by default > mock: the legacy hint, Add at Redact, switch the default, save, reload; the contact notice",
           "written_by": "voc-p7110-00/author",
-          "accepted_by": "voc-eval/113",
-          "accepted_at": "560b1667f",
-          "digest": "33722d0ea2b8daf2c7120ee3cbf45da6099205a4df3e23f3055cbf4c417d301e",
+          "accepted_by": "voc-eval/123",
+          "accepted_at": "e60e59184",
+          "digest": "276d4458efb56cc94ce4c2b9995712e528f3033d0923c1c7311a7a9b8ec13c8b",
           "verdict": "docs/test-verdicts/7.122.00/playwright-3ad9fa37269f.md",
           "rejections": []
         }
@@ -2192,9 +2192,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/retention-windows.spec.ts",
           "title": "retention windows: the platform row > saving a window writes the platform row first, then profiles without windows",
           "written_by": "voc-m0c/author",
-          "accepted_by": "voc-eval/113",
-          "accepted_at": "560b1667f",
-          "digest": "400c650fc7b3dd54c978e6e8f5fed01b4f1e78aaa4ff21fe4a4303731700a464",
+          "accepted_by": "voc-eval/123",
+          "accepted_at": "e60e59184",
+          "digest": "22de59f8161d3c171c96387a83bb8aa28ea073d86aaf5067da6c9a4eef1733e0",
           "verdict": "docs/test-verdicts/7.133.00/playwright-c44bb215d057.md",
           "rejections": []
         }
@@ -2613,9 +2613,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/workspace-admin.spec.ts",
           "title": "workspace administration > a platform admin creates a workspace at the address suggested from its name",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/113",
-          "accepted_at": "560b1667f",
-          "digest": "c3041947e28bd66ae7cd9968d560f907aa9b0893d7dd528acccdda1859b68168",
+          "accepted_by": "voc-eval/123",
+          "accepted_at": "e60e59184",
+          "digest": "36a1ab90012afb78cb877b065b7defa431d9c9f46c373f2a6197a28d78509b5a",
           "verdict": "docs/test-verdicts/7.162.00/playwright-a47709b01526.md",
           "rejections": []
         }
@@ -2750,9 +2750,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/erasure-board-ballots.spec.ts",
           "title": "erasure by email: the prioritization ballots > the verified account's ballots are erased and the row says how many",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/113",
-          "accepted_at": "560b1667f",
-          "digest": "069eb789bb17070df9a4bcd716e0ee75a21f570f9b5e9becb98d98e15e68c942",
+          "accepted_by": "voc-eval/123",
+          "accepted_at": "e60e59184",
+          "digest": "9ef016caa9e226db8a9960630f5e9255d69347b13557ec8a01a5c412006019fc",
           "verdict": "docs/test-verdicts/7.170.00/playwright-766062cdfb0c.md",
           "rejections": []
         }
@@ -2846,9 +2846,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/prioritization.spec.ts",
           "title": "prioritization and room voting > the setup button follows the board's own answer: the editor only to whom the save accepts",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/113",
-          "accepted_at": "560b1667f",
-          "digest": "e474ab005608e0e08664049bc65006ee7b438336c3545f2330fa0ea781fc31f8",
+          "accepted_by": "voc-eval/123",
+          "accepted_at": "e60e59184",
+          "digest": "287dc0817d08ce8ee0b91c6ff71379567ac4a4e91a0c8778d70526e9b8668a85",
           "verdict": "docs/test-verdicts/7.172.00/playwright-b7eb52081033.md",
           "rejections": []
         }
@@ -3369,9 +3369,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/csv-dataset-update.spec.ts",
           "title": "csv dataset update > the same file again links its unchanged rows to it, in the answer and the history",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/113",
-          "accepted_at": "560b1667f",
-          "digest": "42a21d7d1526833f3651c68f28fb450101af157938f0cc8dbc5c4f686a3009d4",
+          "accepted_by": "voc-eval/123",
+          "accepted_at": "e60e59184",
+          "digest": "81cd4c6b6f197ad79dd0976384c3a8db4f9fa9939092a191586fae8a6b1871b6",
           "verdict": "docs/test-verdicts/7.183.00/playwright-40f65cb074e0.md",
           "rejections": []
         }
@@ -3663,9 +3663,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/erasure-review-copies.spec.ts",
           "title": "erasure review list: uploads and stored copies > a stored copy is listed apart from uploads, saying why it was kept and that nothing was deleted",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/113",
-          "accepted_at": "560b1667f",
-          "digest": "8491936e55f554cbeaa57cbec71eb376846c4440756df54a0e94fb2dc3c6e8f5",
+          "accepted_by": "voc-eval/123",
+          "accepted_at": "e60e59184",
+          "digest": "fec5b1f682270b53e7f061e16a948b276370eeff8b8caa3da00c685c3852e52b",
           "verdict": "docs/test-verdicts/7.188.00/playwright-3fb0a32a5447.md",
           "rejections": []
         }
@@ -5300,11 +5300,15 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_aws_client_cache_isolation.py::test_the_processors_silver_history_passes_after_an_api_file_is_collected_in_the_same_process",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval2/1",
-          "accepted_at": "6f7c469d0",
-          "digest": "eddccdf1ebbbbb495a4f30d6d26fdf6a43d7b480dda77ad3f2970b1481696535",
+          "accepted_by": "voc-eval/123",
+          "accepted_at": "e60e59184",
+          "digest": "5b69ed7ebdc2b180fdb49dc83719e66665a69bbc32be5d998c9bab6f3884201d",
           "verdict": "docs/test-verdicts/7.205.00/pytest-972392ec8338.md",
-          "rejections": []
+          "rejections": [],
+          "drives": [
+            "voc-datalake/lambda/processor/test/test_silver_history.py",
+            "voc-datalake/lambda/api/test/test_csv_links_workspace.py"
+          ]
         }
       ],
       "e2e": [],
@@ -6005,9 +6009,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/knowledge-refresh-marks.spec.ts",
           "title": "the knowledge review: what a refresh kept and dropped > a kept document names the version and commit it came from, and a citation gone",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/113",
-          "accepted_at": "560b1667f",
-          "digest": "d674c0b600125f99be959c944b4f99ee494dec4d67653de0bca62ae7081ff92c",
+          "accepted_by": "voc-eval/123",
+          "accepted_at": "e60e59184",
+          "digest": "2e12d8e4c289e96e5e6fc180b830da1b310af2381b23f4957e5fadd089b6ec35",
           "verdict": "docs/test-verdicts/7.210.00/playwright-60bbc23f2aa0.md",
           "rejections": [],
           "replaced_by": "voc-mp-b/author",
@@ -6018,9 +6022,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/knowledge-refresh-marks.spec.ts",
           "title": "the knowledge review: what a refresh kept and dropped > a document learned again shows what it dropped",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/113",
-          "accepted_at": "560b1667f",
-          "digest": "d674c0b600125f99be959c944b4f99ee494dec4d67653de0bca62ae7081ff92c",
+          "accepted_by": "voc-eval/123",
+          "accepted_at": "e60e59184",
+          "digest": "2e12d8e4c289e96e5e6fc180b830da1b310af2381b23f4957e5fadd089b6ec35",
           "verdict": "docs/test-verdicts/7.210.00/playwright-d92cf03e225e.md",
           "rejections": [],
           "replaced_by": "voc-mp-b/author",
@@ -6468,9 +6472,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/knowledge-reject.spec.ts",
           "title": "the knowledge review: reject a version with a reason > Reject asks why before it sends anything",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/113",
-          "accepted_at": "560b1667f",
-          "digest": "0031e47df6ae8549faca688996bdda30515b83c905d7681201c0d2837b1a5fae",
+          "accepted_by": "voc-eval/123",
+          "accepted_at": "e60e59184",
+          "digest": "0e918f9179f55e9df301284e09dcba8430a809d5565dbcf24d59a8469d30c470",
           "verdict": "docs/test-verdicts/7.212.00/playwright-221ad4aed6cf.md",
           "rejections": []
         },
@@ -6479,9 +6483,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/knowledge-reject.spec.ts",
           "title": "the knowledge review: reject a version with a reason > a rejected version shows who and why, and can no longer be approved",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/113",
-          "accepted_at": "560b1667f",
-          "digest": "0031e47df6ae8549faca688996bdda30515b83c905d7681201c0d2837b1a5fae",
+          "accepted_by": "voc-eval/123",
+          "accepted_at": "e60e59184",
+          "digest": "0e918f9179f55e9df301284e09dcba8430a809d5565dbcf24d59a8469d30c470",
           "verdict": "docs/test-verdicts/7.212.00/playwright-228e1831d195.md",
           "rejections": []
         }
@@ -6838,6 +6842,29 @@
         "proposed_by": "voc-mp-e/author",
         "reviewed_by": "voc-eval/122",
         "reviewed_at": "e4d20681b"
+      }
+    },
+    {
+      "id": "7.217.01",
+      "aliases": [
+        "7.217.1"
+      ],
+      "title": "Tooling only: six fixes, five to the roadmap gate (scripts/feature_gate/) and one to the version check, so a test's digest covers what the test really runs, and nothing it does not.",
+      "source": {
+        "changelog": "7.217.01",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tooling only (scripts/feature_gate/, scripts/check-version.mjs, the mock list moved to voc-datalake/frontend/e2e/lib/mock-specs.ts unchanged): no product code, so no unit, e2e or regression test of the product exists to register. Its tests are the gate's own pytest suite (scripts/feature_gate/test/, run by validate.sh's 'features: roadmap gate' step; outside the pytest testpaths the registry takes) and check-version.test.mjs (node --test, in the 'version: CHANGELOG / package.json' step): each new test red before its fix but the guards the CHANGELOG names. An evaluator breaks a fix (staged_file without the stage check; _python_imports without the pkg.name lookup; the MOCK_SPECS_FILE skip removed; mock_specs_problem accepting anything; _add_drives not adding the driven files; TOOLING_FILES emptied; packageVersions without the lock rows) to see its test red.",
+        "proposed_by": "voc-mp-e/author",
+        "reviewed_by": "voc-eval/123",
+        "reviewed_at": "e60e59184"
       }
     }
   ]

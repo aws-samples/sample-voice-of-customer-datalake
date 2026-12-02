@@ -1,12 +1,12 @@
 ---
 item: 7.212.00
 test: voc-datalake/frontend/e2e/tests/knowledge-reject.spec.ts::the knowledge review: reject a version with a reason > a rejected version shows who and why, and can no longer be approved
-digest: 0031e47df6ae8549faca688996bdda30515b83c905d7681201c0d2837b1a5fae
+digest: 0e918f9179f55e9df301284e09dcba8430a809d5565dbcf24d59a8469d30c470
 verdict: ACCEPT
-evaluator: voc-eval/113
+evaluator: voc-eval/123
 author: voc-mp-b/author
-sha: 560b1667f
-tree: bf2cfac68a91825b81f8aa8fc9428b2e2ae67161
+sha: e60e59184
+tree: 862d772b2e71e1125d6e6933e3c0e0643428151d
 checks:
   tests_item: true
   real_path: true
@@ -15,7 +15,6 @@ checks:
   stable_3x: true
   runs_in_gate: true
 ---
-
 ## Item
 
 On the knowledge review, a version rejected with a reason shows "Rejected by …" with who, when and why, and offers no Approve or Reject.
@@ -100,3 +99,4 @@ mock:
   and the suite's settle helper.
 - **runs_in_gate**: a test in the mock run's spec list (e2e/lib/env.ts MOCK_SPEC_NAMES), named exactly by `-g`; its
   skips (not the mock, not the admin) did not fire.
+- **Judged again** by voc-eval/123 on voc-lead's carry of voc-mp-e's 9f776afc6 as 7.217.01 (MOCK_SPEC_NAMES moved out of env.ts into e2e/lib/mock-specs.ts, which no digest reads; env.ts changed once, so the spec's digest did; tree 862d772b, at e60e59184): the same break, red at toBeVisible (23.3s), then green 3/3 (7.0s, 5.7s, 6.6s), with the brief's mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.

@@ -141,7 +141,7 @@ Each model call sees the whole conversation, so the assistant specs never contin
 
 ## Local dev mock (`E2E_MOCK=1`)
 
-`E2E_MOCK=1` (`MOCK` in `lib/env.ts`) is the suite's one mock switch, and `playwright.config.ts` its one runner: under it the config runs only the specs listed in `MOCK_SPEC_NAMES` (`lib/env.ts`), as the admin, with no login (a DEV build without Cognito is an admin session), no saved session, no setup / cleanup and API calls without a token (`apiCall`); e2e-user steps skip. That list holds the P2 specs above that need one user, `s2-workflow-rebuild.spec.ts`, the P3 specs and the 5.35 coverage specs below; `unit/helpers.spec.ts` fails when a spec branches on `MOCK` without being listed, or when anything else reads `E2E_MOCK`. Use private ports and kill only the PIDs you started:
+`E2E_MOCK=1` (`MOCK` in `lib/env.ts`) is the suite's one mock switch, and `playwright.config.ts` its one runner: under it the config runs only the specs listed in `MOCK_SPEC_NAMES` (`lib/mock-specs.ts`, a file of its own so a new spec moves no registered test's digest; re-exported by `lib/env.ts`), as the admin, with no login (a DEV build without Cognito is an admin session), no saved session, no setup / cleanup and API calls without a token (`apiCall`); e2e-user steps skip. That list holds the P2 specs above that need one user, `s2-workflow-rebuild.spec.ts`, the P3 specs and the 5.35 coverage specs below; `unit/helpers.spec.ts` fails when a spec branches on `MOCK` without being listed, or when anything else reads `E2E_MOCK`. Use private ports and kill only the PIDs you started:
 
 ```bash
 cd voc-datalake/frontend
