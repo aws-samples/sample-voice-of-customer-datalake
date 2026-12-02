@@ -30,7 +30,10 @@
     numbers), it is a likely rewording: never applied, never flagged, listed beside the kept claim for the approver
     (``Pack.reworded``, "Said again in other words by this refresh"), who takes a new wording by editing the claim.
     A word-level rule cannot tell "reads" from "writes", so it never replaces a claim on its own reading;
-  - else the subject is contested as before.
+  - else the subject is contested as before. Each refreshed claim is then flagged against each kept claim on
+    the subject, the pair saying whether it ``opposes`` it ("contradicts") or only differs from it ("differs from
+    version N's claim on this subject", ``Flagged.opposed``; the Mac's b- check of 7.223.00): either stays in the
+    flagged section, never applied.
   People's edits are outside this rule: on an edit's subject any other claim is flagged against the edit, as before.
 - **Human edits win.** The claims a person wrote (``Note.author``) are carried from the version the refresh starts
   from. A refreshed claim saying what an edit says adds its citations to the edit; a refreshed claim on the same
@@ -226,8 +229,9 @@ def opposes(claim: str, kept: str) -> bool:
 
 @dataclass(frozen=True)
 class Flagged:
-    """A refreshed claim that contradicts a claim kept over it: a person's edit, or (``since``: its version, KB P2) a
-    previous version's cited claim. Kept for review, not applied."""
+    """A refreshed claim that contradicts a claim kept over it (or, ``opposed`` False, only differs from it on its
+    subject): a person's edit, or (``since``: its version, KB P2) a previous version's cited claim. Kept for review,
+    not applied."""
 
     claim: Note
     #: The claim it contradicts, which stays.
@@ -235,6 +239,11 @@ class Flagged:
     #: The version the refresh started from, when the contradicted claim is a kept machine claim; 0 for a person's
     #: edit (or a version unknown).
     since: int = 0
+    #: (the Mac's b- check of 7.223.00) Whether the refreshed claim ``opposes`` the kept one: False when it is only a
+    #: different claim on the same subject, which may add to the kept claim or replace it with no cue a lexical rule
+    #: reads, so it is shown as differing; still flagged, with the same weight, and never applied. A person's edit's
+    #: flag, and one from before, reads as opposed.
+    opposed: bool = True
 
 
 @dataclass(frozen=True)
@@ -446,7 +455,10 @@ def _against_each(contradicted: Sequence[Flagged], held: Sequence[Note], since: 
     flags: list[Flagged] = []
     for flag in contradicted:
         if flag.edit.id in held_ids:
-            flags.extend(Flagged(flag.claim, kept, since) for kept in by_subject[flag.claim.subject])
+            # (each pair says whether its claims oppose: the subject is contested when any do, but a claim beside the
+            # opposing one may only differ from the kept claim)
+            flags.extend(Flagged(flag.claim, kept, since, opposes(flag.claim.claim, kept.claim))
+                         for kept in by_subject[flag.claim.subject])
         else:
             flags.append(flag)
     return flags
@@ -537,14 +549,22 @@ def refused_mark(refused: int) -> str:
     return f'_(its other citations were refused: {refused})_'
 
 
-def _contradictions(flags: Sequence[Flagged], numbers: dict[str, int]) -> list[str]:
-    """(KB P2) Each refreshed claim with the kept claim it contradicts, both with their citations."""
+def _contradictions(flags: Sequence[Flagged], numbers: dict[str, int], *, word: str = 'contradicts') -> list[str]:
+    """(KB P2) Each refreshed claim with the kept claim it contradicts (``word``: or differs from), both with their
+    citations."""
     lines = []
     for flag in flags:
         (claim,) = _claims([flag.claim], numbers)
         kept = ''.join(f'[^{numbers.setdefault(c, len(numbers) + 1)}]' for c in flag.edit.citations)
-        lines.append(f'{claim} (contradicts: "{_escape(flag.edit.claim)}"{kept})')
+        lines.append(f'{claim} ({word}: "{_escape(flag.edit.claim)}"{kept})')
     return lines
+
+
+def differs_heading(version: str) -> str:
+    """(the Mac's b- check of 7.223.00) The flagged section of refreshed claims that differ from ``version`` (its
+    words: "version 3's claim") on their subject with no opposition cue: the approver decides what they are."""
+    return (f'## Flagged for review: differs from {version} on this subject: check whether it adds to it or replaces '
+            'it (edit the kept claim either way); not applied')
 
 
 def _rewordings(pairs: Sequence[Flagged], numbers: dict[str, int]) -> list[str]:
@@ -595,8 +615,13 @@ def render(pack: Pack, kind: str, *, review: bool = True) -> str:
         lines += _claims([f.claim for f in against_edits], numbers)
     for since in sorted({f.since for f in contradicted if not f.edit.author}):
         version = f"version {since}'s claim" if since else "the previous version's claim"
-        lines += ['', f'## Flagged for review: contradicts {version}, which is kept; not applied', '']
-        lines += _contradictions([f for f in contradicted if not f.edit.author and f.since == since], numbers)
+        pairs = [f for f in contradicted if not f.edit.author and f.since == since]
+        if any(f.opposed for f in pairs):
+            lines += ['', f'## Flagged for review: contradicts {version}, which is kept; not applied', '']
+            lines += _contradictions([f for f in pairs if f.opposed], numbers)
+        if not all(f.opposed for f in pairs):
+            lines += ['', differs_heading(version), '']
+            lines += _contradictions([f for f in pairs if not f.opposed], numbers, word='differs from')
     said_again = [f for f in pack.reworded if f.claim.kind == kind] if review else []
     if said_again:
         lines += ['', REWORDED, '', REWORDED_HELP, '', *_rewordings(said_again, numbers)]
@@ -635,8 +660,9 @@ def to_json(pack: Pack) -> dict[str, Any]:
 
 def _pair_json(pair: Flagged) -> dict[str, Any]:
     """A flagged claim or a likely rewording in ``pack.json``: the refreshed claim and the id of the claim it is about."""
+    # (``opposed`` only when it is not: a flag from before, and an older version's bytes, as they were)
     return {'kind': pair.claim.kind, 'claim': _note_json(pair.claim), 'edit': pair.edit.id,
-            **({'since': pair.since} if pair.since else {})}
+            **({'since': pair.since} if pair.since else {}), **({} if pair.opposed else {'opposed': False})}
 
 
 def _strings(value: Any, allowed: Collection[str] | None = None) -> tuple[str, ...] | None:
@@ -705,7 +731,8 @@ def _pairs_read(package: str, raws: Any, edits: Mapping[str, Note]) -> tuple[Fla
             continue
         claim, edit = _note(package, str(raw['kind']), raw.get('claim')), edits.get(str(raw.get('edit')))
         if claim is not None and edit is not None:
-            pairs.append(Flagged(claim, edit, 0 if edit.author else _version(raw.get('since'))))
+            pairs.append(Flagged(claim, edit, 0 if edit.author else _version(raw.get('since')),
+                                 bool(edit.author) or raw.get('opposed') is not False))
     return tuple(pairs)
 
 

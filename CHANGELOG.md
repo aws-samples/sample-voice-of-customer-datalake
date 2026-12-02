@@ -18,6 +18,68 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.231.00] - 2026-12-02
+
+A refreshed claim that differs from a kept claim on its subject, with no cue that it opposes it, is flagged as
+differing, not as contradicting (the Mac's b- check of 7.223.00, run 01M8V6RFSDHM52JPCK331BA2ZT: tests v6 flagged *test
+layout*, "Tests are plain pytest functions … with bare assert statements and no classes or fixtures", as contradicting
+version 3's "All tests live in one flat file, tests/test_ops.py, named after the operations module it covers": two
+compatible facts on one subject). Also two pins 7.226.00's tests left open (voc-eval/134).
+
+### Fixed
+
+- **What went wrong:** on a contested subject (7.218.00's `_settled`), a refreshed claim is flagged against the kept
+  claim in two cases: it `opposes` it (a negation, a value, a contrary word), or it is not the same fact as any kept
+  claim. Both read "contradicts version N's claim". The second is only a different claim on the same subject: it may
+  add to the kept claim or replace it, and a lexical rule cannot tell which.
+- **Each flag says which** (`knowledge/reduce.py` `Flagged.opposed`, set per pair in `_against_each`): a refreshed
+  claim that opposes the kept one reads as before; one that does not is shown under "## Flagged for review: differs
+  from version N's claim on this subject: check whether it adds to it or replaces it (edit the kept claim either
+  way); not applied" (`differs_heading`), each line "(differs from: …)" with both claims' citations.
+  - It stays in the flagged section, with the same weight: a real contradiction the lexicon has no cue for is still
+    where the approver looks first (voc-lead's choice). Neither is applied: the kept claim stands.
+  - A subject with both shows each pair under its heading. A flag against a person's edit reads as before
+    ("contradicts an edit").
+  - `pack.json` holds `opposed` only when it is false, so an older pack, and every opposing flag, reads as before; a
+    differing flag kept with its document reads as differing.
+  - The agents' read shows neither, as before.
+
+### Tests
+
+- `runtime/test/test_engineering_flag_differs.py` (new):
+  - `test_the_b_checks_test_layout_pair_reads_as_differing`: red before ("contradicts");
+  - `test_an_opposed_pair_still_reads_as_contradicting`; `test_neither_is_applied_and_the_kept_claim_stands`;
+  - `test_a_differing_flag_is_kept_in_pack_json_and_an_older_flag_reads_as_contradicting`: red before;
+  - `test_the_agents_read_shows_neither`;
+  - `test_a_subject_with_an_opposing_claim_and_a_differing_one_shows_each_under_its_heading`;
+  - `test_a_flag_against_a_persons_edit_still_reads_as_contradicting_it`;
+  - `test_a_differing_flag_kept_with_its_document_still_reads_as_differing`;
+  - `test_a_persons_edits_flag_reads_as_opposed_whatever_pack_json_says`.
+- `runtime/test/test_engineering_refused_pins.py` (new; voc-eval/134's two gaps in 7.226.00's tests):
+  - `test_two_notes_alike_but_for_their_refused_count_are_one_note` and
+    `test_the_same_note_found_again_with_another_count_is_merged_not_doubled` (red with `compare=False` removed);
+  - `test_a_stored_count_is_read_back_up_to_one_thousand`: 1000 read, 1001 not, as numbers (red with the bound
+    moved either way).
+- Each rule has a one-part break that turns a test red at its own assertion (12 breaks). No existing test changes. The engineering
+  and agents tests pass (9430).
+- No e2e: the page shows the draft's rendered documents as before; the heading is a line of their text.
+
+### Open
+
+- **The refused count's bound is pinned from above only** (the evaluator's note): `[the-bound]`, 1000 read back as
+  1000, is a case inside a registered function, so `<=` made `<`, or the bound made 999, passes every registered
+  test. Making it its own test function and registering it closes it (a follow-up).
+
+### Tenet check
+
+- **Advanced:** none (a more accurate label for what was already shown; review round 1).
+- **Held:** 2 (an artifact cites its evidence, and the approver reads what the check knows: an opposition, or only a
+  difference); D4 (the kept and the refreshed claim side by side, with their citations, as before); 4 (the rule is the
+  server's, the page shows its text); 7 (no new resource or call).
+- 1, 3, 5, 6, D1-D3 and D5-D8 untouched.
+- **What it is not:** no judgement of whether two claims are compatible, nothing applied, no change to which claims
+  are flagged.
+
 ## [7.230.00] - 2026-12-02
 
 Tooling only: two test modules no longer share a cached S3 client between suites. No production code changes.

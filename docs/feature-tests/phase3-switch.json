@@ -8724,6 +8724,143 @@
         "reviewed_by": "voc-eval/138",
         "reviewed_at": "6fe74405b"
       }
+    },
+    {
+      "id": "7.231.00",
+      "aliases": [
+        "7.231.0"
+      ],
+      "title": "A refreshed claim that differs from a kept claim on its subject, with no cue that it opposes it, is flagged as differing, not as contradicting (the Mac's b- check of 7.223.00, run 01M8V6RFSDHM52JPCK3…",
+      "source": {
+        "changelog": "7.231.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py::test_the_b_checks_test_layout_pair_reads_as_differing",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/139",
+          "accepted_at": "6e1a0216b",
+          "digest": "d19992ee5b6443ed407d7ce4a3b637611317e50f25fc0c4e7ea81703a84548cb",
+          "verdict": "docs/test-verdicts/7.231.00/pytest-0cb5b18c1b03.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py::test_an_opposed_pair_still_reads_as_contradicting",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/139",
+          "accepted_at": "6e1a0216b",
+          "digest": "d19992ee5b6443ed407d7ce4a3b637611317e50f25fc0c4e7ea81703a84548cb",
+          "verdict": "docs/test-verdicts/7.231.00/pytest-1b5942ac0498.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py::test_neither_is_applied_and_the_kept_claim_stands",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/139",
+          "accepted_at": "6e1a0216b",
+          "digest": "d19992ee5b6443ed407d7ce4a3b637611317e50f25fc0c4e7ea81703a84548cb",
+          "verdict": "docs/test-verdicts/7.231.00/pytest-569e2602a7df.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py::test_a_differing_flag_is_kept_in_pack_json_and_an_older_flag_reads_as_contradicting",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/139",
+          "accepted_at": "6e1a0216b",
+          "digest": "d19992ee5b6443ed407d7ce4a3b637611317e50f25fc0c4e7ea81703a84548cb",
+          "verdict": "docs/test-verdicts/7.231.00/pytest-b2e604ece515.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py::test_the_agents_read_shows_neither",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/139",
+          "accepted_at": "6e1a0216b",
+          "digest": "d19992ee5b6443ed407d7ce4a3b637611317e50f25fc0c4e7ea81703a84548cb",
+          "verdict": "docs/test-verdicts/7.231.00/pytest-59d27de79f7d.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py::test_a_subject_with_an_opposing_claim_and_a_differing_one_shows_each_under_its_heading",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/139",
+          "accepted_at": "6e1a0216b",
+          "digest": "d19992ee5b6443ed407d7ce4a3b637611317e50f25fc0c4e7ea81703a84548cb",
+          "verdict": "docs/test-verdicts/7.231.00/pytest-a625bbf13c4b.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py::test_a_flag_against_a_persons_edit_still_reads_as_contradicting_it",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/139",
+          "accepted_at": "6e1a0216b",
+          "digest": "d19992ee5b6443ed407d7ce4a3b637611317e50f25fc0c4e7ea81703a84548cb",
+          "verdict": "docs/test-verdicts/7.231.00/pytest-ae826a415e10.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py::test_a_differing_flag_kept_with_its_document_still_reads_as_differing",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/139",
+          "accepted_at": "6e1a0216b",
+          "digest": "d19992ee5b6443ed407d7ce4a3b637611317e50f25fc0c4e7ea81703a84548cb",
+          "verdict": "docs/test-verdicts/7.231.00/pytest-6231fa24cfba.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_refused_pins.py::test_two_notes_alike_but_for_their_refused_count_are_one_note",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/139",
+          "accepted_at": "6e1a0216b",
+          "digest": "33754e741ccaa59d807b284706f3dcd5aa0bfdaebfb7cf88ada1c1c9631adcf1",
+          "verdict": "docs/test-verdicts/7.231.00/pytest-c28ffa4dc6b8.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_refused_pins.py::test_the_same_note_found_again_with_another_count_is_merged_not_doubled",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/139",
+          "accepted_at": "6e1a0216b",
+          "digest": "33754e741ccaa59d807b284706f3dcd5aa0bfdaebfb7cf88ada1c1c9631adcf1",
+          "verdict": "docs/test-verdicts/7.231.00/pytest-e3ff0491e483.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_refused_pins.py::test_a_stored_count_is_read_back_up_to_one_thousand[one-past-it]",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/139",
+          "accepted_at": "6e1a0216b",
+          "digest": "33754e741ccaa59d807b284706f3dcd5aa0bfdaebfb7cf88ada1c1c9631adcf1",
+          "verdict": "docs/test-verdicts/7.231.00/pytest-3eee41039803.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py::test_a_persons_edits_flag_reads_as_opposed_whatever_pack_json_says",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/139",
+          "accepted_at": "6e1a0216b",
+          "digest": "d19992ee5b6443ed407d7ce4a3b637611317e50f25fc0c4e7ea81703a84548cb",
+          "verdict": "docs/test-verdicts/7.231.00/pytest-9bc6fa8c2a40.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }
