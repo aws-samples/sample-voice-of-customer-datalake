@@ -7630,6 +7630,35 @@
         }
       ],
       "exemption": null
+    },
+    {
+      "id": "7.222.00",
+      "aliases": [
+        "7.222.0"
+      ],
+      "title": "Tooling only: a test pins that an edit never takes a person's claim out through a likely rewording (voc-eval/124's gap in 7.218.00).",
+      "source": {
+        "changelog": "7.222.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_edit_guard.py::test_an_edit_saying_a_rewording_of_a_persons_claim_never_takes_the_persons_claim_out",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/129",
+          "accepted_at": "643277df0",
+          "digest": "6281e4a6868988bee37f15d47eb12b0ba9f77e7f7cbd18924b5dbd501192db27",
+          "verdict": "docs/test-verdicts/7.222.00/pytest-18ad7af895b7.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_an_edit_saying_a_rewording_of_a_persons_claim_never_takes_the_persons_claim_out"
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

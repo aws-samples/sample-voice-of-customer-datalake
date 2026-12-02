@@ -18,6 +18,32 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.222.00] - 2026-12-02
+
+Tooling only: a test pins that an edit never takes a person's claim out through a likely rewording (voc-eval/124's
+gap in 7.218.00). No product change.
+
+### Added
+
+- **An edit saying a rewording of a person's claim never takes the person's claim out**
+  (`lambda/engineering/knowledge/test/test_reduce_edit_guard.py`, new,
+  `test_an_edit_saying_a_rewording_of_a_persons_claim_never_takes_the_persons_claim_out`). It is a file of its own,
+  importing test_reduce_paraphrase.py's fixtures, so 7.218.00's accepted tests there keep their digests.
+  - A `pack.json` read back resolves a rewording's claim among all the document's notes, so a stored rewording can
+    name a person's edit.
+  - `apply_edits` supersedes the kept claim a rewording names only when that claim is no person's (`not
+    f.edit.author`). With that guard dropped, an edit saying the reworded wording took the person's edit out, and
+    every other test stayed green (voc-eval/124).
+  - The new test stores such a pack, reads it back, applies that edit, and checks that the person's claim stays
+    beside the new one. It is red at its assertion with the guard dropped. The knowledge tests pass (277).
+
+### Tenet check
+
+- Held: 3 (a person's edit is never taken out by a machine claim) and D4 (the person's claim stays published under
+  their name, beside the new edit's, so each claim traces to who wrote it).
+- 1, 2, 4-7, D1-D3 and D5-D8 untouched.
+- What it is not: no product change, no stored-data change.
+
 ## [7.221.00] - 2026-12-02
 
 A PRD, PR/FAQ or remix start that the API refuses now says why, on the wizard's final step, and the wizard stays
