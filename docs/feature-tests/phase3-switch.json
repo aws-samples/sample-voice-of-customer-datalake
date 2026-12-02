@@ -7216,6 +7216,30 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.219.01",
+      "aliases": [
+        "7.219.1"
+      ],
+      "title": "Tooling only, no product change: KB-2's three tidy-ups.",
+      "source": {
+        "changelog": "7.219.01",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tooling only (the ruff step of scripts/validate.sh and lint:python now include voc-datalake/templates/orchestration/images; scripts/dependency-audit.mjs header and one test title; a CHANGELOG note): no product code changed, so no unit, e2e or regression test of the product exists to pin it. The ruff step's reach is shown both ways in the release entry (kb.py's T201 entry dropped: red on the new path list, green on the old).",
+        "proposed_by": "voc-mp-d/author",
+        "reviewed_by": "voc-eval/126",
+        "reviewed_at": "8edf185d5"
+      },
+      "uncertain": "the words \"tooling only\" suggest no-behaviour: a reviewed decision lets it stand"
     }
   ]
 }

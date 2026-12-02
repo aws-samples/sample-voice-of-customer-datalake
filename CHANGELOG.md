@@ -18,6 +18,54 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.219.01] - 2026-12-02
+
+Tooling only, no product change: KB-2's three tidy-ups. The engineering images' Python is in the ruff gate, the
+dependency audit's header and one test title say what it audits, and 7.207.00's keyword list is completed.
+
+### Fixed
+
+- **The engineering images' Python was never linted.** The ruff step (`scripts/validate.sh`, and `lint:python` in the
+  repo-root package.json) checked `lambda plugins scripts` only, so `voc-datalake/templates/orchestration/images/`
+  (the images' harness entry, `common/harness.py`, and the code knowledge base's `common/kb/kb.py`) was outside it,
+  and ruff.toml's per-file entry for kb.py (`T201`: its two command lines print their JSON) could never apply. The
+  step now checks `lambda plugins scripts templates/orchestration/images`. Both files pass as they are, so no code
+  changed, and the entry stays: through the new path it is what lets kb.py's two `print`s pass. ruff.toml's header
+  names the new path, and `.kiro/steering/tech.md` the images' 3.11 target. The images run their Python with the
+  image's python3 (3.11 on the node and rust images, 3.12 on the python and java images), so ruff.toml judges the
+  folder as 3.11 code, the oldest (`per-file-target-version`, `py311`; the rest stays `py312`): no
+  pyupgrade rule asks the folder's two files for 3.12-only syntax, `ruff --fix` cannot write any into them, and any
+  written there by hand is reported as invalid syntax.
+  - Not covered: the `lambda/engineering/` modules the images also copy in and run on the same python3 (the runtime,
+    its harness, the quality gate, the code knowledge base, `orchestration/bundle.py`, `knowledge/workspaces.py`; the
+    four Dockerfiles' COPY lines). They are linted as 3.12 code, as before, because the Lambdas run them on 3.15 too;
+    judging them as 3.11 needs that list kept in step with the Dockerfiles, a follow-up of its own.
+- `scripts/dependency-audit.mjs`'s header said its Python audit covers each Lambda layer's requirements; it also
+  audits the code knowledge base's pins for the images (CPython 3.11 and 3.12, hashed, wheels only and without their
+  dependencies, as install-kb.sh installs them, since KB-2) and reports the
+  dev requirements. The header now lists the three, and its limits name the image targets beside the Lambda one.
+  One test title in `scripts/dependency-audit.test.mjs` said "every pip target is a layer or the dev requirements";
+  it now says what the test asserts (the dev requirements are the one report-only target). No code changed.
+- 7.207.00's "Fixed" entry lists the keywords a quoted value's name is matched on as secret, token, password, api
+  key and access key. Its list also catches passwd, as the code always has (`quality_gate/text.py`, both patterns).
+
+### Tests
+
+- No product test: no product code changed. The ruff step's reach is shown both ways: with kb.py's `T201` entry
+  dropped in a scratch config, the new path list goes red on kb.py's two `print`s (lines 46 and 52), and the old list
+  stays green (it never read kb.py). With the repository's config the new list passes. The 3.11 target shown too: a
+  `TypeAlias` annotation (UP040, 3.12's `type` statement) is flagged under a lambda/ filename and passes under one in
+  the images' folder, and a `type` statement is reported as invalid syntax on 3.11 under the images' folder and
+  passes under lambda/. `scripts/dependency-audit.test.mjs` passes with its assertions unchanged.
+
+### Tenet check
+
+- Advances no product tenet (tooling only). Held: 6 (the images' own two Python files are now linted, as the oldest
+  interpreter that runs them; the `lambda/engineering/` modules they copy in are not yet judged as 3.11, a gap named
+  above). Trust T1-T6, Scale S1-S7 and One suite O1-O4 untouched (no route, store, key, request or product root).
+- What it is not: no change to kb.py, harness.py, the audit's targets or the redaction's patterns, and no edit to a
+  released section.
+
 ## [7.219.00] - 2026-12-02
 
 Phase 3's switch, slice S1c-a of [the project plan](docs/multi-workspace.md#the-project-plan-phase-3) (plumbing, no

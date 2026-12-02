@@ -118,7 +118,7 @@ test('classify: ignored findings are set aside, the rest split on the gate, used
   assert.equal(used.has(ignore), true)
 })
 
-test('the committed ignore file parses and every pip target is a layer or the dev requirements', () => {
+test('the committed ignore file parses, the e2e lockfile is audited and the dev requirements are the one report-only pip target', () => {
   const file = JSON.parse(readFileSync(new URL(`../${IGNORE_FILE}`, import.meta.url), 'utf8'))
   assert.equal(Array.isArray(file.ignores), true)
   assert.equal(NPM_DIRS.includes('voc-datalake/frontend/e2e'), true)

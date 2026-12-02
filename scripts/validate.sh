@@ -165,7 +165,7 @@ needs() { local s d; s="$(step_index "$1")" || exit 2; shift
   for d in "$@"; do d="$(step_index "$d")" || exit 2; S_NEEDS[$s]="${S_NEEDS[$s]} $d"; done; }
 
 # Python (voc-datalake/: ruff.toml, pyproject.toml, pytest.ini, pyrightconfig.json)
-def py   python,python-static               "ruff"                               'cd "$CDK" && ruff check lambda plugins scripts'
+def py   python,python-static               "ruff"                               'cd "$CDK" && ruff check lambda plugins scripts templates/orchestration/images'
 def py   python,python-static               "vulture: production code"           'cd "$CDK" && bash scripts/lint-python.sh --dead-code'
 def py   python,python-static               "vulture: test-support code"         'cd "$CDK" && bash scripts/lint-python.sh --dead-code-tests'
 # pyright standard mode + reportUnnecessary* (pyrightconfig.json); zero errors.

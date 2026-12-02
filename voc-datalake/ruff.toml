@@ -1,7 +1,10 @@
 # Python lint configuration (issue #201; rule set from the quality-gate brief).
 #
-# The gate is `ruff check lambda plugins scripts`, run from this directory by
-# `lint:python` in the repo-root package.json and by scripts/validate.sh.
+# The gate is `ruff check lambda plugins scripts templates/orchestration/images`, run from this
+# directory by `lint:python` in the repo-root package.json and by scripts/validate.sh.
+#
+# `templates/orchestration/images` is in the path for the Python the engineering images run (their
+# harness entry and the code knowledge base's kb.py, whose T201 entry below is live only through it).
 #
 # The rule set is selected explicitly and ruff is pinned exactly in
 # requirements-dev.txt, so the finding count no longer moves with ruff's own
@@ -11,6 +14,11 @@
 # CI gate passes; `lambda/shared/test/test_mcp_gate_audit.py` unit-tests it.
 
 target-version = "py312"
+# The images run their Python with the image's python3: 3.11 on the node and rust images (Debian 12's), 3.12 on the
+# python and java images. So this folder's files are judged as 3.11 code, the oldest of them, and no rule (pyupgrade's
+# UP036, UP040, UP046, UP047, ...) asks for 3.12 syntax. The lambda/engineering/ modules the images copy in (their
+# Dockerfiles' COPY lines) are not covered here: the Lambdas run them on 3.15 too (CHANGELOG 7.219.01).
+per-file-target-version = { "templates/orchestration/images/**" = "py311" }
 line-length = 120
 # Import roots of the Lambda bundles and plugins, so isort (I001) groups
 # `shared`, `_shared`, handler-local modules etc. as first-party.

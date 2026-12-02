@@ -1,6 +1,6 @@
 {
   "name": "voice-of-customer-datalake",
-  "version": "7.219.0",
+  "version": "7.219.1",
   "description": "Voice of the Customer Data Lake - Unified customer feedback intelligence platform",
   "private": true,
   "scripts": {
@@ -14,7 +14,7 @@
     "lint:frontend": "npm run lint --prefix voc-datalake/frontend",
     "lint:stream": "npm run lint --prefix voc-datalake/lambda/stream",
     "lint:gates": "cd eslint-rules && ../voc-datalake/node_modules/.bin/eslint . --max-warnings 0",
-    "lint:python": "cd voc-datalake && .venv/bin/python -m ruff check lambda plugins scripts",
+    "lint:python": "cd voc-datalake && .venv/bin/python -m ruff check lambda plugins scripts templates/orchestration/images",
     "typecheck": "npm run typecheck --prefix voc-datalake/frontend",
     "typecheck:tests": "npm run typecheck:tests --prefix voc-datalake/frontend",
     "typecheck:cdk": "cd voc-datalake && npx tsc --noEmit && npx tsc -p tsconfig.tools.json --noEmit",

@@ -41,7 +41,7 @@
 
 ### Runtime & Libraries
 
-- **Runtime**: Python 3.15 (CDK `Runtime.PYTHON_3_15`; CI tests on `.python-version`, 3.15; ruff and pyright still target 3.12, the local tooling floor)
+- **Runtime**: Python 3.15 (CDK `Runtime.PYTHON_3_15`; CI tests on `.python-version`, 3.15; ruff and pyright still target 3.12, the local tooling floor; ruff judges `templates/orchestration/images/` as 3.11, the oldest python3 those images run it on)
 - **Architecture**: ARM64 (Graviton) for better price/performance
 - **Core**: `aws-lambda-powertools` (logging, tracing, metrics, batch processing)
 - **HTTP**: `requests`

@@ -14,10 +14,13 @@
  *   Development tree (the rest): critical fails; high is reported only. Dev tools (vite, eslint, vitest)
  *   never ship to a Lambda or to the SPA bundle, so a high one should not block unrelated pull requests,
  *   but a critical one runs on every contributor's machine and in CI.
- * - Python, each Lambda layer's requirements.txt: pip resolves it the way the layer build would (Lambda
- *   target: manylinux_2_28_aarch64 or manylinux2014_aarch64, CPython 3.15, wheels only) into exact pins, then
- *   `pip-audit` checks those pins against the PyPI advisory database. Any known vulnerability fails: pip-audit
- *   reports no severity. requirements-dev.txt (test and lint tools, resolved for this host) is reported only.
+ * - Python, each file in PIP_TARGETS: pip resolves it the way its build would into exact pins, then `pip-audit`
+ *   checks those pins against the PyPI advisory database. Any known vulnerability fails: pip-audit reports no
+ *   severity. The targets: each Lambda layer's requirements.txt (Lambda target: manylinux_2_28_aarch64 or
+ *   manylinux2014_aarch64, CPython 3.15, wheels only); the engineering images' code knowledge base pins
+ *   (templates/orchestration/images/common/kb/requirements.txt), once for each interpreter the images install them
+ *   for (CPython 3.11 and 3.12, arm64, hashed, wheels only and --no-deps, as install-kb.sh does); and
+ *   requirements-dev.txt (test and lint tools, resolved for this host), reported only.
  * - The reviewed-ignore file (.github/dependency-audit-ignore.json): every entry needs an advisory id,
  *   the package, a reason and an expiry date at most MAX_IGNORE_DAYS ahead. A malformed or expired entry
  *   fails; an entry that matched nothing is reported so it can be deleted. See docs/dependencies.md.
@@ -28,7 +31,7 @@
  * proves nothing about unreported flaws or malicious releases (Dependabot's cooldown and the license gate
  * are separate controls). Python resolution happens at audit time: an open range (`>=`) is audited at the
  * newest version pip picks today, which is what a fresh layer build installs, not what a past deploy
- * shipped. The Lambda target is emulated by pip's --platform flags, not by the build container.
+ * shipped. The Lambda and image targets are emulated by pip's --platform flags, not by the build containers.
  *
  * Usage: node scripts/dependency-audit.mjs [--skip-npm] [--skip-pip]
  *   PIP_AUDIT    pip-audit executable (default `pip-audit`; the workflow pins and installs it)
