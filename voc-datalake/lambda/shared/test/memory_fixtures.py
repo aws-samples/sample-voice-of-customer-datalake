@@ -130,5 +130,14 @@ def candidate(statement: str, *, scope: str = 'company', kind: str = 'product', 
     return memory_store.Candidate(
         statement=statement, kind=kind, scope=scope, confidence=confidence, source_kind=source_kind,
         source=source or {'type': 'session', 'ref': 's1', 'at': '2026-10-01T00:00:00+00:00'},
-        supporter=supporter, owner_sub=owner_sub,
-    )
+        supporter=supporter, owner_sub=owner_sub, workspace=None)
+
+
+def deployment_only(answer):
+    """A store stub that answers only the deployment's call (``workspace=None``): a call in any other scope fails
+    the test, so the scope the code reads in stays pinned (S1c-b: the stores take ``workspace`` by name)."""
+    def stub(*args, workspace, **kwargs):
+        if workspace is not None:
+            raise AssertionError(f'the deployment\'s read expected, got {workspace!r}')
+        return answer(*args, **kwargs)
+    return stub

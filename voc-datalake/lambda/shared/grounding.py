@@ -104,6 +104,7 @@ def _recall(memory_table: Any, query: str, *, policy: str, caller_sub: str | Non
             caller_sub=caller_sub if policy == POLICY_PRIVATE else None,
             include_personal=policy == POLICY_PRIVATE and bool(caller_sub),
             k=k, scope=scope, kinds=kinds, hidden=hidden,
+            workspace=None,  # deployment: `scope` is the category scope; recall reads the deployment's memory
         )
     except Exception as exc:  # noqa: BLE001 - recall is optional prompt context
         logger.warning('Memory recall unavailable for prompt', extra={'error_type': type(exc).__name__})

@@ -93,7 +93,8 @@ def get_agent(agent_id: str) -> dict | None:
 
 
 def get_run(agent_id: str, run_id: str) -> dict | None:
-    item = _table().get_item(Key=shared_store.run_key(agent_id, run_id), ConsistentRead=True).get('Item')
+    item = _table().get_item(Key=shared_store.run_key(agent_id, run_id, workspace=None),
+                             ConsistentRead=True).get('Item')
     return plain(item) if isinstance(item, dict) else None
 
 
@@ -128,7 +129,7 @@ def start_run(agent_id: str, run_id: str, workflow_revision: int) -> dict:
     """queued → running (idempotent for a redriven execution)."""
     try:
         response = _table().update_item(
-            Key=shared_store.run_key(agent_id, run_id),
+            Key=shared_store.run_key(agent_id, run_id, workspace=None),
             UpdateExpression=(
                 'SET #status = :running, started_at = if_not_exists(started_at, :now), '
                 'gsi1pk = :active, gsi1sk = :now, workflow_revision = :rev, '
@@ -171,7 +172,7 @@ def update_running(agent_id: str, run_id: str, sets: dict[str, Any], *, remove: 
         expression += (' ' if expression else '') + 'REMOVE ' + ', '.join(f'#r{i}' for i in range(len(remove)))
     try:
         _table().update_item(
-            Key=shared_store.run_key(agent_id, run_id),
+            Key=shared_store.run_key(agent_id, run_id, workspace=None),
             UpdateExpression=expression,
             ConditionExpression='#status = :running',
             ExpressionAttributeNames=names,
@@ -208,7 +209,7 @@ def finish_run(agent_id: str, run_id: str, status: str, error: str | None = None
         removes.append('decision')
     try:
         _table().update_item(
-            Key=shared_store.run_key(agent_id, run_id),
+            Key=shared_store.run_key(agent_id, run_id, workspace=None),
             UpdateExpression=f"SET {', '.join(sets)} REMOVE {', '.join(removes)}",
             ConditionExpression='#status = :running',
             ExpressionAttributeNames=names,
@@ -229,7 +230,7 @@ def mark_cancelled_finished(agent_id: str, run_id: str) -> None:
     """A cancelled run: stamp finished_at and leave the active index (status untouched)."""
     try:
         _table().update_item(
-            Key=shared_store.run_key(agent_id, run_id),
+            Key=shared_store.run_key(agent_id, run_id, workspace=None),
             UpdateExpression='SET finished_at = if_not_exists(finished_at, :now) REMOVE gsi1pk, gsi1sk',
             ConditionExpression='#status = :cancelled',
             ExpressionAttributeNames={'#status': 'status'},
@@ -262,7 +263,7 @@ def _counter_value(value: object) -> int:
 
 def _next_seq(agent_id: str, run_id: str, counter: str) -> int:
     response = _table().update_item(
-        Key=shared_store.run_key(agent_id, run_id),
+        Key=shared_store.run_key(agent_id, run_id, workspace=None),
         UpdateExpression='ADD #counter :one',
         ConditionExpression='attribute_exists(pk)',
         ExpressionAttributeNames={'#counter': counter},
@@ -342,7 +343,7 @@ def reserve_model_call(agent: dict, run_id: str, max_calls: int) -> int:
     table = _table()
     try:
         response = table.update_item(
-            Key=shared_store.run_key(agent['agent_id'], run_id),
+            Key=shared_store.run_key(agent['agent_id'], run_id, workspace=None),
             UpdateExpression='SET model_calls = if_not_exists(model_calls, :zero) + :one',
             ConditionExpression=(
                 '#status = :running AND (attribute_not_exists(model_calls) '
@@ -385,7 +386,7 @@ def reserve_web_queries(agent: dict, run_id: str, wanted: int) -> int:
         values[':used'] = used
     try:
         _table().update_item(
-            Key=shared_store.run_key(agent['agent_id'], run_id),
+            Key=shared_store.run_key(agent['agent_id'], run_id, workspace=None),
             UpdateExpression='SET web_queries = if_not_exists(web_queries, :zero) + :grant',
             ConditionExpression=f'#status = :running AND {unchanged}',
             ExpressionAttributeNames={'#status': 'status'},

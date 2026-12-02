@@ -15,7 +15,7 @@ NOW = datetime(2026, 10, 4, 12, 0, tzinfo=UTC)
 def _agent(env, **overrides):
     fields = store.normalize_agent(agent_body(**overrides), CATEGORIES)
     fields['workflow_id'] = workflow_schema.DEFAULT_WORKFLOW_ID
-    return store.create_agent(env.agents, fields, created_by='admin-sub', now=NOW)
+    return store.create_agent(env.agents, fields, created_by='admin-sub', now=NOW, workspace=None)
 
 
 def _present[T](value: T | None) -> T:
@@ -25,7 +25,7 @@ def _present[T](value: T | None) -> T:
 
 
 def _stored(env, agent_id: str) -> dict:
-    return _present(store.get_agent(env.agents, agent_id))
+    return _present(store.get_agent(env.agents, agent_id, workspace=None))
 
 
 def _start(env, agent, *, scheduled=False, cap=2, now=NOW):
@@ -172,7 +172,7 @@ class TestRunLock:
     def test_an_archived_agent_cannot_start(self):
         with agents_env() as env:
             agent = _agent(env)
-            store.update_agent(env.agents, agent['agent_id'], {'status': 'archived'}, updated_by='a', now=NOW)
+            store.update_agent(env.agents, agent['agent_id'], {'status': 'archived'}, updated_by='a', now=NOW, workspace=None)
             assert _start(env, agent) is None
 
     def test_run_ids_are_time_ordered_and_unique(self):
@@ -207,10 +207,10 @@ class TestEventsAndCalls:
             launched = store.launch_run(env.agents, run, now=NOW)
             arn = launched['execution_arn']
             assert arn.endswith(f":{run['run_id']}")
-            stored = _present(store.get_run(env.agents, agent['agent_id'], run['run_id']))
+            stored = _present(store.get_run(env.agents, agent['agent_id'], run['run_id'], workspace=None))
             assert stored['execution_arn'] == arn
             assert stored['status'] == 'queued'
-            [event] = store.list_events(env.agents, run['run_id'], after=0, limit=10)
+            [event] = store.list_events(env.agents, run['run_id'], after=0, limit=10, workspace=None)
             assert event['summary'] == 'Run queued (manual)'
 
     def test_events_are_sequenced_and_paged(self):
@@ -220,7 +220,7 @@ class TestEventsAndCalls:
             for i in range(3):
                 store.append_event(env.agents, agent['agent_id'], run['run_id'], 'message', f'step {i}',
                                    now=NOW, role='worker', ref={'project_id': 'p1', 'bogus': 'x'})
-            events = store.list_events(env.agents, run['run_id'], after=1, limit=10)
+            events = store.list_events(env.agents, run['run_id'], after=1, limit=10, workspace=None)
             assert [e['seq'] for e in events] == [2, 3]
             assert events[0]['ref'] == {'project_id': 'p1'}
 
@@ -247,24 +247,24 @@ class TestWorkflows:
     def test_revisions_and_stale_saves(self):
         with agents_env() as env:
             created = store.create_workflow(env.agents, workflow_schema.default_template(), created_by='a',
-                                            username='alice', now=NOW, derived_from='wf_default')
+                                            username='alice', now=NOW, derived_from='wf_default', workspace=None)
             workflow_id = created['workflow_id']
             changed = workflow_schema.default_template()
             changed['name'] = 'Mine'
             saved = store.save_revision(env.agents, workflow_id, changed, expected_revision=1, saved_by='a',
-                                        username='alice', now=NOW)
+                                        username='alice', now=NOW, workspace=None)
             assert saved['revision'] == 2
             assert saved['name'] == 'Mine'
             with pytest.raises(ConflictError):
                 store.save_revision(env.agents, workflow_id, changed, expected_revision=1, saved_by='a',
-                                    username='alice', now=NOW)
-            assert [r['revision'] for r in store.list_revisions(env.agents, workflow_id)] == [2, 1]
-            assert [w['workflow_id'] for w in store.list_workflows(env.agents)] == ['wf_default', workflow_id]
+                                    username='alice', now=NOW, workspace=None)
+            assert [r['revision'] for r in store.list_revisions(env.agents, workflow_id, workspace=None)] == [2, 1]
+            assert [w['workflow_id'] for w in store.list_workflows(env.agents, workspace=None)] == ['wf_default', workflow_id]
 
     def test_the_builtin_is_read_only(self):
         with agents_env() as env:
             with pytest.raises(ConflictError):
                 store.save_revision(env.agents, 'wf_default', workflow_schema.default_template(),
-                                    expected_revision=1, saved_by='a', username='a', now=NOW)
-            builtin = _present(store.get_workflow(env.agents, 'wf_default'))
+                                    expected_revision=1, saved_by='a', username='a', now=NOW, workspace=None)
+            builtin = _present(store.get_workflow(env.agents, 'wf_default', workspace=None))
             assert workflow_schema.decode_definition(builtin['definition']) == workflow_schema.default_template()

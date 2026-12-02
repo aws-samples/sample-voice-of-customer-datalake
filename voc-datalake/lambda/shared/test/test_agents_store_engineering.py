@@ -101,7 +101,7 @@ def test_the_view_names_who_an_engineering_agent_runs_as() -> None:
 def _agent(env: Any) -> dict[str, Any]:
     fields = _normal(engineering=ENGINEERING)
     fields['workflow_id'] = 'wf_0123456789ab'
-    return store.create_agent(env.agents, fields, created_by='admin-sub', now=NOW)
+    return store.create_agent(env.agents, fields, created_by='admin-sub', now=NOW, workspace=None)
 
 
 def test_a_run_and_its_issue_claim_are_one_transaction() -> None:
@@ -122,7 +122,7 @@ def test_a_run_and_its_issue_claim_are_one_transaction() -> None:
         with pytest.raises(store.IssueClaimed):
             store.start_run(env.agents, stored_agent(env.agents, agent['agent_id']), store.RunStart(
                 trigger='github_issue', requested_by='heartbeat', workflow_revision=1, issue_claim=claim), now=NOW)
-        assert len(store.list_runs(env.agents, agent['agent_id'], limit=10)[0]) == 1
+        assert len(store.list_runs(env.agents, agent['agent_id'], limit=10, workspace=None)[0]) == 1
         assert stored_agent(env.agents, agent['agent_id']).get('active_run_id') is None
 
 
@@ -164,7 +164,7 @@ def test_an_engineering_run_moves_from_queued_to_running_once() -> None:
         assert running is not None
         assert running['status'] == 'running'
         # (7.71.03) The agent's own row follows it: its stats read "running", never "queued", while the run works.
-        agent_row = env.agents.get_item(Key=store.agent_key(agent['agent_id']))['Item']
+        agent_row = env.agents.get_item(Key=store.agent_key(agent['agent_id'], workspace=None))['Item']
         assert (agent_row['last_run_id'], agent_row['last_run_status']) == (run['run_id'], 'running')
         assert store.mark_engineering_running(env.agents, agent['agent_id'], run['run_id']) is None
         view = store.run_view({**run, 'kind': 'engineering', 'engineering_run_id': 'E', 'issue': {'number': 1},

@@ -65,7 +65,7 @@ class TestPrivatePolicy:
 
     def test_never_reports_personal_ids(self, world):
         result = _ground(world, POLICY_PRIVATE)
-        personal = {r['memory_id'] for r in world.memories(store.scope_pk('personal', 'sub-user'))}
+        personal = {r['memory_id'] for r in world.memories(store.scope_pk('personal', 'sub-user', workspace=None))}
         assert personal
         assert not personal & set(result.memory_ids)
 

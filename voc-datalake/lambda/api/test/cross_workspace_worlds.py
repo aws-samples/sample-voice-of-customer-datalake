@@ -754,7 +754,7 @@ def memory_world(lambda_context: Any) -> Generator[World]:
                                                       vector=fake_vector(statement), aligned_ids=[], now=now))
         for workspace, import_id, mark in ((None, 'imp_a', 'before workspaces'), (WorkspaceScope(WS_A), 'imp_a', A_MARK),
                                            (WorkspaceScope(WS_B), 'imp_b', B_MARK)):
-            memory.put_item(Item={**store.import_key(import_id, workspace), 'import_id': import_id, 'title': mark,
+            memory.put_item(Item={**store.import_key(import_id, workspace=workspace), 'import_id': import_id, 'title': mark,
                                   'status': 'done'})
         yield World(call=_caller(memory_handler, lambda_context), doubles={'cognito': cognito})
 

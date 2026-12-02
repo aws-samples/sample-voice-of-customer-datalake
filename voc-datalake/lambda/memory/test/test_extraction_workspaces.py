@@ -136,7 +136,7 @@ def test_a_workspace_session_is_learned_in_its_workspace(world, worker_context):
     assert f'{A.prefix}{store.COMPANY_PK}' in _pks(world)
     assert world.memories() == []
     assert store.get_cursors(world.memory, ['conv1'], workspace=A)['conv1']['extracted_count'] == 2
-    assert store.get_cursors(world.memory, ['conv1']) == {}
+    assert store.get_cursors(world.memory, ['conv1'], workspace=None) == {}
 
 
 @pytest.mark.usefixtures('workspaces')
@@ -189,7 +189,7 @@ def test_an_agent_run_naming_a_workspace_is_dropped_until_agents_run_there(world
 def _workspace_import(world, import_id: str, content: str) -> None:
     world.s3.put_object(Bucket=RAW_BUCKET, Key=f'ws/{A.ws}/memory-imports/{import_id}.json',
                         Body=json.dumps({'content': content}).encode())
-    store.put_new(world.memory, {**store.import_key(import_id, A), 'import_id': import_id, 'status': 'queued',
+    store.put_new(world.memory, {**store.import_key(import_id, workspace=A), 'import_id': import_id, 'status': 'queued',
                                     'chunks_done': 0, 'created': 0, 'created_by_hash': 'h-rev'})
 
 
@@ -197,7 +197,7 @@ def test_a_workspace_import_stops_once_its_workspace_is_being_deleted(world, wor
     workspaces.put_item(Item={'pk': f'WS#{A.ws}', 'sk': 'META', 'status': 'deleting'})
     _workspace_import(world, 'imp_ws2', '\n\n'.join(['Customers love the loyalty program. ' * 300] * 2))
     world.converse.return_value = REPLY
-    extractor.lambda_handler(_sqs_event(store.import_message('imp_ws2', 0, 'sub-rev', A)), worker_context)
+    extractor.lambda_handler(_sqs_event(store.import_message('imp_ws2', 0, 'sub-rev', workspace=A)), worker_context)
     assert world.converse.call_count == 0
     assert world.queued() == []
     record = store.get_import(world.memory, 'imp_ws2', workspace=A) or {}
@@ -214,7 +214,7 @@ def test_a_workspace_import_reads_its_page_there_and_carries_the_workspace_chunk
                         Body=json.dumps({'content': 'The deployment page'}).encode())
     world.converse.return_value = model_reply([{'statement': 'Customers love the loyalty program',
                                                 'kind': 'customer', 'scope': 'company', 'confidence': 0.9}])
-    extractor.lambda_handler(_sqs_event(store.import_message(import_id, 0, 'sub-rev', A)), worker_context)
+    extractor.lambda_handler(_sqs_event(store.import_message(import_id, 0, 'sub-rev', workspace=A)), worker_context)
     [follow_up] = world.queued()
     assert follow_up == {'kind': 'import', 'import_id': import_id, 'chunk': 1, 'notify': 'sub-rev',
                          'workspace_id': A.ws}
@@ -223,11 +223,11 @@ def test_a_workspace_import_reads_its_page_there_and_carries_the_workspace_chunk
     record = store.get_import(world.memory, import_id, workspace=A)
     assert record is not None
     assert record['status'] == 'completed'
-    assert store.get_import(world.memory, import_id) is None
+    assert store.get_import(world.memory, import_id, workspace=None) is None
     assert f'{A.prefix}{store.COMPANY_PK}' in _pks(world)
     assert world.memories() == []
 
 
 def test_the_import_object_key_is_the_workspaces_own():
-    assert store.import_object_key('imp_1') == 'memory-imports/imp_1.json'
-    assert store.import_object_key('imp_1', A) == f'ws/{A.ws}/memory-imports/imp_1.json'
+    assert store.import_object_key('imp_1', workspace=None) == 'memory-imports/imp_1.json'
+    assert store.import_object_key('imp_1', workspace=A) == f'ws/{A.ws}/memory-imports/imp_1.json'

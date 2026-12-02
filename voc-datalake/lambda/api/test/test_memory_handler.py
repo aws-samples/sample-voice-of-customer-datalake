@@ -118,7 +118,7 @@ def test_forget_tombstones_and_restore_revives(call, world):
     # Automation cannot bring it back: the same statement lands in review instead.
     outcome = store.write_automated(world.memory, [store.Candidate(
         statement='Customers want faster refunds', kind='product', scope='company', confidence=0.95,
-        source_kind='extracted', source={'type': 'session', 'ref': 's', 'at': 'x'}, supporter='h-z')])
+        source_kind='extracted', source={'type': 'session', 'ref': 's', 'at': 'x'}, supporter='h-z', workspace=None)])
     assert outcome.proposed == 1
     status, body = call('POST', f"/memory/{memory['memory_id']}/restore", claims=REVIEWER_CLAIMS, path_params=pp)
     assert (status, body['memory']['status'], body['memory']['tombstoned']) == (200, 'active', False)
@@ -143,7 +143,7 @@ def _conflict_pair(call, world):
     world.converse.return_value = relations_reply(['contradicts'])
     store.write_automated(world.memory, [store.Candidate(
         statement='Customers now prefer yearly billing plans', kind='customer', scope='company', confidence=0.9,
-        source_kind='extracted', source={'type': 'session', 'ref': 's', 'at': 'x'}, supporter='h-z')])
+        source_kind='extracted', source={'type': 'session', 'ref': 's', 'at': 'x'}, supporter='h-z', workspace=None)])
     new = next(r for r in world.memories() if r['status'] == 'conflict')
     return old, new
 
@@ -313,7 +313,7 @@ def test_personal_list_filters_by_kind_and_text(call):
 def test_review_lists_the_callers_own_proposed_personal_memories(call, world):
     """The personal half of GET /memory/review (list_personal, the F1 502)."""
     mine = _add(call, 'I review drafts on Fridays', scope='personal', claims=USER_CLAIMS, kind='working_style')
-    row = store.get_item(world.memory, store.memory_key(store.scope_pk('personal', USER_CLAIMS['sub']), mine['memory_id']))
+    row = store.get_item(world.memory, store.memory_key(store.scope_pk('personal', USER_CLAIMS['sub'], workspace=None), mine['memory_id']))
     assert row is not None
     store.set_fields(world.memory, row, {'status': 'proposed'}, now=memory_handler._now())
     status, body = call('GET', '/memory/review', claims=USER_CLAIMS)

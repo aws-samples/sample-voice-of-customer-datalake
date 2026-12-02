@@ -65,7 +65,7 @@ def ready(table: Any, agent: Mapping[str, Any]) -> Ready | None:
     if not os.environ.get(eng_runs.START_FUNCTION_ENV):
         return None
     connection = eng_runs.connection_row(table, str(settings['connection']))
-    workflow = store.get_workflow(table, str(agent.get('workflow_id') or ''))
+    workflow = store.get_workflow(table, str(agent.get('workflow_id') or ''), workspace=None)
     if connection is None or workflow is None or store.is_archived_workflow(workflow):
         return None
     try:

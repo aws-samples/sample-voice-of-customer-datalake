@@ -130,11 +130,11 @@ def _delete_workspace_rows(table: Any, person: Mapping[str, Any], rows_read: lis
     kept = 0
     if (guard := _guard(person, workspace)) is not None:
         _delete_guard(view, guard, person_id)
-        kept = 0 if unlist_if_empty(table, workspace, participants_index_key(guard['pk'], workspace=workspace),
-                                    guard) else 1
-    delete_many(table, workspace, [
+        kept = 0 if unlist_if_empty(table, participants_index_key(guard['pk'], workspace=workspace),
+                                    guard, workspace=workspace) else 1
+    delete_many(table, [
         *(project_link_key(project_id, 'PERSON', person_id, workspace=workspace) for project_id in projects),
-        *_rest(rows_read)])
+        *_rest(rows_read)], workspace=workspace)
     view.delete_item(Key=person_key(person_id, workspace=workspace))
     return len(projects), kept
 
@@ -165,7 +165,7 @@ def _record(table: Any, person_id: str, legal_basis: str, actor: Mapping[str, st
 
 
 def _person_rows(table: Any, person_id: str, workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
-    return list(scoped_rows(table, workspace, person_partition(person_id, workspace=workspace)))
+    return list(scoped_rows(table, person_partition(person_id, workspace=workspace), workspace=workspace))
 
 
 def _late_memberships(table: Any, person_id: str, workspace: WorkspaceScope | None) -> int:
@@ -218,7 +218,8 @@ def finish_erasure(table: Any, person_id: str, email_lc: str, *,
     if workspace is None:
         return {'lists': late}
     guard = email_guard_key(email_lc, workspace=workspace)
-    unlisted = unlist_if_empty(table, workspace, participants_index_key(guard['pk'], workspace=workspace), guard)
+    unlisted = unlist_if_empty(table, participants_index_key(guard['pk'], workspace=workspace), guard,
+                               workspace=workspace)
     return {'lists': late, 'index_rows_kept': 0 if unlisted else 1}
 
 

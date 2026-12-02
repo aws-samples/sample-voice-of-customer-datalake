@@ -112,8 +112,8 @@ def require_person(table: Any, person_id: str, *, workspace: WorkspaceScope | No
 def get_people(table: Any, person_ids: Iterable[str], *,
                workspace: WorkspaceScope | None) -> dict[str, dict[str, Any]]:
     """``{person_id: META}`` for the ids that exist (erased people are simply absent)."""
-    return rows_by_id_in(table, workspace, [person_key(pid, workspace=workspace) for pid in dict.fromkeys(person_ids)],
-                         'person_id', 'people')
+    return rows_by_id_in(table, [person_key(pid, workspace=workspace) for pid in dict.fromkeys(person_ids)],
+                         'person_id', 'people', workspace=workspace)
 
 
 def _index_rows(item: Mapping[str, Any], guard: Mapping[str, Any], workspace: WorkspaceScope) -> list[dict[str, str]]:
@@ -141,9 +141,10 @@ def create_person(table: Any, *, email: str, email_lc: str, fields: Mapping[str,
         # unlisting of the guard (shared/participants_tables.py unlist_if_empty) is serialised against it, so a guard
         # is never written unlisted.
         index_rows = [] if workspace is None else _index_rows(item, guard, workspace)
-        transact(table, workspace, [{'Put': {'Item': item, 'ConditionExpression': absent}},
-                                    {'Put': {'ConditionExpression': absent, 'Item': guard}},
-                                    *({'Put': {'Item': row}} for row in index_rows)])
+        transact(table, [{'Put': {'Item': item, 'ConditionExpression': absent}},
+                         {'Put': {'ConditionExpression': absent, 'Item': guard}},
+                         *({'Put': {'Item': row}} for row in index_rows)],
+                 workspace=workspace)
     except ClientError as error:
         if cancelled_by_condition(error):
             raise EmailTakenError from error
@@ -196,8 +197,9 @@ def list_people(table: Any, query: str = '', *, workspace: WorkspaceScope | None
     """People by email, matching ``query`` (email / name / company, case-insensitive)."""
     needle = query.strip().lower()
     found: list[dict[str, Any]] = []
-    rows = scoped_rows(table, workspace, people_index_pk(workspace=workspace), attribute='gsi1pk',
-                       limit=MAX_PEOPLE_SCANNED, index=PARTICIPANTS_LISTING_INDEX, placeholders=(':p', ':s'))
+    rows = scoped_rows(table, people_index_pk(workspace=workspace), attribute='gsi1pk',
+                       limit=MAX_PEOPLE_SCANNED, index=PARTICIPANTS_LISTING_INDEX, placeholders=(':p', ':s'),
+                       workspace=workspace)
     for item in rows:
         if not needle or matches_query(item, needle):
             found.append(item)

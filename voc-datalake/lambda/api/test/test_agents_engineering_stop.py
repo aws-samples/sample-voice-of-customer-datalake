@@ -71,7 +71,7 @@ def test_an_admin_stops_a_run_waiting_for_a_person_through_the_start_function(
         START_FUNCTION, {'action': 'stop_run', 'run_id': RUN, 'mode': 'stop', 'actor': 'admin-sub'})
     # Its engineering agent's run ends with it, cancelled, and its lock is released: the agent may run again now.
     assert body['stop']['agent_run'] == {'agent_id': agent_id, 'run_id': agent_run_id, 'ended': True}
-    ended = store.get_run(env.agents, agent_id, agent_run_id)
+    ended = store.get_run(env.agents, agent_id, agent_run_id, workspace=None)
     assert ended is not None
     assert ended['status'] == 'cancelled'
     assert stored_agent(env.agents, agent_id).get('active_run_id') is None
@@ -86,7 +86,7 @@ def test_a_stop_now_is_confirmed_and_a_stop_still_saving_ends_no_agent_run(
     status, body = _call(lambda_context, 'POST', PATH, body={'now': True, 'confirm': True})
     assert (status, body['stop']['status'], body['stop']['agent_run']) == (200, 'stopping', None)
     assert json.loads(client.requests[0]['Payload'])['mode'] == 'stop_now'
-    still = store.get_run(env.agents, agent_id, agent_run_id)
+    still = store.get_run(env.agents, agent_id, agent_run_id, workspace=None)
     assert still is not None
     assert still['status'] == 'running'   # (its engineering run has not ended yet: the heartbeat ends it after)
 
@@ -106,7 +106,7 @@ def test_a_whole_run_shut_down_signal_is_the_stop_and_ends_the_agents_run_too(
     start_answering(monkeypatch, STOPPED)
     status, body = _call(lambda_context, 'POST', f'/agents/engineering/{RUN}/signals', body={'signal': 'shutdown'})
     assert (status, body['signal']['run']['status']) == (200, 'stopped')
-    ended = store.get_run(env.agents, agent_id, agent_run_id)
+    ended = store.get_run(env.agents, agent_id, agent_run_id, workspace=None)
     assert ended is not None
     assert ended['status'] == 'cancelled'
 
@@ -163,6 +163,6 @@ def test_a_read_of_a_run_that_ended_done_writes_nothing_of_its_agents_run(lambda
     agent_id, agent_run_id = _agent_run(env, engineering, lambda_context)
     set_status(engineering.client, 'done')
     assert _call(lambda_context, 'GET', f'/agents/engineering/{RUN}')[0] == 200
-    still = store.get_run(env.agents, agent_id, agent_run_id)
+    still = store.get_run(env.agents, agent_id, agent_run_id, workspace=None)
     assert still is not None
     assert (still['status'], stored_agent(env.agents, agent_id).get('active_run_id')) == ('running', agent_run_id)

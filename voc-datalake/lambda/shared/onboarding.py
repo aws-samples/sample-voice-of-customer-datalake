@@ -255,7 +255,9 @@ def _has_a_row(table: Any, scope: 'WorkspaceScope | None', partition: str) -> bo
 def _playbook_signal(name: str, table: Any, sub: str, scope: 'WorkspaceScope | None') -> bool:
     """One playbook signal (``playbooks.SERVER_SIGNALS`` less the first-run two, which ``signals`` always reads)."""
     if name == 'objectives_set':
-        return bool(get_my_context(table, sub)['objectives'])
+        # The person's deployment row, in a workspace too, as before S1c-b: it is the only row the my-context route
+        # writes (docs/multi-workspace.md, the onboarding follow-up).
+        return bool(get_my_context(table, sub, workspace=None)['objectives'])  # deployment: the only objectives row
     return _has_a_row(table, scope, test_responses_partition(scope))
 
 

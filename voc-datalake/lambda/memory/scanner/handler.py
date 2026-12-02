@@ -183,7 +183,7 @@ def _cursors(memory_table, sessions: list[dict]) -> dict[tuple[str | None, str],
         by_workspace.setdefault(key, (workspace, []))[1].append(str(session['session_id']))
     found: dict[tuple[str | None, str], dict] = {}
     for key, (workspace, ids) in by_workspace.items():
-        for session_id, cursor in store.get_cursors(memory_table, ids, **store.workspace_kwargs(workspace)).items():
+        for session_id, cursor in store.get_cursors(memory_table, ids, workspace=workspace).items():
             found[(key, session_id)] = cursor
     return found
 
@@ -241,12 +241,12 @@ def scan_and_enqueue(now: datetime, time_left_ms) -> dict[str, int]:
     for start in range(0, len(due), SQS_BATCH):
         batch = due[start:start + SQS_BATCH]
         accepted = _send_batch(
-            [store.session_message(s['session_id'], s['owner_sub'], s.get('workspace')) for s in batch])
+            [store.session_message(s['session_id'], s['owner_sub'], workspace=s.get('workspace')) for s in batch])
         for index in sorted(accepted):
             session = batch[index]
             store.save_cursor(memory_table, session['session_id'],
                               {'owner_sub': session['owner_sub'], 'enqueued_at': now_iso(now)}, now=now,
-                              **store.workspace_kwargs(session.get('workspace')))
+                              workspace=session.get('workspace'))
             enqueued += 1
     if enqueued:
         metrics.add_metric(name='MemorySessionsEnqueued', unit=MetricUnit.Count, value=enqueued)

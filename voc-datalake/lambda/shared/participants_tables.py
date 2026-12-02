@@ -6,8 +6,10 @@ sends is the one it sent before. In a workspace every call goes through the work
 ``ws_table``), which refuses a key, an item, an index partition or a cursor outside the workspace before DynamoDB:
 shared/ingest_tables.py ``scoped_calls`` gives ``ScopedUpdates`` (boto3's call shape over the view), ``scoped_rows`` is
 shared/scoped_query.py ``iter_partition``, and the multi-item calls (``rows_by_id_in``, ``delete_many``,
-``transact``) are the view's own. The keys are
-shared/participants_keys.py's.
+``transact``) are the view's own. The keys are shared/participants_keys.py's.
+
+Each takes ``workspace`` keyword-only with no default (since S1c-b: the store guard,
+shared/test/test_project_workspace_keyword.py), so no call can leave its scope out or pass it in the wrong place.
 """
 from __future__ import annotations
 
@@ -28,7 +30,7 @@ from shared.ws_repo import UnprocessedKeysError, WorkspaceScope, ws_table
 UNLIST_ATTEMPTS = 3
 
 
-def scoped_rows(table: Any, workspace: WorkspaceScope | None, partition: str, *, attribute: str = 'pk',
+def scoped_rows(table: Any, partition: str, *, workspace: WorkspaceScope | None, attribute: str = 'pk',
                 sort_prefix: str | None = None, limit: int | None = None, index: str | None = None,
                 placeholders: tuple[str, str] = (':pk', ':prefix')) -> Iterator[dict[str, Any]]:
     """The rows of one partition (``attribute`` ``pk``, or ``gsi1pk`` on ``index``), only those whose ``sk`` begins
@@ -48,8 +50,8 @@ def scoped_rows(table: Any, workspace: WorkspaceScope | None, partition: str, *,
                       max_items=limit)
 
 
-def rows_by_id_in(table: Any, workspace: WorkspaceScope | None, keys: list[dict[str, str]], id_field: str,
-                  noun: str) -> dict[str, dict[str, Any]]:
+def rows_by_id_in(table: Any, keys: list[dict[str, str]], id_field: str, noun: str, *,
+                  workspace: WorkspaceScope | None) -> dict[str, dict[str, Any]]:
     """``{row[id_field]: row}`` for the ``keys`` that exist (strongly consistent): shared/engagement_common.py
     ``rows_by_id`` without a workspace, the view's BatchGetItem in one (a read left unprocessed is the same 500)."""
     if workspace is None:
@@ -63,14 +65,14 @@ def rows_by_id_in(table: Any, workspace: WorkspaceScope | None, keys: list[dict[
     return {row[id_field]: row for row in found if isinstance(row.get(id_field), str)}
 
 
-def delete_many(table: Any, workspace: WorkspaceScope, keys: Iterable[Mapping[str, Any]]) -> int:
+def delete_many(table: Any, keys: Iterable[Mapping[str, Any]], *, workspace: WorkspaceScope) -> int:
     """Delete every row ``keys`` names (each once), through the view's checked batch delete."""
     unique = list({(str(key['pk']), str(key['sk'])): {'pk': key['pk'], 'sk': key['sk']} for key in keys}.values())
     return ws_table(workspace, table).batch_delete(unique) if unique else 0
 
 
-def unlist_if_empty(table: Any, workspace: WorkspaceScope, index_key: Mapping[str, Any],
-                    row_key: Mapping[str, Any]) -> bool:
+def unlist_if_empty(table: Any, index_key: Mapping[str, Any], row_key: Mapping[str, Any], *,
+                    workspace: WorkspaceScope) -> bool:
     """Delete the index row ``index_key`` only while ``row_key`` (the row it lists: an address guard) is absent, in
     one transaction, which a writer listing and writing that row again (its own transaction) is serialised against.
     A cancel for a concurrent write is tried again, at most ``UNLIST_ATTEMPTS`` times in all. False when the row is
@@ -80,7 +82,7 @@ def unlist_if_empty(table: Any, workspace: WorkspaceScope, index_key: Mapping[st
                {'Delete': {'Key': dict(index_key)}}]
     for _attempt in range(UNLIST_ATTEMPTS):
         try:
-            transact(table, workspace, entries)
+            transact(table, entries, workspace=workspace)
         except ClientError as error:
             if error.response.get('Error', {}).get('Code') != 'TransactionCanceledException':
                 raise
@@ -94,7 +96,7 @@ def unlist_if_empty(table: Any, workspace: WorkspaceScope, index_key: Mapping[st
     return False
 
 
-def transact(table: Any, workspace: WorkspaceScope | None, entries: Sequence[Mapping[str, Any]]) -> dict:
+def transact(table: Any, entries: Sequence[Mapping[str, Any]], *, workspace: WorkspaceScope | None) -> dict:
     """One TransactWriteItems of ``entries`` (each ``{action: body}``, no ``TableName``): through the workspace's
     view in one, which sends them to its own table and checks every entry; on the table's client without one, each
     entry naming the table."""

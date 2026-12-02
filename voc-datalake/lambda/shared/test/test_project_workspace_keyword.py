@@ -46,7 +46,10 @@ a prerequisite of the migration into default) the participants' stores and the D
 Not seen (docs/multi-workspace.md, 3h's guard line): a method called on an instance (``store.method(…)``: the
 method's own signature is still held to the first rule); ``import shared`` followed by attribute access
 (``shared.project_keys.project_pk``); a guarded name re-exported by a module outside ``GUARDED``; a store reached
-through ``getattr`` or ``importlib``; and a name rebound to a guarded function by assignment.
+through ``getattr`` or ``importlib``; a name rebound to a guarded function by assignment (or a module alias bound
+to two guarded modules in turn: the last binding wins); and a dataclass's ``workspace`` field (its ``__init__`` is
+generated, so there is none to read: the memory family's carriers, ``memory_store.Candidate`` and the extractor's
+``ExtractionSource``, hold the rule in the field itself, required and keyword-only since S1c-b).
 """
 from __future__ import annotations
 
@@ -105,6 +108,12 @@ GUARDED: Final = (
     # that names none would read or write the deployment's rows with no error.
     'shared.participants_keys', 'shared.participants_store', 'shared.participants_lists', 'shared.participants_asks',
     'shared.participants_intake', 'shared.participants_erasure', 'shared.library_keys',
+    # Since 7.224.00 (S1c-b): the participants' workspace layer (shared/participants_tables.py) and the memory and
+    # agents families: the agents' memory (shared/memory_store.py), the agents store (shared/agents_store.py), the
+    # memory extractor (memory/extractor/handler.py) and a person's own objectives (shared/company_context.py), which
+    # the migration copies with them.
+    'shared.participants_tables', 'shared.memory_store', 'shared.agents_store', 'memory.extractor.handler',
+    'shared.company_context',
 )
 #: The modules that read projects outside the API (docs/multi-workspace.md, 3h): each must be in the scan.
 NON_API_READERS: Final = ('lambda/auth/board_triggers.py', 'lambda/jobs/retention')
@@ -156,8 +165,21 @@ BUILTIN_METHODS: Final = frozenset(name for kind in (dict, list, set, str, bytes
 # (none raised): the asks' person partition and `remember_token`'s key after `require_deployment`, a list delete's
 # deployment batch, the keys' own index row. Who lowers them: the participants' route threading (a later phase, not
 # S1c-a). Per module, the "+n (S1c-a)" notes below say which calls.
+#
+# 7.224.00 (S1c-b) raised it once more, by 50 in 14 modules, as the participants' workspace layer and the memory and
+# agents families joined GUARDED: again every call that took the default before spells `workspace=None` out, the
+# deployment as before (the callers that spread a `{'workspace': …}` dict, `**_in(context)`, `**_in_workspace()`,
+# `**workspace_kwargs(…)`, name the same value instead, and are not counted: none is a literal). Four of the 50 stand
+# where a name the guard reads as a scope is held but is not a workspace (briefing/todos.py's and grounding.py's
+# `scope`, the memory or category scope) or where the deployment's row is read as before (onboarding.py's
+# objectives signal, a follow-up), each marked on its line. Who lowers them: the memory and agents routes' and jobs'
+# threading (their phases). Per module, the notes below say which calls (settings_handler.py's "+6 (S1c-b)", the
+# rest under the "S1c-b:" line at the end).
 LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/agents/artifacts.py': 1,
+    # +1 (3h-S1c-b): company_context_block joins the guard; an agent run's company context is the deployment's until
+    # agent runs take a workspace (3g3-r).
+    'lambda/agents/context_blocks.py': 1,
     # +1 (3h-S8, part 2): the review aggregation's prompt labels name the deployment (the agents' runs are 3g3).
     'lambda/agents/nodes/aggregate_reviews.py': 1,
     # +10 (3h-S1b): the ballots' row, project and session checks (`_existing_row`, `_project_gone`, the
@@ -218,7 +240,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/api/projects_handler.py': 13,
     # +3 each (3h-S1b): the caller's own assists outside any project (`start_owned`, `owner_pk`, `get`).
     'lambda/api/scrapers_handler.py': 3,
-    'lambda/api/settings_handler.py': 3,
+    # +6 (S1c-b): the company context's and a person's own objectives' routes (their reads and writes), the
+    # deployment's (no route passes a workspace to them yet: shared/company_context.py).
+    'lambda/api/settings_handler.py': 9,
     'lambda/api/verification_fixture_provider.py': 7,
     # +5 (3h-S1b): the chain's job progress and outcome (`JobContext`, `update_job_status`): its steps are the
     # deployment's (the error step alone passes the run's scope).
@@ -228,7 +252,10 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # and every Step Functions step: the project's partition, the feedback window and labels, the product context, the
     # allocation, the listing and the save, and each step's job progress and outcome. What stays is the prototype
     # build's and its drafts' (3h-S7).
-    'lambda/jobs/document_generator/handler.py': 13,
+    # +1 (3h-S1c-b): company_context_block joins the guard, so `_company_knowledge`'s no-grounding fallback is counted
+    # here too (marked `# deployment:` on the line; no production path reaches it, and the prototype is refused in a
+    # workspace, 3h-S7).
+    'lambda/jobs/document_generator/handler.py': 14,
     # +1 (3h-S8, part 2): the feedback window's keyword names the deployment (the merge's job is a later part).
     'lambda/jobs/document_merger/handler.py': 7,
     'lambda/jobs/persona_importer/handler.py': 2,
@@ -312,6 +339,34 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +1: the one-off audit backfill reads a finished deployment project's META (the deployment's registry names only
     # the deployment's projects).
     'scripts/projects/backfill_project_delete_audit.py': 1,
+    # S1c-b: the memory and agents families' calls that took the default, the deployment's as before.
+    # +1: the engineering heartbeat's workflow read.
+    'lambda/agents/heartbeat/engineering.py': 1,
+    # +3: the heartbeat's run, workflow and agents reads.
+    'lambda/agents/heartbeat/handler.py': 3,
+    # +8: the conductor store's run keys.
+    'lambda/agents/store.py': 8,
+    # +3: the agents API's helpers that take no request context (an agent, a run, the agents list).
+    'lambda/api/agents_handler.py': 3,
+    # +4: the briefing's agent list and memory reads (`count_status`; `query_status` and `list_personal`, marked:
+    # their `scope` is the memory scope, not a workspace).
+    'lambda/briefing/todos.py': 4,
+    # +5: a run's resume (its agent and run keys, the run read); -1 at the landing: the last-run-status write's agent
+    # key moved into shared/agents_store.py's write_last_run_status (a jscpd/clones_struct dedupe).
+    'lambda/shared/agent_run_resume.py': 4,
+    # +4: the default agents' and workflows' seed (the list, the create, the workflow's create and archive).
+    'lambda/shared/agent_seed.py': 4,
+    # +2: the engineering registry's revision and workflow reads.
+    'lambda/shared/agents_engineering_registry_routes.py': 2,
+    # +9: the agents store's own key builds where its function takes no workspace (agent keys 7, run keys 2).
+    'lambda/shared/agents_store.py': 9,
+    # +1: an engineering run's revision read.
+    'lambda/shared/engineering_agent_runs.py': 1,
+    # +1: prompt recall (`retrieve`, marked: its `scope` is the category scope, not a workspace).
+    'lambda/shared/grounding.py': 1,
+    # +1: onboarding's objectives signal reads the person's deployment row, in a workspace too, as before (marked; a
+    # follow-up: the workspace's row would change what onboarding shows there).
+    'lambda/shared/onboarding.py': 1,
 }
 
 

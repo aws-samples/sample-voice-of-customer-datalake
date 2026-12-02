@@ -46,7 +46,7 @@ NOW_ISO = '2026-03-01T12:00:00+00:00'
 OLD = NOW - timedelta(days=200)
 PLENTY = 600_000
 TIME_BUDGET_WARNING = 'Memory retention stopped on its time budget'
-PERSONAL_PK = store.scope_pk(policy.SCOPE_PERSONAL, 'sub-a')
+PERSONAL_PK = store.scope_pk(policy.SCOPE_PERSONAL, 'sub-a', workspace=None)
 
 
 def _write_decay(world, *statements: str, now: datetime = OLD) -> None:
@@ -57,7 +57,7 @@ def _row(world, memory_id: str, *, status: str = 'active', pk: str = store.COMPA
          scope: str = 'company', **stamps: str) -> dict[str, Any]:
     """A minimal memory row written straight to the table (so each stamp can be given alone)."""
     row = {**store.memory_key(pk, memory_id), 'memory_id': memory_id, 'scope': scope, 'status': status,
-           'retention': 'decay', 'gsi1pk': store.status_partition(scope, status), 'gsi1sk': NOW_ISO, **stamps}
+           'retention': 'decay', 'gsi1pk': store.status_partition(scope, status, workspace=None), 'gsi1sk': NOW_ISO, **stamps}
     world.memory.put_item(Item=row)
     return row
 

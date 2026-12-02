@@ -953,7 +953,7 @@ class TestAcrossScopes:
         to finish, nothing is counted."""
         _seed(aws, people)
 
-        def guard_back(_table: Any, _workspace: WorkspaceScope, _index_key: Any, row_key: Mapping[str, Any]) -> bool:
+        def guard_back(_table: Any, _index_key: Any, row_key: Mapping[str, Any], **_kw: Any) -> bool:
             people.put_item(Item={**row_key, 'person_id': 'per_cccccccccccccccc'})
             return False
 

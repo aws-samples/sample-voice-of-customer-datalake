@@ -133,7 +133,7 @@ def revision_reader(table: Any) -> flow_expand.ReadRevision:
     from shared import agents_store as store
 
     def read(workflow_id: str, revision: int) -> Mapping[str, Any] | None:
-        found = store.get_revision(table, workflow_id, revision)
+        found = store.get_revision(table, workflow_id, revision, workspace=None)
         definition = None if found is None else found.get('definition')
         return definition if isinstance(definition, Mapping) else None
     return read

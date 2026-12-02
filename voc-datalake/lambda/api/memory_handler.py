@@ -65,7 +65,6 @@ from shared.request_body import json_body_value
 from shared.request_workspace import (
     request_workspace,
     require_workspace_writer,
-    route_kwargs,
     route_scope,
     route_workspace,
 )
@@ -124,11 +123,6 @@ def _workspace_context() -> WorkspaceContext | None:
 
 def _workspace() -> WorkspaceScope | None:
     return route_scope(app)
-
-
-def _in_workspace() -> dict[str, Any]:
-    """``workspace=`` for a store call inside a workspace, nothing outside one (the calls as they always were)."""
-    return route_kwargs(app)
 
 
 # ── Tables + caller ──────────────────────────────────────────────────────────
@@ -299,7 +293,7 @@ def _retention(body: dict, kind: str, today) -> tuple[str, str | None]:
 def _memory_or_404(memory_id: str, caller: Caller) -> dict:
     """The memory ``caller`` may read, by id; 404 when it is missing OR hidden by the caller's category
     access (WA SEC08-BP04, BE-3): the same rule as the listing, so an id is no way around it."""
-    item = store.locate(get_memory_table(), memory_id, caller.subject or None, **_in_workspace())
+    item = store.locate(get_memory_table(), memory_id, caller.subject or None, workspace=_workspace())
     if item is None or not _visible([item], _reader(caller)):
         raise NotFoundError(MEMORY_NOT_FOUND)
     return item
@@ -335,13 +329,13 @@ def list_memories():
             raise AuthorizationError(f'Only {_curators()} can see archived company memories')
         start = store.decode_page_token(params.get('cursor'), store.COMPANY_PAGE_KEYS)
         rows, last = store.list_company(table, str(status), kind=kind, q=q, limit=limit, start_key=start,
-                                        **_in_workspace())
+                                        workspace=_workspace())
         visible = _visible(rows, _reader(caller))
         return {'items': [store.public_view(r) for r in visible], 'next_cursor': store.encode_page_token(last)}
     person = _person(caller)
     offset_token = store.decode_page_token(params.get('cursor'), frozenset({'o'}))
     offset = validate_int((offset_token or {}).get('o'), default=0, min_val=0, max_val=1_000_000)
-    rows = _visible(store.list_personal(table, person.subject, str(status), kind=kind, q=q, **_in_workspace()),
+    rows = _visible(store.list_personal(table, person.subject, str(status), kind=kind, q=q, workspace=_workspace()),
                     _reader(person))
     page = rows[offset:offset + limit]
     more = offset + limit < len(rows)
@@ -370,7 +364,7 @@ def add_memory():
         supporter=store.supporter_hash(caller.subject),
         owner_sub=caller.subject if scope == policy.SCOPE_PERSONAL else None,
         retention=retention, expires_at=expires_at, categories=_tags(statement, _categories(body.get('categories'))),
-        **_in_workspace(),
+        workspace=_workspace(),
     )
     item, deduplicated = store.write_explicit(get_memory_table(), candidate, status=status,
                                               aggregates_table=get_aggregates_table(), now=now)
@@ -406,7 +400,7 @@ def update_memory(memory_id: str):
             item = store.reembed(table, item, statement, aggregates_table=get_aggregates_table(), now=now)
             item = _retag(table, item, statement, now)
     store.append_event(table, memory_id, 'edited', actor=store.supporter_hash(caller.subject), now=now,
-                       **_in_workspace())
+                       workspace=_workspace())
     return _view(item)
 
 
@@ -421,7 +415,7 @@ def confirm_memory(memory_id: str):
     now = _now()
     counted = store.reinforce(table, item, store.supporter_hash(caller.subject), None, now=now)
     store.append_event(table, memory_id, 'confirmed', actor=store.supporter_hash(caller.subject), now=now,
-                       **_in_workspace())
+                       workspace=_workspace())
     return {**_view(store.get_item(table, store.item_key(item)) or item), 'counted': counted}
 
 
@@ -436,7 +430,7 @@ def forget_memory(memory_id: str):
     item = store.set_fields(table, item, {'status': policy.STATUS_ARCHIVED, 'tombstoned': True,
                                           'archived_reason': 'forgotten', 'archived_at': now_iso(now)}, now=now)
     store.append_event(table, memory_id, 'forgotten', actor=store.supporter_hash(caller.subject), now=now,
-                       **_in_workspace())
+                       workspace=_workspace())
     return _view(item)
 
 
@@ -455,7 +449,7 @@ def restore_memory(memory_id: str):
         'last_reinforced_at': now_iso(now), 'gsi1sk': now_iso(now),
     }, now=now)
     store.append_event(table, memory_id, 'restored', actor=store.supporter_hash(caller.subject), now=now,
-                       **_in_workspace())
+                       workspace=_workspace())
     return _view(item)
 
 
@@ -514,9 +508,9 @@ def review_queue():
     if is_curator(caller):
         for status in (policy.STATUS_CONFLICT, policy.STATUS_PROPOSED):
             items += store.query_status(table, policy.SCOPE_COMPANY, status, attributes=store.LIST_ATTRIBUTES,
-                                        **_in_workspace())
+                                        workspace=_workspace())
     for status in (policy.STATUS_CONFLICT, policy.STATUS_PROPOSED):
-        items += store.list_personal(table, caller.subject, status, kind=None, q=None, **_in_workspace())
+        items += store.list_personal(table, caller.subject, status, kind=None, q=None, workspace=_workspace())
     # A restricted memory reviewer curates only what they may read.
     reader = _reader(caller)
     items = _visible(items, reader)[:MAX_REVIEW_ITEMS]
@@ -535,7 +529,7 @@ def _retire(table, losers: list[dict], winner_id: str, actor: str, now: datetime
                                         'archived_reason': 'superseded', 'superseded_by': winner_id,
                                         'conflicts_with': []}, now=now)
         store.append_event(table, str(loser.get('memory_id')), 'superseded', actor=actor,
-                           detail={'by': winner_id}, now=now, **_in_workspace())
+                           detail={'by': winner_id}, now=now, workspace=_workspace())
 
 
 def _resolve_keep(table, item: dict, linked: list[dict], winner_id: str, actor: str, now: datetime) -> dict:
@@ -580,7 +574,7 @@ def resolve_review(memory_id: str):
                                       categories=_tags(merged_statement))
     else:
         raise ValidationError('action is required')
-    store.append_event(table, memory_id, f'resolved_{action}', actor=actor, now=now, **_in_workspace())
+    store.append_event(table, memory_id, f'resolved_{action}', actor=actor, now=now, workspace=_workspace())
     return _view(result)
 
 
@@ -612,14 +606,14 @@ def create_import():
     now = _now()
     import_id = store.new_import_id()
     workspace = _workspace()
-    s3_key = store.import_object_key(import_id, workspace)
+    s3_key = store.import_object_key(import_id, workspace=workspace)
     get_s3_client().put_object(
         Bucket=RAW_DATA_BUCKET, Key=s3_key, ContentType='application/json',
         Body=json.dumps({'import_id': import_id, 'title': title, 'url': url, 'content': content,
                          'created_at': now_iso(now)}, ensure_ascii=False).encode('utf-8'),
     )
     record = {
-        **store.import_key(import_id, workspace), 'import_id': import_id, 'title': title, 'status': 'queued',
+        **store.import_key(import_id, workspace=workspace), 'import_id': import_id, 'title': title, 'status': 'queued',
         's3_key': s3_key, 'content_chars': len(content), 'chunks_total': len(policy.chunk_text(content)),
         'chunks_done': 0, 'created': 0, 'reinforced': 0, 'proposed': 0, 'conflicts': 0, 'dropped': 0,
         'created_by_hash': store.supporter_hash(caller.subject),
@@ -635,10 +629,10 @@ def create_import():
         # import row keeps a supporter hash, never the sub. Inside a workspace the message names it (the extractor
         # writes the memories there), from the request's resolved scope.
         get_sqs_client().send_message(QueueUrl=MEMORY_QUEUE_URL, MessageBody=json.dumps(
-            store.import_message(import_id, 0, caller.subject, workspace)))
+            store.import_message(import_id, 0, caller.subject, workspace=workspace)))
     except Exception as exc:
         store.add_import_counts(table, import_id, {}, {'status': 'failed', 'error': 'Could not queue the import'},
-                                now=now, **_in_workspace())
+                                now=now, workspace=workspace)
         raise ServiceError('Could not queue the import. Please retry.') from exc
     return Response(status_code=202, content_type=content_types.APPLICATION_JSON,
                     body=json.dumps({'import_id': import_id, 'import': store.public_import(record)}, default=str))
@@ -648,7 +642,7 @@ def create_import():
 @tracer.capture_method
 def get_import(import_id: str):
     _require_curator(_caller())
-    record = store.get_import(get_memory_table(), import_id, **_in_workspace())
+    record = store.get_import(get_memory_table(), import_id, workspace=_workspace())
     if record is None:
         raise NotFoundError(IMPORT_NOT_FOUND)
     return {'import': store.public_import(record)}
@@ -682,7 +676,7 @@ def retrieve_memories():
     scope, hidden = _reader(caller)
     rows = store.retrieve(get_memory_table(), query, caller_sub=caller.subject or None,
                           include_personal=include_personal, k=k, scope=scope, hidden=hidden, now=_now(),
-                          **_in_workspace())
+                          workspace=_workspace())
     return {'items': [store.summary_view(r) for r in rows]}
 
 
@@ -703,7 +697,7 @@ def conflict_check():
     scope, hidden = _reader(caller)
     related = store.related_live(get_memory_table(), statement,
                                  caller_sub=None if caller.delegated else (caller.subject or None),
-                                 scope=scope, hidden=hidden, **_in_workspace())
+                                 scope=scope, hidden=hidden, workspace=_workspace())
     labels = store.judge_relations([(statement, str(row.get('statement') or '')) for row, _ in related],
                                    service_tier=None)
     # judge_relations returns exactly one label per pair (it pads), so strict holds.

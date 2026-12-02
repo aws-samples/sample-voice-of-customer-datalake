@@ -25,7 +25,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import agent_run_decisions as decisions
 from shared import agents_store as store
-from shared.aws import CONDITION_FAILED, cancellation_codes, is_conditional_check_failure, update_unless_condition_fails
+from shared.aws import CONDITION_FAILED, cancellation_codes, is_conditional_check_failure
 from shared.exceptions import ServiceError
 from shared.logging import logger
 
@@ -64,9 +64,8 @@ def decided_summary(record: Mapping[str, Any]) -> str:
 def _record_last_status(table: Any, agent_id: str, run_id: str, status: str) -> None:
     """Stamp the agent's last-run status, unless a newer run already took its place."""
     try:
-        update_unless_condition_fails(table, Key=store.agent_key(agent_id), UpdateExpression='SET last_run_status = :s',
-                                      ConditionExpression='last_run_id = :run',
-                                      ExpressionAttributeValues={':s': status, ':run': run_id})
+        store.write_last_run_status(table, agent_id, 'SET last_run_status = :s', 'last_run_id = :run',
+                                    {':s': status, ':run': run_id})
     except (ClientError, BotoCoreError) as exc:
         raise ServiceError(_RECORD_FAILED) from exc
 
@@ -79,7 +78,7 @@ def close_run(table: Any, agent_id: str, run_id: str, record: Mapping[str, Any])
     """
     try:
         updated = table.update_item(
-            Key=store.run_key(agent_id, run_id),
+            Key=store.run_key(agent_id, run_id, workspace=None),
             UpdateExpression='SET #st = :completed, decision = :decision REMOVE #err',
             ConditionExpression='attribute_exists(pk) AND #st = :needs_human AND attribute_not_exists(decision)',
             ExpressionAttributeNames={'#st': 'status', '#err': 'error'},
@@ -111,7 +110,7 @@ def _resume_items(table: Any, agent: Mapping[str, Any], run: Mapping[str, Any], 
     ceilings = _ceilings(agent, run)
     return [
         {'Update': {
-            'TableName': table.name, 'Key': store.agent_key(agent_id),
+            'TableName': table.name, 'Key': store.agent_key(agent_id, workspace=None),
             'UpdateExpression': 'SET active_run_id = :run, last_run_id = :run, last_run_status = :queued',
             'ConditionExpression': 'attribute_exists(pk) AND #status <> :archived AND attribute_not_exists(active_run_id)',
             'ExpressionAttributeNames': {'#status': 'status'},
@@ -119,7 +118,7 @@ def _resume_items(table: Any, agent: Mapping[str, Any], run: Mapping[str, Any], 
                                           ':archived': store.AGENT_STATUS_ARCHIVED},
         }},
         {'Update': {
-            'TableName': table.name, 'Key': store.run_key(agent_id, run_id),
+            'TableName': table.name, 'Key': store.run_key(agent_id, run_id, workspace=None),
             'UpdateExpression': (
                 'SET #st = :queued, decision = :decision, resume = :resume, resume_count = :count, '
                 'resumed_at = :now, gsi1pk = :active, gsi1sk = :sk, '
@@ -171,5 +170,5 @@ def resume_run(table: Any, agent: Mapping[str, Any], run: Mapping[str, Any], rec
         store.finish_run(table, agent_id, run_id, store.RUN_FAILED, now=now, error='The run could not be resumed')
         raise ServiceError('Could not resume the agent run. Please retry.') from exc
     store.attach_execution(table, agent_id, run_id, arn)
-    resumed = store.get_run(table, agent_id, run_id)
+    resumed = store.get_run(table, agent_id, run_id, workspace=None)
     return dict(resumed) if resumed is not None else {**run, 'execution_arn': arn}

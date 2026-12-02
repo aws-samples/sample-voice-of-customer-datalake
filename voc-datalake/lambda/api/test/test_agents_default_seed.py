@@ -53,7 +53,7 @@ class TestFirstAdminListing:
             assert agent['output'] == {'visibility': 'private'}
             assert agent['instructions'] == ''
             assert agent['owner_sub'] == 'admin-sub'
-            workflow = store.get_workflow(env.agents, agent['workflow_id'])
+            workflow = store.get_workflow(env.agents, agent['workflow_id'], workspace=None)
             assert workflow is not None
             assert workflow['derived_from'] == 'wf_default'
             assert workflow['name'] == 'Autonomous Product workflow'
@@ -121,7 +121,7 @@ class TestAFailedSeed:
             assert _marker(env).get('state') == 'failed'
             assert _agent_rows(env) == []
             # The workflow copy of the agent that was never created left the library.
-            orphans = [w for w in store.list_workflows(env.agents) if w.get('derived_from') == 'wf_default']
+            orphans = [w for w in store.list_workflows(env.agents, workspace=None) if w.get('derived_from') == 'wf_default']
             assert [w.get('status') for w in orphans] == ['archived']
             # The next admin listing retries and succeeds.
             assert _call(lambda_context, 'GET', '/agents')[1]['count'] == 1

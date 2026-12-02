@@ -74,7 +74,7 @@ def agent_run_cards(ctx: BriefContext) -> list[BriefCard]:
         return []
     waiting = [
         {'agent_id': str(a.get('agent_id')), 'name': str(a.get('name') or '')}
-        for a in agents_store.list_agents(table)
+        for a in agents_store.list_agents(table, workspace=None)
         if a.get('last_run_status') == agents_store.RUN_NEEDS_HUMAN
         and a.get('status') != agents_store.AGENT_STATUS_ARCHIVED
         and (reader.is_admin or a.get('owner_sub') == reader.sub)
@@ -90,8 +90,10 @@ def agent_run_cards(ctx: BriefContext) -> list[BriefCard]:
 
 def _waiting(table: Any, scope: str, status: str, reader: Reader) -> list[dict]:
     if scope == memory_policy.SCOPE_COMPANY:
-        return memory_store.query_status(table, scope, status, attributes=memory_store.LIST_ATTRIBUTES)
-    return memory_store.list_personal(table, reader.sub, status, kind=None, q=None)
+        return memory_store.query_status(table, scope, status, attributes=memory_store.LIST_ATTRIBUTES,
+                                         workspace=None)  # deployment: `scope` is the memory scope, not a workspace
+    return memory_store.list_personal(table, reader.sub, status, kind=None, q=None,
+                                      workspace=None)  # deployment: `scope` is the memory scope, not a workspace
 
 
 def _review_counts(ctx: BriefContext, reader: Reader, table: Any) -> tuple[int, int]:
@@ -104,7 +106,7 @@ def _review_counts(ctx: BriefContext, reader: Reader, table: Any) -> tuple[int, 
     personal = [row for status in _REVIEW_STATUSES
                 for row in _waiting(table, memory_policy.SCOPE_PERSONAL, status, reader)]
     if ctx.scope.categories_all:
-        company = sum(memory_store.count_status(table, memory_policy.SCOPE_COMPANY, status)
+        company = sum(memory_store.count_status(table, memory_policy.SCOPE_COMPANY, status, workspace=None)
                       for status in _REVIEW_STATUSES) if reader.is_curator else 0
         return company, len(personal)
     hidden = hidden_names_for(ctx.scope, ctx.aggregates_table)

@@ -94,12 +94,12 @@ def _present(found: dict[str, Any] | None, what: str) -> dict[str, Any]:
 
 def stored_agent(table: Any, agent_id: str) -> dict[str, Any]:
     """The agent's stored row (a test's own agent: it is there)."""
-    return _present(agents_store.get_agent(table, agent_id), f'agent {agent_id}')
+    return _present(agents_store.get_agent(table, agent_id, workspace=None), f'agent {agent_id}')
 
 
 def stored_workflow(table: Any, workflow_id: str) -> dict[str, Any]:
     """The workflow's stored row (a test's own workflow: it is there)."""
-    return _present(agents_store.get_workflow(table, workflow_id), f'workflow {workflow_id}')
+    return _present(agents_store.get_workflow(table, workflow_id, workspace=None), f'workflow {workflow_id}')
 
 
 def agent_body(**overrides: Any) -> dict[str, Any]:

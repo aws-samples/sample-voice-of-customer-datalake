@@ -30,19 +30,19 @@ def _tick_env():
 def _agent(env, *, enabled=True, **overrides):
     fields = store.normalize_agent(agent_body(enabled=enabled, **overrides), CATEGORIES)
     fields['workflow_id'] = 'wf_default'
-    return store.create_agent(env.agents, fields, created_by='admin-sub', now=CREATED)
+    return store.create_agent(env.agents, fields, created_by='admin-sub', now=CREATED, workspace=None)
 
 
 def _stored_agent(env, agent_id: str) -> dict:
     """The agent row, which must exist."""
-    stored = store.get_agent(env.agents, agent_id)
+    stored = store.get_agent(env.agents, agent_id, workspace=None)
     assert stored is not None
     return stored
 
 
 def _stored_run(env, agent_id: str, run_id: str) -> dict:
     """The run row, which must exist."""
-    run = store.get_run(env.agents, agent_id, run_id)
+    run = store.get_run(env.agents, agent_id, run_id, workspace=None)
     assert run is not None
     return run
 
@@ -115,10 +115,10 @@ class TestTick:
         """7.52.00: an administrator's pause holds an automation that is on; its due trigger starts nothing."""
         with _tick_env() as env:
             agent = _agent(env, triggers=[{'kind': 'schedule', 'every': '12h'}])
-            store.set_paused(env.agents, agent['agent_id'], True, by='admin-sub', username='alice', now=NOW)
+            store.set_paused(env.agents, agent['agent_id'], True, by='admin-sub', username='alice', now=NOW, workspace=None)
             assert hb.run_heartbeat(_context(), now=NOW) == {'evaluated': 0, 'started': 0, 'outcomes': {}}
             assert env.sfn.start_execution.call_count == 0
-            store.set_paused(env.agents, agent['agent_id'], False, by='admin-sub', username='alice', now=NOW)
+            store.set_paused(env.agents, agent['agent_id'], False, by='admin-sub', username='alice', now=NOW, workspace=None)
             assert hb.run_heartbeat(_context(), now=NOW)['started'] == 1
 
     def test_daily_cap(self):

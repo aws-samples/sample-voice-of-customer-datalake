@@ -467,14 +467,14 @@ def get_expanded_workflow(workflow_id: str):
     expanded, 400 for an agents workflow."""
     require_admin_caller(caller_from_event(app.current_event.raw_event))
     table = _agents_table()
-    workflow = store.get_workflow(table, workflow_id) if store.is_workflow_id(workflow_id) else None
+    workflow = store.get_workflow(table, workflow_id, workspace=None) if store.is_workflow_id(workflow_id) else None
     if workflow is None:
         raise NotFoundError('Workflow not found')
     raw = query_text(app.current_event, 'revision')
     if raw is not None and not (_DIGITS.fullmatch(raw) and int(raw) >= 1):
         raise ValidationError(f'revision is a whole number from 1 to {store.MAX_REVISION}')
     revision = int(raw) if raw is not None else int(store.plain(workflow.get('revision')) or 1)
-    found = store.get_revision(table, workflow_id, revision)
+    found = store.get_revision(table, workflow_id, revision, workspace=None)
     if found is None:
         raise NotFoundError('Workflow revision not found')
     definition = found.get('definition') or {}
@@ -494,9 +494,7 @@ def _pause(agent_id: str, paused: bool, context: WorkspaceContext | None) -> dic
     caller = caller_from_event(app.current_event.raw_event)
     table = _agents_table()
     workspace = optional_scope(context)
-    # (``workspace=`` only inside one: the deployment's calls as they always were)
-    scoped: dict[str, Any] = {} if workspace is None else {'workspace': workspace}
-    agent = store.get_agent(table, agent_id, **scoped) if store.is_agent_id(agent_id) else None
+    agent = store.get_agent(table, agent_id, workspace=workspace) if store.is_agent_id(agent_id) else None
     if agent is None or agent.get('status') == store.AGENT_STATUS_ARCHIVED:
         raise NotFoundError('Agent not found')
     if (agent.get('paused') is True) == paused:   # (already as asked: answered as it is, nothing written)
@@ -504,7 +502,7 @@ def _pause(agent_id: str, paused: bool, context: WorkspaceContext | None) -> dic
     if paused and agent.get('enabled') is not True:
         raise ConflictError(store.NOT_ON)
     updated = store.set_paused(table, agent_id, paused, by=caller.subject, username=caller.username or caller.subject,
-                               now=store.utc_now(), **scoped)
+                               now=store.utc_now(), workspace=workspace)
     logger.info('Agent paused' if paused else 'Agent resumed', extra={'agent_id': agent_id})
     return {'agent': store.agent_view(updated)}
 

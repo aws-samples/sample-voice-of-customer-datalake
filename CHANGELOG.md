@@ -18,6 +18,86 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.224.00] - 2026-12-02
+
+Phase 3's switch, slice S1c-b of [the project plan](docs/multi-workspace.md#the-project-plan-phase-3) (plumbing, no
+behaviour change): **the participants' workspace layer and the memory and agents families join the keyword guard**,
+a prerequisite of the migration into default (M2 copies these families, so each store must name its scope first).
+No route changes its answer and no stored key changes.
+
+### Changed
+
+- **`workspace` is required in five more modules**, which join `GUARDED`
+  (`lambda/shared/test/test_project_workspace_keyword.py`):
+  - `shared/participants_tables.py` (the participants' workspace layer): `scoped_rows`, `rows_by_id_in`,
+    `delete_many`, `unlist_if_empty` and `transact` took it by position; each takes it keyword-only now, the other
+    arguments in their order (`transact(table, entries, *, workspace)`), and every caller moved with it;
+  - `shared/memory_store.py`: 20 functions lose their default, the 12 that took it by position (`company_pk`,
+    `scope_pk`, `status_partition`, `locate`, `count_status`, `cursor_key`, `get_cursors`, `session_message`,
+    `import_message`, `import_object_key`, `import_key`, `get_import`) take it keyword-only;
+  - `shared/agents_store.py`: 21 functions lose their default (its private helpers keep theirs by position, with
+    none);
+  - `memory/extractor/handler.py`: `categories_config` and the three processors take it keyword-only, the two
+    private readers by position with no default; its route table calls each processor through a lambda that names
+    the message's workspace;
+  - `shared/company_context.py`: its six keys, reads and writes take it keyword-only;
+  - the memory family's two carriers, `memory_store.Candidate` and the extractor's `ExtractionSource`, make their
+    `workspace` field required and keyword-only (`field(kw_only=True)`, no default): the guard cannot read a
+    dataclass's generated `__init__`, so the field holds the rule (its docstring's "Not seen" names the case). The
+    one production construction that left it out, the text sources' (after its `workspace is not None` refusal),
+    passes its held `workspace`, None there.
+- **The spread helpers go**: `memory_store.workspace_kwargs`, `api/agents_handler.py` `_in`,
+  `api/memory_handler.py` `_in_workspace` and the locals in `memory/retention/handler.py` and
+  `shared/agents_engineering_registry_routes.py` gave `workspace=<scope>` inside a workspace and nothing outside
+  one, which the guard cannot see. Each call names the same value now (`workspace=_scope(context)`,
+  `workspace=route_scope(app)`, `workspace=<the expression>`), None for the deployment as the default gave.
+- **Every other caller names its scope**: the deployment's calls `workspace=None` (they took the default before);
+  a call that holds a scope passes it on where that is the same value (`get_cursors`'s deployment batch, after
+  `workspace is not None` returned). Four stand where the guard reads a held name as a scope and each is marked on
+  its line (`# deployment: <why>`): `briefing/todos.py`'s and `shared/grounding.py`'s `scope` is the memory or
+  category scope, not a workspace; `shared/onboarding.py`'s objectives signal reads the person's deployment row, in
+  a workspace too, as before (a follow-up below).
+- **The ratchet** (`LITERAL_NONE`) rises once, by 50 in 14 modules, each module's calls in its note; the raw-access
+  allowlist (`test_ws_raw_access.py`) counts the agents stores' 37 of them (`AGENT_ACCESSORS`; the memory store is on
+  no accessor list).
+- Docs: `docs/multi-workspace.md` ticks S1c-b in the re-plan's S1c row, the 3h-S1c follow-up and the migration
+  table's Memory and objectives rows, adds a 7.224.00 row, and files the onboarding follow-up below as its own
+  item; `docs/playbooks.md` names `objectives_set` as the one signal read outside the request's scope.
+
+### Tests
+
+- `test_project_workspace_keyword.py`: the five modules in `GUARDED`. Red first, on 8edf185d5's stores with only
+  this test changed: 6 failed, 102 passed (`test_workspace_is_a_required_keyword` for each of the five,
+  `test_every_call_passes_its_workspace`: 177 production calls in 25 files); green after.
+- The tests that called these stores with the default or the old argument order name the scope: 310 more
+  `workspace=None` in test files (the calls, the dataclass constructions and the pinned calls together; the
+  deployment's, as before), the positional ones the keyword form; the store stubs that the memory tests read through
+  answer only the deployment's call (`_deployment_only`: any other scope fails the test, so the read scope stays
+  pinned); the pinned calls (`assert_called_once_with`) expect `workspace=None` where the code now names it; the
+  extractor's route-table test checks that each kind reaches its processor with the message's workspace (the
+  entries are lambdas now).
+- `test_ws_raw_access.py`: ten modules' entries move with the agents stores' calls (+37), each with its note.
+- Runs (the owner's pinned form): the shared, API, agents, memory, briefing and jobs tests, 35985 passed; the
+  Python static checks (ruff, vulture, pyright, the test checks) green.
+
+### Tenet check
+
+Tenets touched: Trust (TENETS.md tenet 6, a workspace's data stays its own): the participants' layer, the memory,
+the agents and a person's own objectives can no longer be called without their scope, so a call that forgets one
+fails before it reaches the deployment's rows.
+
+- T1-T6: no route, key or stored row changes; the deployment's calls are spelled out. S1-S7: no request, partition
+  or read added. O1-O4 untouched.
+- The bet: the migration's prerequisite for the memory and agents families and the participants' layer.
+
+What it is not: no route or job threading (the memory and agents routes keep their scope as they had it); not Radar
+or `category_gate.py` (S1c-c, the owner's decision); no change to the guard's rules. Follow-ups: `shared/onboarding.py`
+reads the person's deployment objectives row for its "objectives set" signal in a workspace too, where the other
+signals read the workspace's: reading the workspace's row would change what onboarding shows there, so it is left
+as it was and marked; and the guard's known blind spot "a name rebound" hid a test helper's memory calls
+(`api/test/cross_workspace_worlds.py` binds `store` to the memory store and then to the agents store), fixed here by
+hand (tests are not in the guard's scan).
+
 ## [7.223.00] - 2026-12-02
 
 A refresh never skips a package that already has a knowledge pack, a note reaches the package it is about, and every

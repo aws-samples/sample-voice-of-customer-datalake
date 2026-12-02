@@ -130,10 +130,10 @@ class TestIdsAndKeys:
         assert store.is_run_id(value) is expected
 
     def test_row_keys(self) -> None:
-        assert store.agent_key('ag_1') == {'pk': 'AGENT#ag_1', 'sk': 'META'}
-        assert store.run_key('ag_1', 'ar_2') == {'pk': 'AGENT#ag_1', 'sk': 'RUN#ar_2'}
-        assert store.workflow_current_key('wf_3') == {'pk': 'WORKFLOW#wf_3', 'sk': 'CURRENT'}
-        assert store.workflow_revision_key('wf_3', 42) == {'pk': 'WORKFLOW#wf_3', 'sk': 'REV#000042'}
+        assert store.agent_key('ag_1', workspace=None) == {'pk': 'AGENT#ag_1', 'sk': 'META'}
+        assert store.run_key('ag_1', 'ar_2', workspace=None) == {'pk': 'AGENT#ag_1', 'sk': 'RUN#ar_2'}
+        assert store.workflow_current_key('wf_3', workspace=None) == {'pk': 'WORKFLOW#wf_3', 'sk': 'CURRENT'}
+        assert store.workflow_revision_key('wf_3', 42, workspace=None) == {'pk': 'WORKFLOW#wf_3', 'sk': 'REV#000042'}
 
 
 class TestClockValues:
@@ -230,7 +230,7 @@ class TestIndexPagination:
             {'LastEvaluatedKey': {'pk': 'b'}},
             {'Items': [{'id': 2}, {'id': 3}]},
         ]
-        assert store.list_agents(table) == [{'id': 1}, {'id': 2}, {'id': 3}]
+        assert store.list_agents(table, workspace=None) == [{'id': 1}, {'id': 2}, {'id': 3}]
         condition = Key('gsi1pk').eq('AGENTS')
         assert [call.kwargs for call in table.query.call_args_list] == [
             {'IndexName': 'gsi1-by-agents-listing', 'KeyConditionExpression': condition},
@@ -248,7 +248,7 @@ class TestIndexPagination:
         logger = MagicMock()
         with patch.object(store, 'logger', logger), \
                 pytest.raises(ServiceError, match=r'^Could not list agents\. Please retry\.$'):
-            store.list_agents(table)
+            store.list_agents(table, workspace=None)
         logger.exception.assert_called_once_with('Agents store: list agents failed',
                                                  extra={'error_type': type(error).__name__})
 

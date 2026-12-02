@@ -329,8 +329,9 @@ def create_item(table: Any, scope: WorkspaceScope | None, new: NewItem, actor: A
         slug = new.slug if attempt == 0 else f'{new.slug[:60]}-{attempt + 1}'
         row = _new_row(scope, item_id, new, slug, actor)
         try:
-            transact(table, scope, [_count_entry(scope, 1), _slug_entry(scope, slug, item_id),
-                                    {'Put': {'Item': row, 'ConditionExpression': 'attribute_not_exists(pk)'}}])
+            transact(table, [_count_entry(scope, 1), _slug_entry(scope, slug, item_id),
+                             {'Put': {'Item': row, 'ConditionExpression': 'attribute_not_exists(pk)'}}],
+                     workspace=scope)
         except ClientError as exc:
             refusal = _refusal(exc)
             if refusal == 'count':
@@ -388,7 +389,7 @@ def update_item(table: Any, scope: WorkspaceScope | None, item: Mapping[str, Any
         entries += [_slug_entry(scope, changes['slug'], item_id),
                     {'Delete': {'Key': slug_key(old_slug, workspace=scope)}}]
     try:
-        transact(table, scope, entries)
+        transact(table, entries, workspace=scope)
     except ClientError as exc:
         codes = cancellation_codes(exc)
         if codes and codes[0] == CONDITION_FAILED:
@@ -413,7 +414,7 @@ def delete_item_rows(table: Any, scope: WorkspaceScope | None, item: Mapping[str
                                    'ConditionExpression': 'attribute_not_exists(pk) OR item_id = :id',
                                    'ExpressionAttributeValues': {':id': item_id}}})
     try:
-        transact(table, scope, entries)
+        transact(table, entries, workspace=scope)
     except ClientError as exc:
         if cancellation_codes(exc)[:1] == [CONDITION_FAILED]:
             raise NotFoundError('Library item not found') from exc

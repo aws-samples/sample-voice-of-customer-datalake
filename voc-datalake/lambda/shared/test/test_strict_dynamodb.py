@@ -127,7 +127,7 @@ def _key_names(kwargs: dict[str, Any]) -> set[str]:
 
 def test_list_personal_keeps_the_sk_prefix_in_the_key_condition() -> None:
     table = _recording_table()
-    memory_store.list_personal(table, 'sub-1', 'active', kind='product', q='checkout')
+    memory_store.list_personal(table, 'sub-1', 'active', kind='product', q='checkout', workspace=None)
     [kwargs] = _assert_valid_queries(table)
     assert _key_names(kwargs) == {'pk', 'sk'}
 
@@ -144,14 +144,14 @@ def test_every_memory_read_sends_a_valid_query(monkeypatch: pytest.MonkeyPatch) 
     """list_company / query_status / count_status / query_partition / retrieve / related_live."""
     monkeypatch.setattr(memory_store, 'embed_text', lambda _text: [0.0] * 4)
     table = _recording_table()
-    memory_store.list_company(table, 'active', kind='product', q='late', limit=10, start_key=None)
-    memory_store.query_status(table, 'company', 'proposed', attributes=memory_store.LIST_ATTRIBUTES)
-    memory_store.count_status(table, 'company', 'conflict')
+    memory_store.list_company(table, 'active', kind='product', q='late', limit=10, start_key=None, workspace=None)
+    memory_store.query_status(table, 'company', 'proposed', attributes=memory_store.LIST_ATTRIBUTES, workspace=None)
+    memory_store.count_status(table, 'company', 'conflict', workspace=None)
     memory_store.query_partition(table, memory_store.IMPORT_PK)
     memory_store.clear_pool_cache()
-    memory_store.retrieve(table, 'checkout', caller_sub='sub-1', include_personal=True, k=3)
+    memory_store.retrieve(table, 'checkout', caller_sub='sub-1', include_personal=True, k=3, workspace=None)
     memory_store.clear_pool_cache()
-    memory_store.related_live(table, 'checkout', caller_sub='sub-1')
+    memory_store.related_live(table, 'checkout', caller_sub='sub-1', workspace=None)
     memory_store.clear_pool_cache()
     calls = _assert_valid_queries(table)
     assert len(calls) == 8  # retrieve and related_live each read company + personal

@@ -782,7 +782,7 @@ OWNER_LISTS: Final = {
     # Each member who saved objectives in the workspace, a former one too (shared/ws_repo.py user_context_owners_pk),
     # each naming their WS#{ws}#USERCTX#{sub} (shared/company_context.py).
     'user_contexts': OwnerList('aggregates', lambda ctx: ctx.aggregates, user_context_owners_pk,
-                               _per_sub(lambda sub, scope: my_context_key(sub, scope)['pk'])),
+                               _per_sub(lambda sub, scope: my_context_key(sub, workspace=scope)['pk'])),
     # Each person who ever kept a conversation in the workspace, a former member too (shared/ws_repo.py
     # conversants_pk; each writer lists its owner before it writes a conversation, shared/conversations.py), each
     # naming their WS#{ws}#USER#{sub} (its CONV# and RUNCANCEL# rows), never the deployment's USER#{sub}. Read for

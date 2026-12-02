@@ -53,9 +53,8 @@ def archive(table, item: Mapping[str, Any], reason: str, now: datetime) -> bool:
             return False
         raise
     workspace = partition_scope(item.get('pk'))
-    in_workspace: dict[str, Any] = {} if workspace is None else {'workspace': workspace}
     store.append_event(table, str(item.get('memory_id')), 'archived', detail={'reason': reason}, now=now,
-                       **in_workspace)
+                       workspace=workspace)
     return True
 
 
@@ -96,10 +95,9 @@ def _sweep_one(table, now: datetime, time_left_ms, workspace: WorkspaceScope | N
                archived: dict[str, int]) -> tuple[int, bool]:
     """One partition set's sweep (the deployment's, or a workspace's): ``(checked, stopped on the time budget)``."""
     checked = 0
-    options: dict[str, Any] = {} if workspace is None else {'workspace': workspace}
     for scope in policy.SCOPES:
         for status in SWEPT_STATUSES:
-            for item in store.query_status(table, scope, status, attributes=DECISION_ATTRIBUTES, **options):
+            for item in store.query_status(table, scope, status, attributes=DECISION_ATTRIBUTES, workspace=workspace):
                 if time_left_ms() < SAFETY_MARGIN_MS:
                     logger.warning('Memory retention stopped on its time budget')
                     return checked, True

@@ -338,23 +338,23 @@ class TestReadsUseTheDocumentedKeys:
     def test_company_context_read(self):
         table = _table({('SETTINGS#company_context', 'config'): {
             'vision': 'V', 'objectives': [{'id': 'a'}, 'junk'], 'updated_at': 'u', 'updated_by_username': 'n'}})
-        assert cc.get_company_context(table) == {
+        assert cc.get_company_context(table, workspace=None) == {
             'vision': 'V', 'objectives': [{'id': 'a'}], 'updated_at': 'u', 'updated_by_username': 'n'}
         table.get_item.assert_called_once_with(Key={'pk': 'SETTINGS#company_context', 'sk': 'config'})
 
     def test_malformed_company_row_reads_as_defaults(self):
         table = _table({('SETTINGS#company_context', 'config'): {'vision': 5, 'objectives': 'x'}})
-        assert cc.get_company_context(table) == {
+        assert cc.get_company_context(table, workspace=None) == {
             'vision': '', 'objectives': [], 'updated_at': None, 'updated_by_username': None}
 
     def test_non_dict_item_reads_as_empty(self):
         table = MagicMock()
         table.get_item.return_value = {'Item': ['not', 'a', 'dict']}
-        assert cc.get_my_context(table, 's') == {'objectives': [], 'updated_at': None}
+        assert cc.get_my_context(table, 's', workspace=None) == {'objectives': [], 'updated_at': None}
 
     def test_my_context_read(self):
         table = _table({('USERCTX#sub-1', 'config'): {'objectives': [{'id': 'a'}], 'updated_at': 'u'}})
-        assert cc.get_my_context(table, 'sub-1') == {'objectives': [{'id': 'a'}], 'updated_at': 'u'}
+        assert cc.get_my_context(table, 'sub-1', workspace=None) == {'objectives': [{'id': 'a'}], 'updated_at': 'u'}
         table.get_item.assert_called_once_with(Key={'pk': 'USERCTX#sub-1', 'sk': 'config'})
 
     def test_get_reference(self):

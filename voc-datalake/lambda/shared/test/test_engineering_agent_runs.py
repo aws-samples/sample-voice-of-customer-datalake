@@ -167,12 +167,12 @@ def test_what_came_of_a_start(client: Lambda, outcome: str, message: str) -> Non
 def _engineering_agent(env: Any, **settings: Any) -> tuple[dict, dict]:
     """A disabled bug agent on ``shop`` with its flow saved with a budget; the agent and the connection row."""
     flow = store.create_workflow(env.agents, {**seeded_flow('bug-fixer'), 'budget': {'monthly_usd': 80}}, created_by='admin',
-                                 username='alice', now=NOW)
+                                 username='alice', now=NOW, workspace=None)
     fields = store.normalize_agent({
         'name': 'Bug fixer', 'scope': {'all': True}, 'instructions': 'Keep fixes small.',
         'engineering': {'connection': 'shop', 'language': 'python', **settings}}, CATEGORIES)
     fields['workflow_id'] = flow['workflow_id']
-    return store.create_agent(env.agents, fields, created_by='admin-sub', now=NOW), ROW
+    return store.create_agent(env.agents, fields, created_by='admin-sub', now=NOW, workspace=None), ROW
 
 
 def _start(**overrides: Any) -> eng_runs.AgentStart:
@@ -188,13 +188,13 @@ def test_an_engineering_runs_end_ends_its_agents_run_once_and_frees_the_lock_but
     """7.50.03: a person's Stop ends the agent's run at once (the API); the heartbeat's heal does the same later."""
     with agents_env() as env:
         agent, row = _engineering_agent(env)
-        started = eng_runs.start_agent_run(env.agents, agent, store.get_workflow(env.agents, agent['workflow_id']),
+        started = eng_runs.start_agent_run(env.agents, agent, store.get_workflow(env.agents, agent['workflow_id'], workspace=None),
                                            row, _start(), client=Lambda(), function='voc-engineering-start', now=NOW)
         assert started.run is not None
         run_id = started.run['run_id']
         assert eng_runs.end_agent_run(env.agents, agent['agent_id'], run_id, status, now=NOW) is True
         assert eng_runs.end_agent_run(env.agents, agent['agent_id'], run_id, status, now=NOW) is False   # (once)
-        run = store.get_run(env.agents, agent['agent_id'], run_id)
+        run = store.get_run(env.agents, agent['agent_id'], run_id, workspace=None)
         assert run is not None
         assert (run['status'], stored_agent(env.agents, agent['agent_id']).get('active_run_id')) == (ended, None)
         # (one run per issue, ever: the issue's claim stays; only Run now {issue} reruns it)
@@ -210,12 +210,12 @@ def test_an_agents_run_claims_its_issue_with_the_run_and_invokes_the_start_as_it
     with agents_env() as env:
         agent, row = _engineering_agent(env)
         client = Lambda()
-        started = eng_runs.start_agent_run(env.agents, agent, store.get_workflow(env.agents, agent['workflow_id']),
+        started = eng_runs.start_agent_run(env.agents, agent, store.get_workflow(env.agents, agent['workflow_id'], workspace=None),
                                            row, _start(), client=client, function='voc-engineering-start', now=NOW)
         assert started.answer is not None
         assert started.answer.outcome == 'started'
         assert started.run is not None
-        run = store.get_run(env.agents, agent['agent_id'], started.run['run_id'])
+        run = store.get_run(env.agents, agent['agent_id'], started.run['run_id'], workspace=None)
         assert run is not None
         assert (run['status'], run['kind'], run['issue']) == ('running', 'engineering',
                                                               {'repository': 'example-org/shop', 'number': 7})
@@ -230,7 +230,7 @@ def test_an_agents_run_claims_its_issue_with_the_run_and_invokes_the_start_as_it
         # One run per issue, ever: the next start of it is refused before anything is written.
         store.release_lock(env.agents, agent['agent_id'], run['run_id'], 'completed')
         with pytest.raises(store.IssueClaimed):
-            eng_runs.start_agent_run(env.agents, agent, store.get_workflow(env.agents, agent['workflow_id']), row,
+            eng_runs.start_agent_run(env.agents, agent, store.get_workflow(env.agents, agent['workflow_id'], workspace=None), row,
                                      _start(), client=client, function='voc-engineering-start', now=NOW)
         assert len(client.sent) == 1
 
@@ -238,7 +238,7 @@ def test_an_agents_run_claims_its_issue_with_the_run_and_invokes_the_start_as_it
 def test_a_run_now_reruns_a_claimed_issue_and_keeps_the_first_claim() -> None:
     with agents_env() as env:
         agent, row = _engineering_agent(env)
-        workflow = store.get_workflow(env.agents, agent['workflow_id'])
+        workflow = store.get_workflow(env.agents, agent['workflow_id'], workspace=None)
         first = eng_runs.start_agent_run(env.agents, agent, workflow, row, _start(), client=Lambda(),
                                          function='f', now=NOW)
         assert first.run is not None
@@ -255,11 +255,11 @@ def test_a_refused_start_fails_the_agents_run_and_keeps_the_claim() -> None:
     with agents_env() as env:
         agent, row = _engineering_agent(env)
         started = eng_runs.start_agent_run(
-            env.agents, agent, store.get_workflow(env.agents, agent['workflow_id']), row, _start(),
+            env.agents, agent, store.get_workflow(env.agents, agent['workflow_id'], workspace=None), row, _start(),
             client=Lambda(error='RuntimeRefused', message='issue #7 of example-org/shop is closed'), function='f',
             now=NOW)
         assert started.run is not None
-        run = store.get_run(env.agents, agent['agent_id'], started.run['run_id'])
+        run = store.get_run(env.agents, agent['agent_id'], started.run['run_id'], workspace=None)
         assert run is not None
         assert (run['status'], run['error']) == ('failed', 'issue #7 of example-org/shop is closed')
         assert stored_agent(env.agents, agent['agent_id']).get('active_run_id') is None
@@ -270,14 +270,14 @@ def test_a_flow_without_a_budget_or_a_goal_over_its_limit_writes_nothing() -> No
     with agents_env() as env:
         agent, row = _engineering_agent(env)
         definition = {key: value for key, value in seeded_flow('bug-fixer').items() if key != 'budget'}
-        unbudgeted = store.create_workflow(env.agents, definition, created_by='a', username='a', now=NOW)
+        unbudgeted = store.create_workflow(env.agents, definition, created_by='a', username='a', now=NOW, workspace=None)
         with pytest.raises(ConflictError, match='no monthly budget'):
             eng_runs.start_agent_run(env.agents, agent, unbudgeted, row, _start(), client=Lambda(), function='f',
                                      now=NOW)
         with pytest.raises(ValidationError, match='over 500'):
-            eng_runs.start_agent_run(env.agents, agent, store.get_workflow(env.agents, agent['workflow_id']), row,
+            eng_runs.start_agent_run(env.agents, agent, store.get_workflow(env.agents, agent['workflow_id'], workspace=None), row,
                                      _start(sentence='x' * 490), client=Lambda(), function='f', now=NOW)
-        assert store.list_runs(env.agents, agent['agent_id'], limit=5)[0] == []
+        assert store.list_runs(env.agents, agent['agent_id'], limit=5, workspace=None)[0] == []
 
 
 #: A fine-grained connection whose token expired (7.60.00): a flow that pushes is refused on it.
@@ -286,9 +286,9 @@ EXPIRED = {**ROW, 'connection_kind': 'fine_grained', 'credential_set': True, 'to
 
 def _nothing_held(env: Any, agent_id: str) -> list[Any]:
     """[the agent's runs, its lock, whether issue #7 is claimed]."""
-    agent = store.get_agent(env.agents, agent_id)
+    agent = store.get_agent(env.agents, agent_id, workspace=None)
     assert agent is not None
-    return [store.list_runs(env.agents, agent_id, limit=5)[0], agent.get('active_run_id'),
+    return [store.list_runs(env.agents, agent_id, limit=5, workspace=None)[0], agent.get('active_run_id'),
             store.issue_claimed(env.agents, 'example-org/shop', 7)]
 
 
@@ -300,7 +300,7 @@ def test_an_agents_start_on_an_expired_token_writes_nothing_when_its_flow_pushes
         assert eng_runs.stored_flow(stored_workflow(env.agents, agent['workflow_id'])).pushes is True
         client = Lambda()
         with pytest.raises(ConflictError, match='expired') as refused:
-            eng_runs.start_agent_run(env.agents, agent, store.get_workflow(env.agents, agent['workflow_id']), EXPIRED,
+            eng_runs.start_agent_run(env.agents, agent, store.get_workflow(env.agents, agent['workflow_id'], workspace=None), EXPIRED,
                                      _start(), client=client, function='f', now=NOW)
         # (the code the heartbeat skips on: review round 1, F5)
         assert refused.value.code == eng_runs.EXPIRED_CONNECTION_CODE == 'token_expired'
@@ -329,7 +329,7 @@ def _calling_flow(env: Any, called: str) -> dict:
                              'data': {'title': 'End', 'params': {}}}],
                   'edges': [{'id': 'a', 'source': 'start', 'target': 'fix'},
                             {'id': 'b', 'source': 'fix', 'target': 'end'}]}
-    return store.create_workflow(env.agents, definition, created_by='admin', username='alice', now=NOW)
+    return store.create_workflow(env.agents, definition, created_by='admin', username='alice', now=NOW, workspace=None)
 
 
 def test_a_run_starts_from_its_flow_with_the_calls_expanded_and_records_them() -> None:
@@ -340,7 +340,7 @@ def test_a_run_starts_from_its_flow_with_the_calls_expanded_and_records_them() -
         called = stored_workflow(env.agents, agent['workflow_id'])
         caller = _calling_flow(env, f'{called["workflow_id"]}@1')
         agent = store.update_agent(env.agents, agent['agent_id'], {'workflow_id': caller['workflow_id']},
-                                   updated_by='admin-sub', now=NOW)
+                                   updated_by='admin-sub', now=NOW, workspace=None)
         client = Lambda()
         started = eng_runs.start_agent_run(env.agents, agent, caller, row, _start(), client=client, function='f',
                                            now=NOW)
@@ -352,7 +352,7 @@ def test_a_run_starts_from_its_flow_with_the_calls_expanded_and_records_them() -
         assert types['fix.pr'] == 'stop_at_pr'
         recorded = [{'step': 'fix', 'flow': called['workflow_id'], 'revision': 1}]
         assert sent['nodes'][0]['data']['params']['expansion'] == recorded
-        run = store.get_run(env.agents, agent['agent_id'], started.run['run_id'])
+        run = store.get_run(env.agents, agent['agent_id'], started.run['run_id'], workspace=None)
         assert run is not None
         assert store.run_view(run)['expansion'] == recorded
 
@@ -388,7 +388,7 @@ def test_a_flow_whose_call_cannot_be_expanded_never_starts() -> None:
         with pytest.raises(ConflictError, match='not a saved revision'):
             eng_runs.start_agent_run(env.agents, agent, caller, row, _start(), client=client, function='f', now=NOW)
         assert client.sent == []
-        assert store.list_runs(env.agents, agent['agent_id'], limit=5)[0] == []
+        assert store.list_runs(env.agents, agent['agent_id'], limit=5, workspace=None)[0] == []
         # (read without a reader, its calls stay in: such a flow is refused before the start is asked)
         unexpanded = eng_runs.stored_flow(caller)
         assert (unexpanded.calls, unexpanded.expansion) == (1, ())

@@ -15,7 +15,8 @@ status partition reads newest-touched first and retention can bound by age.
 
 A workspace's memories (docs/multi-workspace.md, "Request flow": memory) are the same rows inside its partitions: every key above
 with the workspace's prefix, ``WS#{ws}#MEM#company``, ``WS#{ws}#MEMSTATUS#…``, ``WS#{ws}#MEMEVT#…``,
-``WS#{ws}#MEMCURSOR``, ``WS#{ws}#MEMIMPORT``. The builders take an optional ``workspace``; every operation on a stored
+``WS#{ws}#MEMCURSOR``, ``WS#{ws}#MEMIMPORT``. The builders and reads take ``workspace`` keyword-only with no default
+(since S1c-b, the store guard; the deployment's calls say ``workspace=None``); every operation on a stored
 key or row reads its workspace from that key's ``pk`` (shared/ws_repo.py ``partition_scope``) and goes through the
 layer's view of the table (shared/ingest_tables.py ``table_view``: the table itself for a deployment key, the same
 calls as before; ``ws_table`` for a workspace's, which refuses a key outside it before DynamoDB). Objective alignment
@@ -121,26 +122,20 @@ def get_memory_table():
     return _table_cache[name]
 
 
-def workspace_kwargs(workspace: WorkspaceScope | None) -> dict[str, Any]:
-    """``workspace=`` for a workspace's memory, nothing for the deployment's (its calls as they always were): what
-    a caller passes on to this module's functions."""
-    return {} if workspace is None else {'workspace': workspace}
-
-
 def _view(table: Any, pk: object) -> Any:
     """``table`` as the partition ``pk`` reaches it: itself for a deployment key, the workspace's view for one of a
     workspace's (see the module docstring)."""
     return table_view(partition_scope(pk), table)
 
 
-def company_pk(workspace: WorkspaceScope | None = None) -> str:
+def company_pk(*, workspace: WorkspaceScope | None) -> str:
     """The company scope's partition: the deployment's, or the workspace's."""
     return scoped_pk(workspace, COMPANY_PK)
 
 
-def scope_pk(scope: str, owner_sub: str | None, workspace: WorkspaceScope | None = None) -> str:
+def scope_pk(scope: str, owner_sub: str | None, *, workspace: WorkspaceScope | None) -> str:
     if scope == policy.SCOPE_COMPANY:
-        return company_pk(workspace)
+        return company_pk(workspace=workspace)
     if not owner_sub:
         raise ValueError('a personal memory needs an owner')
     return scoped_pk(workspace, f'{PERSONAL_PK_PREFIX}{owner_sub}')
@@ -150,7 +145,7 @@ def memory_key(pk: str, memory_id: str) -> dict[str, str]:
     return {'pk': pk, 'sk': f'{MEMORY_SK_PREFIX}{memory_id}'}
 
 
-def status_partition(scope: str, status: str, workspace: WorkspaceScope | None = None) -> str:
+def status_partition(scope: str, status: str, *, workspace: WorkspaceScope | None) -> str:
     return scoped_pk(workspace, f'MEMSTATUS#{scope}#{status}')
 
 
@@ -228,14 +223,16 @@ class Candidate:
     retention: str = policy.RETENTION_DECAY
     expires_at: str | None = None
     categories: list[str] = field(default_factory=list)
-    #: The workspace the memory is learned in (None: the deployment's).
-    workspace: WorkspaceScope | None = None
+    #: The workspace the memory is learned in (None: the deployment's). Required, keyword-only (S1c-b): a candidate
+    #: built without naming its scope fails, never falls back to the deployment (the guard cannot read a dataclass's
+    #: generated ``__init__``, so the field itself holds the rule).
+    workspace: WorkspaceScope | None = field(kw_only=True)
 
 
 def build_item(candidate: Candidate, *, memory_id: str, status: str, vector: list[float],
                aligned_ids: list[str], conflicts_with: Iterable[str] = (), now: datetime) -> dict:
     stamp = now_iso(now)
-    pk = scope_pk(candidate.scope, candidate.owner_sub, candidate.workspace)
+    pk = scope_pk(candidate.scope, candidate.owner_sub, workspace=candidate.workspace)
     item: dict[str, Any] = {
         **memory_key(pk, memory_id),
         'memory_id': memory_id,
@@ -258,7 +255,7 @@ def build_item(candidate: Candidate, *, memory_id: str, status: str, vector: lis
         'conflicts_with': list(conflicts_with),
         'tombstoned': False,
         'aligned_objective_ids': aligned_ids,
-        'gsi1pk': status_partition(candidate.scope, status, candidate.workspace),
+        'gsi1pk': status_partition(candidate.scope, status, workspace=candidate.workspace),
         'gsi1sk': stamp,
     }
     if candidate.owner_sub and candidate.scope == policy.SCOPE_PERSONAL:
@@ -351,12 +348,12 @@ def query_partition(table, pk: str, *, sk_prefix: str | None = None) -> list[dic
 
 
 def query_status(table, scope: str, status: str, *, attributes: Iterable[str] | None = None,
-                 workspace: WorkspaceScope | None = None) -> list[dict]:
+                 workspace: WorkspaceScope | None) -> list[dict]:
     """Every memory of ``scope`` in ``status`` via gsi1 (paginated), optionally projected."""
     kwargs: dict[str, Any] = {'IndexName': GSI1_INDEX}
     if attributes:
         kwargs['ProjectionExpression'], kwargs['ExpressionAttributeNames'] = _projection(attributes)
-    partition = status_partition(scope, status, workspace)
+    partition = status_partition(scope, status, workspace=workspace)
     if workspace is not None:
         return _workspace_rows(workspace, table, 'gsi1pk', partition, **kwargs)
     return query_all(table, {**kwargs, 'KeyConditionExpression': Key('gsi1pk').eq(partition)})
@@ -367,15 +364,15 @@ def get_item(table, key: Mapping[str, str]) -> dict | None:
     return item if isinstance(item, dict) else None
 
 
-def locate(table, memory_id: object, caller_sub: str | None, workspace: WorkspaceScope | None = None) -> dict | None:
+def locate(table, memory_id: object, caller_sub: str | None, *, workspace: WorkspaceScope | None) -> dict | None:
     """A memory the caller may address by id: company, else the caller's own personal (``workspace``'s with one).
 
     ``memory_id`` may come straight off a request path, hence ``object``."""
     if not isinstance(memory_id, str) or not memory_id.startswith('mem_') or len(memory_id) > 40:
         return None
-    found = get_item(table, memory_key(company_pk(workspace), memory_id))
+    found = get_item(table, memory_key(company_pk(workspace=workspace), memory_id))
     if found is None and caller_sub:
-        found = get_item(table, memory_key(scope_pk(policy.SCOPE_PERSONAL, caller_sub, workspace), memory_id))
+        found = get_item(table, memory_key(scope_pk(policy.SCOPE_PERSONAL, caller_sub, workspace=workspace), memory_id))
     return found
 
 
@@ -429,7 +426,7 @@ def put_new(table, item: Mapping[str, Any]) -> None:
 
 def append_event(table, memory_id: str, action: str, *, actor: str | None = None,
                  detail: Mapping[str, Any] | None = None, now: datetime | None = None,
-                 workspace: WorkspaceScope | None = None) -> None:
+                 workspace: WorkspaceScope | None) -> None:
     """One audit row (``workspace``'s for a memory of one). ``actor`` is a supporter hash (never a sub); no
     statement text."""
     stamp = now_iso(now)
@@ -452,7 +449,8 @@ def set_fields(table, item: Mapping[str, Any], fields: Mapping[str, Any], *, now
     stamp = now_iso(now)
     values = {**fields, 'updated_at': stamp}
     if 'status' in fields:
-        values['gsi1pk'] = status_partition(str(item.get('scope')), str(fields['status']), partition_scope(item['pk']))
+        values['gsi1pk'] = status_partition(str(item.get('scope')), str(fields['status']),
+                                            workspace=partition_scope(item['pk']))
     clause, names, placeholders = set_clause(values)
     response = _view(table, item['pk']).update_item(
         item_key(item),
@@ -482,7 +480,8 @@ def reinforce(table, item: Mapping[str, Any], supporter: str, source: Mapping[st
         sets += ['#st = :active', 'gsi1pk = :gpk']
         names['#st'] = 'status'
         values[':active'] = policy.STATUS_ACTIVE
-        values[':gpk'] = status_partition(str(item.get('scope')), policy.STATUS_ACTIVE, partition_scope(item['pk']))
+        values[':gpk'] = status_partition(str(item.get('scope')), policy.STATUS_ACTIVE,
+                                          workspace=partition_scope(item['pk']))
     if source:
         sets.append('sources = list_append(if_not_exists(sources, :empty), :src)')
         values[':empty'] = []
@@ -512,7 +511,7 @@ def reinforce(table, item: Mapping[str, Any], supporter: str, source: Mapping[st
         )
     _trim_sources(table, item, source)
     append_event(table, str(item.get('memory_id')), 'reinforced' if added else 'refreshed', actor=supporter, now=now,
-                 **workspace_kwargs(partition_scope(item.get('pk'))))
+                 workspace=partition_scope(item.get('pk')))
     return added
 
 
@@ -565,7 +564,7 @@ def link_conflicts(table, memory_id: str, others: Iterable[str], pool_by_id: Map
             continue
         set_fields(table, other, {'conflicts_with': [*linked, memory_id]}, now=now)
         append_event(table, other_id, 'conflict_linked', detail={'with': memory_id}, now=now,
-                     **workspace_kwargs(partition_scope(other.get('pk'))))
+                     workspace=partition_scope(other.get('pk')))
 
 
 # ── Objective alignment ──────────────────────────────────────────────────────
@@ -756,7 +755,7 @@ def write_automated(
             outcome.dropped += 1
             continue
         vector = embed_text(candidate.statement)
-        pk = scope_pk(candidate.scope, candidate.owner_sub, candidate.workspace)
+        pk = scope_pk(candidate.scope, candidate.owner_sub, workspace=candidate.workspace)
         close = nearest(pools.get(pk), vector, min_cosine=policy.RELATED_COSINE, limit=MAX_JUDGED_NEIGHBOURS)
         planned.append((candidate, gate, vector, pk, close))
     pairs = [(c.statement, str(row.get('statement') or '')) for c, _, _, _, close in planned for row, _ in close]
@@ -795,7 +794,7 @@ def _apply_decision(table, pools: Pools, candidate: Candidate, decision: policy.
     pools.add(pk, item, vector)
     append_event(table, memory_id, 'created', actor=candidate.supporter,
                  detail={'status': decision.status, 'reason': decision.reason, 'source_kind': candidate.source_kind},
-                 now=now, **workspace_kwargs(candidate.workspace))
+                 now=now, workspace=candidate.workspace)
     if decision.conflicts_with:
         link_conflicts(table, memory_id, decision.conflicts_with, pools.by_id(pk), now=now)
     outcome.memory_ids.append(memory_id)
@@ -819,7 +818,7 @@ def write_explicit(table, candidate: Candidate, *, status: str, aggregates_table
     """
     moment = now or datetime.now(UTC)
     vector = embed_text(candidate.statement)
-    pk = scope_pk(candidate.scope, candidate.owner_sub, candidate.workspace)
+    pk = scope_pk(candidate.scope, candidate.owner_sub, workspace=candidate.workspace)
     for row, _ in nearest(load_pool(table, pk), vector, min_cosine=policy.DEDUP_COSINE, limit=3):
         if row.get('tombstoned') or row.get('status') == policy.STATUS_ARCHIVED:
             continue
@@ -837,7 +836,7 @@ def write_explicit(table, candidate: Candidate, *, status: str, aggregates_table
     put_new(table, item)
     append_event(table, memory_id, 'created', actor=candidate.supporter,
                  detail={'status': status, 'source_kind': candidate.source_kind}, now=moment,
-                 **workspace_kwargs(candidate.workspace))
+                 workspace=candidate.workspace)
     _invalidate(pk)
     return item, False
 
@@ -882,7 +881,7 @@ def visible_to(scope: CategoryScope | None, row: Mapping[str, Any], hidden: Hidd
 def retrieve(table, query: str, *, caller_sub: str | None, include_personal: bool, k: int,
              scope: CategoryScope | None = None, now: datetime | None = None,
              related_floor: float = 0.2, kinds: Iterable[str] | None = None,
-             hidden: HiddenNames | None = None, workspace: WorkspaceScope | None = None) -> list[dict]:
+             hidden: HiddenNames | None = None, workspace: WorkspaceScope | None) -> list[dict]:
     """Top-``k`` active memories (company + the caller's personal) by the policy score.
 
     Marks the returned memories used. ``related_floor`` drops vectors that are
@@ -892,10 +891,10 @@ def retrieve(table, query: str, *, caller_sub: str | None, include_personal: boo
     """
     moment = now or datetime.now(UTC)
     vector = embed_text(query)
-    pool = [r for r in load_pool(table, company_pk(workspace), cached=True)
+    pool = [r for r in load_pool(table, company_pk(workspace=workspace), cached=True)
             if r.get('status') == policy.STATUS_ACTIVE and visible_to(scope, r, hidden)]
     if include_personal and caller_sub:
-        pool += [r for r in load_pool(table, scope_pk(policy.SCOPE_PERSONAL, caller_sub, workspace))
+        pool += [r for r in load_pool(table, scope_pk(policy.SCOPE_PERSONAL, caller_sub, workspace=workspace))
                  if r.get('status') == policy.STATUS_ACTIVE and visible_to(scope, r, hidden)]
     if kinds is not None:
         wanted = frozenset(kinds)
@@ -913,14 +912,14 @@ def retrieve(table, query: str, *, caller_sub: str | None, include_personal: boo
 
 def related_live(table, statement: str, *, caller_sub: str | None, limit: int = 5,
                  scope: CategoryScope | None = None, hidden: HiddenNames | None = None,
-                 workspace: WorkspaceScope | None = None) -> list[tuple[dict, float]]:
+                 workspace: WorkspaceScope | None) -> list[tuple[dict, float]]:
     """Live memories close to ``statement`` (company + caller's personal), for conflict checks."""
     vector = embed_text(statement)
     live = (policy.STATUS_ACTIVE, policy.STATUS_CONFLICT)
-    pool = [r for r in load_pool(table, company_pk(workspace), cached=True)
+    pool = [r for r in load_pool(table, company_pk(workspace=workspace), cached=True)
             if r.get('status') in live and visible_to(scope, r, hidden)]
     if caller_sub:
-        pool += [r for r in load_pool(table, scope_pk(policy.SCOPE_PERSONAL, caller_sub, workspace))
+        pool += [r for r in load_pool(table, scope_pk(policy.SCOPE_PERSONAL, caller_sub, workspace=workspace))
                  if r.get('status') in live and visible_to(scope, r, hidden)]
     return nearest(pool, vector, min_cosine=policy.RELATED_COSINE, limit=limit)
 
@@ -943,11 +942,11 @@ def _list_filter(kind: str | None, q: str | None):
 
 def list_company(table, status: str, *, kind: str | None, q: str | None, limit: int,
                  start_key: Mapping[str, str] | None,
-                 workspace: WorkspaceScope | None = None) -> tuple[list[dict], dict | None]:
+                 workspace: WorkspaceScope | None) -> tuple[list[dict], dict | None]:
     """One page of company memories in ``status``, most recently touched first (``workspace``'s with one: a page
     token outside it is refused before DynamoDB)."""
     projection, names = _projection(LIST_ATTRIBUTES)
-    partition = status_partition(policy.SCOPE_COMPANY, status, workspace)
+    partition = status_partition(policy.SCOPE_COMPANY, status, workspace=workspace)
     kwargs: dict[str, Any] = {
         'IndexName': GSI1_INDEX,
         'ScanIndexForward': False, 'Limit': limit,
@@ -969,14 +968,14 @@ def list_company(table, status: str, *, kind: str | None, q: str | None, limit: 
 
 
 def list_personal(table, owner_sub: str, status: str, *, kind: str | None, q: str | None,
-                  workspace: WorkspaceScope | None = None) -> list[dict]:
+                  workspace: WorkspaceScope | None) -> list[dict]:
     """Every personal memory of the owner in ``status``, most recently touched first (``workspace``'s with one)."""
     projection, names = _projection(LIST_ATTRIBUTES)
     condition = Attr('status').eq(status)
     extra = _list_filter(kind, q)
     if extra is not None:
         condition = condition & extra
-    pk = scope_pk(policy.SCOPE_PERSONAL, owner_sub, workspace)
+    pk = scope_pk(policy.SCOPE_PERSONAL, owner_sub, workspace=workspace)
     if workspace is None:
         rows = query_all(table, {
             'KeyConditionExpression': partition_key_condition(pk, MEMORY_SK_PREFIX),
@@ -990,8 +989,8 @@ def list_personal(table, owner_sub: str, status: str, *, kind: str | None, q: st
     return rows
 
 
-def count_status(table, scope: str, status: str, workspace: WorkspaceScope | None = None) -> int:
-    partition = status_partition(scope, status, workspace)
+def count_status(table, scope: str, status: str, *, workspace: WorkspaceScope | None) -> int:
+    partition = status_partition(scope, status, workspace=workspace)
     kwargs: dict[str, Any] = {'IndexName': GSI1_INDEX, 'Select': 'COUNT'}
     if workspace is None:
         kwargs['KeyConditionExpression'] = Key('gsi1pk').eq(partition)
@@ -1068,30 +1067,30 @@ def merge_memories(table, items: list[Mapping[str, Any]], statement: str, *, act
         merged.pop('expires_at', None)
     put_new(table, merged)
     append_event(table, memory_id, 'merged', actor=actor, detail={'from': merged['merged_from']}, now=now,
-                 **workspace_kwargs(workspace))
+                 workspace=workspace)
     for item in items:
         set_fields(table, item, {'status': policy.STATUS_ARCHIVED, 'merged_into': memory_id,
                                  'archived_reason': 'merged', 'conflicts_with': []}, now=now)
         append_event(table, str(item.get('memory_id')), 'merged_into', actor=actor, detail={'into': memory_id},
-                     now=now, **workspace_kwargs(workspace))
+                     now=now, workspace=workspace)
     return merged
 
 
 # ── Session cursors + import records ─────────────────────────────────────────
-def cursor_key(session_id: str, workspace: WorkspaceScope | None = None) -> dict[str, str]:
+def cursor_key(session_id: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
     return {'pk': scoped_pk(workspace, CURSOR_PK), 'sk': f'{CURSOR_SK_PREFIX}{session_id}'}
 
 
-def get_cursors(table, session_ids: list[str], workspace: WorkspaceScope | None = None) -> dict[str, dict]:
+def get_cursors(table, session_ids: list[str], *, workspace: WorkspaceScope | None) -> dict[str, dict]:
     """``{session_id: cursor}`` via BatchGetItem (chunks of 100, unprocessed retried); a workspace's one GetItem
     each through its view (the layer has no batch read on this branch yet)."""
     if workspace is not None:
-        found = {session_id: get_item(table, cursor_key(session_id, workspace)) for session_id in session_ids}
+        found = {session_id: get_item(table, cursor_key(session_id, workspace=workspace)) for session_id in session_ids}
         return {session_id: row for session_id, row in found.items() if row is not None}
     out: dict[str, dict] = {}
     client = table.meta.client
     for start in range(0, len(session_ids), 100):
-        keys = [cursor_key(s) for s in session_ids[start:start + 100]]
+        keys = [cursor_key(s, workspace=workspace) for s in session_ids[start:start + 100]]
         request = {table.name: {'Keys': keys}}
         for _ in range(5):
             response = client.batch_get_item(RequestItems=request)
@@ -1104,10 +1103,10 @@ def get_cursors(table, session_ids: list[str], workspace: WorkspaceScope | None 
 
 
 def save_cursor(table, session_id: str, fields: Mapping[str, Any], *, now: datetime,
-                workspace: WorkspaceScope | None = None) -> None:
+                workspace: WorkspaceScope | None) -> None:
     values = {**fields, 'updated_at': now_iso(now)}
     clause, names, placeholders = set_clause(values)
-    key = cursor_key(session_id, workspace)
+    key = cursor_key(session_id, workspace=workspace)
     _view(table, key['pk']).update_item(
         key,
         UpdateExpression=f'SET {clause}',
@@ -1116,14 +1115,14 @@ def save_cursor(table, session_id: str, fields: Mapping[str, Any], *, now: datet
     )
 
 
-def session_message(session_id: str, owner_sub: str, workspace: WorkspaceScope | None = None) -> dict[str, str]:
+def session_message(session_id: str, owner_sub: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
     """The extractor's message for an idle assistant session: a workspace's names it (``workspace_id``, from its
     verified scope: the extractor reads the conversation and writes the memories there)."""
     return named_in({'kind': 'session', 'session_id': session_id, 'owner_sub': owner_sub}, workspace)
 
 
-def import_message(import_id: str, chunk: int, notify: str | None,
-                   workspace: WorkspaceScope | None = None) -> dict[str, Any]:
+def import_message(import_id: str, chunk: int, notify: str | None, *,
+                   workspace: WorkspaceScope | None) -> dict[str, Any]:
     """The extractor's message for one chunk of a page import (``notify``: who hears that it ended), in its
     workspace when it has one (``workspace_id``, from the verified scope of the request or of the previous chunk)."""
     message: dict[str, Any] = {'kind': 'import', 'import_id': import_id, 'chunk': chunk}
@@ -1132,25 +1131,25 @@ def import_message(import_id: str, chunk: int, notify: str | None,
     return named_in(message, workspace)
 
 
-def import_object_key(import_id: str, workspace: WorkspaceScope | None = None) -> str:
+def import_object_key(import_id: str, *, workspace: WorkspaceScope | None) -> str:
     """Where an import's original page is kept in the raw bucket: ``memory-imports/{id}.json``, or the workspace's
     ``ws/{ws}/memory-imports/{id}.json``."""
     name = f'{import_id}.json'
     return f'{IMPORT_PREFIX}{name}' if workspace is None else s3_key(workspace, IMPORT_PREFIX.rstrip('/'), name)
 
 
-def import_key(import_id: str, workspace: WorkspaceScope | None = None) -> dict[str, str]:
+def import_key(import_id: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
     return {'pk': scoped_pk(workspace, IMPORT_PK), 'sk': import_id}
 
 
-def get_import(table, import_id: object, workspace: WorkspaceScope | None = None) -> dict | None:
+def get_import(table, import_id: object, *, workspace: WorkspaceScope | None) -> dict | None:
     if not isinstance(import_id, str) or not import_id.startswith('imp_') or len(import_id) > 40:
         return None
-    return get_item(table, import_key(import_id, workspace))
+    return get_item(table, import_key(import_id, workspace=workspace))
 
 
 def add_import_counts(table, import_id: str, counts: Mapping[str, int], fields: Mapping[str, Any],
-                      *, now: datetime, workspace: WorkspaceScope | None = None) -> None:
+                      *, now: datetime, workspace: WorkspaceScope | None) -> None:
     """Atomically add outcome counters and SET ``fields`` on an import record."""
     values: dict[str, Any] = {':now': now_iso(now)}
     names: dict[str, str] = {}
@@ -1165,7 +1164,7 @@ def add_import_counts(table, import_id: str, counts: Mapping[str, int], fields: 
         values[f':c{i}'] = int(value)
         adds.append(f'#c{i} :c{i}')
     expression = 'SET ' + ', '.join(sets) + (' ADD ' + ', '.join(adds) if adds else '')
-    key = import_key(import_id, workspace)
+    key = import_key(import_id, workspace=workspace)
     kwargs: dict[str, Any] = {
         'UpdateExpression': expression,
         'ExpressionAttributeValues': values, 'ConditionExpression': 'attribute_exists(pk)',

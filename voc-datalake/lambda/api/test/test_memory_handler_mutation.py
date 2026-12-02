@@ -31,6 +31,7 @@ import memory_handler
 from shared import memory_store as store
 from shared.category_access import UNRESTRICTED, CategoryScope
 from shared.test.instrumentation_fixtures import assert_handler_wrapped, assert_tracer_wrapped
+from shared.test.memory_fixtures import deployment_only as _deployment_only
 
 _REAL_NOW = memory_handler._now  # captured before the fixture pins the clock
 NOW = datetime(2026, 10, 1, 12, 0, tzinfo=UTC)
@@ -263,7 +264,7 @@ class TestAdd:
         assert candidate == store.Candidate(
             statement='Customers want faster refunds', kind='customer', scope='company', confidence=1.0,
             source_kind='user_explicit', source={'type': 'session', 'ref': 'manual', 'at': NOW_ISO},
-            supporter=h('sub-rev'), owner_sub=None, retention='decay', expires_at=None, categories=['billing'])
+            supporter=h('sub-rev'), owner_sub=None, retention='decay', expires_at=None, categories=['billing'], workspace=None)
         assert kwargs['status'] == 'active'
 
     def test_a_personal_add_is_owned_live_and_reads_no_flag(self, world):
@@ -320,7 +321,7 @@ class TestCompanyListing:
         world.store.list_company.return_value = ([], None)
         assert world.call('GET', '/memory') == (200, {'items': [], 'next_cursor': None})
         world.store.list_company.assert_called_once_with(world.table, 'active', kind=None, q=None, limit=50,
-                                                         start_key=None)
+                                                         start_key=None, workspace=None)
 
     @pytest.mark.parametrize(('params', 'kind', 'q', 'limit'), [
         ({'kind': 'product', 'q': '  checkout  ', 'limit': '7'}, 'product', 'checkout', 7),
@@ -332,7 +333,7 @@ class TestCompanyListing:
         world.store.list_company.return_value = ([], None)
         world.call('GET', '/memory', params={'status': 'proposed', **params})
         world.store.list_company.assert_called_once_with(world.table, 'proposed', kind=kind, q=q, limit=limit,
-                                                         start_key=None)
+                                                         start_key=None, workspace=None)
 
     def test_the_cursor_round_trips(self, world):
         world.store.list_company.return_value = ([mem()], {'pk': 'MEM#company', 'sk': 'MEM#mem-1'})
@@ -399,7 +400,7 @@ class TestPersonalListing:
     def test_the_list_is_the_callers_own(self, world):
         self._page(world, [], {'status': 'archived', 'kind': 'product', 'q': 'refunds'})
         world.store.list_personal.assert_called_once_with(world.table, 'sub-user', 'archived', kind='product',
-                                                          q='refunds')
+                                                          q='refunds', workspace=None)
 
     def test_a_delegated_principal_has_no_personal_list(self, world):
         assert world.refusal('GET', '/memory', claims=MCP, params={'scope': 'personal'}) == (
@@ -410,12 +411,12 @@ class TestPersonalListing:
 class TestLookupAndEditRights:
     def test_a_lookup_is_under_the_callers_own_subject(self, world):
         world.call('POST', '/memory/mem-9/forget', claims=REVIEWER)
-        world.store.locate.assert_called_once_with(world.table, 'mem-9', 'sub-rev')
+        world.store.locate.assert_called_once_with(world.table, 'mem-9', 'sub-rev', workspace=None)
 
     def test_a_subjectless_lookup_passes_none_and_is_a_404(self, world):
         world.store.locate.return_value = None
         assert world.refusal('PUT', '/memory/mem-1', claims=MCP_NOBODY, body={}) == (404, 'Memory not found')
-        world.store.locate.assert_called_once_with(world.table, 'mem-1', None)
+        world.store.locate.assert_called_once_with(world.table, 'mem-1', None, workspace=None)
 
     def test_a_company_memory_needs_a_curator_to_edit(self, world):
         assert world.refusal('POST', '/memory/mem-1/forget', claims=USER) == (
@@ -440,7 +441,8 @@ class TestUpdate:
         world.store.set_fields.assert_called_once_with(
             world.table, mem(kind='strategy'),
             {'categories': ['b'], 'retention': 'dated', 'expires_at': '2027-01-01'}, now=NOW)
-        world.store.append_event.assert_called_once_with(world.table, 'mem-1', 'edited', actor=h('sub-rev'), now=NOW)
+        world.store.append_event.assert_called_once_with(world.table, 'mem-1', 'edited', actor=h('sub-rev'), now=NOW,
+                                                         workspace=None)
         assert body['memory']['retention'] == 'dated'
 
     @pytest.mark.parametrize(('stored', 'body', 'fields'), [
@@ -489,7 +491,7 @@ class TestConfirm:
         world.store.reinforce.assert_called_once_with(world.table, mem(), h('sub-user'), None, now=NOW)
         world.store.get_item.assert_called_once_with(world.table, {'pk': 'MEM#company', 'sk': 'MEM#mem-1'})
         world.store.append_event.assert_called_once_with(world.table, 'mem-1', 'confirmed', actor=h('sub-user'),
-                                                         now=NOW)
+                                                         now=NOW, workspace=None)
 
     def test_a_vanished_row_answers_with_the_located_one(self, world):
         world.store.reinforce.return_value = False
@@ -505,7 +507,7 @@ class TestForgetAndRestore:
             'status': 'archived', 'tombstoned': True, 'archived_reason': 'forgotten', 'archived_at': NOW_ISO,
         }, now=NOW)
         world.store.append_event.assert_called_once_with(world.table, 'mem-1', 'forgotten', actor=h('sub-rev'),
-                                                         now=NOW)
+                                                         now=NOW, workspace=None)
         assert (status, body['memory']['status'], body['memory']['tombstoned']) == (200, 'archived', True)
 
     def test_only_an_archived_memory_can_be_restored(self, world):
@@ -520,14 +522,14 @@ class TestForgetAndRestore:
             'last_reinforced_at': NOW_ISO, 'gsi1sk': NOW_ISO,
         }, now=NOW)
         world.store.append_event.assert_called_once_with(world.table, 'mem-1', 'restored', actor=h('sub-rev'),
-                                                         now=NOW)
+                                                         now=NOW, workspace=None)
         assert (status, body['memory']['status']) == (200, 'active')
 
 
 # ── Merge ────────────────────────────────────────────────────────────────────
 class TestMerge:
     def _merge(self, world, ids, *, claims=REVIEWER, statement='Refunds and tracking are slow'):
-        world.store.locate.side_effect = lambda _t, memory_id, _s: mem(memory_id)
+        world.store.locate.side_effect = _deployment_only(lambda _t, memory_id, _s: mem(memory_id))
         return world.call('POST', '/memory/merge', claims=claims, body={'ids': ids, 'statement': statement})
 
     @pytest.mark.parametrize('ids', ['a,b', ['a'], [f'm{i}' for i in range(11)], ['a', 5], ['a', 'a']])
@@ -545,7 +547,7 @@ class TestMerge:
             aggregates_table=world.aggregates, now=NOW, categories=[])
 
     def test_the_kind_is_passed_through(self, world):
-        world.store.locate.side_effect = lambda _t, memory_id, _s: mem(memory_id)
+        world.store.locate.side_effect = _deployment_only(lambda _t, memory_id, _s: mem(memory_id))
         world.call('POST', '/memory/merge', claims=REVIEWER,
                    body={'ids': ['a', 'b'], 'statement': 'Refunds and tracking are slow', 'kind': 'customer'})
         assert world.store.merge_memories.call_args.kwargs['kind'] == 'customer'
@@ -581,11 +583,11 @@ class TestReviewQueue:
         assert body['items'][0]['linked'] == [store.public_view(mem('o1'))]
         assert body['items'][0]['suggestion'] == memory_handler.policy.suggest_resolution(mem('c1'), [mem('o1')])
         assert world.store.query_status.call_args_list == [
-            call(world.table, 'company', 'conflict', attributes=store.LIST_ATTRIBUTES),
-            call(world.table, 'company', 'proposed', attributes=store.LIST_ATTRIBUTES)]
+            call(world.table, 'company', 'conflict', attributes=store.LIST_ATTRIBUTES, workspace=None),
+            call(world.table, 'company', 'proposed', attributes=store.LIST_ATTRIBUTES, workspace=None)]
         assert world.store.list_personal.call_args_list == [
-            call(world.table, 'sub-rev', 'conflict', kind=None, q=None),
-            call(world.table, 'sub-rev', 'proposed', kind=None, q=None)]
+            call(world.table, 'sub-rev', 'conflict', kind=None, q=None, workspace=None),
+            call(world.table, 'sub-rev', 'proposed', kind=None, q=None, workspace=None)]
         assert world.store.linked_items.call_args_list[0] == call(world.table, mem('c1'))
 
     def test_a_non_curator_sees_only_their_own(self, world):
@@ -639,7 +641,7 @@ class TestResolve:
             call(world.table, mem('new', status='conflict', conflicts_with=['old']),
                  {'status': 'active', 'conflicts_with': []}, now=NOW)]
         world.store.append_event.assert_called_once_with(world.table, 'new', 'resolved_keep_both', actor=h('sub-rev'),
-                                                         now=NOW)
+                                                         now=NOW, workspace=None)
         assert (status, body['memory']['status']) == (200, 'active')
 
     def test_keep_both_tolerates_a_side_without_links(self, world):
@@ -655,8 +657,8 @@ class TestResolve:
             call(world.table, mem('old', conflicts_with=['new', 'x']), {'status': 'active', 'conflicts_with': []},
                  now=NOW)]
         assert world.store.append_event.call_args_list == [
-            call(world.table, 'new', 'superseded', actor=h('sub-rev'), detail={'by': 'old'}, now=NOW),
-            call(world.table, 'new', 'resolved_keep', actor=h('sub-rev'), now=NOW)]
+            call(world.table, 'new', 'superseded', actor=h('sub-rev'), detail={'by': 'old'}, now=NOW, workspace=None),
+            call(world.table, 'new', 'resolved_keep', actor=h('sub-rev'), now=NOW, workspace=None)]
         assert (status, body['memory']['memory_id']) == (200, 'old')
 
     def test_keep_without_a_winner_keeps_this_memory(self, world):
@@ -771,7 +773,8 @@ class TestImportWrites:
         world.sqs.send_message.side_effect = RuntimeError('down')
         assert self._create(world) == (500, {'success': False, 'error': 'Could not queue the import. Please retry.'})
         world.store.add_import_counts.assert_called_once_with(
-            world.table, 'imp_1', {}, {'status': 'failed', 'error': 'Could not queue the import'}, now=NOW)
+            world.table, 'imp_1', {}, {'status': 'failed', 'error': 'Could not queue the import'}, now=NOW,
+            workspace=None)
 
 
 class TestImportReads:
@@ -779,7 +782,7 @@ class TestImportReads:
         world.store.get_import.return_value = {'import_id': 'imp_1', 'status': 'done'}
         assert world.call('GET', '/memory/imports/imp_1', claims=REVIEWER) == (
             200, {'import': {'import_id': 'imp_1', 'status': 'done'}})
-        world.store.get_import.assert_called_once_with(world.table, 'imp_1')
+        world.store.get_import.assert_called_once_with(world.table, 'imp_1', workspace=None)
 
     def test_a_missing_import_is_a_404(self, world):
         world.store.get_import.return_value = None
@@ -800,7 +803,7 @@ class TestRetrieve:
         status, body, called = self._retrieve(world, {'query': '  refunds  ', 'k': 3})
         assert (status, body) == (200, {'items': [store.summary_view(mem(supporters=4))]})
         assert called == call(world.table, 'refunds', caller_sub='sub-user', include_personal=True, k=3,
-                              scope=UNRESTRICTED, hidden=None, now=NOW)
+                              scope=UNRESTRICTED, hidden=None, now=NOW, workspace=None)
 
     @pytest.mark.parametrize(('claims', 'sub', 'personal_too'), [
         (MCP, 'sub-user', True), (MCP_NOBODY, None, False), (AGENT, 'sub-user', False)])
@@ -835,7 +838,8 @@ class TestConflictCheck:
         status, body = self._check(world, params={'statement': '  Customers prefer yearly billing  '})
         assert (status, body) == (200, {'conflicts': [store.summary_view(mem('a'))]})
         world.store.related_live.assert_called_once_with(world.table, 'Customers prefer yearly billing',
-                                                         caller_sub='sub-user', scope=UNRESTRICTED, hidden=None)
+                                                         caller_sub='sub-user', scope=UNRESTRICTED, hidden=None,
+                                                         workspace=None)
         world.store.judge_relations.assert_called_once_with(
             [('Customers prefer yearly billing', 'Customers want faster refunds'),
              ('Customers prefer yearly billing', '')], service_tier=None)
@@ -886,7 +890,7 @@ class TestEveryRefusedFilterNamesItsField:
         ('POST', '/memory/merge', {'ids': ['a', 'b'], 'statement': 'Refunds and tracking are slow', 'kind': 'gossip'}),
     ])
     def test_edits(self, world, method, path, body):
-        world.store.locate.side_effect = lambda _t, memory_id, _s: mem(memory_id)
+        world.store.locate.side_effect = _deployment_only(lambda _t, memory_id, _s: mem(memory_id))
         assert world.refusal(method, path, claims=REVIEWER, body=body) == (
             400, 'kind must be one of: product, customer, agents, working_style, strategy, objective, other')
 

@@ -41,7 +41,7 @@ def test_seeds_once_and_returns_the_agent_id():
         assert _marker(env).get('state') == 'done'
         agent_seed._settled.clear()
         assert agent_seed.ensure_default_agent(env.agents, ADMIN, _categories) is None
-        assert len(store.list_agents(env.agents)) == 1
+        assert len(store.list_agents(env.agents, workspace=None)) == 1
 
 
 def test_a_settled_marker_never_reads_the_categories():
@@ -56,7 +56,7 @@ def test_a_live_claim_is_left_alone_and_not_memoised():
     with agents_env() as env:
         _claimed(env, timedelta(seconds=5))
         assert agent_seed.ensure_default_agent(env.agents, ADMIN, _categories) is None
-        assert store.list_agents(env.agents) == []
+        assert store.list_agents(env.agents, workspace=None) == []
         # The other request failed meanwhile: this container still retries.
         env.agents.put_item(Item={**agent_seed.SEED_KEY, 'state': 'failed'})
         assert agent_seed.ensure_default_agent(env.agents, ADMIN, _categories) is not None
@@ -73,7 +73,7 @@ def test_a_failed_listing_releases_the_claim_without_a_workflow():
     with agents_env() as env, patch.object(store, 'list_agents', side_effect=RuntimeError('boom')):
         assert agent_seed.ensure_default_agent(env.agents, ADMIN, _categories) is None
         assert _marker(env).get('state') == 'failed'
-        assert [w for w in store.list_workflows(env.agents) if w.get('derived_from')] == []
+        assert [w for w in store.list_workflows(env.agents, workspace=None) if w.get('derived_from')] == []
 
 
 def test_an_unexpected_claim_error_never_raises_and_writes_nothing():
@@ -82,7 +82,7 @@ def test_an_unexpected_claim_error_never_raises_and_writes_nothing():
         with patch.object(env.agents, 'put_item', side_effect=error):
             assert agent_seed.ensure_default_agent(env.agents, ADMIN, _categories) is None
         assert _marker(env) == {}
-        assert store.list_agents(env.agents) == []
+        assert store.list_agents(env.agents, workspace=None) == []
 
 
 def test_a_release_that_fails_is_logged_not_raised():
@@ -98,7 +98,7 @@ def test_a_release_that_fails_is_logged_not_raised():
 # --- The engineering agents (7.47.00): each with its own marker, seeded once per deployment ---------------------------
 
 def _seeded(env) -> dict[str, dict]:
-    return {agent['name']: agent for agent in store.list_agents(env.agents)}
+    return {agent['name']: agent for agent in store.list_agents(env.agents, workspace=None)}
 
 
 def _marker_of(env, slug: str) -> dict:
@@ -160,20 +160,20 @@ def test_an_existing_deployment_gets_them_once_beside_autonomous_product_and_nev
         assert sorted(_seeded(env)) == ['Autonomous Product', 'Bug fixer', 'Feature builder', 'Issue triage']
         bug = _seeded(env)['Bug fixer']
         store.update_agent(env.agents, bug['agent_id'], {'status': 'archived', 'enabled': False},
-                           updated_by='admin-sub', now=store.utc_now(), allow_archived=True)
+                           updated_by='admin-sub', now=store.utc_now(), allow_archived=True, workspace=None)
         agent_seed._settled.clear()
         assert agent_seed.ensure_engineering_agents(env.agents, ADMIN, _categories) == []
-        assert [a['name'] for a in store.list_agents(env.agents)].count('Bug fixer') == 1
+        assert [a['name'] for a in store.list_agents(env.agents, workspace=None)].count('Bug fixer') == 1
 
 
 def test_an_engineering_agent_an_admin_already_made_is_not_doubled():
     with agents_env() as env:
         fields = store.normalize_agent({'name': 'Bug fixer', 'scope': {'all': True}}, CATEGORIES)
         fields['workflow_id'] = 'wf_default'
-        store.create_agent(env.agents, fields, created_by='admin-sub', now=store.utc_now())
+        store.create_agent(env.agents, fields, created_by='admin-sub', now=store.utc_now(), workspace=None)
         assert len(agent_seed.ensure_engineering_agents(env.agents, ADMIN, _categories)) == 2
         assert _marker_of(env, 'bug-fixer')['state'] == 'skipped'
-        assert [a['name'] for a in store.list_agents(env.agents)].count('Bug fixer') == 1
+        assert [a['name'] for a in store.list_agents(env.agents, workspace=None)].count('Bug fixer') == 1
 
 
 def test_a_failed_engineering_seed_releases_its_own_marker_and_leaves_no_flow():
@@ -182,7 +182,7 @@ def test_a_failed_engineering_seed_releases_its_own_marker_and_leaves_no_flow():
         assert [_marker_of(env, slug)['state'] for slug in ('issue-triage', 'bug-fixer', 'feature-builder')] == [
             'failed', 'failed', 'failed']
         assert _marker(env) == {}
-        assert [w for w in store.list_workflows(env.agents)[1:] if not store.is_archived_workflow(w)] == []
+        assert [w for w in store.list_workflows(env.agents, workspace=None)[1:] if not store.is_archived_workflow(w)] == []
 
 
 def test_the_seeds_are_the_bundles_automations_with_7_47s_markers_bodies_and_budget():

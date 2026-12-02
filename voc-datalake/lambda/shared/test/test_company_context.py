@@ -19,9 +19,9 @@ def _objective(**overrides):
 
 class TestReads:
     def test_defaults_when_nothing_stored(self, table):
-        assert cc.get_company_context(table) == {
+        assert cc.get_company_context(table, workspace=None) == {
             'vision': '', 'objectives': [], 'updated_at': None, 'updated_by_username': None}
-        assert cc.get_my_context(table, 'sub-1') == {'objectives': [], 'updated_at': None}
+        assert cc.get_my_context(table, 'sub-1', workspace=None) == {'objectives': [], 'updated_at': None}
         design = cc.get_design_system(table)
         assert design['tokens'] == {'colors': [], 'typography': []}
         assert design['references'] == []

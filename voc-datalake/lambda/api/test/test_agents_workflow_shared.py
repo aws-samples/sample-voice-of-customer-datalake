@@ -158,7 +158,7 @@ def test_a_preview_of_a_call_that_cannot_be_expanded_says_why(lambda_context: An
     assert status == 201
     # (a call to a flow that ends at a pull request, not its flow's last step: written past the save's simulation)
     stored = store.create_workflow(env.agents, _calls(f'{called["workflow"]["workflow_id"]}@1'),
-                                   created_by='admin-sub', username='alice', now=store.utc_now())
+                                   created_by='admin-sub', username='alice', now=store.utc_now(), workspace=None)
     status, body = _call(lambda_context, 'GET', f'/workflows/{stored["workflow_id"]}/expanded')
     assert (status, body['node_id']) == (409, 'find')
     assert 'ends at a pull request' in body['error']

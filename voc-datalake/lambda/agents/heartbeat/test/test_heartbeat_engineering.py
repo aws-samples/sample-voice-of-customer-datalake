@@ -87,15 +87,15 @@ def _agent(env: Any, *, kind: str = 'bug', triggers: list | None = None, scope: 
     definition = seeded_flow('bug-fixer')
     definition = {k: v for k, v in definition.items() if k != 'budget'} if budget is None else \
         {**definition, 'budget': {'monthly_usd': budget}}
-    flow = store.create_workflow(env.agents, definition, created_by='admin-sub', username='alice', now=CREATED)
+    flow = store.create_workflow(env.agents, definition, created_by='admin-sub', username='alice', now=CREATED, workspace=None)
     fields = store.normalize_agent({
         'name': 'Bug fixer', 'enabled': True, 'scope': scope or {'all': True}, 'instructions': '',
         'triggers': triggers if triggers is not None else [ISSUE],
         'engineering': {'connection': 'shop', 'language': 'python', 'feedback_type': kind}}, CATEGORIES)
     fields.update(workflow_id=flow['workflow_id'], owner_sub='admin-sub')
-    agent = store.create_agent(env.agents, fields, created_by='admin-sub', now=CREATED)
+    agent = store.create_agent(env.agents, fields, created_by='admin-sub', now=CREATED, workspace=None)
     store.set_agent_attributes(env.agents, agent['agent_id'], {'owner_username': 'alice'})
-    return store.get_agent(env.agents, agent['agent_id']) or agent
+    return store.get_agent(env.agents, agent['agent_id'], workspace=None) or agent
 
 
 def _issue(feedback: Any, number: int, *, at: datetime, labels: tuple[str, ...] = ('voc-agent',),
@@ -122,7 +122,7 @@ def _review(feedback: Any, feedback_id: str, *, at: datetime, kind: str = 'bug',
 
 
 def _runs(env: Any, agent: dict) -> list[dict]:
-    return store.list_runs(env.agents, agent['agent_id'], limit=10)[0]
+    return store.list_runs(env.agents, agent['agent_id'], limit=10, workspace=None)[0]
 
 
 class TestTheLabelRule:
@@ -196,7 +196,7 @@ class TestTick:
             with patch.object(engineering, '_meta_status', return_value='done'):
                 later = NOW + timedelta(days=1)
                 assert hb.run_heartbeat(_context(), now=later)['outcomes'] == {'not_due': 1}
-            done = store.get_run(env.agents, agent['agent_id'], run['run_id'])
+            done = store.get_run(env.agents, agent['agent_id'], run['run_id'], workspace=None)
             assert done is not None
             assert done['status'] == 'completed'
             assert len(client.sent) == 1
@@ -314,7 +314,7 @@ class TestLockHeal:
             with patch.object(engineering, '_meta_status', return_value=None):
                 assert hb.run_heartbeat(_context(), now=NOW)['outcomes'] == {'active_run': 1}
                 assert hb.run_heartbeat(_context(), now=NOW + engineering.START_GRACE)['outcomes'] == {'not_due': 1}
-            failed = store.get_run(env.agents, agent['agent_id'], run['run_id'])
+            failed = store.get_run(env.agents, agent['agent_id'], run['run_id'], workspace=None)
             assert failed is not None
             assert failed['status'] == 'failed'
 
@@ -326,10 +326,10 @@ class TestLockHeal:
         with _env() as (env, _feedback, _):
             agent = _agent(env, triggers=[])
             run = self._queued(env, agent, at=NOW - timedelta(days=3))   # (never the 24 hours of an agents run)
-            store.update_agent(env.agents, agent['agent_id'], {'enabled': False}, updated_by='a', now=NOW)
+            store.update_agent(env.agents, agent['agent_id'], {'enabled': False}, updated_by='a', now=NOW, workspace=None)
             with patch.object(engineering, '_meta_status', return_value=status):
                 hb.run_heartbeat(_context(), now=NOW)
-            finished = store.get_run(env.agents, agent['agent_id'], run['run_id'])
+            finished = store.get_run(env.agents, agent['agent_id'], run['run_id'], workspace=None)
             assert finished is not None
             assert finished['status'] == ended
             assert stored_agent(env.agents, agent['agent_id']).get('active_run_id') is None

@@ -122,14 +122,15 @@ def require_list(table: Any, list_id: str, *, workspace: WorkspaceScope | None) 
 
 def get_lists(table: Any, list_ids: Iterable[str], *,
               workspace: WorkspaceScope | None) -> dict[str, dict[str, Any]]:
-    return rows_by_id_in(table, workspace, [list_key(list_id, workspace=workspace) for list_id in dict.fromkeys(list_ids)],
-                         'list_id', 'lists')
+    return rows_by_id_in(table, [list_key(list_id, workspace=workspace) for list_id in dict.fromkeys(list_ids)],
+                         'list_id', 'lists', workspace=workspace)
 
 
 def all_lists(table: Any, *, workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
     """Every list, by name."""
-    return list(scoped_rows(table, workspace, lists_index_pk(workspace=workspace), attribute='gsi1pk',
-                            limit=MAX_LISTS, index=PARTICIPANTS_LISTING_INDEX, placeholders=(':p', ':s')))
+    return list(scoped_rows(table, lists_index_pk(workspace=workspace), attribute='gsi1pk',
+                            limit=MAX_LISTS, index=PARTICIPANTS_LISTING_INDEX, placeholders=(':p', ':s'),
+                            workspace=workspace))
 
 
 def update_list(table: Any, list_id: str, fields: Mapping[str, Any], *,
@@ -138,7 +139,7 @@ def update_list(table: Any, list_id: str, fields: Mapping[str, Any], *,
 
 
 def _rows(table: Any, pk: str, prefix: str, limit: int | None, workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
-    return list(scoped_rows(table, workspace, pk, sort_prefix=prefix, limit=limit))
+    return list(scoped_rows(table, pk, sort_prefix=prefix, limit=limit, workspace=workspace))
 
 
 def member_ids(table: Any, list_id: str, limit: int | None = MAX_MEMBERS_LISTED, *,
@@ -187,7 +188,7 @@ def add_member(table: Any, list_id: str, person_id: str, added_by: str, *,
     ]
     for attempt in range(ADD_ATTEMPTS):
         try:
-            transact(table, workspace, entries)
+            transact(table, entries, workspace=workspace)
             break
         except ClientError as error:
             codes = cancellation_codes(error)
@@ -231,10 +232,11 @@ def delete_list(table: Any, list_id: str, *, workspace: WorkspaceScope | None) -
             for project_id in projects:
                 batch.delete_item(Key=project_link_key(project_id, 'LIST', list_id, workspace=workspace))
     else:
-        delete_many(table, workspace, [
+        delete_many(table, [
             *(key for person_id in members for key in (membership_key(person_id, list_id, workspace=workspace),
                                                        member_key(list_id, person_id, workspace=workspace))),
-            *(project_link_key(project_id, 'LIST', list_id, workspace=workspace) for project_id in projects)])
+            *(project_link_key(project_id, 'LIST', list_id, workspace=workspace) for project_id in projects)],
+            workspace=workspace)
     for person_id in members:
         _track_membership(table, person_id, list_id, member=False, workspace=workspace)
     scoped_calls(table, workspace).delete_item(Key=list_key(list_id, workspace=workspace))
@@ -269,7 +271,8 @@ def project_links(table: Any, project_id: str, *,
     """``(list_ids, person_ids)`` linked to the project."""
     lists: list[str] = []
     people: list[str] = []
-    for row in scoped_rows(table, workspace, project_pk(project_id, workspace=workspace), limit=MAX_PROJECT_LINKS):
+    for row in scoped_rows(table, project_pk(project_id, workspace=workspace), limit=MAX_PROJECT_LINKS,
+                           workspace=workspace):
         kind, _, target = str(row.get('sk', '')).partition('#')
         (lists if kind == 'LIST' else people).append(target)
     return lists, people

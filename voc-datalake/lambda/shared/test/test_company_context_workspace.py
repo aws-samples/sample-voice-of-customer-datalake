@@ -21,10 +21,10 @@ def table():
 
 
 def test_the_keys():
-    assert company_context.company_context_key() == {'pk': 'SETTINGS#company_context', 'sk': 'config'}
-    assert company_context.company_context_key(A) == {'pk': f'WS#{A.ws}#SETTINGS#company_context', 'sk': 'config'}
-    assert company_context.my_context_key('sub-ada') == {'pk': 'USERCTX#sub-ada', 'sk': 'config'}
-    assert company_context.my_context_key('sub-ada', A) == {'pk': f'WS#{A.ws}#USERCTX#sub-ada', 'sk': 'config'}
+    assert company_context.company_context_key(workspace=None) == {'pk': 'SETTINGS#company_context', 'sk': 'config'}
+    assert company_context.company_context_key(workspace=A) == {'pk': f'WS#{A.ws}#SETTINGS#company_context', 'sk': 'config'}
+    assert company_context.my_context_key('sub-ada', workspace=None) == {'pk': 'USERCTX#sub-ada', 'sk': 'config'}
+    assert company_context.my_context_key('sub-ada', workspace=A) == {'pk': f'WS#{A.ws}#USERCTX#sub-ada', 'sk': 'config'}
     # Onboarding and briefing preferences share the deployment's partition and do not move.
     assert company_context.user_context_pk('sub-ada') == 'USERCTX#sub-ada'
 
@@ -36,14 +36,14 @@ def test_each_workspace_keeps_its_own_and_the_deployments_is_untouched(table):
         company_context.put_my_context(table, 'sub-ada', {'objectives': [{'id': 'obj_0123456789ab', 'title': vision}]},
                                        updated_at=STAMP, workspace=workspace)
     for workspace, vision in ((None, 'before workspaces'), (A, 'alderbrook'), (B, 'bramblewood')):
-        assert company_context.get_company_context(table, workspace)['vision'] == vision
-        mine = company_context.get_my_context(table, 'sub-ada', workspace)
+        assert company_context.get_company_context(table, workspace=workspace)['vision'] == vision
+        mine = company_context.get_my_context(table, 'sub-ada', workspace=workspace)
         assert [objective['title'] for objective in mine['objectives']] == [vision]
-    assert company_context.get_company_context(table, A)['updated_by_username'] == 'ada'
+    assert company_context.get_company_context(table, workspace=A)['updated_by_username'] == 'ada'
 
 
 def test_a_workspace_with_nothing_saved_reads_empty_never_the_deployments(table):
     company_context.put_company_context(table, {'vision': 'before workspaces', 'objectives': []}, updated_at=STAMP,
-                                        updated_by_username='ada')
-    assert company_context.get_company_context(table, A)['vision'] == ''
-    assert company_context.get_my_context(table, 'sub-ada', A)['objectives'] == []
+                                        updated_by_username='ada', workspace=None)
+    assert company_context.get_company_context(table, workspace=A)['vision'] == ''
+    assert company_context.get_my_context(table, 'sub-ada', workspace=A)['objectives'] == []

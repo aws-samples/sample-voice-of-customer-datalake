@@ -63,8 +63,8 @@ class TestKeys:
         assert store.agent_log_key('ag_0123456789ab', NOW, workspace=A)['pk'] == f'WS#{WS_A}#AGENT#ag_0123456789ab'
 
     def test_without_a_workspace_the_keys_are_the_deployments(self):
-        assert store.agent_key('ag_0123456789ab') == {'pk': 'AGENT#ag_0123456789ab', 'sk': 'META'}
-        assert store.workflow_current_key('wf_0123456789ab') == {'pk': 'WORKFLOW#wf_0123456789ab', 'sk': 'CURRENT'}
+        assert store.agent_key('ag_0123456789ab', workspace=None) == {'pk': 'AGENT#ag_0123456789ab', 'sk': 'META'}
+        assert store.workflow_current_key('wf_0123456789ab', workspace=None) == {'pk': 'WORKFLOW#wf_0123456789ab', 'sk': 'CURRENT'}
 
     def test_a_malformed_id_builds_no_workspace_key(self):
         with pytest.raises(ValueError, match='not an agent'):
@@ -81,17 +81,17 @@ class TestAgents:
                                  (f'WS#{WS_A}#AGENT_REGISTRY', f'AGENT#{agent_id}')}
             assert rows[(f'WS#{WS_A}#AGENT#{agent_id}', 'META')]['gsi1pk'] == f'WS#{WS_A}#AGENTS'
             assert _found(store.get_agent(env.agents, agent_id, workspace=A))['name'] == 'Shipping crew'
-            assert store.get_agent(env.agents, agent_id) is None
+            assert store.get_agent(env.agents, agent_id, workspace=None) is None
             assert store.get_agent(env.agents, agent_id, workspace=B) is None
 
     def test_each_scope_lists_its_own_agents(self):
         with agents_env() as env:
             ours = store.create_agent(env.agents, _fields(name='Ours'), created_by='s', now=NOW, workspace=A)
             theirs = store.create_agent(env.agents, _fields(name='Theirs'), created_by='s', now=NOW, workspace=B)
-            deployment = store.create_agent(env.agents, _fields(name='Deployment'), created_by='s', now=NOW)
+            deployment = store.create_agent(env.agents, _fields(name='Deployment'), created_by='s', now=NOW, workspace=None)
             assert [a['agent_id'] for a in store.list_agents(env.agents, workspace=A)] == [ours['agent_id']]
             assert [a['agent_id'] for a in store.list_agents(env.agents, workspace=B)] == [theirs['agent_id']]
-            assert [a['agent_id'] for a in store.list_agents(env.agents)] == [deployment['agent_id']]
+            assert [a['agent_id'] for a in store.list_agents(env.agents, workspace=None)] == [deployment['agent_id']]
 
     def test_an_update_in_a_never_reaches_bs_agent(self):
         with agents_env() as env:
@@ -139,7 +139,7 @@ class TestWorkflows:
                 workflow_schema.DEFAULT_WORKFLOW_ID, workflow_id]
             assert [row['workflow_id'] for row in store.list_workflows(env.agents, workspace=B)] == [
                 workflow_schema.DEFAULT_WORKFLOW_ID]
-            assert store.get_workflow(env.agents, workflow_id) is None
+            assert store.get_workflow(env.agents, workflow_id, workspace=None) is None
             assert store.get_workflow(env.agents, workflow_id, workspace=B) is None
 
     def test_a_save_a_revision_read_and_an_archive_in_the_workspace(self):
@@ -183,7 +183,7 @@ class TestRuns:
         with agents_env() as env:
             agent_id, run_id = self._seed(env, A)
             assert _found(store.get_run(env.agents, agent_id, run_id, workspace=A))['status'] == 'completed'
-            assert store.get_run(env.agents, agent_id, run_id) is None
+            assert store.get_run(env.agents, agent_id, run_id, workspace=None) is None
             assert store.get_run(env.agents, agent_id, run_id, workspace=B) is None
             runs, _cursor = store.list_runs(env.agents, agent_id, limit=10, workspace=A)
             assert [run['run_id'] for run in runs] == [run_id]
@@ -212,20 +212,20 @@ class TestTheDeploymentsRequests:
 
     def test_reads(self):
         table = self._table()
-        store.get_agent(table, 'ag_0123456789ab')
+        store.get_agent(table, 'ag_0123456789ab', workspace=None)
         table.get_item.assert_called_once_with(Key={'pk': 'AGENT#ag_0123456789ab', 'sk': 'META'}, ConsistentRead=True)
-        store.list_revisions(table, 'wf_0123456789ab')
+        store.list_revisions(table, 'wf_0123456789ab', workspace=None)
         table.query.assert_called_once_with(
             KeyConditionExpression=Key('pk').eq('WORKFLOW#wf_0123456789ab') & Key('sk').begins_with('REV#'),
             ScanIndexForward=False, Limit=50, ProjectionExpression='revision, saved_at, saved_by_username')
 
     def test_writes(self):
         table = self._table()
-        store.create_agent(table, _fields(), created_by='sub-ada', now=NOW)
+        store.create_agent(table, _fields(), created_by='sub-ada', now=NOW, workspace=None)
         assert table.put_item.call_args.kwargs['ConditionExpression'] == 'attribute_not_exists(pk)'
         assert table.put_item.call_args.kwargs['Item']['pk'].startswith('AGENT#')
         table.meta.client.transact_write_items.assert_not_called()
-        store.create_workflow(table, _definition(), created_by='s', username='ada', now=NOW)
+        store.create_workflow(table, _definition(), created_by='s', username='ada', now=NOW, workspace=None)
         [items] = [call.kwargs['TransactItems'] for call in table.meta.client.transact_write_items.call_args_list]
         assert [(next(iter(entry)), entry[next(iter(entry))]['TableName']) for entry in items] == [
             ('Put', 'test-agents'), ('Put', 'test-agents')]
@@ -239,12 +239,12 @@ class TestTheDeploymentsRequests:
 
     def test_a_run_page_and_a_runs_events(self):
         table = self._table()
-        store.list_runs(table, self.AGENT, limit=5)
+        store.list_runs(table, self.AGENT, limit=5, workspace=None)
         table.query.assert_called_once_with(
             KeyConditionExpression=Key('pk').eq(f'AGENT#{self.AGENT}') & Key('sk').begins_with('RUN#'),
             ScanIndexForward=False, Limit=5)
         table.query.reset_mock()
-        store.list_events(table, 'ar_019a2b3c4d5e0123', after=3, limit=50)
+        store.list_events(table, 'ar_019a2b3c4d5e0123', after=3, limit=50, workspace=None)
         table.query.assert_called_once_with(
             KeyConditionExpression=Key('pk').eq('RUN#ar_019a2b3c4d5e0123') & Key('sk').between(
                 'EVT#00000004', 'EVT#99999999'),
@@ -253,7 +253,7 @@ class TestTheDeploymentsRequests:
     def test_an_update(self):
         table = self._table()
         table.update_item.return_value = {'Attributes': {}}
-        store.update_agent(table, self.AGENT, {'name': 'Scout'}, updated_by='sub-ada', now=NOW)
+        store.update_agent(table, self.AGENT, {'name': 'Scout'}, updated_by='sub-ada', now=NOW, workspace=None)
         table.update_item.assert_called_once_with(
             Key={'pk': f'AGENT#{self.AGENT}', 'sk': 'META'},
             UpdateExpression='SET #f0 = :v0, #f1 = :v1, #f2 = :v2, #f3 = :v3',
@@ -268,7 +268,7 @@ class TestTheDeploymentsRequests:
     def test_a_pause_and_a_resume(self, paused):
         table = self._table()
         table.get_item.return_value = {'Item': {'agent_id': self.AGENT}}
-        store.set_paused(table, self.AGENT, paused, by='sub-ada', username='ada', now=NOW)
+        store.set_paused(table, self.AGENT, paused, by='sub-ada', username='ada', now=NOW, workspace=None)
         [update, put] = table.meta.client.transact_write_items.call_args.kwargs['TransactItems']
         sent = update['Update']
         table_name, key = sent.pop('TableName'), sent.pop('Key')
@@ -299,7 +299,7 @@ class TestTheDeploymentsRequests:
         table.get_item.return_value = {'Item': {'workflow_id': 'wf_0123456789ab'}}
         definition = _definition('Trail flow')
         store.save_revision(table, 'wf_0123456789ab', definition, expected_revision=2, saved_by='sub-ada',
-                            username='ada', now=NOW)
+                            username='ada', now=NOW, workspace=None)
         [update, put] = table.meta.client.transact_write_items.call_args.kwargs['TransactItems']
         revision = store._revision_attrs(definition, 3, saved_by='sub-ada', username='ada', stamp=self.STAMP)
         clause, names, values = store.set_clause({
@@ -365,7 +365,7 @@ class TestTheTemplatesCopy:
             assert _rows(env.agents) == []
             # (the deployment's library is the engineering flows' own: there it is copied, as before)
             workflow_id = agent_seed.default_workflow_copy(env.agents, 'Scout', self.CALLER)
-            assert store.workflow_view(_found(store.get_workflow(env.agents, workflow_id)))['kind'] == 'engineering'
+            assert store.workflow_view(_found(store.get_workflow(env.agents, workflow_id, workspace=None)))['kind'] == 'engineering'
 
 
 def test_the_workspace_layer_refuses_a_key_of_another_workspace():

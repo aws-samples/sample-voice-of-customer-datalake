@@ -249,13 +249,6 @@ def _scope(context: WorkspaceContext | None) -> WorkspaceScope | None:
     return optional_scope(context)
 
 
-def _in(context: WorkspaceContext | None) -> dict[str, Any]:
-    """``workspace=`` for a store call inside a workspace, nothing outside one (the deployment's calls as they always
-    were)."""
-    workspace = _scope(context)
-    return {} if workspace is None else {'workspace': workspace}
-
-
 def _admin(caller: Caller, context: WorkspaceContext | None) -> bool:
     """An administrator of the request's scope acting for themselves: the workspace's admin in one (the deployment's
     ``admins`` group grants nothing there), the deployment's without one."""
@@ -300,7 +293,7 @@ def _stored_agent(agent_id: str, *, include_archived: bool = False, context: Wor
     """The agent row of the request's scope, or 404 (also for a malformed id or, unless asked, an archived agent)."""
     if not store.is_agent_id(agent_id):
         raise NotFoundError(AGENT_NOT_FOUND)
-    agent = store.get_agent(_agents_table(), agent_id, **_in(context))
+    agent = store.get_agent(_agents_table(), agent_id, workspace=_scope(context))
     if agent is None or (not include_archived and agent.get('status') == store.AGENT_STATUS_ARCHIVED):
         raise NotFoundError(AGENT_NOT_FOUND)
     return agent
@@ -327,7 +320,7 @@ def _find_workflow(workflow_id: object, *, include_archived: bool = False,
     archived one."""
     if not store.is_workflow_id(workflow_id):
         return None
-    workflow = store.get_workflow(_agents_table(), str(workflow_id), **_in(context))
+    workflow = store.get_workflow(_agents_table(), str(workflow_id), workspace=_scope(context))
     if workflow is None or (not include_archived and store.is_archived_workflow(workflow)):
         return None
     return workflow
@@ -444,7 +437,7 @@ def _run_as(caller: Caller) -> dict[str, Any]:
 
 def _default_workflow_for(name: str, caller: Caller, context: WorkspaceContext | None = None) -> str:
     """A fresh, editable copy of the built-in template for a new agent, in the request's scope's library."""
-    return agent_seed.default_workflow_copy(_agents_table(), name, caller, **_in(context))
+    return agent_seed.default_workflow_copy(_agents_table(), name, caller, workspace=_scope(context))
 
 
 #: An agent of a workspace whose ``owner_sub`` names no current member of it (7.80.00).
@@ -493,7 +486,7 @@ def list_agents():
             agent_seed.ensure_engineering_agents(table, caller, categories)
     now = store.utc_now()
     agents = [
-        store.agent_view(agent, now) for agent in store.list_agents(table, **_in(context))
+        store.agent_view(agent, now) for agent in store.list_agents(table, workspace=_scope(context))
         if (include_archived or agent.get('status') != store.AGENT_STATUS_ARCHIVED)
         and store.agent_visible(scope, agent) and _lists_engineering(agent, caller, context)
     ]
@@ -527,7 +520,7 @@ def create_agent():
             return refused
         fields.update(_run_as(caller))
     agent = store.create_agent(_agents_table(), fields, created_by=caller.subject, now=store.utc_now(),
-                               **_in(context))
+                               workspace=_scope(context))
     logger.info('Agent created', extra={'agent_id': agent['agent_id']})
     return _json(201, {'agent': store.agent_view(agent)})
 
@@ -566,7 +559,7 @@ def update_agent(agent_id: str):
             return refused
         fields.update(_run_as(caller))
     updated = store.update_agent(_agents_table(), agent_id, fields, updated_by=caller.subject, now=store.utc_now(),
-                                 **_in(context))
+                                 workspace=_scope(context))
     return {'agent': store.agent_view(_pause_ended_if_off(updated, caller, context))}
 
 
@@ -580,7 +573,7 @@ def archive_agent(agent_id: str):
     _stored_agent(agent_id, include_archived=True, context=context)
     updated = store.update_agent(
         _agents_table(), agent_id, {'status': store.AGENT_STATUS_ARCHIVED, 'enabled': False},
-        updated_by=caller.subject, now=store.utc_now(), allow_archived=True, **_in(context),
+        updated_by=caller.subject, now=store.utc_now(), allow_archived=True, workspace=_scope(context),
     )
     logger.info('Agent archived', extra={'agent_id': agent_id})
     return {'agent': store.agent_view(updated)}
@@ -607,7 +600,7 @@ def _set_enabled(agent_id: str, enabled: bool) -> dict | Response:
                 return refused
             change.update(_run_as(caller))
     updated = store.update_agent(_agents_table(), agent_id, change, updated_by=caller.subject, now=store.utc_now(),
-                                 **_in(context))
+                                 workspace=_scope(context))
     return {'agent': store.agent_view(_pause_ended_if_off(updated, caller, context))}
 
 
@@ -619,9 +612,9 @@ def _pause_ended_if_off(agent: dict, caller: Caller, context: WorkspaceContext |
     try:
         return store.set_paused(_agents_table(), str(agent['agent_id']), False, by=caller.subject,
                                 username=caller.username or caller.subject, now=store.utc_now(), via='disabled',
-                                **_in(context))
+                                workspace=_scope(context))
     except ConflictError:   # (someone resumed it meanwhile)
-        return store.get_agent(_agents_table(), str(agent['agent_id']), **_in(context)) or agent
+        return store.get_agent(_agents_table(), str(agent['agent_id']), workspace=_scope(context)) or agent
 
 
 @app.post('/agents/<agent_id>/enable')
@@ -778,13 +771,13 @@ def _run_engineering_agent(table: Any, agent: dict, caller: Caller, body: Mappin
                            'the run monitor before you start another', 'run_id': run['engineering_run_id']})
     if answer.outcome != 'started':
         raise _start_failure(answer)
-    current = store.get_run(table, agent['agent_id'], run['run_id']) or run
+    current = store.get_run(table, agent['agent_id'], run['run_id'], workspace=None) or run
     return _json(202, {'run': store.run_view(current)})
 
 
 def _visible_run(agent_id: str, run_id: str, caller: Caller, context: WorkspaceContext | None = None) -> dict:
     _visible_agent(agent_id, caller, context)
-    run = (store.get_run(_agents_table(), agent_id, run_id, **_in(context))
+    run = (store.get_run(_agents_table(), agent_id, run_id, workspace=_scope(context))
            if store.is_run_id(run_id) else None)
     if run is None:
         raise NotFoundError(RUN_NOT_FOUND)
@@ -799,7 +792,7 @@ def list_runs(agent_id: str):
     _visible_agent(agent_id, _caller(), context)
     limit = validate_int(_query('limit'), default=DEFAULT_RUNS_PAGE, min_val=1, max_val=MAX_RUNS_PAGE)
     items, next_cursor = store.list_runs(_agents_table(), agent_id, limit=limit, cursor=_query('cursor'),
-                                         **_in(context))
+                                         workspace=_scope(context))
     return {'items': [store.run_view(item) for item in items], 'next_cursor': next_cursor}
 
 
@@ -818,7 +811,7 @@ def list_run_events(agent_id: str, run_id: str):
     _visible_run(agent_id, run_id, _caller(), context)
     after = validate_int(_query('after'), default=0, min_val=0, max_val=99_999_998)
     limit = validate_int(_query('limit'), default=MAX_EVENTS_PAGE, min_val=1, max_val=MAX_EVENTS_PAGE)
-    items = store.list_events(_agents_table(), run_id, after=after, limit=limit, **_in(context))
+    items = store.list_events(_agents_table(), run_id, after=after, limit=limit, workspace=_scope(context))
     return {'items': items, 'next_after': items[-1]['seq'] if items else after}
 
 
@@ -960,7 +953,7 @@ def _used_by(caller: Caller, workflows: list[dict] | None = None,
     the request's scope (a workspace's own agents and flows in one)."""
     scope: CategoryScope | None = None
     found: dict[str, dict[str, list[dict[str, Any]]]] = {}
-    for agent in store.list_agents(_agents_table(), **_in(context)):
+    for agent in store.list_agents(_agents_table(), workspace=_scope(context)):
         workflow_id = agent.get('workflow_id')
         if (agent.get('status') == store.AGENT_STATUS_ARCHIVED or not isinstance(workflow_id, str)
                 or not _lists_engineering(agent, caller, context)):
@@ -970,7 +963,7 @@ def _used_by(caller: Caller, workflows: list[dict] | None = None,
             if not store.agent_visible(scope, agent):
                 continue
         found.setdefault(workflow_id, {'automations': [], 'flows': []})['automations'].append(_used_by_automation(agent))
-    rows = workflows if workflows is not None else store.list_workflows(_agents_table(), **_in(context))
+    rows = workflows if workflows is not None else store.list_workflows(_agents_table(), workspace=_scope(context))
     for row in rows:
         if store.is_archived_workflow(row):
             continue
@@ -1017,7 +1010,7 @@ def _create_from(raw: object, derived_from: str | None, context: WorkspaceContex
         return refused
     created = store.create_workflow(_agents_table(), definition, created_by=caller.subject,
                                     username=caller.username, now=store.utc_now(), derived_from=derived_from,
-                                    **_in(context))
+                                    workspace=_scope(context))
     logger.info('Workflow created', extra={'workflow_id': created['workflow_id']})
     return _json(201, {'workflow': store.workflow_view(created)})
 
@@ -1035,7 +1028,7 @@ def list_workflows():
     if include_archived:
         require_agents_admin(app.current_event.raw_event, context)
     # Both kinds are listed, each with its `kind`: the editor opens either; an agent's picker offers only `agents`.
-    every = store.list_workflows(_agents_table(), **_in(context))
+    every = store.list_workflows(_agents_table(), workspace=_scope(context))
     rows = [row for row in every if include_archived or not store.is_archived_workflow(row)]
     builtin, stored = rows[:1], sorted(rows[1:], key=lambda row: str(row.get('gsi1sk') or ''))
     # (7.52.00: each with the automations that run it, as the caller may see them, and the flows that call it)
@@ -1118,7 +1111,7 @@ def get_workflow(workflow_id: str):
     caller = _caller()
     workflow = _workflow(workflow_id, include_archived=_sees_archived(caller, context), context=context)
     return {'workflow': {**store.workflow_view(workflow), 'used_by': _uses(caller, workflow_id, context)},
-            'revisions': store.list_revisions(_agents_table(), workflow_id, **_in(context))}
+            'revisions': store.list_revisions(_agents_table(), workflow_id, workspace=_scope(context))}
 
 
 _ASCII_DIGITS = re.compile(r'[0-9]+')
@@ -1142,7 +1135,7 @@ def get_workflow_revision(workflow_id: str, revision: str):
     caller = _caller()
     number = _revision_number(revision)
     _workflow(workflow_id, include_archived=_sees_archived(caller, context), context=context)
-    found = store.get_revision(_agents_table(), workflow_id, number, **_in(context))
+    found = store.get_revision(_agents_table(), workflow_id, number, workspace=_scope(context))
     if found is None:
         raise NotFoundError('Workflow revision not found')
     return found
@@ -1183,7 +1176,7 @@ def save_workflow(workflow_id: str):
         return _json(409, {'success': False, 'error': SHARED_FLOW, 'code': 'shared_flow', 'used_by': users})
     saved = store.save_revision(_agents_table(), workflow_id, definition, expected_revision=expected,
                                 saved_by=caller.subject, username=caller.username, now=store.utc_now(),
-                                **_in(context))
+                                workspace=_scope(context))
     return {'workflow': {**store.workflow_view(saved), 'used_by': users}}
 
 
@@ -1235,7 +1228,7 @@ def rename_workflow(workflow_id: str):
     saved = store.save_revision(_agents_table(), workflow_id, definition,
                                 expected_revision=store.plain(workflow.get('revision')) or 1,
                                 saved_by=caller.subject, username=caller.username, now=store.utc_now(),
-                                **_in(context))
+                                workspace=_scope(context))
     logger.info('Workflow renamed', extra={'workflow_id': workflow_id})
     return {'workflow': store.workflow_view(saved)}
 
@@ -1255,13 +1248,13 @@ def archive_workflow(workflow_id: str):
         raise ConflictError('The built-in workflow cannot be archived')
     users = sorted(
         str(agent.get('name') or agent.get('agent_id'))
-        for agent in store.list_agents(_agents_table(), **_in(context))
+        for agent in store.list_agents(_agents_table(), workspace=_scope(context))
         if agent.get('workflow_id') == workflow_id and agent.get('status') != store.AGENT_STATUS_ARCHIVED
     )
     if users:
         raise ConflictError(f"The workflow is used by {', '.join(users)}; archive those agents or change their workflow first")
     archived = store.archive_workflow(_agents_table(), workflow_id, archived_by=caller.subject,
-                                      username=caller.username, now=store.utc_now(), **_in(context))
+                                      username=caller.username, now=store.utc_now(), workspace=_scope(context))
     logger.info('Workflow archived', extra={'workflow_id': workflow_id})
     return {'workflow': store.workflow_view(archived, include_definition=False)}
 
@@ -2044,7 +2037,7 @@ def _requested(act: Any) -> Any:
 
 def _automation(agent_id: object) -> dict:
     """An enabled, set-up engineering automation (404 for anything else: what a request may name)."""
-    agent = store.get_agent(_agents_table(), str(agent_id)) if store.is_agent_id(agent_id) else None
+    agent = store.get_agent(_agents_table(), str(agent_id), workspace=None) if store.is_agent_id(agent_id) else None
     if (agent is None or agent.get('status') == store.AGENT_STATUS_ARCHIVED or not store.is_engineering_agent(agent)
             or not agent.get('enabled')):
         raise NotFoundError(NOT_AN_AUTOMATION)
@@ -2092,7 +2085,7 @@ def list_engineering_requestable_automations():
     may name (the MCP tool engineering_run_request without an agent, or an administrator)."""
     _run_requests('run_request')
     table = _agents_table()
-    agents = [agent for agent in store.list_agents(table)
+    agents = [agent for agent in store.list_agents(table, workspace=None)
               if store.is_engineering_agent(agent) and agent.get('enabled')
               and agent.get('status') != store.AGENT_STATUS_ARCHIVED]
     agents.sort(key=agent_seed.list_order)

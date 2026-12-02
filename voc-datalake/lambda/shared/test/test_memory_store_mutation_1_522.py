@@ -106,18 +106,18 @@ class TestKeysAreTheStorageContract:
                                         'updated_at')
 
     def test_scope_pk(self):
-        assert store.scope_pk('company', None) == 'MEM#company'
-        assert store.scope_pk('company', 'sub-1') == 'MEM#company'
-        assert store.scope_pk('personal', 'sub-1') == 'MEM#user#sub-1'
+        assert store.scope_pk('company', None, workspace=None) == 'MEM#company'
+        assert store.scope_pk('company', 'sub-1', workspace=None) == 'MEM#company'
+        assert store.scope_pk('personal', 'sub-1', workspace=None) == 'MEM#user#sub-1'
         with pytest.raises(ValueError, match=r'^a personal memory needs an owner$'):
-            store.scope_pk('personal', None)
+            store.scope_pk('personal', None, workspace=None)
         with pytest.raises(ValueError, match=r'^a personal memory needs an owner$'):
-            store.scope_pk('personal', '')
+            store.scope_pk('personal', '', workspace=None)
 
     def test_key_helpers(self):
         assert store.memory_key('MEM#company', 'mem_1') == {'pk': 'MEM#company', 'sk': 'MEM#mem_1'}
         assert store.item_key({'pk': 'P', 'sk': 'S', 'other': 1}) == {'pk': 'P', 'sk': 'S'}
-        assert store.status_partition('personal', 'proposed') == 'MEMSTATUS#personal#proposed'
+        assert store.status_partition('personal', 'proposed', workspace=None) == 'MEMSTATUS#personal#proposed'
 
     def test_new_memory_id_is_mem_plus_16_hex(self):
         with patch.object(store.secrets, 'token_hex', return_value='0123456789abcdef') as token:
@@ -189,7 +189,7 @@ class TestEmbeddingWireFormat:
 class TestBuildItemWritesEveryFieldLiterally:
     def test_candidate_defaults(self):
         c = store.Candidate(statement='Customers want faster refunds', kind='product', scope='company',
-                            confidence=0.9, source_kind='extracted', source={}, supporter='h-a')
+                            confidence=0.9, source_kind='extracted', source={}, supporter='h-a', workspace=None)
         assert c.owner_sub is None
         assert (c.retention, c.expires_at, c.categories) == ('decay', None, [])
 
@@ -308,15 +308,15 @@ class TestReadsIssueExactRequests:
     def test_query_status_uses_gsi1_and_projects_only_when_asked(self):
         table = MagicMock()
         table.query.return_value = {'Items': []}
-        store.query_status(table, 'personal', 'archived')
+        store.query_status(table, 'personal', 'archived', workspace=None)
         table.query.assert_called_once_with(
             IndexName='gsi1-by-memory-status',
             KeyConditionExpression=Key('gsi1pk').eq('MEMSTATUS#personal#archived'))
         table.query.reset_mock()
-        store.query_status(table, 'company', 'active', attributes=[])
+        store.query_status(table, 'company', 'active', attributes=[], workspace=None)
         assert 'ProjectionExpression' not in table.query.call_args.kwargs
         table.query.reset_mock()
-        store.query_status(table, 'company', 'active', attributes=['pk', 'sk'])
+        store.query_status(table, 'company', 'active', attributes=['pk', 'sk'], workspace=None)
         table.query.assert_called_once_with(
             IndexName='gsi1-by-memory-status',
             KeyConditionExpression=Key('gsi1pk').eq('MEMSTATUS#company#active'),
@@ -337,7 +337,7 @@ class TestLocateAddressesCompanyThenOwnPersonal:
     @pytest.mark.parametrize('memory_id', [None, 7, 'MEM_abc', 'abc', 'mem_' + 'x' * 37])
     def test_rejected_ids_never_reach_the_table(self, memory_id):
         table = MagicMock()
-        assert store.locate(table, memory_id, 'sub-u') is None
+        assert store.locate(table, memory_id, 'sub-u', workspace=None) is None
         table.get_item.assert_not_called()
 
     def test_a_40_character_id_is_looked_up(self):
@@ -345,27 +345,27 @@ class TestLocateAddressesCompanyThenOwnPersonal:
         table.get_item.return_value = {}
         memory_id = 'mem_' + 'x' * 36
         assert len(memory_id) == 40
-        store.locate(table, memory_id, None)
+        store.locate(table, memory_id, None, workspace=None)
         table.get_item.assert_called_once_with(Key={'pk': 'MEM#company', 'sk': f'MEM#{memory_id}'},
                                                ConsistentRead=True)
 
     def test_company_hit_skips_the_personal_lookup(self):
         table = MagicMock()
         table.get_item.return_value = {'Item': {'pk': 'MEM#company'}}
-        assert store.locate(table, 'mem_1', 'sub-u') == {'pk': 'MEM#company'}
+        assert store.locate(table, 'mem_1', 'sub-u', workspace=None) == {'pk': 'MEM#company'}
         table.get_item.assert_called_once_with(Key={'pk': 'MEM#company', 'sk': 'MEM#mem_1'}, ConsistentRead=True)
 
     def test_company_miss_falls_back_to_the_callers_partition_only(self):
         table = MagicMock()
         table.get_item.side_effect = [{}, {'Item': {'pk': 'MEM#user#sub-u'}}]
-        assert store.locate(table, 'mem_1', 'sub-u') == {'pk': 'MEM#user#sub-u'}
+        assert store.locate(table, 'mem_1', 'sub-u', workspace=None) == {'pk': 'MEM#user#sub-u'}
         assert table.get_item.call_args_list == [
             call(Key={'pk': 'MEM#company', 'sk': 'MEM#mem_1'}, ConsistentRead=True),
             call(Key={'pk': 'MEM#user#sub-u', 'sk': 'MEM#mem_1'}, ConsistentRead=True),
         ]
         table.get_item.reset_mock()
         table.get_item.side_effect = [{}]
-        assert store.locate(table, 'mem_1', None) is None
+        assert store.locate(table, 'mem_1', None, workspace=None) is None
         table.get_item.assert_called_once()
 
 
@@ -444,7 +444,7 @@ class TestPutAndEvents:
     def test_append_event_row_shape(self):
         table = MagicMock()
         with patch.object(store.secrets, 'token_hex', return_value='abcdef') as token:
-            store.append_event(table, 'mem_1', 'created', actor='h-a', detail={'status': 'active'}, now=NOW)
+            store.append_event(table, 'mem_1', 'created', actor='h-a', detail={'status': 'active'}, now=NOW, workspace=None)
         token.assert_called_once_with(3)
         table.put_item.assert_called_once_with(Item={
             'pk': 'MEMEVT#mem_1', 'sk': f'{STAMP}#abcdef', 'action': 'created', 'at': STAMP,
@@ -452,7 +452,7 @@ class TestPutAndEvents:
 
     def test_append_event_omits_empty_actor_and_detail(self):
         table = MagicMock()
-        store.append_event(table, 'mem_1', 'used', actor='', detail={}, now=NOW)
+        store.append_event(table, 'mem_1', 'used', actor='', detail={}, now=NOW, workspace=None)
         item = table.put_item.call_args.kwargs['Item']
         assert 'actor' not in item
         assert 'detail' not in item
@@ -461,14 +461,14 @@ class TestPutAndEvents:
     def test_append_event_detail_is_a_copy(self):
         table = MagicMock()
         detail = {'with': 'mem_2'}
-        store.append_event(table, 'mem_1', 'conflict_linked', detail=detail, now=NOW)
+        store.append_event(table, 'mem_1', 'conflict_linked', detail=detail, now=NOW, workspace=None)
         assert table.put_item.call_args.kwargs['Item']['detail'] is not detail
 
     def test_append_event_swallows_and_logs_a_failed_write(self):
         table = MagicMock()
         table.put_item.side_effect = RuntimeError('boom')
         with patch.object(store.logger, 'exception') as log:
-            store.append_event(table, 'mem_1', 'created', now=NOW)
+            store.append_event(table, 'mem_1', 'created', now=NOW, workspace=None)
         log.assert_called_once_with('Memory audit event write failed')
 
 
@@ -521,7 +521,7 @@ class TestReinforce:
                                        ':one': 1, ':who': {'h-b'}, ':h': 'h-b'},
         )
         trim.assert_called_once_with(table, row(), {'type': 'session', 'ref': 's2', 'at': 'T1'})
-        event.assert_called_once_with(table, 'mem_1', 'reinforced', actor='h-b', now=NOW)
+        event.assert_called_once_with(table, 'mem_1', 'reinforced', actor='h-b', now=NOW, workspace=None)
 
     def test_without_a_source_nothing_is_appended(self):
         table = MagicMock()
@@ -565,7 +565,7 @@ class TestReinforce:
             ExpressionAttributeNames={'#st': 'status'},
         )
         trim.assert_called_once_with(table, row(status='archived'), {'type': 'session'})
-        event.assert_called_once_with(table, 'mem_1', 'refreshed', actor='h-b', now=NOW)
+        event.assert_called_once_with(table, 'mem_1', 'refreshed', actor='h-b', now=NOW, workspace=None)
 
     def test_a_non_conditional_error_propagates_without_an_event(self):
         table = MagicMock()
@@ -629,7 +629,7 @@ class TestLinkConflicts:
             # The skipped ids come FIRST: a skip that stopped the loop would lose the real link.
             store.link_conflicts(table, 'mem_1', ['mem_missing', 'mem_3', 'mem_2'], pool, now=NOW)
         set_fields.assert_called_once_with(table, other, {'conflicts_with': ['mem_7', 'mem_1']}, now=NOW)
-        event.assert_called_once_with(table, 'mem_2', 'conflict_linked', detail={'with': 'mem_1'}, now=NOW)
+        event.assert_called_once_with(table, 'mem_2', 'conflict_linked', detail={'with': 'mem_1'}, now=NOW, workspace=None)
 
     def test_a_missing_conflicts_with_starts_a_fresh_list(self):
         table = MagicMock()
@@ -701,8 +701,8 @@ class TestWritesAgainstMoto:
         assert after['last_reinforced_at'] == later.isoformat()
         assert after['supporters'] == 2
         assert after['sources'][-1] == {'type': 'session', 'ref': 's2', 'at': 'T'}
-        assert len(store.query_status(world.memory, 'company', 'active')) == 1
-        assert store.query_status(world.memory, 'company', 'archived') == []
+        assert len(store.query_status(world.memory, 'company', 'active', workspace=None)) == 1
+        assert store.query_status(world.memory, 'company', 'archived', workspace=None) == []
 
     def test_a_repeat_supporter_refreshes_the_stamp_and_adds_no_source(self, world):
         store.write_automated(world.memory, [candidate('Customers want faster refunds', supporter='h-a')], now=NOW)

@@ -212,18 +212,23 @@ ASYNC_API_WORKERS: Final = frozenset({'lambda/api/manual_import_processor.py'})
 # above: 40 calls that took the default, now counted, each module's beside its entry ("3h-S1b:").
 # 7.219.00 (S1c-a) did the same for the participants' stores (PARTICIPANT_ACCESSORS): 51 calls that took the default,
 # now counted, each module's beside its entry ("S1c-a:"); the keys' calls (no read) are the keyword guard's alone.
+# 7.224.00 (S1c-b) did the same for the agents stores (AGENT_ACCESSORS): 37 calls that took the default, now counted,
+# each module's beside its entry ("S1c-b:"); the memory store is on no accessor list, its calls the guard's alone.
 ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/agents/artifacts.py': (3, {'project accessor(workspace=None)': 1}),
     'lambda/agents/context_blocks.py': (3, {'Table': 1}),
     # 7.47.00: an engineering agent's run status, one GetItem of voc-engineering's run META (the engineering agents'
     # own table, the deployment's like every agents module's until agents move per workspace: 3g3).
-    'lambda/agents/heartbeat/engineering.py': (3, {'Table': 1}),
-    'lambda/agents/heartbeat/handler.py': (3, {'DATE#': 1, 'Table': 2}),
+    # S1c-b: +1 accessor call, the engineering heartbeat's workflow read.
+    'lambda/agents/heartbeat/engineering.py': (3, {'Table': 1, 'project accessor(workspace=None)': 1}),
+    # S1c-b: +3 accessor calls, the heartbeat's run, workflow and agents reads.
+    'lambda/agents/heartbeat/handler.py': (3, {'DATE#': 1, 'Table': 2, 'project accessor(workspace=None)': 3}),
     'lambda/agents/nodes/aggregate_reviews.py': (3, {'get_aggregates_table': 1}),
     'lambda/agents/nodes/select_or_create_project.py': (3, {'get_aggregates_table': 2}),
     # Its SOURCE_RUN# moved to shared/run_rows.py in 7.29.00 (source_run_partition, the workspace's too).
     'lambda/agents/plan_waits.py': (3, {'get_aggregates_table': 1, 'get_jobs_table': 1}),
-    'lambda/agents/store.py': (3, {'Table': 1}),
+    # S1c-b: +8 accessor calls, the conductor store's run keys.
+    'lambda/agents/store.py': (3, {'Table': 1, 'project accessor(workspace=None)': 8}),
     # Both paths since the aggregator's slice: a workspace's record writes through `ws_table` (its keys from
     # shared/metric_keys.py `metric_partition`); METRIC#urgent moved to metric_keys (URGENT_PK). Left: the
     # category+sentiment prefix and the module-level voc-aggregates / voc-idempotency tables.
@@ -237,7 +242,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # (get_projects_table, 7.80.00: the table `_require_deployment_prd` hands to shared/project_writes.py
     # `deployment_project_live`, the one GetItem of the deployment's PROJECT#{id} META a PRD run checks, projected to
     # whether it is being deleted; deployment-only by design, which is what it checks)
-    'lambda/api/agents_handler.py': (3, {'Table': 5, 'get_aggregates_table': 1, 'get_projects_table': 1}),
+    # S1c-b: +3 accessor calls, the helpers that take no request context (an agent, a run, the agents list).
+    'lambda/api/agents_handler.py': (3, {'Table': 5, 'get_aggregates_table': 1, 'get_projects_table': 1,
+                                          'project accessor(workspace=None)': 3}),
     'lambda/api/ballots_handler.py': (2, {'get_aggregates_table': 1, 'get_projects_table': 2, 'meta.client': 1, 'transact': 1}),
     'lambda/api/chat_handler.py': (3, {'Table': 1}),
     # Both paths since the Data Explorer learned workspaces: its object calls name keys under the request's root
@@ -320,6 +327,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/auth/board_triggers.py': (3, {'Table': 3, 'get_projects_table': 2}),
     'lambda/briefing/handler.py': (3, {'Table': 1}),
     'lambda/briefing/signals.py': (3, {'DATE#': 2, 'METRIC#': 1, 'URGENCY#': 1, 'batch': 1, 'meta.client': 1}),
+    # S1c-b: +1 accessor call, the briefing's agent list (its memory reads are no accessor's).
+    'lambda/briefing/todos.py': (3, {'project accessor(workspace=None)': 1}),
     'lambda/custom_resources/model_pin.py': (3, {'Table': 1, 'meta.client': 1}),
     # 7.93.00: the review registries marker's seed, an inline custom resource (no `shared/`, as model_pin.py): one
     # index row read once a deploy (the index and partition the stack's properties name) and the marker's put.
@@ -378,7 +387,11 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
                                                     'put_object': 1}),
     # 3h-S1b: +15 accessor calls, each step's job status (`update_job_status`) and the completed notice.
     'lambda/research/research_step_handler.py': (3, {'delete_object': 1, 'get_feedback_table': 1, 'get_projects_table': 1, 'project accessor(workspace=None)': 16, 'put_object': 2}),
-    'lambda/shared/agent_run_resume.py': (3, {'meta.client': 1, 'transact': 1}),
+    # S1c-b: +5 accessor calls, a run's resume (its agent and run keys, the run read); -1 at the landing, the
+    # last-run-status write's agent key now in shared/agents_store.py's write_last_run_status.
+    'lambda/shared/agent_run_resume.py': (3, {'meta.client': 1, 'project accessor(workspace=None)': 4, 'transact': 1}),
+    # S1c-b: +4 accessor calls, the default agents' and workflows' seed.
+    'lambda/shared/agent_seed.py': (3, {'project accessor(workspace=None)': 4}),
     # 7.50.00: the engineering setup guide's one row in voc-agents and its history row, in one transaction (as the
     # hard cap's, engineering/settings.py): the deployment's, like the engineering agents (phase 3).
     'lambda/shared/agents_engineering_setup_routes.py': (3, {'meta.client': 1, 'transact': 1}),
@@ -390,13 +403,15 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/agents_engineering_knowledge_routes.py': (3, {'get_aggregates_table': 1}),
     # 7.52.00: the Registry's read of the month's spend ledger by role (voc-engineering, the engineering agents'
     # fixed scope, as GET /agents/engineering/spend reads it): the deployment's, like the engineering agents (phase 3).
-    'lambda/shared/agents_engineering_registry_routes.py': (3, {'Table': 1}),
+    # S1c-b: +2 accessor calls, the engineering registry's revision and workflow reads.
+    'lambda/shared/agents_engineering_registry_routes.py': (3, {'Table': 1, 'project accessor(workspace=None)': 2}),
     # 7.60.00: a fine-grained token connection's save reads the connection's live runs (voc-engineering's run registry, as
     # the connections' own store does in agents_handler.py): the deployment's, like every connection (phase 3).
     'lambda/shared/agents_engineering_token_routes.py': (3, {'Table': 1}),
     # (7.80.00, 3g3-a: the deployment's four transactions, an agent's pause with its history row among them, go through
     # one helper, ``_transact``; in a workspace every call goes through the layer)
-    'lambda/shared/agents_store.py': (3, {'Table': 1, 'meta.client': 1, 'transact': 1}),
+    # S1c-b: +9 accessor calls, the store's own key builds where its function takes no workspace.
+    'lambda/shared/agents_store.py': (3, {'Table': 1, 'meta.client': 1, 'project accessor(workspace=None)': 9, 'transact': 1}),
     'lambda/shared/avatar.py': (3, {'put_object': 1}),
     # BatchGetItem's one bounded helper (MCP tokens, projects); the layer's `batch_get_item` is the workspace's.
     'lambda/shared/batch_get.py': (0, {'batch': 1, 'meta.client': 1}),
@@ -417,6 +432,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/document_history.py': (3, {'batch': 1}),
     'lambda/shared/earliest_date.py': (2, {'METRIC#': 1}),
     'lambda/shared/engagement_config.py': (3, {'cached_table': 1, 'get_aggregates_table': 1}),
+    # S1c-b: +1 accessor call, an engineering run's revision read.
+    'lambda/shared/engineering_agent_runs.py': (3, {'project accessor(workspace=None)': 1}),
     'lambda/shared/feature_boards_limits.py': (3, {'meta.client': 1, 'transact': 1}),
     'lambda/shared/feature_boards_store.py': (3, {'meta.client': 1, 'transact': 1}),
     'lambda/shared/feature_requests_enrich.py': (3, {'get_aggregates_table': 1}),

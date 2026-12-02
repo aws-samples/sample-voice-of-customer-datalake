@@ -78,8 +78,8 @@ def _write_through_the_store(world: World) -> dict[str, str]:
                        detail={'supporters': 2}, now=NOW, workspace=a)
     store.save_cursor(world.memory, SESSION, {'last_turn': 4}, now=NOW, workspace=a)
     store.put_new(world.memory, {
-        **store.import_key(IMPORT_ID, a), 'import_id': IMPORT_ID, 'title': 'Release notes', 'status': 'queued',
-        's3_key': store.import_object_key(IMPORT_ID, a), 'content_chars': 120, 'chunks_total': 1, 'chunks_done': 0,
+        **store.import_key(IMPORT_ID, workspace=a), 'import_id': IMPORT_ID, 'title': 'Release notes', 'status': 'queued',
+        's3_key': store.import_object_key(IMPORT_ID, workspace=a), 'content_chars': 120, 'chunks_total': 1, 'chunks_done': 0,
         'created': 0, 'reinforced': 0, 'proposed': 0, 'conflicts': 0, 'dropped': 0,
         'created_by_hash': store.supporter_hash(ADMIN), 'created_by_username': 'admin-a',
         'created_at': NOW.isoformat(), 'updated_at': NOW.isoformat()})

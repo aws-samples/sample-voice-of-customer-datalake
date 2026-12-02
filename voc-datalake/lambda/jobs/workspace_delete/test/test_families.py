@@ -154,7 +154,7 @@ def _personal_memory(world: World) -> Probe:
 def _my_context(world: World) -> Probe:
     put_my_context(world.aggregates, 'sub-fam', {'objectives': []}, updated_at='2026-11-02T00:00:00+00:00',
                    workspace=SCOPE)
-    return Probe('aggregates', my_context_key('sub-fam', SCOPE))
+    return Probe('aggregates', my_context_key('sub-fam', workspace=SCOPE))
 
 
 #: A library item of the workspace (shared/library_keys.py ``lib_`` + stamp + 8 hex).
@@ -312,17 +312,17 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     'user_context_owners_pk': lambda w: _aggregate(w, user_context_owners_pk(SCOPE), 'sub-former'),
     'SETTINGS#radar': lambda w: _put(w, 'radar', {**radar_settings_key('brands', SCOPE), 'brands': []}),
     # shared/memory_store.py's own spellings of the memory partitions.
-    'company_pk': lambda w: _memory(w, company_pk(SCOPE), 'MEM#mem_fam_c2', memory_id='mem_fam_c2',
+    'company_pk': lambda w: _memory(w, company_pk(workspace=SCOPE), 'MEM#mem_fam_c2', memory_id='mem_fam_c2',
                                     scope='company', status='active'),
-    'scope_pk': lambda w: _memory(w, scope_pk('company', None, SCOPE), 'MEM#mem_fam_c3', memory_id='mem_fam_c3',
+    'scope_pk': lambda w: _memory(w, scope_pk('company', None, workspace=SCOPE), 'MEM#mem_fam_c3', memory_id='mem_fam_c3',
                                   scope='company', status='active'),
     'status_partition': lambda w: _memory(w, f'WS#{WS}#MEM#user#sub-fam2', 'MEM#mem_fam_p2', memory_id='mem_fam_p2',
                                           scope='personal', status='active',
-                                          gsi1pk=status_partition('personal', 'active', SCOPE),
+                                          gsi1pk=status_partition('personal', 'active', workspace=SCOPE),
                                           gsi1sk='2026-11-02T00:00:00#mem_fam_p2'),
     'append_event': _event,
-    'cursor_key': lambda w: _put(w, 'memory', cursor_key('fam2', SCOPE)),
-    'import_key': lambda w: _put(w, 'memory', import_key('imp_fam2', SCOPE)),
+    'cursor_key': lambda w: _put(w, 'memory', cursor_key('fam2', workspace=SCOPE)),
+    'import_key': lambda w: _put(w, 'memory', import_key('imp_fam2', workspace=SCOPE)),
     'export_job_pk': lambda w: _aggregate(w, export_job_pk(SCOPE), 'ex_01JC3Q8ZK6V7W9X2Y4A5B6C7DA',
                                           export_id='ex_01JC3Q8ZK6V7W9X2Y4A5B6C7DA', status='failed'),
     'memory_company_pk': lambda w: _memory(w, memory_company_pk(SCOPE), 'MEM#mem_fam_c', memory_id='mem_fam_c',
@@ -429,17 +429,16 @@ def test_the_agents_sweep_reaches_the_deleted_workspaces_agents_only(world):
     event = request_job(world)
     kept = []
     for scope in (SCOPE, WorkspaceScope(OTHER), None):
-        scoped: dict[str, Any] = {} if scope is None else {'workspace': scope}
         fields = agents_store.normalize_agent({'name': 'Scout', 'enabled': True}, [])
-        agent = agents_store.create_agent(world.agents, fields, created_by='s', now=_FAM_STAMP, **scoped)
+        agent = agents_store.create_agent(world.agents, fields, created_by='s', now=_FAM_STAMP, workspace=scope)
         # (its history row, LOG#: a pause and a resume)
         for paused in (True, False):
             agents_store.set_paused(world.agents, agent['agent_id'], paused, by='s', username='s', now=_FAM_STAMP,
-                                    **scoped)
+                                    workspace=scope)
         agents_store.create_workflow(world.agents, workflow_schema.default_template(), created_by='s', username='s',
-                                     now=_FAM_STAMP, **scoped)
+                                     now=_FAM_STAMP, workspace=scope)
         if scope is not SCOPE:
-            kept.append(agents_store.agent_key(agent['agent_id'], **scoped))
+            kept.append(agents_store.agent_key(agent['agent_id'], workspace=scope))
     world.agents.put_item(Item={'pk': agent_registry_pk(SCOPE), 'sk': 'PLAN#pl_0123456789ab'})
     world.agents.put_item(Item={'pk': agent_registry_pk(SCOPE), 'sk': 'AGENT#ag_x'})
     before_other = sorted(json.dumps(row, sort_keys=True, default=str) for row in world.agents.scan()['Items']

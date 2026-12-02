@@ -178,7 +178,7 @@ def _workflow_for(table: Any, seed: Seed, name: str, caller: Caller) -> str:
     if seed.flow is None:
         return default_workflow_copy(table, name, caller)
     created = store.create_workflow(table, seed.flow(), created_by=caller.subject, username=caller.username,
-                                    now=store.utc_now())
+                                    now=store.utc_now(), workspace=None)
     return created['workflow_id']
 
 
@@ -194,13 +194,13 @@ def _already_has(seed: Seed, agents: list[dict]) -> bool:
 def _seed(table: Any, caller: Caller, categories_config: Callable[[], list[dict]],
           seed: Seed = DEFAULT_SEED) -> tuple[str, str | None]:
     """Create the seeded agent unless the deployment has it; the marker state and the agent id."""
-    if _already_has(seed, store.list_agents(table)):
+    if _already_has(seed, store.list_agents(table, workspace=None)):
         return STATE_SKIPPED, None
     fields = store.normalize_agent(dict(seed.body), categories_config())
     workflow_id = _workflow_for(table, seed, fields['name'], caller)
     fields['workflow_id'] = workflow_id
     try:
-        agent = store.create_agent(table, fields, created_by=caller.subject, now=store.utc_now())
+        agent = store.create_agent(table, fields, created_by=caller.subject, now=store.utc_now(), workspace=None)
     except Exception:
         _archive_orphan(table, workflow_id, caller)
         raise
@@ -211,7 +211,7 @@ def _archive_orphan(table: Any, workflow_id: str, caller: Caller) -> None:
     """The workflow copy of an agent that was never created leaves the library (best effort)."""
     try:
         store.archive_workflow(table, workflow_id, archived_by=caller.subject, username=caller.username,
-                               now=store.utc_now())
+                               now=store.utc_now(), workspace=None)
     except Exception:
         logger.exception('Default agent seeding could not archive its orphan workflow',
                          extra={'workflow_id': workflow_id})

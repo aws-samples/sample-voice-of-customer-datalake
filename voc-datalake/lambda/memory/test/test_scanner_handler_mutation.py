@@ -299,7 +299,7 @@ class TestScanAndEnqueueWritesOneCursorPerAcceptedSession:
             {'kind': 'session', 'session_id': 's2', 'owner_sub': 'o2'},
         ]
         for session_id, owner in (('s1', 'o1'), ('s2', 'o2')):
-            assert world.memory.get_item(Key=store.cursor_key(session_id))['Item'] == {
+            assert world.memory.get_item(Key=store.cursor_key(session_id, workspace=None))['Item'] == {
                 'pk': 'MEMCURSOR', 'sk': f'SESSION#{session_id}', 'owner_sub': owner,
                 'enqueued_at': NOW_ISO, 'updated_at': NOW_ISO,
             }
@@ -323,8 +323,8 @@ class TestScanAndEnqueueWritesOneCursorPerAcceptedSession:
         monkeypatch.setattr(scanner, '_send_batch', send)
         assert scanner.scan_and_enqueue(NOW, lambda: PLENTY) == {'scanned': 2, 'enqueued': 1}
         assert len(sent) == 1
-        assert 'Item' in world.memory.get_item(Key=store.cursor_key('kept'))
-        assert 'Item' not in world.memory.get_item(Key=store.cursor_key('lost'))
+        assert 'Item' in world.memory.get_item(Key=store.cursor_key('kept', workspace=None))
+        assert 'Item' not in world.memory.get_item(Key=store.cursor_key('lost', workspace=None))
 
     def test_sessions_are_sent_in_batches_of_ten(self, world, monkeypatch):
         for i in range(11):

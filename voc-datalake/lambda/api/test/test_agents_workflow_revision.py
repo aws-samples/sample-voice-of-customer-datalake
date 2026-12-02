@@ -44,7 +44,7 @@ def test_an_older_revision_is_served_with_its_own_definition_after_a_newer_save(
 def test_the_savers_sub_is_stored_but_never_served(lambda_context):
     with api() as env:
         workflow_id, _ = _created(lambda_context)
-        stored = env.agents.get_item(Key=store.workflow_revision_key(workflow_id, 1))['Item']
+        stored = env.agents.get_item(Key=store.workflow_revision_key(workflow_id, 1, workspace=None))['Item']
         assert stored['saved_by'] == 'admin-sub'
         body = _revision(lambda_context, workflow_id, 1)[1]
         assert 'saved_by' not in body

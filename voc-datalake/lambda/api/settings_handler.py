@@ -1275,7 +1275,8 @@ def get_company_context_route():
     2026-10-21); the assistant, MCP and the Company page all read it here.
     """
     table = _configured_table()
-    return scoped_company_context(company_context.get_company_context(table), _hidden_category_names(table))
+    return scoped_company_context(company_context.get_company_context(table, workspace=None),
+                                  _hidden_category_names(table))
 
 
 def _hidden_category_names(table: Any) -> HiddenNames | None:
@@ -1294,9 +1295,10 @@ def put_company_context_route():
     require_admin(event)
     table = _configured_table()
     clean = company_context.validate_company_context(json_object_body(app))
-    company_context.put_company_context(table, clean, updated_at=now_iso(), updated_by_username=_caller_username(event))
+    company_context.put_company_context(table, clean, updated_at=now_iso(), updated_by_username=_caller_username(event),
+                                        workspace=None)
     logger.info('Company context saved', extra={'objectives': len(clean['objectives'])})
-    return company_context.get_company_context(table)
+    return company_context.get_company_context(table, workspace=None)
 
 
 @app.get("/settings/my-context")
@@ -1304,7 +1306,7 @@ def put_company_context_route():
 def get_my_context_route():
     """The caller's own objectives and KPIs."""
     sub = get_caller_subject(app.current_event.raw_event)
-    return company_context.get_my_context(_configured_table(), sub)
+    return company_context.get_my_context(_configured_table(), sub, workspace=None)
 
 
 @app.put("/settings/my-context")
@@ -1314,8 +1316,8 @@ def put_my_context_route():
     sub = get_caller_subject(app.current_event.raw_event)
     table = _configured_table()
     clean = company_context.validate_my_context(json_object_body(app))
-    company_context.put_my_context(table, sub, clean, updated_at=now_iso())
-    return company_context.get_my_context(table, sub)
+    company_context.put_my_context(table, sub, clean, updated_at=now_iso(), workspace=None)
+    return company_context.get_my_context(table, sub, workspace=None)
 
 
 # The buddy's row is the caller's own (``USERCTX#{sub}``, every workspace); its signals are the request's workspace's
@@ -2145,8 +2147,9 @@ def _write_sources_row(scope: WorkspaceScope | None, item: dict[str, Any], condi
             else:
                 ws_table(scope, table).put_item(item, **condition)
             return
-        transact(table, scope, [{'Put': {'Item': item, **condition}},
-                                {'Put': {'Item': audit, 'ConditionExpression': 'attribute_not_exists(pk)'}}])
+        transact(table, [{'Put': {'Item': item, **condition}},
+                         {'Put': {'Item': audit, 'ConditionExpression': 'attribute_not_exists(pk)'}}],
+                 workspace=scope)
     except ClientError as error:
         if is_conditional_check_failure(error) or cancelled_by_condition(error, 0):
             raise ConflictError(_DEFAULT_CHANGED) from error

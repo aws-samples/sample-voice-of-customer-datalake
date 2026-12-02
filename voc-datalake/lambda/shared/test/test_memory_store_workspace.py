@@ -34,12 +34,12 @@ def _pks(world) -> set[str]:
 
 
 def test_a_workspaces_keys_are_the_deployments_inside_it():
-    assert store.company_pk() == 'MEM#company'
-    assert store.company_pk(A) == f'WS#{A.ws}#MEM#company'
-    assert store.scope_pk(policy.SCOPE_PERSONAL, 'sub-a', A) == f'WS#{A.ws}#MEM#user#sub-a'
-    assert store.status_partition('company', 'active', A) == f'WS#{A.ws}#MEMSTATUS#company#active'
-    assert store.cursor_key('s1', A) == {'pk': f'WS#{A.ws}#MEMCURSOR', 'sk': 'SESSION#s1'}
-    assert store.import_key('imp_1', A) == {'pk': f'WS#{A.ws}#MEMIMPORT', 'sk': 'imp_1'}
+    assert store.company_pk(workspace=None) == 'MEM#company'
+    assert store.company_pk(workspace=A) == f'WS#{A.ws}#MEM#company'
+    assert store.scope_pk(policy.SCOPE_PERSONAL, 'sub-a', workspace=A) == f'WS#{A.ws}#MEM#user#sub-a'
+    assert store.status_partition('company', 'active', workspace=A) == f'WS#{A.ws}#MEMSTATUS#company#active'
+    assert store.cursor_key('s1', workspace=A) == {'pk': f'WS#{A.ws}#MEMCURSOR', 'sk': 'SESSION#s1'}
+    assert store.import_key('imp_1', workspace=A) == {'pk': f'WS#{A.ws}#MEMIMPORT', 'sk': 'imp_1'}
 
 
 def test_a_memory_learned_in_a_workspace_is_stored_and_found_only_there(world):
@@ -52,11 +52,11 @@ def test_a_memory_learned_in_a_workspace_is_stored_and_found_only_there(world):
                            workspace=A)
     assert [row['memory_id'] for row in found] == [item['memory_id']]
     assert item['memory_id'] not in {row['memory_id'] for row in store.retrieve(
-        world.memory, 'faster refunds', caller_sub=None, include_personal=False, k=5)}
+        world.memory, 'faster refunds', caller_sub=None, include_personal=False, k=5, workspace=None)}
     assert store.retrieve(world.memory, 'faster refunds', caller_sub=None, include_personal=False, k=5,
                           workspace=B) == []
-    assert (store.locate(world.memory, item['memory_id'], None, A) or {}).get('statement') == item['statement']
-    assert store.locate(world.memory, item['memory_id'], None) is None
+    assert (store.locate(world.memory, item['memory_id'], None, workspace=A) or {}).get('statement') == item['statement']
+    assert store.locate(world.memory, item['memory_id'], None, workspace=None) is None
 
 
 def test_a_status_change_moves_the_memory_within_its_workspaces_status_partitions(world):
@@ -66,8 +66,8 @@ def test_a_status_change_moves_the_memory_within_its_workspaces_status_partition
     assert [row['memory_id'] for row in archived] == [item['memory_id']]
     assert archived[0]['gsi1pk'] == f'WS#{A.ws}#MEMSTATUS#company#archived'
     assert store.count_status(world.memory, 'company', policy.STATUS_ARCHIVED, workspace=A) == 1
-    assert store.count_status(world.memory, 'company', policy.STATUS_ARCHIVED) == 0
-    assert store.query_status(world.memory, 'company', policy.STATUS_ARCHIVED) == []
+    assert store.count_status(world.memory, 'company', policy.STATUS_ARCHIVED, workspace=None) == 0
+    assert store.query_status(world.memory, 'company', policy.STATUS_ARCHIVED, workspace=None) == []
 
 
 def test_the_lists_are_each_workspaces_own(world):
@@ -79,7 +79,7 @@ def test_the_lists_are_each_workspaces_own(world):
     assert [row['memory_id'] for row in rows] == [company['memory_id']]
     mine = store.list_personal(world.memory, 'sub-a', policy.STATUS_ACTIVE, kind=None, q=None, workspace=A)
     assert [row['memory_id'] for row in mine] == [personal['memory_id']]
-    assert store.list_personal(world.memory, 'sub-a', policy.STATUS_ACTIVE, kind=None, q=None) == []
+    assert store.list_personal(world.memory, 'sub-a', policy.STATUS_ACTIVE, kind=None, q=None, workspace=None) == []
     # A search (a filter beside the layer's own key condition) keeps only the matches, inside the workspace.
     rows, _ = store.list_company(world.memory, policy.STATUS_ACTIVE, kind=None, q='invoices', limit=10,
                                  start_key=None, workspace=A)
@@ -115,12 +115,12 @@ def test_a_reinforced_memory_stays_in_its_workspace(world):
 
 def test_cursors_and_imports_are_each_workspaces_own(world):
     store.save_cursor(world.memory, 's1', {'enqueued_at': 'x'}, now=NOW, workspace=A)
-    assert set(store.get_cursors(world.memory, ['s1'], A)) == {'s1'}
-    assert store.get_cursors(world.memory, ['s1']) == {}
-    world.memory.put_item(Item={**store.import_key('imp_1', A), 'import_id': 'imp_1', 'status': 'running'})
+    assert set(store.get_cursors(world.memory, ['s1'], workspace=A)) == {'s1'}
+    assert store.get_cursors(world.memory, ['s1'], workspace=None) == {}
+    world.memory.put_item(Item={**store.import_key('imp_1', workspace=A), 'import_id': 'imp_1', 'status': 'running'})
     store.add_import_counts(world.memory, 'imp_1', {'created': 2}, {'status': 'done'}, now=NOW, workspace=A)
-    assert (store.get_import(world.memory, 'imp_1', A) or {}).get('created') == 2
-    assert store.get_import(world.memory, 'imp_1') is None
+    assert (store.get_import(world.memory, 'imp_1', workspace=A) or {}).get('created') == 2
+    assert store.get_import(world.memory, 'imp_1', workspace=None) is None
 
 
 def test_an_automated_write_in_a_workspace_lands_and_dedups_there(world):
@@ -128,7 +128,7 @@ def test_an_automated_write_in_a_workspace_lands_and_dedups_there(world):
     outcome = store.write_automated(world.memory, [first], now=NOW)
     assert outcome.created == 1
     [memory_id] = outcome.memory_ids
-    assert (store.get_item(world.memory, store.memory_key(store.company_pk(A), memory_id)) or {}).get('memory_id') == memory_id
+    assert (store.get_item(world.memory, store.memory_key(store.company_pk(workspace=A), memory_id)) or {}).get('memory_id') == memory_id
     again = store.write_automated(world.memory, [replace(first, supporter='h-other')], now=NOW)
     assert (again.created, again.reinforced) == (0, 1)
     assert store.write_automated(world.memory, [replace(first, workspace=None)], now=NOW).created == 1

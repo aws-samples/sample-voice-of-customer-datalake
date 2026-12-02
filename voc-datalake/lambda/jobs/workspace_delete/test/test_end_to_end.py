@@ -667,7 +667,7 @@ class TestTheVerifyPass:
             assert run_to_the_end(world, event)[-1]['status'] == 'completed'
         assert arrived == [True]
         assert 'Item' not in world.aggregates.get_item(Key={'pk': late_counter['pk'], 'sk': late_counter['sk']})
-        assert 'Item' not in world.aggregates.get_item(Key=my_context_key('sub-late', SCOPE))
+        assert 'Item' not in world.aggregates.get_item(Key=my_context_key('sub-late', workspace=SCOPE))
         assert world.aggregates.query(KeyConditionExpression='pk = :p', ExpressionAttributeValues={
             ':p': user_context_owners_pk(SCOPE)})['Items'] == []
 
@@ -676,7 +676,7 @@ class TestTheVerifyPass:
         other = WorkspaceScope(OTHER)
         kept = [{**settings_key(OTHER, 'categories'), 'categories': [{'name': 'theirs'}]},
                 {'pk': 'SETTINGS#categories', 'sk': 'config', 'categories': [{'name': 'deployment'}]},
-                {**my_context_key('sub-ada'), 'objectives': []}]
+                {**my_context_key('sub-ada', workspace=None), 'objectives': []}]
         for item in kept:
             world.aggregates.put_item(Item=item)
         put_my_context(world.aggregates, 'sub-ada', {'objectives': []}, updated_at=now().isoformat(), workspace=other)
@@ -684,9 +684,9 @@ class TestTheVerifyPass:
         assert run_to_the_end(world, event)[-1]['status'] == 'completed'
         for item in kept:
             assert 'Item' in world.aggregates.get_item(Key={'pk': item['pk'], 'sk': item['sk']}), item['pk']
-        assert 'Item' in world.aggregates.get_item(Key=my_context_key('sub-ada', other))
+        assert 'Item' in world.aggregates.get_item(Key=my_context_key('sub-ada', workspace=other))
         assert 'Item' in world.aggregates.get_item(Key={'pk': user_context_owners_pk(other), 'sk': 'sub-ada'})
-        assert 'Item' not in world.aggregates.get_item(Key=my_context_key('sub-ada', SCOPE))
+        assert 'Item' not in world.aggregates.get_item(Key=my_context_key('sub-ada', workspace=SCOPE))
 
     def test_a_job_with_nothing_left_writes_no_leftovers(self, world):
         run_to_the_end(world, _seed(world))

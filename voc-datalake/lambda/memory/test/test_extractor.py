@@ -12,7 +12,7 @@ from shared.test.memory_fixtures import RAW_BUCKET, model_reply
 
 NOW = datetime(2026, 10, 4, 12, 0, tzinfo=UTC)
 OWNER = 'sub-owner'
-PERSONAL_PK = store.scope_pk('personal', OWNER)
+PERSONAL_PK = store.scope_pk('personal', OWNER, workspace=None)
 
 
 def _session(world, messages, session_id='conv1'):
@@ -58,7 +58,7 @@ def test_session_extraction_applies_the_owner_rules(world, worker_context):
     assert company['source_kind'] == 'extracted'
     [personal] = world.memories(PERSONAL_PK)
     assert personal['statement'] == 'I like you to reply in short'
-    cursor = store.get_cursors(world.memory, ['conv1'])['conv1']
+    cursor = store.get_cursors(world.memory, ['conv1'], workspace=None)['conv1']
     assert cursor['extracted_count'] == 4
     assert cursor['last_outcome']['dropped'] == 3
 
@@ -111,7 +111,7 @@ def test_flex_fallback_is_recorded(world, worker_context):
     world.converse.return_value = (model_reply([]), 'default')
     extractor.lambda_handler(_sqs_event({'kind': 'session', 'session_id': 'conv1', 'owner_sub': OWNER}),
                              worker_context)
-    cursor = store.get_cursors(world.memory, ['conv1'])['conv1']
+    cursor = store.get_cursors(world.memory, ['conv1'], workspace=None)['conv1']
     assert (cursor['resolved_tier'], cursor['flex_fallback']) == ('default', True)
 
 
@@ -124,7 +124,7 @@ def test_transient_failure_is_reported_for_retry(world, worker_context):
         {'kind': 'session', 'session_id': 'conv2', 'owner_sub': OWNER}), worker_context)
     assert result == {'batchItemFailures': [{'itemIdentifier': 'm0'}]}
     # The failed session's cursor did not move, so the retry re-reads it.
-    assert 'conv1' not in store.get_cursors(world.memory, ['conv1'])
+    assert 'conv1' not in store.get_cursors(world.memory, ['conv1'], workspace=None)
 
 
 def test_a_wholly_failed_batch_raises_so_lambda_retries_it(world, worker_context):
@@ -153,7 +153,7 @@ def test_agent_run_writes_company_memory_only(world, worker_context):
 
 def _import_row(world, import_id: str) -> dict:
     """The import record, which must exist."""
-    record = store.get_import(world.memory, import_id)
+    record = store.get_import(world.memory, import_id, workspace=None)
     assert record is not None
     return record
 
@@ -161,7 +161,7 @@ def _import_row(world, import_id: str) -> dict:
 def _start_import(world, content, import_id='imp_test1'):
     world.s3.put_object(Bucket=RAW_BUCKET, Key=f'memory-imports/{import_id}.json',
                         Body=json.dumps({'content': content}).encode())
-    world.memory.put_item(Item={**store.import_key(import_id), 'import_id': import_id, 'status': 'queued',
+    world.memory.put_item(Item={**store.import_key(import_id, workspace=None), 'import_id': import_id, 'status': 'queued',
                                 'chunks_done': 0, 'created': 0, 'created_by_hash': 'h-rev'})
     return import_id
 

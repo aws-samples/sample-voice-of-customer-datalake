@@ -22,7 +22,7 @@ class TestAgents:
             agent = _create(lambda_context)
             assert agent['owner_sub'] == 'admin-sub'
             assert agent['enabled'] is False
-            workflow = store.get_workflow(env.agents, agent['workflow_id'])
+            workflow = store.get_workflow(env.agents, agent['workflow_id'], workspace=None)
             assert workflow is not None
             assert workflow['derived_from'] == 'wf_default'
             assert workflow['name'] == 'Shipping crew workflow'
@@ -93,7 +93,7 @@ class TestRuns:
             assert _call(lambda_context, 'POST', f'/agents/{agent_id}/run')[0] == 500
             runs = _call(lambda_context, 'GET', f'/agents/{agent_id}/runs')[1]['items']
             assert runs[0]['status'] == 'failed'
-            stored = store.get_agent(env.agents, agent_id)
+            stored = store.get_agent(env.agents, agent_id, workspace=None)
             assert stored is not None
             assert 'active_run_id' not in stored
 
@@ -123,7 +123,7 @@ class TestRuns:
         with _api() as env:
             agent_id = _create(lambda_context)['agent_id']
             run_id = _call(lambda_context, 'POST', f'/agents/{agent_id}/run')[1]['run']['run_id']
-            env.agents.update_item(Key=store.run_key(agent_id, run_id), UpdateExpression='REMOVE execution_arn')
+            env.agents.update_item(Key=store.run_key(agent_id, run_id, workspace=None), UpdateExpression='REMOVE execution_arn')
             status, body = _call(lambda_context, 'POST', f'/agents/{agent_id}/runs/{run_id}/cancel')
             assert status == 200
             assert body['run']['status'] == 'cancelled'
@@ -229,7 +229,7 @@ class TestCustomStepArrows:
     def test_a_stored_pass_arrow_is_read_as_plain_and_resaves(self, lambda_context):
         with _api() as env:
             legacy = store.create_workflow(env.agents, _custom_step_workflow('pass'), created_by='admin-sub',
-                                           username='alice', now=store.utc_now())
+                                           username='alice', now=store.utc_now(), workspace=None)
             workflow_id = legacy['workflow_id']
             status, body = _call(lambda_context, 'GET', f'/workflows/{workflow_id}', claims=USER)
             assert status == 200
@@ -268,7 +268,7 @@ class TestWorkflowArchive:
             assert _call(lambda_context, 'GET', f'/workflows/{workflow_id}')[0] == 200
             assert _call(lambda_context, 'GET', f'/workflows/{workflow_id}', claims=USER)[0] == 404
             # Soft: the rows are still there.
-            stored = store.get_workflow(env.agents, workflow_id)
+            stored = store.get_workflow(env.agents, workflow_id, workspace=None)
             assert stored is not None
             assert stored['status'] == 'archived'
 

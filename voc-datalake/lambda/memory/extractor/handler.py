@@ -35,7 +35,7 @@ from __future__ import annotations
 import json
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Final
 
@@ -137,7 +137,7 @@ def get_aggregates_table():
     return _table(AGGREGATES_TABLE)
 
 
-def categories_config(workspace: WorkspaceScope | None = None) -> tuple[Mapping[str, Any], ...]:
+def categories_config(*, workspace: WorkspaceScope | None) -> tuple[Mapping[str, Any], ...]:
     """The configured feedback categories of ``workspace`` (the deployment's without one; 5-minute cache per workspace
     in ``shared.api``); () when none. A workspace's memories are tagged with its own categories (D8), never the
     deployment's."""
@@ -164,7 +164,9 @@ class ExtractionSource:
     owner_sub: str | None = None    # personal memories go to this owner
     allow_personal: bool = False
     restricted: bool = False        # category-restricted source: general, unquoted
-    workspace: WorkspaceScope | None = None  # the workspace the memories are learned in (None: the deployment's)
+    #: The workspace the memories are learned in (None: the deployment's). Required, keyword-only (S1c-b), as the
+    #: store's ``Candidate.workspace``: the guard cannot read a dataclass's generated ``__init__``.
+    workspace: WorkspaceScope | None = field(kw_only=True)
 
 
 def candidates_from_reply(
@@ -206,14 +208,14 @@ def _candidate(
         owner_sub=origin.owner_sub if scope == policy.SCOPE_PERSONAL else None,
         retention=retention, expires_at=expires_at,
         categories=category_ids(entry.get('categories'), categories, cleaned.statement),
-        **store.workspace_kwargs(origin.workspace),
+        workspace=origin.workspace,
     )
 
 
 def extract_and_write(body: str, origin: ExtractionSource, now: datetime) -> tuple[store.WriteOutcome, store.ModelReply]:
     """One extraction call + the write path. Returns ``(outcome, the model reply)``."""
     # Category labels for the statements, ids for the access tags (shared/memory_categories.py).
-    categories = categories_config(origin.workspace)
+    categories = categories_config(workspace=origin.workspace)
     reply = store.call_memory_model(
         build_prompt(origin.block, body, today=now.date().isoformat(), restricted=origin.restricted,
                      categories_guide=category_guide(categories)),
@@ -294,7 +296,7 @@ def is_restricted(owner_sub: str) -> bool:
     return not (isinstance(categories, list) and WILDCARD in categories)
 
 
-def _load_messages(owner_sub: str, session_id: str, workspace: WorkspaceScope | None = None) -> list[Any] | None:
+def _load_messages(owner_sub: str, session_id: str, workspace: WorkspaceScope | None) -> list[Any] | None:
     table = get_conversations_table()
     if table is None:
         raise RuntimeError('CONVERSATIONS_TABLE is not configured')
@@ -314,13 +316,12 @@ def _load_messages(owner_sub: str, session_id: str, workspace: WorkspaceScope | 
     return messages if isinstance(messages, list) else None
 
 
-def process_session(message: Mapping[str, Any], now: datetime, workspace: WorkspaceScope | None = None) -> None:
+def process_session(message: Mapping[str, Any], now: datetime, *, workspace: WorkspaceScope | None) -> None:
     session_id, owner_sub = message.get('session_id'), message.get('owner_sub')
     if not (isinstance(session_id, str) and session_id and isinstance(owner_sub, str) and owner_sub):
         logger.warning('Session message without ids; skipping')
         return
     memory_table = store.get_memory_table()
-    in_workspace = store.workspace_kwargs(workspace)
     if workspace is not None and not is_active(_workspaces_table(), workspace.ws):
         # Being deleted: nothing is written there again, not even a cursor (its rows are being swept).
         logger.info('A workspace session whose workspace is no longer active; dropped')
@@ -333,14 +334,14 @@ def process_session(message: Mapping[str, Any], now: datetime, workspace: Worksp
         logger.info('A workspace session whose owner no longer writes there; not extracted')
         store.save_cursor(memory_table, session_id, {'owner_sub': owner_sub, 'extracted_count': len(messages),
                                                      'extracted_at': now_iso(now)},
-                          now=now, **in_workspace)
+                          now=now, workspace=workspace)
         return
     if messages is None:
         store.save_cursor(memory_table, session_id,
                           {'owner_sub': owner_sub, 'missing': True, 'extracted_at': now_iso(now)}, now=now,
-                          **in_workspace)
+                          workspace=workspace)
         return
-    cursor = store.get_cursors(memory_table, [session_id], **in_workspace).get(session_id) or {}
+    cursor = store.get_cursors(memory_table, [session_id], workspace=workspace).get(session_id) or {}
     done = int(cursor.get('extracted_count') or 0)
     # A cursor past the end means the thread was trimmed client-side: start over on what is there.
     fresh = messages[done:] if done <= len(messages) else messages
@@ -354,7 +355,7 @@ def process_session(message: Mapping[str, Any], now: datetime, workspace: Worksp
             restricted=is_restricted(owner_sub), workspace=workspace,
         ), now)
         fields.update(last_outcome=outcome.to_dict(), **_tier_fields(reply))
-    store.save_cursor(memory_table, session_id, fields, now=now, **in_workspace)
+    store.save_cursor(memory_table, session_id, fields, now=now, workspace=workspace)
 
 
 def _workspaces_table() -> Any:
@@ -366,7 +367,7 @@ def _workspaces_table() -> Any:
 
 
 # ── Project chats + agent runs ───────────────────────────────────────────────
-def process_text_source(message: Mapping[str, Any], now: datetime, workspace: WorkspaceScope | None = None) -> None:
+def process_text_source(message: Mapping[str, Any], now: datetime, *, workspace: WorkspaceScope | None) -> None:
     if workspace is not None:
         # Agent runs and project chats carry no workspace yet: one that names a workspace is never written as the
         # deployment's knowledge instead.
@@ -389,12 +390,13 @@ def process_text_source(message: Mapping[str, Any], now: datetime, workspace: Wo
         # An agent run produces company knowledge; its owner's personal memory is not its to write.
         allow_personal=not is_agent and owner is not None,
         restricted=True if owner is None else is_restricted(owner),
+        workspace=workspace,  # always None here: a workspace was refused above
     ), now)
 
 
 # ── Imports ──────────────────────────────────────────────────────────────────
-def _read_import_content(import_id: str, workspace: WorkspaceScope | None = None) -> str:
-    key = store.import_object_key(import_id, workspace)
+def _read_import_content(import_id: str, workspace: WorkspaceScope | None) -> str:
+    key = store.import_object_key(import_id, workspace=workspace)
     body = get_s3_client().get_object(Bucket=RAW_DATA_BUCKET, Key=key)['Body'].read()
     payload = json.loads(body)
     content = payload.get('content') if isinstance(payload, dict) else None
@@ -407,11 +409,10 @@ def _enqueue(payload: Mapping[str, Any]) -> None:
     get_sqs_client().send_message(QueueUrl=MEMORY_QUEUE_URL, MessageBody=json.dumps(payload))
 
 
-def process_import(message: Mapping[str, Any], now: datetime, workspace: WorkspaceScope | None = None) -> None:
+def process_import(message: Mapping[str, Any], now: datetime, *, workspace: WorkspaceScope | None) -> None:
     import_id, chunk = message.get('import_id'), message.get('chunk', 0)
     memory_table = store.get_memory_table()
-    in_workspace = store.workspace_kwargs(workspace)
-    record = store.get_import(memory_table, import_id, **in_workspace) if isinstance(import_id, str) else None
+    record = store.get_import(memory_table, import_id, workspace=workspace) if isinstance(import_id, str) else None
     if record is None or not isinstance(import_id, str) or isinstance(chunk, bool) or not isinstance(chunk, int) or chunk < 0:
         logger.warning('Import message for an unknown import; skipping')
         return
@@ -424,7 +425,7 @@ def process_import(message: Mapping[str, Any], now: datetime, workspace: Workspa
     chunks = policy.chunk_text(_read_import_content(import_id, workspace))
     if chunk >= len(chunks):
         store.add_import_counts(memory_table, import_id, {}, {'status': 'completed', 'chunks_total': len(chunks)},
-                                now=now, **in_workspace)
+                                now=now, workspace=workspace)
         _notify_import_end(message, import_id)
         return
     outcome, reply = extract_and_write(chunks[chunk], ExtractionSource(
@@ -437,10 +438,10 @@ def process_import(message: Mapping[str, Any], now: datetime, workspace: Workspa
     store.add_import_counts(memory_table, import_id, outcome.to_dict(), {
         'status': 'completed' if last else 'processing', 'chunks_total': len(chunks),
         'chunks_done': chunk + 1, **_tier_fields(reply),
-    }, now=now, **in_workspace)
+    }, now=now, workspace=workspace)
     if not last:
         notify = message['notify'] if isinstance(message.get('notify'), str) else None
-        _enqueue(store.import_message(import_id, chunk + 1, notify, workspace))
+        _enqueue(store.import_message(import_id, chunk + 1, notify, workspace=workspace))
         return
     _notify_import_end(message, import_id)
 
@@ -455,11 +456,13 @@ def _notify_import_end(message: Mapping[str, Any], import_id: str) -> None:
 
 
 # ── Handler ──────────────────────────────────────────────────────────────────
+#: Each kind's processor, called with the message's own workspace by name: each entry is a call that names
+#: ``workspace=``, so the store guard sees every processor get its scope (a bare function as the value would hide it).
 _ROUTES = {
-    KIND_SESSION: process_session,
-    KIND_PROJECT_CHAT: process_text_source,
-    KIND_AGENT_RUN: process_text_source,
-    KIND_IMPORT: process_import,
+    KIND_SESSION: lambda message, now, workspace: process_session(message, now, workspace=workspace),
+    KIND_PROJECT_CHAT: lambda message, now, workspace: process_text_source(message, now, workspace=workspace),
+    KIND_AGENT_RUN: lambda message, now, workspace: process_text_source(message, now, workspace=workspace),
+    KIND_IMPORT: lambda message, now, workspace: process_import(message, now, workspace=workspace),
 }
 
 

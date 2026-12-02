@@ -393,7 +393,7 @@ def _heal_lock(table: Any, agent: Mapping[str, Any], now: datetime) -> bool:
     run_id = agent.get('active_run_id')
     if not isinstance(run_id, str):
         return False
-    run = store.get_run(table, agent['agent_id'], run_id)
+    run = store.get_run(table, agent['agent_id'], run_id, workspace=None)
     if run is None or run.get('status') not in store.ACTIVE_RUN_STATUSES:
         store.clear_lock(table, agent['agent_id'], run_id)
         return False
@@ -455,7 +455,8 @@ def process_agent(table: Any, agent: Mapping[str, Any], ctx: Context) -> str:
     decision = evaluate(agent, ctx)
     if decision.trigger is None:
         return 'not_due'
-    workflow = store.get_workflow(table, str(agent.get('workflow_id') or workflow_schema.DEFAULT_WORKFLOW_ID))
+    workflow = store.get_workflow(table, str(agent.get('workflow_id') or workflow_schema.DEFAULT_WORKFLOW_ID),
+                                  workspace=None)
     if workflow is None:
         logger.warning('Agent workflow missing; not starting', extra={'agent_id': agent['agent_id']})
         return 'workflow_missing'
@@ -503,7 +504,7 @@ def run_heartbeat(context: Any, now: datetime | None = None) -> dict[str, Any]:
         return {'evaluated': 0, 'started': 0, 'outcomes': {}}
     resource = get_dynamodb_resource()
     aggregates = resource.Table(AGGREGATES_TABLE)
-    agents = store.list_agents(table)
+    agents = store.list_agents(table, workspace=None)
     ctx = Context(resource.Table(FEEDBACK_TABLE), aggregates, list(get_raw_categories_config(aggregates)), now,
                   remaining_ms=context.get_remaining_time_in_millis,
                   triage_connections=issues.triage_connections(agents))

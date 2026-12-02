@@ -1,12 +1,12 @@
 ---
 item: 7.198.00
 test: voc-datalake/lambda/api/test/test_library_routes.py::test_an_admins_link_to_a_deleted_project_is_refused_as_for_anyone
-digest: fefc1d0620603656bd48814ffbaeee5f7f47b71b4abbfa3d583a8240e54711b9
+digest: f1d91e34c66ca539c6a1e2ff8ffbfb27203a4d7e3b2c7fd32bfa7e6131a75806
 verdict: ACCEPT
-evaluator: voc-eval/125
+evaluator: voc-eval/131
 author: voc-mp-d/author
-sha: f3f39985c
-tree: 27b6773b3f6ab25064d9f3f380e958c1b7bc031d
+sha: 1a008d39b
+tree: bfb0f5c0d622d178cbc12c384356e55e52192aa7
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ The cause-level fix: the project gate (shared/project_gate.py `require_project_l
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/api/test/test_library_routes.py::test_an_admins_link_to_a_deleted_project_is_refused_as_for_anyone
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at f3f39985c, the carry's base.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 1a008d39b, the carry's base.
 
 ## Break
 
@@ -55,7 +55,7 @@ voc-datalake/lambda/api/test/test_library_routes.py F                    [100%]
 voc-datalake/lambda/api/test/test_library_routes.py:340: in test_an_admins_link_to_a_deleted_project_is_refused_as_for_anyone
 E   assert 201 == 404
 FAILED voc-datalake/lambda/api/test/test_library_routes.py::test_an_admins_link_to_a_deleted_project_is_refused_as_for_anyone
-========================= 1 failed, 1 warning in 0.92s =========================
+========================= 1 failed, 1 warning in 0.79s =========================
 ```
 
 ## Green
@@ -65,13 +65,13 @@ After `project_gate.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_library_routes.py .                    [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_library_routes.py .                    [100%]
-========================= 1 passed, 1 warning in 0.76s =========================
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
 ```
@@ -92,3 +92,5 @@ voc-datalake/lambda/api/test/test_library_routes.py .                    [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval/101 on voc-lead's carry of 7.160.00 as 7.198.00 (tree 35dc5853, at 7c537f179; 7.160.00 renumbered 7.198.00): the same behaviour break; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/125 on voc-lead's carry of voc-mp-c's 27aef2922 as 7.219.00 (tree 27b6773b, at f3f39985c): its file now passes `workspace=None` explicitly to the library's keys, which moved its digest; this test's assertions are unchanged. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/131 on voc-lead's carry of voc-mp-c's c99f939c7 as 7.224.00 (tree cd4962a6, at 1a008d39b): its file or one it imports changed (S1c-b's calls name `workspace`), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/131 after voc-lead's two landing fixes on 7.224.00 (tree bfb0f5c0, at 1a008d39b: a shared store stub in memory_fixtures.py, and agents_store's write_last_run_status with the guard's counts moved), which moved its digest. The Break, Red and Green above are this run's.

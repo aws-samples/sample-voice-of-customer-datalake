@@ -267,11 +267,11 @@ def test_an_add_racing_an_erasure_fails_and_leaves_no_row(seeded, scope):
 def test_an_add_a_concurrent_write_cancels_is_tried_again_a_bounded_number_of_times(seeded, conflicts, joined):
     real, sent = participants_lists.transact, []
 
-    def flaky(table: Any, workspace: Any, entries: Any) -> dict:
+    def flaky(table: Any, entries: Any, *, workspace: Any) -> dict:
         sent.append(entries)
         if len(sent) <= conflicts:
             raise _cancelled('TransactionConflict')
-        return real(table, workspace, entries)
+        return real(table, entries, workspace=workspace)
 
     second = 'lst_fedcba9876543210'
     with patch.object(participants_lists, 'transact', flaky):
@@ -393,10 +393,10 @@ def test_a_guard_written_again_keeps_its_index_row(seeded):
     added again in between, the guard stays listed (the hard delete still finds it)."""
     guard = email_guard_key(EMAIL, workspace=A)
     index_row = participants_index_key(guard['pk'], workspace=A)
-    assert not unlist_if_empty(seeded, A, index_row, guard)
+    assert not unlist_if_empty(seeded, index_row, guard, workspace=A)
     assert GUARD in _index(seeded, A)
     seeded.delete_item(Key=guard)
-    assert unlist_if_empty(seeded, A, index_row, guard)
+    assert unlist_if_empty(seeded, index_row, guard, workspace=A)
     assert GUARD not in _index(seeded, A)
 
 
@@ -409,14 +409,14 @@ def _cancelled(code: str) -> ClientError:
 def test_an_unlisting_a_concurrent_write_cancels_is_tried_again_a_bounded_number_of_times(failures, unlisted, tries):
     sent = []
 
-    def flaky(_table, _workspace, entries):
+    def flaky(_table, entries, **_kw):
         sent.append(entries)
         if len(sent) <= failures:
             raise _cancelled('TransactionConflict')
         return {}
 
     with patch.object(participants_tables, 'transact', flaky):
-        assert participants_tables.unlist_if_empty(MagicMock(), A, {'pk': 'i', 'sk': 'x'}, {'pk': 'r', 'sk': 'y'}) \
+        assert participants_tables.unlist_if_empty(MagicMock(), {'pk': 'i', 'sk': 'x'}, {'pk': 'r', 'sk': 'y'}, workspace=A) \
             is unlisted
     assert len(sent) == tries
 
@@ -425,7 +425,7 @@ def test_an_unlisting_raises_any_other_error():
     error = ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}}, 'TransactWriteItems')
     with patch.object(participants_tables, 'transact', side_effect=error), \
             pytest.raises(ClientError, match='ProvisionedThroughput'):
-        participants_tables.unlist_if_empty(MagicMock(), A, {'pk': 'i', 'sk': 'x'}, {'pk': 'r', 'sk': 'y'})
+        participants_tables.unlist_if_empty(MagicMock(), {'pk': 'i', 'sk': 'x'}, {'pk': 'r', 'sk': 'y'}, workspace=A)
 
 
 def test_a_key_of_another_scope_is_refused_by_the_layer(seeded):

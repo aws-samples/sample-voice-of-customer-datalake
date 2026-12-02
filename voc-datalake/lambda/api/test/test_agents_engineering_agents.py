@@ -307,14 +307,14 @@ def test_a_refused_start_is_409_and_fails_the_agents_run(lambda_context: Any, en
     agents_env, bug = _failing_bug(lambda_context, env, 'RuntimeRefused', 'issue #7 of example-org/shop is closed')
     status, body = _call(lambda_context, 'POST', f"/agents/{bug['agent_id']}/run", body={'issue': 7})
     assert (status, body['error']) == (409, 'issue #7 of example-org/shop is closed')
-    (run,) = store.list_runs(agents_env.agents, bug['agent_id'], limit=5)[0]
+    (run,) = store.list_runs(agents_env.agents, bug['agent_id'], limit=5, workspace=None)[0]
     assert (run['status'], run['error']) == ('failed', 'issue #7 of example-org/shop is closed')
 
 
 def test_a_start_that_may_have_written_names_the_engineering_run(lambda_context: Any, env: tuple[Any, Start]) -> None:
     agents_env, bug = _failing_bug(lambda_context, env, 'StartFailed', 'run X was started: open its run monitor')
     status, body = _call(lambda_context, 'POST', f"/agents/{bug['agent_id']}/run")
-    (run,) = store.list_runs(agents_env.agents, bug['agent_id'], limit=5)[0]
+    (run,) = store.list_runs(agents_env.agents, bug['agent_id'], limit=5, workspace=None)[0]
     assert (status, body['run_id'], run['status']) == (503, run['engineering_run_id'], 'running')
 
 

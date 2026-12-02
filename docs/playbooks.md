@@ -41,7 +41,9 @@ playbook's, and every role keeps five steps.
   already sends. They come from voc-aggregates in the request's scope: inside a workspace (`X-Workspace-Id`) they are
   that workspace's, and without the header they are the deployment's. The signals are:
   - `objectives_set`: their objectives row has at least one objective. This is the `USERCTX#{sub}` / `config` row
-    that `PUT /settings/my-context` writes.
+    that `PUT /settings/my-context` writes. The one exception to the request's scope: inside a workspace it still
+    reads the person's deployment row, which is the only one that route writes (S1c-b kept it so, a follow-up in
+    [multi-workspace](multi-workspace.md), 3h-S1c).
   - `form_test_response`: a test response of one of the scope's forms exists. Test links are anonymous, so the
     response is not necessarily this person's.
   - `feedback_form_configured`: a form exists in the scope.

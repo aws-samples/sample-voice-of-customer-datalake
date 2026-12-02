@@ -496,7 +496,7 @@ class TestHealLock:
         with _store_mocks() as m:
             m.get_run.return_value = run
             assert hb._heal_lock('T', {'agent_id': AGENT_ID, 'active_run_id': RUN_ID}, NOW) is False
-        m.get_run.assert_called_once_with('T', AGENT_ID, RUN_ID)
+        m.get_run.assert_called_once_with('T', AGENT_ID, RUN_ID, workspace=None)
         m.clear_lock.assert_called_once_with('T', AGENT_ID, RUN_ID)
 
     @pytest.mark.parametrize(('status', 'age'), [
@@ -560,7 +560,7 @@ class TestProcessAgent:
         with _store_mocks() as m:
             m.get_workflow.return_value = None
             assert hb.process_agent('T', _agent(triggers=[SCHEDULED]), _ctx()) == 'workflow_missing'
-        m.get_workflow.assert_called_once_with('T', 'wf_default')
+        m.get_workflow.assert_called_once_with('T', 'wf_default', workspace=None)
         m.logger.warning.assert_called_once_with('Agent workflow missing; not starting',
                                                  extra={'agent_id': AGENT_ID})
         assert m.start_run.call_count == 0
@@ -572,7 +572,7 @@ class TestProcessAgent:
             m.get_workflow.return_value = {'revision': Decimal(3)}
             m.start_run.return_value = {'run_id': RUN_ID}
             assert hb.process_agent('T', agent, _ctx()) == 'started'
-        m.get_workflow.assert_called_once_with('T', 'wf_abcdefabcdef')
+        m.get_workflow.assert_called_once_with('T', 'wf_abcdefabcdef', workspace=None)
         m.start_run.assert_called_once_with('T', agent, store.RunStart(
             trigger='schedule', requested_by='heartbeat', trigger_detail={'every': '12h'}, workflow_revision=3,
             counts_against_daily_cap=True, daily_cap=1,

@@ -247,20 +247,20 @@ def _listing(gsi_pk: str, workspace: WorkspaceScope | None) -> str:
     return gsi_pk if workspace is None else agents_index_pk(workspace, gsi_pk)
 
 
-def agent_key(agent_id: str, *, workspace: WorkspaceScope | None = None) -> dict[str, str]:
+def agent_key(agent_id: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
     return {'pk': _agent_partition(agent_id, workspace), 'sk': META_SK}
 
 
-def run_key(agent_id: str, run_id: str, *, workspace: WorkspaceScope | None = None) -> dict[str, str]:
+def run_key(agent_id: str, run_id: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
     return {'pk': _agent_partition(agent_id, workspace), 'sk': f'RUN#{run_id}'}
 
 
-def workflow_current_key(workflow_id: str, *, workspace: WorkspaceScope | None = None) -> dict[str, str]:
+def workflow_current_key(workflow_id: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
     return {'pk': _workflow_partition(workflow_id, workspace), 'sk': CURRENT_SK}
 
 
 def workflow_revision_key(workflow_id: str, revision: int, *,
-                          workspace: WorkspaceScope | None = None) -> dict[str, str]:
+                          workspace: WorkspaceScope | None) -> dict[str, str]:
     return {'pk': _workflow_partition(workflow_id, workspace), 'sk': f'REV#{revision:06d}'}
 
 
@@ -346,7 +346,7 @@ def _is_cancelled_transaction(error: Exception) -> bool:
         'TransactionCanceledException'
 
 
-def _query_index(table: Any, gsi_pk: str, what: str, workspace: WorkspaceScope | None = None) -> list[dict]:
+def _query_index(table: Any, gsi_pk: str, what: str, workspace: WorkspaceScope | None) -> list[dict]:
     """Every row of one ``gsi1`` partition (agents, workflows, active runs: small by design), the workspace's in one."""
     try:
         if workspace is not None:
@@ -755,7 +755,7 @@ def item_in_scope(scope: Mapping[str, Any], item: Mapping[str, Any]) -> bool:
 # Agents.
 # --------------------------------------------------------------------------
 
-def get_agent(table: Any, agent_id: str, *, workspace: WorkspaceScope | None = None) -> dict | None:
+def get_agent(table: Any, agent_id: str, *, workspace: WorkspaceScope | None) -> dict | None:
     try:
         item = _calls(table, workspace).get_item(Key=agent_key(agent_id, workspace=workspace),
                                                  ConsistentRead=True).get('Item')
@@ -764,13 +764,13 @@ def get_agent(table: Any, agent_id: str, *, workspace: WorkspaceScope | None = N
     return item if isinstance(item, dict) else None
 
 
-def list_agents(table: Any, *, workspace: WorkspaceScope | None = None) -> list[dict]:
+def list_agents(table: Any, *, workspace: WorkspaceScope | None) -> list[dict]:
     """Every agent row (≤ a few dozen by design), name order: the workspace's own in one."""
     return _query_index(table, AGENTS_GSI_PK, 'list agents', workspace)
 
 
 def create_agent(table: Any, fields: Mapping[str, Any], *, created_by: str, now: datetime,
-                 workspace: WorkspaceScope | None = None) -> dict:
+                 workspace: WorkspaceScope | None) -> dict:
     """A new agent; in a workspace, its registry row in the same transaction."""
     agent_id = new_agent_id()
     stamp = iso(now)
@@ -794,7 +794,7 @@ def create_agent(table: Any, fields: Mapping[str, Any], *, created_by: str, now:
 
 
 def update_agent(table: Any, agent_id: str, fields: Mapping[str, Any], *, updated_by: str, now: datetime,
-                 allow_archived: bool = False, workspace: WorkspaceScope | None = None) -> dict:
+                 allow_archived: bool = False, workspace: WorkspaceScope | None) -> dict:
     """SET ``fields`` (plus updated_by/at) on an existing agent; 404 when missing/archived."""
     to_set = {**fields, 'updated_by': updated_by, 'updated_at': iso(now)}
     if 'name' in fields:
@@ -823,7 +823,7 @@ def set_agent_attributes(table: Any, agent_id: str, fields: Mapping[str, Any]) -
     """Server-maintained bookkeeping (no updated_by/at): skip reasons, trigger state."""
     clause, names, values = set_clause(fields)
     try:
-        update_unless_condition_fails(table, Key=agent_key(agent_id), UpdateExpression=f'SET {clause}',
+        update_unless_condition_fails(table, Key=agent_key(agent_id, workspace=None), UpdateExpression=f'SET {clause}',
                                       ConditionExpression='attribute_exists(pk)',
                                       ExpressionAttributeNames=names, ExpressionAttributeValues=values)
     except (ClientError, BotoCoreError) as exc:
@@ -841,7 +841,8 @@ def record_skip(table: Any, agent: Mapping[str, Any], reason: str) -> str:
 def clear_lock(table: Any, agent_id: str, run_id: str) -> None:
     """Drop a lock left pointing at a run that is already terminal or gone."""
     try:
-        update_unless_condition_fails(table, Key=agent_key(agent_id), UpdateExpression='REMOVE active_run_id',
+        update_unless_condition_fails(table, Key=agent_key(agent_id, workspace=None),
+                                      UpdateExpression='REMOVE active_run_id',
                                       ConditionExpression='active_run_id = :run',
                                       ExpressionAttributeValues={':run': run_id})
     except (ClientError, BotoCoreError) as exc:
@@ -898,7 +899,7 @@ NOT_ON: Final = 'only an automation that is on is paused: this one is off'
 PAUSE_MOVED: Final = 'the automation changed since you read it: read it again'
 
 
-def agent_log_key(agent_id: str, at: datetime, *, workspace: WorkspaceScope | None = None) -> dict[str, str]:
+def agent_log_key(agent_id: str, at: datetime, *, workspace: WorkspaceScope | None) -> dict[str, str]:
     """A create-only history row of the agent (``LOG#<at, to the microsecond>#<n>``: in the order they were made, and
     two changes at one instant never share a key), in the agent's own partition."""
     return {'pk': _agent_partition(agent_id, workspace),
@@ -906,7 +907,7 @@ def agent_log_key(agent_id: str, at: datetime, *, workspace: WorkspaceScope | No
 
 
 def set_paused(table: Any, agent_id: str, paused: bool, *, by: str, username: str, now: datetime,
-               via: str = 'route', workspace: WorkspaceScope | None = None) -> dict:
+               via: str = 'route', workspace: WorkspaceScope | None) -> dict:
     """Pause (``paused``) or resume the agent, with its history row, in one transaction; the agent as saved. A pause
     needs the agent on and not paused, a resume a paused one (409 ``PAUSE_MOVED`` when that changed since it was read;
     404 for an agent gone or archived). ``via``: what asked (the route, or turning the agent off)."""
@@ -965,7 +966,7 @@ def builtin_workflow() -> dict[str, Any]:
     }
 
 
-def get_workflow(table: Any, workflow_id: str, *, workspace: WorkspaceScope | None = None) -> dict | None:
+def get_workflow(table: Any, workflow_id: str, *, workspace: WorkspaceScope | None) -> dict | None:
     """The CURRENT row of ``workflow_id`` (the built-in for ``wf_default``, in every scope), or None."""
     if workflow_id == workflow_schema.DEFAULT_WORKFLOW_ID:
         return builtin_workflow()
@@ -977,13 +978,13 @@ def get_workflow(table: Any, workflow_id: str, *, workspace: WorkspaceScope | No
     return item if isinstance(item, dict) else None
 
 
-def list_workflows(table: Any, *, workspace: WorkspaceScope | None = None) -> list[dict]:
+def list_workflows(table: Any, *, workspace: WorkspaceScope | None) -> list[dict]:
     """Every stored workflow's CURRENT row (the workspace's own in one), plus the built-in first."""
     return [builtin_workflow(), *_query_index(table, WORKFLOWS_GSI_PK, 'list workflows', workspace)]
 
 
 def list_revisions(table: Any, workflow_id: str, limit: int = 50, *,
-                   workspace: WorkspaceScope | None = None) -> list[dict]:
+                   workspace: WorkspaceScope | None) -> list[dict]:
     """Newest-first revision summaries (no definitions)."""
     if workflow_id == workflow_schema.DEFAULT_WORKFLOW_ID:
         return [{'revision': BUILTIN_REVISION, 'saved_at': None, 'saved_by_username': None}]
@@ -1009,7 +1010,7 @@ def _revision_view(workflow_id: str, row: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def get_revision(table: Any, workflow_id: str, revision: int, *,
-                 workspace: WorkspaceScope | None = None) -> dict[str, Any] | None:
+                 workspace: WorkspaceScope | None) -> dict[str, Any] | None:
     """One revision of ``workflow_id`` as served, or None when it has no such revision.
 
     The built-in ``wf_default`` has exactly one revision: the built-in template.
@@ -1032,7 +1033,7 @@ def _revision_attrs(definition: Mapping[str, Any], revision: int, *, saved_by: s
 
 
 def create_workflow(table: Any, definition: Mapping[str, Any], *, created_by: str, username: str,
-                    now: datetime, derived_from: str | None = None, workspace: WorkspaceScope | None = None) -> dict:
+                    now: datetime, derived_from: str | None = None, workspace: WorkspaceScope | None) -> dict:
     """A new library workflow at revision 1 (CURRENT + REV#000001 in one transaction; in a workspace its registry
     row too)."""
     workflow_id = new_workflow_id()
@@ -1060,7 +1061,7 @@ def create_workflow(table: Any, definition: Mapping[str, Any], *, created_by: st
 
 
 def save_revision(table: Any, workflow_id: str, definition: Mapping[str, Any], *, expected_revision: int,
-                  saved_by: str, username: str, now: datetime, workspace: WorkspaceScope | None = None) -> dict:
+                  saved_by: str, username: str, now: datetime, workspace: WorkspaceScope | None) -> dict:
     """Append revision ``expected_revision + 1`` and move CURRENT to it; 409 when stale."""
     if workflow_id == workflow_schema.DEFAULT_WORKFLOW_ID:
         raise ConflictError('The built-in workflow is read-only; duplicate it to edit')
@@ -1106,7 +1107,7 @@ def is_archived_workflow(item: Mapping[str, Any]) -> bool:
 
 
 def archive_workflow(table: Any, workflow_id: str, *, archived_by: str, username: str, now: datetime,
-                     workspace: WorkspaceScope | None = None) -> dict:
+                     workspace: WorkspaceScope | None) -> dict:
     """Mark a stored workflow archived (idempotent); 404 when it does not exist.
 
     ``archived_by`` (the archiver's sub) is an audit trail: stored, never served.
@@ -1291,7 +1292,7 @@ def start_run(table: Any, agent: Mapping[str, Any], request: RunStart, *, now: d
         update, condition = f'{update}, {cap_set}', f'{condition} AND {cap_condition}'
         values.update(cap_values)
     run = {
-        **run_key(agent_id, run_id), 'gsi1pk': RUNS_ACTIVE_GSI_PK, 'gsi1sk': f'{stamp}#{run_id}',
+        **run_key(agent_id, run_id, workspace=None), 'gsi1pk': RUNS_ACTIVE_GSI_PK, 'gsi1sk': f'{stamp}#{run_id}',
         'run_id': run_id, 'agent_id': agent_id, 'status': RUN_QUEUED, 'trigger': request.trigger,
         'trigger_detail': dict(request.trigger_detail or {}), 'requested_by': request.requested_by,
         'started_at': stamp, 'workflow_id': agent.get('workflow_id') or workflow_schema.DEFAULT_WORKFLOW_ID,
@@ -1303,8 +1304,9 @@ def start_run(table: Any, agent: Mapping[str, Any], request: RunStart, *, now: d
         **(request.run_fields or {}),
     }
     items: list[dict[str, Any]] = [
-        {'Update': {'Key': agent_key(agent_id), 'UpdateExpression': update, 'ConditionExpression': condition,
-                    'ExpressionAttributeNames': names, 'ExpressionAttributeValues': values}},
+        {'Update': {'Key': agent_key(agent_id, workspace=None), 'UpdateExpression': update,
+                    'ConditionExpression': condition, 'ExpressionAttributeNames': names,
+                    'ExpressionAttributeValues': values}},
         {'Put': {'Item': run, 'ConditionExpression': 'attribute_not_exists(pk)'}},
     ]
     if request.issue_claim is not None:
@@ -1324,7 +1326,7 @@ def start_run(table: Any, agent: Mapping[str, Any], request: RunStart, *, now: d
     return run
 
 
-def get_run(table: Any, agent_id: str, run_id: str, *, workspace: WorkspaceScope | None = None) -> dict | None:
+def get_run(table: Any, agent_id: str, run_id: str, *, workspace: WorkspaceScope | None) -> dict | None:
     try:
         return consistent_item(_calls(table, workspace), run_key(agent_id, run_id, workspace=workspace))
     except (ClientError, BotoCoreError) as exc:
@@ -1332,7 +1334,7 @@ def get_run(table: Any, agent_id: str, run_id: str, *, workspace: WorkspaceScope
 
 
 def list_runs(table: Any, agent_id: str, *, limit: int, cursor: object = None,
-              workspace: WorkspaceScope | None = None) -> tuple[list[dict], str | None]:
+              workspace: WorkspaceScope | None) -> tuple[list[dict], str | None]:
     """Newest-first runs of one agent, paginated (a cursor of another agent or scope is refused, 400)."""
     partition = _agent_partition(agent_id, workspace)
     kwargs: dict[str, Any] = {'ScanIndexForward': False, 'Limit': limit}
@@ -1377,7 +1379,7 @@ def _run_update(table: Any, agent_id: str, run_id: str, update: str, names: dict
     answer 500 after its execution had already started (E2E s2 F3).
     """
     kwargs: dict[str, Any] = {
-        'Key': run_key(agent_id, run_id), 'UpdateExpression': update, 'ConditionExpression': condition,
+        'Key': run_key(agent_id, run_id, workspace=None), 'UpdateExpression': update, 'ConditionExpression': condition,
         'ExpressionAttributeValues': values, 'ReturnValues': 'ALL_NEW',
     }
     if names:
@@ -1408,6 +1410,13 @@ def mark_engineering_running(table: Any, agent_id: str, run_id: str) -> dict | N
     return run
 
 
+def write_last_run_status(table: Any, agent_id: str, update: str, condition: str, values: Mapping[str, Any]) -> None:
+    """The agent row's conditional ``last_run_status`` write, raising a ClientError or BotoCoreError (each caller
+    decides whether a failure is logged or raised). A condition that fails is no error: a newer run took the row."""
+    update_unless_condition_fails(table, Key=agent_key(agent_id, workspace=None), UpdateExpression=update,
+                                  ConditionExpression=condition, ExpressionAttributeValues=dict(values))
+
+
 def record_last_run_running(table: Any, agent_id: str, run_id: str) -> None:
     """The agent's ``last_run_status`` follows its run from queued to running: the agents list and the agent's stats
     read only the agent row, which said "Queued" for a run that had been working for an hour (a workflow agent's
@@ -1416,10 +1425,9 @@ def record_last_run_running(table: Any, agent_id: str, run_id: str) -> None:
     it follows the run's own move to running, which has landed, so a failure here is logged, never raised (the stats
     say "Queued" until the run's finish writes them)."""
     try:
-        update_unless_condition_fails(
-            table, Key=agent_key(agent_id), UpdateExpression='SET last_run_status = :running',
-            ConditionExpression='last_run_id = :run AND last_run_status = :queued',
-            ExpressionAttributeValues={':run': run_id, ':running': RUN_RUNNING, ':queued': RUN_QUEUED})
+        write_last_run_status(table, agent_id, 'SET last_run_status = :running',
+                              'last_run_id = :run AND last_run_status = :queued',
+                              {':run': run_id, ':running': RUN_RUNNING, ':queued': RUN_QUEUED})
     except (ClientError, BotoCoreError):
         logger.exception('Agent last run status not recorded as running', extra={'agent_id': agent_id,
                                                                                   'run_id': run_id})
@@ -1458,7 +1466,7 @@ def release_lock(table: Any, agent_id: str, run_id: str, status: str) -> None:
     try:
         released = update_unless_condition_fails(
             table,
-            Key=agent_key(agent_id),
+            Key=agent_key(agent_id, workspace=None),
             UpdateExpression='REMOVE active_run_id SET last_run_status = :s, #c = if_not_exists(#c, :zero) + :one',
             ConditionExpression='active_run_id = :run',
             ExpressionAttributeNames={'#c': f'runs_{status}'},
@@ -1481,15 +1489,15 @@ def count_month_calls(table: Any, agent: Mapping[str, Any], calls: int, *, now: 
     update = 'ADD month_calls :n' if same_month else 'SET month_key = :m, month_calls = :n'
     condition = 'month_key = :m' if same_month else '(attribute_not_exists(month_key) OR month_key <> :m)'
     try:
-        table.update_item(Key=agent_key(agent['agent_id']), UpdateExpression=update, ConditionExpression=condition,
-                          ExpressionAttributeValues={':n': calls, ':m': month})
+        table.update_item(Key=agent_key(agent['agent_id'], workspace=None), UpdateExpression=update,
+                          ConditionExpression=condition, ExpressionAttributeValues={':n': calls, ':m': month})
     except ClientError as exc:
         if not is_conditional_check_failure(exc):
             raise _service_error('count model calls', exc) from exc
         # Another writer rolled the month between our read and this write: it now
         # holds `month`, so the plain add is the right write.
         try:
-            table.update_item(Key=agent_key(agent['agent_id']), UpdateExpression='ADD month_calls :n',
+            table.update_item(Key=agent_key(agent['agent_id'], workspace=None), UpdateExpression='ADD month_calls :n',
                               ConditionExpression='month_key = :m',
                               ExpressionAttributeValues={':n': calls, ':m': month})
         except (ClientError, BotoCoreError):
@@ -1533,7 +1541,7 @@ def append_event(table: Any, agent_id: str, run_id: str, kind: str, summary: str
 
 
 def list_events(table: Any, run_id: str, *, after: int, limit: int,
-                workspace: WorkspaceScope | None = None) -> list[dict]:
+                workspace: WorkspaceScope | None) -> list[dict]:
     """Events with ``seq > after``, oldest first."""
     try:
         page = query_partition(workspace, table, 'pk', _events_partition(run_id, workspace),

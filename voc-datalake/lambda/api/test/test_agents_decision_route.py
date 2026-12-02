@@ -33,11 +33,11 @@ def _needs_human_run(env, lambda_context, payload: dict | None = LOOP_STOP, **ru
         sets['needs_human'] = payload
     names = {f'#a{i}': key for i, key in enumerate(sets)}
     values = {f':v{i}': value for i, value in enumerate(sets.values())}
-    env.agents.update_item(Key=store.run_key(agent_id, run_id),
+    env.agents.update_item(Key=store.run_key(agent_id, run_id, workspace=None),
                            UpdateExpression='SET ' + ', '.join(f'#a{i} = :v{i}' for i in range(len(sets)))
                            + ' REMOVE gsi1pk, gsi1sk',
                            ExpressionAttributeNames=names, ExpressionAttributeValues=values)
-    env.agents.update_item(Key=store.agent_key(agent_id), UpdateExpression='REMOVE active_run_id SET last_run_status = :s',
+    env.agents.update_item(Key=store.agent_key(agent_id, workspace=None), UpdateExpression='REMOVE active_run_id SET last_run_status = :s',
                            ExpressionAttributeValues={':s': 'needs_human'})
     env.sfn.start_execution.reset_mock()
     return agent_id, run_id
@@ -48,19 +48,19 @@ def _decide(lambda_context, agent_id: str, run_id: str, body: object, **kwargs) 
 
 
 def _run(env, agent_id: str, run_id: str) -> dict:
-    row = store.get_run(env.agents, agent_id, run_id)
+    row = store.get_run(env.agents, agent_id, run_id, workspace=None)
     assert row is not None
     return row
 
 
 def _agent(env, agent_id: str) -> dict:
-    row = store.get_agent(env.agents, agent_id)
+    row = store.get_agent(env.agents, agent_id, workspace=None)
     assert row is not None
     return row
 
 
 def _summaries(env, run_id: str) -> list[str]:
-    return [event['summary'] for event in store.list_events(env.agents, run_id, after=0, limit=200)]
+    return [event['summary'] for event in store.list_events(env.agents, run_id, after=0, limit=200, workspace=None)]
 
 
 class TestTheRunView:
@@ -124,7 +124,7 @@ class TestRefusals:
     def test_another_active_run_of_the_agent_is_409(self, lambda_context):
         with _api() as env:
             agent_id, run_id = _needs_human_run(env, lambda_context)
-            env.agents.update_item(Key=store.agent_key(agent_id), UpdateExpression='SET active_run_id = :r',
+            env.agents.update_item(Key=store.agent_key(agent_id, workspace=None), UpdateExpression='SET active_run_id = :r',
                                    ExpressionAttributeValues={':r': 'ar_eeeeeeeeeeee'})
             status, body = _decide(lambda_context, agent_id, run_id, {'decision': 'accept'})
             assert (status, body['error']) == (409, 'This agent already has a run in progress')

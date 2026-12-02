@@ -378,7 +378,7 @@ class TestApplyDecision:
         assert item['created_at'] == STAMP
         pools.add.assert_called_once_with(COMPANY, item, vec(1.0))
         event.assert_called_once_with('T', 'mem_new', 'created', actor='h-b',
-                                      detail={'status': status, 'reason': 'why', 'source_kind': 'import'}, now=NOW)
+                                      detail={'status': status, 'reason': 'why', 'source_kind': 'import'}, now=NOW, workspace=None)
         if conflicts:
             link.assert_called_once_with('T', 'mem_new', conflicts, pools.by_id.return_value, now=NOW)
         else:
@@ -514,7 +514,7 @@ class TestRetrieve:
         with patch.object(store, 'embed_text', return_value=[1.0, 0.0]) as embed, \
                 patch.object(store, 'load_pool', side_effect=lambda _t, pk, **_kw: pools[pk]) as load, \
                 patch.object(store, 'touch_used') as touch:
-            top = store.retrieve('T', 'query', **kwargs)
+            top = store.retrieve('T', 'query', **{'workspace': None, **kwargs})
         embed.assert_called_once_with('query')
         return [r['memory_id'] for r in top], load, touch
 
@@ -554,7 +554,7 @@ class TestRelatedLive:
         pools = {COMPANY: company, PERSONAL: personal}
         with patch.object(store, 'embed_text', return_value=[1.0, 0.0]) as embed, \
                 patch.object(store, 'load_pool', side_effect=lambda _t, pk, **_kw: pools[pk]) as load:
-            out = store.related_live('T', 'statement', caller_sub=caller_sub, **kwargs)
+            out = store.related_live('T', 'statement', caller_sub=caller_sub, **{'workspace': None, **kwargs})
         embed.assert_called_once_with('statement')
         return [(r['memory_id'], s) for r, s in out], load
 
@@ -591,7 +591,7 @@ class TestListing:
         table = MagicMock()
         table.query.return_value = {}
         projection, names = store._projection(store.LIST_ATTRIBUTES)
-        assert store.list_company(table, 'proposed', kind=None, q=None, limit=25, start_key=None) == ([], None)
+        assert store.list_company(table, 'proposed', kind=None, q=None, limit=25, start_key=None, workspace=None) == ([], None)
         table.query.assert_called_once_with(
             IndexName='gsi1-by-memory-status', KeyConditionExpression=Key('gsi1pk').eq('MEMSTATUS#company#proposed'),
             ScanIndexForward=False, Limit=25, ProjectionExpression=projection, ExpressionAttributeNames=names)
@@ -599,7 +599,7 @@ class TestListing:
     def test_list_company_filtered_next_page(self):
         table = MagicMock()
         table.query.return_value = {'Items': [{'memory_id': 'mem_1'}], 'LastEvaluatedKey': {'pk': 'P'}}
-        assert store.list_company(table, 'active', kind='product', q=None, limit=5, start_key={'pk': 'S'}) == (
+        assert store.list_company(table, 'active', kind='product', q=None, limit=5, start_key={'pk': 'S'}, workspace=None) == (
             [{'memory_id': 'mem_1'}], {'pk': 'P'})
         kwargs = table.query.call_args.kwargs
         assert kwargs['FilterExpression'] == Attr('kind').eq('product')
@@ -612,7 +612,7 @@ class TestListing:
             {'Items': [{'gsi1sk': 'T3'}]},
         ]
         projection, names = store._projection(store.LIST_ATTRIBUTES)
-        rows = store.list_personal(table, 'sub-u', 'active', kind='product', q=None)
+        rows = store.list_personal(table, 'sub-u', 'active', kind='product', q=None, workspace=None)
         assert rows == [{'gsi1sk': 'T3'}, {'gsi1sk': 'T1'}, {}]
         assert table.query.call_args_list[0] == call(
             KeyConditionExpression=Key('pk').eq(PERSONAL) & Key('sk').begins_with('MEM#'),
@@ -620,18 +620,18 @@ class TestListing:
             ProjectionExpression=projection, ExpressionAttributeNames=names)
         table.query.reset_mock(side_effect=True)
         table.query.return_value = {}
-        store.list_personal(table, 'sub-u', 'archived', kind=None, q=None)
+        store.list_personal(table, 'sub-u', 'archived', kind=None, q=None, workspace=None)
         assert table.query.call_args.kwargs['FilterExpression'] == Attr('status').eq('archived')
 
     def test_count_status_sums_every_page(self):
         table = MagicMock()
         table.query.side_effect = [{'Count': 3, 'LastEvaluatedKey': {'pk': 'P'}}, {'Count': 4}]
-        assert store.count_status(table, 'personal', 'conflict') == 7
+        assert store.count_status(table, 'personal', 'conflict', workspace=None) == 7
         first = {'IndexName': 'gsi1-by-memory-status', 'Select': 'COUNT',
                  'KeyConditionExpression': Key('gsi1pk').eq('MEMSTATUS#personal#conflict')}
         assert table.query.call_args_list == [call(**first), call(**first, ExclusiveStartKey={'pk': 'P'})]
         table.query.side_effect = [{}]
-        assert store.count_status(table, 'company', 'active') == 0
+        assert store.count_status(table, 'company', 'active', workspace=None) == 0
 
     def test_linked_items(self):
         ids = ['mem_gone', 3, *[f'mem_{i}' for i in range(9)], 'mem_late']
@@ -677,9 +677,9 @@ class TestMergeMemories:
         }
         assert merged == expected
         assert m['event'].call_args_list == [
-            call('T', 'mem_m', 'merged', actor='h-c', detail={'from': ['mem_1', 'mem_2']}, now=NOW),
-            call('T', 'mem_1', 'merged_into', actor='h-c', detail={'into': 'mem_m'}, now=NOW),
-            call('T', 'mem_2', 'merged_into', actor='h-c', detail={'into': 'mem_m'}, now=NOW),
+            call('T', 'mem_m', 'merged', actor='h-c', detail={'from': ['mem_1', 'mem_2']}, now=NOW, workspace=None),
+            call('T', 'mem_1', 'merged_into', actor='h-c', detail={'into': 'mem_m'}, now=NOW, workspace=None),
+            call('T', 'mem_2', 'merged_into', actor='h-c', detail={'into': 'mem_m'}, now=NOW, workspace=None),
         ]
         archive = {'status': 'archived', 'merged_into': 'mem_m', 'archived_reason': 'merged', 'conflicts_with': []}
         assert m['set_fields'].call_args_list == [call('T', i1, archive, now=NOW), call('T', i2, archive, now=NOW)]
@@ -722,7 +722,7 @@ class TestCursors:
             {'Responses': {'mem': [{'sk': 'SESSION#s0', 'n': 0}, {'sk': 'SESSION#s99', 'n': 99}]}},
             {},
         ])
-        assert store.get_cursors(table, ids) == {'s0': {'sk': 'SESSION#s0', 'n': 0},
+        assert store.get_cursors(table, ids, workspace=None) == {'s0': {'sk': 'SESSION#s0', 'n': 0},
                                                  's99': {'sk': 'SESSION#s99', 'n': 99}}
         batch = table.meta.client.batch_get_item
         assert batch.call_args_list == [
@@ -734,18 +734,18 @@ class TestCursors:
         retry = {'mem': {'Keys': [{'pk': 'MEMCURSOR', 'sk': 'SESSION#s1'}]}}
         table = self._table([{'Responses': {'mem': [{'sk': 'SESSION#s0'}]}, 'UnprocessedKeys': retry}]
                             + [{'UnprocessedKeys': retry}] * 4)
-        assert store.get_cursors(table, ['s0', 's1']) == {'s0': {'sk': 'SESSION#s0'}}
+        assert store.get_cursors(table, ['s0', 's1'], workspace=None) == {'s0': {'sk': 'SESSION#s0'}}
         batch = table.meta.client.batch_get_item
         assert batch.call_count == 5
         assert batch.call_args_list[1] == call(RequestItems=retry)
 
     def test_no_ids_no_call(self):
         table = self._table([])
-        assert store.get_cursors(table, []) == {}
+        assert store.get_cursors(table, [], workspace=None) == {}
 
     def test_save_cursor(self):
         table = MagicMock()
-        store.save_cursor(table, 's1', {'owner_sub': 'u', 'extracted_count': 3}, now=NOW)
+        store.save_cursor(table, 's1', {'owner_sub': 'u', 'extracted_count': 3}, now=NOW, workspace=None)
         table.update_item.assert_called_once_with(
             Key={'pk': 'MEMCURSOR', 'sk': 'SESSION#s1'},
             UpdateExpression='SET #f0 = :v0, #f1 = :v1, #f2 = :v2',
@@ -756,24 +756,24 @@ class TestCursors:
 
 class TestImports:
     def test_import_key(self):
-        assert store.import_key('imp_1') == {'pk': 'MEMIMPORT', 'sk': 'imp_1'}
+        assert store.import_key('imp_1', workspace=None) == {'pk': 'MEMIMPORT', 'sk': 'imp_1'}
 
     @pytest.mark.parametrize('import_id', [None, 5, 'IMP_1', 'x_imp_1', 'imp_' + 'x' * 37])
     def test_rejected_ids_never_reach_the_table(self, import_id):
         with patch.object(store, 'get_item') as get_item:
-            assert store.get_import('T', import_id) is None
+            assert store.get_import('T', import_id, workspace=None) is None
         get_item.assert_not_called()
 
     def test_a_40_character_id_is_read(self):
         import_id = 'imp_' + 'x' * 36
         with patch.object(store, 'get_item', return_value={'import_id': import_id}) as get_item:
-            assert store.get_import('T', import_id) == {'import_id': import_id}
+            assert store.get_import('T', import_id, workspace=None) == {'import_id': import_id}
         get_item.assert_called_once_with('T', {'pk': 'MEMIMPORT', 'sk': import_id})
 
     def test_add_import_counts_sets_and_adds(self):
         table = MagicMock()
         store.add_import_counts(table, 'imp_1', {'created': 2, 'dropped': 1},
-                                {'status': 'processing', 'error': None}, now=NOW)
+                                {'status': 'processing', 'error': None}, now=NOW, workspace=None)
         table.update_item.assert_called_once_with(
             Key={'pk': 'MEMIMPORT', 'sk': 'imp_1'},
             UpdateExpression='SET updated_at = :now, #s0 = :s0, #s1 = :s1 ADD #c0 :c0, #c1 :c1',
@@ -784,7 +784,7 @@ class TestImports:
 
     def test_add_import_counts_with_nothing_to_add_or_name(self):
         table = MagicMock()
-        store.add_import_counts(table, 'imp_1', {}, {}, now=NOW)
+        store.add_import_counts(table, 'imp_1', {}, {}, now=NOW, workspace=None)
         table.update_item.assert_called_once_with(
             Key={'pk': 'MEMIMPORT', 'sk': 'imp_1'}, UpdateExpression='SET updated_at = :now',
             ExpressionAttributeValues={':now': STAMP}, ConditionExpression='attribute_exists(pk)')

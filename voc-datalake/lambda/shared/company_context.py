@@ -7,9 +7,11 @@ Storage (aggregates table):
     SETTINGS#design_system   / config   tokens + guidelines + logo_url — admins edit, everyone reads
     SETTINGS#design_system   / REF#{id} one design reference (screenshot | html | figma | github | website)
 
-A workspace's first two (plumbing: no caller passes a workspace yet; the routes move with the generators that read
-them, docs/multi-workspace.md): ``WS#{ws}#SETTINGS#company_context`` and ``WS#{ws}#USERCTX#{sub}``
-(``company_context_key``, ``my_context_key``; the reads and writes take an optional workspace).
+A workspace's first two (plumbing: no route passes a workspace yet, only the workspace hard delete names one, for
+its sweep; the routes move with the generators that read them, docs/multi-workspace.md):
+``WS#{ws}#SETTINGS#company_context`` and ``WS#{ws}#USERCTX#{sub}`` (``company_context_key``, ``my_context_key``).
+The keys, reads and writes take the workspace keyword-only with no default since S1c-b (the store guard), so the
+deployment's calls say ``workspace=None``.
 
 References are sibling ROWS rather than a list on the config item so the async
 Figma/GitHub refresh can update one reference without a read-modify-write
@@ -66,7 +68,7 @@ def user_context_pk(sub: str) -> str:
     return f'USERCTX#{sub}'
 
 
-def company_context_key(workspace: WorkspaceScope | None = None) -> dict[str, str]:
+def company_context_key(*, workspace: WorkspaceScope | None) -> dict[str, str]:
     """The company context's row: the deployment's, or the workspace's (``WS#{ws}#SETTINGS#company_context``,
     shared/workspace_settings.py as for every workspace kind of settings)."""
     if workspace is None:
@@ -74,7 +76,7 @@ def company_context_key(workspace: WorkspaceScope | None = None) -> dict[str, st
     return settings_key(workspace.ws, 'company_context')
 
 
-def my_context_key(sub: str, workspace: WorkspaceScope | None = None) -> dict[str, str]:
+def my_context_key(sub: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
     """A person's own objectives' row: ``USERCTX#{sub}``, or theirs inside the workspace (``WS#{ws}#USERCTX#{sub}``).
     Only the ``config`` row moves: onboarding and briefing preferences keep the deployment's ``USERCTX#{sub}``."""
     return {'pk': scoped_pk(workspace, user_context_pk(sub)), 'sk': CONFIG_SK}
@@ -362,9 +364,9 @@ def dict_entries(value: object) -> list:
     return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
 
 
-def get_company_context(table: Any, workspace: WorkspaceScope | None = None) -> dict:
+def get_company_context(table: Any, *, workspace: WorkspaceScope | None) -> dict:
     """Public view ``{vision, objectives, updated_at, updated_by_username}`` (the workspace's when given)."""
-    item = get_scoped_item(table, company_context_key(workspace), workspace)
+    item = get_scoped_item(table, company_context_key(workspace=workspace), workspace)
     return {
         'vision': item.get('vision') if isinstance(item.get('vision'), str) else '',
         'objectives': dict_entries(item.get('objectives')),
@@ -373,28 +375,28 @@ def get_company_context(table: Any, workspace: WorkspaceScope | None = None) -> 
     }
 
 
-def get_my_context(table: Any, sub: str, workspace: WorkspaceScope | None = None) -> dict:
+def get_my_context(table: Any, sub: str, *, workspace: WorkspaceScope | None) -> dict:
     """One user's ``{objectives, updated_at}`` (the row is keyed by their sub; inside the workspace when given)."""
-    item = get_scoped_item(table, my_context_key(sub, workspace), workspace)
+    item = get_scoped_item(table, my_context_key(sub, workspace=workspace), workspace)
     return {'objectives': dict_entries(item.get('objectives')), 'updated_at': item.get('updated_at')}
 
 
 def put_company_context(table: Any, clean: Mapping[str, Any], *, updated_at: str, updated_by_username: str | None,
-                        workspace: WorkspaceScope | None = None) -> None:
+                        workspace: WorkspaceScope | None) -> None:
     """Replace the company context (``clean``: ``validate_company_context``'s), the workspace's when given."""
-    table_view(workspace, table).put_item({**company_context_key(workspace), **clean, 'updated_at': updated_at,
-                                            'updated_by_username': updated_by_username})
+    table_view(workspace, table).put_item({**company_context_key(workspace=workspace), **clean,
+                                            'updated_at': updated_at, 'updated_by_username': updated_by_username})
 
 
 def put_my_context(table: Any, sub: str, clean: Mapping[str, Any], *, updated_at: str,
-                   workspace: WorkspaceScope | None = None) -> None:
+                   workspace: WorkspaceScope | None) -> None:
     """Replace a person's own objectives (``clean``: ``validate_my_context``'s), inside the workspace when given.
     In a workspace the person's row in its list of objectives owners goes first (shared/ws_repo.py
     ``user_context_owners_pk``), so no objectives row exists that the workspace's hard delete cannot find."""
     view = table_view(workspace, table)
     if workspace is not None:
         view.put_item({'pk': user_context_owners_pk(workspace), 'sk': sub})
-    view.put_item({**my_context_key(sub, workspace), **clean, 'updated_at': updated_at})
+    view.put_item({**my_context_key(sub, workspace=workspace), **clean, 'updated_at': updated_at})
 
 
 def reference_view(item: dict) -> dict:
@@ -562,8 +564,8 @@ def company_context_block(table: Any, sub: str | None = None, hidden: HiddenName
     if table is None:
         return ''
     try:
-        company = scoped_company_context(get_company_context(table, workspace), hidden)
-        personal = get_my_context(table, sub, workspace) if sub else None
+        company = scoped_company_context(get_company_context(table, workspace=workspace), hidden)
+        personal = get_my_context(table, sub, workspace=workspace) if sub else None
     except Exception as e:  # noqa: BLE001 - optional prompt context must never fail a generation
         logger.warning(f'Company context unavailable for prompt: {type(e).__name__}')
         return ''
