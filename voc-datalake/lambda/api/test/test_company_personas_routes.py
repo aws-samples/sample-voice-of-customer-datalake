@@ -15,6 +15,7 @@ from handler_events_fixtures import call_route
 from moto import mock_aws
 from moto_helpers import pk_sk_table
 
+from shared import aws
 from shared.avatar import AVATAR_OWNER_METADATA_KEY
 from shared.indexes import PROJECTS_BY_TYPE_INDEX
 
@@ -51,6 +52,9 @@ def _signed(uri: str, *, workspace: object) -> str:
 def world(monkeypatch) -> Iterator[dict]:
     monkeypatch.setenv('ASSIST_WORKER_FUNCTION', 'projects-assist')
     with mock_aws():
+        # shared.aws caches its S3 client: one an earlier module built outside moto must not serve this world's avatar
+        # copies (the promote and copy-in cases went red after test_projects_mutation_1266_2671.py).
+        monkeypatch.setattr(aws, '_s3_client', None)
         table = pk_sk_table('projects', gsi1_index=PROJECTS_BY_TYPE_INDEX)
         jobs = pk_sk_table('jobs')
         s3 = boto3.client('s3', region_name='us-east-1')

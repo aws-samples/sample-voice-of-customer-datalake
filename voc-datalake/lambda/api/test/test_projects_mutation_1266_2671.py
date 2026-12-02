@@ -32,7 +32,7 @@ import time
 from collections.abc import Callable, Iterator
 from dataclasses import FrozenInstanceError
 from datetime import UTC, datetime
-from typing import ClassVar
+from typing import ClassVar, NamedTuple
 from unittest.mock import MagicMock, call, patch
 
 import pytest
@@ -41,7 +41,8 @@ from botocore.exceptions import ClientError
 from projects_mutation_fixtures import PERSONA_SECTIONS
 
 import projects
-from shared import project_writes
+from shared import aws, project_writes
+from shared.deleted_sources import DeletedSource
 from shared.exceptions import ConfigurationError, NotFoundError, ServiceError, ValidationError
 from shared.prompt_labels import PromptLabels
 from shared.test.clock import frozen_clock
@@ -52,6 +53,16 @@ pytestmark = pytest.mark.usefixtures('fixed_id_suffix')
 
 RESEARCH_STEP = 'research_analysis'
 SYNTHESIS_STEP = 'persona_synthesis'
+
+
+@pytest.fixture(autouse=True)
+def _no_s3_client_outlives_a_case(monkeypatch: pytest.MonkeyPatch) -> None:
+    """shared.aws caches its S3 client in a module global. A case here that reached it outside moto (a persona clear's
+    avatar sweep, a prototype delete's HTML clean-up; both stood in for now) built that client and left it for every
+    later suite, so moto suites run after this module copied avatars through it and got none
+    (test_company_personas_routes.py's promote and copy-in). A backstop: each case starts with no cached client, and
+    the one it builds is dropped when it ends."""
+    monkeypatch.setattr(aws, '_s3_client', None)
 
 
 @pytest.fixture
@@ -597,17 +608,28 @@ class TestTheScannerStartsOutsideAString:
 
 
 class TestClearingExistingPersonas:
-    """Every page, one delete per persona (the paging and failure cases: test_persona_replace_clear.py)."""
+    """Every page, one delete per persona (the paging and failure cases: test_persona_replace_clear.py).
 
-    def _clear(self, items: list[dict]) -> MagicMock:
+    The avatar sweep and the delete audit that follow a clear stand in here (their own suites test them): the real
+    sweep builds and caches shared.aws's S3 client, which outside moto turned later moto suites red (the promote and
+    copy-in cases of test_company_personas_routes.py when this class ran first)."""
+
+    class Cleared(NamedTuple):
+        table: MagicMock
+        sweep: MagicMock
+        audit: MagicMock
+
+    def _clear(self, items: list[dict]) -> Cleared:
         table = MagicMock()
         table.query.return_value = {'Items': items}
-        with patch.object(projects, 'projects_table', table):
+        with patch.object(projects, 'projects_table', table), \
+                patch.object(projects, '_sweep_removed_persona_avatars') as sweep, \
+                patch.object(projects, '_after_personas_deleted') as audit:
             projects._clear_existing_personas('proj-1')
-        return table
+        return self.Cleared(table, sweep, audit)
 
     def test_the_query_projects_only_the_keys_of_the_projects_personas(self):
-        table = self._clear([])
+        table = self._clear([]).table
         table.query.assert_called_once_with(
             KeyConditionExpression=Key('pk').eq('PROJECT#proj-1') & Key('sk').begins_with('PERSONA#'),
             ProjectionExpression='pk, sk, #protected, #name',
@@ -619,14 +641,20 @@ class TestClearingExistingPersonas:
             {'pk': 'PROJECT#proj-1', 'sk': 'PERSONA#persona_1'},
             {'pk': 'PROJECT#proj-1', 'sk': 'PERSONA#persona_2'},
         ]
-        table = self._clear(rows)
-        assert [c.kwargs['Key'] for c in table.delete_item.call_args_list] == rows
+        cleared = self._clear(rows)
+        assert [c.kwargs['Key'] for c in cleared.table.delete_item.call_args_list] == rows
         log.info.assert_called_once_with('[PERSONA] Cleared 2 existing persona(s) before regeneration')
+        cleared.sweep.assert_called_once_with('proj-1', ['persona_1', 'persona_2'], workspace=None)
+        cleared.audit.assert_called_once_with(
+            'proj-1', [DeletedSource('persona', 'persona_1', None), DeletedSource('persona', 'persona_2', None)],
+            kind='persona_replaced', actor=None, workspace=None)
 
     def test_no_personas_means_no_delete_and_no_log(self, log):
-        table = self._clear([])
-        table.delete_item.assert_not_called()
+        cleared = self._clear([])
+        cleared.table.delete_item.assert_not_called()
         log.info.assert_not_called()
+        cleared.sweep.assert_not_called()
+        cleared.audit.assert_not_called()
 
     def test_a_failed_read_is_logged_with_its_traceback_and_generation_continues(self, log):
         table = MagicMock()
@@ -1559,15 +1587,17 @@ def _transaction_cancelled() -> ClientError:
 
 
 def _delete_document(
-    rows: list[dict], document_id: str = 'd1', *, table: MagicMock | None = None,
+    rows: list[dict], document_id: str = 'd1', *, table: MagicMock | None = None, html: MagicMock | None = None,
 ) -> tuple[dict, MagicMock, MagicMock, MagicMock]:
-    """Run ``delete_document`` over a partition of ``rows``; (result, table, persist stub, preserve stub)."""
+    """Run ``delete_document`` over a partition of ``rows``; (result, table, persist stub, preserve stub). A
+    prototype's HTML clean-up is stood in (``html``, if given): the real one reaches S3."""
     table = table or MagicMock()
     table.name = 'projects-table'
     table.query.return_value = {'Items': rows}
     with patch.object(projects, 'projects_table', table), \
             patch.object(projects, 'persist_legacy_document_versions') as persist, \
             patch.object(projects, 'preserve_versioned_document_allocation') as preserve, \
+            patch.object(projects, '_delete_prototype_html', html or MagicMock()), \
             frozen_clock(projects) as dt:
         dt.now.return_value = NOW_DT
         result = projects.delete_document('proj-1', document_id, workspace=None)
@@ -1625,9 +1655,12 @@ class TestDeleteDocument:
         pytest.param({'pk': 'PROJECT#proj-1', 'sk': 'PROTOTYPE#d1', 'document_id': 'd1'}, id='PROTOTYPE# key'),
     ])
     def test_a_managed_document_snapshots_every_document_first(self, document):
-        _result, table, persist, preserve = _delete_document([META, document, OTHER_DOC, PERSONA_ROW])
+        html = MagicMock()
+        _result, table, persist, preserve = _delete_document([META, document, OTHER_DOC, PERSONA_ROW], html=html)
         persist.assert_called_once_with(table, 'proj-1', [document, OTHER_DOC], workspace=None)
         preserve.assert_not_called()
+        # The prototype's HTML clean-up (stood in: it reaches S3) follows a prototype's delete only.
+        assert html.call_args_list == ([call('proj-1', 'd1')] if document['sk'].startswith('PROTOTYPE#') else [])
 
     @pytest.mark.parametrize(('allocation_id', 'preserved'), [
         ('allocation-7', True), ('', False), (7, False),

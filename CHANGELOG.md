@@ -18,6 +18,51 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.230.00] - 2026-12-02
+
+Tooling only: two test modules no longer share a cached S3 client between suites. No production code changes.
+
+### Fixed
+
+- **`test_company_personas_routes.py`'s promote and copy-in cases went red when `test_projects_mutation_1266_2671.py`
+  ran before them** (each file alone green; found in passing in 7.227.00's work, the same on its base).
+  - The cause: `shared/aws.py` caches its S3 client in a module global. Two cases of the projects mutation module
+    reached it outside moto: a persona clear's avatar sweep (`TestClearingExistingPersonas`, two rows deleted) and a
+    prototype delete's HTML clean-up (`TestDeleteDocument`'s `PROTOTYPE#` case). The client they built outlived them,
+    so the company personas suite, run later in moto, copied avatars through it and got no avatar URL.
+  - In the projects mutation module: the persona clear stands in for the sweep and the delete audit, and its two-row
+    case pins both calls in full (the sweep gets the two removed ids, the audit the two deleted sources, kind
+    `persona_replaced`, both in the deployment's scope; with none cleared, neither runs). The document delete stands
+    in for the prototype's HTML clean-up, and the `PROTOTYPE#` case asserts it follows a prototype's delete only. No
+    case of the module reaches S3 now. An autouse fixture is the backstop: each case starts with no cached client,
+    and the one it builds is dropped when it ends.
+  - In the company personas suite: its moto world starts with no cached client, whatever ran before it.
+
+### Tests
+
+- The pair in that order, red on 29b53bc5b: `FAILED …test_company_personas_routes.py::TestPromote::
+  test_an_admin_promotes_a_copy_without_the_notes` and `FAILED …::TestCopyIn::
+  test_copy_from_another_project_the_caller_is_a_member_of` (2 failed, 254 passed). Green after in both orders (256
+  passed); a bisection of the module's 189 cases found the two polluters, each red alone before the victim.
+- No accepted digest moves: neither edited module holds an accepted test.
+
+### Follow-ups
+
+- `test_projects.py` also reaches S3 outside moto (a persona delete's avatar sweep); with the company personas world
+  now starting clean it turns nothing red, and it is left for its own change.
+- A conftest-wide reset of the cached client is the general fix; it moves every accepted digest of the API suite, so
+  it waits for a release that re-accepts them anyway.
+
+### Tenet check
+
+Tenets touched: none (TENETS.md).
+
+- No production code, no data, no route: the suites prove the same thing whatever order they run in, and the unit
+  tests keep their own rule (they never reach a real AWS account).
+
+What it is not: not a change to `shared/aws.py`'s client caching (production reuses its connection on purpose), not a
+conftest-wide reset (above).
+
 ## [7.229.00] - 2026-12-02
 
 A citation of lines together, `path:first-last`, is kept whole (the Mac's b- check of 7.223.00, run
