@@ -64,4 +64,6 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   'knowledge-refresh-marks',
   // The owner's 08:48: a knowledge-pack version rejected with a reason (writes a rejection; mock only).
   'knowledge-reject',
+  // 7.218.00: a claim said again in other words is listed beside the kept one, never flagged (the mock's v2; mock only).
+  'knowledge-reworded',
 ]

@@ -18,9 +18,20 @@
   stays when it is cited and its citations are not known gone (``check``); the refreshed claims on that subject are
   flagged against it (``Flagged.since``: the version the refresh starts from), not applied, with both claims'
   citations shown.
-  The same rule as people's edits: a contradiction is the same ``subject`` and another claim; a claim without a
-  subject contradicts nothing. A subject is contested only when the refresh says something new on it, and a claim
-  the previous version made on that same subject, said again, is applied beside the kept one, never flagged.
+  A subject is contested only when the refresh says something new on it, and a claim the previous version made on
+  that same subject, said again, is applied beside the kept one, never flagged; a claim without a subject contradicts
+  nothing.
+- **A likely rewording no longer contests a kept claim** (7.218.00, the b- check's P3). The kept claim always stays;
+  what is new on its subject is settled in turn (``_settled``):
+  - when it ``opposes`` the kept claim (a negation, a quantifier of another class, another value on the same word or
+    a word of ``OPPOSITES``), it is flagged as before;
+  - with no live citation, it is left out, unflagged;
+  - when every claim of it is the ``same_fact`` as a kept one (one shared value, two shared content words, the same
+    numbers), it is a likely rewording: never applied, never flagged, listed beside the kept claim for the approver
+    (``Pack.reworded``, "Said again in other words by this refresh"), who takes a new wording by editing the claim.
+    A word-level rule cannot tell "reads" from "writes", so it never replaces a claim on its own reading;
+  - else the subject is contested as before.
+  People's edits are outside this rule: on an edit's subject any other claim is flagged against the edit, as before.
 - **Human edits win.** The claims a person wrote (``Note.author``) are carried from the version the refresh starts
   from. A refreshed claim saying what an edit says adds its citations to the edit; a refreshed claim on the same
   ``subject`` that says something else **contradicts** the edit: it is flagged (``Pack.flagged``, shown for review
@@ -34,9 +45,10 @@ the table of every package, its kinds and its owners at the top of its architect
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import Any
+from typing import Any, Final
 
 from engineering.knowledge.notes import (
     KINDS,
@@ -52,6 +64,165 @@ from engineering.knowledge.render_docs import PACK_SCHEMA, TITLES
 from engineering.knowledge.workspaces import KINDS as PACKAGE_KINDS
 from engineering.knowledge.workspaces import ROOT, Package
 from engineering.workspace.layout import SHA
+
+#: (7.218.00) What tells an opposing claim from a rewording (``opposes``). English only: the claims a mapper writes
+#: are English (mapper.SYSTEM), and a claim in another language opposes nothing it does not share a value with.
+#: (a) Negations, counted per clause.
+NEGATIONS: Final = frozenset({'not', 'no', 'never', 'none', 'nothing', 'neither', 'nor', 'without', 'cannot'})
+#: (b) Quantifiers by class; a quantifier governs the next content word.
+QUANTIFIERS: Final = {
+    **dict.fromkeys(('all', 'every', 'each', 'always'), 'all'),
+    **dict.fromkeys(('none', 'no', 'never', 'nothing'), 'none'),
+    **dict.fromkeys(('only', 'solely', 'alone'), 'only'),
+    **dict.fromkeys(('some', 'most', 'few', 'several', 'sometimes', 'often', 'rarely'), 'some'),
+}
+#: Words that carry no content: never shared words, never a quantifier's word or a value's anchor.
+STOP_WORDS: Final = frozenset((
+    'a', 'an', 'the', 'and', 'or', 'but', 'if', 'so', 'as', 'than', 'then', 'that', 'this', 'these', 'those', 'which',
+    'who', 'whom', 'whose', 'what', 'when', 'where', 'while', 'there', 'here', 'it', 'its', "it's", 'they', 'them',
+    'their', 'theirs', 'he', 'she', 'his', 'her', 'we', 'our', 'you', 'your', 'i', 'me', 'my', 'is', 'are', 'was',
+    'were', 'be', 'been', 'being', 'am', 'do', 'does', 'did', 'done', 'has', 'have', 'had', 'having', 'can', 'could',
+    'will', 'would', 'shall', 'should', 'may', 'might', 'must', 'of', 'in', 'on', 'at', 'to', 'for', 'from', 'by',
+    'with', 'into', 'onto', 'over', 'under', 'via', 'per', 'about', 'through', 'across', 'after', 'before', 'between',
+    'up', 'down', 'out', 'off', 'also', 'too', 'very', 'just', 'own', 'same', 'other', 'such', 'any', 'both',
+    'either', 'one', 'ones', 'itself', 'themselves'
+))
+#: (a) How many content words two clauses share before their polarity is compared.
+MIN_SHARED_WORDS: Final = 2
+#: (d) Words that say the opposite of each other: one claim saying one and the other its pair opposes.
+OPPOSITES: Final = (
+    ('on', 'off'), ('before', 'after'), ('required', 'optional'), ('enabled', 'disabled'), ('enable', 'disable'),
+    ('sync', 'async'), ('synchronous', 'asynchronous'), ('true', 'false'), ('may', 'must'), ('public', 'private'),
+    ('allowed', 'forbidden'), ('allow', 'forbid'), ('mutable', 'immutable'), ('inside', 'outside'),
+    ('above', 'below'), ('first', 'last'), ('minimum', 'maximum'), ('include', 'exclude'), ('included', 'excluded'),
+    ('internal', 'external'), ('open', 'closed'), ('accept', 'reject'), ('accepted', 'rejected'),
+    ('increase', 'decrease'), ('blocking', 'non-blocking'), ('strict', 'lenient'), ('open', 'close'))
+#: The listed words, looked up before a word is stemmed (``always`` stays ``always``).
+_LISTED: Final = STOP_WORDS | NEGATIONS | QUANTIFIERS.keys()
+#: Curly quotes as a mapper may write them (U+2019, U+2018), read as the plain apostrophe: "aren't" either way.
+_QUOTES: Final = str.maketrans({chr(0x2019): "'", chr(0x2018): "'"})
+_TOKEN: Final = re.compile(r"\.?[A-Za-z0-9_][A-Za-z0-9_./'-]*(?:\(\))?")
+_CLAUSE: Final = re.compile(r';|:\s|\.(?=\s|\Z)')
+_NUMBER: Final = re.compile(r'\d+(?:\.\d+)*')
+_FILE: Final = re.compile(r'\.(?:py|ts|tsx|js|mjs|rs|java|kt|go|rb|md|json|toml|ya?ml|cfg|ini|txt|sh)\Z')
+#: A CamelCase name (``ValueError``, ``HttpClient``): a code identifier, read before the token is lower-cased.
+_CAMEL: Final = re.compile(r'[a-z][A-Z]')
+
+
+def _token(raw: str) -> tuple[str, str]:
+    """A token's kind (``word``, ``number``, ``path``, ``code``) and its normal form (a word stemmed)."""
+    text = raw.lower().rstrip(".'-")
+    text = text.removesuffix("'s")
+    if _NUMBER.fullmatch(text):
+        return 'number', text
+    if '/' in text or _FILE.search(text):
+        return 'path', text
+    if (text.endswith('()') or '_' in text or text.startswith('.') or '.' in text
+            or _CAMEL.search(raw) is not None):
+        return 'code', text.removesuffix('()')
+    if text.endswith("n't"):
+        return 'word', 'not'
+    if text in _LISTED:
+        return 'word', text
+    if len(text) > 4 and text.endswith('ed'):
+        text = text[:-2]
+    elif len(text) > 3 and text.endswith('s') and not text.endswith('ss'):
+        text = text[:-1]
+    return 'word', text
+
+
+@dataclass(frozen=True)
+class _Clause:
+    content: frozenset[str]
+    #: (a) the content words a negation governs: those after it, to the clause's end.
+    negated: frozenset[str]
+    #: (b) each quantified word's quantifier classes; (c) each anchor's values, by kind.
+    quantified: Mapping[str, frozenset[str]]
+    values: Mapping[tuple[str, str], frozenset[str]]
+
+
+def _clause(text: str) -> _Clause:
+    tokens = [_token(raw) for raw in _TOKEN.findall(text)]
+    content = frozenset(word for kind, word in tokens if kind != 'word' or word not in _LISTED)
+    first = next((i for i, (kind, word) in enumerate(tokens) if kind == 'word' and word in NEGATIONS), len(tokens))
+    negated = frozenset(word for kind, word in tokens[first + 1:] if kind != 'word' or word not in _LISTED)
+    quantified: dict[str, set[str]] = {}
+    values: dict[tuple[str, str], set[str]] = {}
+    anchor = ''
+    for index, (kind, word) in enumerate(tokens):
+        if kind == 'word' and word in QUANTIFIERS:
+            governed = next((w for _k, w in tokens[index + 1:] if w not in _LISTED), '')
+            if governed:
+                quantified.setdefault(governed, set()).add(QUANTIFIERS[word])
+        elif kind != 'word':
+            if anchor:
+                values.setdefault((anchor, kind), set()).add(word)
+        elif word not in _LISTED:
+            anchor = word
+    return _Clause(content, negated, {w: frozenset(c) for w, c in quantified.items()},
+                   {a: frozenset(v) for a, v in values.items()})
+
+
+def _clauses(claim: str) -> list[_Clause]:
+    return [_clause(part) for part in _CLAUSE.split(claim.translate(_QUOTES)) if part.strip()]
+
+
+def _words(claim: str) -> set[str]:
+    """``claim``'s words for ``OPPOSITES``: each as written, lower-cased, and its stem (``enables`` is ``enable``)."""
+    raws = _TOKEN.findall(claim.translate(_QUOTES))
+    return {raw.lower().rstrip(".'-") for raw in raws} | {word for kind, word in map(_token, raws) if kind == 'word'}
+
+
+def _tokens(claim: str) -> list[tuple[str, str]]:
+    return [_token(raw) for raw in _TOKEN.findall(claim.translate(_QUOTES))]
+
+
+def same_fact(claim: str, kept: str) -> bool:
+    """(7.218.00) Evidence that ``claim`` is ``kept`` in other words, beyond its not opposing it: the two name one same
+    value (a number or version, a path, a code identifier), share at least ``MIN_SHARED_WORDS`` content words, and
+    name the same numbers (``MAX_RETRIES is 3`` is never ``MAX_RETRIES is 5`` reworded)."""
+    ours, theirs = _tokens(claim), _tokens(kept)
+    values = {w for k, w in ours if k != 'word'}, {w for k, w in theirs if k != 'word'}
+    numbers = {w for k, w in ours if k == 'number'}, {w for k, w in theirs if k == 'number'}
+    content = ({w for k, w in ours if k != 'word' or w not in _LISTED},
+               {w for k, w in theirs if k != 'word' or w not in _LISTED})
+    return (bool(values[0] & values[1]) and len(content[0] & content[1]) >= MIN_SHARED_WORDS
+            and numbers[0] == numbers[1])
+
+
+def _pooled(parts: Iterable[Mapping[Any, frozenset[str]]]) -> dict[Any, set[str]]:
+    """Each key's sets over a claim's clauses, joined: a word's quantifier classes, an anchor's values."""
+    pooled: dict[Any, set[str]] = {}
+    for part in parts:
+        for key, found in part.items():
+            pooled.setdefault(key, set()).update(found)
+    return pooled
+
+
+def opposes(claim: str, kept: str) -> bool:
+    """(7.218.00) ``claim`` asserts the opposite of ``kept``, not the same in other words: (a) a clause of each shares at
+    least ``MIN_SHARED_WORDS`` content words, one of which one negates and the other does not (a word is negated when
+    one of ``NEGATIONS`` comes before it in its clause; a clause ends at ``;``, ``: `` or a full stop); (b) the same
+    word is governed by quantifiers of other classes in the two (``QUANTIFIERS``: all, none, only, some); or (c) the
+    same anchor (the content word before a value) carries values of one kind (a number, a version, a path, a code
+    identifier) that the two never share; or (d) one says a word of ``OPPOSITES`` and the other its pair. Pure,
+    English only."""
+    said, kept_said = _words(claim), _words(kept)
+    for word, other in OPPOSITES:
+        for one, two in ((said, kept_said), (kept_said, said)):
+            if word in one and other not in one and other in two and word not in two:
+                return True
+    ours, theirs = _clauses(claim), _clauses(kept)
+    for one in ours:
+        for other in theirs:
+            shared = one.content & other.content
+            if len(shared) >= MIN_SHARED_WORDS and any((w in one.negated) != (w in other.negated) for w in shared):
+                return True
+    words, kept_words = _pooled(c.quantified for c in ours), _pooled(c.quantified for c in theirs)
+    if any(w in kept_words and classes != kept_words[w] for w, classes in words.items()):
+        return True
+    values, kept_values = _pooled(c.values for c in ours), _pooled(c.values for c in theirs)
+    return any(anchor in kept_values and not found & kept_values[anchor] for anchor, found in values.items())
 
 
 @dataclass(frozen=True)
@@ -98,6 +269,9 @@ class Pack:
     dropped_since: int = 0
     #: The kept documents' citations the refresh's commit no longer holds.
     stale: tuple[str, ...] = ()
+    #: (7.218.00) What the refresh said again in other words (``same_fact``, no opposition cue): each refreshed claim
+    #: (``claim``) beside the kept claim it rewords (``edit``), which stands; never applied, never flagged.
+    reworded: tuple[Flagged, ...] = ()
 
     def human_claims(self) -> list[Note]:
         return [note for kind in KINDS for note in self.documents.get(kind, ()) if note.author]
@@ -156,6 +330,7 @@ def reduce_package(package: str, notes: Iterable[Note], previous: Pack | None = 
     learned = {note.kind for note in own}
     documents: dict[str, tuple[Note, ...]] = {}
     flagged: list[Flagged] = []
+    reworded: list[Flagged] = []
     kept: dict[str, Origin] = {}
     dropped: list[Note] = []
     stale: tuple[str, ...] = ()
@@ -164,16 +339,26 @@ def reduce_package(package: str, notes: Iterable[Note], previous: Pack | None = 
         cited = dict.fromkeys(c for kind in KINDS if kind not in learned for n in previous.documents.get(kind, ())
                               for c in n.citations)
         stale = tuple(c for c in cited if check(c) is False)
+    # (7.218.00) Every kind's kept claims checked before any refreshed claim's citations (``_settled``), so the check's
+    # read bounds go to the kept claims first, as they did before.
+    contested = {kind: _contested(previous, kind, [n for n in own if n.kind == kind], check,
+                                  [e for e in edits if e.kind == kind])
+                 for kind in KINDS if kind in learned} if previous is not None else {}
     for kind in KINDS:
         if previous is not None and kind not in learned:
             documents[kind] = tuple(previous.documents.get(kind, ()))
             flagged.extend(f for f in previous.flagged if f.claim.kind == kind)
+            reworded.extend(f for f in previous.reworded if f.claim.kind == kind)
             if base is not None and documents[kind]:
                 kept[kind] = previous.kept.get(kind, base)
             continue
         mapped = [n for n in own if n.kind == kind]
         own_edits = [e for e in edits if e.kind == kind]
-        held = _contested(previous, kind, mapped, check, own_edits) if previous is not None else []
+        held = contested.get(kind, [])
+        if previous is not None:
+            mapped, said_in_other_words = _settled(held, mapped, _pairs(previous.documents.get(kind, ())), check,
+                                                   base.version if base is not None else 0)
+            reworded.extend(said_in_other_words)
         said_again = _pairs(previous.documents.get(kind, ())) if held and previous is not None else frozenset()
         claims, contradicted = _document(mapped, [*held, *own_edits], said_again=said_again,
                                          held_subjects={n.subject for n in held})
@@ -185,7 +370,7 @@ def reduce_package(package: str, notes: Iterable[Note], previous: Pack | None = 
             dropped.extend(n for n in previous.documents.get(kind, ()) if not n.author and n.key not in found)
     return Pack(package, documents, tuple(flagged), tuple(packages) if package == ROOT else (), kept=kept,
                 dropped=tuple(dropped), dropped_since=base.version if dropped and base is not None else 0,
-                stale=stale)
+                stale=stale, reworded=tuple(reworded))
 
 
 def _contested(previous: Pack, kind: str, mapped: Sequence[Note], check: Callable[[str], bool | None] | None,
@@ -202,6 +387,41 @@ def _contested(previous: Pack, kind: str, mapped: Sequence[Note], check: Callabl
     return [n for n in previous.documents.get(kind, ())
             if not n.author and n.citations and n.subject in subjects and n.key not in said
             and not (check is not None and any(check(c) is False for c in n.citations))]
+
+
+def _live(note: Note, check: Callable[[str], bool | None] | None) -> bool:
+    """``note`` has a citation not known gone at the refresh's commit."""
+    return bool(note.citations) and not (check is not None and all(check(c) is False for c in note.citations))
+
+
+def _settled(held: Sequence[Note], mapped: Sequence[Note], before: Collection[tuple[str, str]],
+             check: Callable[[str], bool | None] | None, since: int) -> tuple[list[Note], list[Flagged]]:
+    """(7.218.00) Each contested subject settled by what the refresh says there that is new (not in ``before``, the
+    previous document's pairs). The kept claims always stay; what is new there, in turn:
+    - any of it ``opposes`` a kept claim: contested as before (the refreshed claims are flagged against the kept);
+    - none of it has a live citation (``_live``): it is left out, unflagged;
+    - every claim of it is the ``same_fact`` as a kept claim: a likely rewording. It is left out of the document and
+      listed beside the kept claim it rewords (``Pack.reworded``, ``since``), its claims with a live citation only;
+      never applied, so a lexical rule's miss (reads against writes) never replaces a correct claim;
+    - else contested as before.
+    The refreshed claims applied (as flagged where contested), and the likely rewordings."""
+    left_out: set[tuple[str, str]] = set()
+    reworded: list[Flagged] = []
+    for subject in dict.fromkeys(n.subject for n in held):
+        kept = [n for n in held if n.subject == subject]
+        new = [n for n in mapped if n.subject == subject and (n.key, n.subject) not in before]
+        if any(opposes(n.claim, k.claim) for n in new for k in kept):
+            continue
+        # (asked only here: an opposed subject's refreshed citations are never checked)
+        live = [n for n in new if _live(n, check)]
+        matched = {n.key: next((k for k in kept if same_fact(n.claim, k.claim)), None) for n in new}
+        if live and any(k is None for k in matched.values()):
+            continue
+        left_out.update((subject, n.key) for n in new)
+        # (merged by key, as the document's claims are: one rewording said by two map tasks is listed once)
+        reworded.extend(Flagged(n, kept_claim, since) for n in _merged(live)
+                        if (kept_claim := matched[n.key]) is not None)
+    return [n for n in mapped if (n.subject, n.key) not in left_out], reworded
 
 
 def _against_each(contradicted: Sequence[Flagged], held: Sequence[Note], since: int) -> list[Flagged]:
@@ -247,7 +467,8 @@ def apply_edits(pack: Pack, edits: Sequence[Edit], *, rules: CitationRules) -> P
     # kept claim it contradicted goes, so the two are never both published
     said = {(e.note.kind, e.note.key): e.note for e in checked}
     # (each kept machine claim an edit superseded -> that edit, which its other flags now contradict instead)
-    superseded = {f.edit.id: said[(f.claim.kind, f.claim.key)] for f in pack.flagged
+    # (7.218.00: and each kept claim whose likely rewording an edit now says, so the two are never both published)
+    superseded = {f.edit.id: said[(f.claim.kind, f.claim.key)] for f in (*pack.flagged, *pack.reworded)
                   if not f.edit.author and (f.claim.kind, f.claim.key) in said}
     documents = {kind: [c for c in claims if c.id not in superseded] for kind, claims in documents.items()}
     for edit in checked:
@@ -263,8 +484,12 @@ def apply_edits(pack: Pack, edits: Sequence[Edit], *, rules: CitationRules) -> P
     # (7.210.00) the marks stay: they say where the version's machine claims came from, which an edit does not change;
     # a dropped claim an edit now says again (or replaces) is no longer listed as dropped
     dropped = tuple(n for n in pack.dropped if (n.kind, n.key) not in agreed and n.id not in replaced)
+    # (7.218.00) a likely rewording is settled by an edit that takes its wording or replaces the claim it rewords
+    reworded = tuple(f for f in pack.reworded if (f.claim.kind, f.claim.key) not in agreed
+                     and f.edit.id not in replaced and f.edit.id not in superseded)
     return replace(pack, documents={kind: tuple(sorted(claims, key=_order)) for kind, claims in documents.items()},
-                   flagged=flagged, dropped=dropped, dropped_since=pack.dropped_since if dropped else 0)
+                   flagged=flagged, dropped=dropped, dropped_since=pack.dropped_since if dropped else 0,
+                   reworded=reworded)
 
 
 def _escape(text: str) -> str:
@@ -301,6 +526,23 @@ def _contradictions(flags: Sequence[Flagged], numbers: dict[str, int]) -> list[s
     return lines
 
 
+def _rewordings(pairs: Sequence[Flagged], numbers: dict[str, int]) -> list[str]:
+    """(7.218.00) Each likely rewording with the kept claim it says again, both with their citations."""
+    lines = []
+    for pair in pairs:
+        (claim,) = _claims([pair.claim], numbers)
+        kept = ''.join(f'[^{numbers.setdefault(c, len(numbers) + 1)}]' for c in pair.edit.citations)
+        lines.append(f'{claim} (in other words: "{_escape(pair.edit.claim)}"{kept})')
+    return lines
+
+
+#: (7.218.00) The likely rewordings' section, and how the approver takes a new wording (the claim's edit).
+REWORDED: Final = '## Said again in other words by this refresh (not applied)'
+#: (it says what the rule cannot: a word swapped for its contrary reads as a rewording, so the approver checks)
+REWORDED_HELP: Final = ('_Check that the two say the same. The kept claim stands; to use the new wording instead, '
+                        'edit the kept claim to it._')
+
+
 def _package_table(packages: Sequence[Package]) -> list[str]:
     rows = ['| Package | Name | Kinds | Owners |', '|---|---|---|---|']
     rows += [f'| `{p.path}` | {_escape(p.name)} | {", ".join(p.kinds) or "none"} | '
@@ -310,9 +552,9 @@ def _package_table(packages: Sequence[Package]) -> list[str]:
 
 def render(pack: Pack, kind: str, *, review: bool = True) -> str:
     """One document of the pack as Markdown, its citations as footnotes. ``review`` False (7.210.00, the agents' read):
-    without what is there for the approver only: the claims flagged for review and those a refresh dropped (neither
-    is knowledge, so their footnotes go too), the kept line and the stale citations' marks; an unmarked pack's
-    document is the same bytes either way."""
+    without what is there for the approver only: the claims flagged for review, those a refresh said in other words
+    (7.218.00) and those it dropped (none is knowledge, so their footnotes go too), the kept line and the stale
+    citations' marks; an unmarked pack's document is the same bytes either way."""
     name = 'the repository' if pack.package == ROOT else f'`{pack.package}`'
     lines = [f'# {TITLES[kind]}: {name}', '']
     if kind == 'architecture' and pack.packages:
@@ -334,6 +576,9 @@ def render(pack: Pack, kind: str, *, review: bool = True) -> str:
         version = f"version {since}'s claim" if since else "the previous version's claim"
         lines += ['', f'## Flagged for review: contradicts {version}, which is kept; not applied', '']
         lines += _contradictions([f for f in contradicted if not f.edit.author and f.since == since], numbers)
+    said_again = [f for f in pack.reworded if f.claim.kind == kind] if review else []
+    if said_again:
+        lines += ['', REWORDED, '', REWORDED_HELP, '', *_rewordings(said_again, numbers)]
     dropped = [n for n in pack.dropped if n.kind == kind] if review else []
     if dropped:
         lines += ['', f'## Dropped since version {pack.dropped_since}: not found again by this refresh', '']
@@ -351,8 +596,7 @@ def _note_json(note: Note) -> dict[str, Any]:
 def to_json(pack: Pack) -> dict[str, Any]:
     return {'schema': PACK_SCHEMA, 'package': pack.package,
             'documents': {kind: [_note_json(n) for n in pack.documents.get(kind, ())] for kind in KINDS},
-            'flagged': [{'kind': f.claim.kind, 'claim': _note_json(f.claim), 'edit': f.edit.id,
-                         **({'since': f.since} if f.since else {})} for f in pack.flagged],
+            'flagged': [_pair_json(f) for f in pack.flagged],
             # The overview's table of packages, so an edit of the overview (a pack read back from here) keeps it.
             'packages': [{'path': p.path, 'name': p.name, 'kinds': list(p.kinds), 'workspace': p.workspace,
                           'owners': list(p.owners)} for p in pack.packages],
@@ -361,7 +605,15 @@ def to_json(pack: Pack) -> dict[str, Any]:
                if pack.kept else {}),
             **({'dropped': [{'kind': n.kind, 'claim': _note_json(n)} for n in pack.dropped],
                 'dropped_since': pack.dropped_since} if pack.dropped else {}),
-            **({'stale': list(pack.stale)} if pack.stale else {})}
+            **({'stale': list(pack.stale)} if pack.stale else {}),
+            # (7.218.00) only when there is any: an older version's bytes as before
+            **({'reworded': [_pair_json(f) for f in pack.reworded]} if pack.reworded else {})}
+
+
+def _pair_json(pair: Flagged) -> dict[str, Any]:
+    """A flagged claim or a likely rewording in ``pack.json``: the refreshed claim and the id of the claim it is about."""
+    return {'kind': pair.claim.kind, 'claim': _note_json(pair.claim), 'edit': pair.edit.id,
+            **({'since': pair.since} if pair.since else {})}
 
 
 def _strings(value: Any, allowed: Collection[str] | None = None) -> tuple[str, ...] | None:
@@ -405,23 +657,31 @@ def from_json(data: Mapping[str, Any]) -> Pack:
         parsed[kind] = tuple(sorted((n for n in notes if n is not None), key=_order))
     # (KB P2) a flag's claim is a person's edit or a previous version's kept claim: any claim the document holds
     edits = {note.id: note for kind in KINDS for note in parsed[kind]}
-    flagged: list[Flagged] = []
-    raws = data.get('flagged')
-    for raw in raws if isinstance(raws, list) else []:
-        if not isinstance(raw, dict) or raw.get('kind') not in KINDS:
-            continue
-        claim, edit = _note(package, str(raw['kind']), raw.get('claim')), edits.get(str(raw.get('edit')))
-        if claim is not None and edit is not None:
-            flagged.append(Flagged(claim, edit, 0 if edit.author else _version(raw.get('since'))))
+    flagged = _pairs_read(package, data.get('flagged'), edits)
+    # (7.218.00) none in a version from before: it reads as it did
+    reworded = _pairs_read(package, data.get('reworded'), edits)
     listed = data.get('packages')
     packages = [p for p in (_package(raw) for raw in (listed if isinstance(listed, list) else [])) if p is not None]
     dropped = _dropped(package, data.get('dropped'))
     since = data.get('dropped_since')
     stale = data.get('stale')
-    return Pack(package, parsed, tuple(flagged), tuple(packages) if package == ROOT else (),
+    return Pack(package, parsed, flagged, tuple(packages) if package == ROOT else (),
                 kept=_kept(data.get('kept')), dropped=dropped,
                 dropped_since=_version(since) if dropped else 0,
-                stale=tuple(s for s in stale if isinstance(s, str))[:MAX_STALE] if isinstance(stale, list) else ())
+                stale=tuple(s for s in stale if isinstance(s, str))[:MAX_STALE] if isinstance(stale, list) else (),
+                reworded=reworded)
+
+
+def _pairs_read(package: str, raws: Any, edits: Mapping[str, Note]) -> tuple[Flagged, ...]:
+    """``pack.json``'s flagged claims or likely rewordings, each whose claim it is about the document still holds."""
+    pairs: list[Flagged] = []
+    for raw in raws if isinstance(raws, list) else []:
+        if not isinstance(raw, dict) or raw.get('kind') not in KINDS:
+            continue
+        claim, edit = _note(package, str(raw['kind']), raw.get('claim')), edits.get(str(raw.get('edit')))
+        if claim is not None and edit is not None:
+            pairs.append(Flagged(claim, edit, 0 if edit.author else _version(raw.get('since'))))
+    return tuple(pairs)
 
 
 #: (7.210.00) At most this many stale citations are read back (a pack's own, bounded by its claims).

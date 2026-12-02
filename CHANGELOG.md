@@ -18,6 +18,140 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.218.00] - 2026-12-02
+
+A rewording of a kept claim is no longer flagged as a contradiction. The refresh's wording is listed beside the claim,
+which stands, in a section of its own for the approver (the Mac's b- check of 7.213.00, calculator v6, run 01M8SDYJ;
+P3).
+
+### Added
+
+- **"Said again in other words by this refresh (not applied)".** The b- check flagged three of v1's cited claims, on
+  percent_of's semantics, the module layout and the public API, as contradicted by v6 claims that say the same in
+  other words. 7.211.00 took any other claim on a kept machine claim's subject for a contradiction.
+  - Now a likely rewording is never applied and never flagged. The kept claim stands. The rewording is listed in
+    this new section of the draft's document, beside the claim it says again, with both claims' citations.
+  - The section's one line asks the approver to check, and says how to take the new wording: "Check that the two say
+    the same. The kept claim stands; to use the new wording instead, edit the kept claim to it." That is the existing
+    edit path. There is no new route or button; a one-click apply is a follow-up if the Mac asks for it.
+  - A rewording said by two map tasks is listed once, with both claims' citations, as the document merges claims.
+  - An edit that takes the new wording, or replaces the kept claim, settles the entry. An edit of the new wording
+    added on its own, replacing nothing, takes the kept claim out, as an edit agreeing with a flagged claim does, so
+    the two are never both published. A refresh that learns nothing for the document keeps its entries, as it keeps
+    flags.
+  - **Why a rewording is never applied:** no word-level rule can tell a rewording from a contradiction that swaps one
+    word for its contrary. "load_config() reads settings from config.yaml" against "...writes...", and "30 minutes"
+    against "30 seconds", read exactly like a rewording. The live rewordings differ by as many words ("defined in"
+    against "live in"). So the rule only decides which section a pair is shown in, and a correct cited claim is never
+    replaced on its reading (voc-lead's 02:30, option A, after five review rounds showed it).
+  - `pack.json` gains `reworded`, a list shaped like `flagged`, written only when there is any. A version written
+    before 7.218.00 reads unchanged, and an unmarked pack's bytes are as before. The agents' read (`render(...,
+    review=False)`) leaves the section out, like the other approver-only marks.
+
+### Changed
+
+- **What a refresh says that is new on a kept machine claim's subject is settled in turn** (`reduce._settled`):
+  - **It opposes the kept claim:** flagged as before (`reduce.opposes`). A claim opposes another when any of these
+    holds:
+    - (a) a clause of each shares at least `MIN_SHARED_WORDS` (2) content words, and one of them is negated in one
+      and not in the other. A word is negated when one of `NEGATIONS` (not, no, never, none, nothing, neither, nor,
+      without, cannot, n't) comes before it in its clause; a clause ends at `;`, `: ` or a full stop.
+    - (b) the same word is governed by quantifiers of other classes in the two (`QUANTIFIERS`:
+      all/every/each/always, none/no/never/nothing, only/solely/alone,
+      some/most/few/several/sometimes/often/rarely). A quantifier governs the next content word.
+    - (c) the same anchor carries values of one kind that the two never share. The anchor is the content word
+      before a value; the kinds are a number or version, a path, and a code identifier (CamelCase names such as
+      `ValueError` included). An anchor's values are pooled over the whole claim.
+    - (d) one says a word of `OPPOSITES` (on/off, before/after, required/optional, enabled/disabled, sync/async,
+      true/false, may/must, public/private and others) and the other its pair, each word also read by its stem
+      ("enables" against "disables").
+  - **None of it has a citation not known gone:** left out, unflagged, as an uncited claim is. This is a behaviour
+    change: before 7.218.00 such a claim was flagged against the kept claim. It costs no kept claim, but nothing
+    records it (the limits below). A claim that opposes the kept one is flagged whatever its citations.
+  - **Every claim of it is the same fact as a kept claim:** a likely rewording, listed in the new section, never
+    applied (`reduce.same_fact`). Two claims are the same fact when they name one same value, share at least
+    `MIN_SHARED_WORDS` content words, and name exactly the same numbers. So "MAX_RETRIES is 3" against "MAX_RETRIES
+    is 5" is flagged, and one rewording never carries another claim past the flag.
+  - **Otherwise:** flagged as before.
+  - Every kind's kept claims are checked before any refreshed claim's citations, so the check's read bounds go to the
+    kept claims first, as before.
+- **The word lists are English only,** named constants in `reduce.py`: the mapper writes its claims in English. A
+  listed word is looked up before any ending is folded, and a curly apostrophe reads as a plain one. Content words
+  are those outside `STOP_WORDS`, `NEGATIONS` and `QUANTIFIERS`, with plural and past endings folded. The rule is
+  pure code, with no model call.
+- **The divide contradiction is still flagged.** v1's "Only divide() validates its input…" against v3's "None of the
+  operations validate their inputs…" opposes under (a): "validate" and "input", negated in one, not in the other.
+- **People's edits are outside the rule** (voc-lead's 22:50). On a subject a person's edit holds, any other refreshed
+  claim is still flagged against the edit, a rewording included. The edit is the person's own word, and a flag there
+  only asks them.
+- **Limits:**
+  - Nothing is replaced on the rule's reading, so a miss costs the approver a reading, never a claim.
+  - A contradiction the rule cannot read (reads/writes, a unit swapped) is listed as a rewording, beside the kept
+    claim, not flagged. The approver sees both claims there.
+  - A claim that is the same fact by the gate but changed is the same case: "load_config() is called first" against
+    "...lazily".
+  - A rewording left out because none of its citations is live is not listed.
+  - The tokenizer errs toward a flag: `and/or` reads as a path, "e.g." as a code identifier, `src/routes/` and
+    `src/routes` as two values, and on/off, first/last and may/must count anywhere in a claim.
+
+### Tests
+
+- `knowledge/test/test_reduce_paraphrase.py` (new):
+  - **The reduce:**
+    - `test_each_of_the_b_checks_three_rewordings_is_listed_beside_its_kept_claim_never_flagged_never_applied`: the
+      Mac's three pairs, as stored in b-'s pack.json. Red with `opposes` always true (7.216.00's behaviour): each is
+      flagged.
+    - `test_the_true_divide_contradiction_is_still_flagged_and_the_cited_claim_kept`.
+    - `test_a_contradiction_no_word_rule_can_read_is_listed_beside_the_kept_claim_never_replacing_it`: reads/writes,
+      30 minutes/30 seconds.
+    - `test_a_plain_negation_of_a_cited_claim_is_flagged`, and
+      `test_an_opposing_claim_sharing_a_value_is_flagged_never_taken_for_a_rewording` ("divide() (does not)
+      validate its input": the rules decide before the gate).
+    - `test_a_changed_number_is_flagged_never_a_rewording`, and
+      `test_a_claim_not_the_same_fact_as_the_kept_one_is_flagged`.
+    - `test_a_rewording_beside_a_claim_that_is_no_rewording_leaves_the_subject_flagged`.
+    - `test_a_kept_claim_the_rewording_does_not_reword_stays_beside_it`.
+    - `test_a_rewording_with_no_live_citation_is_left_out_unlisted_and_a_live_one_is_listed`.
+    - `test_every_kinds_kept_citations_are_checked_before_any_refreshed_claims`.
+    - `test_a_rewording_of_a_persons_edit_is_still_flagged_against_it`.
+  - **The section, pack.json and edits:**
+    - `test_the_approver_sees_both_claims_and_how_to_take_the_new_wording_and_the_agents_read_neither`;
+    - `test_an_older_pack_json_reads_unchanged_and_a_new_one_keeps_its_rewordings`;
+    - `test_an_edit_taking_the_new_wording_settles_the_rewording`;
+    - `test_a_refresh_that_learns_nothing_for_the_document_keeps_its_rewordings`;
+    - `test_a_rewording_said_by_two_map_tasks_is_listed_once_with_both_citations`.
+  - **The rules:** one test per rule, (a) to (d); the no-overlap boundary; the listed words, stems and curly
+    apostrophes; the same-fact gate's three parts.
+- `frontend/e2e/tests/knowledge-reworded.spec.ts` (new, mock only): "a claim said again in other words is listed
+  beside the kept claim, with how to take its wording, and nothing is flagged". The dev mock's storefront v2
+  Architecture carries the section in the words the reduce writes.
+  - It is a spec of its own, so 7.210.00's accepted `knowledge-refresh-marks.spec.ts` keeps its digest.
+  - It runs only once listed in `MOCK_SPEC_NAMES`, which voc-lead adds to `frontend/e2e/lib/mock-specs.ts` at the
+    carry onto 7.217.01. On this release's base the list is in `lib/env.ts`, which every spec's digest covers, so
+    listing it there would move 7.210.00's accepted digests.
+- `docs/test-verdicts/7.218.00/decision.md`'s "feature -> fix" predates the redesign; the item's kind is feature, and
+  the record's removal waits for a maintainer.
+- No existing test's expectation changes. Of the 19 contradiction tests (`test_reduce_contradiction.py`), 13 hold
+  the divide claim, which the refreshed one still opposes, and the other 6 hold nothing for the rule to settle.
+- Each new unit test is red at its own assertion on a one-part break of the rule.
+
+### Tenet check
+
+- **Advanced:**
+  - 3 (AI is a dial): a person still approves every draft. They are asked about opposing claims as contradictions,
+    and shown rewordings as rewordings.
+  - D7: a pack reads as the code says, without three false contradictions.
+- **Held, and how the ranking settles it:**
+  - D7 (no false contradictions in the pack) against 1 (data first): 1 ranks first. So a correct cited claim is never
+    replaced on a word-level reading, and D7 is served only by moving a likely rewording out of the flags, never by
+    applying it. Where the rule is unsure, the approver sees both claims, under the section that fits best.
+  - 2 (methodology): every claim shown cites its evidence.
+  - D4: every likely rewording is listed with its kept claim. A new claim on a kept subject with no live citation,
+    rewording or not, is left out and not listed; before 7.218.00 it was flagged. That is a small loss of what the
+    approver sees, never of a kept claim.
+- 4-7, D1-D3, D5, D6 and D8 untouched.
+- **What it is not:** no model call, no new route, no change to people's edits; `pack.json` gains one additive list.
+
 ## [7.217.01] - 2026-12-01
 
 Tooling only: six fixes, five to the roadmap gate (`scripts/feature_gate/`) and one to the version check, so a

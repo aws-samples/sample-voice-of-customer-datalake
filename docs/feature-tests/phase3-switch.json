@@ -6866,6 +6866,309 @@
         "reviewed_by": "voc-eval/123",
         "reviewed_at": "e60e59184"
       }
+    },
+    {
+      "id": "7.218.00",
+      "aliases": [
+        "7.218.0"
+      ],
+      "title": "A rewording of a kept claim is no longer flagged as a contradiction: it is listed beside the claim, which stands, under its own section (the Mac's b- check of 7.213.00, calculator v6, run 01M8SDYJ; P3).",
+      "source": {
+        "changelog": "7.218.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_each_of_the_b_checks_three_rewordings_is_listed_beside_its_kept_claim_never_flagged_never_applied",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/124",
+          "accepted_at": "ff5ea2493",
+          "digest": "579fc81bb518f3aebcca0c5a5a42279cb7ce5eb2f88708769fb558eca31d147d",
+          "verdict": "docs/test-verdicts/7.218.00/pytest-57934d7eb56b.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_each_of_the_b_checks_three_rewordings_replaces_its_kept_claim_unflagged_and_lists_it_dropped"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_the_rewordings_oppose_nothing_either_way_and_the_divide_claims_oppose_each_other",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/124",
+          "accepted_at": "ff5ea2493",
+          "digest": "579fc81bb518f3aebcca0c5a5a42279cb7ce5eb2f88708769fb558eca31d147d",
+          "verdict": "docs/test-verdicts/7.218.00/pytest-afbae343206d.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_the_true_divide_contradiction_is_still_flagged_and_the_cited_claim_kept",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/124",
+          "accepted_at": "ff5ea2493",
+          "digest": "579fc81bb518f3aebcca0c5a5a42279cb7ce5eb2f88708769fb558eca31d147d",
+          "verdict": "docs/test-verdicts/7.218.00/pytest-25de2868bb32.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_polarity_that_differs_over_shared_words_opposes",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/124",
+          "accepted_at": "ff5ea2493",
+          "digest": "579fc81bb518f3aebcca0c5a5a42279cb7ce5eb2f88708769fb558eca31d147d",
+          "verdict": "docs/test-verdicts/7.218.00/pytest-22dac1871f09.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_polarity_that_differs_without_shared_content_words_does_not_oppose",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/124",
+          "accepted_at": "ff5ea2493",
+          "digest": "579fc81bb518f3aebcca0c5a5a42279cb7ce5eb2f88708769fb558eca31d147d",
+          "verdict": "docs/test-verdicts/7.218.00/pytest-93f642aa632b.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_quantifier_of_another_class_on_the_same_word_opposes",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/124",
+          "accepted_at": "ff5ea2493",
+          "digest": "579fc81bb518f3aebcca0c5a5a42279cb7ce5eb2f88708769fb558eca31d147d",
+          "verdict": "docs/test-verdicts/7.218.00/pytest-4aed4138b1e7.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_another_value_on_the_same_anchor_opposes",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/124",
+          "accepted_at": "ff5ea2493",
+          "digest": "579fc81bb518f3aebcca0c5a5a42279cb7ce5eb2f88708769fb558eca31d147d",
+          "verdict": "docs/test-verdicts/7.218.00/pytest-7d1b7e30be49.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_rewording_with_no_live_citation_is_left_out_unlisted_and_a_live_one_is_listed",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/124",
+          "accepted_at": "ff5ea2493",
+          "digest": "579fc81bb518f3aebcca0c5a5a42279cb7ce5eb2f88708769fb558eca31d147d",
+          "verdict": "docs/test-verdicts/7.218.00/pytest-9d7082db58d7.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_rewording_whose_citations_are_all_known_gone_never_replaces_the_cited_claim"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_rewording_of_a_persons_edit_is_still_flagged_against_it",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/124",
+          "accepted_at": "ff5ea2493",
+          "digest": "579fc81bb518f3aebcca0c5a5a42279cb7ce5eb2f88708769fb558eca31d147d",
+          "verdict": "docs/test-verdicts/7.218.00/pytest-5432a409d75b.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_plain_negation_of_a_cited_claim_is_flagged",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/124",
+          "accepted_at": "ff5ea2493",
+          "digest": "579fc81bb518f3aebcca0c5a5a42279cb7ce5eb2f88708769fb558eca31d147d",
+          "verdict": "docs/test-verdicts/7.218.00/pytest-2205c1de953f.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_plain_negation_of_a_cited_claim_is_flagged_never_a_rewording_that_replaces_it"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_listed_word_is_read_before_it_is_stemmed_and_a_curly_apostrophe_is_an_apostrophe",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/124",
+          "accepted_at": "ff5ea2493",
+          "digest": "579fc81bb518f3aebcca0c5a5a42279cb7ce5eb2f88708769fb558eca31d147d",
+          "verdict": "docs/test-verdicts/7.218.00/pytest-5e4f27fc47e6.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_word_and_its_opposite_oppose_its_verb_forms_too",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/124",
+          "accepted_at": "ff5ea2493",
+          "digest": "579fc81bb518f3aebcca0c5a5a42279cb7ce5eb2f88708769fb558eca31d147d",
+          "verdict": "docs/test-verdicts/7.218.00/pytest-ba0f8559869e.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_word_and_its_opposite_oppose"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_claim_not_the_same_fact_as_the_kept_one_is_flagged",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/124",
+          "accepted_at": "ff5ea2493",
+          "digest": "579fc81bb518f3aebcca0c5a5a42279cb7ce5eb2f88708769fb558eca31d147d",
+          "verdict": "docs/test-verdicts/7.218.00/pytest-7441d84c7043.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_claim_naming_no_value_of_the_kept_one_is_flagged_not_taken_for_a_rewording"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_kept_claim_the_rewording_does_not_reword_stays_beside_it",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/124",
+          "accepted_at": "ff5ea2493",
+          "digest": "579fc81bb518f3aebcca0c5a5a42279cb7ce5eb2f88708769fb558eca31d147d",
+          "verdict": "docs/test-verdicts/7.218.00/pytest-20e1aaa2dbb7.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_rewording_of_one_kept_claim_replaces_none_while_another_on_its_subject_shares_no_value"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_an_opposing_claim_sharing_a_value_is_flagged_never_taken_for_a_rewording",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/124",
+          "accepted_at": "ff5ea2493",
+          "digest": "579fc81bb518f3aebcca0c5a5a42279cb7ce5eb2f88708769fb558eca31d147d",
+          "verdict": "docs/test-verdicts/7.218.00/pytest-b686a71a3c7a.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_an_opposing_claim_sharing_a_value_is_contested_never_let_through_by_the_value_it_shares"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_rewording_beside_a_claim_that_is_no_rewording_leaves_the_subject_flagged",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/124",
+          "accepted_at": "ff5ea2493",
+          "digest": "579fc81bb518f3aebcca0c5a5a42279cb7ce5eb2f88708769fb558eca31d147d",
+          "verdict": "docs/test-verdicts/7.218.00/pytest-25ec7685179f.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_rewording_never_carries_a_claim_naming_no_value_through_beside_it"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_every_kinds_kept_citations_are_checked_before_any_refreshed_claims",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/124",
+          "accepted_at": "ff5ea2493",
+          "digest": "579fc81bb518f3aebcca0c5a5a42279cb7ce5eb2f88708769fb558eca31d147d",
+          "verdict": "docs/test-verdicts/7.218.00/pytest-9e13213e6265.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_the_same_fact_needs_a_shared_value_two_shared_words_and_the_same_numbers",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/124",
+          "accepted_at": "ff5ea2493",
+          "digest": "579fc81bb518f3aebcca0c5a5a42279cb7ce5eb2f88708769fb558eca31d147d",
+          "verdict": "docs/test-verdicts/7.218.00/pytest-d523e18e73a3.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_kept_claim_naming_only_the_same_identifier_as_a_rewording_keeps_its_subject_contested"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_changed_number_is_flagged_never_a_rewording",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/124",
+          "accepted_at": "ff5ea2493",
+          "digest": "579fc81bb518f3aebcca0c5a5a42279cb7ce5eb2f88708769fb558eca31d147d",
+          "verdict": "docs/test-verdicts/7.218.00/pytest-e6ff965529fd.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_changed_number_is_never_a_rewording"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_contradiction_no_word_rule_can_read_is_listed_beside_the_kept_claim_never_replacing_it",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/124",
+          "accepted_at": "ff5ea2493",
+          "digest": "579fc81bb518f3aebcca0c5a5a42279cb7ce5eb2f88708769fb558eca31d147d",
+          "verdict": "docs/test-verdicts/7.218.00/pytest-68a71aa51997.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_an_opposite_verb_form_opposes"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_the_approver_sees_both_claims_and_how_to_take_the_new_wording_and_the_agents_read_neither",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/124",
+          "accepted_at": "ff5ea2493",
+          "digest": "579fc81bb518f3aebcca0c5a5a42279cb7ce5eb2f88708769fb558eca31d147d",
+          "verdict": "docs/test-verdicts/7.218.00/pytest-23bd28989dce.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_rewordings_sibling_with_no_live_citation_is_left_out_when_the_rewording_replaces"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_an_older_pack_json_reads_unchanged_and_a_new_one_keeps_its_rewordings",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/124",
+          "accepted_at": "ff5ea2493",
+          "digest": "579fc81bb518f3aebcca0c5a5a42279cb7ce5eb2f88708769fb558eca31d147d",
+          "verdict": "docs/test-verdicts/7.218.00/pytest-5bf703edcf68.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_an_edit_taking_the_new_wording_settles_the_rewording",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/124",
+          "accepted_at": "ff5ea2493",
+          "digest": "579fc81bb518f3aebcca0c5a5a42279cb7ce5eb2f88708769fb558eca31d147d",
+          "verdict": "docs/test-verdicts/7.218.00/pytest-4dc71d1a6b49.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_refresh_that_learns_nothing_for_the_document_keeps_its_rewordings",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/124",
+          "accepted_at": "ff5ea2493",
+          "digest": "579fc81bb518f3aebcca0c5a5a42279cb7ce5eb2f88708769fb558eca31d147d",
+          "verdict": "docs/test-verdicts/7.218.00/pytest-597fa30e2048.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_paraphrase.py::test_a_rewording_said_by_two_map_tasks_is_listed_once_with_both_citations",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/124",
+          "accepted_at": "ff5ea2493",
+          "digest": "579fc81bb518f3aebcca0c5a5a42279cb7ce5eb2f88708769fb558eca31d147d",
+          "verdict": "docs/test-verdicts/7.218.00/pytest-31c1c15d42c2.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/knowledge-reworded.spec.ts",
+          "title": "the knowledge review: a claim said again in other words > is listed beside the kept claim, with how to take its wording, and nothing is flagged",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/124",
+          "accepted_at": "ff5ea2493",
+          "digest": "22c510d34f15c513f300d9915132c6357d5e56c278d962e681fd602b9f6ec55e",
+          "verdict": "docs/test-verdicts/7.218.00/playwright-ec8b61e86884.md",
+          "rejections": []
+        }
+      ],
+      "exemption": null
     }
   ]
 }

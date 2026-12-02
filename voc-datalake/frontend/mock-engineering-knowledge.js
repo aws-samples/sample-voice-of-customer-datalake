@@ -32,7 +32,8 @@ const documentsOf = (pkg, version) => Object.fromEntries(KINDS.map((kind) => [ki
  * (7.210.00) What a refresh's draft shows its approver of what it kept and dropped, in the words the runtime's reduce
  * (lambda/engineering/knowledge/reduce.py `render`) writes: storefront's root v2 keeps v1's test strategy, one of whose
  * citations the refresh's commit no longer holds (only a kept document's citations are checked), and its conventions,
- * learned again, list a v1 claim it did not find again.
+ * learned again, list a v1 claim it did not find again. (7.218.00) Its architecture lists a claim the refresh said again
+ * in other words beside the kept one.
  */
 const KEPT_LINE = `_Kept from version 1 (built from commit \`${'a'.repeat(12)}\`): this refresh learned nothing new for this document, so its claims are that version's._`;
 // The kept line, put after a document's title (its replacement for the title's match: `$1` is the title).
@@ -44,6 +45,14 @@ const MARKS = {
         + "- **tests**: Tests sit beside the code.[^1]\n\n[^1]: `tests/app.test.ts:3` (not found at this refresh's commit)\n",
       convention: (text) => `${text}\n## Dropped since version 1: not found again by this refresh\n\n`
         + '- **errors**: Errors are typed results.[^1]\n\n[^1]: `src/app.ts:12`\n',
+      // (7.218.00) a likely rewording of a kept claim: listed beside it, never applied, never flagged
+      architecture: (text) => `${text}\n- **module layout**: Every page lives in src/pages/home.ts and is routed by `
+        + 'src/routes.ts.[^1]\n\n## Said again in other words by this refresh (not applied)\n\n'
+        + '_Check that the two say the same. The kept claim stands; to use the new wording instead, edit the kept claim '
+        + 'to it._\n\n'
+        + '- **module layout**: src/routes.ts routes every page, which lives in src/pages/home.ts.[^2] (in other words: '
+        + '"Every page lives in src/pages/home.ts and is routed by src/routes.ts."[^1])\n\n'
+        + '[^1]: `src/routes.ts:4`\n[^2]: `src/routes.ts:9`\n',
     },
   },
 };
