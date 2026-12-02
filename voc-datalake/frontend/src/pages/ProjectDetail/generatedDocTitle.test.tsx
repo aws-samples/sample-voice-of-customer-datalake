@@ -40,7 +40,7 @@ async function requestedTitles(
     result.current.wizard.setDocConfig((config) => ({ ...config, docTypes, title }))
   })
   await act(async () => {
-    await result.current.mutations.docMut.mutateAsync()
+    await result.current.mutations.docMut.mutateAsync([])
   })
   return Object.fromEntries(generateDocument.mock.calls.map(([, body]) => [body.doc_type, body.title]))
 }

@@ -11,13 +11,14 @@ import { projectsApi } from '../../api/projectsApi'
 import { projectJobsKey, projectKey } from '../../api/projectQueryKeys'
 import { usePrototypeLinkRefresh } from '../../components/usePrototypeLinkRefresh'
 import { realtimePollInterval, useRealtimeJobRefresh } from '../../realtime/jobRefresh'
+import { DocStartError, startDocuments } from './docStarts'
 import { generatedDocTitle, type SeriesDocument } from './generatedDocTitle'
 import { hasRecentlyCompletedJob } from './jobCompletion'
 import type {
   PersonaToolConfig, ResearchToolConfig, DocToolConfig, MergeToolConfig,
 } from './types'
 import type {
-  ProjectDocument,
+  DocType, ProjectDocument,
 } from '../../api/types'
 import type {
   ProjectJob,
@@ -271,6 +272,9 @@ export function useProjectMutations({
   const projectId = id ?? ''
   const { i18n } = useTranslation()
 
+  /** Wakes the jobs query: its poll is off while nothing is known to be running. */
+  const wakeJobs = () => void queryClient.invalidateQueries({ queryKey: projectJobsKey(id) })
+
   /**
    * What every job-starting mutation does once the request is accepted: wake the
    * jobs query (its poll is off while nothing is known to be running) and tell the
@@ -278,7 +282,7 @@ export function useProjectMutations({
    */
   const jobRequestCallbacks = {
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: projectJobsKey(id) })
+      wakeJobs()
       onSuccess()
     },
     onError,
@@ -302,7 +306,9 @@ export function useProjectMutations({
   const docMut = useMutation({
     // One or both of PRD / PR/FAQ may be selected. Each fires as its own async
     // job (they run in parallel server-side), so the user can request both at once.
-    mutationFn: async () => {
+    // Each is settled on its own (docStarts.ts): a refused one is reported, a started one
+    // runs, and a retry passes the types already started so they are not asked for again.
+    mutationFn: async (alreadyStarted: readonly DocType[] = []) => {
       const types = docConfig.docTypes.length > 0 ? docConfig.docTypes : ['prfaq' as const]
       const base = {
         title: docConfig.title,
@@ -324,11 +330,19 @@ export function useProjectMutations({
         response_language: i18n.language,
         ...documentBoardIds(contextConfig),
       }
-      return Promise.all(types.map((docType) => projectsApi.generateDocument(projectId, {
-        doc_type: docType, ...base, title: generatedDocTitle(base.title, docType, types.length, documents),
-      })))
+      // The title counts every type selected or already started, so a retry of one keeps the title it had beside
+      // the other ("X — PRD"), even if the person unticked the one that is running.
+      const typeCount = new Set([...types, ...alreadyStarted]).size
+      return startDocuments(types, alreadyStarted, (docType) => projectsApi.generateDocument(projectId, {
+        doc_type: docType, ...base, title: generatedDocTitle(base.title, docType, typeCount, documents),
+      }))
     },
     ...jobRequestCallbacks,
+    onError: (error: unknown) => {
+      // A refusal of one type beside a started one: that job is running, so the jobs list wakes for it.
+      if (error instanceof DocStartError && error.started.length > 0) wakeJobs()
+      onError()
+    },
   })
 
   const resMut = useMutation({
@@ -369,12 +383,21 @@ export function useProjectMutations({
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: projectJobsKey(id) }),
   })
 
+  /** Clears every start's refusal: one belongs to the attempt it answered, not to the next opening. */
+  const resetStarts = () => {
+    personaMut.reset()
+    resMut.reset()
+    docMut.reset()
+    mergeMut.reset()
+  }
+
   return {
     personaMut,
     docMut,
     resMut,
     mergeMut,
     dismissJobMut,
+    resetStarts,
   }
 }
 

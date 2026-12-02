@@ -7397,6 +7397,239 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.221.00",
+      "aliases": [
+        "7.221.0"
+      ],
+      "title": "A PRD, PR/FAQ or remix start that the API refuses now says why, on the wizard's final step, and the wizard stays open for a retry.",
+      "source": {
+        "changelog": "7.221.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/ProjectDetail/docStartRetry.test.tsx",
+          "name": "the PRD / PR-FAQ start: refusals are reported and retried alone (7.223.00) > reports a refusal of one with its reason, and keeps the other started",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/128",
+          "accepted_at": "4e42b3a02",
+          "digest": "41f766600c3ec0c8be250f3e892df66c6fd073b51ee3bb29f509004fa01b167b",
+          "verdict": "docs/test-verdicts/7.221.00/vitest-89a3e916256b.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/ProjectDetail/docStartRetry.test.tsx",
+          "name": "the PRD / PR-FAQ start: refusals are reported and retried alone (7.223.00) > retries only the refused one, under the title it had beside the other",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/128",
+          "accepted_at": "4e42b3a02",
+          "digest": "41f766600c3ec0c8be250f3e892df66c6fd073b51ee3bb29f509004fa01b167b",
+          "verdict": "docs/test-verdicts/7.221.00/vitest-407abba020cd.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/ProjectDetail/docStartRetry.test.tsx",
+          "name": "the PRD / PR-FAQ start: refusals are reported and retried alone (7.223.00) > reports both refusals and retries both when both were refused",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/128",
+          "accepted_at": "4e42b3a02",
+          "digest": "41f766600c3ec0c8be250f3e892df66c6fd073b51ee3bb29f509004fa01b167b",
+          "verdict": "docs/test-verdicts/7.221.00/vitest-ed01ba0bff9d.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/ProjectDetail/docStartRetry.test.tsx",
+          "name": "the PRD / PR-FAQ start: refusals are reported and retried alone (7.223.00) > keeps a network failure (no server reason) as the refusal, and a retry after it works",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/128",
+          "accepted_at": "4e42b3a02",
+          "digest": "41f766600c3ec0c8be250f3e892df66c6fd073b51ee3bb29f509004fa01b167b",
+          "verdict": "docs/test-verdicts/7.221.00/vitest-8792f5d59e70.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/ProjectDetail/DocWizard.startError.test.tsx",
+          "name": "DocWizard start failure (7.223.00) > names the refused type with the server's reason, and says the other is running",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/128",
+          "accepted_at": "4e42b3a02",
+          "digest": "c2c93371eb351f92f38d7920beea7faa7181aa4bfb49ff5c2065e34a618e5338",
+          "verdict": "docs/test-verdicts/7.221.00/vitest-1ba6712dd383.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/ProjectDetail/DocWizard.startError.test.tsx",
+          "name": "DocWizard start failure (7.223.00) > names each type when both were refused, and nothing as running",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/128",
+          "accepted_at": "4e42b3a02",
+          "digest": "c2c93371eb351f92f38d7920beea7faa7181aa4bfb49ff5c2065e34a618e5338",
+          "verdict": "docs/test-verdicts/7.221.00/vitest-7170c4866a39.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/ProjectDetail/DocWizard.startError.test.tsx",
+          "name": "DocWizard start failure (7.223.00) > falls back to the retry line for a network failure",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/128",
+          "accepted_at": "4e42b3a02",
+          "digest": "c2c93371eb351f92f38d7920beea7faa7181aa4bfb49ff5c2065e34a618e5338",
+          "verdict": "docs/test-verdicts/7.221.00/vitest-9cc83c818f6a.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/ProjectDetail/MergeWizard.test.tsx",
+          "name": "MergeWizard start failure (7.223.00) > shows the server's reason when the start was refused",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/128",
+          "accepted_at": "4e42b3a02",
+          "digest": "56ad889bae59cf09cf7ff5eaad13e7e0e4b5a2f8064db4ab0d9f1900a55f5268",
+          "verdict": "docs/test-verdicts/7.221.00/vitest-62d06809a4f0.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/ProjectDetail/MergeWizard.test.tsx",
+          "name": "MergeWizard start failure (7.223.00) > falls back to the retry line for a network failure",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/128",
+          "accepted_at": "4e42b3a02",
+          "digest": "56ad889bae59cf09cf7ff5eaad13e7e0e4b5a2f8064db4ab0d9f1900a55f5268",
+          "verdict": "docs/test-verdicts/7.221.00/vitest-65406ea9a522.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/ProjectDetail/ProjectDetail.docStart.test.tsx",
+          "name": "ProjectDetail: the PRD / PR-FAQ start (7.223.00) > says which start was refused, keeps the wizard open, and wakes the jobs list for the one that started",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/128",
+          "accepted_at": "4e42b3a02",
+          "digest": "fea70c751d337a078fd98ff6dd526cc019dbe2953ee8403e34b37e3ed6959275",
+          "verdict": "docs/test-verdicts/7.221.00/vitest-7fb46b8d8d0a.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/ProjectDetail/ProjectDetail.docStart.test.tsx",
+          "name": "ProjectDetail: the PRD / PR-FAQ start (7.223.00) > asks only for the refused type when Generate is clicked again",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/128",
+          "accepted_at": "4e42b3a02",
+          "digest": "fea70c751d337a078fd98ff6dd526cc019dbe2953ee8403e34b37e3ed6959275",
+          "verdict": "docs/test-verdicts/7.221.00/vitest-f7aea1d97473.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/ProjectDetail/ProjectDetail.docStart.test.tsx",
+          "name": "ProjectDetail: the PRD / PR-FAQ start (7.223.00) > clears the refusal when the wizard is closed and opened again",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/128",
+          "accepted_at": "4e42b3a02",
+          "digest": "fea70c751d337a078fd98ff6dd526cc019dbe2953ee8403e34b37e3ed6959275",
+          "verdict": "docs/test-verdicts/7.221.00/vitest-c760da1964a8.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/ProjectDetail/docStartRetry.test.tsx",
+          "name": "closing a wizard clears every start's refusal (7.223.00) > resets the remix's and the documents' refusals, so the next opening shows none",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/128",
+          "accepted_at": "4e42b3a02",
+          "digest": "41f766600c3ec0c8be250f3e892df66c6fd073b51ee3bb29f509004fa01b167b",
+          "verdict": "docs/test-verdicts/7.221.00/vitest-e4cc7c1b8547.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/ProjectDetail/WizardSection.startError.test.tsx",
+          "name": "WizardSection start refusals (7.223.00) > gives the remix wizard the remix's refusal, never the documents'",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/128",
+          "accepted_at": "4e42b3a02",
+          "digest": "a6773af951e2ee88466637448cd8878b0920df37eb017f3b2147cdfcbe3a0abd",
+          "verdict": "docs/test-verdicts/7.221.00/vitest-cae38bf6c6f4.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/ProjectDetail/WizardSection.startError.test.tsx",
+          "name": "WizardSection start refusals (7.223.00) > gives the documents wizard the documents' refusal, never the remix's",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/128",
+          "accepted_at": "4e42b3a02",
+          "digest": "a6773af951e2ee88466637448cd8878b0920df37eb017f3b2147cdfcbe3a0abd",
+          "verdict": "docs/test-verdicts/7.221.00/vitest-f7bc1b3a4dc6.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/ProjectDetail/docStartRetry.test.tsx",
+          "name": "the PRD / PR-FAQ start: refusals are reported and retried alone (7.223.00) > keeps the paired title on a retry after the person unticks the type that is running",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/128",
+          "accepted_at": "4e42b3a02",
+          "digest": "41f766600c3ec0c8be250f3e892df66c6fd073b51ee3bb29f509004fa01b167b",
+          "verdict": "docs/test-verdicts/7.221.00/vitest-9a02367c8bba.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/ProjectDetail/docStarts.test.ts",
+          "name": "startDocuments > names a type whose start throws before it sends anything, never dropping it",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/128",
+          "accepted_at": "4e42b3a02",
+          "digest": "12d88392912248a66e4594a79f9b955962478e46801b1e1ae9410c245caeebc1",
+          "verdict": "docs/test-verdicts/7.221.00/vitest-e34959d093aa.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/wizard-start-error.spec.ts",
+          "title": "the PRD / PR-FAQ wizard on a refused start > names the refused type with its reason, stays open, and retries only that type",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/128",
+          "accepted_at": "4e42b3a02",
+          "digest": "c920916aedb0012506c7584fe63588adee39f9b300fd7b27faaae22cfeae5884",
+          "verdict": "docs/test-verdicts/7.221.00/playwright-5da2233e2d27.md",
+          "rejections": []
+        }
+      ],
+      "exemption": null
     }
   ]
 }

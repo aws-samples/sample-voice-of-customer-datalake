@@ -66,4 +66,6 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   'knowledge-reject',
   // 7.218.00: a claim said again in other words is listed beside the kept one, never flagged (the mock's v2; mock only).
   'knowledge-reworded',
+  // A refused PRD / PR-FAQ start says why; the retry asks only for the refused type (starts jobs; mock only).
+  'wizard-start-error',
 ]

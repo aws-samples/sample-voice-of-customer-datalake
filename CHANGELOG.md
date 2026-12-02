@@ -18,6 +18,110 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.221.00] - 2026-12-02
+
+A PRD, PR/FAQ or remix start that the API refuses now says why, on the wizard's final step, and the wizard stays
+open for a retry. Before, the spinner stopped and nothing was said. The persona and research starts already showed
+their reason (F1) and are unchanged.
+
+### Fixed
+
+- **The PRD / PR-FAQ wizard says why a start failed** (`DocWizard`, `Wizards.tsx` `WizardStartError`). It shows the
+  server's reason, such as an AI-mode refusal or a workspace's refusal of the feedback boards' requests. With no
+  reason (a network failure), it says "PRD wasn't started. Try again."
+  - Each selected type is its own job request, so one can be refused while the other starts. Each is now settled on
+    its own (`docStarts.ts`; voc-lead's 06:25 rule, `Promise.allSettled`'s semantics: every request is waited for,
+    and a refusal, or a throw before the request is sent, is caught as that type's outcome, so no type is dropped). A
+    refused one is named with its reason ("PRD wasn't started: ..."). One that started is said to be running, and its
+    job stays and runs.
+  - **A retry from the wizard asks only for the types not started yet**, so it never asks again for a job it saw
+    start. With the brief unchanged, the retried type keeps the title it had beside the other ("X — PRD"), even if
+    the person unticked the running one; a retry sends the brief as it then stands.
+    Both refused: both are named, and a retry asks for both. If every type still selected has started,
+    a retry asks for nothing and the wizard closes.
+  - The jobs list wakes for a job started beside a refused one.
+  - The messages are cleared when the wizard closes (`resetStarts`, every start's): a refusal belongs to the
+    attempt it answered.
+- **The remix (merge) wizard says why its start failed** the same way. It has one start, so it shows the reason and
+  allows a retry.
+
+### Added
+
+- Three strings in all nine locales:
+  - `wizards.docNotStarted`: "{{docType}} wasn't started: {{reason}}";
+  - `wizards.docNotStartedRetry`: "{{docType}} wasn't started. Try again.";
+  - `wizards.docStartedRunning`: "{{docType}} started and is running. Generating again starts only what wasn't
+    started."
+
+  The type names are the catalogue's own (`wizards.prdLabel`, `wizards.prfaqLabel`).
+
+### Tests
+
+The red runs: the unit and UI cases ran on f3f39985c's product files with the new `docStarts.ts` added, so the tests
+import (`useProjectData.ts` and the wizards as on f3f39985c). Each page and hand-over case was run with its own wiring
+broken, and vitest's raw output kept.
+
+- `e2e/tests/wizard-start-error.spec.ts` (new mock e2e, in `mock-specs.ts`): on the dev mock's project, both types
+  asked for and the PRD's start answered 400 with a reason in the browser (the mock starts the PR/FAQ as usual), the
+  dialog names the PRD with the reason, says the PR/FAQ is running and stays open; Generate again asks for the PRD
+  only and the wizard closes. Red on f3f39985c's product files: the wizard stayed on its step and showed nothing.
+- `pages/ProjectDetail/ProjectDetail.docStart.test.tsx` (new; the real page, the API mocked at `projectsApi`):
+  - a PRD refused beside a PR/FAQ started names the PRD with its reason, keeps the wizard open, and wakes the jobs
+    list. Red with the jobs wake removed.
+  - Generate clicked again asks only for the PRD. Red with ProjectDetail's retry passing nothing.
+  - closing and reopening the wizard shows no refusal. Red with the reset on close removed, and again with
+    `resetStarts()` left out of the close.
+- `pages/ProjectDetail/docStartRetry.test.tsx` (new, the start through `useProjectMutations`; 6 cases):
+  - a 400 on one of the two is reported with its message, and the other is kept as started;
+  - a retry sends only the refused type, under its paired title;
+  - the paired title is kept after the person unticks the running type (new in review; red with the title
+    counting only the retry's types);
+  - both refused: both are reported, and a retry sends both;
+  - a network failure is the refusal, and a retry after it works;
+  - `resetStarts` clears the remix's and the documents' refusals (new in review; red with the remix's reset left out).
+
+  The four original cases are red on the baseline; the untick case pins the title count.
+- `pages/ProjectDetail/WizardSection.startError.test.tsx` (new, 2 cases): the remix wizard gets the remix's refusal
+  and the documents wizard the documents', never the other's. Each is red with its own hand-over removed.
+- `pages/ProjectDetail/DocWizard.startError.test.tsx` (new, 4 cases; the three message cases red on the baseline). The
+  final step is drawn by a probe of the shared wizard; that the wizard stays open for the retry is the page test's.
+  - the refused type is named with the server's reason, and the other is said to be running;
+  - both refused;
+  - a network failure gets the reason-free line;
+  - nothing is shown before a failed attempt.
+- `pages/ProjectDetail/MergeWizard.test.tsx`: the server's reason, the retry line for a network failure, and nothing
+  before a failure (the first two red on the baseline).
+- `pages/ProjectDetail/docStarts.test.ts` (new, 5 cases):
+  - a retry with every type started asks for nothing;
+  - each refusal and the types that started are named;
+  - the earlier starts are kept and only the rest is asked for;
+  - a type whose start throws before sending anything is named, never dropped (new at the final review; red when
+    a throw escaped the request and the type was lost);
+  - an ordinary error names none started.
+
+### Follow-up
+
+- A global mutation error handler (any failed mutation shows its reason) is a design change, so it is not part of
+  this release (voc-lead's 02:55). This release covers the starts named above.
+- A start the server accepted but whose answer was lost (a gateway timeout) counts as refused, and a retry asks for
+  it again. Telling the two apart needs the API to make a start idempotent: a follow-up, as with the other starts.
+
+### Tenet check
+
+Tenets touched: 6, 3, 2 (TENETS.md).
+
+- **Advanced:**
+  - 6 (build it as if it is already a service): a refused start says what to do, and a retry from the wizard asks
+    only for what was refused.
+  - 3 (AI is a dial): a start the person's AI mode refuses now says so instead of failing silently. The AI start's
+    note is hidden when the person writes by hand, which keeps its own error line.
+  - 2 (the methodology prevails): the PRD and the PR/FAQ, the methodology's documents, are no longer lost silently
+    when one of the two is refused.
+- 4 (headless) is where the gap stays: the rule against asking twice lives in the wizard, so another caller of the
+  route does not get it. The idempotent start above is the follow-up that closes it.
+- 1, 5, 7 and D1-D8 untouched.
+- **What it is not:** no API change, no new route, no global error handler; the persona and research starts as before.
+
 ## [7.220.00] - 2026-12-02
 
 The PRD, the PR/FAQ, the product report and a decision's Pursue take their workspace (the fourth part of slice 3h-S8

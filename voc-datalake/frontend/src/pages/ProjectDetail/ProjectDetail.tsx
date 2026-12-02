@@ -40,6 +40,7 @@ import { useCanonicalProjectPath, useProjectPlace } from './useProjectPlace'
 import { useBlankDocument } from './useBlankDocument'
 import { useProjectWizardState } from './useProjectWizardState'
 import WizardSection from './WizardSection'
+import { startedSoFar } from './docStarts'
 import type { Tab } from './types'
 import type { ProjectDocument } from '../../api/types'
 import type { Project } from '../../api/projectTypes'
@@ -135,7 +136,7 @@ export default function ProjectDetail() {
 
   // Mutations
   const {
-    personaMut, docMut, resMut, mergeMut, dismissJobMut,
+    personaMut, docMut, resMut, mergeMut, dismissJobMut, resetStarts,
   } = useProjectMutations({
     id,
     contextConfig: wizard.contextConfig,
@@ -268,6 +269,8 @@ export default function ProjectDetail() {
         generating={wizard.generating}
         personaStartError={personaMut.error}
         researchStartError={resMut.error}
+        docStartError={docMut.error}
+        mergeStartError={mergeMut.error}
         onContextChange={wizard.setContextConfig}
         onPersonaConfigChange={wizard.setPersonaConfig}
         onResearchConfigChange={wizard.setResearchConfig}
@@ -275,7 +278,7 @@ export default function ProjectDetail() {
         onMergeConfigChange={wizard.setMergeConfig}
         onClose={() => {
           // A refusal belongs to the attempt it answered, not to the next opening.
-          personaMut.reset(); resMut.reset(); wizard.resetWizard()
+          resetStarts(); wizard.resetWizard()
         }}
         onSubmitPersona={() => {
           wizard.setGenerating('personas'); personaMut.mutate()
@@ -284,7 +287,8 @@ export default function ProjectDetail() {
           wizard.setGenerating('research'); resMut.mutate()
         }}
         onSubmitDoc={() => {
-          wizard.setGenerating('doc'); docMut.mutate()
+          // A retry asks only for the types the last attempt did not start (docStarts.ts).
+          wizard.setGenerating('doc'); docMut.mutate(startedSoFar(docMut.error))
         }}
         onSubmitMerge={() => {
           wizard.setGenerating('merge'); mergeMut.mutate()

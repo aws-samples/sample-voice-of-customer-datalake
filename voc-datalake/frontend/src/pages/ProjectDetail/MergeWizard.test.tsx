@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { screen } from '@testing-library/react'
 import { renderWithQueryClient } from '@test/query-client'
 import { describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../../lib/errors'
 import { defaultContextConfig } from '../../components/DataSourceWizard/types'
 import { MergeWizard } from './Wizards'
 import type { MergeToolConfig } from './types'
@@ -36,19 +37,7 @@ const mergeConfig: MergeToolConfig = {
 
 describe('MergeWizard translations', () => {
   it('renders every user-facing wizard label through projectDetail translation keys', () => {
-    renderWithQueryClient(
-      <MergeWizard
-        personas={[]}
-        documents={[]}
-        contextConfig={defaultContextConfig}
-        mergeConfig={mergeConfig}
-        generating={null}
-        onContextChange={vi.fn()}
-        onMergeConfigChange={vi.fn()}
-        onClose={vi.fn()}
-        onSubmit={vi.fn()}
-      />,
-    )
+    renderWithStartError(undefined)
 
     // Keyed by catalogue key, so a failure names the label that went missing.
     const rendered = {
@@ -63,5 +52,36 @@ describe('MergeWizard translations', () => {
     }
     const missing = Object.entries(rendered).filter(([, element]) => element === null).map(([key]) => key)
     expect(missing).toStrictEqual([])
+  })
+})
+
+/** The wizard (its final step drawn by the probe), with `startError` if a start failed. */
+function renderWithStartError(startError: unknown) {
+  renderWithQueryClient(
+    <MergeWizard
+      personas={[]} documents={[]} contextConfig={defaultContextConfig} mergeConfig={mergeConfig} generating={null}
+      startError={startError}
+      onContextChange={vi.fn()} onMergeConfigChange={vi.fn()} onClose={vi.fn()} onSubmit={vi.fn()}
+    />,
+  )
+}
+
+describe('MergeWizard start failure (7.223.00)', () => {
+  it("shows the server's reason when the start was refused", () => {
+    renderWithStartError(new ApiError(400, 'Select at least two documents to combine'))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Select at least two documents to combine')
+  })
+
+  it('falls back to the retry line for a network failure', () => {
+    renderWithStartError(new TypeError('Failed to fetch'))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('projectDetail:wizards.startFailed')
+  })
+
+  it('shows nothing before a failed attempt', () => {
+    renderWithStartError(undefined)
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
