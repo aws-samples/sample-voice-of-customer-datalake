@@ -99,6 +99,10 @@ class Note:
     subject: str = ''
     #: Who wrote the claim: ``''`` for the map step, a person's id for a human edit (the edit wins, ``reduce``).
     author: str = ''
+    #: (the Mac's b- check of 7.223.00) How many of the citations its mapper gave were refused (``parse_notes``): the
+    #: approver is told the claim stands on fewer than it was written with. Not part of what the claim is: two notes
+    #: alike but for it are the same note.
+    refused: int = field(default=0, compare=False)
 
     @property
     def key(self) -> str:
@@ -188,6 +192,8 @@ def parse_notes(text: str, package: str, rules: CitationRules, packages: Collect
             subjects.append((reason, subject_of(data.get('subject'))))
             continue
         removed += len(data['citations']) - len(kept)
+        # (each distinct citation the rules refused, never one the MAX_CITATIONS cap left out: that is not a refusal)
+        refused = sum(1 for c in {c for c in data['citations'] if isinstance(c, str)} if not rules.valid(c))
         notes.append(Note(kind=str(data['kind']), package=str(named), claim=safe_text(data['claim'], MAX_CLAIM),
-                          citations=kept, subject=subject_of(data.get('subject'))))
+                          citations=kept, subject=subject_of(data.get('subject')), refused=refused))
     return NoteBatch(tuple(notes), dropped, removed, tuple(subjects))

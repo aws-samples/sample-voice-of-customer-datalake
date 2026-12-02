@@ -8137,6 +8137,193 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.226.00",
+      "aliases": [
+        "7.226.0"
+      ],
+      "title": "A root file a package's mapper cited is that package's evidence, and a claim kept with fewer citations than it was written with says so to the approver (the Mac's b- check of 7.223.00, run 01M8V6RFSD…",
+      "source": {
+        "changelog": "7.226.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py::test_the_b_checks_root_file_notes_reach_the_tests_draft",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/134",
+          "accepted_at": "3cf53836f",
+          "digest": "3ce67c149b9447d244a0993b9dcd0ceef1c10444ae90b1be3759227da1ad45f9",
+          "verdict": "docs/test-verdicts/7.226.00/pytest-d23087c548b0.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py::test_a_root_file_cited_beside_the_packages_own_code_is_kept",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/134",
+          "accepted_at": "3cf53836f",
+          "digest": "3ce67c149b9447d244a0993b9dcd0ceef1c10444ae90b1be3759227da1ad45f9",
+          "verdict": "docs/test-verdicts/7.226.00/pytest-a5499e57bc4b.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py::test_a_root_file_never_decides_where_a_note_goes",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/134",
+          "accepted_at": "3cf53836f",
+          "digest": "3ce67c149b9447d244a0993b9dcd0ceef1c10444ae90b1be3759227da1ad45f9",
+          "verdict": "docs/test-verdicts/7.226.00/pytest-cce08ea6e70f.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py::test_a_root_file_note_stays_with_its_mappers_package_when_the_root_is_mapped",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/134",
+          "accepted_at": "3cf53836f",
+          "digest": "3ce67c149b9447d244a0993b9dcd0ceef1c10444ae90b1be3759227da1ad45f9",
+          "verdict": "docs/test-verdicts/7.226.00/pytest-e232adf5c40e.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_understand_root_files.py::test_a_file_in_a_folder_no_mapper_covers_is_still_not_the_packages",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/134",
+          "accepted_at": "3cf53836f",
+          "digest": "3ce67c149b9447d244a0993b9dcd0ceef1c10444ae90b1be3759227da1ad45f9",
+          "verdict": "docs/test-verdicts/7.226.00/pytest-f1f2eaaa0c91.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py::test_the_b_checks_thinned_claim_is_marked_for_the_approver",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/134",
+          "accepted_at": "3cf53836f",
+          "digest": "80898d5ec26a5b794d08efcc7eae0e1df46ba523b01d10aaa4fd8781fe86e8ac",
+          "verdict": "docs/test-verdicts/7.226.00/pytest-c9b226bd22f0.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py::test_the_agents_read_carries_no_mark",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/134",
+          "accepted_at": "3cf53836f",
+          "digest": "80898d5ec26a5b794d08efcc7eae0e1df46ba523b01d10aaa4fd8781fe86e8ac",
+          "verdict": "docs/test-verdicts/7.226.00/pytest-15592746f688.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py::test_a_claim_with_every_citation_kept_is_not_marked",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/134",
+          "accepted_at": "3cf53836f",
+          "digest": "80898d5ec26a5b794d08efcc7eae0e1df46ba523b01d10aaa4fd8781fe86e8ac",
+          "verdict": "docs/test-verdicts/7.226.00/pytest-aa44263c4c2b.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py::test_the_mark_is_counted_once_per_refused_citation",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/134",
+          "accepted_at": "3cf53836f",
+          "digest": "80898d5ec26a5b794d08efcc7eae0e1df46ba523b01d10aaa4fd8781fe86e8ac",
+          "verdict": "docs/test-verdicts/7.226.00/pytest-9fc7c69d325e.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py::test_the_mark_is_kept_in_the_drafts_pack_json_and_only_when_there_is_one",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/134",
+          "accepted_at": "3cf53836f",
+          "digest": "80898d5ec26a5b794d08efcc7eae0e1df46ba523b01d10aaa4fd8781fe86e8ac",
+          "verdict": "docs/test-verdicts/7.226.00/pytest-29dded7ea4c8.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py::test_a_claim_kept_from_an_approved_version_carries_no_mark",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/134",
+          "accepted_at": "3cf53836f",
+          "digest": "80898d5ec26a5b794d08efcc7eae0e1df46ba523b01d10aaa4fd8781fe86e8ac",
+          "verdict": "docs/test-verdicts/7.226.00/pytest-2eb8dfb88717.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py::test_a_claim_two_notes_give_keeps_the_mark_of_the_one_that_lost_citations",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/134",
+          "accepted_at": "3cf53836f",
+          "digest": "80898d5ec26a5b794d08efcc7eae0e1df46ba523b01d10aaa4fd8781fe86e8ac",
+          "verdict": "docs/test-verdicts/7.226.00/pytest-071d6b5aa64a.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py::test_citations_the_cap_leaves_out_are_not_refused",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/134",
+          "accepted_at": "3cf53836f",
+          "digest": "80898d5ec26a5b794d08efcc7eae0e1df46ba523b01d10aaa4fd8781fe86e8ac",
+          "verdict": "docs/test-verdicts/7.226.00/pytest-8eb61d5e961a.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py::test_a_stored_mark_off_its_shape_reads_as_none[true]",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/134",
+          "accepted_at": "3cf53836f",
+          "digest": "80898d5ec26a5b794d08efcc7eae0e1df46ba523b01d10aaa4fd8781fe86e8ac",
+          "verdict": "docs/test-verdicts/7.226.00/pytest-875490e063a8.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py::test_a_stored_mark_at_its_bound_is_read",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/134",
+          "accepted_at": "3cf53836f",
+          "digest": "80898d5ec26a5b794d08efcc7eae0e1df46ba523b01d10aaa4fd8781fe86e8ac",
+          "verdict": "docs/test-verdicts/7.226.00/pytest-2a3839d08bc4.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py::test_a_claim_the_refresh_finds_again_carries_the_refreshs_mark",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/134",
+          "accepted_at": "3cf53836f",
+          "digest": "80898d5ec26a5b794d08efcc7eae0e1df46ba523b01d10aaa4fd8781fe86e8ac",
+          "verdict": "docs/test-verdicts/7.226.00/pytest-1d04f86695c3.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_thinned_claims.py::test_a_persons_edit_the_refresh_finds_again_carries_no_mark",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/134",
+          "accepted_at": "3cf53836f",
+          "digest": "80898d5ec26a5b794d08efcc7eae0e1df46ba523b01d10aaa4fd8781fe86e8ac",
+          "verdict": "docs/test-verdicts/7.226.00/pytest-2dc08aa27df1.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

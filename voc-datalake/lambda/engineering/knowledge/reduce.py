@@ -280,15 +280,16 @@ def _order(note: Note) -> tuple[bool, str, str]:
     return not note.subject, note.subject, note.key
 
 
-def _with_citations(note: Note, citations: Iterable[str]) -> Note:
-    return replace(note, citations=tuple(sorted({*note.citations, *citations}))[:MAX_CITATIONS])
+def _with_citations(note: Note, citations: Iterable[str], refused: int = 0) -> Note:
+    return replace(note, citations=tuple(sorted({*note.citations, *citations}))[:MAX_CITATIONS],
+                   refused=max(note.refused, refused))
 
 
 def _merged(notes: Iterable[Note]) -> list[Note]:
     by_key: dict[str, Note] = {}
     for note in notes:
         known = by_key.get(note.key)
-        by_key[note.key] = note if known is None else _with_citations(known, note.citations)
+        by_key[note.key] = note if known is None else _with_citations(known, note.citations, note.refused)
     return sorted(by_key.values(), key=_order)
 
 
@@ -307,6 +308,9 @@ def _document(mapped: Iterable[Note], edits: Iterable[Note], *, said_again: Coll
     contradicting: list[Note] = []
     for note in _merged(mapped):
         if note.key in claims:
+            # (here the claim is a person's edit: a held machine claim is one the refresh did not say again,
+            # ``_contested``. The edit takes the refresh's citations, never its refused-citations mark: it is the
+            # person's claim, not a mapper's; round 1)
             claims[note.key] = _with_citations(claims[note.key], note.citations)
         elif note.subject in edited_subjects and not ((note.key, note.subject) in said_again
                                                       and note.subject in held_subjects):
@@ -325,6 +329,9 @@ def reduce_package(package: str, notes: Iterable[Note], previous: Pack | None = 
     ``base`` (7.210.00): the version ``previous`` is, so what was kept and dropped is marked (none: nothing marked);
     ``check(citation)``: whether the refresh's commit holds a kept citation (False: gone, marked; None: not known)."""
     own = [note for note in notes if note.package == package and note.kind in KINDS]
+    # (the Mac's b- check of 7.223.00) only this refresh's claims carry the refused-citations mark: a claim kept from
+    # an approved version was judged with it there
+    previous = _unmarked(previous) if previous is not None else None
     edits = previous.human_claims() if previous is not None else []
     learned = {note.kind for note in own}
     documents: dict[str, tuple[Note, ...]] = {}
@@ -370,6 +377,12 @@ def reduce_package(package: str, notes: Iterable[Note], previous: Pack | None = 
     return Pack(package, documents, tuple(flagged), tuple(packages) if package == ROOT else (), kept=kept,
                 dropped=tuple(dropped), dropped_since=base.version if dropped and base is not None else 0,
                 stale=stale, reworded=tuple(reworded))
+
+
+def _unmarked(pack: Pack) -> Pack:
+    """``pack`` with no claim marked as having had citations refused (``Note.refused``)."""
+    return replace(pack, documents={kind: tuple(replace(n, refused=0) for n in notes)
+                                    for kind, notes in pack.documents.items()})
 
 
 def _contested(previous: Pack, kind: str, mapped: Sequence[Note], check: Callable[[str], bool | None] | None,
@@ -506,13 +519,22 @@ def _footnote(citation: str, stale: Collection[str] = ()) -> str:
     return f'commit `{citation}`'
 
 
-def _claims(claims: Sequence[Note], numbers: dict[str, int]) -> list[str]:
+def _claims(claims: Sequence[Note], numbers: dict[str, int], *, review: bool = False) -> list[str]:
+    """``review`` (the approver's render): a claim some of whose citations were refused says so (``refused_mark``)."""
     lines = []
     for note in claims:
         marks = ''.join(f'[^{numbers.setdefault(c, len(numbers) + 1)}]' for c in note.citations)
         about = f'**{_escape(note.subject)}**: ' if note.subject else ''
-        lines.append(f'- {about}{_escape(note.claim)}{marks}{" (edited by a person)" if note.author else ""}')
+        thinned = f' {refused_mark(note.refused)}' if review and note.refused else ''
+        lines.append(f'- {about}{_escape(note.claim)}{marks}{thinned}'
+                     f'{" (edited by a person)" if note.author else ""}')
     return lines
+
+
+def refused_mark(refused: int) -> str:
+    """(the Mac's b- check of 7.223.00) What the approver reads after a claim kept with fewer citations than its
+    mapper gave: the claim stands on the citations shown, so they check it holds on those."""
+    return f'_(its other citations were refused: {refused})_'
 
 
 def _contradictions(flags: Sequence[Flagged], numbers: dict[str, int]) -> list[str]:
@@ -565,7 +587,7 @@ def render(pack: Pack, kind: str, *, review: bool = True) -> str:
                    "for this document, so its claims are that version's._"), '']
     numbers: dict[str, int] = {}
     claims = pack.documents.get(kind, ())
-    lines += _claims(claims, numbers) if claims else ['Nothing is known about this yet.']
+    lines += _claims(claims, numbers, review=review) if claims else ['Nothing is known about this yet.']
     contradicted = [f for f in pack.flagged if f.claim.kind == kind] if review else []
     against_edits = [f for f in contradicted if f.edit.author]
     if against_edits:
@@ -589,7 +611,9 @@ def render(pack: Pack, kind: str, *, review: bool = True) -> str:
 
 
 def _note_json(note: Note) -> dict[str, Any]:
-    return {'claim': note.claim, 'citations': list(note.citations), 'subject': note.subject, 'author': note.author}
+    # (the refused-citations mark only when there is one: an unmarked claim's bytes as before)
+    return {'claim': note.claim, 'citations': list(note.citations), 'subject': note.subject, 'author': note.author,
+            **({'refused': note.refused} if note.refused else {})}
 
 
 def to_json(pack: Pack) -> dict[str, Any]:
@@ -638,8 +662,10 @@ def _note(package: str, kind: str, raw: Any) -> Note | None:
     claim, citations, author = raw.get('claim'), raw.get('citations'), raw.get('author', '')
     if not isinstance(claim, str) or not isinstance(citations, list) or not isinstance(author, str):
         return None
+    refused = raw.get('refused', 0)
     return Note(kind, package, safe_text(claim, MAX_CLAIM), tuple(str(c) for c in citations)[:MAX_CITATIONS],
-                subject_of(raw.get('subject')), author[:200])
+                subject_of(raw.get('subject')), author[:200],
+                refused=refused if type(refused) is int and 0 < refused <= MAX_REFUSED else 0)
 
 
 def from_json(data: Mapping[str, Any]) -> Pack:
@@ -683,6 +709,8 @@ def _pairs_read(package: str, raws: Any, edits: Mapping[str, Note]) -> tuple[Fla
     return tuple(pairs)
 
 
+#: (the Mac's b- check of 7.223.00) The largest refused-citations count read back: a claim's mark, never a size.
+MAX_REFUSED = 1000
 #: (7.210.00) At most this many stale citations are read back (a pack's own, bounded by its claims).
 MAX_STALE = 1000
 

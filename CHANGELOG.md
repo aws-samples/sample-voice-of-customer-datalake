@@ -18,6 +18,95 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.226.00] - 2026-12-02
+
+A root file a package's mapper cited is that package's evidence, and a claim kept with fewer citations than it was
+written with says so to the approver (the Mac's b- check of 7.223.00, run 01M8V6RFSDHM52JPCK331BA2ZT: 2 of the tests
+mapper's 7 notes were dropped for citing only `pyproject.toml` and `requirements-dev.txt`, and 2 claims reached tests
+v6 citing only the import line, `tests/test_ops.py:3`, with nothing to say the rest were refused).
+
+### Fixed
+
+- **A root file is the citing package's evidence** (`runtime/understand_end.py` `is_root_file`). A top-level file
+  (no `/`: `pyproject.toml`, `requirements-dev.txt`) holds a package's tooling: its build, its test runner, its
+  dependencies. No mapper covers the root, so the package-prefix rule dropped every note citing only one, and took one
+  out of every note citing it beside the package's own code.
+  - The one exception to 7.223.00's rule, named: a root file a package's mapper cited is that package's evidence
+    (`cited_paths`), whether or not the root has a mapper of its own.
+  - It never decides where a note goes (`_destination`): a note citing another mapped package's code beside a root
+    file still moves there, with both citations; a note citing only root files stays with its mapper's package.
+  - A file in a folder no mapper covers (`docs/a.md`) is still not the package's: `docs/` may be a package of its own
+    (7.223.00's round 2).
+- **A claim kept with fewer citations than it was written with is marked for the approver** (`knowledge/notes.py`
+  `Note.refused`, `knowledge/reduce.py` `refused_mark`). The run's end keeps a note with the citations its rules take,
+  and drops the rest; the approver saw a claim standing on one line, with nothing to say the others were refused.
+  - Each distinct citation the rules refused is counted on the note (`parse_notes`; one the cap leaves out is not a
+    refusal). The count is not part of what the claim is: two notes alike but for it are the same note, and a claim
+    two notes give keeps the larger count.
+  - The approver's render reads "_(its other citations were refused: N)_" after the claim's footnotes; the agents'
+    read carries no mark. `pack.json` holds the count only when there is one, so an unmarked pack's bytes are as
+    before.
+  - Only this refresh's claims are marked: a claim a later refresh keeps from an approved version was judged with the
+    mark there, and carries none. A person's edit the refresh says again takes the refresh's citations, never its
+    mark: it is the person's claim.
+  - A stored count off its shape (not a whole number from 1 to `MAX_REFUSED`, 1000) reads as no mark.
+
+### Upgrade notes
+
+- No image rebuild: the run's end and the reduce run in the engineering Lambdas. Deploy as usual.
+
+### Tests
+
+- `runtime/test/test_engineering_understand_root_files.py` (new), on the b- check's notes:
+  - `test_the_b_checks_root_file_notes_reach_the_tests_draft`: *pytest configuration* and *running tests*, red
+    before (dropped);
+  - `test_a_root_file_cited_beside_the_packages_own_code_is_kept`: *import of code under test* keeps
+    `pyproject.toml:2`, red before;
+  - `test_a_root_file_never_decides_where_a_note_goes`;
+  - `test_a_root_file_note_stays_with_its_mappers_package_when_the_root_is_mapped`;
+  - `test_a_file_in_a_folder_no_mapper_covers_is_still_not_the_packages`.
+- `runtime/test/test_engineering_thinned_claims.py` (new):
+  - `test_the_b_checks_thinned_claim_is_marked_for_the_approver`: red before (the claim with its one footnote and
+    no mark);
+  - `test_the_agents_read_carries_no_mark`; `test_a_claim_with_every_citation_kept_is_not_marked`;
+  - `test_the_mark_is_counted_once_per_refused_citation`;
+  - `test_the_mark_is_kept_in_the_drafts_pack_json_and_only_when_there_is_one`;
+  - `test_a_claim_kept_from_an_approved_version_carries_no_mark`;
+  - `test_a_claim_two_notes_give_keeps_the_mark_of_the_one_that_lost_citations` (both orders);
+  - `test_citations_the_cap_leaves_out_are_not_refused`;
+  - `test_a_stored_mark_off_its_shape_reads_as_none` (true, negative, zero, past the bound, huge, text, a float) and
+    `test_a_stored_mark_at_its_bound_is_read`;
+  - `test_a_claim_the_refresh_finds_again_carries_the_refreshs_mark`;
+    `test_a_persons_edit_the_refresh_finds_again_carries_no_mark`.
+- Each rule has a one-part break that turns a test red at its own assertion (21 breaks). No existing test changes. The engineering
+  and agents tests pass (9380).
+- No e2e: the page shows the draft's rendered documents as before; the mark is a line of their text.
+
+### Open
+
+- **The session's mapper does not carry the mark yet** (`knowledge/understand.py`): it counts a shard's refusals,
+  but the notes line (`Note.to_line`) does not hold the count, and its second parse, with the package's wider rules,
+  refuses almost nothing. The run's end, the path the live check runs, marks; a follow-up carries the count through
+  the line.
+- An edit's draft (`store.edit` on an approved version) shows that version's marks again: it is that version's
+  claims, marked as they were approved.
+- The flagged, reworded and dropped sections show no mark (only the document's own claims do).
+- Ranged citations (`tests/test_ops.py:18-20`, the b- check's other loss) come next, on top of 7.225.00's citation
+  check, since both change the citation rule.
+- The false "contradicts" flag on tests v6's *test layout* (two compatible claims on one subject) is noted with its
+  pair for 7.218.00's rule.
+
+### Tenet check
+
+- **Advanced:** D4 (a claim's lineage: the evidence its mapper gave is kept, or the approver is told it was not, on
+  the run's end's path; the session's mapper's, Open); 2
+  (methodology: an artifact cites its evidence, and its approver sees what was refused).
+- **Held:** D8 (a root file is the same repository's, read by the same run); 4 (the rule is the server's, the page
+  shows its text); 7 (no new resource or call).
+- 1, 3, 5, 6, D1-D3 and D5-D7 untouched.
+- **What it is not:** no root mapper, no change to what a mapper may read, no correction of a citation, no mark on a
+  claim already approved.
+
 ## [7.225.00] - 2026-12-02
 
 A mapper cites the lines it read: its read shows each line's number, and its notes' citations are checked against

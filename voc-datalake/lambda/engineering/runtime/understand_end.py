@@ -152,10 +152,19 @@ def under(path: str, package: str) -> bool:
     return package in (ROOT, path) or path.startswith(f'{package}/')
 
 
+def is_root_file(path: str) -> bool:
+    """(the Mac's b- check of 7.223.00) ``path`` is a top-level file of the repository (``pyproject.toml``,
+    ``requirements-dev.txt``): where a package's tooling lives (its build, its test runner, its dependencies). The one
+    exception to the package-prefix rule: such a file, cited by a package's mapper, is that package's evidence
+    (``cited_paths``), and it never decides where a note goes (``_destination``)."""
+    return '/' not in path
+
+
 def cited_paths(text: str, package: str) -> frozenset[str]:
-    """The paths the notes' ``path:line`` citations name inside ``package``: all a citation may name here. A path is
-    held to the package's prefix (and ``CitationRules.valid``'s shape) only, never checked to exist at the commit: the
-    run's end has no listing of the repository."""
+    """The paths the notes' ``path:line`` citations name inside ``package``, and the root files they name
+    (``is_root_file``): all a citation may name here. A path is held to the package's prefix (and
+    ``CitationRules.valid``'s shape) only, never checked to exist at the commit: the run's end has no listing of the
+    repository."""
     found: set[str] = set()
     for raw in text.splitlines():
         try:
@@ -166,7 +175,7 @@ def cited_paths(text: str, package: str) -> frozenset[str]:
         for citation in citations if isinstance(citations, list) else ():
             if isinstance(citation, str) and not citation.startswith('https://'):
                 path = citation.rpartition(':')[0]
-                if path and under(path, package):
+                if path and (under(path, package) or is_root_file(path)):
                     found.add(path)
     return frozenset(found)
 
@@ -232,7 +241,9 @@ def _destination(raw: str, package: str, packages: Collection[str]) -> tuple[str
     citations = data.get('citations')
     if not isinstance(citations, list):
         return package, raw
-    paths = [c.rpartition(':')[0] for c in citations if isinstance(c, str) and ':' in c and not c.startswith('https://')]
+    # (a root file is the citing package's evidence, never where a note goes: only the other paths decide)
+    paths = [path for c in citations if isinstance(c, str) and ':' in c and not c.startswith('https://')
+             for path in [c.rpartition(':')[0]] if not is_root_file(path)]
     if not paths or any(under(path, package) for path in paths):
         # (a note citing its own package's code stays: only one the package-prefix rule would drop moves, so the
         # root's notes, and a parent package's, never leave it for a package nested in it; review round 1)
