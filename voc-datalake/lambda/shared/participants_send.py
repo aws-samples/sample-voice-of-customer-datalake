@@ -164,7 +164,7 @@ def _send_batch(table: Any, ask: Mapping[str, Any], rows: list[dict[str, Any]], 
     """Settle ``rows`` in order; the sort key to continue after when time ran out, else None."""
     settings = load_settings(table, engagement_config.brand_name())
     queued = [row for row in rows if row.get('status') == RCPT_QUEUED]
-    people = get_people(table, [str(row['person_id']) for row in queued])
+    people = get_people(table, [str(row['person_id']) for row in queued], workspace=None)
     pacer = Pacer(MAX_SENDS_PER_SECOND)
     last: str | None = None
     for row in rows:

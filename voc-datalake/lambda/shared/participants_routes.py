@@ -89,7 +89,7 @@ def _person_id(raw: str) -> str:
 
 
 def _people_views(table: Any, person_ids: list[str]) -> list[dict[str, Any]]:
-    people = get_people(table, person_ids)
+    people = get_people(table, person_ids, workspace=None)
     return sorted((person_view(item) for item in people.values()), key=lambda p: str(p.get('email', '')).lower())
 
 
@@ -129,13 +129,13 @@ def put_settings():
 @app.get('/participants/lists')
 @tracer.capture_method
 def get_all_lists():
-    return {'lists': [list_view(item) for item in all_lists(_table())]}
+    return {'lists': [list_view(item) for item in all_lists(_table(), workspace=None)]}
 
 
 @app.post('/participants/lists')
 @tracer.capture_method
 def post_list():
-    item = create_list(_table(), list_fields(json_object_body(app), partial=False), _sub())
+    item = create_list(_table(), list_fields(json_object_body(app), partial=False), _sub(), workspace=None)
     return created({'list': list_view(item)})
 
 
@@ -143,8 +143,8 @@ def post_list():
 @tracer.capture_method
 def get_one_list(list_id: str):
     table = _table()
-    item = require_list(table, _list_id(list_id))
-    return {'list': list_view(item), 'members': _people_views(table, member_ids(table, list_id))}
+    item = require_list(table, _list_id(list_id), workspace=None)
+    return {'list': list_view(item), 'members': _people_views(table, member_ids(table, list_id, workspace=None))}
 
 
 @app.put('/participants/lists/<list_id>')
@@ -153,7 +153,7 @@ def put_list(list_id: str):
     fields = list_fields(json_object_body(app), partial=True)
     if not fields:
         raise ValidationError('Nothing to update: send name, description or kind')
-    return {'list': list_view(update_list(_table(), _list_id(list_id), fields))}
+    return {'list': list_view(update_list(_table(), _list_id(list_id), fields, workspace=None))}
 
 
 @app.delete('/participants/lists/<list_id>')
@@ -162,7 +162,7 @@ def remove_list(list_id: str):
     """Admin: the list, its memberships and project links go; the people stay."""
     require_admin(_event())
     table = _table()
-    delete_list(table, _list_id(list_id))
+    delete_list(table, _list_id(list_id), workspace=None)
     record_delete(table, kind='participant_list', target={'list_id': list_id}, actor=actor_from_event(_event()))
     logger.info('Participant list deleted', extra={'list_id': list_id})
     return {'success': True}
@@ -172,10 +172,10 @@ def remove_list(list_id: str):
 @tracer.capture_method
 def post_members(list_id: str):
     table = _table()
-    require_list(table, _list_id(list_id))
+    require_list(table, _list_id(list_id), workspace=None)
     sub = _sub()
-    intake = collect_people(table, _settings(table), json_object_body(app), created_by=sub)
-    added = sum(add_member(table, list_id, person_id, sub) for person_id in intake.person_ids)
+    intake = collect_people(table, _settings(table), json_object_body(app), created_by=sub, workspace=None)
+    added = sum(add_member(table, list_id, person_id, sub, workspace=None) for person_id in intake.person_ids)
     logger.info('List members added', extra={'list_id': list_id, 'added': added, 'people_created': intake.created,
                                              'rejected': len(intake.rejected)})
     return {'added': added, 'already': len(intake.person_ids) - added, 'created': intake.created,
@@ -186,8 +186,8 @@ def post_members(list_id: str):
 @tracer.capture_method
 def delete_member(list_id: str, person_id: str):
     table = _table()
-    require_list(table, _list_id(list_id))
-    if remove_member(table, list_id, _person_id(person_id)):
+    require_list(table, _list_id(list_id), workspace=None)
+    if remove_member(table, list_id, _person_id(person_id), workspace=None):
         record_delete(table, kind='participant_list_member', target={'list_id': list_id, 'person_id': person_id},
                       actor=actor_from_event(_event()))
     return {'success': True}
@@ -203,9 +203,9 @@ def get_people_route():
     table = _table()
     list_id = params.get('list_id')
     if not list_id:
-        return {'people': [person_view(item) for item in list_people(table, query)]}
-    require_list(table, _list_id(list_id))
-    members = get_people(table, member_ids(table, list_id)).values()
+        return {'people': [person_view(item) for item in list_people(table, query, workspace=None)]}
+    require_list(table, _list_id(list_id), workspace=None)
+    members = get_people(table, member_ids(table, list_id, workspace=None), workspace=None).values()
     matching = sorted((item for item in members if not query or matches_query(item, query)),
                       key=lambda item: str(item.get('email_lc', '')))
     return {'people': [person_view(item) for item in matching[:MAX_PEOPLE_LISTED]]}
@@ -223,12 +223,12 @@ def post_person():
     if not may_add_person(_settings(table), email_lc):
         raise ValidationError(REASON_EXTERNAL)
     list_ids = id_list(body.get('list_ids'), 'list_ids', LIST_PREFIX, MAX_LIST_IDS)
-    if len(get_lists(table, list_ids)) != len(list_ids):
+    if len(get_lists(table, list_ids, workspace=None)) != len(list_ids):
         raise NotFoundError(LIST_NOT_FOUND)
     sub = _sub()
     item = create_person(table, email=email, email_lc=email_lc, fields=person_fields(body), origin='manual',
-                         created_by=sub)
-    joined = {list_id for list_id in list_ids if add_member(table, list_id, item['person_id'], sub)}
+                         created_by=sub, workspace=None)
+    joined = {list_id for list_id in list_ids if add_member(table, list_id, item['person_id'], sub, workspace=None)}
     logger.info('Participant created', extra={'person_id': item['person_id'], 'lists': len(joined)})
     return created({'person': person_view({**item, 'list_ids': joined})})
 
@@ -237,11 +237,11 @@ def post_person():
 @tracer.capture_method
 def get_person_route(person_id: str):
     table = _table()
-    item = require_person(table, _person_id(person_id))
-    lists = get_lists(table, list_ids_of_person(table, person_id))
+    item = require_person(table, _person_id(person_id), workspace=None)
+    lists = get_lists(table, list_ids_of_person(table, person_id, workspace=None), workspace=None)
     return {'person': person_view(item),
             'lists': sorted((list_view(entry) for entry in lists.values()), key=lambda entry: str(entry.get('name'))),
-            'asks': asks_of_person(table, person_id)}
+            'asks': asks_of_person(table, person_id, workspace=None)}
 
 
 @app.put('/participants/people/<person_id>')
@@ -253,7 +253,7 @@ def put_person(person_id: str):
     fields = person_fields(body)
     if not fields:
         raise ValidationError('Nothing to update: send name, company, title, notes or tags')
-    return {'person': person_view(update_person(_table(), _person_id(person_id), fields))}
+    return {'person': person_view(update_person(_table(), _person_id(person_id), fields, workspace=None))}
 
 
 @app.delete('/participants/people/<person_id>')
@@ -266,5 +266,6 @@ def erase_person_route(person_id: str):
         legal_basis = required_legal_basis(json_object_body(app).get('legal_basis'))
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
-    erase_person(_table(), _person_id(person_id), legal_basis=legal_basis, actor=actor_from_event(event))
+    erase_person(_table(), _person_id(person_id), legal_basis=legal_basis, actor=actor_from_event(event),
+                 workspace=None)
     return {'success': True}

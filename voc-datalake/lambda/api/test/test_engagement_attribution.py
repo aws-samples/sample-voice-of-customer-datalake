@@ -32,11 +32,11 @@ def world(monkeypatch):
 
 def _recipient(world, project_id=None):
     person = create_person(world.participants, email='pat@example.com', email_lc='pat@example.com', fields={},
-                           origin='manual', created_by='admin-sub')
+                           origin='manual', created_by='admin-sub', workspace=None)
     fields = {'subject': 's', 'message': 'm', 'link': {'kind': 'form', 'form_id': 'form-1', 'url': 'u'}}
     if project_id:
         fields['project_id'] = project_id
-    ask = create_ask(world.participants, fields, [person['person_id']], 'admin-sub')
+    ask = create_ask(world.participants, fields, [person['person_id']], 'admin-sub', workspace=None)
     token = mint_response_token(world.participants, ask, person['person_id'])
     return person['person_id'], ask['ask_id'], token
 

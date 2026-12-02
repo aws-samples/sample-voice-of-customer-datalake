@@ -110,10 +110,10 @@ def _delete_rows(table: Any, person: Mapping[str, Any], rows_read: list[dict[str
             for kind in (RESPONSE_SK, UNSUBSCRIBE_SK):
                 batch.delete_item(Key=hashed_token_key(token_hash, kind))
         for project_id in projects:
-            batch.delete_item(Key=project_link_key(project_id, 'PERSON', person_id))
+            batch.delete_item(Key=project_link_key(project_id, 'PERSON', person_id, workspace=None))
         for key in _rest(rows_read):
             batch.delete_item(Key=key)
-    table.delete_item(Key=person_key(person_id))
+    table.delete_item(Key=person_key(person_id, workspace=None))
     return len(token_hashes), len(projects)
 
 
@@ -178,13 +178,13 @@ def _late_memberships(table: Any, person_id: str, workspace: WorkspaceScope | No
 
 
 def _erase_deployment(table: Any, person_id: str, legal_basis: str, actor: Mapping[str, str]) -> dict[str, int]:
-    person = require_person(table, person_id)
+    person = require_person(table, person_id, workspace=None)
     _record(table, person_id, legal_basis, actor, None)
     rows_read = _person_rows(table, person_id, None)
     lists = _ids(rows_read, LIST_PARTITION_PREFIX, 'list_id')
     asks = _ids(rows_read, _ASK_MIRROR_PREFIX, 'ask_id')
     for list_id in lists:
-        remove_member(table, list_id, person_id)
+        remove_member(table, list_id, person_id, workspace=None)
     for ask_id in asks:
         _strip_recipient(table, ask_id, person_id)
     tokens, projects = _delete_rows(table, person, rows_read)
@@ -209,7 +209,7 @@ def _erase_workspace(table: Any, person_id: str, legal_basis: str, actor: Mappin
 
 
 def finish_erasure(table: Any, person_id: str, email_lc: str, *,
-                   workspace: WorkspaceScope | None = None) -> dict[str, int]:
+                   workspace: WorkspaceScope | None) -> dict[str, int]:
     """The tail of an erasure cut after the person's ``META`` went (``erase_person`` then answers "not found"): the
     late memberships (``_late_memberships``), and in a workspace the address's guard row in its index, unlisted only
     while no guard of the address is back (``unlist_if_empty``). Run again it does nothing more. Answers the
@@ -223,7 +223,7 @@ def finish_erasure(table: Any, person_id: str, email_lc: str, *,
 
 
 def erase_person(table: Any, person_id: str, *, legal_basis: str, actor: Mapping[str, str],
-                 workspace: WorkspaceScope | None = None) -> dict[str, int]:
+                 workspace: WorkspaceScope | None) -> dict[str, int]:
     """Erase ``person_id`` under ``legal_basis``; NotFoundError when absent. Returns what was removed (counts only)."""
     if workspace is None:
         removed = _erase_deployment(table, person_id, legal_basis, actor)

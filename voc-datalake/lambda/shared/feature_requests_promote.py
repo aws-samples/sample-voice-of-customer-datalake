@@ -37,12 +37,13 @@ def promoted_emails(supports: Sequence[Mapping[str, Any]]) -> list[tuple[str, st
 
 
 def _requests_list(participants: Any, request: Mapping[str, Any], created_by: str) -> dict[str, Any]:
-    existing = get_list(participants, str(request['list_id'])) if request.get('list_id') else None
+    existing = get_list(participants, str(request['list_id']), workspace=None) if request.get('list_id') else None
     if existing is not None:
         return existing
     name = f'{LIST_NAME_PREFIX}{request.get("title", "")}'[:MAX_LIST_NAME]
     return create_list(participants, {'name': name, 'gsi1sk': name.lower(), 'kind': 'requesters',
-                                      'description': ''}, created_by, feature_request_id=request['request_id'])
+                                      'description': ''}, created_by,
+                       workspace=None, feature_request_id=request['request_id'])
 
 
 def _moves_to_planned(board: Mapping[str, Any], status: object) -> bool:
@@ -61,22 +62,22 @@ def promote(requests_table: Any, participants: Any, request: Mapping[str, Any], 
     for email, name in promoted_emails(supports_of(requests_table, request_id)):
         try:
             person_id, _ = upsert_person(participants, settings, {'email': email, 'name': name},
-                                         origin='feature_request', created_by=created_by)
+                                         origin='feature_request', created_by=created_by, workspace=None)
         except ValueError as exc:
             skipped.append({'email': email, 'reason': str(exc) or REASON_INVALID_EMAIL})
             continue
         try:
-            added += int(add_member(participants, list_id, person_id, created_by))
+            added += int(add_member(participants, list_id, person_id, created_by, workspace=None))
         except NotFoundError:
             # Erased between the upsert and the add (the add checks the person's row): not added, the rest go on.
             logger.info('A supporter erased meanwhile was not added', extra={'request_id': request_id})
-    link(participants, project_id, 'LIST', list_id, created_by)
+    link(participants, project_id, 'LIST', list_id, created_by, workspace=None)
     changes: dict[str, Any] = {'project_id': project_id, 'list_id': list_id}
     if _moves_to_planned(board, request.get('status')):
         changes['status'] = PLANNED
     updated = update_request(requests_table, request_id, changes)
     logger.info('Feature request promoted', extra={'request_id': request_id, 'project_id': project_id,
                                                    'added': added, 'skipped': len(skipped)})
-    refreshed = get_list(participants, list_id) or the_list
+    refreshed = get_list(participants, list_id, workspace=None) or the_list
     return {'request': updated, 'list': list_view(refreshed), 'added': added, 'skipped': skipped}
 

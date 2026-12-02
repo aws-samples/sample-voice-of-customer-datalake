@@ -208,7 +208,7 @@ class TestAnErasureByEmailReachesTheParticipants:
             handler.handle_event(_named_job(aws, 'email', ADDRESS), worker_context)
 
         assert _gone(people, A, ids[WS])
-        assert find_person_id(people, ADDRESS) == ids['deployment']
+        assert find_person_id(people, ADDRESS, workspace=None) == ids['deployment']
         assert find_person_id(people, ADDRESS, workspace=B) == ids[WS_TWO]
         job = _named_job_row(aws)
         assert (job['status'], job[PARTICIPANT_COUNTER], job[runs.PARTICIPANTS_WALKED]) == ('completed', 1, True)
@@ -228,7 +228,8 @@ class TestAnErasureByEmailReachesTheParticipants:
         assert _gone(people, None, ids['deployment'])
         assert _gone(people, A, ids[WS])
         assert participants.guard_address(TYPED) == ADDRESS
-        assert email_guard_key(participants.guard_address(TYPED) or '')['pk'] == f'EMAIL#{sha256_hex(ADDRESS)}'
+        guard = email_guard_key(participants.guard_address(TYPED) or '', workspace=None)
+        assert guard['pk'] == f'EMAIL#{sha256_hex(ADDRESS)}'
 
     def test_an_address_the_guards_rule_refuses_reads_nothing(self, aws, people):
         with recorded_calls(aws) as calls:
@@ -260,7 +261,7 @@ class TestAnErasureByEmailReachesTheParticipants:
         handler.handle_event(erasure_job(aws, JOB_ID, 'email', ADDRESS, legal_basis=BASIS, source='web'),
                              worker_context)
 
-        assert find_person_id(people, ADDRESS) == ids['deployment']
+        assert find_person_id(people, ADDRESS, workspace=None) == ids['deployment']
         job, _audit = erasure_rows(aws, JOB_ID)
         assert runs.PARTICIPANTS_WALKED not in job
 
@@ -410,7 +411,7 @@ class TestTheBoards:
     def test_an_erased_supporter_is_not_made_a_participant_again_by_a_later_promote(self, aws, people, worker_context):
         self._board(aws)
         first = self._promote(aws, people)
-        supporter = find_person_id(people, ADDRESS)
+        supporter = find_person_id(people, ADDRESS, workspace=None)
         assert supporter is not None
         assert first['added'] == 2
 
@@ -419,10 +420,10 @@ class TestTheBoards:
         assert _gone(people, None, supporter)
         assert ADDRESS not in json.dumps(aws['feature_requests'].scan()['Items'], default=str)
         again = self._promote(aws, people)
-        assert find_person_id(people, ADDRESS) is None
+        assert find_person_id(people, ADDRESS, workspace=None) is None
         assert (again['added'], again['skipped']) == (0, [])
-        other = find_person_id(people, OTHER)
-        assert member_ids(people, str(again['list']['list_id']), limit=None) == [other]
+        other = find_person_id(people, OTHER, workspace=None)
+        assert member_ids(people, str(again['list']['list_id']), limit=None, workspace=None) == [other]
 
     def test_an_erased_contact_is_not_made_a_participant_again_by_a_later_promote(self, aws, people, worker_context):
         """A +1 naming the address as its customer contact (the supporter is someone else): the contact goes, the +1
@@ -437,7 +438,7 @@ class TestTheBoards:
             'email': OTHER, 'name': 'Other contact', 'contact_email': ADDRESS, 'is_reporter': False,
             'created_at': '2026-03-04T10:00:00+00:00'})
         self._promote(aws, people)
-        assert find_person_id(people, ADDRESS) is not None
+        assert find_person_id(people, ADDRESS, workspace=None) is not None
 
         _erase(aws, worker_context, TYPED)
 
@@ -453,8 +454,8 @@ class TestTheBoards:
         assert sum('#contact#' in str(row['sk']) for row in stones) == 2
         assert support_id not in json.dumps(stones, default=str)
         self._promote(aws, people)
-        assert find_person_id(people, ADDRESS) is None
-        assert find_person_id(people, OTHER) is not None
+        assert find_person_id(people, ADDRESS, workspace=None) is None
+        assert find_person_id(people, OTHER, workspace=None) is not None
 
     def _support(self, aws, email: str, **extra: Any) -> str:
         support_id = support_id_for(self.REQUEST, email)
@@ -1103,16 +1104,16 @@ class TestACutErasureIsFinished:
 
     def test_a_deployment_person_gone_has_its_late_memberships_removed(self, aws, people):
         ids = _seed(aws, people)
-        [list_id] = list_ids_of_person(people, ids['deployment'])
+        [list_id] = list_ids_of_person(people, ids['deployment'], workspace=None)
         entry = f"deployment#{ids['deployment']}"
         eraser = participants.ParticipantEraser(_run(), _tables(aws, people), ADDRESS)
         eraser._save(None, [entry])
-        people.delete_item(Key=person_key(ids['deployment']))  # cut after META, its membership left
+        people.delete_item(Key=person_key(ids['deployment'], workspace=None))  # cut after META, its membership left
 
         eraser.step({**workspaces.listing_start(NOW), workspaces.DEPLOYMENT_DONE: True, 'to_erase': [entry]})
 
-        assert member_ids(people, list_id) == []
-        assert (get_list(people, list_id) or {})['member_count'] == 0
+        assert member_ids(people, list_id, workspace=None) == []
+        assert (get_list(people, list_id, workspace=None) or {})['member_count'] == 0
         assert participants.SAVED_PEOPLE not in (_saved(aws) or {})
 
     def test_a_kept_index_row_is_removed_by_the_rerun(self, aws, people, worker_context):
@@ -1232,7 +1233,7 @@ class TestTheSavedRow:
                     break
 
         assert cursor is None
-        assert all(get_person(people, person_id) is None for person_id in ids)
+        assert all(get_person(people, person_id, workspace=None) is None for person_id in ids)
 
 
 def test_a_casefold_spelling_is_never_the_guards():
@@ -1247,7 +1248,7 @@ def test_a_casefold_neighbour_is_left_alone(aws, people, worker_context):
 
     _erase(aws, worker_context, 'Straße@example.com')
 
-    assert get_person(people, neighbour) is not None
+    assert get_person(people, neighbour, workspace=None) is not None
 
 
 # ── IAM: every call on voc-participants is one lib/stacks/retention-worker.ts grants ──────────────────────────────
@@ -1366,7 +1367,7 @@ def test_every_call_on_voc_participants_is_one_iam_grants(aws, people, worker_co
     """The deployment's person also holds a token and an ask (their deletes and the recipient's update), and the
     workspaces' are unlisted from their index; then every call is checked against the grants, action by action."""
     ids = _seed(aws, people)
-    people.update_item(Key=person_key(ids['deployment']), UpdateExpression='ADD token_hashes :t',
+    people.update_item(Key=person_key(ids['deployment'], workspace=None), UpdateExpression='ADD token_hashes :t',
                        ExpressionAttributeValues={':t': {'a' * 64}})
     people.put_item(Item={'pk': f"PERSON#{ids['deployment']}", 'sk': 'ASK#ask_0123456789abcdef',
                           'ask_id': 'ask_0123456789abcdef'})

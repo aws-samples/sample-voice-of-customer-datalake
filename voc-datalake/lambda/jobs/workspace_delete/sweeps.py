@@ -793,13 +793,14 @@ OWNER_LISTS: Final = {
     # participants_index_pk; a list is listed before it is written, a person and its guard in their own transaction),
     # each row naming one LIST#, PERSON#
     # or EMAIL# partition of the workspace, never the deployment's. Read for keys alone: no address or name is read.
-    'participants': OwnerList('participants', lambda ctx: ctx.participants, participants_index_pk,
-                              indexed_partitions, KEYS_ONLY),
+    'participants': OwnerList('participants', lambda ctx: ctx.participants,
+                              lambda scope: participants_index_pk(workspace=scope),
+                              lambda scope, row: indexed_partitions(row, workspace=scope), KEYS_ONLY),
     # The workspace's Documents Library in voc-projects (7.62.00, shared/library_keys.py): WS#{ws}#LIBRARY's item rows
     # each name their passages' WS#{ws}#LIBRARY_CHUNKS#{item}, deleted in full, then the library itself (its items,
     # slug guards and count) LAST. Keys only; its objects are under ws/{ws}/library/, which the objects sweep takes.
     'library': OwnerList('projects', lambda ctx: ctx.projects, lambda scope: library_pk(workspace=scope),
-                         listed_chunk_partitions, KEYS_ONLY),
+                         lambda scope, row: listed_chunk_partitions(row, workspace=scope), KEYS_ONLY),
     # The workspace's agents and workflows in voc-agents (7.80.00, shared/agents_store.py): its registry names each
     # agent's partition (its META, pause history and runs), each workflow's (its CURRENT row and revisions) and, by a
     # run's own registry row, that run's journal; each deleted in full (the listing index's rows with them), then the

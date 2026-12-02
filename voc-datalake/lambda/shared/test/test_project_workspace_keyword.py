@@ -40,7 +40,8 @@ Since 7.102.00 (3h-S1b) ``GUARDED`` holds every project-adjacent store, not only
 jobs and their notices, the personas' stores, the voice sessions, the human documents, the decisions, the deleted
 sources' marks, the participants' project gate, the ballots' and the plan waits' wrappers and the product docs'
 extractor; since 7.104.00 the Product tab's stores too (its sources, its context and proposals, its extract and the
-sources' reading), and since 7.106.00 the product documents' routes (api/product_context.py).
+sources' reading), and since 7.106.00 the product documents' routes (api/product_context.py). Since 7.219.00 (S1c-a,
+a prerequisite of the migration into default) the participants' stores and the Documents Library's keys too.
 
 Not seen (docs/multi-workspace.md, 3h's guard line): a method called on an instance (``store.method(…)``: the
 method's own signature is still held to the first rule); ``import shared`` followed by attribute access
@@ -99,6 +100,11 @@ GUARDED: Final = (
     # Since 7.106.00 (3h-S3b): a project's product documents' routes (the context, the listing and its stall check,
     # the upload and the delete), which take the request's scope; its job-side blocks take none yet (3h-S8).
     'api.product_context',
+    # Since 7.219.00 (S1c-a): the participants' stores (their keys, people, lists, asks, intake and erasure) and the
+    # Documents Library's keys. The migration (M2) copies every family, so each family's store names its scope: a call
+    # that names none would read or write the deployment's rows with no error.
+    'shared.participants_keys', 'shared.participants_store', 'shared.participants_lists', 'shared.participants_asks',
+    'shared.participants_intake', 'shared.participants_erasure', 'shared.library_keys',
 )
 #: The modules that read projects outside the API (docs/multi-workspace.md, 3h): each must be in the scan.
 NON_API_READERS: Final = ('lambda/auth/board_triggers.py', 'lambda/jobs/retention')
@@ -139,6 +145,17 @@ BUILTIN_METHODS: Final = frozenset(name for kind in (dict, list, set, str, bytes
 # 3h-S3c part 3 (the board) lowered it by 1: api/projects_handler.py's `_project_documents`.
 #
 # 3h-S4 part 1 (the document and persona deletes) lowered it by 7: api/projects.py.
+#
+# 7.219.00 (S1c-a) raised it once, by 53 in 6 modules, as the participants' stores and the Documents Library's keys
+# joined GUARDED: every call that took the default before spells `workspace=None` out, the deployment as before. The
+# participants' routes (shared/participants_routes.py, shared/participants_ask_routes.py) and the ask's send serve the
+# deployment's people only (the engagement API has no workspace seam: no route passes one since the stores' plumbing,
+# 7.31.00), the board's promote is the deployment's (its project gate names it, shared/feature_requests_routes.py),
+# the tokens' mint is the asks' (deployment-wide, PARTICIPANT_ASKS_STORE) and the erasure's deployment path takes no
+# workspace (reached only by `erase_person`'s `workspace is None`). The calls that hold a scope pass it on instead
+# (none raised): the asks' person partition and `remember_token`'s key after `require_deployment`, a list delete's
+# deployment batch, the keys' own index row. Who lowers them: the participants' route threading (a later phase, not
+# S1c-a). Per module, the "+n (S1c-a)" notes below say which calls.
 LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/agents/artifacts.py': 1,
     # +1 (3h-S8, part 2): the review aggregation's prompt labels name the deployment (the agents' runs are 3g3).
@@ -229,10 +246,28 @@ LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/shared/document_comments.py': 2,
     # +1 (3h-S1b): the promote's project gate (beside the board viewer's `BoardScope`, `board_scope`).
     'lambda/shared/feature_requests_routes.py': 1,
+    # +6 (S1c-a): the promote's requesters list (its read, its create and the refreshed read), each supporter's upsert
+    # and membership, and the project's link to the list: the deployment's, as its route's project gate is.
+    'lambda/shared/feature_requests_promote.py': 6,
     # A credential's pin, the deployment's until 3h-S9 (marked on the line).
     'lambda/shared/mcp_oauth_consent_routes.py': 1,
     # +8 (3h-S1b): the participants' and asks' project gate (`require_project_access`, `can_view_project`).
-    'lambda/shared/participants_ask_routes.py': 8,
+    # +15 (S1c-a): a project's participants view (its links, lists, members and people), the link route's list check,
+    # intake and two links, the two unlinks, an ask's recipients (its lists and members), people and create, and an
+    # ask's recipient view: the deployment's people (the engagement API passes no workspace).
+    'lambda/shared/participants_ask_routes.py': 23,
+    # +2 (S1c-a): the two token mints record the token on the person (`remember_token`): the tokens are the asks'
+    # (deployment-wide, PARTICIPANT_ASKS_STORE), and neither mint takes a workspace.
+    'lambda/shared/participants_asks.py': 2,
+    # +4 (S1c-a): the erasure's deployment path (`_erase_deployment`'s person read and list removals, `_delete_rows`'
+    # project links and META), which takes no workspace: `erase_person` reaches it only when its workspace is None.
+    'lambda/shared/participants_erasure.py': 4,
+    # +25 (S1c-a): every list and people route (the lists, a list and its members, its update, delete, members' add and
+    # removal; the people's search, a list's members, the create and its lists; a person, its lists and asks; the
+    # update and the erasure): the deployment's people (the engagement API passes no workspace).
+    'lambda/shared/participants_routes.py': 25,
+    # +1 (S1c-a): an ask's send reads its queued recipients' people, the deployment's as every ask is.
+    'lambda/shared/participants_send.py': 1,
     # +6 (3h-S1b): the promote route, the source project's META, its persona count, the library read and the two
     # copies (the copy's company-or-project kind is `source_kind`).
     'lambda/shared/persona_copy_routes.py': 7,

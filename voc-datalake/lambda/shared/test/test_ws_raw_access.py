@@ -210,6 +210,8 @@ ASYNC_API_WORKERS: Final = frozenset({'lambda/api/manual_import_processor.py'})
 # access: the same calls, now visible here; each leaves its count when its route or job resolves its scope (3h).
 # 7.102.00 (3h-S1b) did the same for the job stores, the assists and the participants' gate on the accessor lists
 # above: 40 calls that took the default, now counted, each module's beside its entry ("3h-S1b:").
+# 7.219.00 (S1c-a) did the same for the participants' stores (PARTICIPANT_ACCESSORS): 51 calls that took the default,
+# now counted, each module's beside its entry ("S1c-a:"); the keys' calls (no read) are the keyword guard's alone.
 ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/agents/artifacts.py': (3, {'project accessor(workspace=None)': 1}),
     'lambda/agents/context_blocks.py': (3, {'Table': 1}),
@@ -431,14 +433,25 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/model_config.py': (3, {'Table': 1}),
     'lambda/shared/model_quota_store.py': (3, {'get_aggregates_table': 1}),
     # 3h-S1b: +8 accessor calls, the participants' and asks' project gate (`require_project_access`,
-    # `can_view_project`).
-    'lambda/shared/participants_ask_routes.py': (3, {'get_aggregates_table': 1, 'project accessor(workspace=None)': 8}),
+    # `can_view_project`). S1c-a: +15, the project view's, the links', the intake's and the asks' store calls (the
+    # deployment's people: the engagement API passes no workspace).
+    'lambda/shared/participants_ask_routes.py': (3, {'get_aggregates_table': 1,
+                                                     'project accessor(workspace=None)': 23}),
     # 3h-S1b: +1 accessor call, the promote's project gate (`require_project_access`).
     'lambda/shared/feature_requests_routes.py': (3, {'project accessor(workspace=None)': 1}),
+    # S1c-a: +6 accessor calls, the promote's requesters list, upserts, membership and link (the deployment's, as its
+    # route's gate is).
+    'lambda/shared/feature_requests_promote.py': (3, {'project accessor(workspace=None)': 6}),
     # 3h-S1b: +1 accessor call, the persona promote route (`promote`).
     'lambda/shared/persona_copy_routes.py': (3, {'project accessor(workspace=None)': 1}),
-    'lambda/shared/participants_asks.py': (3, {'batch': 1}),
-    'lambda/shared/participants_erasure.py': (3, {'batch': 1}),
+    # S1c-a: +2 accessor calls, the two token mints' `remember_token` (the tokens are the asks', deployment-wide).
+    'lambda/shared/participants_asks.py': (3, {'batch': 1, 'project accessor(workspace=None)': 2}),
+    # S1c-a: +2 accessor calls, the deployment path's person read and list removals (`_erase_deployment`).
+    'lambda/shared/participants_erasure.py': (3, {'batch': 1, 'project accessor(workspace=None)': 2}),
+    # S1c-a: +25 accessor calls, every list and people route (the deployment's people).
+    'lambda/shared/participants_routes.py': (3, {'project accessor(workspace=None)': 25}),
+    # S1c-a: +1 accessor call, an ask's send reads its recipients' people.
+    'lambda/shared/participants_send.py': (3, {'project accessor(workspace=None)': 1}),
     'lambda/shared/participants_lists.py': (3, {'batch': 1}),
     # The deployment's one transaction call of the participants stores (a person's create, a list membership's add
     # since 7.31.00), moved here from participants_store.py; in a workspace they go through `ws_table`.

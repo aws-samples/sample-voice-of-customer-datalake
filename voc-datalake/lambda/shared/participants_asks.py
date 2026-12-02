@@ -98,7 +98,7 @@ def ask_view(item: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def create_ask(table: Any, fields: Mapping[str, Any], recipient_ids: list[str], created_by: str, *,
-               workspace: WorkspaceScope | None = None) -> dict[str, Any]:
+               workspace: WorkspaceScope | None) -> dict[str, Any]:
     """Write the ask (status ``queued``), one ``queued`` recipient row per person and their mirrors. The deployment's
     only: a workspace is refused before anything is written."""
     require_deployment(workspace, PARTICIPANT_ASKS_STORE)
@@ -111,8 +111,8 @@ def create_ask(table: Any, fields: Mapping[str, Any], recipient_ids: list[str], 
     with table.batch_writer() as batch:
         for person_id in recipient_ids:
             batch.put_item(Item={**recipient_key(ask_id, person_id), 'person_id': person_id, 'status': RCPT_QUEUED})
-            batch.put_item(Item={'pk': person_partition(person_id), 'sk': f'ASK#{ask_id}', 'ask_id': ask_id,
-                                 'added_at': now})
+            batch.put_item(Item={'pk': person_partition(person_id, workspace=workspace), 'sk': f'ASK#{ask_id}',
+                                 'ask_id': ask_id, 'added_at': now})
     # META last: a half-written ask (a failed batch) is never listed.
     table.put_item(Item=item)
     return item
@@ -144,13 +144,13 @@ def recipient_rows(table: Any, ask_id: str, after: str | None = None,
     return query_all(table, request, max_items=limit)
 
 
-def asks_of_person(table: Any, person_id: str, *, workspace: WorkspaceScope | None = None) -> list[dict[str, Any]]:
+def asks_of_person(table: Any, person_id: str, *, workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
     """``[{ask_id, subject, status, sent_at, responded_at}]`` for every ask the person received. The deployment's
     only: a workspace is refused before any read."""
     require_deployment(workspace, PARTICIPANT_ASKS_STORE)
     ask_ids = [str(row['ask_id']) for row in iter_query(table, {
         'KeyConditionExpression': 'pk = :pk AND begins_with(sk, :a)',
-        'ExpressionAttributeValues': {':pk': person_partition(person_id), ':a': 'ASK#'},
+        'ExpressionAttributeValues': {':pk': person_partition(person_id, workspace=workspace), ':a': 'ASK#'},
     }, max_items=MAX_ASKS_LISTED) if row.get('ask_id')]
     failure = ServiceError('Could not read the asks. Please retry.')
     metas = {row['ask_id']: row for row in batch_get_all(table, [ask_key(a) for a in ask_ids], failure=failure)}
@@ -197,7 +197,7 @@ def mint_response_token(table: Any, ask: Mapping[str, Any], person_id: str) -> s
     table.put_item(Item=item)
     table.update_item(Key=recipient_key(str(ask['ask_id']), person_id), UpdateExpression='SET response_token_hash = :h',
                       ExpressionAttributeValues={':h': token_hash})
-    remember_token(table, person_id, token_hash, unsubscribe=False)
+    remember_token(table, person_id, token_hash, unsubscribe=False, workspace=None)
     return token
 
 
@@ -205,7 +205,7 @@ def mint_unsubscribe_token(table: Any, person_id: str) -> str:
     token = new_token()
     token_hash = sha256_hex(token)
     table.put_item(Item={**hashed_token_key(token_hash, UNSUBSCRIBE_SK), 'person_id': person_id})
-    remember_token(table, person_id, token_hash, unsubscribe=True)
+    remember_token(table, person_id, token_hash, unsubscribe=True, workspace=None)
     return token
 
 

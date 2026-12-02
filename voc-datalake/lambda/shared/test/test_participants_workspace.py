@@ -79,7 +79,7 @@ NEW_PERSON_ID = 'per_aaaaaaaaaaaaaaaa'
 PROJECT = 'proj_shared_id'
 EMAIL = 'pat@example.com'
 #: The address guard's partition without a workspace prefix: the index row's ``sk`` in a workspace.
-GUARD = email_guard_key(EMAIL)['pk']
+GUARD = email_guard_key(EMAIL, workspace=None)['pk']
 ACTOR = {'sub': 'sub-ada', 'kind': 'admin'}
 OPEN = {'allow_external_people': True, 'company_domains': []}
 
@@ -123,20 +123,20 @@ def seeded(table: Any) -> Any:
 # ── Keys ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 def test_without_a_workspace_every_key_is_the_deployments():
-    assert person_key(PERSON_ID) == {'pk': f'PERSON#{PERSON_ID}', 'sk': 'META'}
-    assert list_partition(LIST_ID) == f'LIST#{LIST_ID}'
+    assert person_key(PERSON_ID, workspace=None) == {'pk': f'PERSON#{PERSON_ID}', 'sk': 'META'}
+    assert list_partition(LIST_ID, workspace=None) == f'LIST#{LIST_ID}'
     assert person_key(PERSON_ID, workspace=A) == {'pk': f'WS#{WS_A}#PERSON#{PERSON_ID}', 'sk': 'META'}
 
 
 def test_the_index_names_a_list_person_or_guard_of_its_own_workspace_only():
     assert participants_index_key(list_partition(LIST_ID, workspace=A), workspace=A) == {
         'pk': f'WS#{WS_A}#PARTICIPANTS', 'sk': f'LIST#{LIST_ID}'}
-    for partition in (list_partition(LIST_ID), list_partition(LIST_ID, workspace=B), f'WS#{WS_A}#PROJECT#p',
-                      f'WS#{WS_A}#LIST#'):
+    for partition in (list_partition(LIST_ID, workspace=None), list_partition(LIST_ID, workspace=B),
+                      f'WS#{WS_A}#PROJECT#p', f'WS#{WS_A}#LIST#'):
         with pytest.raises(ValueError, match='participants index'):
             participants_index_key(partition, workspace=A)
-    assert indexed_partitions(A, {'sk': f'PERSON#{PERSON_ID}'}) == [f'WS#{WS_A}#PERSON#{PERSON_ID}']
-    assert [indexed_partitions(A, {'sk': sk}) for sk in ('META', 'PERSON#', None)] == [[], [], []]
+    assert indexed_partitions({'sk': f'PERSON#{PERSON_ID}'}, workspace=A) == [f'WS#{WS_A}#PERSON#{PERSON_ID}']
+    assert [indexed_partitions({'sk': sk}, workspace=A) for sk in ('META', 'PERSON#', None)] == [[], [], []]
 
 
 # ── The stores: three scopes, the same ids ──────────────────────────────────────────────────────────────────────────
@@ -155,7 +155,7 @@ def test_each_scope_reads_its_own_list_person_and_links(seeded, scope):
 
 def _index(table: Any, scope: WorkspaceScope) -> set[str]:
     return {str(row['sk']) for row in
-            table.query(KeyConditionExpression=Key('pk').eq(participants_index_pk(scope)))['Items']}
+            table.query(KeyConditionExpression=Key('pk').eq(participants_index_pk(workspace=scope)))['Items']}
 
 
 def test_a_workspace_lists_its_partitions_first_and_the_deployment_keeps_no_index(seeded):
@@ -222,7 +222,7 @@ def test_an_erasure_stopped_after_the_guard_still_finds_the_person_and_frees_the
     if scope is None:
         token = {'pk': 'TOKEN#' + 'a' * 64, 'sk': 'UNSUB', 'person_id': PERSON_ID}
         seeded.put_item(Item=token)
-        seeded.update_item(Key=person_key(PERSON_ID), UpdateExpression='ADD token_hashes :h',
+        seeded.update_item(Key=person_key(PERSON_ID, workspace=None), UpdateExpression='ADD token_hashes :h',
                            ExpressionAttributeValues={':h': {'a' * 64}})
         tokens = [{'pk': token['pk'], 'sk': 'UNSUB'}]
         broken: Any = _BatchFails(seeded)
@@ -354,7 +354,7 @@ def test_intake_resolves_its_workspaces_people_and_refuses_a_new_one(table, scop
                            created_by='sub-ada', workspace=scope)
     assert (again.person_ids, again.created) == ([PERSON_ID], 0)
     with pytest.raises(NotFoundError, match='Person not found'):
-        collect_people(table, OPEN, {'person_ids': [PERSON_ID]}, created_by='sub-ada')
+        collect_people(table, OPEN, {'person_ids': [PERSON_ID]}, created_by='sub-ada', workspace=None)
 
 
 # ── Fail closed ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -454,10 +454,10 @@ def _recording() -> MagicMock:
 
 def test_without_a_workspace_the_reads_are_the_deployments():
     recording = _recording()
-    get_person(recording, PERSON_ID)
-    all_lists(recording)
-    member_ids(recording, LIST_ID)
-    project_links(recording, PROJECT)
+    get_person(recording, PERSON_ID, workspace=None)
+    all_lists(recording, workspace=None)
+    member_ids(recording, LIST_ID, workspace=None)
+    project_links(recording, PROJECT, workspace=None)
     assert recording.mock_calls == [
         ('get_item', (), {'Key': {'pk': f'PERSON#{PERSON_ID}', 'sk': 'META'}}),
         ('query', (), {'IndexName': 'gsi1', 'KeyConditionExpression': 'gsi1pk = :p',
@@ -473,9 +473,11 @@ def test_without_a_workspace_the_writes_are_the_deployments():
     recording = _recording()
     with patch.object(participants_store, 'new_id', return_value=PERSON_ID), \
             patch.object(participants_store, 'now_iso', return_value='2026-11-15T00:00:00+00:00'):
-        create_person(recording, email=EMAIL, email_lc=EMAIL, fields={}, origin='manual', created_by='sub-ada')
+        create_person(recording, email=EMAIL, email_lc=EMAIL, fields={}, origin='manual', created_by='sub-ada',
+                      workspace=None)
     [(entries,)] = [call.kwargs.values() for call in recording.meta.client.transact_write_items.call_args_list]
-    assert [entry['Put']['Item']['pk'] for entry in entries] == [f'PERSON#{PERSON_ID}', email_guard_key(EMAIL)['pk']]
+    assert [entry['Put']['Item']['pk'] for entry in entries] == [f'PERSON#{PERSON_ID}',
+                                                                 email_guard_key(EMAIL, workspace=None)['pk']]
     assert entries[0]['Put']['Item']['gsi1pk'] == 'PEOPLE'
     assert [list(entry['Put']) for entry in entries] == [['TableName', 'Item', 'ConditionExpression'],
                                                          ['TableName', 'ConditionExpression', 'Item']]
@@ -485,11 +487,11 @@ def test_without_a_workspace_the_writes_are_the_deployments():
 def test_without_a_workspace_a_link_and_a_list_delete_send_what_they_always_sent():
     recording = _recording()
     with patch.object(participants_lists, 'now_iso', return_value='2026-11-15T00:00:00+00:00'):
-        link(recording, PROJECT, 'LIST', LIST_ID, 'sub-ada')
+        link(recording, PROJECT, 'LIST', LIST_ID, 'sub-ada', workspace=None)
     recording.put_item.assert_called_once_with(Item={
         'pk': f'PROJECT#{PROJECT}', 'sk': f'LIST#{LIST_ID}', 'target_id': LIST_ID,
         'added_at': '2026-11-15T00:00:00+00:00', 'added_by': 'sub-ada'})
     recording.reset_mock()
-    delete_list(recording, LIST_ID)
+    delete_list(recording, LIST_ID, workspace=None)
     recording.delete_item.assert_called_once_with(Key={'pk': f'LIST#{LIST_ID}', 'sk': 'META'})
     recording.batch_writer.assert_called_once_with()

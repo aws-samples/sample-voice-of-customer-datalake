@@ -7,6 +7,10 @@ Without a workspace (None) every builder gives exactly the deployment's key: ``P
 ``LISTS`` and ``PEOPLE`` that list them. A project's link to a list or a person is ``PROJECT#{project}`` /
 ``LIST#{id}`` or ``PERSON#{id}`` (shared/project_keys.py ``project_pk``).
 
+Every builder takes ``workspace`` keyword-only with no default (since 7.219.00, S1c-a: the store guard,
+shared/test/test_project_workspace_keyword.py), so a call that names no scope fails instead of reaching the
+deployment's rows; the deployment's own calls say ``workspace=None``.
+
 Inside a workspace (plumbing since 7.31.00: no route passes one yet) each is the same key inside it
 (shared/scoped_keys.py ``scoped_pk``): ``WS#{ws}#PERSON#{id}``, ``WS#{ws}#EMAIL#{sha}``, ``WS#{ws}#LIST#{id}``,
 ``WS#{ws}#LISTS``, ``WS#{ws}#PEOPLE``, ``WS#{ws}#PROJECT#{project}``. A workspace also keeps an index of the partitions
@@ -59,68 +63,68 @@ PARTICIPANT_ASKS_STORE: Final = 'Participant asks'
 PARTICIPANT_SETTINGS_STORE: Final = 'Participant settings'
 
 
-def participants_partition(part: str, *, workspace: WorkspaceScope | None = None) -> str:
+def participants_partition(part: str, *, workspace: WorkspaceScope | None) -> str:
     """``part`` itself (the deployment's partition), or the workspace's copy of it (``WS#{ws}#{part}``)."""
     return scoped_pk(workspace, part)
 
 
-def person_partition(person_id: str, *, workspace: WorkspaceScope | None = None) -> str:
+def person_partition(person_id: str, *, workspace: WorkspaceScope | None) -> str:
     """A person's partition: its ``META``, its list mirrors (``LIST#{id}``) and its ask mirrors (``ASK#{id}``)."""
     return participants_partition(f'{PERSON_PARTITION_PREFIX}{person_id}', workspace=workspace)
 
 
-def person_key(person_id: str, *, workspace: WorkspaceScope | None = None) -> dict[str, str]:
+def person_key(person_id: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
     return {'pk': person_partition(person_id, workspace=workspace), 'sk': META_SORT_KEY}
 
 
-def email_guard_key(email_lc: str, *, workspace: WorkspaceScope | None = None) -> dict[str, str]:
+def email_guard_key(email_lc: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
     """The uniqueness guard of an address: one person per address in the scope."""
     return {'pk': participants_partition(f'{_EMAIL_GUARD_PREFIX}{sha256_hex(email_lc)}', workspace=workspace),
             'sk': EMAIL_GUARD_SORT_KEY}
 
 
-def people_index_pk(*, workspace: WorkspaceScope | None = None) -> str:
+def people_index_pk(*, workspace: WorkspaceScope | None) -> str:
     """``gsi1``'s partition of the scope's people (``gsi1sk`` the lower-cased address)."""
     return participants_partition(PEOPLE_PARTITION, workspace=workspace)
 
 
-def list_partition(list_id: str, *, workspace: WorkspaceScope | None = None) -> str:
+def list_partition(list_id: str, *, workspace: WorkspaceScope | None) -> str:
     """A list's partition: its ``META`` and its members (``MEMBER#{person}``)."""
     return participants_partition(f'{LIST_PARTITION_PREFIX}{list_id}', workspace=workspace)
 
 
-def list_key(list_id: str, *, workspace: WorkspaceScope | None = None) -> dict[str, str]:
+def list_key(list_id: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
     return {'pk': list_partition(list_id, workspace=workspace), 'sk': META_SORT_KEY}
 
 
-def lists_index_pk(*, workspace: WorkspaceScope | None = None) -> str:
+def lists_index_pk(*, workspace: WorkspaceScope | None) -> str:
     """``gsi1``'s partition of the scope's lists (``gsi1sk`` the lower-cased name)."""
     return participants_partition(LISTS_PARTITION, workspace=workspace)
 
 
-def list_members(list_id: str, *, workspace: WorkspaceScope | None = None) -> tuple[str, str]:
+def list_members(list_id: str, *, workspace: WorkspaceScope | None) -> tuple[str, str]:
     """Where a list's members are: its partition, and the sort-key start of a membership (``MEMBER#``)."""
     return list_partition(list_id, workspace=workspace), 'MEMBER#'
 
 
-def member_key(list_id: str, person_id: str, *, workspace: WorkspaceScope | None = None) -> dict[str, str]:
+def member_key(list_id: str, person_id: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
     """A membership, the list's side."""
     partition, prefix = list_members(list_id, workspace=workspace)
     return {'pk': partition, 'sk': f'{prefix}{person_id}'}
 
 
-def membership_key(person_id: str, list_id: str, *, workspace: WorkspaceScope | None = None) -> dict[str, str]:
+def membership_key(person_id: str, list_id: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
     """A membership's mirror, the person's side."""
     return {'pk': person_partition(person_id, workspace=workspace), 'sk': f'{LIST_PARTITION_PREFIX}{list_id}'}
 
 
 def project_link_key(project_id: str, kind: str, target_id: str, *,
-                     workspace: WorkspaceScope | None = None) -> dict[str, str]:
+                     workspace: WorkspaceScope | None) -> dict[str, str]:
     """A project's link to a list (``kind`` ``LIST``) or a person (``PERSON``), in the project's partition."""
     return {'pk': project_pk(project_id, workspace=workspace), 'sk': f'{kind}#{target_id}'}
 
 
-def participants_index_pk(workspace: WorkspaceScope) -> str:
+def participants_index_pk(*, workspace: WorkspaceScope) -> str:
     """The workspace's index of its people's and lists' partitions: ``WS#{ws}#PARTICIPANTS`` (a workspace only)."""
     return workspace.key(_PARTICIPANTS_INDEX)
 
@@ -131,10 +135,10 @@ def participants_index_key(partition: str, *, workspace: WorkspaceScope) -> dict
     suffix = partition.removeprefix(workspace.prefix) if workspace.owns(partition) else ''
     if not any(suffix.startswith(prefix) and len(suffix) > len(prefix) for prefix in _INDEXED_PREFIXES):
         raise ValueError('the participants index names a list, a person or an address guard of its workspace')
-    return {'pk': participants_index_pk(workspace), 'sk': suffix}
+    return {'pk': participants_index_pk(workspace=workspace), 'sk': suffix}
 
 
-def indexed_partitions(workspace: WorkspaceScope, row: Mapping[str, object]) -> list[str]:
+def indexed_partitions(row: Mapping[str, object], *, workspace: WorkspaceScope) -> list[str]:
     """The partition an index row names (its ``sk`` inside the workspace), or none for a row that names no list,
     person or address guard. A ``#`` in the rest still names a partition inside the workspace (its prefix is fixed)."""
     sort_key = row.get('sk')

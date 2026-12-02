@@ -9,11 +9,12 @@ this module's views: ``project_ids`` (the projects linking the person) and
 Emails and tokens are personal data: never log them (log ids and counts).
 
 Every store takes a keyword-only ``workspace`` (plumbing since 7.31.00, docs/multi-workspace.md, the project plan,
-3d; no route passes one yet): without one each request is the one sent before; in one the person, its guard and its
-``gsi1`` partition are the workspace's (shared/participants_keys.py), every call goes through the workspace layer
-(shared/participants_tables.py), and a new person's partition and guard are listed in the workspace's index
-(``WS#{ws}#PARTICIPANTS``) in the person's own transaction, so the hard delete finds them. A person's tokens are the asks' (deployment-wide): minting
-one in a workspace is refused (``PARTICIPANT_ASKS_STORE``).
+3d; no route passes one yet), with no default since 7.219.00 (S1c-a: the store guard,
+shared/test/test_project_workspace_keyword.py): with ``workspace=None`` each request is the one sent before; in a
+workspace the person, its guard and its ``gsi1`` partition are the workspace's (shared/participants_keys.py), every call
+goes through the workspace layer (shared/participants_tables.py), and a new person's partition and guard are listed
+in the workspace's index (``WS#{ws}#PARTICIPANTS``) in the person's own transaction, so the hard delete finds them. A
+person's tokens are the asks' (deployment-wide): minting one in a workspace is refused (``PARTICIPANT_ASKS_STORE``).
 """
 from __future__ import annotations
 
@@ -89,19 +90,19 @@ def person_fields(body: Mapping[str, Any]) -> dict[str, Any]:
     return fields
 
 
-def find_person_id(table: Any, email_lc: str, *, workspace: WorkspaceScope | None = None) -> str | None:
+def find_person_id(table: Any, email_lc: str, *, workspace: WorkspaceScope | None) -> str | None:
     item = scoped_calls(table, workspace).get_item(Key=email_guard_key(email_lc, workspace=workspace),
                                             ConsistentRead=True).get('Item')
     person_id = item.get('person_id') if item else None
     return person_id if isinstance(person_id, str) else None
 
 
-def get_person(table: Any, person_id: str, *, workspace: WorkspaceScope | None = None) -> dict[str, Any] | None:
+def get_person(table: Any, person_id: str, *, workspace: WorkspaceScope | None) -> dict[str, Any] | None:
     item = scoped_calls(table, workspace).get_item(Key=person_key(person_id, workspace=workspace)).get('Item')
     return item if isinstance(item, dict) else None
 
 
-def require_person(table: Any, person_id: str, *, workspace: WorkspaceScope | None = None) -> dict[str, Any]:
+def require_person(table: Any, person_id: str, *, workspace: WorkspaceScope | None) -> dict[str, Any]:
     item = get_person(table, person_id, workspace=workspace)
     if item is None:
         raise NotFoundError(PERSON_NOT_FOUND)
@@ -109,7 +110,7 @@ def require_person(table: Any, person_id: str, *, workspace: WorkspaceScope | No
 
 
 def get_people(table: Any, person_ids: Iterable[str], *,
-               workspace: WorkspaceScope | None = None) -> dict[str, dict[str, Any]]:
+               workspace: WorkspaceScope | None) -> dict[str, dict[str, Any]]:
     """``{person_id: META}`` for the ids that exist (erased people are simply absent)."""
     return rows_by_id_in(table, workspace, [person_key(pid, workspace=workspace) for pid in dict.fromkeys(person_ids)],
                          'person_id', 'people')
@@ -122,7 +123,7 @@ def _index_rows(item: Mapping[str, Any], guard: Mapping[str, Any], workspace: Wo
 
 
 def create_person(table: Any, *, email: str, email_lc: str, fields: Mapping[str, Any], origin: str,
-                  created_by: str, workspace: WorkspaceScope | None = None) -> dict[str, Any]:
+                  created_by: str, workspace: WorkspaceScope | None) -> dict[str, Any]:
     """Write the person and its email guard together; EmailTakenError when the address is known."""
     person_id = new_id(PERSON_PREFIX)
     now = now_iso()
@@ -151,7 +152,7 @@ def create_person(table: Any, *, email: str, email_lc: str, fields: Mapping[str,
 
 
 def upsert_person(table: Any, settings: Mapping[str, Any], raw: Mapping[str, Any], *, origin: str,
-                  created_by: str, workspace: WorkspaceScope | None = None) -> tuple[str, bool]:
+                  created_by: str, workspace: WorkspaceScope | None) -> tuple[str, bool]:
     """``(person_id, created)`` for the email in ``raw``: the known person, else a new one.
 
     ValueError(reason) when the address is invalid or a NEW external person is not allowed
@@ -182,7 +183,7 @@ def upsert_person(table: Any, settings: Mapping[str, Any], raw: Mapping[str, Any
 
 
 def update_person(table: Any, person_id: str, fields: Mapping[str, Any], *,
-                  workspace: WorkspaceScope | None = None) -> dict[str, Any]:
+                  workspace: WorkspaceScope | None) -> dict[str, Any]:
     return update_existing(scoped_calls(table, workspace), person_key(person_id, workspace=workspace), fields,
                            PERSON_NOT_FOUND)
 
@@ -191,7 +192,7 @@ def matches_query(item: Mapping[str, Any], needle: str) -> bool:
     return any(needle in str(item.get(field) or '').lower() for field in ('email_lc', 'name', 'company'))
 
 
-def list_people(table: Any, query: str = '', *, workspace: WorkspaceScope | None = None) -> list[dict[str, Any]]:
+def list_people(table: Any, query: str = '', *, workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
     """People by email, matching ``query`` (email / name / company, case-insensitive)."""
     needle = query.strip().lower()
     found: list[dict[str, Any]] = []
@@ -206,7 +207,7 @@ def list_people(table: Any, query: str = '', *, workspace: WorkspaceScope | None
 
 
 def remember_token(table: Any, person_id: str, token_hash: str, *, unsubscribe: bool,
-                   workspace: WorkspaceScope | None = None) -> None:
+                   workspace: WorkspaceScope | None) -> None:
     """Record a minted token's hash on the person (erasure deletes every one of them). The tokens are the asks'
     (deployment-wide): a workspace is refused."""
     require_deployment(workspace, PARTICIPANT_ASKS_STORE)
@@ -215,11 +216,11 @@ def remember_token(table: Any, person_id: str, token_hash: str, *, unsubscribe: 
     if unsubscribe:
         expression += ' SET unsub_token_hash = :t'
         values[':t'] = token_hash
-    table.update_item(Key=person_key(person_id), UpdateExpression=expression,
+    table.update_item(Key=person_key(person_id, workspace=workspace), UpdateExpression=expression,
                       ConditionExpression='attribute_exists(pk)', ExpressionAttributeValues=values)
 
 
-def mark_unsubscribed(table: Any, person_id: str, *, workspace: WorkspaceScope | None = None) -> bool:
+def mark_unsubscribed(table: Any, person_id: str, *, workspace: WorkspaceScope | None) -> bool:
     """Set the person ``unsubscribed`` (idempotent); False when the person no longer exists (the condition writes
     nothing then, so no row is ever made)."""
     return conditional_write(

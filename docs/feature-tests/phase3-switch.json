@@ -4340,9 +4340,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_library_routes.py::test_an_admins_link_to_a_deleted_project_is_refused_as_for_anyone",
           "written_by": "voc-mp-d/author",
-          "accepted_by": "voc-eval/101",
-          "accepted_at": "7c537f179",
-          "digest": "3f4b16acdd74d4be32e7cdc0e8e42f5402f0c1c8d90ae103b7c5616562dd8bda",
+          "accepted_by": "voc-eval/125",
+          "accepted_at": "f3f39985c",
+          "digest": "fefc1d0620603656bd48814ffbaeee5f7f47b71b4abbfa3d583a8240e54711b9",
           "verdict": "docs/test-verdicts/7.198.00/pytest-31ac89f2789f.md",
           "rejections": []
         },
@@ -7168,6 +7168,53 @@
           "rejections": []
         }
       ],
+      "exemption": null
+    },
+    {
+      "id": "7.219.00",
+      "aliases": [
+        "7.219.0"
+      ],
+      "title": "Phase 3's switch, slice S1c-a of the project plan (plumbing, no behaviour change): the participants' stores and the Documents Library's keys join the keyword guard, on the migration's critical path (…",
+      "source": {
+        "changelog": "7.219.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_every_call_passes_its_workspace",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/125",
+          "accepted_at": "f3f39985c",
+          "digest": "56228e7f19dc3904a577e272c1ab32656056add1fd04d02001647bd65a229358",
+          "verdict": "docs/test-verdicts/7.219.00/pytest-e31c38ba2f63.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_workspace_is_a_required_keyword[shared.participants_store]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/125",
+          "accepted_at": "f3f39985c",
+          "digest": "56228e7f19dc3904a577e272c1ab32656056add1fd04d02001647bd65a229358",
+          "verdict": "docs/test-verdicts/7.219.00/pytest-650935008644.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/125",
+          "accepted_at": "f3f39985c",
+          "digest": "56228e7f19dc3904a577e272c1ab32656056add1fd04d02001647bd65a229358",
+          "verdict": "docs/test-verdicts/7.219.00/pytest-eeffc905fd6b.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
       "exemption": null
     }
   ]

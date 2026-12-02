@@ -87,10 +87,10 @@ def _table() -> Any:
 # ── Project links ─────────────────────────────────────────────────────────────
 
 def _project_view(table: Any, project_id: str) -> dict[str, Any]:
-    list_ids, person_ids = project_links(table, project_id)
-    lists = get_lists(table, list_ids)
-    reach_ids = {pid for list_id in lists for pid in member_ids(table, list_id)} | set(person_ids)
-    everyone = get_people(table, reach_ids)
+    list_ids, person_ids = project_links(table, project_id, workspace=None)
+    lists = get_lists(table, list_ids, workspace=None)
+    reach_ids = {pid for list_id in lists for pid in member_ids(table, list_id, workspace=None)} | set(person_ids)
+    everyone = get_people(table, reach_ids, workspace=None)
     return {
         'lists': sorted((list_view(item) for item in lists.values()), key=lambda entry: str(entry.get('name'))),
         'people': sorted((person_view(everyone[pid]) for pid in person_ids if pid in everyone),
@@ -115,13 +115,14 @@ def post_project_participants(project_id: str):
     table = _table()
     sub = get_caller_subject(_event())
     list_ids = id_list(body.get('list_ids'), 'list_ids', LIST_PREFIX, MAX_LIST_IDS)
-    if len(get_lists(table, list_ids)) != len(list_ids):
+    if len(get_lists(table, list_ids, workspace=None)) != len(list_ids):
         raise NotFoundError(LIST_NOT_FOUND)
-    intake = collect_people(table, load_settings(table, engagement_config.brand_name()), body, created_by=sub)
+    intake = collect_people(table, load_settings(table, engagement_config.brand_name()), body, created_by=sub,
+                            workspace=None)
     for list_id in list_ids:
-        link(table, project_id, 'LIST', list_id, sub)
+        link(table, project_id, 'LIST', list_id, sub, workspace=None)
     for person_id in intake.person_ids:
-        link(table, project_id, 'PERSON', person_id, sub)
+        link(table, project_id, 'PERSON', person_id, sub, workspace=None)
     logger.info('Project participants linked', extra={'project_id': project_id, 'lists': len(list_ids),
                                                       'people': len(intake.person_ids)})
     return {**_project_view(table, project_id), 'created': intake.created, 'rejected': intake.rejected}
@@ -132,7 +133,7 @@ def post_project_participants(project_id: str):
 def unlink_project_list(project_id: str, list_id: str):
     project_id = require_project_access(_event(), project_id, LEVEL_EDIT, workspace=None)
     if is_id(list_id, LIST_PREFIX):
-        unlink(_table(), project_id, 'LIST', list_id)
+        unlink(_table(), project_id, 'LIST', list_id, workspace=None)
     return {'success': True}
 
 
@@ -141,7 +142,7 @@ def unlink_project_list(project_id: str, list_id: str):
 def unlink_project_person(project_id: str, person_id: str):
     project_id = require_project_access(_event(), project_id, LEVEL_EDIT, workspace=None)
     if is_id(person_id, PERSON_PREFIX):
-        unlink(_table(), project_id, 'PERSON', person_id)
+        unlink(_table(), project_id, 'PERSON', person_id, workspace=None)
     return {'success': True}
 
 
@@ -183,11 +184,11 @@ def _recipients(table: Any, body: Mapping[str, Any]) -> list[str]:
     """Every person of the named lists plus the named people, de-duplicated (lists first)."""
     list_ids = id_list(body.get('list_ids'), 'list_ids', LIST_PREFIX, MAX_LIST_IDS)
     person_ids = id_list(body.get('person_ids'), 'person_ids', PERSON_PREFIX, MAX_RECIPIENTS)
-    if len(get_lists(table, list_ids)) != len(list_ids):
+    if len(get_lists(table, list_ids, workspace=None)) != len(list_ids):
         raise NotFoundError(LIST_NOT_FOUND)
     ordered: dict[str, None] = {}
     for list_id in list_ids:
-        ordered.update(dict.fromkeys(member_ids(table, list_id, limit=MAX_RECIPIENTS + 1)))
+        ordered.update(dict.fromkeys(member_ids(table, list_id, limit=MAX_RECIPIENTS + 1, workspace=None)))
         if len(ordered) > MAX_RECIPIENTS:
             raise ValidationError('too_many_recipients')
     ordered.update(dict.fromkeys(person_ids))
@@ -230,7 +231,7 @@ def post_ask():
     fields = _ask_fields(body, event)
     table = _table()
     recipients = _recipients(table, body)
-    people = get_people(table, recipients)
+    people = get_people(table, recipients, workspace=None)
     if any(pid not in people for pid in body.get('person_ids') or ()):
         raise NotFoundError(PERSON_NOT_FOUND)
     recipients = [pid for pid in recipients if pid in people]
@@ -241,7 +242,7 @@ def post_ask():
     capped_sender = '' if is_admin(event) else sender
     _check_capacity(table, active, capped_sender)
     ask = create_ask(table, {**fields, **({CAP_SENDER_FIELD: capped_sender} if capped_sender else {})},
-                     recipients, sender)
+                     recipients, sender, workspace=None)
     participants_send.start(ask['ask_id'])
     logger.info('Ask created', extra={'ask_id': ask['ask_id'], 'recipients': len(recipients), 'active': active})
     return created({'ask': ask_view(ask)}, status_code=202)
@@ -290,7 +291,7 @@ def get_one_ask(ask_id: str):
     if isinstance(ask.get('project_id'), str) and not can_view_project(_event(), ask['project_id'], workspace=None):
         raise NotFoundError(ASK_NOT_FOUND)
     rows = recipient_rows(table, ask_id)
-    people = get_people(table, [str(row['person_id']) for row in rows])
+    people = get_people(table, [str(row['person_id']) for row in rows], workspace=None)
     return {'ask': ask_view(ask), 'recipients': [_recipient_view(row, people.get(str(row['person_id'])))
                                                  for row in rows]}
 

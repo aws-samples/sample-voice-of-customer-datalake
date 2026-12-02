@@ -18,6 +18,80 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.219.00] - 2026-12-02
+
+Phase 3's switch, slice S1c-a of [the project plan](docs/multi-workspace.md#the-project-plan-phase-3) (plumbing, no
+behaviour change): **the participants' stores and the Documents Library's keys join the keyword guard**, on the
+migration's critical path (M2 copies every family, so each family's store must name its scope first). No route
+changes its answer and no stored key changes.
+
+### Changed
+
+- **`workspace` is required in seven more stores**: `shared/participants_keys.py`, `participants_store.py`,
+  `participants_lists.py`, `participants_asks.py`, `participants_intake.py`, `participants_erasure.py` and
+  `shared/library_keys.py` lose their `workspace=None` default and join `GUARDED`
+  (`lambda/shared/test/test_project_workspace_keyword.py`), so a call that names no scope fails where it is made
+  instead of reaching the deployment's rows. The three that took the workspace by position, the keys'
+  `participants_index_pk` and `indexed_partitions` and the library's `listed_chunk_partitions`, take it keyword-only
+  (the two that also take a row, the row first); the workspace hard delete's owner lists call them through a lambda, as the library's
+  `library_pk` already was (`lambda/jobs/workspace_delete/sweeps.py`).
+- **Every caller names its scope**, the deployment's as before:
+  - the participants' list, people and project-link routes (`shared/participants_routes.py`, 25 calls;
+    `shared/participants_ask_routes.py`, 15), an ask's send (`shared/participants_send.py`, 1) and the board's promote
+    (`shared/feature_requests_promote.py`, 6) pass `workspace=None`: the engagement API has no workspace seam, so
+    they serve the deployment's people only, as they did;
+  - the two token mints (`participants_asks.py`) pass `workspace=None` to `remember_token`: the tokens are the asks'
+    (deployment-wide, `PARTICIPANT_ASKS_STORE`) and neither mint takes a workspace;
+  - the erasure's deployment path (`_erase_deployment`, `_delete_rows`), which takes no workspace and is reached only
+    when `erase_person`'s is None, passes `workspace=None` (4);
+  - the calls that hold a scope pass it on instead of a literal: the asks' person partition and `remember_token`'s
+    key after `require_deployment` (so always the deployment's), a list delete's deployment batch (under
+    `workspace is None`) and the keys' own index row.
+- **The ratchet** (`LITERAL_NONE`) rises once, by 53 in 6 modules (new entries for `feature_requests_promote.py` 6,
+  `participants_asks.py` 2, `participants_erasure.py` 4, `participants_routes.py` 25, `participants_send.py` 1;
+  `participants_ask_routes.py` from 8 to 23), each module's calls named in its note. Who lowers them: the
+  participants' route threading, a later phase.
+- Docs: `docs/multi-workspace.md` ticks S1c-a in the re-plan's S1c row, the 3h-S1c follow-up and the migration
+  table's participants and library rows.
+
+### Tests
+
+- `test_project_workspace_keyword.py`: the seven modules in `GUARDED`. Red first, run on a copy of e60e59184's tree
+  with only this test changed: 9 failed, 94 passed (`test_workspace_is_a_required_keyword` for each of the seven: 49
+  functions with a default, 3 public by position; `test_every_call_passes_its_workspace`: 63 production calls in 10
+  files, 3 of them handed on as values; `test_the_literal_nones_match_the_ratchet`); green after, 103 passed.
+- `test_ws_raw_access.py`: the participants' stores are on its accessor list (`PARTICIPANT_ACCESSORS`), so 51 of the
+  calls now spelling `workspace=None` are counted in its `project accessor(workspace=None)` kind, each module's
+  beside its entry (`participants_ask_routes.py` 8 to 23; new `feature_requests_promote.py` 6,
+  `participants_routes.py` 25, `participants_send.py` 1; `participants_asks.py` and `participants_erasure.py` 2
+  each); the keys' calls, which read nothing, are the keyword guard's alone. 49 passed.
+- The touched stores' and callers' tests: the five files above, 184 passed; the engagement, library, workspace
+  delete and export, retention and raw-access tests that reach these stores, 2922 passed (the one red was the
+  raw-access allowlist above, before its entries moved).
+- The tests that built the deployment's keys or called the stores with the default now name it, `workspace=None`
+  (55 calls, and 3 that passed a workspace by position in the keyword form, in 5 files: `api/test/test_engagement_attribution.py`, `api/test/test_library_routes.py`,
+  `jobs/retention/test/test_library_erasure.py`, `jobs/retention/test/test_participant_erasure.py`,
+  `shared/test/test_participants_workspace.py`, whose `indexed_partitions` and `participants_index_pk` calls take
+  the keyword form).
+
+### Tenet check
+
+Tenets touched: Trust (TENETS.md tenet 6, a workspace's data stays its own): a participants' or library store can no
+longer be called without its scope, so a call that forgets one fails before it reads or writes the deployment's people
+or library.
+
+- T1-T6: no route, key or stored row changes; the deployment's calls are spelled out. S1-S7: no request, partition or
+  read added. O1-O4 untouched.
+- The bet: the migration's prerequisite for these two families (M2 copies them only once every store names its
+  scope).
+
+What it is not: no route threading (the participants' routes stay the deployment's), not memory or agents (S1c-b) nor
+Radar and `category_gate.py` (S1c-c, the maintainers' decision); no change to the guard's rules. Left in 3h-S1c's
+list with no slice named yet: `company_context.py` and the memory extractor's and radar scan's handlers (the lead
+places them). Follow-up: `shared/participants_tables.py` (the participants' workspace layer: `scoped_rows`,
+`rows_by_id_in`, `delete_many`, `unlist_if_empty`, `transact`) takes `workspace` by position with no default, so no
+call can leave it out, but it is not in `GUARDED`: a later slice adds it or the guard says why it stays out.
+
 ## [7.218.00] - 2026-12-02
 
 A rewording of a kept claim is no longer flagged as a contradiction. The refresh's wording is listed beside the claim,

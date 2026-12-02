@@ -17,6 +17,9 @@ In the raw-data bucket (customer-managed key, versioned), never under ``raw/`` (
 and under ``ws/{ws}/`` in a workspace. Neither key ends in a file extension: the product-doc extractor's
 notifications fire on ``ws/`` objects by suffix (``.md``, ``.txt``, ``.png``, …: lib/stacks/core-product-doc-extractor.ts),
 and a library object must never invoke it.
+
+Every key that depends on the scope takes ``workspace`` keyword-only with no default (since 7.219.00, S1c-a: the
+store guard, shared/test/test_project_workspace_keyword.py); the deployment's library says ``workspace=None``.
 """
 from __future__ import annotations
 
@@ -47,20 +50,20 @@ def is_item_id(value: object) -> bool:
     return isinstance(value, str) and ITEM_ID_PATTERN.fullmatch(value) is not None
 
 
-def library_pk(*, workspace: WorkspaceScope | None = None) -> str:
+def library_pk(*, workspace: WorkspaceScope | None) -> str:
     """The library's partition: ``LIBRARY``, ``WS#{ws}#LIBRARY`` in a workspace."""
     return scoped_pk(workspace, LIBRARY_PK)
 
 
-def item_key(item_id: str, *, workspace: WorkspaceScope | None = None) -> dict[str, str]:
+def item_key(item_id: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
     return {'pk': library_pk(workspace=workspace), 'sk': f'{ITEM_SK_PREFIX}{item_id}'}
 
 
-def slug_key(slug: str, *, workspace: WorkspaceScope | None = None) -> dict[str, str]:
+def slug_key(slug: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
     return {'pk': library_pk(workspace=workspace), 'sk': f'{SLUG_SK_PREFIX}{slug}'}
 
 
-def chunks_pk(item_id: str, *, workspace: WorkspaceScope | None = None) -> str:
+def chunks_pk(item_id: str, *, workspace: WorkspaceScope | None) -> str:
     """An item's passages: ``LIBRARY_CHUNKS#{item}``, ``WS#{ws}#LIBRARY_CHUNKS#{item}`` in a workspace."""
     return scoped_pk(workspace, f'{LIBRARY_CHUNKS_PREFIX}{item_id}')
 
@@ -70,24 +73,24 @@ def chunk_sk(index: int) -> str:
     return f'{CHUNK_SK_PREFIX}{index:05d}'
 
 
-def library_prefix(*, workspace: WorkspaceScope | None = None) -> str:
+def library_prefix(*, workspace: WorkspaceScope | None) -> str:
     """Every library object of the scope starts with this: ``library/``, ``ws/{ws}/library/``."""
     return scoped_object_key(workspace, _OBJECT_FOLDER)
 
 
-def item_object_prefix(item_id: str, *, workspace: WorkspaceScope | None = None) -> str:
+def item_object_prefix(item_id: str, *, workspace: WorkspaceScope | None) -> str:
     return f'{library_prefix(workspace=workspace)}{item_id}/'
 
 
-def original_key(item_id: str, *, workspace: WorkspaceScope | None = None) -> str:
+def original_key(item_id: str, *, workspace: WorkspaceScope | None) -> str:
     return f'{item_object_prefix(item_id, workspace=workspace)}original'
 
 
-def extracted_key(item_id: str, *, workspace: WorkspaceScope | None = None) -> str:
+def extracted_key(item_id: str, *, workspace: WorkspaceScope | None) -> str:
     return f'{item_object_prefix(item_id, workspace=workspace)}extracted'
 
 
-def listed_chunk_partitions(workspace: WorkspaceScope, row: Mapping[str, object]) -> list[str]:
+def listed_chunk_partitions(row: Mapping[str, object], *, workspace: WorkspaceScope) -> list[str]:
     """The passages' partition an item row of ``workspace``'s library names (``ITEM#{id}`` → its
     ``LIBRARY_CHUNKS#{id}``); none for its slug guards and count (the hard delete's owner list:
     jobs/workspace_delete/sweeps.py)."""

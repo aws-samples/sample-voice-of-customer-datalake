@@ -36,7 +36,7 @@ def test_items_that_hold_the_address_are_listed_and_nothing_changes(aws, worker_
 
     job, audit = erasure_rows(aws, JOB_ID)
     assert sorted(job['files_needing_review']['keys']) == sorted(audit['files_needing_review']['keys']) == sorted([
-        original_key(HOLDS), original_key(NAMED, workspace=A)])
+        original_key(HOLDS, workspace=None), original_key(NAMED, workspace=A)])
     assert sorted(job['files_not_checked']['keys']) == sorted([original_key(PENDING, workspace=A),
                                                                original_key(UNREADABLE, workspace=A)])
     library_rows = sorted(str(row) for row in aws['projects'].scan()['Items'] if 'item_id' in row)
@@ -58,6 +58,6 @@ def test_an_item_whose_maker_or_editor_is_named_by_the_address_is_listed(aws, wo
     _erase_by_email(aws, worker_context)
 
     job, _audit = erasure_rows(aws, JOB_ID)
-    assert sorted(job['files_needing_review']['keys']) == sorted([original_key(HOLDS),
+    assert sorted(job['files_needing_review']['keys']) == sorted([original_key(HOLDS, workspace=None),
                                                                   original_key(NAMED, workspace=A)])
     assert sorted(str(row) for row in aws['projects'].scan()['Items']) == before

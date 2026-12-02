@@ -57,7 +57,7 @@ def client_origin(body: Mapping[str, Any]) -> str:
 
 
 def collect_people(table: Any, settings: Mapping[str, Any], body: Mapping[str, Any], *, created_by: str,
-                   workspace: WorkspaceScope | None = None) -> Intake:
+                   workspace: WorkspaceScope | None) -> Intake:
     """Resolve ``person_ids`` (404 for an unknown one) and ``people`` (created as needed, with the body's
     ``origin``), de-duplicated; in ``workspace`` when given (the people of that workspace only)."""
     origin = client_origin(body)
