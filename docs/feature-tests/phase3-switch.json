@@ -7917,6 +7917,29 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.224.01",
+      "aliases": [
+        "7.224.1"
+      ],
+      "title": "Records only, no product change: the b- live checks of 7.218.00 and 7.223.00, kept as evidence.",
+      "source": {
+        "changelog": "7.224.01",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Records only (docs/live-checks/7.218.00/ and 7.223.00/, the CHANGELOG, the version files and the stack baseline's version hashes): no product code or test changes, so no unit, e2e or regression test exists to pin it.",
+        "proposed_by": "voc-lead-3h/live-7224",
+        "reviewed_by": "voc-eval/132",
+        "reviewed_at": "d97bd7a75"
+      }
     }
   ]
 }

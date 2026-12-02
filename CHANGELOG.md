@@ -18,6 +18,34 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.224.01] - 2026-12-02
+
+Records only, no product change: the b- live checks of 7.218.00 and 7.223.00, kept as evidence.
+
+### Changed
+
+- **7.218.00's live check** (`docs/live-checks/7.218.00/b-run-01M8TR1E5S99NJBNEWW4B0RHVF.md`): b- at f3f39985c,
+  run 01M8TR1E5S99NJBNEWW4B0RHVF. P3 passed (calculator v7: no flags, three rewordings listed under their own
+  section). The run also found the map step's fan-out bug, fixed in 7.223.00, and citations at wrong lines, which
+  did not recur in the next run; the citations fix that checks them is still to land.
+- **7.223.00's live check** (`docs/live-checks/7.223.00/b-run-01M8V6RFSDHM52JPCK331BA2ZT.md`): b- at 1a008d39b, run
+  01M8V6RFSDHM52JPCK331BA2ZT. The run passed: the coordinator fanned out calculator and tests, one mapper each, both
+  drafted, the drop log carrying no claim text. The coordinator listed both packages by itself, so 7.223.00's union
+  of the packages with a pack had nothing to add and was not exercised; its unit tests are its proof. It found further notes lost (ranged citations, root files,
+  claims left thin after stripping), which go to the next knowledge slice.
+- **Neither is a gate record.** A live verdict closes only a reviewed live-only exemption's e2e layer, and both
+  releases' layers are closed otherwise: 7.218.00's by its mock e2e, 7.223.00's (a fix) by its accepted regression
+  test. So these are evidence beside the CHANGELOG, not `live-verdict.md` records. The reports are the operator's,
+  with local paths and the deployment's address left out; the evidence files they name (screenshots, logs, the
+  documents read) stay with the operator, outside the repository.
+
+### Tenet check
+
+- Advanced: D4 (each release's behaviour on a real deployment is written down, with its run). Held: D1 (the
+  reports kept as written, apart from what a public repo leaves out) and 4. Untouched (no product change): 1-3, 5-7,
+  D2, D3 and D5-D8. What it is not: no change to the gate, the product or any record of another item. The reports
+  leave out the operator's own decisions and notes, local paths, the deployment's address and other workloads' names.
+
 ## [7.224.00] - 2026-12-02
 
 Phase 3's switch, slice S1c-b of [the project plan](docs/multi-workspace.md#the-project-plan-phase-3) (plumbing, no
