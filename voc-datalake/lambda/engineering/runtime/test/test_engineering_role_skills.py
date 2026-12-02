@@ -274,6 +274,9 @@ def test_an_output_needs_the_sessions_commit_and_a_task_keeps_at_most_its_boards
 
 def test_the_mappers_notes_are_a_shard_the_reduce_reads(tmp_path):
     w = world(tmp_path, role='mapper')
+    # (the citations fix: a note's path:line names a line of the checkout, which the harness now checks)
+    (tmp_path / 'repo' / 'src' / 'handlers').mkdir()
+    (tmp_path / 'repo' / 'src' / 'handlers' / 'a.py').write_text('def handle(event):\n    check(event)\n    ...\n')
     note = {'kind': 'convention', 'subject': 'input validation', 'claim': 'Every handler validates its input first.',
             'citations': ['src/handlers/a.py:3']}
     key = json.loads(w.session.tools.call('write_notes', {'package': 'src', 'shard': 'handlers',

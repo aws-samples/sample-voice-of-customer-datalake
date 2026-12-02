@@ -53,7 +53,9 @@ from engineering.runtime.harness import gate_tools, issues, library_tools, revie
 from engineering.runtime.harness.coordinator import Built, Record, Tool, answered, bounded, listed, optional, post_for
 from engineering.runtime.harness.review_tools import harness_git
 from engineering.runtime.harness.transcript import already_written
+from engineering.runtime.harness.workspace import OutsideCheckout
 from engineering.runtime.outputs import (
+    CAMEL,
     FINDING_FILE,
     FINDING_SCHEMA,
     GATE_SCHEMA,
@@ -66,7 +68,9 @@ from engineering.runtime.outputs import (
     SEVERITIES,
     STOP_REASON,
     encode_package,
+    is_cited_path,
     is_submitted_patch,
+    lines_of,
     run_branch,
 )
 
@@ -167,6 +171,111 @@ def _note(item: Mapping[str, Any], package: str) -> dict[str, Any]:
     return {'schema': NOTE_SCHEMA, 'kind': item['kind'], 'package': package,
             'subject': _text(item, 'subject', 80, required=False), 'claim': _text(item, 'claim', MAX_CLAIM),
             'citations': list(citations)}
+
+
+#: (the citations fix) Where a cited line may lie from a line where an identifier the claim names occurs: a name is used
+#: on its own line, and a claim about it may cite the body after it (a function's, a class's), so at most
+#: ``BEFORE_LINES`` before and ``AFTER_LINES`` after. The b- check's v7 cited 2 to 4 lines before the code it meant.
+BEFORE_LINES: Final = 1
+AFTER_LINES: Final = 15
+MAX_CITATION_PROBLEMS: Final = 20
+#: A code identifier a claim names: a call (`divide()`), a snake_case name (`percent_of`) or, in backticks only, a
+#: CamelCase one (`` `ValueError` ``): prose names products that way ("TypeScript", "GitHub"; review round 2). A
+#: name after a dot, a ``/`` or a ``:`` is a member's, a path's or a module's part: its own definition may be anywhere.
+_IDENTIFIER: Final = re.compile(r'(?<![\w./:])[A-Za-z_]\w*(?:\(\))?')
+_CODE_SPAN: Final = re.compile(r'`([^`\n]*)`')
+#: The citations the run's end keeps (knowledge/notes.py ``CitationRules``) besides ``path:line``: a full commit sha
+#: (runtime/checkpoints.py's ``SHA``) and a review comment's URL (its host's own shape, checked there).
+
+
+def _identifiers(claim: str) -> list[str]:
+    """The code identifiers ``claim`` names, each once, in order (their bare names: `divide()` is `divide`)."""
+    in_code = {token for span in _CODE_SPAN.findall(claim) for token in _IDENTIFIER.findall(span)}
+    found = (token for token in _IDENTIFIER.findall(claim)
+             if token.endswith('()') or '_' in token.strip('_') or (CAMEL.search(token) and token in in_code))
+    return list(dict.fromkeys(token.removesuffix('()') for token in found))
+
+
+#: A definition line: Python's, JavaScript's and TypeScript's, Rust's, Go's, Java's and Kotlin's, with the words
+#: that may come before (``export default async function``, ``pub(crate) fn``, ``public static class``).
+_DEFINITION: Final = re.compile(r'\s*(?:(?:export|default|async|pub(?:\([\w:]+\))?|public|private|protected|static'
+                                r'|abstract|final|unsafe|const)\s+)*'
+                                r'(?:def|class|function|fn|func|impl|struct|enum|interface|trait|fun)\b')
+
+
+def _near(cited: int, occurs: int, lines: Sequence[str]) -> bool:
+    """A cited line is at an occurrence of a name: at most ``BEFORE_LINES`` before it or ``AFTER_LINES`` after it, or
+    a definition line (``_DEFINITION``) at most ``AFTER_LINES`` above it (a claim about a function may cite its
+    ``def``; review round 1)."""
+    if occurs - BEFORE_LINES <= cited <= occurs + AFTER_LINES:
+        return True
+    return cited < occurs <= cited + AFTER_LINES and bool(_DEFINITION.match(lines[cited - 1]))
+
+
+def _occurs(name: str, lines: Sequence[str]) -> list[int]:
+    """The 1-based lines of ``lines`` where ``name`` occurs as a whole identifier."""
+    word = re.compile(rf'(?<![\w]){re.escape(name)}(?![\w])')
+    return [n for n, line in enumerate(lines, start=1) if word.search(line)]
+
+
+def _cited_line(citation: str, texts: dict[str, list[str] | None],
+                read: Callable[[str], str]) -> tuple[str, int] | str | None:
+    """A citation's file and line when it names a line of the checkout (``texts`` keeps each file read, ``None`` for
+    one the checkout does not hold), what is wrong with it otherwise, and ``None`` for a sha or a URL (not checked
+    further here)."""
+    if citation.startswith('https://') or SHA.fullmatch(citation):
+        return None
+    path, _, number = citation.rpartition(':')
+    if not path or not (number.isascii() and number.isdigit()):
+        return 'cite one line as path:line (no range), a full commit sha or a review comment\'s URL'
+    if not is_cited_path(path) or '.' in path.split('/'):
+        # (the run's end drops any other path unseen; a "." segment names no listed path: review round 2)
+        return ('name the path as the checkout does: letters, digits and _ . / @ + - only, relative, no ./, // '
+                'or ..')
+    if path not in texts:
+        try:
+            texts[path] = lines_of(read(path))
+        except (OutsideCheckout, FileNotFoundError):
+            # (a folder that is not there raises FileNotFoundError, not OutsideCheckout: review round 1)
+            texts[path] = None
+    lines = texts[path]
+    if lines is None:
+        return 'no such file in the checkout'
+    if int(number) == 0:
+        return 'lines are numbered from 1'
+    if int(number) > len(lines):
+        return f'past the file\'s end (it has {len(lines)} lines)'
+    return path, int(number)
+
+
+def citation_problems(rows: Sequence[Mapping[str, Any]], read: Callable[[str], str]) -> list[str]:
+    """(the citations fix, the b- check of 7.218.00, where a mapper cited divide's zero check 5 lines off) What is
+    wrong with the notes' ``path:line`` citations against the checkout (``read``: a file's text; ``OutsideCheckout``
+    when there is none): a file that is not the checkout's, a line past its end, and a code identifier the claim names
+    that occurs in a cited file but where none of the note's citations of that file lies near (``_near``: around an
+    occurrence, or the definition line above it; naming the lines where it does occur), and a citation of none of the
+    shapes the run's end keeps (a range, a bare path: it would drop the citation unseen; review round 2). A commit's
+    sha and a comment's URL are not checked further here. Empty: every citation holds."""
+    problems: list[str] = []
+    texts: dict[str, list[str] | None] = {}
+    for index, row in enumerate(rows, start=1):
+        cited: dict[str, list[int]] = {}
+        for citation in row['citations']:
+            line = _cited_line(citation, texts, read)
+            if isinstance(line, str):
+                problems.append(f'note {index}: {citation}: {line}')
+            elif line is not None:
+                cited.setdefault(line[0], []).append(line[1])
+        for name in _identifiers(str(row['claim'])):
+            for path, numbers in cited.items():
+                lines = texts[path] or []
+                where = _occurs(name, lines)
+                if where and not any(_near(n, w, lines) for n in numbers for w in where):
+                    problems.append(f'note {index}: {name} is not at its citations of {path} '
+                                    f'({", ".join(map(str, numbers))}); it is on line(s) '
+                                    f'{", ".join(map(str, where[:10]))} (or add a citation of the definition line of the body '
+                                    'it is in)')
+    return problems[:MAX_CITATION_PROBLEMS]
 
 
 def _lines(rows: Sequence[Mapping[str, Any]]) -> bytes:
@@ -362,6 +471,13 @@ def _output_handlers(context: Built, result: Callable[..., Built]
         package = context.brief.shard or typed
         key = shard_key(context, package, str(arguments.get('shard', '')))
         rows = [_note(item, package or '.') for item in _items(arguments, 'notes')]
+        # (the citations fix) every path:line checked against the checkout before anything is written; a problem
+        # refuses the call, naming each, so the model re-cites and calls again (no correction of the harness's own:
+        # which line a claim means is the claim's)
+        problems = citation_problems(rows, context.workspace.read)
+        if problems:
+            raise ValueError('nothing was written; re-cite these by the numbers read_file shows (or narrow the claim '
+                             'to what its lines hold), then call again: ' + '; '.join(problems))
         # (a mapper typing another package than its task's is overridden, and its task's progress says so)
         mislabelled = bool(context.brief.shard) and typed.rstrip('/') not in ('', package)
         return record(key, _lines(rows), f'{len(rows)} notes under {package}, not under {typed[:80]!r} as given'

@@ -29,6 +29,7 @@ from engineering.knowledge.workspaces import ROOT
 from engineering.quality_gate.text import redact
 from engineering.runtime.outputs import NOTE_KINDS as KINDS
 from engineering.runtime.outputs import NOTE_SCHEMA as SCHEMA
+from engineering.runtime.outputs import is_cited_path
 from engineering.workspace.findings import schema_line
 from engineering.workspace.layout import SHA
 from shared.pii_redaction import redact_text
@@ -40,7 +41,6 @@ MAX_SUBJECT = 80
 MAX_CITATIONS = 8
 MAX_LINE_BYTES = 8 * 1024
 MAX_NOTES = 200
-_PATH = re.compile(r'[A-Za-z0-9_./@+-]{1,300}\Z')
 #: A subject: a few lower-case words (a note's here, an agent memory's in engineering/agent_memory/model.py).
 SUBJECT = re.compile(r'[a-z0-9][a-z0-9 ._-]{0,79}\Z')
 _GITHUB_COMMENT = re.compile(r'/pull/[1-9][0-9]{0,9}#(?:discussion_r|issuecomment-|pullrequestreview-)[1-9][0-9]{0,19}\Z')
@@ -78,7 +78,7 @@ class CitationRules:
         # A path is repository text too: one that reads as personal data (an e-mail address) is not cited.
         shown = (self.lines or {}).get(path)
         return (line.isdigit() and redact_text(path).text == path and 0 < int(line) <= 10_000_000
-                and _PATH.fullmatch(path) is not None and '..' not in path.split('/') and '' not in path.split('/')
+                and is_cited_path(path)
                 and (self.paths is None or path in self.paths)
                 and (shown is None or shown[0] <= int(line) <= shown[1]))
 

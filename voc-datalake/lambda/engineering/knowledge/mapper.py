@@ -20,6 +20,7 @@ from engineering.knowledge.notes import KINDS, SCHEMA, CitationRules, NoteBatch,
 from engineering.knowledge.shards import Shard, ShardItem
 from engineering.quality_gate.models import ModelClient, ModelRequest
 from engineering.quality_gate.text import clip, data_block, nonce
+from engineering.runtime.outputs import lines_of
 from shared.model_config import SURFACE_DEFAULTS
 
 #: Mapping is many small calls: the cheap high-volume model (the engineering agents' own mapper surface is planned;
@@ -44,13 +45,9 @@ def line_count(text: str) -> int:
 
 
 def _lines(text: str) -> list[str]:
-    """``text``'s lines as git and editors number them: split at ``\\n`` only (a form feed, a lone ``\\r`` or a
-    Unicode line separator stays inside its line; ``str.splitlines`` would split there), a CRLF's ``\\r`` dropped,
-    and no empty line after a final newline."""
-    lines = text.split('\n')
-    if lines and lines[-1] == '':
-        lines.pop()
-    return [line.removesuffix('\r') for line in lines]
+    """``text``'s lines as git and editors number them (``runtime.outputs.lines_of``: the harness's numbered read and
+    its notes' citation check share the one rule)."""
+    return lines_of(text)
 
 
 @dataclass(frozen=True)

@@ -414,6 +414,10 @@ def test_a_mappers_tool_server_writes_its_notes_under_its_tasks_package_which_th
             return replace(super().brief(run_id=run_id, task_id=task_id), shard='tests')
 
     env = _env(tmp_path, VOC_ROLE='mapper', VOC_AGENT_ID='mapper-3', VOC_SHARD='src')
+    # (the citations fix: each checkout holds the lines its notes cite, which the harness now checks)
+    for checkout, cited in ((tmp_path, 'tests/test_calc.py'), (tmp_path / 'unmapped', 'src/a.py')):
+        (checkout / cited).parent.mkdir(parents=True, exist_ok=True)
+        (checkout / cited).write_text('def test_add():\n    assert add(1, 2) == 3\n')
     harness = build_session(env, s3=s3, ports=_ports(Mapped()), runner=FakeRunner(), checkout=str(tmp_path))
     handed = harness_main._tool_environment(env, harness.context)
     assert handed.get('VOC_SHARD') == 'tests'

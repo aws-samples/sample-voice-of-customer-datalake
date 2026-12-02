@@ -18,6 +18,106 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.225.00] - 2026-12-02
+
+A mapper cites the lines it read: its read shows each line's number, and its notes' citations are checked against
+the checkout before they are written (the Mac's live check of 7.218.00, run 01M8TR1E: calculator v7 cited divide's zero check at ops.py 13-16 and percent_of at 19-21, where the file has them at 18-19 and
+23-25).
+
+### Fixed
+
+- **What went wrong:** the harness's `read_file` gave the model a file's raw text, with no line numbers, so a live
+  mapper counted lines itself to cite `path:line`, and miscounted. The session's mapper (`knowledge/mapper.py`)
+  numbers every line, so its tests never showed it.
+  - Nothing checked a citation on the harness's path: `write_notes` checked only its shape, and the run's end has no
+    file list. v1's and v6's counts happened to be right.
+- **The mapper's read numbers each line** (`runtime/harness/tools.py`, `NUMBERED_ROLES`). Each line is shown as
+  `<n>| <line>`, numbered as git numbers it (`runtime/outputs.lines_of`, now the one rule of the numbered read, the
+  check below and the session's mapper).
+  - Any role may ask for numbers with `numbered`.
+  - Every other role reads the text as it is, so a fixer never writes numbers back into a file.
+  - The mapper reads numbered whatever it asks, so its skill needs no change (the shape first agreed had the mapper
+    ask with `numbered: true`).
+- **`write_notes` checks every `path:line` against the checkout** before anything is written
+  (`role_tools.citation_problems`). It refuses:
+  - a citation of no file of the checkout;
+  - a line past a file's end, or line 0 ("lines are numbered from 1");
+  - a citation of none of the shapes the run's end keeps: a range (`ops.py:18-19`), a bare path, or a path the
+    run's end refuses (a space or another character outside `[A-Za-z0-9_./@+-]`, absolute, an empty, `.` or `..`
+    segment). The run's end (`knowledge/notes.CitationRules`) would drop it unseen, the same silent loss (review
+    round 2). Its path rule now lives in `runtime/outputs.is_cited_path`, which both read, unchanged for the run's
+    end;
+  - a citation far from every line where a code identifier the claim names occurs in that file. An identifier is a
+    call `divide()`, a snake_case name, or a CamelCase name in backticks only (prose names products in CamelCase,
+    "TypeScript", "GitHub": review round 2); a name after a dot, a `/` or a `:` (`self.read_all`,
+    `os.path.join`, `src/my_module/x.py`, `crate::my_module`) is not checked, since its definition may be
+    anywhere. A note holds when one of its citations of the file is near
+    one occurrence. Near means at most 1 line before (`BEFORE_LINES`) or 15 after (`AFTER_LINES`): a name is used
+    on its line, and a claim about it may cite its body after it. A definition line also covers the body below it,
+    up to 15 lines, so a claim about a function may cite its `def` (review round 1): `def`, `class`, `function`,
+    `fn`, `func`, `fun`, `impl`, `struct`, `enum`, `interface` and `trait`, after `export`, `default`, `async`,
+    `pub(crate)`, `public`, `static` and the like (the final go of round 1). v7's percent_of note cited 2 to 4 lines before the code it meant.
+  - The refusal names each problem, and, for an identifier, the lines where it does occur, saying that the
+    definition line of the body it is in may be cited as well. It asks the model to re-cite by the numbers its read shows,
+    or narrow the claim to what its lines hold, and call again: the normal tool-error loop. Nothing is written until
+    every citation holds, and the harness corrects nothing: which line a claim means is the claim's to say.
+  - A missing file and a missing folder both read "no such file in the checkout" (a missing folder raised
+    `FileNotFoundError` past the checkout check: review round 1).
+  - A full commit sha and a comment's URL are not checked further here (the run's end checks them).
+- **What the check does not catch:** v7's zero-division note passes as written, since one of its citations, line
+  16, is divide's own `def`. The numbered read is what fixes that count; the check stops a citation that names no
+  line of the code it claims.
+
+### Upgrade notes
+
+- **Rebuild and push the four engineering images (v7224 or later), then deploy their digests**, as for 7.216.00. The
+  numbered read and the citation check are the harness's and run in the images. The Mac's b- check needs v7224+
+  images.
+
+### Tests
+
+- `runtime/test/test_engineering_citations.py` (new), on b-'s `calculator/ops.py` as the Mac read it:
+  - `test_the_b_checks_shifted_citations_are_refused_naming_where_the_code_is`: v7's two notes written together are
+    refused for the percent_of note, naming lines 23-24; the zero note, citing divide's `def`, is not named; nothing
+    written. Red with the check off (the code before).
+  - `test_a_definitions_line_covers_the_body_below_it`;
+  - `test_a_citation_is_near_a_name_from_one_line_before_to_fifteen_after`: one before, fifteen after, sixteen after
+    (refused); `test_two_lines_before_a_name_is_not_at_it`; `test_a_name_after_a_dot_is_not_checked`;
+  - `test_the_right_lines_are_written`;
+  - `test_the_mappers_read_shows_each_lines_number`;
+  - `test_another_roles_read_is_the_text_as_it_is_unless_it_asks_for_numbers`;
+  - `test_a_citation_of_no_line_of_the_checkout_is_refused`: past the end, line 0, a range, a bare path, no such
+    file, no such folder, outside, absolute, a `.` segment, an empty segment, a space;
+  - `test_a_path_the_run_s_end_keeps_is_taken`: `@`, `+` and `-` in a path;
+  - `test_a_camelcase_name_is_checked_only_in_backticks`: prose, in backticks;
+  - `test_a_definition_line_is_known_in_each_language`: TypeScript, Rust (`pub(crate) fn`, `impl`), Java, Go,
+    Kotlin, Python, each with its name fifteen lines below;
+  - `test_a_definition_line_covers_fifteen_lines_below_it_and_no_more`;
+  - `test_a_name_in_a_path_or_after_a_module_is_not_checked`;
+  - `test_at_most_twenty_problems_are_named`;
+  - `test_the_refusal_says_the_definition_line_may_be_cited`;
+  - `test_a_commits_sha_and_a_comments_url_are_not_checked_here`;
+  - `test_lines_are_numbered_as_git_numbers_them`: CRLF, a form feed, a lone CR, the final newline.
+- **Two existing tests change, their checkouts now holding the lines their notes cite**, which the check requires:
+  - `test_engineering_role_skills.py::test_the_mappers_notes_are_a_shard_the_reduce_reads`;
+  - `test_engineering_harness_main.py::test_a_mappers_tool_server_writes_its_notes_under_its_tasks_package_which_the_runs_end_reads`.
+  - Their assertions are unchanged.
+- Each rule has a one-part break that turns a test red at its own assertion (34 breaks: the numbered read, the
+  window's four bounds, the definition rule's words, prefixes and window, the name filter's dot, slash, colon and
+  backticks, each shape and file check, a path character refused, the 20-problem cap, the 64-character sha, the line rule). The engineering and agents tests pass (9374).
+- No e2e: no screen shows a mapper's read or its citations.
+
+### Tenet check
+
+- **Advanced:**
+  - 2 (methodology): an artifact cites its evidence, and a citation now names the line it means.
+  - D4: a claim traces to the right lines of its source.
+- **Held:** D8 (the check reads the agent's own checkout only); 4 (the rule is the harness's, not a screen's); 7 (no
+  new resource or call: the check reads the files the mapper already reads).
+- 1, 3, 5, 6, D1-D3 and D5-D7 untouched.
+- **What it is not:** no correction by the harness, no new read path, no check at the approval step. The skill text is
+  unchanged.
+
 ## [7.224.01] - 2026-12-02
 
 Records only, no product change: the b- live checks of 7.218.00 and 7.223.00, kept as evidence.

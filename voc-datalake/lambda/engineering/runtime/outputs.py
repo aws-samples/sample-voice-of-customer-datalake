@@ -93,6 +93,40 @@ def review_verdict(record: object) -> tuple[str, str]:
     return str(record['verdict']), first[:MAX_REVIEW_REASON]
 
 
+#: A CamelCase boundary (a lower-case letter then a capital), which marks a token as a code name: the reduce's value
+#: cues (knowledge/reduce.py) and the notes' citation check (harness/role_tools.py) share it. It lives here because the
+#: agent images ship this module and not the knowledge package's reduce.
+CAMEL: Final = re.compile(r'[a-z][A-Z]')
+
+
+def lines_of(text: str) -> list[str]:
+    """``text``'s lines as git and editors number them (a note's ``path:line`` names one of them, counted from 1):
+    split at ``\\n`` only (a form feed, a lone ``\\r`` or a Unicode line separator stays inside its line;
+    ``str.splitlines`` would split there), a CRLF's ``\\r`` dropped, and no empty line after a final newline. The one
+    rule of the harness's numbered read (``read_file``), its notes' citation check (``write_notes``) and the session's
+    mapper (knowledge/mapper.py)."""
+    lines = text.split('\n')
+    if lines and lines[-1] == '':
+        lines.pop()
+    return [line.removesuffix('\r') for line in lines]
+
+
+#: A note's cited path (``path:line``) as the run's end keeps it (knowledge/notes.py ``CitationRules``) and the
+#: harness's ``write_notes`` checks it: path characters only, relative, no empty or ``..`` segment.
+CITED_PATH: Final = re.compile(r'[A-Za-z0-9_./@+-]{1,300}\Z')
+
+
+def is_cited_path(path: str) -> bool:
+    """Whether ``path`` has the shape a note's citation keeps (``CITED_PATH``, no empty or ``..`` segment)."""
+    parts = path.split('/')
+    return CITED_PATH.fullmatch(path) is not None and '..' not in parts and '' not in parts
+
+
+def numbered(text: str, first: int = 1) -> str:
+    """``text`` with each line shown as ``<n>| <line>``, from ``first``, as a citation names it (``lines_of``)."""
+    return '\n'.join(f'{n:>6}| {line}' for n, line in enumerate(lines_of(text), start=first))
+
+
 def encode_package(package: str) -> str:
     """A package path as one key segment (workspace/layout.py checks and decodes it): every UTF-8 byte outside
     ``[A-Za-z0-9_-]`` as ``=XX``, and a leading ``_`` too (only the artifact kinds begin with one)."""

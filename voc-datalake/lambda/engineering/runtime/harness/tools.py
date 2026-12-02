@@ -60,6 +60,7 @@ from engineering.runtime.harness.transcript import Transcript, tool_kind
 from engineering.runtime.harness.waiting import Waiter, finish_refusal
 from engineering.runtime.harness.workspace import OutsideCheckout, Workspace
 from engineering.runtime.interface import CODE_ROLES
+from engineering.runtime.outputs import numbered
 
 MAX_RUN_SECONDS: Final = 60 * 60
 MAX_ARGV: Final = 64
@@ -360,8 +361,16 @@ _ARGV: Final = {'type': 'array', 'items': {'type': 'string'},
 _TIMEOUT: Final = {'type': 'integer', 'description': f'Seconds, at most {MAX_RUN_SECONDS}.'}
 _TEXT: Final = {'type': 'string'}
 
+#: (the citations fix) The roles whose read_file always numbers its lines: those that cite ``path:line`` (the mapper's
+#: notes), so a citation is the number shown, never a count of the model's own. Any role may ask for numbers
+#: (``numbered``); every other role reads the text as it is, so a fixer never writes numbers back into a file.
+NUMBERED_ROLES: Final = frozenset({'mapper'})
+
 READ_TOOLS: Final = (
-    ToolSpec('read_file', 'Read one file of the checkout.', {'path': _PATH}, ('path',)),
+    ToolSpec('read_file', 'Read one file of the checkout. With `numbered`, each line is shown as `<n>| <line>`, '
+             'numbered as git numbers it: cite `path:line` by those numbers.',
+             {'path': _PATH, 'numbered': {'type': 'boolean', 'description': 'Show each line with its number.'}},
+             ('path',)),
     ToolSpec('list_files', 'List a directory of the checkout ("" for its root).', {'path': _PATH}),
     ToolSpec('report_progress', 'Say what you have done and are doing now; call it after each step.',
              {'step': _TEXT}, ('step',)),
@@ -455,7 +464,11 @@ class ToolBox:
 
     def _read(self, arguments: Mapping[str, Any]) -> ToolResult:
         path = str(arguments.get('path', ''))
-        return ToolResult(self.context.data(f'file:{path}', self.context.workspace.read(path)))
+        text = self.context.workspace.read(path)
+        if arguments.get('numbered') is True or self.context.role in NUMBERED_ROLES:
+            # (the citations fix, the b- check of 7.218.00: the mapper counted lines itself and cited 4-5 off)
+            text = numbered(text)
+        return ToolResult(self.context.data(f'file:{path}', text))
 
     def _list(self, arguments: Mapping[str, Any]) -> ToolResult:
         path = str(arguments.get('path', '') or '')

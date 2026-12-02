@@ -63,6 +63,7 @@ from engineering.knowledge.render_docs import ESCAPED as _ESCAPED
 from engineering.knowledge.render_docs import PACK_SCHEMA, TITLES
 from engineering.knowledge.workspaces import KINDS as PACKAGE_KINDS
 from engineering.knowledge.workspaces import ROOT, Package
+from engineering.runtime.outputs import CAMEL
 from engineering.workspace.layout import SHA
 
 #: (7.218.00) What tells an opposing claim from a rewording (``opposes``). English only: the claims a mapper writes
@@ -105,8 +106,6 @@ _TOKEN: Final = re.compile(r"\.?[A-Za-z0-9_][A-Za-z0-9_./'-]*(?:\(\))?")
 _CLAUSE: Final = re.compile(r';|:\s|\.(?=\s|\Z)')
 _NUMBER: Final = re.compile(r'\d+(?:\.\d+)*')
 _FILE: Final = re.compile(r'\.(?:py|ts|tsx|js|mjs|rs|java|kt|go|rb|md|json|toml|ya?ml|cfg|ini|txt|sh)\Z')
-#: A CamelCase name (``ValueError``, ``HttpClient``): a code identifier, read before the token is lower-cased.
-_CAMEL: Final = re.compile(r'[a-z][A-Z]')
 
 
 def _token(raw: str) -> tuple[str, str]:
@@ -118,7 +117,7 @@ def _token(raw: str) -> tuple[str, str]:
     if '/' in text or _FILE.search(text):
         return 'path', text
     if (text.endswith('()') or '_' in text or text.startswith('.') or '.' in text
-            or _CAMEL.search(raw) is not None):
+            or CAMEL.search(raw) is not None):
         return 'code', text.removesuffix('()')
     if text.endswith("n't"):
         return 'word', 'not'
