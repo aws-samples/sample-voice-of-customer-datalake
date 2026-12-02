@@ -18,6 +18,64 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.228.00] - 2026-12-02
+
+Developer feedback on 7.05.01 (package version 7.5.1; Windows, mock mode): `npm run dev` starts on Windows again, the README says which
+Node.js versions run what, and the frontend's two moderate npm audit findings are fixed.
+
+### Fixed
+
+- **`npm run dev` failed on Windows with `spawn EINVAL`** (`scripts/dev-with-mock.mjs` `start()`): it spawned
+  `npm.cmd` with no shell, which Node refuses since its fix for CVE-2024-27980 (a `.cmd` or `.bat` file spawned
+  without a shell). The choice of command now lives in `scripts/dev-npm.mjs` `npmSpawn`, given the platform, the
+  environment and Node's path:
+  - under `npm run`, which sets `npm_execpath` to npm's own CLI (`npm-cli.js`), it runs that CLI with the running
+    Node (`process.execPath`) and no shell, on every platform;
+  - otherwise (the script run with `node`, or by another package manager, whose own CLI `npm_execpath` then names)
+    it starts `npm` by name: on Windows `npm.cmd` through cmd.exe as one command line (an argument array with a
+    shell is deprecated, DEP0190), an argument with a space quoted and one cmd.exe would read as an operator
+    (`"&|<>^%!`) refused with a message; elsewhere `npm` with no shell. The arguments are the repository's own
+    (`run mock`, `run dev`) and the developer's command line.
+
+### Documentation
+
+- README, "Running the Tests": local runs need Node.js 24.15.0 or later (the root `engines`); Node.js 22 (22.12 or
+  later, for the frontend's build tool) runs `npm run dev` (the mock) only, with an `EBADENGINE` warning at install,
+  and the tests, the checks and a deployment need 24.15.0 or later. The Quick Start's prerequisites point a
+  developer who wants only the mock there. `.kiro/steering/structure.md` lists `scripts/dev-npm.mjs`.
+
+### Tests
+
+- `scripts/dev-npm.test.mjs` (node --test, in validate.sh's "node: validate.sh scheduling" step): both branches on
+  Windows and elsewhere, npm's CLI by its three script names, another package manager's CLI not run with node, an
+  empty `npm_execpath` read as unset, the Windows command line's quoting and refusals, and the arguments copied;
+  everything is injected, nothing is spawned. Red first: with `start()`'s old choice moved unchanged into
+  `npmSpawn`, 5 of the first 6 failed (the arguments' test passed); the review's 4 cases red on that first fix (5 of
+  10); green after, 9 passed (two of the ten merged into one, the same check with two environments).
+- `npm run dev` on Linux: the mock API and Vite both start (through npm's own CLI) and both stop with it. Not run
+  on Windows or macOS here: the Windows path is the unit tests' (the report came from a Windows run).
+
+### Security
+
+- **Two moderate npm audit findings in the frontend, fixed by npm's own resolution** (no hand edit of the lock,
+  only releases past the 7-day cooldown: `npm update fast-xml-parser glob --before=2026-11-25`):
+  - fast-xml-parser 5.12.0 to 5.12.1 (under `@aws-amplify/storage`), with the fast-xml-builder 1.3.2 it requires
+    (from 1.3.1);
+  - glob 14.0.5 to 14.0.6 (under `quick-temp`, from `i18next-parser`'s build chain).
+  Nothing else in `voc-datalake/frontend/package-lock.json` moves (xml-naming stays 0.3.0).
+- **Not in this release:** cross-spawn (critical, voc-datalake and the frontend), whose fixed 7.1.0 clears the
+  cooldown on or after 2026-12-05; i18next under i18next-parser, whose fix is a semver-major of a dev tool (the
+  owner's call).
+
+### Tenet check
+
+- **Held:** 4 (a developer's way in stays the documented one, `npm run dev`, now on Windows too); D8 untouched (no
+  data, route or permission).
+- 1-3, 5-7 and D1-D7 untouched: the project's own tooling and its README only.
+- **What it is not:** no change to the app's code, routes or data, the mock's data or the e2e runs; the web app's
+  bundle takes two patch-level dependency fixes (fast-xml-parser and fast-xml-builder, above); not the other
+  dependency updates (above).
+
 ## [7.227.00] - 2026-12-02
 
 The job delete, the feedback preview, a persona import and a documents merge take their workspace (the fifth part of

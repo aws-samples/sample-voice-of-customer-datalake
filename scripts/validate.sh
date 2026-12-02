@@ -202,7 +202,7 @@ def tsc  tenets                             "tenets: AI review"                 
 def lint commit                             "commit: AI review"                  'cd "$ROOT" && node scripts/ai-review/review.mjs --kind commit'
 def tsc  repo                               "node: dependency scripts tests"     'cd "$ROOT" && node --test scripts/dependency-audit.test.mjs scripts/dependency-freshness.test.mjs scripts/dependency-overrides.test.mjs scripts/scheduled-failure-watch.test.mjs'
 def tsc  repo                               "node: git hook tests"               'cd "$ROOT" && node --test scripts/git-hooks/*.test.mjs'
-def tsc  repo                               "node: validate.sh scheduling"      'cd "$ROOT" && node --test scripts/validate.test.mjs scripts/validate-ram.test.mjs scripts/codeql.test.mjs scripts/pinned.test.mjs scripts/load-wait.test.mjs scripts/feature-gate-step.test.mjs scripts/mock-e2e.test.mjs scripts/validate-sampler.test.mjs'
+def tsc  repo                               "node: validate.sh scheduling"      'cd "$ROOT" && node --test scripts/validate.test.mjs scripts/validate-ram.test.mjs scripts/codeql.test.mjs scripts/pinned.test.mjs scripts/load-wait.test.mjs scripts/feature-gate-step.test.mjs scripts/mock-e2e.test.mjs scripts/validate-sampler.test.mjs scripts/dev-npm.test.mjs'
 # The roadmap gate (docs/feature-tests/README.md): every CHANGELOG release has a registry item, every named test
 # resolves and runs, every acceptance holds against its verdict, and the gaps only shrink (static, seconds); then the
 # program's own tests, ruff and pyright on it, each part run whatever the others return (scripts/feature-gate-step.sh,

@@ -13,6 +13,7 @@ voice-of-customer-datalake/       # Root repository
 │   ├── check-version.mjs         # CHANGELOG ↔ package.json version check
 │   ├── ai-review/                # Local AI reviews in validate.sh (tenets, whole change) via kiro-cli or claude
 │   ├── dev-with-mock.mjs         # `npm run dev`: mock API + Vite
+│   ├── dev-npm.mjs               # how dev-with-mock starts npm (npm's CLI under `npm run`: no shell on Windows)
 │   ├── codeql*.{sh,mjs,yml}, gitleaks-tree.sh, knip-production.mjs, quality-baseline.sh
 │   ├── mutation-*                # Per-module mutation programme (planner, rounds, done lists, brief)
 │   └── git-hooks/pre-push        # Optional Kiro CLI AI review before push (install: CONTRIBUTING.md)

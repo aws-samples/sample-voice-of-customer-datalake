@@ -15,6 +15,8 @@
  * - Vite gets VITE_ENABLE_ENGINEERING=true too (the engineering agents' pages, the setup guide and the knowledge reviews,
  *   which the mock serves; the e2e mock run's setup-guide-reviews.spec.ts fails without it) unless the environment sets
  *   it: `VITE_ENABLE_ENGINEERING=false npm run dev` hides them.
+ * - Under `npm run` it runs npm's own CLI with the running Node and no shell, on every platform, since Node refuses
+ *   to spawn npm.cmd without one on Windows (scripts/dev-npm.mjs).
  *
  * Stdlib only, so it adds no dependency.
  */
@@ -23,9 +25,10 @@ import { createConnection } from 'node:net'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { npmSpawn } from './dev-npm.mjs'
+
 const FRONTEND_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'voc-datalake', 'frontend')
 const MOCK_PORT = Number(process.env.PORT ?? 3001)
-const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm'
 
 /** Resolves true when a server already accepts connections on `port`. */
 function portInUse(port) {
@@ -54,7 +57,16 @@ const DEV_ENV = {
 }
 
 function start(label, args) {
-  const child = spawn(NPM, args, { cwd: FRONTEND_DIR, stdio: 'inherit', env: DEV_ENV })
+  // npm's own CLI under `npm run`, so Windows needs no shell (scripts/dev-npm.mjs).
+  let npm
+  try {
+    npm = npmSpawn({ platform: process.platform, env: process.env, execPath: process.execPath, args })
+  } catch (error) {
+    console.error(error.message)
+    stopAll(1)
+    return
+  }
+  const child = spawn(npm.command, npm.args, { ...npm.options, cwd: FRONTEND_DIR, stdio: 'inherit', env: DEV_ENV })
   child.on('exit', (code, signal) => {
     if (signal === null && code !== 0) console.error(`[dev] ${label} exited with code ${code}`)
     stopAll(code ?? 0)

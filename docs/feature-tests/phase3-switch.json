@@ -8531,6 +8531,29 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.228.00",
+      "aliases": [
+        "7.228.0"
+      ],
+      "title": "Developer feedback on 7.05.01 (package version 7.5.1; Windows, mock mode): npm run dev starts on Windows again, the README says which Node.js versions run what, and the frontend's two moderate npm au…",
+      "source": {
+        "changelog": "7.228.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "The change is the project's dev tooling (scripts/dev-npm.mjs, scripts/dev-with-mock.mjs), a README note and two patch-level dependency fixes from npm's own resolution: no product code, so there is no product behaviour for a unit, e2e or regression test to pin. The tooling fix is pinned by scripts/dev-npm.test.mjs (9 node tests, red first 5 of 6 on the old choice; the platform and environment injected, nothing spawned), which runs in validate.sh's node step on every validate; the registry has no runner for node --test files.",
+        "proposed_by": "voc-lead-3h/devwin",
+        "reviewed_by": "voc-eval/136",
+        "reviewed_at": "010e34949"
+      }
     }
   ]
 }
