@@ -14,6 +14,7 @@ import { QueryCommand, type QueryCommandOutput } from '@aws-sdk/lib-dynamodb';
 import { z } from 'zod';
 import { FEEDBACK_BY_DATE_INDEX, FEEDBACK_BY_ID_INDEX } from '../indexes.js';
 import { PERSISTENT_QUERY_ERRORS } from '../context/query-errors.js';
+import { datePartition, feedbackIdPartition } from '../lib/workspace-keys.js';
 
 /** The page of a Query the scan reads: its rows and whether there is another page. */
 export type FeedbackQueryPage = Pick<QueryCommandOutput, 'Items' | 'LastEvaluatedKey'>;
@@ -284,14 +285,15 @@ export interface DateScanResult {
 }
 
 /**
- * The ID index's rows, or null when the query itself failed. The index is keyed on `gsi4pk`, the
- * deployment-wide partition `FEEDBACK#{id}` (the processor's `feedback_id_partition`); a workspace's
- * item (`WS#{ws}#FEEDBACK#{id}`) is never found here (docs/multi-workspace.md).
+ * The ID index's rows, or null when the query itself failed. The index is keyed on `gsi4pk`: the deployment's
+ * `FEEDBACK#{id}`, or in `workspace` its own `WS#{ws}#FEEDBACK#{id}` (the processor's `feedback_id_partition`), so an
+ * id of another workspace finds nothing (docs/multi-workspace.md). `workspace`: one the caller is a verified member of.
  */
 export async function queryFeedbackById(
   docClient: FeedbackQueryClient,
   feedbackTable: string,
   feedbackId: string,
+  workspace?: string,
 ): Promise<Record<string, unknown>[] | null> {
   try {
     const resp = await docClient.send(
@@ -299,7 +301,7 @@ export async function queryFeedbackById(
         TableName: feedbackTable,
         IndexName: FEEDBACK_BY_ID_INDEX,
         KeyConditionExpression: 'gsi4pk = :fid',
-        ExpressionAttributeValues: { ':fid': `FEEDBACK#${feedbackId.toLowerCase().trim()}` },
+        ExpressionAttributeValues: { ':fid': feedbackIdPartition(workspace, feedbackId.toLowerCase().trim()) },
         Limit: 1,
       }),
     );
@@ -309,6 +311,12 @@ export async function queryFeedbackById(
     // index and may still find the item.
     return null;
   }
+}
+
+/** Where the day partitions are read: the table, and the verified workspace (none: the deployment's, as before). */
+interface DaySource {
+  feedbackTable: string;
+  workspace?: string;
 }
 
 /**
@@ -321,7 +329,7 @@ export async function queryFeedbackById(
  */
 async function readDayPage(
   docClient: FeedbackQueryClient,
-  feedbackTable: string,
+  source: DaySource,
   dateStr: string,
   startKey?: Record<string, unknown>,
 ): Promise<{
@@ -330,12 +338,13 @@ async function readDayPage(
   errorName?: string;
 }> {
   try {
-    // The processor writes `gsi1pk = 'DATE#YYYY-MM-DD'`: one day's partition, newest first.
+    // The processor writes `gsi1pk = 'DATE#YYYY-MM-DD'` (in a workspace `WS#{ws}#DATE#…`): one day's partition, newest
+    // first.
     const resp = await docClient.send(new QueryCommand({
-      TableName: feedbackTable,
+      TableName: source.feedbackTable,
       IndexName: FEEDBACK_BY_DATE_INDEX,
       KeyConditionExpression: 'gsi1pk = :pk',
-      ExpressionAttributeValues: { ':pk': `DATE#${dateStr}` },
+      ExpressionAttributeValues: { ':pk': datePartition(source.workspace, dateStr) },
       ScanIndexForward: false,
       ExclusiveStartKey: startKey,
     }));
@@ -366,13 +375,13 @@ async function readDayPage(
  */
 async function fetchDayPages(
   docClient: FeedbackQueryClient,
-  feedbackTable: string,
+  source: DaySource,
   dateStr: string,
   candidates: FeedbackItem[],
   budget: CandidateBudget,
   startKey?: Record<string, unknown>,
 ): Promise<DayReadOutcome> {
-  const page = await readDayPage(docClient, feedbackTable, dateStr, startKey);
+  const page = await readDayPage(docClient, source, dateStr, startKey);
   const parsedRows = page.items.map((raw) => feedbackItemSchema.safeParse(raw));
   for (const parsed of parsedRows) {
     if (parsed.success) candidates.push(parsed.data);
@@ -388,7 +397,7 @@ async function fetchDayPages(
   if (!page.lastKey) return { truncated: false, dropped, reached: true };
   if (budgetExhausted(budget)) return { truncated: true, dropped, reached: true };
   const rest = await fetchDayPages(
-    docClient, feedbackTable, dateStr, candidates, budget, page.lastKey,
+    docClient, source, dateStr, candidates, budget, page.lastKey,
   );
   return { ...rest, dropped: dropped + rest.dropped, reached: true };
 }
@@ -396,12 +405,12 @@ async function fetchDayPages(
 /** One day's rows and outcome. Never throws: a failed read is a reported hole. */
 async function readOneDay(
   docClient: FeedbackQueryClient,
-  feedbackTable: string,
+  source: DaySource,
   dateStr: string,
   budget: CandidateBudget,
 ): Promise<DayRead> {
   const items: FeedbackItem[] = [];
-  const outcome = await fetchDayPages(docClient, feedbackTable, dateStr, items, budget);
+  const outcome = await fetchDayPages(docClient, source, dateStr, items, budget);
   return { ...outcome, dateStr, items };
 }
 
@@ -470,7 +479,7 @@ function foldWave(acc: ScanAcc, reads: DayRead[]): ScanAcc {
 
 async function scanWaves(
   docClient: FeedbackQueryClient,
-  feedbackTable: string,
+  source: DaySource,
   waves: string[][],
   budget: CandidateBudget & { maxDatedDays: number },
   acc: ScanAcc,
@@ -479,7 +488,7 @@ async function scanWaves(
   const wave = waves.at(index);
   if (wave === undefined) return acc;
   const reads = await Promise.all(
-    wave.map((dateStr) => readOneDay(docClient, feedbackTable, dateStr, budget)),
+    wave.map((dateStr) => readOneDay(docClient, source, dateStr, budget)),
   );
   const { kept, stopped } = trimToDatedBudget(reads, acc.datedDays, budget.maxDatedDays);
   const next = foldWave(acc, kept);
@@ -496,7 +505,7 @@ async function scanWaves(
       ? { ...next, reasons: [...next.reasons, 'daysUnread'], daysCovered: planned }
       : next;
   }
-  return scanWaves(docClient, feedbackTable, waves, budget, next, index + 1);
+  return scanWaves(docClient, source, waves, budget, next, index + 1);
 }
 
 /**
@@ -540,6 +549,8 @@ export async function fetchCandidatesByDate(
   days: number,
   candidateCap: number,
   maxDatedDays = 0,
+  /** A workspace the caller is a verified member of: its own day partitions; none, the deployment's. */
+  workspace?: string,
 ): Promise<DateScanResult> {
   const now = new Date();
   const dates = Array.from({ length: days }, (_, i) => {
@@ -551,7 +562,8 @@ export async function fetchCandidatesByDate(
     { length: Math.ceil(dates.length / DAY_SCAN_CONCURRENCY) },
     (_, i) => dates.slice(i * DAY_SCAN_CONCURRENCY, (i + 1) * DAY_SCAN_CONCURRENCY),
   );
-  const scan = await scanWaves(docClient, feedbackTable, waves, { cap: candidateCap, spent: 0, maxDatedDays }, {
+  const source: DaySource = workspace === undefined ? { feedbackTable } : { feedbackTable, workspace };
+  const scan = await scanWaves(docClient, source, waves, { cap: candidateCap, spent: 0, maxDatedDays }, {
     candidates: [],
     reasons: [],
     shortfalls: { failures: [], drops: [], daysRead: [] },

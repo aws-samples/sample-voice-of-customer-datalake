@@ -28,6 +28,8 @@ interface SearchFilters {
   floor?: FeedbackFloor;
   /** At most this many matching reviews are used (the /chat panel's `limit`). */
   readLimit?: number;
+  /** A workspace the caller is a verified member of (read-scope.ts): its own partitions; none, the deployment's. */
+  workspace?: string;
 }
 
 export interface ToolDeps {
@@ -42,8 +44,11 @@ export interface ToolDeps {
   searchAppStore(term: string, country: string): Promise<AppStoreApp[]>;
   /** Does this App Store id / Google Play package exist (create_app_connector's precheck; fixed hosts, bounded)? */
   lookupStoreApp(platform: 'ios' | 'android', id: string): Promise<StoreAppLookup>;
-  /** A `SOURCE_RUN#{source}` row of the aggregates table (get_source_run); newest when no execution id. */
-  readSourceRun(source: string, executionId?: string): Promise<Record<string, unknown> | undefined>;
+  /**
+   * A `SOURCE_RUN#{source}` row of the aggregates table (get_source_run; in `workspace`, a verified member's, its
+   * `WS#{ws}#SOURCE_RUN#…`); newest when no execution id.
+   */
+  readSourceRun(source: string, executionId?: string, workspace?: string): Promise<Record<string, unknown> | undefined>;
   /** Wall clock (epoch ms) and a pause, for tools that poll a background job. */
   nowMs(): number;
   sleep(ms: number): Promise<void>;
@@ -67,7 +72,7 @@ function createDefaultDeps(): ToolDeps {
     fallbackModelId: process.env.BEDROCK_MODEL_ID,
     searchAppStore: (term, country) => searchAppStore(term, country),
     lookupStoreApp,
-    readSourceRun: (source, executionId) => readSourceRun(docClient, aggregatesTable, source, executionId),
+    readSourceRun: (source, executionId, workspace) => readSourceRun(docClient, aggregatesTable, source, executionId, workspace),
     nowMs: () => Date.now(),
     sleep: (ms) => new Promise((resolve) => {
       setTimeout(resolve, ms);

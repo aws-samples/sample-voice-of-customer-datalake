@@ -18,6 +18,109 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.233.00] - 2026-12-02
+
+(B) slice 1: in a workspace, the assistant's `search_feedback` and `get_source_run` read that workspace's own rows, and
+only for a verified member of it. Before, both read the deployment's keys inside a workspace: `search_feedback` saw
+none of the workspace's feedback (the processor writes `WS#{ws}#DATE#…`), and `get_source_run` answered `never_run`
+for an import that had started (the route writes `WS#{ws}#SOURCE_RUN#…`).
+
+### Fixed
+
+- **The reads take a verified workspace** (`lambda/stream/src/assistant/tools/read-scope.ts`). The tools see only the
+  request's raw `X-Workspace-Id`, which nothing checks for a direct table read: a platform admin who is not a member,
+  and a run on a deployment with no session table, reach the tools with it unchecked. So a run's read scope is
+  decided once, at its start:
+  - in the chat, by the session owner the run already resolves (`session/workspace-member.ts`, the member's
+    `MEMBER#` row and the workspace's `META` status, read fresh): a member's workspace;
+  - in a plan step, by the same check of the approver's membership (`verifyReadScope`), made when one of the two
+    tools first asks in the step and remembered for it (`lazyReadScope`): a think step that reads nothing makes no
+    membership read and cannot fail on one;
+  - a named workspace with no verified member is **refused** ("You are not a member of this workspace, so its data
+    cannot be read here: ask one of its admins to add you."), and the tool reads nothing: never the deployment's keys
+    when a workspace was named, and never the named workspace's;
+  - no workspace named: the deployment's keys, as before.
+  - Who the chat's refusal reaches when no session table is configured: local and test wiring only. The deployed
+    stream always has its conversations and workspaces tables (`lib/stacks/api-assistant-lambdas.ts`), so a member
+    is always verified there.
+  - A failed membership read fails the tool that asked (the model is told, as for any failed read), as a failed read
+    fails a chat run at its start: never a pass, never the deployment's keys.
+- `search_feedback`'s date scan and its by-id lookup read `WS#{ws}#DATE#{day}` and `WS#{ws}#FEEDBACK#{id}`
+  (`tools/feedback-scan.ts`); `get_source_run` reads `WS#{ws}#SOURCE_RUN#{source}` (`tools/source-runs.ts`), the row a
+  plan's wait already reads in a workspace (`agents/plan_waits.py`, since 7.29.00), so the two now agree. The keys
+  are built in one place, `lib/workspace-keys.ts`, from a verified id only, and held to the Python builders by one
+  cases file both sides read (`schemas/stream-read-keys-cases.json`).
+- A platform admin who is not a member is refused too, by the owner's model (no access across workspaces unless
+  explicitly granted). See Open.
+- Docs: docs/multi-workspace.md's Request flow names the rule (and the 7.04.00 row's two "not yet" reads say since
+  when); docs/assistant-plan-mode.md's `get_source_run` row names the workspace's rows.
+
+### Upgrade notes
+
+- The stack update adds one grant and one variable to `voc-plan-step` (VocProcessingStack): GetItem on voc-workspaces'
+  `WS#*` rows, held to `pk`, `sk`, `role` and `status` (`grantWorkspaceRoleAndStatusReads`, the chat stream's own
+  read), and `WORKSPACES_TABLE`. No Query or Scan, and no new invoke grant: the stream reaches no new API. No data
+  changes.
+- Load: a think step that names a workspace makes two more GetItems (the approver's `MEMBER#` row, then the
+  workspace's `META`) the first time one of the two tools asks (a think step offers search_feedback; get_source_run
+  reads through the same check), once for the step; a step that calls neither, or names no workspace, makes none. The chat run adds no read (its session check already reads both).
+
+### Tests
+
+- `lambda/stream/src/lib/workspace-keys.test.ts` (new): a workspace's partitions as the processor and the routes
+  write them, the deployment's keys without one, never another workspace's, and a malformed id or empty part refused;
+  and every case of `schemas/stream-read-keys-cases.json` (new), which `lambda/shared/test/test_stream_read_keys_cases.py`
+  (new) holds shared/'s `date_partition`, `feedback_id_partition` and `source_run_partition` to, so neither side can
+  change a key alone.
+- `lambda/stream/src/tools/feedback-scan.workspace.test.ts` (new, red before the scan took a workspace): the scan and
+  the by-id lookup read the workspace's own partitions, the deployment's without one, never another workspace's;
+  `executeSearchFeedback` passes the workspace to both.
+- `lambda/stream/src/tools/source-runs.test.ts`: a member's workspace runs, by execution id and newest.
+- `lambda/stream/src/assistant/tools/read-scope.test.ts` (new): a plan step's check (a member; refused for a
+  non-member, a platform admin who is not a member, a service subject, a malformed id, no membership table; the
+  deployment asking nobody); the chat's scope from its owner; a refused read throws, and no scope set fails closed.
+- `lambda/stream/src/assistant/tools/server/workspace-reads.test.ts` (new, red before the tools read the scope): both
+  tools read a member's workspace, refuse a workspace nobody verified and read nothing, and keep the deployment's rows.
+- `lambda/stream/src/assistant/runtime/run.read-scope.test.ts` (new): the scope a chat run hands its tools, for a
+  member, an entered platform admin, no session table and no workspace; red with the scope fixed to the deployment.
+- `lambda/stream/src/plan-step/run-step.test.ts`: a think step's search_feedback for a member, a non-member (an admin
+  too), no membership check, and no workspace (red with the step's check removed); and a step that reads nothing
+  makes no membership read, so a failing one cannot fail it (red on an eager check).
+- `lib/stacks/plan-runtime.test.ts`: the plan-step role's one workspace statement (GetItem, `WS#*`, the four
+  attributes, a projection required, no index) and its `WORKSPACES_TABLE`; red before the grant.
+- The stream suite passes (3051).
+- No e2e: the two tools answer inside a chat or plan run, and the dev mock's `/chat/stream` is a scripted stream
+  (frontend/mock-server.js `handleAssistantStream`) that runs no real tool; no e2e account is a member of a workspace
+  with feedback. The regression layer is held by the unit tests above, each red on the unfixed read.
+
+### Open
+
+- **For the owner:** should a platform admin who is not a member be able to read a workspace's feedback and runs
+  through the assistant, with an audit row? Today they are refused, as the owner's model says. An audited admin read
+  would be an explicit grant: the owner's call.
+- Slices 2-8 of (B), and persona generation's `workspace=None` (`api/projects.py`), which waits for the flip.
+- `get_source_run` keeps its administrators-only gate on the deployment's groups (`ctx.isAdmin`), not the caller's
+  role in the workspace: a deployment admin who is a viewer there reads its run status, which any member reads
+  through `GET /sources/status` anyway (open to any signed-in user); a workspace admin without the deployment group
+  is still refused, as before. A role-based gate is a follow-up.
+- `lib/workspace-keys.ts` refuses an empty value on the deployment path too, where the Python builders only join the
+  string: stricter, never reached (the source is an enum, the id 32 hex characters, the days generated).
+- **Rules held only by unregistered cases** (the evaluator's note; a follow-up): with no membership to check (no
+  `WORKSPACES_TABLE`) the read is refused; a plan naming no workspace reads the deployment's keys; and
+  read-scope.test.ts as a whole. The service-subject refusal (`mcp:`/`agent:` subjects) was not broken, so whether
+  a test pins it is not known.
+
+### Tenet check
+
+- **Advanced:** D8 (a workspace's rows are read only by its members; a named workspace is never read by the
+  deployment's keys); 4 (the rule is decided once, server-side, and the tools only apply it); 3 (a refusal says how to
+  proceed).
+- **Held:** 6 (one narrow GetItem on the plan-step role, held to four attributes, pinned; no new invoke grant, no
+  Query or Scan); 7 (two GetItems on a think step's first search in a workspace, none otherwise).
+- 1, 2, 5, D1-D7 untouched.
+- **What it is not:** no change to what a member may read, no admin bypass, no change to the domain APIs, and no
+  change to a run that names no workspace.
+
 ## [7.232.00] - 2026-12-02
 
 A refresh that says a kept claim again under a new subject name lists it as said again in other words, not as dropped

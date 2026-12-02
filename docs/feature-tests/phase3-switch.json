@@ -9038,6 +9038,253 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.233.00",
+      "aliases": [
+        "7.233.0"
+      ],
+      "title": "(B) slice 1: in a workspace, the assistant's search_feedback and get_source_run read that workspace's own rows, and only for a verified member of it.",
+      "source": {
+        "changelog": "7.233.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/server/workspace-reads.test.ts",
+          "name": "get_source_run in a workspace > reads a member's workspace runs",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/141",
+          "accepted_at": "4554281b7",
+          "digest": "95f54cc40dc3dfb15a8ec025c23f310e6b8dd170e1b5d7013d87f19def23ca8a",
+          "verdict": "docs/test-verdicts/7.233.00/vitest-5daea89ef32d.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/server/workspace-reads.test.ts",
+          "name": "get_source_run in a workspace > refuses a named workspace that was not verified (an admin who is not a member too) and reads nothing",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/141",
+          "accepted_at": "4554281b7",
+          "digest": "95f54cc40dc3dfb15a8ec025c23f310e6b8dd170e1b5d7013d87f19def23ca8a",
+          "verdict": "docs/test-verdicts/7.233.00/vitest-bc3816c3e5a1.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/server/workspace-reads.test.ts",
+          "name": "get_source_run in a workspace > reads the deployment's runs when no workspace is named",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/141",
+          "accepted_at": "4554281b7",
+          "digest": "95f54cc40dc3dfb15a8ec025c23f310e6b8dd170e1b5d7013d87f19def23ca8a",
+          "verdict": "docs/test-verdicts/7.233.00/vitest-7688ec5563e0.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/server/workspace-reads.test.ts",
+          "name": "search_feedback in a workspace > searches a member's workspace",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/141",
+          "accepted_at": "4554281b7",
+          "digest": "95f54cc40dc3dfb15a8ec025c23f310e6b8dd170e1b5d7013d87f19def23ca8a",
+          "verdict": "docs/test-verdicts/7.233.00/vitest-375d1d95748b.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/server/workspace-reads.test.ts",
+          "name": "search_feedback in a workspace > refuses a named workspace that was not verified, before any read",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/141",
+          "accepted_at": "4554281b7",
+          "digest": "95f54cc40dc3dfb15a8ec025c23f310e6b8dd170e1b5d7013d87f19def23ca8a",
+          "verdict": "docs/test-verdicts/7.233.00/vitest-a6f81e325807.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/server/workspace-reads.test.ts",
+          "name": "search_feedback in a workspace > searches the deployment when no workspace is named",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/141",
+          "accepted_at": "4554281b7",
+          "digest": "95f54cc40dc3dfb15a8ec025c23f310e6b8dd170e1b5d7013d87f19def23ca8a",
+          "verdict": "docs/test-verdicts/7.233.00/vitest-69c2416f7c36.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/tools/feedback-scan.workspace.test.ts",
+          "name": "the date scan in a workspace > reads the workspace's own day partitions, newest first",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/141",
+          "accepted_at": "4554281b7",
+          "digest": "89e3715e90b71e5ae1cb748025ff222f7804186dbc7ad08e5aa75680bed58260",
+          "verdict": "docs/test-verdicts/7.233.00/vitest-bc14de42c046.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/tools/feedback-scan.workspace.test.ts",
+          "name": "the date scan in a workspace > never reads another workspace's partitions",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/141",
+          "accepted_at": "4554281b7",
+          "digest": "89e3715e90b71e5ae1cb748025ff222f7804186dbc7ad08e5aa75680bed58260",
+          "verdict": "docs/test-verdicts/7.233.00/vitest-3c9313f11d55.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/tools/feedback-scan.workspace.test.ts",
+          "name": "the by-id lookup in a workspace > reads the workspace's own gsi4pk partition for the normalised id",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/141",
+          "accepted_at": "4554281b7",
+          "digest": "89e3715e90b71e5ae1cb748025ff222f7804186dbc7ad08e5aa75680bed58260",
+          "verdict": "docs/test-verdicts/7.233.00/vitest-2f3ab5ea76c9.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/tools/source-runs.test.ts",
+          "name": "readSourceRun > reads a verified member's workspace runs, never the deployment's or another workspace's (B slice 1)",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/141",
+          "accepted_at": "4554281b7",
+          "digest": "8458177cdd98261955b390acacd11dfaf00e5f58f53415d2808b634a036e494d",
+          "verdict": "docs/test-verdicts/7.233.00/vitest-8b27ba13d9ff.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/runtime/run.read-scope.test.ts",
+          "name": "the read scope a chat run hands its tools > is the workspace for its member",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/141",
+          "accepted_at": "4554281b7",
+          "digest": "aee58f8037b5551c8dae548b57fdd203aafea3021f4c2bbf7458ae034d738f56",
+          "verdict": "docs/test-verdicts/7.233.00/vitest-5fc8a6b099e8.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/runtime/run.read-scope.test.ts",
+          "name": "the read scope a chat run hands its tools > is refused for an entered platform admin who is not a member",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/141",
+          "accepted_at": "4554281b7",
+          "digest": "aee58f8037b5551c8dae548b57fdd203aafea3021f4c2bbf7458ae034d738f56",
+          "verdict": "docs/test-verdicts/7.233.00/vitest-903cf5e5bfde.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/runtime/run.read-scope.test.ts",
+          "name": "the read scope a chat run hands its tools > is refused for a named workspace on a deployment with no session table",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/141",
+          "accepted_at": "4554281b7",
+          "digest": "aee58f8037b5551c8dae548b57fdd203aafea3021f4c2bbf7458ae034d738f56",
+          "verdict": "docs/test-verdicts/7.233.00/vitest-e3d94f40e144.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/plan-step/run-step.test.ts",
+          "name": "think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked when a tool first asks > reads a member's workspace",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/141",
+          "accepted_at": "4554281b7",
+          "digest": "bb21139a778c6cf03d6974ec147e8566226288989252f3a4dc275b32fc876da3",
+          "verdict": "docs/test-verdicts/7.233.00/vitest-8303a129cc48.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-d/author",
+          "replaces": "voc-datalake/lambda/stream/src/plan-step/run-step.test.ts::think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked at the step's start > reads a member's workspace"
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/plan-step/run-step.test.ts",
+          "name": "think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked when a tool first asks > refuses a non-member, an admin too, and reads nothing",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/141",
+          "accepted_at": "4554281b7",
+          "digest": "bb21139a778c6cf03d6974ec147e8566226288989252f3a4dc275b32fc876da3",
+          "verdict": "docs/test-verdicts/7.233.00/vitest-66c8f72c7ef1.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-d/author",
+          "replaces": "voc-datalake/lambda/stream/src/plan-step/run-step.test.ts::think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked at the step's start > refuses a non-member, an admin too, and reads nothing"
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/plan-runtime.test.ts",
+          "name": "voc-plan-step (VocProcessingStack) > checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1)",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/141",
+          "accepted_at": "4554281b7",
+          "digest": "cce2a91cfd9b5272e00f7543ce271776fc1c5dc2b64b50e7d32d34335b16190b",
+          "verdict": "docs/test-verdicts/7.233.00/vitest-6fd89476b1cf.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/plan-step/run-step.test.ts",
+          "name": "think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked when a tool first asks > makes no membership read in a step that reads nothing, so a failing read cannot fail it",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/141",
+          "accepted_at": "4554281b7",
+          "digest": "bb21139a778c6cf03d6974ec147e8566226288989252f3a4dc275b32fc876da3",
+          "verdict": "docs/test-verdicts/7.233.00/vitest-0b98c49a92f2.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_stream_read_keys_cases.py::test_the_stream_reads_the_partitions_shared_builds[ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/141",
+          "accepted_at": "4554281b7",
+          "digest": "96e2a84480cab52c6a20d94a25658d83de110345d7607725a6a8bfc6a2b2257c",
+          "verdict": "docs/test-verdicts/7.233.00/pytest-c6e21ebb3349.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/lib/workspace-keys.test.ts",
+          "name": "workspace keys (LOCKSTEP with lambda/shared/ws_repo.py and its deployment-wide twins) > builds every case of schemas/stream-read-keys-cases.json, the one the Python builders are held to",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/141",
+          "accepted_at": "4554281b7",
+          "digest": "8ce3e1bd930ed596ec24b6a099c8b7662fe3b111aed368ba394fd7813d362a78",
+          "verdict": "docs/test-verdicts/7.233.00/vitest-3c65e390afb1.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

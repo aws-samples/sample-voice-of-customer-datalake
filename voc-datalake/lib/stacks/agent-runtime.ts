@@ -127,7 +127,7 @@ export class AgentRuntime extends Construct {
       personaPanel: this.createPersonaPanel(),
       planStep: createPlanStepFunction(this, {
         uniqueName: props.uniqueName, kmsKey: props.kmsKey, aggregatesTable: props.aggregatesTable,
-        feedbackTable: props.feedbackTable,
+        feedbackTable: props.feedbackTable, workspacesTable: props.workspacesTable,
       }),
     });
     this.createHeartbeat(this.stateMachine);

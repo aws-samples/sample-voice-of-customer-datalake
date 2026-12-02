@@ -329,6 +329,58 @@ describe('think steps', () => {
     expect(h.calls).toStrictEqual([]);
   });
 
+  describe('search_feedback in a workspace (B slice 1): the approver\'s membership, checked when a tool first asks', () => {
+    const WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
+    const searchUse: ConverseCommandOutput = { output: { message: { role: 'assistant', content: [{ toolUse: { toolUseId: 't1', name: 'search_feedback', input: { query: 'late' } } }] } }, stopReason: 'tool_use', $metadata: {}, metrics: undefined, usage: undefined };
+
+    function searching(member: boolean | undefined) {
+      const searched: unknown[] = [];
+      const asked: unknown[] = [];
+      const tools = fakeDeps({ 'GET /feedback/access': { all: true, categories: [], sources_all: true, sources: [], source_rule: 'all', sources_denied: [] } }, {
+        searchFeedback: (_input, filters) => { searched.push(filters.workspace); return Promise.resolve({ items: [], formatted: 'none' }); },
+      });
+      const h = harness({}, [searchUse, text('Late flights.')]);
+      const deps: PlanStepDeps = {
+        ...h.deps, catalogue: buildCatalogue(tools),
+        ...(member === undefined ? {} : { membership: { isMember: (ws: string, sub: string) => { asked.push([ws, sub]); return Promise.resolve(member); } } }),
+      };
+      return { searched, asked, deps, commands: h.commands };
+    }
+
+    it('reads a member\'s workspace', async () => {
+      const s = searching(true);
+      await runPlanStep(event(think, { claims: { ...USER_CLAIMS, 'voc:workspace': WS } }), s.deps);
+      expect([s.asked, s.searched]).toStrictEqual([[[WS, 'sub-1']], [WS]]);
+    });
+
+    it('refuses a non-member, an admin too, and reads nothing', async () => {
+      const s = searching(false);
+      await runPlanStep(event(think, { claims: { ...ADMIN_CLAIMS, 'voc:workspace': WS } }), s.deps);
+      expect(s.searched).toStrictEqual([]);
+      expect(JSON.stringify(s.commands[1]?.input.messages)).toContain('not a member of this workspace');
+    });
+
+    it('refuses a named workspace when no membership can be checked', async () => {
+      const s = searching(undefined);
+      await runPlanStep(event(think, { claims: { ...USER_CLAIMS, 'voc:workspace': WS } }), s.deps);
+      expect(s.searched).toStrictEqual([]);
+    });
+
+    it('makes no membership read in a step that reads nothing, so a failing read cannot fail it', async () => {
+      const asked: unknown[] = [];
+      const h = harness({}, [text('Summarised.')]);
+      const deps: PlanStepDeps = { ...h.deps, membership: { isMember: () => { asked.push('asked'); return Promise.reject(new Error('throttled')); } } };
+      const result = await runPlanStep(event(think, { claims: { ...USER_CLAIMS, 'voc:workspace': WS } }), deps);
+      expect([result.status, asked]).toStrictEqual(['done', []]);
+    });
+
+    it('reads the deployment when the plan names no workspace, asking nobody', async () => {
+      const s = searching(true);
+      await runPlanStep(event(think), s.deps);
+      expect([s.asked, s.searched]).toStrictEqual([[], [undefined]]);
+    });
+  });
+
   it('key the answer of a step without produces under the contract default the conductor stores', async () => {
     const undeclared = { id: 's1', pack: 'project', kind: 'think', title: 'Personas', think: { brief: 'Summarise the personas.' } };
     const result = await runPlanStep(event(undeclared), harness({}, [text('Two personas.')]).deps);

@@ -90,6 +90,29 @@ describe('voc-plan-step (VocProcessingStack)', () => {
     expect(actions(dynamo, 'dynamodb:')).toStrictEqual(expect.arrayContaining(['dynamodb:GetItem', 'dynamodb:Query']));
   });
 
+  it('checks a think step\'s workspace membership with one GetItem held to the role and status keys (B slice 1)', () => {
+    // search_feedback and get_source_run read a workspace's rows only for a member, checked at the step's start
+    // (lambda/stream/src/assistant/tools/read-scope.ts); the grant is grantWorkspaceRoleAndStatusReads, the chat's.
+    const raw = Object.entries(template.findResources('AWS::IAM::Policy'))
+      .filter(([id]) => id.startsWith('AgentRuntimePlanStepRole'))
+      .flatMap(([, resource]) => z.object({ Properties: z.object({ PolicyDocument: z.object({
+        Statement: z.array(z.object({ Action: z.unknown(), Resource: z.unknown(), Condition: z.unknown().optional() })),
+      }) }) }).parse(resource).Properties.PolicyDocument.Statement)
+      .filter((statement) => JSON.stringify(statement.Resource).includes('Workspaces'));
+    expect(raw).toStrictEqual([{
+      Action: 'dynamodb:GetItem',
+      Resource: expect.anything(),
+      Condition: {
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*'] },
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'role', 'status'] },
+        StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+        Null: { 'dynamodb:Attributes': 'false' },
+      },
+    }]);
+    expect(JSON.stringify(raw[0]?.Resource)).not.toContain('/index/');
+    expect(Object.keys(lambdaNamed(template, 'voc-plan-step').Environment.Variables)).toContain('WORKSPACES_TABLE');
+  });
+
   it('invokes Bedrock on the allowlisted models only', () => {
     // Through the stack's shared Claude policies (lib/utils/claude-model-grant.ts), the streaming variant.
     expect(policyOf(template, 'AgentRuntimePlanStepRole').filter((s) => s.actions.some((a) => a.startsWith('bedrock:')))).toStrictEqual([]);

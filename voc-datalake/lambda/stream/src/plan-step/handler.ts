@@ -13,7 +13,9 @@
  *   AGGREGATES_TABLE — the model picker's settings (surface `agent_worker`) and
  *     get_source_run;
  *   BEDROCK_INFERENCE_SCOPE — `eu` maps `global.` model ids to `eu.` profiles;
- *   FEEDBACK_TABLE (optional) — search_feedback in think steps.
+ *   FEEDBACK_TABLE (optional) — search_feedback in think steps;
+ *   WORKSPACES_TABLE (optional) — the approver's membership of the step's workspace, before a think step reads a
+ *     workspace's rows (without it, a named workspace is refused).
  */
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { LambdaClient } from '@aws-sdk/client-lambda';
@@ -24,6 +26,7 @@ import { resetAttribution } from '../lib/usage-meter.js';
 import { CHAT_SURFACE_DEFAULT } from '../bedrock/model-fallback.js';
 import { resolveModelOverride } from '../bedrock/model-override.js';
 import { getDefaultCatalogue } from '../assistant/tools/catalogue.js';
+import { createWorkspaceMembership } from '../assistant/session/workspace-member.js';
 import { functionNamesFromEnv, invokeDomainRoute } from '../assistant/tools/internal-api.js';
 import { PLAN_STEP_SURFACE, type PlanStepDeps } from './deps.js';
 import { lookupStoreApp } from '../tools/store-app-lookup.js';
@@ -41,6 +44,7 @@ const docClient = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const lambdaClient = new LambdaClient({ maxAttempts: 2 });
 const functionNames = functionNamesFromEnv();
 const AGGREGATES_TABLE = process.env.AGGREGATES_TABLE ?? '';
+const WORKSPACES_TABLE = process.env.WORKSPACES_TABLE ?? '';
 const logIdsSchema = z.object({ plan_id: z.string().max(32), step: z.object({ id: z.string().max(8) }) });
 
 const deps: PlanStepDeps = {
@@ -52,6 +56,8 @@ const deps: PlanStepDeps = {
   converse: (command) => meteredConverse(command, PLAN_STEP_BEDROCK_TIMEOUT_MS),
   resolveModel: async () => (await resolveModelOverride(docClient, AGGREGATES_TABLE, PLAN_STEP_SURFACE)) ?? AGENT_WORKER_DEFAULT,
   lookupStoreApp,
+  // The approver's membership of the step's workspace (a think step's direct reads: assistant/tools/read-scope.ts).
+  ...(WORKSPACES_TABLE ? { membership: createWorkspaceMembership(docClient, WORKSPACES_TABLE) } : {}),
 };
 
 export async function handler(event: unknown, context?: unknown): Promise<PlanStepAnswer> {

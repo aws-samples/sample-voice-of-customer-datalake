@@ -8,6 +8,7 @@ import type { BaseEvent } from '@ag-ui/core';
 import type { z } from 'zod';
 import type { ClientToolName, ForwardedProps, PageContext, ServerToolName, ToolPack } from './contract.js';
 import type { ProjectAccessLedger } from './tools/project-access.js';
+import type { LazyReadScope, ReadScope } from './tools/read-scope.js';
 import type { AiWritingPolicy } from './runtime/ai-writing.js';
 
 /**
@@ -71,6 +72,11 @@ export interface AssistantRunContext {
   emit: (event: BaseEvent) => void;
   /** What the project reads of this run reported about the caller's access (see tools/project-access.ts). */
   projectAccess: ProjectAccessLedger;
+  /**
+   * Where the tools that read tables directly read (tools/read-scope.ts): the deployment, a workspace the caller is a
+   * verified member of, or refused. Absent: refused when the claims name a workspace, the deployment otherwise.
+   */
+  readScope?: ReadScope | LazyReadScope;
   /** The caller's way of working with AI (runtime/ai-writing.ts); absent = AI-driven (plan steps, tests). */
   aiWriting?: AiWritingPolicy;
   /**

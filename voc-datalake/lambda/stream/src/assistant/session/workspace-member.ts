@@ -33,7 +33,7 @@ const ROLES: ReadonlySet<string> = new Set(['viewer', 'editor', 'admin']);
 /** LOCKSTEP with lambda/shared/platform_admin.py `PLATFORM_ADMIN_GROUP`. */
 const PLATFORM_ADMIN_GROUP = 'platform-admins';
 /** LOCKSTEP with lambda/shared/project_access.py `SYNTHETIC_SUBJECT_PREFIXES`. */
-const SERVICE_SUBJECT_PREFIXES = ['mcp:', 'agent:'];
+export const SERVICE_SUBJECT_PREFIXES: readonly string[] = ['mcp:', 'agent:'];
 
 /** A request naming a workspace the caller may not save in: the one answer, never which reason. */
 export class WorkspaceNotFoundError extends ApiError {

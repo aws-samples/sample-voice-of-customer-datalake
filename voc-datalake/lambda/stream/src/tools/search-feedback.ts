@@ -139,6 +139,11 @@ interface ContextFilters {
   floor?: FeedbackFloor;
   /** At most this many matching reviews are used (the /chat panel's `limit`); absent = no extra cap. */
   readLimit?: number;
+  /**
+   * A workspace the caller is a verified member of (assistant/tools/read-scope.ts): the scan and the id lookup read
+   * its own partitions (`WS#{ws}#DATE#…`, `WS#{ws}#FEEDBACK#…`); absent, the deployment's, as before.
+   */
+  workspace?: string;
 }
 
 type CategoryLabelFn = (id: string) => string;
@@ -264,11 +269,10 @@ async function lookupByFeedbackId(
   docClient: FeedbackQueryClient,
   feedbackTable: string,
   feedbackId: string,
-  scope: CategoryScope,
-  floor: FeedbackFloor,
-  label?: CategoryLabelFn,
+  contextFilters: ContextFilters,
 ): Promise<SearchFeedbackResult | null> {
-  const rows = await queryFeedbackById(docClient, feedbackTable, feedbackId);
+  const { scope, floor = NO_FLOOR, categoryLabel: label } = contextFilters;
+  const rows = await queryFeedbackById(docClient, feedbackTable, feedbackId, contextFilters.workspace);
   if (rows === null || rows.length === 0) return null;
   const items = rows.flatMap((raw) => {
     const parsed = feedbackItemSchema.safeParse(raw);
@@ -392,12 +396,12 @@ export async function executeSearchFeedback(
 
   // Check if query is a feedback ID
   if (query && /^[a-f0-9]{32}$/i.test(query.trim())) {
-    const idResult = await lookupByFeedbackId(
-      docClient, feedbackTable, query, contextFilters.scope, contextFilters.floor ?? NO_FLOOR, contextFilters.categoryLabel);
+    const idResult = await lookupByFeedbackId(docClient, feedbackTable, query, contextFilters);
     if (idResult) return idResult;
   }
 
-  const scan = await fetchCandidatesByDate(docClient, feedbackTable, walkDays, candidateCap, maxDatedDays);
+  const scan = await fetchCandidatesByDate(
+    docClient, feedbackTable, walkDays, candidateCap, maxDatedDays, contextFilters.workspace);
   // Not one partition answered, so this window is unknown rather than empty and
   // must not be formatted as a search that found nothing.
   if (scan.unmeasured) {

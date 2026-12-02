@@ -15,6 +15,7 @@ import { recordsAt, summarizeFeedback, toFeedbackSource, toFeedbackSources } fro
 import { getProjectRoute, getSettingsRoute, seg, serverTool, syncServerTool, windowDaysProperty, windowDaysSchema, windowQuery } from './common.js';
 import { summarizeProject } from './project-shape.js';
 import { readCategoryScope, readVisibleCategories } from './category-access.js';
+import { readWorkspaceOf } from '../read-scope.js';
 import { breakdownLabels, labelResult, readCategoryLabeller } from './category-labels.js';
 import { ITEM_FILTER_PROPERTIES, itemFilterShape } from './item-filters.js';
 import { DIMENSION_KEY_PATTERN } from '../dimension-patterns.js';
@@ -118,7 +119,9 @@ function flooredSearch(ctx: AssistantRunContext): { floor?: FeedbackFloor; readL
 
 function searchFeedbackTool(deps: ToolDeps): ServerToolDefinition {
   return serverTool('search_feedback', 'core', searchFeedbackSpec(), async (input, ctx) => {
-    // Before any read: a scope that cannot be read fails the tool (closed).
+    // Before any read: a named workspace nobody verified is refused (read-scope.ts), and a scope that cannot be read
+    // fails the tool (closed).
+    const workspace = await readWorkspaceOf(ctx);
     const scope = await readCategoryScope(deps, ctx);
     const labels = await readCategoryLabeller(deps, ctx);
     const result = await deps.searchFeedback(isRecord(input) ? input : {}, {
@@ -127,6 +130,7 @@ function searchFeedbackTool(deps: ToolDeps): ServerToolDefinition {
       dateBasis: ctx.props.dateBasis,
       categoryLabel: (id) => labels.category(id),
       ...flooredSearch(ctx),
+      ...(workspace === undefined ? {} : { workspace }),
     });
     return { content: withinBudget(result.formatted), sources: toFeedbackSources(result.items.slice(0, 5)) };
   });

@@ -13,7 +13,8 @@
  *
  * Grants (exact): invoke on the domain API Lambdas below by unqualified name; Bedrock on the
  * allowlisted models; aggregates GetItem + Query (model settings, get_source_run's `SOURCE_RUN#…`
- * rows); feedback read (search_feedback in think steps, as the assistant's role has); KMS decrypt.
+ * rows); feedback read (search_feedback in think steps, as the assistant's role has); voc-workspaces GetItem of `WS#*`
+ * rows held to pk, sk, role and status (a step's membership, checked before a workspace's rows are read); KMS decrypt.
  * No table writes at all: every write is a domain API call that applies its own checks.
  *
  * Bundled exactly like the assistant (`ChatStreamApi`, api-assistant-lambdas.ts): the stream's own
@@ -41,6 +42,7 @@ import {
 } from '../utils/function-names';
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { grantInvokeByName, workerRole } from '../utils/worker-lambda';
+import { grantWorkspaceRoleAndStatusReads } from '../utils/workspace-resolution-grants';
 
 const STREAM_ROOT = path.join(__dirname, '../../lambda/stream');
 
@@ -71,14 +73,19 @@ export interface PlanStepProps {
   aggregatesTable: dynamodb.ITable;
   /** Read by think steps' search_feedback. */
   feedbackTable: dynamodb.ITable;
+  /** A step's workspace membership, checked at its start before a workspace's rows are read (B slice 1). */
+  workspacesTable: dynamodb.ITable;
 }
 
 export function createPlanStepFunction(scope: Construct, props: PlanStepProps): NodejsFunction {
-  const { uniqueName, kmsKey, aggregatesTable, feedbackTable } = props;
+  const { uniqueName, kmsKey, aggregatesTable, feedbackTable, workspacesTable } = props;
   const functionName = uniqueName(PLAN_STEP_FUNCTION_BASE_NAME);
   const role = workerRole(scope, 'PlanStepRole');
   aggregatesTable.grant(role, 'dynamodb:GetItem', 'dynamodb:Query');
   feedbackTable.grantReadData(role);
+  // The approver's MEMBER# row and the workspace's META status, held to pk, sk, role and status: the chat's own read
+  // (session/workspace-member.ts), so search_feedback and get_source_run read a workspace's rows only for a member.
+  const workspaceEnv = grantWorkspaceRoleAndStatusReads(workspacesTable, role);
   kmsKey.grantDecrypt(role);
   grantClaudeModels(role, 'stream');
   const delegates = Object.fromEntries(
@@ -103,6 +110,7 @@ export function createPlanStepFunction(scope: Construct, props: PlanStepProps): 
       ...delegates,
       AGGREGATES_TABLE: aggregatesTable.tableName,
       FEEDBACK_TABLE: feedbackTable.tableName,
+      ...workspaceEnv,
       // agent_worker surface default when no override is set (mirrors model_config.py).
       BEDROCK_MODEL_ID: 'global.anthropic.claude-sonnet-5-5',
     },

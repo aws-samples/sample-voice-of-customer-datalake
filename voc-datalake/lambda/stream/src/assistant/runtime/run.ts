@@ -29,6 +29,7 @@ import { profiledModelId } from '../../bedrock/model-profile.js';
 import { ValidationError } from '../../lib/errors.js';
 import { attributeFrom } from '../../lib/usage-meter.js';
 import { ProjectAccessLedger } from '../tools/project-access.js';
+import { readScopeForOwner, type ReadScope } from '../tools/read-scope.js';
 import { withoutDocumentGeneration, withoutProjectWrites } from '../tools/registry.js';
 import { events, type Emitter } from './emitter.js';
 import { isClientError, toRunError } from './errors.js';
@@ -252,6 +253,14 @@ async function runSessionFor(persistence: SessionPersistence | undefined, claims
   return owner === undefined ? undefined : { persistence, owner };
 }
 
+/**
+ * Where this run's tools that read tables directly read (tools/read-scope.ts): a workspace's rows only for its verified
+ * member, the session owner; a named workspace with no owner (an entered platform admin, no session table) is refused.
+ */
+function readScopeFor(session: RunSession | undefined, claims: CallerClaims): ReadScope {
+  return readScopeForOwner(claims, session?.owner);
+}
+
 /** Stop in the SPA (session/cancel.ts), for a run that saves its conversation. */
 function stopWatchFor(session: RunSession | undefined, input: { threadId: string; runId: string }): CancelWatch | undefined {
   return session === undefined
@@ -285,12 +294,13 @@ async function execute(event: LambdaEvent, emitter: SessionEmitter, deps: Runtim
   // (an imported custom model is named by its key, never its ARN: bedrock/custom-models.ts shownModelId)
   emitter.emit(events.custom(CUSTOM_EVENTS.context, { page, packs: pageToolset.packs, model: shownModelId(modelId), webSearch }));
 
+  const session = await runSessionFor(deps.sessions, claims);
   const ctx: AssistantRunContext = {
     claims, isAdmin, page, props, modelId, emit: (e) => emitter.emit(e), projectAccess: new ProjectAccessLedger(),
+    readScope: readScopeFor(session, claims),
     ...(limits.deadlineMs === undefined ? {} : { deadlineMs: limits.deadlineMs }),
   };
   const now = deps.now();
-  const session = await runSessionFor(deps.sessions, claims);
   // Independent work before the first turn: the project on screen, the memories
   // for this message, and starting the server-side save of this run (its
   // partition is the verified caller's sub from the authorizer claims, never

@@ -1,0 +1,23 @@
+{
+  "description": "The partitions the assistant stream reads directly (lambda/stream/src/lib/workspace-keys.ts: search_feedback's day scan and by-id lookup, get_source_run's run rows), in both scopes, as the Python layer builds them (shared/feedback_partitions.py date_partition and feedback_id_partition, shared/run_rows.py source_run_partition, over shared/ws_repo.py). lambda/shared/test/test_stream_read_keys_cases.py holds the Python builders to these cases and lambda/stream/src/lib/workspace-keys.test.ts the stream's, so neither side can change a key alone.",
+  "cases": [
+    {
+      "workspace": null,
+      "day": "2026-12-01",
+      "feedback_id": "0123456789abcdef0123456789abcdef",
+      "source": "s3_import",
+      "date_partition": "DATE#2026-12-01",
+      "feedback_id_partition": "FEEDBACK#0123456789abcdef0123456789abcdef",
+      "source_run_partition": "SOURCE_RUN#s3_import"
+    },
+    {
+      "workspace": "ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8",
+      "day": "2026-12-01",
+      "feedback_id": "0123456789abcdef0123456789abcdef",
+      "source": "web_reviews",
+      "date_partition": "WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#DATE#2026-12-01",
+      "feedback_id_partition": "WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#FEEDBACK#0123456789abcdef0123456789abcdef",
+      "source_run_partition": "WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#SOURCE_RUN#web_reviews"
+    }
+  ]
+}

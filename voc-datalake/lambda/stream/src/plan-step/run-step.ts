@@ -11,6 +11,7 @@ import type { WriteEnv } from '../assistant/plan/write-routes.js';
 import { isAdminCaller } from '../assistant/runtime/event.js';
 import { profiledModelId } from '../bedrock/model-profile.js';
 import { ProjectAccessLedger } from '../assistant/tools/project-access.js';
+import { lazyReadScope, type LazyReadScope } from '../assistant/tools/read-scope.js';
 import { describeToolError } from '../assistant/tools/errors.js';
 import type { PageContext } from '../assistant/contract.js';
 import type { AssistantRunContext, CallerClaims } from '../assistant/types.js';
@@ -45,11 +46,16 @@ function envOf(event: PlanStepEvent, claims: CallerClaims): WriteEnv {
   };
 }
 
-/** The run context the catalogue's read tools expect, for a plan acting as its approver. */
-function readContext(claims: CallerClaims, isAdmin: boolean, modelId: string, env: WriteEnv, limits: RunLimits): AssistantRunContext {
+/**
+ * The run context the catalogue's read tools expect, for a plan acting as its approver; `readScope` is its
+ * membership of the step's workspace, checked when a read tool first asks (assistant/tools/read-scope.ts).
+ */
+function readContext(claims: CallerClaims, isAdmin: boolean, modelId: string, env: WriteEnv,
+  run: { limits: RunLimits; readScope: LazyReadScope }): AssistantRunContext {
+  const { limits, readScope } = run;
   const page: PageContext = { kind: 'other', path: '/agents' };
   return {
-    claims, isAdmin, page, modelId,
+    claims, isAdmin, page, modelId, readScope,
     props: { page, days: env.days, ...(env.dateBasis === undefined ? {} : { dateBasis: env.dateBasis }) },
     // A plan step has no client stream: tool progress events (STEP_*, navigation chips) go nowhere.
     emit: () => {},
@@ -79,8 +85,11 @@ async function dispatch(deps: PlanStepDeps, event: PlanStepEvent, limits: RunLim
   if (step.kind === 'wait') return failed('A wait step is run by the plan runtime, not by voc-plan-step.');
   if (step.kind === 'think') {
     const context = Object.values(event.think_outputs).join('\n\n');
+    // Fresh, when a read tool first asks in this step: a removed member's plan reads none of the workspace's rows, and a
+    // step that reads nothing makes no membership read.
+    const readScope = lazyReadScope(deps.membership, claims);
     const id = await modelId();
-    return runThinkStep(deps, { step, ctx: readContext(claims, isAdmin, id, env, limits), context, modelId: id });
+    return runThinkStep(deps, { step, ctx: readContext(claims, isAdmin, id, env, { limits, readScope }), context, modelId: id });
   }
   return runWriteStep(deps, { event: { ...event, step }, claims, isAdmin, env, modelId });
 }
@@ -94,6 +103,7 @@ function counted(deps: PlanStepDeps): { deps: PlanStepDeps; calls: () => number 
       catalogue: deps.catalogue,
       resolveModel: () => deps.resolveModel(),
       lookupStoreApp: (platform, id) => deps.lookupStoreApp(platform, id),
+      ...(deps.membership === undefined ? {} : { membership: deps.membership }),
       converse: (command) => {
         tally.calls += 1;
         return deps.converse(command);

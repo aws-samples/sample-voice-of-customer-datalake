@@ -2,7 +2,8 @@
  * Plan-mode read tools of the `scrapers` pack:
  *
  *   - `get_source_run` (admin): the status row of a manual or scheduled source
- *     run (`SOURCE_RUN#{source}` / `{execution_id}`, aggregates table). Errors
+ *     run (`SOURCE_RUN#{source}` / `{execution_id}`, aggregates table; in a
+ *     workspace a verified member's `WS#{ws}#SOURCE_RUN#…`, read-scope.ts). Errors
  *     are redacted to their count plus exception-class-shaped entries, the only
  *     detail an ingestor writes that cannot carry upstream text.
  *   - `find_app_store_app`: candidate store ids for `create_app_connector`.
@@ -14,6 +15,7 @@ import { z } from 'zod';
 import type { AssistantRunContext, ServerToolDefinition, WebSourceRef } from '../../types.js';
 import type { ToolDeps } from '../deps.js';
 import { AssistantToolError } from '../errors.js';
+import { readWorkspaceOf } from '../read-scope.js';
 import { clip, jsonResult } from '../format.js';
 import { idSchema, parseToolInput, toolSpec } from '../spec.js';
 import { RUN_SOURCE_IDS, isPackageName } from '../client/scraper-schemas.js';
@@ -63,7 +65,8 @@ function getSourceRun(deps: ToolDeps): ServerToolDefinition {
   ), async (input, ctx) => {
     if (!ctx.isAdmin) throw new AssistantToolError('not_permitted', 'get_source_run is only available to administrators.');
     const args = parseToolInput(sourceRunInput, input);
-    const row = await deps.readSourceRun(args.source, args.execution_id);
+    // In a workspace, a verified member's own runs; a named workspace nobody verified is refused (read-scope.ts).
+    const row = await deps.readSourceRun(args.source, args.execution_id, await readWorkspaceOf(ctx));
     if (row === undefined && args.execution_id !== undefined) {
       throw new AssistantToolError('not_found', `No run ${args.execution_id} of ${args.source}.`);
     }
