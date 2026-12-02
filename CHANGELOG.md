@@ -18,6 +18,97 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.232.00] - 2026-12-02
+
+A refresh that says a kept claim again under a new subject name lists it as said again in other words, not as dropped
+plus new; and a run's dropped notes are logged once (the Mac's b- check of 7.225.00, run
+01M8VPRD1GX92R7XHFJ2BFHS1M: calculator v9 restated v8's claims as *signatures* for *numeric signatures*, *divide
+error handling* for *divide by zero*, *percent_of argument order* for *percent_of semantics* and more, all listed
+"Dropped since version 8" beside new claims; and the Stop's ended path logged the run's four dropped notes a second
+time).
+
+### Fixed
+
+- **What went wrong:** 7.218.00 looks for a rewording only inside a contested subject (`_settled`: a kept claim and a
+  refreshed one on one subject). A kept machine claim the refresh does not find again by its words is listed
+  "Dropped since version N", so a claim said again under a renamed subject was dropped, and its new wording applied
+  as a new claim: churn for the approver.
+- **A kept claim said again under another subject pairs with it** (`knowledge/reduce.py` `_renamed`) when both hold:
+  the same fact (7.218.00's `same_fact`, never a claim that `opposes` it) and a shared cited line (the same path,
+  overlapping lines or spans, `_shares_line`). Either alone is weak: shared values match unrelated claims, shared
+  lines two claims about one function.
+  - As on one subject, the kept claim stays (its subject, its citations) and the refreshed one is left out of the
+    document and listed under "Said again in other words by this refresh (not applied)", with its own subject; never
+    applied, never dropped. The approver takes the new wording or subject by editing the kept claim.
+  - One to one, in the kept document's order: a kept claim takes the first claim of the document new to this
+    refresh that matches, and that claim pairs once. A claim the refresh found again word for word stays as it was and
+    never pairs with another kept claim (review round 1: else the claim confirmed by both versions would have left the
+    document unlisted); nor does a kept claim or a person's edit.
+  - A kept claim with no citation never pairs (it shares no line), nor does a refreshed claim with none, nor a
+    kept claim with a citation the refresh's commit no longer holds, where the refresh checks (`check`). The check is
+    asked only for a kept claim that would pair, after the kept documents' and the refreshed claims' own questions,
+    so under its read bounds the answer may be "not known", which pairs, as a kept claim not known gone stays
+    elsewhere. The run's end has no listing and passes no check: there the two tests decide, as its kept documents
+    carry their citations unmarked.
+  - A renamed subject whose claim says something else, or cites other lines (or the same lines of another file), is
+    dropped plus new as before.
+  - A citation's lines are read by `outputs.cited_span` (7.229.00); `_cited_lines` adds only that a span from line
+    0 names no line (a landing fix: the audit found the two releases' one regex in both modules).
+- **A run's dropped notes are logged once** (`runtime/understand_end.py`): `read_notes` returns what it has to say
+  (each dropped note, a package left with no notes), and `_draft` says it after claiming the run, so a second call
+  that finds the run drafted (the Stop's ended path after the approval step) says nothing of its notes. A run with
+  nothing to draft claims nothing, and says why on each call, as before. A claim that fails (one that may have been
+  written before its answer was lost) says the notes first, so they are never lost to the next call's "drafted
+  already" (review round 1); when it had written nothing, the next call claims the run and says them again: twice,
+  rather than never.
+
+### Tests
+
+- `runtime/test/test_engineering_renamed_subjects.py` (new; the claims written for the test under the run's subject
+  names, citing calculator/ops.py's real lines: the run's record keeps the subjects, not the text):
+  - `test_the_b_checks_renamed_claims_are_said_again_not_dropped` (single-line citations, as the run's end keeps
+    today) and
+    `test_the_approver_reads_each_renamed_claim_beside_the_kept_one`: red before (dropped plus new);
+  - `test_a_renamed_subject_saying_something_else_is_dropped_plus_new` (on the same lines);
+  - `test_the_same_fact_citing_other_lines_is_dropped_plus_new` (other lines; the same lines of another file);
+  - `test_a_span_overlapping_the_kept_claims_line_shares_it`;
+  - `test_a_kept_claim_whose_citation_is_gone_is_dropped_though_a_refreshed_claim_matches` (voc-lead's addition);
+  - `test_a_kept_claim_with_no_citation_never_pairs`;
+  - `test_one_refreshed_claim_pairs_with_one_kept_claim_only` (voc-lead's addition: two kept claims, one refreshed
+    claim matching both; the first pairs, the second is dropped), red before;
+  - `test_an_opposing_claim_under_a_new_subject_never_pairs`;
+  - `test_only_a_claim_of_this_refresh_says_a_kept_claim_again`;
+  - `test_a_kept_claim_said_again_word_for_word_stays_and_pairs_with_no_other` (review round 1);
+  - `test_a_refreshed_claim_with_no_citation_never_pairs`; `test_with_no_check_the_two_tests_decide`.
+- `runtime/test/test_engineering_drop_log_once.py` (new):
+  `test_a_run_drafted_already_logs_its_dropped_notes_no_second_time`, red before (`['docs', 'docs']`);
+  `test_a_run_with_no_note_left_to_draft_still_logs_what_it_dropped`;
+  `test_a_claim_that_fails_still_says_what_was_dropped` (review round 1).
+- Each rule has a one-part break that turns a test red at its own assertion (16 breaks). No existing test changes. The engineering
+  and agents tests pass (9447).
+- No e2e: the page shows the draft's rendered documents as before; the pairs are lines of their text.
+
+### Open
+
+- **Breaks no registered test catches** (the evaluator's notes; follow-ups, not blocking):
+  - the check answering "not known" (None) for the kept claim's citation pairs, as the code says, but `is not
+    True` in place of `is False` passes all 16;
+  - the document's order after a pair: the kept claim put back at the end, unsorted, passes all 16;
+  - a claim on the kept claim's own subject: dropping `n.subject != kept.subject` passes all 16 (maybe unreachable,
+    since a same-subject claim is settled or contested first; not proven);
+  - the `[other-lines]` case isn't registered (only the other-file one is);
+  - the landing fix's line-0 rule in `_cited_lines` (a span from line 0 names no line) has no test of its own.
+
+### Tenet check
+
+- **Advanced:** D4 (a kept claim's lineage across a renamed subject: the approver sees what was said again, not a
+  drop and a stranger).
+- **Held:** 2 (an artifact cites its evidence: the pair shows both claims' citations); 4 (the rule is the server's);
+  7 (no new resource or call: the check asked only for a claim that would pair).
+- 1, 3, 5, 6, D1-D3 and D5-D8 untouched.
+- **What it is not:** no judgement beyond 7.218.00's two lexical rules and a shared line; no new claim applied; no
+  recovery of a claim a refresh forgot (a design question for the owner, not built).
+
 ## [7.231.00] - 2026-12-02
 
 A refreshed claim that differs from a kept claim on its subject, with no cue that it opposes it, is flagged as

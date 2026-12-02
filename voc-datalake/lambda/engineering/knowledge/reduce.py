@@ -35,6 +35,11 @@
     version N's claim on this subject", ``Flagged.opposed``; the Mac's b- check of 7.223.00): either stays in the
     flagged section, never applied.
   People's edits are outside this rule: on an edit's subject any other claim is flagged against the edit, as before.
+- **A kept claim said again under another subject** (the Mac's b- check of 7.225.00, ``_renamed``): a previous machine
+  claim the refresh did not find again pairs with a claim new to this refresh under another subject when both say
+  the same fact (``same_fact``, not ``opposes``) and share a cited line. The kept claim stays, the new one is listed
+  beside it (``Pack.reworded``), never applied; one to one, uncited claims never, nor a kept claim the refresh's
+  commit no longer holds (``check``, where given).
 - **Human edits win.** The claims a person wrote (``Note.author``) are carried from the version the refresh starts
   from. A refreshed claim saying what an edit says adds its citations to the edit; a refreshed claim on the same
   ``subject`` that says something else **contradicts** the edit: it is flagged (``Pack.flagged``, shown for review
@@ -66,7 +71,7 @@ from engineering.knowledge.render_docs import ESCAPED as _ESCAPED
 from engineering.knowledge.render_docs import PACK_SCHEMA, TITLES
 from engineering.knowledge.workspaces import KINDS as PACKAGE_KINDS
 from engineering.knowledge.workspaces import ROOT, Package
-from engineering.runtime.outputs import CAMEL
+from engineering.runtime.outputs import CAMEL, cited_span
 from engineering.workspace.layout import SHA
 
 #: (7.218.00) What tells an opposing claim from a rewording (``opposes``). English only: the claims a mapper writes
@@ -377,12 +382,18 @@ def reduce_package(package: str, notes: Iterable[Note], previous: Pack | None = 
         said_again = _pairs(previous.documents.get(kind, ())) if held and previous is not None else frozenset()
         claims, contradicted = _document(mapped, [*held, *own_edits], said_again=said_again,
                                          held_subjects={n.subject for n in held})
-        documents[kind] = tuple(claims)
         flagged.extend(_against_each(contradicted, held, base.version if base is not None else 0))
         if previous is not None and base is not None:
             # (a claim found again but flagged, against an edit made since, was found: it is listed as flagged only)
             found = {claim.key for claim in claims} | {f.claim.key for f in contradicted}
-            dropped.extend(n for n in previous.documents.get(kind, ()) if not n.author and n.key not in found)
+            gone = [n for n in previous.documents.get(kind, ()) if not n.author and n.key not in found]
+            # (only a claim new to this refresh may say a kept claim again: one the previous document holds, word for
+            # word, was found again and stays; round 1)
+            new = {n.key for n in mapped} - {n.key for n in previous.documents.get(kind, ())}
+            claims, renamed, gone = _renamed(gone, claims, new, check, base.version)
+            reworded.extend(renamed)
+            dropped.extend(gone)
+        documents[kind] = tuple(claims)
     return Pack(package, documents, tuple(flagged), tuple(packages) if package == ROOT else (), kept=kept,
                 dropped=tuple(dropped), dropped_since=base.version if dropped and base is not None else 0,
                 stale=stale, reworded=tuple(reworded))
@@ -443,6 +454,54 @@ def _settled(held: Sequence[Note], mapped: Sequence[Note], before: Collection[tu
         reworded.extend(Flagged(n, kept_claim, since) for n in _merged(live)
                         if (kept_claim := matched[n.key]) is not None)
     return [n for n in mapped if (n.subject, n.key) not in left_out], reworded
+
+
+def _cited_lines(citation: str) -> tuple[str, int, int] | None:
+    """A ``path:line`` or ``path:first-last`` citation's path and first and last line, read by runtime/outputs.py
+    ``cited_span``; None for a sha, a URL, any other shape or a span from line 0 (which names no line)."""
+    span = cited_span(citation)
+    return span if span is not None and span[1] > 0 else None
+
+
+def _shares_line(claim: Note, kept: Note) -> bool:
+    """``claim`` and ``kept`` cite one same line of one same file (their lines or spans overlap)."""
+    theirs = [span for span in map(_cited_lines, kept.citations) if span is not None]
+    return any(path == other and first <= other_last and other_first <= last
+               for path, first, last in filter(None, map(_cited_lines, claim.citations))
+               for other, other_first, other_last in theirs)
+
+
+def _renamed(gone: Sequence[Note], claims: Sequence[Note], refreshed: Collection[str],
+             check: Callable[[str], bool | None] | None, since: int) -> tuple[list[Note], list[Flagged], list[Note]]:
+    """(the Mac's b- check of 7.225.00, where calculator v9 said v8's claims again under new subject names) Each
+    previous machine claim the refresh did not find again (``gone``, in the previous document's order) that a claim new
+    to this refresh (``refreshed``: their keys; never one the previous document holds word for word, nor a person's
+    edit, which comes from it) says again under
+    another subject: the same fact (``same_fact``,
+    not ``opposes``) and a shared cited line (``_shares_line``), both. As on one subject (``_settled``), the kept claim
+    stays and the refreshed one is left out and listed beside it (``Pack.reworded``), never applied. One to one: a
+    kept claim takes the first such claim in the document's order, and a refreshed claim pairs once. A kept claim with
+    no citation never pairs, nor one with a citation ``check`` says the refresh's commit no longer holds (with no
+    check, as at the run's end, which has no listing, the two tests decide). The document's claims, the pairs, and the
+    claims still gone."""
+    taken: set[str] = set()
+    pairs: list[Flagged] = []
+    left: list[Note] = []
+    for kept in gone:
+        match = next((n for n in claims if n.key in refreshed and n.key not in taken
+                      and n.subject != kept.subject and _shares_line(n, kept) and same_fact(n.claim, kept.claim)
+                      and not opposes(n.claim, kept.claim)), None)
+        # (asked last, and only for a claim that would pair: a shared line already means the kept claim has a
+        # citation. After the kept documents' and the refreshed claims' own questions, so under the check's read
+        # bounds the answer may be "not known", which pairs, as a kept claim not known gone stays elsewhere)
+        if match is None or (check is not None and any(check(c) is False for c in kept.citations)):
+            left.append(kept)
+            continue
+        taken.add(match.key)
+        pairs.append(Flagged(match, kept, since))
+    if not pairs:
+        return list(claims), pairs, left
+    return sorted([n for n in claims if n.key not in taken] + [f.edit for f in pairs], key=_order), pairs, left
 
 
 def _against_each(contradicted: Sequence[Flagged], held: Sequence[Note], since: int) -> list[Flagged]:

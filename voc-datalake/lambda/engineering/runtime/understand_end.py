@@ -257,25 +257,38 @@ def _destination(raw: str, package: str, packages: Collection[str]) -> tuple[str
     return (other, moved) if len(moved.encode()) <= MAX_LINE_BYTES else (package, raw)
 
 
-def _log_drops(run_id: str, package: str, found: _Mapped, batch: NoteBatch) -> None:
+#: (the Mac's b- check of 7.225.00) A warning ``read_notes`` has to say: its message and its fields. ``_draft`` says
+#: them (``_say``) unless the run drafted its packs already, so a second call (the Stop's ended path after the
+#: approval step's draft) never logs a run's dropped notes twice.
+_Said = tuple[str, dict[str, Any]]
+
+
+def _say(said: Sequence[_Said]) -> None:
+    for message, extra in said:
+        logger.warning(message, extra=extra)
+
+
+def _log_drops(run_id: str, package: str, found: _Mapped, batch: NoteBatch, said: list[_Said]) -> None:
     """(the fan-out fix) Each note of one notes object of ``package`` dropped, by its tasks, subject and reason, at
     most ``MAX_LOGGED_DROPS``, then a count. No claim text: a claim is repository text. The subject is model-written
     too, but bounded (``notes.subject_of``: at most 80 characters of ``[a-z0-9 ._-]``, redacted)."""
     for reason, subject in batch.dropped_subjects[:MAX_LOGGED_DROPS]:
-        logger.warning('engineering pack: a note was dropped', extra={
+        said.append(('engineering pack: a note was dropped', {
             'run_id': run_id, 'package': package, 'tasks': sorted(found.tasks)[:20], 'subject': subject,
-            'reason': reason})
+            'reason': reason}))
     if len(batch.dropped_subjects) > MAX_LOGGED_DROPS:
-        logger.warning('engineering pack: more notes were dropped', extra={
-            'run_id': run_id, 'package': package, 'count': len(batch.dropped_subjects) - MAX_LOGGED_DROPS})
+        said.append(('engineering pack: more notes were dropped', {
+            'run_id': run_id, 'package': package, 'count': len(batch.dropped_subjects) - MAX_LOGGED_DROPS}))
 
 
 def read_notes(workspace: Any, mapped: Mapping[str, _Mapped], run_id: str = '',
-               added: Collection[str] = ()) -> tuple[dict[str, list[Note]], list[str]]:
-    """Each mapped package's notes, and the packages with a notes object that could not be read (not drafted). A
-    note whose citations all lie in another mapped package is that package's (``_route``); each dropped note is
-    logged (``_log_drops``); a package left with no notes is logged by name with why (7.216.00), saying when the
-    board ``added`` it for its pack, so an empty package reads as empty, never as missing."""
+               added: Collection[str] = ()) -> tuple[dict[str, list[Note]], list[str], list[_Said]]:
+    """Each mapped package's notes, the packages with a notes object that could not be read (not drafted), and what
+    to log of them (``_say``). A note whose citations all lie in another mapped package is that package's
+    (``_route``); each dropped note is to log (``_log_drops``); a package left with no notes is to log by name with
+    why (7.216.00), saying when the board ``added`` it for its pack, so an empty package reads as empty, never as
+    missing."""
+    said: list[_Said] = []
     unreadable: list[str] = []
     texts: dict[str, list[str]] = {}
     for package, found in mapped.items():
@@ -298,14 +311,14 @@ def read_notes(workspace: Any, mapped: Mapping[str, _Mapped], run_id: str = '',
         notes[package] = [note for batch in batches for note in batch.notes]
         dropped: dict[str, int] = {}
         for batch in batches:
-            _log_drops(run_id, package, mapped[package], batch)
+            _log_drops(run_id, package, mapped[package], batch, said)
             for reason, count in batch.dropped.items():
                 dropped[reason] = dropped.get(reason, 0) + count
         if not notes[package]:
-            logger.warning('engineering pack: a package left with no notes is not drafted',
-                           extra={'run_id': run_id, 'package': package, 'objects': len(texts[package]),
-                                  'dropped': dropped, 'added_for_its_pack': package in added})
-    return notes, unreadable
+            said.append(('engineering pack: a package left with no notes is not drafted',
+                         {'run_id': run_id, 'package': package, 'objects': len(texts[package]),
+                          'dropped': dropped, 'added_for_its_pack': package in added}))
+    return notes, unreadable, said
 
 
 def draft_pack(run_id: str, *, client: Any, table: str, workspace: Any, store: PackStore,
@@ -333,6 +346,17 @@ def waiting_meta(client: Any, table: str, run_id: str) -> dict[str, Any] | None:
     return meta if flow_step(string_attr(meta, 'needs_human')) else None
 
 
+def _claimed(store: PackStore, connection: str, run_id: str, packages: list[str], unreadable: list[str],
+             said: Sequence[_Said]) -> bool:
+    """``PackStore.claim_run``; a claim that fails (one that may have been written before its answer was lost) says
+    the run's notes first, so they are never lost to the next call's "drafted already" (round 1)."""
+    try:
+        return store.claim_run(WORKSPACE, connection, run_id, packages=packages, unreadable=unreadable)
+    except BaseException:
+        _say(said)
+        raise
+
+
 def _draft(run_id: str, *, client: Any, table: str, workspace: Any, store: PackStore,
            remaining_ms: Callable[[], int] | None, at_approval: bool = False) -> PackDrafts:
     meta = ended_meta(client, table, run_id)
@@ -352,17 +376,19 @@ def _draft(run_id: str, *, client: Any, table: str, workspace: Any, store: PackS
         # (7.216.00) A fanned-out package no done mapper recorded notes of its own for: not drafted, and said so.
         logger.warning('engineering pack: fanned-out packages with no mapper notes of their own; not drafted',
                        extra={'run_id': run_id, 'packages': unmapped[:20], 'count': len(unmapped)})
-    notes, unreadable = read_notes(workspace, mapped, run_id, added_packages(client, table, run_id))
+    notes, unreadable, said = read_notes(workspace, mapped, run_id, added_packages(client, table, run_id))
     empty = tuple(package for package, found in notes.items() if not found)
     to_draft = {package: found for package, found in notes.items() if found}
     if not to_draft and not unreadable:
+        _say(said)   # (nothing to draft, so nothing claimed: each call says why)
         return PackDrafts(NO_NOTES, empty=empty)
     if unreadable:
         logger.warning('engineering pack: notes that cannot be read; those packages are not drafted',
                        extra={'run_id': run_id, 'packages': unreadable[:20]})
-    if not store.claim_run(WORKSPACE, connection, run_id, packages=list(to_draft), unreadable=unreadable):
+    if not _claimed(store, connection, run_id, list(to_draft), unreadable, said):
         logger.info('engineering pack: the run drafted its packs already', extra={'run_id': run_id})
-        return PackDrafts(KEPT)
+        return PackDrafts(KEPT)   # (its notes said when it drafted: never twice)
+    _say(said)
     listed = tuple(Package(path, path, ()) for path in packages)   # (the overview's table, the root's pack only)
     drafted: list[str] = []
     failed: list[str] = []
