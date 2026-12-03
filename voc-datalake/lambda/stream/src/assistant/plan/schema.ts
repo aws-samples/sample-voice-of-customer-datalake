@@ -33,9 +33,19 @@ export const PLAN_LIMITS = {
   startTtlHours: 24,
   /** Model calls per plan (planner excluded). */
   modelCalls: 60,
-  /** Background jobs a plan may start. */
+  /** Background jobs a plan may start: its write steps of a JOB_TOOLS tool. */
   jobs: 6,
 } as const;
+
+/**
+ * The write tools that start a background job (an import, a scraper or agent run, research, a generation or merge
+ * job): a plan holds at most PLAN_LIMITS.jobs of them. The validators refuse a plan with more before it is approved,
+ * and the conductor (agents/conductor/plan_state.py, from plan_contract.json) refuses one more start at run time.
+ */
+export const JOB_TOOLS = [
+  'run_source', 'run_scraper', 'run_agent', 'start_research', 'generate_personas', 'generate_document', 'build_prototype',
+  'merge_documents',
+] as const;
 
 /** Text and list bounds of the format itself (tool arguments keep their own tool's bounds). */
 export const PLAN_FIELD_LIMITS = {

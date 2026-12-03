@@ -18,6 +18,66 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.251.00] - 2026-12-03
+
+The assistant asks for one plan, and one approval, when a request imports a company's reviews, finds its top issue and
+makes a project with personas, a PR/FAQ and a prototype for it: the imports are steps of the plan, one per kind of
+source, a choosing step reads the new reviews source by source, and a plan with more background jobs than it may
+start is refused before it is approved instead of stopping half-way ((B) slice 5).
+
+### Changed
+
+- **One plan for import, analysis and build** (`stream/src/assistant/tools/guidance.ts`, the plan guidance): a
+  `create_app_connector` step for each app or review page, producing `source_platform`; ONE `run_source` per kind of
+  source (`app_reviews_ios`, `app_reviews_android`, `web_reviews`) after all its connectors, with a `source_run` wait
+  (a run imports every configured app or page of its kind, which its title and the assistant's message say); one
+  `insights` choosing step
+  after every wait; then `create_project`, `generate_personas`, `generate_document` `prfaq` and `build_prototype`, each
+  with its `project_job` wait, the personas and the PR/FAQ scoped by the pick and the connectors'
+  `{{sN.source_platform}}`. How much fits
+  is the guidance's own, from the four caps: three imports and five connectors. With more, the assistant proposes the
+  five the user ranks first; it never splits such a request into several plans or approval cards.
+- **The PRD is named as left out**: the plan has no PRD, the methodology's step between the PR/FAQ and the prototype,
+  so the assistant says so when it proposes the plan and offers one afterwards.
+- **No second approval for an import inside a plan**: the line that called a connector's run "a separate step ...
+  which the user approves on its own" is gone. In a plan the run is a step of the same plan; a connector created on its
+  own in chat is offered `run_source` (an app or review page) or `run_scraper` (a scraper) next.
+- **Evidence read source by source with `list_feedback`**: the choosing step's brief names each new source's stored
+  name for `list_feedback {source}` (which reads exactly that source through the workspace-aware route), and the core
+  guidance says so for any reading of one source.
+
+### Fixed
+
+- **The jobs cap is checked when a plan is proposed** (`plan/validate.ts`, `shared/plan_schema.py`): until now only the
+  conductor counted it, so a plan with seven jobs was approved, ran six and stopped at the seventh start. More than 6
+  write steps of `run_source`, `run_scraper`, `run_agent`, `start_research`, `generate_personas`, `generate_document`,
+  `build_prototype` or `merge_documents` is now refused, naming them, so the assistant trims the plan before any card
+  is shown. The list is the contract's (`plan/schema.ts` `JOB_TOOLS`, the regenerated `shared/plan_contract.json`),
+  and the conductor reads it too (`conductor/plan_state.py`). `merge_documents`, which starts a merge job, was missing
+  from the conductor's list: a seventh start through it is now refused at run time as the others are. The planner
+  rules state the cap; `docs/assistant-plan-mode.md` has the one-plan section and the jobs definition.
+
+### Tests
+
+- Red on 7.248.00 at their own assertions, then green: two shared plan fixtures every validator reads (the one-plan
+  flow, four connectors and three imports, accepted at exactly 6 jobs and 6 waits; the same with a `merge_documents`
+  job, refused at 7), the exact refusal in both languages (`validate.test.ts`, `test_plan_schema_mutation.py`: six
+  accepted, each job tool refused as a seventh, the error after the kind counts in both), the planner rule
+  (`plan.test.ts`), and the guidance (`guidance-one-plan.test.ts`: the flow's order, one import per kind, its counts
+  from the caps, the PRD named, no "approves on its own", list_feedback for the choosing step), with the pinned
+  guidance text and the conductor's job tools updated (`guidance.mutation.test.ts`, `test_plan_state_mutation.py`).
+
+### Follow-ups
+
+- The assistant eval harness scores one plan and one approval, not yet the choosing step, its `list_feedback` brief or
+  a plan within the caps (`evals/rubric.ts`), and its recorded cases predate this guidance; rules for those and a case
+  with several kinds of source are its owner's next step.
+- The plan card's limits line counts steps, writes, waits and thinks; the jobs count beside them would show the cap.
+- A brief is literal text, so the choosing step's brief spells each source's stored name; a reference to a
+  connector's `source_platform` inside a brief would save that.
+
+Tenets touched: 2, 4, 5 (TENETS.md).
+
 ## [7.250.00] - 2026-12-03
 
 7.240.00's two live gaps (the Mac on b-, 04:50) and its registration follow-ups. In a workspace other than default

@@ -200,6 +200,16 @@
     "save_categories",
     "draft_feedback_form"
   ],
+  "job_tools": [
+    "run_source",
+    "run_scraper",
+    "run_agent",
+    "start_research",
+    "generate_personas",
+    "generate_document",
+    "build_prototype",
+    "merge_documents"
+  ],
   "free_text_fields": {
     "create_project": [
       "description"

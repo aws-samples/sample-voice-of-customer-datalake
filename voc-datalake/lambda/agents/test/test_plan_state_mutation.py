@@ -236,8 +236,8 @@ class TestCaps:
         assert plan_state.cap_problem(_state(_job_rows(started)), _write(tool)) == problem
 
     def test_the_job_tools(self):
-        assert sorted(JOB_TOOLS) == ['build_prototype', 'generate_document', 'generate_personas', 'run_agent',
-                                     'run_scraper', 'run_source', 'start_research']
+        assert sorted(JOB_TOOLS) == ['build_prototype', 'generate_document', 'generate_personas', 'merge_documents',
+                                     'run_agent', 'run_scraper', 'run_source', 'start_research']
 
     def test_a_non_job_write_ignores_the_jobs_cap(self):
         assert plan_state.cap_problem(_state(_job_rows(6)), _write('create_project')) is None

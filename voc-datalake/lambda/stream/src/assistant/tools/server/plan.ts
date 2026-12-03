@@ -21,7 +21,9 @@ import { AssistantToolError } from '../errors.js';
 import { isRecord } from '../../../lib/is-record.js';
 import { jsonResult } from '../format.js';
 import { parseToolInput, toolSpec } from '../spec.js';
-import { FREE_TEXT_FIELDS, NEVER_PREAPPROVABLE_TOOLS, PLAN_CONTROL_TOOLS, PLAN_FIELD_LIMITS, PLAN_ID_RE, PLAN_LIMITS } from '../../plan/schema.js';
+import {
+  FREE_TEXT_FIELDS, JOB_TOOLS, NEVER_PREAPPROVABLE_TOOLS, PLAN_CONTROL_TOOLS, PLAN_FIELD_LIMITS, PLAN_ID_RE, PLAN_LIMITS,
+} from '../../plan/schema.js';
 import { THINK_DEFAULT_OUTPUT } from '../../plan/outputs.js';
 import { seg, serverTool } from './common.js';
 
@@ -77,6 +79,7 @@ const PLAN_RULES = [
     + 'every one shown to the user and approved as written); it produces choice, feature_idea, custom_instructions, reason, '
     + 'and {{sN.feature_idea}} may fill only generate_document.feature_idea, {{sN.custom_instructions}} only '
     + 'generate_personas.custom_instructions (the picked candidate\u2019s own text, never the model\u2019s).',
+  `At most ${PLAN_LIMITS.jobs} write steps that start a background job (${JOB_TOOLS.join(', ')}): a plan with more is refused.`,
   `At most ${PLAN_LIMITS.steps} steps. Arg values: literals (shown to the user and approved as-is), "{{s2.project_id}}" `
     + '(an output of a step this one runs after), or "{{free}}" (only on a free: field; written at run time).',
   'Outputs a write produces: project_id, job_id, execution_id, app_config_id, source_platform (create_app_connector: the source '

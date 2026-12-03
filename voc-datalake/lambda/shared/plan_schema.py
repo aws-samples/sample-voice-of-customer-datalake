@@ -38,6 +38,8 @@ PLAN_STEP_STATUSES: Final[tuple[str, ...]] = tuple(CONTRACT['step_statuses'])
 PLAN_STATUSES: Final[tuple[str, ...]] = tuple(CONTRACT['plan_statuses'])
 NEVER_PREAPPROVABLE_TOOLS: Final[frozenset[str]] = frozenset(CONTRACT['never_preapprovable_tools'])
 CARD_ONLY_WRITE_TOOLS: Final[frozenset[str]] = frozenset(CONTRACT['card_only_write_tools'])
+# The writes that start a background job (schema.ts JOB_TOOLS): at most PLAN_LIMITS['jobs'] in a plan, in its order.
+JOB_TOOLS: Final[tuple[str, ...]] = tuple(CONTRACT['job_tools'])
 FREE_TEXT_FIELDS: Final[dict[str, list[str]]] = CONTRACT['free_text_fields']
 PACKS: Final[tuple[str, ...]] = tuple(CONTRACT['packs'])
 ADMIN_ONLY_PACKS: Final[frozenset[str]] = frozenset(CONTRACT['admin_only_packs'])
@@ -268,6 +270,10 @@ def _limit_errors(plan: Mapping[str, Any]) -> list[PlanError]:
     errors = [_error(f'at most {PLAN_LIMITS[key]} {kind} steps', None, 'steps')
               for kind, key in (('write', 'writes'), ('wait', 'waits'), ('think', 'thinks'))
               if kinds.count(kind) > PLAN_LIMITS[key]]
+    jobs = sum(1 for step in plan['steps'] if step['kind'] == 'write' and step['write']['tool'] in JOB_TOOLS)
+    if jobs > PLAN_LIMITS['jobs']:
+        errors.append(_error(f'at most {PLAN_LIMITS["jobs"]} steps that start a background job ({", ".join(JOB_TOOLS)})',
+                             None, 'steps'))
     try:
         size = js_length(canonical_json(plan))
     except CanonicalJsonError:

@@ -4,6 +4,7 @@
  * inside the cached prompt prefix.
  */
 import { TOOL_PACKS, type ToolPack } from '../contract.js';
+import { PLAN_FIELD_LIMITS, PLAN_LIMITS } from '../plan/schema.js';
 import type { AssistantToolset } from '../types.js';
 import { PRODUCT_INTERVIEW_GUIDANCE } from './product-interview.js';
 
@@ -28,10 +29,23 @@ const MEMORY_GUIDANCE = [
     + 'supporters; on no or unsure, keep the company memory and offer to remember the user\u2019s view as personal.',
 ].join('\n');
 
+/** The generation jobs after the imports (personas, a PR/FAQ, a prototype), each with one wait. */
+const ONE_PLAN_JOBS = 3;
+/** The project and the choosing step, beside the generation jobs and their waits. */
+const ONE_PLAN_OTHER_STEPS = 2;
+/** Imports one plan runs (one run_source and its wait per kind of source), under the jobs and waits caps. */
+export const ONE_PLAN_RUNS = Math.min(PLAN_LIMITS.jobs, PLAN_LIMITS.waits) - ONE_PLAN_JOBS;
+/** Connectors (apps or review pages) one plan creates beside those runs, under the writes and steps caps. */
+export const ONE_PLAN_CONNECTORS = Math.min(
+  PLAN_LIMITS.writes - ONE_PLAN_RUNS - ONE_PLAN_JOBS - 1,
+  PLAN_LIMITS.steps - 2 * ONE_PLAN_RUNS - 2 * ONE_PLAN_JOBS - ONE_PLAN_OTHER_STEPS,
+);
+
 /**
  * Plan mode (docs/assistant-plan-mode.md): every page can plan, because the
  * plan tools are core. Also the "go" rule: an affirmation right after a
- * proposal continues with the proposed step instead of starting over.
+ * proposal continues with the proposed step instead of starting over, and the
+ * one-plan recipe for import, analysis and build (its numbers from the caps).
  */
 const PLAN_GUIDANCE = [
   '- A request with several steps across pages (e.g. connect an app, import its reviews, analyse them, then create a '
@@ -40,6 +54,23 @@ const PLAN_GUIDANCE = [
     + '(e.g. find_app_store_app, list_scrapers, list_projects) — never guess an id; (3) propose_plan with the whole '
     + 'plan, literals for what you resolved, {{s<n>.<output>}} for what an earlier step produces. When it returns '
     + 'errors, fix them and propose again. One-step requests: just use the tool, no plan. "Plan this" asks for a plan.',
+  '- Import, analyse and build in ONE plan, one approval (e.g. "import <company>\u2019s reviews, find the top issue and make '
+    + 'a project with personas, a PR/FAQ and a prototype for it"): a create_app_connector step for each app or review page, '
+    + 'producing source_platform; then for each kind of source (app_reviews_ios, app_reviews_android, web_reviews) ONE '
+    + 'run_source {source: <kind>} after all its connectors, which imports every configured app or page of that kind: '
+    + 'title it so (e.g. "Import every configured review page") and say so, then a source_run wait on its execution_id; '
+    + 'then ONE insights think step after every wait, with choose_from: '
+    + `the candidate issues you write out (${PLAN_FIELD_LIMITS.candidatesMin}-${PLAN_FIELD_LIMITS.candidatesMax}, each a `
+    + 'feature_idea and a custom_instructions naming the company), its brief telling it to read each new source with '
+    + 'list_feedback {source} (the stored names, e.g. "ExampleAir_iOS", "web_trustpilot_example_air") and to quote the '
+    + 'reviews it counts; then create_project, generate_personas (custom_instructions "{{sN.custom_instructions}}", '
+    + 'sources the connectors\u2019 {{sN.source_platform}}), generate_document prfaq (feature_idea "{{sN.feature_idea}}", '
+    + 'the same sources) and build_prototype, each job followed by its project_job wait. The caps '
+    + `(${PLAN_LIMITS.jobs} jobs, ${PLAN_LIMITS.waits} waits, ${PLAN_LIMITS.writes} writes, ${PLAN_LIMITS.steps} steps) `
+    + `leave room for ${ONE_PLAN_RUNS} imports and ${ONE_PLAN_CONNECTORS} connectors: with more apps or pages, propose `
+    + `the ${ONE_PLAN_CONNECTORS} the user ranks first and say the others can be added once this plan is done. The plan `
+    + 'has no PRD (the methodology\u2019s step between the PR/FAQ and the prototype): say so when you propose it and '
+    + 'offer one afterwards. Never split such a request into several plans or approval cards.',
   '- After an approved plan (status "executed", data.plan_id) it runs in the background and its plan card shows each '
     + 'step\u2019s result by itself as the step finishes: say it is running and offer to summarise the results when they '
     + 'are in — never say you have seen no results or ask the user to ask you to check. get_plan reads progress and '
@@ -73,7 +104,9 @@ const CATEGORIES_FIRST_GUIDANCE = [
 const PACK_GUIDANCE: Record<ToolPack, string> = {
   core: [
     '- Counts, trends and distributions: get_metrics (exact, whole dataset). Finding and quoting feedback: '
-      + 'search_feedback (mode="aggregate" for summaries over every match). One item: get_feedback_item.',
+      + 'search_feedback (mode="aggregate" for summaries over every match). The reviews of one source (one a plan just '
+      + 'imported included): list_feedback {source} on an insights page or in an insights plan step, which reads exactly '
+      + 'that source. One item: get_feedback_item.',
     '- A period the user names ("last 90 days", "all time") goes into `days` on both tools (0 = all time). '
       + 'search_feedback samples recent feedback; a search that found nothing older never means there is nothing '
       + 'older: get_metrics(metric="summary", days) gives the real total for that period.',
@@ -170,8 +203,9 @@ const PACK_GUIDANCE: Record<ToolPack, string> = {
       + 'nothing is saved); (3) propose ONE create_scraper (or create_app_connector for an App Store / Google Play '
       + 'app) with complete arguments, enabled false unless the user asked to schedule it. Change an existing one '
       + 'with update_scraper (only the fields to change).',
-    '- A connector exists only once its tool result says "executed" — never claim it before. Running it is a '
-      + 'separate step: offer run_scraper afterwards, which the user approves on its own.',
+    '- A connector exists only once its tool result says "executed" — never claim it before. In a plan, its import is '
+      + 'a run_source (or run_scraper) step and a wait of the same plan; a connector created on its own in chat is not '
+      + 'run yet: offer run_source (an app or review page) or run_scraper (a scraper) next.',
     '- Radar (admins) tracks OTHER brands. "Set up Radar for <brand>" is four approval cards in this chat, one after the '
       + 'other (not propose_plan — plans cannot run the Radar writes): (1) get_radar view "brands", then save_radar_brands '
       + 'with the COMPLETE list plus the new brand and its own domains (keep each listed brand\u2019s language, feed_urls, search_terms and exclude_terms); (2) create_scraper or create_app_connector with '

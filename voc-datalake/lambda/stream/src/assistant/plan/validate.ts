@@ -37,7 +37,9 @@ import { CanonicalJsonError, canonicalJson } from './canonical.js';
 import { ancestorsOf, stepsInCycles } from './graph.js';
 import { dottedPath, findPlaceholders, isUnder, substitutePlaceholders, type PlaceholderLeaf } from './placeholders.js';
 import { choiceReferenceError, choiceStepErrors } from './choice-rules.js';
-import { FREE_TEXT_FIELDS, PLAN_FIELD_LIMITS, PLAN_LIMITS, planSchema, planWriteTools, type PlanStep, type VocPlan } from './schema.js';
+import {
+  FREE_TEXT_FIELDS, JOB_TOOLS, PLAN_FIELD_LIMITS, PLAN_LIMITS, planSchema, planWriteTools, type PlanStep, type VocPlan,
+} from './schema.js';
 import { agentRunWaitErrors } from './wait-rules.js';
 
 interface PlanValidationError {
@@ -86,11 +88,24 @@ function jsonSize(plan: VocPlan): number | undefined {
   }
 }
 
+const JOB_TOOL_SET: ReadonlySet<string> = new Set(JOB_TOOLS);
+
+/** More write steps that start a background job than PLAN_LIMITS.jobs: the conductor would stop the plan at the next start. */
+function jobLimitErrors(plan: VocPlan): Errors {
+  const jobs = plan.steps.filter((step) => step.kind === 'write' && JOB_TOOL_SET.has(step.write.tool)).length;
+  return jobs > PLAN_LIMITS.jobs
+    ? [{ field: 'steps', message: `at most ${PLAN_LIMITS.jobs} steps that start a background job (${JOB_TOOLS.join(', ')})` }]
+    : [];
+}
+
 function limitErrors(plan: VocPlan): Errors {
   const count = (kind: PlanStep['kind']) => plan.steps.filter((step) => step.kind === kind).length;
   const limits = [['write', PLAN_LIMITS.writes], ['wait', PLAN_LIMITS.waits], ['think', PLAN_LIMITS.thinks]] as const;
-  const over: Errors = limits.filter(([kind, max]) => count(kind) > max)
-    .map(([kind, max]) => ({ field: 'steps', message: `at most ${max} ${kind} steps` }));
+  const over: Errors = [
+    ...limits.filter(([kind, max]) => count(kind) > max)
+      .map(([kind, max]) => ({ field: 'steps', message: `at most ${max} ${kind} steps` })),
+    ...jobLimitErrors(plan),
+  ];
   const size = jsonSize(plan);
   if (size === undefined) return [...over, { message: 'the plan contains text that is not valid Unicode' }];
   return size > PLAN_FIELD_LIMITS.planJsonChars

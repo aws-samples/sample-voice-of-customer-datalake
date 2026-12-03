@@ -11367,9 +11367,9 @@
           "file": "voc-datalake/lambda/stream/src/assistant/tools/guidance.mutation.test.ts",
           "name": "buildToolGuidance > adds the setup reads line when list_scrapers is offered without the scrapers pack, and only then",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/158",
-          "accepted_at": "3d986600e",
-          "digest": "a8da12fb65dab87fdf4dfb0bc924e7d0eb1e7be6279803e606ae8b3f782fc58e",
+          "accepted_by": "voc-eval/163",
+          "accepted_at": "5341ee683",
+          "digest": "a20192faaf815c8e97a3a2f5ef8515a19e6fe39ecbaee5944a3f4b1425887364",
           "verdict": "docs/test-verdicts/7.247.00/vitest-5942f06be6c3.md",
           "rejections": []
         },
@@ -11421,9 +11421,9 @@
           "file": "voc-datalake/lambda/stream/src/assistant/tools/guidance.mutation.test.ts",
           "name": "buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator)",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/158",
-          "accepted_at": "3d986600e",
-          "digest": "a8da12fb65dab87fdf4dfb0bc924e7d0eb1e7be6279803e606ae8b3f782fc58e",
+          "accepted_by": "voc-eval/163",
+          "accepted_at": "5341ee683",
+          "digest": "a20192faaf815c8e97a3a2f5ef8515a19e6fe39ecbaee5944a3f4b1425887364",
           "verdict": "docs/test-verdicts/7.247.00/vitest-b1a315cb3ad9.md",
           "rejections": []
         },
@@ -12216,6 +12216,176 @@
         }
       ],
       "exemption": null
+    },
+    {
+      "id": "7.251.00",
+      "aliases": [
+        "7.251.0"
+      ],
+      "title": "The assistant asks for one plan, and one approval, when a request imports a company's reviews, finds its top issue and makes a project with personas, a PR/FAQ and a prototype for it: the imports are…",
+      "source": {
+        "changelog": "7.251.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/guidance-one-plan.test.ts",
+          "name": "the one-plan guidance > builds a connector per app or page, a run and a wait per kind of source, one choosing step, then the jobs with waits",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/163",
+          "accepted_at": "5341ee683",
+          "digest": "fbc78d9466e2e20f4e325f7e19f7b2a5552a11330e87c8de6988ea05e0f7b312",
+          "verdict": "docs/test-verdicts/7.251.00/vitest-0f8b802ca8ad.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-e/author",
+          "replaces": "voc-datalake/lambda/stream/src/assistant/tools/guidance-one-plan.test.ts::the one-plan guidance > builds connectors, a run and a wait per source, one choosing step, then the project and its jobs with waits"
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/guidance-one-plan.test.ts",
+          "name": "the one-plan guidance > names as many imports and connectors as the four caps leave after the three generation jobs",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/163",
+          "accepted_at": "5341ee683",
+          "digest": "fbc78d9466e2e20f4e325f7e19f7b2a5552a11330e87c8de6988ea05e0f7b312",
+          "verdict": "docs/test-verdicts/7.251.00/vitest-c7b9d7d75362.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-e/author",
+          "replaces": "voc-datalake/lambda/stream/src/assistant/tools/guidance-one-plan.test.ts::the one-plan guidance > names as many sources as the job and wait caps leave after the three generation jobs"
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/guidance-one-plan.test.ts",
+          "name": "the one-plan guidance > points the choosing step and every reading of one source to list_feedback",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/163",
+          "accepted_at": "5341ee683",
+          "digest": "fbc78d9466e2e20f4e325f7e19f7b2a5552a11330e87c8de6988ea05e0f7b312",
+          "verdict": "docs/test-verdicts/7.251.00/vitest-1112854f6e15.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/guidance-one-plan.test.ts",
+          "name": "the one-plan guidance > never says a connector run is a step the user approves on its own",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/163",
+          "accepted_at": "5341ee683",
+          "digest": "fbc78d9466e2e20f4e325f7e19f7b2a5552a11330e87c8de6988ea05e0f7b312",
+          "verdict": "docs/test-verdicts/7.251.00/vitest-61387884603a.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/plan/validate.test.ts",
+          "name": "validatePlan details > refuses a seventh step that starts a background job, naming the job tools, before the plan is approved",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/163",
+          "accepted_at": "5341ee683",
+          "digest": "551639f3822f76f4de1841680c559c6e3d54045087912f7890683c0654958aac",
+          "verdict": "docs/test-verdicts/7.251.00/vitest-b5f68f55b86d.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/plan/validate.test.ts",
+          "name": "validatePlan details > fits the one-plan flow to the job and wait caps exactly, one import per kind of source",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/163",
+          "accepted_at": "5341ee683",
+          "digest": "551639f3822f76f4de1841680c559c6e3d54045087912f7890683c0654958aac",
+          "verdict": "docs/test-verdicts/7.251.00/vitest-3ca0332c276b.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-e/author",
+          "replaces": "voc-datalake/lambda/stream/src/assistant/plan/validate.test.ts::validatePlan details > fits the one-plan flow of three sources to the job and wait caps exactly"
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/server/plan.test.ts",
+          "name": "plan_catalogue > tells the planner the jobs cap and which writes count toward it",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/163",
+          "accepted_at": "5341ee683",
+          "digest": "3017194160931f8257c13e8f35d6b3473fb4c3a2b51771f19991dd466f7da7cd",
+          "verdict": "docs/test-verdicts/7.251.00/vitest-186121ac4e5d.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_plan_schema_mutation.py::TestLimits::test_six_steps_that_start_a_job_pass_and_a_seventh_is_refused_naming_the_job_tools",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/163",
+          "accepted_at": "5341ee683",
+          "digest": "129c4308c84c2bb28f19dd77aafa49b5e9a19464e85615e9db00b5beb22ead5c",
+          "verdict": "docs/test-verdicts/7.251.00/pytest-7855ad23555b.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_plan_schema_mutation.py::TestLimits::test_the_jobs_cap_counts_every_job_tool_and_comes_after_the_kind_counts",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/163",
+          "accepted_at": "5341ee683",
+          "digest": "129c4308c84c2bb28f19dd77aafa49b5e9a19464e85615e9db00b5beb22ead5c",
+          "verdict": "docs/test-verdicts/7.251.00/pytest-f1f619f50e77.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/guidance-one-plan.test.ts",
+          "name": "the one-plan guidance > says the plan leaves out the PRD and offers it afterwards",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/163",
+          "accepted_at": "5341ee683",
+          "digest": "fbc78d9466e2e20f4e325f7e19f7b2a5552a11330e87c8de6988ea05e0f7b312",
+          "verdict": "docs/test-verdicts/7.251.00/vitest-475db23bdb42.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/plan/validate.test.ts",
+          "name": "validatePlan details > reports the jobs cap after the step-kind counts, as the Python mirror does",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/163",
+          "accepted_at": "5341ee683",
+          "digest": "551639f3822f76f4de1841680c559c6e3d54045087912f7890683c0654958aac",
+          "verdict": "docs/test-verdicts/7.251.00/vitest-856ad5005bf5.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/guidance-one-plan.test.ts",
+          "name": "the one-plan guidance > fits that room to the caps: a run and a wait per import, three jobs with a wait each, two more steps",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/163",
+          "accepted_at": "5341ee683",
+          "digest": "fbc78d9466e2e20f4e325f7e19f7b2a5552a11330e87c8de6988ea05e0f7b312",
+          "verdict": "docs/test-verdicts/7.251.00/vitest-dd4a80ba2ac3.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "No screen changes. The guidance reaches only the model. The jobs-cap refusal reaches the model as propose_plan's errors in the stream, before any card is shown; the plan card's own re-check (PlanProblems) would list it only for a plan that skipped that check. Until now a plan over the cap was approved, ran six jobs and stopped at the seventh start; now it is trimmed before approval. What a person may notice, one card for the whole request instead of an approval per import, comes from the model following the guidance: the eval harness's live cases score it (one_plan_one_approval) and the whole flow's mock e2e is slice 7. The unit layer pins the guidance's flow, its counts from the caps, the PRD named, the removed line, list_feedback, and the refusal in both validators and the SPA's.",
+        "proposed_by": "voc-mp-e/author",
+        "reviewed_by": "voc-eval/163",
+        "reviewed_at": "5341ee683"
+      }
     }
   ]
 }

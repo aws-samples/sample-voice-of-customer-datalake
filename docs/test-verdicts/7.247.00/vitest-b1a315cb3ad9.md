@@ -1,12 +1,12 @@
 ---
 item: 7.247.00
 test: voc-datalake/lambda/stream/src/assistant/tools/guidance.mutation.test.ts::buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator)
-digest: a8da12fb65dab87fdf4dfb0bc924e7d0eb1e7be6279803e606ae8b3f782fc58e
+digest: a20192faaf815c8e97a3a2f5ef8515a19e6fe39ecbaee5944a3f4b1425887364
 verdict: ACCEPT
-evaluator: voc-eval/158
+evaluator: voc-eval/163
 author: voc-mp-c/author
-sha: 3d986600e
-tree: 5f8172c29d731e59ce9ba6abb29ef51fadebd4b4
+sha: 5341ee683
+tree: 1f9ae2d1680fd6bf5278ff53701b46763b97eb15
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The setup reads line names every read, ones the caller lacks too.
 diff --git a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts b/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
 --- a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
-@@ -258,7 +258,7 @@
+@@ -292,7 +292,7 @@
  ] as const;
  
  export function setupReadsGuidance(names: ReadonlySet<string>): string {
@@ -50,14 +50,14 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts b/voc-da
 ## Red
 
 ```
-     × names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator) 14ms
+     × names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator) 6ms
  Test Files  1 failed (1)
       Tests  1 failed | 4 skipped (5)
  FAIL  src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator)
 AssertionError: expected '- What is set up and running: list_sc…' not to contain 'get_source_run'
 Expected: "get_source_run"
 Received: "- What is set up and running: list_scrapers (scrapers, app connectors, review pages), get_scraper_status (a scraper’s latest run), get_source_run (one run by execution_id), list_source_runs (when each source last ran by hand, whether one is running: no execution id needed; scheduled imports leave no run), list_import_runs (the recent import runs). Asked when something last ran or whether anything is running, read these before answering, and never ask the user for an execution id. Read them too before proposing a new source or import, and never set up again one that already exists."
- ❯ src/assistant/tools/guidance.mutation.test.ts:130:22
+ ❯ src/assistant/tools/guidance.mutation.test.ts:131:22
 ```
 
 The failure is the test's own expectation, shown above.
@@ -79,7 +79,7 @@ After `guidance.ts` was copied back and compared byte-identical to the staged fi
 ```
 
 ```
- ✓ src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator) 2ms
+ ✓ src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator) 1ms
  Test Files  1 passed (1)
       Tests  1 passed | 4 skipped (5)
 ```

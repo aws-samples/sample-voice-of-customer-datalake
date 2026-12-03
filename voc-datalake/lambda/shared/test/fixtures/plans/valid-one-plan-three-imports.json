@@ -1,0 +1,364 @@
+{
+  "description": "valid one plan three imports",
+  "ctx": {
+    "isAdmin": true,
+    "packsAllowed": [
+      "core",
+      "insights",
+      "project",
+      "forms",
+      "prioritization",
+      "scrapers",
+      "settings",
+      "memory",
+      "agents",
+      "company"
+    ]
+  },
+  "plan": {
+    "schema": "voc-plan/1",
+    "goal": "Import Example Air’s reviews from its apps and two review pages, pick the issue with the most evidence, and make a project with personas, a PR/FAQ and a prototype for it",
+    "steps": [
+      {
+        "id": "s1",
+        "pack": "scrapers",
+        "kind": "write",
+        "title": "Add the iOS app",
+        "write": {
+          "tool": "create_app_connector",
+          "args": {
+            "source": "app_reviews_ios",
+            "app_id": "1234567890",
+            "app_name": "ExampleAir"
+          }
+        },
+        "produces": [
+          "app_config_id",
+          "source_platform"
+        ]
+      },
+      {
+        "id": "s2",
+        "pack": "scrapers",
+        "kind": "write",
+        "title": "Add the Android app",
+        "write": {
+          "tool": "create_app_connector",
+          "args": {
+            "source": "app_reviews_android",
+            "package_name": "com.example.air",
+            "app_name": "ExampleAir"
+          }
+        },
+        "produces": [
+          "app_config_id",
+          "source_platform"
+        ]
+      },
+      {
+        "id": "s3",
+        "pack": "scrapers",
+        "kind": "write",
+        "title": "Add the Trustpilot page",
+        "write": {
+          "tool": "create_app_connector",
+          "args": {
+            "source": "web_reviews",
+            "url": "https://www.trustpilot.com/review/www.example-air.com",
+            "app_name": "Example Air"
+          }
+        },
+        "produces": [
+          "app_config_id",
+          "source_platform"
+        ]
+      },
+      {
+        "id": "s4",
+        "pack": "scrapers",
+        "kind": "write",
+        "title": "Add the second review page",
+        "write": {
+          "tool": "create_app_connector",
+          "args": {
+            "source": "web_reviews",
+            "url": "https://reviews.example.com/example-air",
+            "app_name": "Example Air reviews"
+          }
+        },
+        "produces": [
+          "app_config_id",
+          "source_platform"
+        ]
+      },
+      {
+        "id": "s5",
+        "pack": "scrapers",
+        "kind": "write",
+        "after": [
+          "s1"
+        ],
+        "title": "Import every configured iOS app",
+        "write": {
+          "tool": "run_source",
+          "args": {
+            "source": "app_reviews_ios"
+          }
+        },
+        "produces": [
+          "execution_id"
+        ]
+      },
+      {
+        "id": "s6",
+        "pack": "scrapers",
+        "kind": "wait",
+        "after": [
+          "s5"
+        ],
+        "title": "Wait for the import of every configured iOS app",
+        "wait": {
+          "for": "source_run",
+          "source": "app_reviews_ios",
+          "execution_id": "{{s5.execution_id}}",
+          "timeout_minutes": 60
+        }
+      },
+      {
+        "id": "s7",
+        "pack": "scrapers",
+        "kind": "write",
+        "after": [
+          "s2"
+        ],
+        "title": "Import every configured Android app",
+        "write": {
+          "tool": "run_source",
+          "args": {
+            "source": "app_reviews_android"
+          }
+        },
+        "produces": [
+          "execution_id"
+        ]
+      },
+      {
+        "id": "s8",
+        "pack": "scrapers",
+        "kind": "wait",
+        "after": [
+          "s7"
+        ],
+        "title": "Wait for the import of every configured Android app",
+        "wait": {
+          "for": "source_run",
+          "source": "app_reviews_android",
+          "execution_id": "{{s7.execution_id}}",
+          "timeout_minutes": 60
+        }
+      },
+      {
+        "id": "s9",
+        "pack": "scrapers",
+        "kind": "write",
+        "after": [
+          "s3",
+          "s4"
+        ],
+        "title": "Import every configured review page",
+        "write": {
+          "tool": "run_source",
+          "args": {
+            "source": "web_reviews"
+          }
+        },
+        "produces": [
+          "execution_id"
+        ]
+      },
+      {
+        "id": "s10",
+        "pack": "scrapers",
+        "kind": "wait",
+        "after": [
+          "s9"
+        ],
+        "title": "Wait for the import of every configured review page",
+        "wait": {
+          "for": "source_run",
+          "source": "web_reviews",
+          "execution_id": "{{s9.execution_id}}",
+          "timeout_minutes": 60
+        }
+      },
+      {
+        "id": "s11",
+        "pack": "insights",
+        "kind": "think",
+        "after": [
+          "s6",
+          "s8",
+          "s10"
+        ],
+        "title": "Pick the issue with the most evidence",
+        "think": {
+          "brief": "Read the reviews these imports brought in, each source with list_feedback {source}: ExampleAir_iOS, ExampleAir_Android, web_trustpilot_example_air, web_example_example_air_reviews. Count the reviews about each candidate and quote two of each; pick the one with the most evidence.",
+          "choose_from": [
+            {
+              "id": "refunds",
+              "feature_idea": "Refunds paid within two days, from the Example Air reviews only",
+              "custom_instructions": "Example Air customers waiting on a refund, from the Example Air reviews only"
+            },
+            {
+              "id": "baggage",
+              "feature_idea": "Live baggage tracking in the app, from the Example Air reviews only",
+              "custom_instructions": "Example Air customers whose bags were delayed, from the Example Air reviews only"
+            }
+          ]
+        },
+        "produces": [
+          "choice",
+          "feature_idea",
+          "custom_instructions",
+          "reason"
+        ]
+      },
+      {
+        "id": "s12",
+        "pack": "core",
+        "kind": "write",
+        "after": [
+          "s11"
+        ],
+        "title": "Create the project",
+        "write": {
+          "tool": "create_project",
+          "args": {
+            "name": "Example Air - Top issue"
+          }
+        },
+        "produces": [
+          "project_id"
+        ]
+      },
+      {
+        "id": "s13",
+        "pack": "project",
+        "kind": "write",
+        "after": [
+          "s12"
+        ],
+        "title": "Generate personas",
+        "write": {
+          "tool": "generate_personas",
+          "args": {
+            "project_id": "{{s12.project_id}}",
+            "persona_count": 3,
+            "custom_instructions": "{{s11.custom_instructions}}",
+            "sources": [
+              "{{s1.source_platform}}",
+              "{{s2.source_platform}}",
+              "{{s3.source_platform}}",
+              "{{s4.source_platform}}"
+            ]
+          }
+        },
+        "produces": [
+          "job_id"
+        ]
+      },
+      {
+        "id": "s14",
+        "pack": "project",
+        "kind": "wait",
+        "after": [
+          "s13"
+        ],
+        "title": "Wait for: generate personas",
+        "wait": {
+          "for": "project_job",
+          "project_id": "{{s12.project_id}}",
+          "job_id": "{{s13.job_id}}"
+        }
+      },
+      {
+        "id": "s15",
+        "pack": "project",
+        "kind": "write",
+        "after": [
+          "s14"
+        ],
+        "title": "Write the PR/FAQ",
+        "write": {
+          "tool": "generate_document",
+          "args": {
+            "project_id": "{{s12.project_id}}",
+            "doc_type": "prfaq",
+            "title": "Top issue PR/FAQ",
+            "feature_idea": "{{s11.feature_idea}}",
+            "sources": [
+              "{{s1.source_platform}}",
+              "{{s2.source_platform}}",
+              "{{s3.source_platform}}",
+              "{{s4.source_platform}}"
+            ]
+          }
+        },
+        "produces": [
+          "job_id"
+        ]
+      },
+      {
+        "id": "s16",
+        "pack": "project",
+        "kind": "wait",
+        "after": [
+          "s15"
+        ],
+        "title": "Wait for: write the pr/faq",
+        "wait": {
+          "for": "project_job",
+          "project_id": "{{s12.project_id}}",
+          "job_id": "{{s15.job_id}}"
+        }
+      },
+      {
+        "id": "s17",
+        "pack": "project",
+        "kind": "write",
+        "after": [
+          "s16"
+        ],
+        "title": "Build the prototype",
+        "write": {
+          "tool": "build_prototype",
+          "args": {
+            "project_id": "{{s12.project_id}}",
+            "title": "Top issue prototype"
+          }
+        },
+        "produces": [
+          "job_id"
+        ]
+      },
+      {
+        "id": "s18",
+        "pack": "project",
+        "kind": "wait",
+        "after": [
+          "s17"
+        ],
+        "title": "Wait for: build the prototype",
+        "wait": {
+          "for": "project_job",
+          "project_id": "{{s12.project_id}}",
+          "job_id": "{{s17.job_id}}",
+          "timeout_minutes": 120
+        }
+      }
+    ]
+  },
+  "valid": true,
+  "errors": [],
+  "needs_args_schema": false
+}

@@ -11,16 +11,14 @@ from datetime import datetime
 from typing import Any, Final
 
 from agents import notices
-from shared import agents_store
+from shared import agents_store, plan_schema
 from shared import plans_store as ps
 from shared.plan_schema import ADMIN_ONLY_PACKS, ADMIN_ONLY_WRITE_TOOLS, ADMIN_READ_PACKS, FREE_PLACEHOLDER, PLAN_LIMITS
 
 # Writes that start a background job (their output is a job or execution id): the per-plan jobs cap.
 JOB_OUTPUTS: Final = ('job_id', 'execution_id')
-JOB_TOOLS: Final = frozenset({
-    'start_research', 'generate_document', 'generate_personas', 'build_prototype', 'run_source', 'run_scraper',
-    'run_agent',
-})
+# The contract's list (schema.ts JOB_TOOLS), which the validators also count before approval.
+JOB_TOOLS: Final = frozenset(plan_schema.JOB_TOOLS)
 
 
 def _started_a_job(row: Mapping[str, Any], definition: Mapping[str, Any]) -> bool:

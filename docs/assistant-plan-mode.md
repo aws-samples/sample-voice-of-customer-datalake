@@ -138,9 +138,34 @@ Limits, checked when the assistant proposes the plan and again at approval:
 | Approved plan not started | expires after 24 h |
 | Active plans per user | 3 |
 
+A background job is a write step of `run_source`, `run_scraper`, `run_agent`, `start_research`, `generate_personas`,
+`generate_document`, `build_prototype` or `merge_documents` (`plan/schema.ts` `JOB_TOOLS`). Since 7.251.00 the jobs
+cap is counted when the plan is proposed, like the others; the conductor still refuses one more start at run time.
+
 The plan must also have a dependency graph without cycles, use only packs the caller may use (every pack except
 `settings` for non-admins), put each write tool in its step's pack, and give every literal a value its tool's zod
 schema accepts.
+
+### One plan for import, analysis and build
+
+A request such as "import Example Air's reviews, find the top issue and make a project with personas, a PR/FAQ and a
+prototype for it" is one plan and one approval (the assistant's guidance, `stream/src/assistant/tools/guidance.ts`):
+
+1. a `create_app_connector` step for each app or review page, producing `source_platform`;
+2. one `run_source` per kind of source (`app_reviews_ios`, `app_reviews_android`, `web_reviews`), after all its
+   connectors, and a `source_run` wait on its `execution_id`. A run imports every configured app or page of its kind,
+   and the step's title on the card and the assistant's message say so ("Import every configured review page"). The imports are steps of the approved plan, with no approval of their own;
+3. one `insights` choosing step after every wait, its candidates the issues the assistant writes out, its brief telling
+   it to read each new source with `list_feedback {source}` (the source's stored name) and to quote what it counts;
+4. `create_project`, then `generate_personas` (`custom_instructions` from the pick, `sources` the connectors'
+   `{{sN.source_platform}}`), `generate_document` `prfaq` (`feature_idea` from the pick, the same sources) and
+   `build_prototype`, each followed by its `project_job` wait.
+
+The caps leave room for three imports and five connectors (the guidance computes both from them): with more apps or
+pages, the assistant proposes the five the user ranks first and says the others can follow. The plan has no PRD, the
+methodology's step between the PR/FAQ and the prototype, and the assistant says so and offers one afterwards. The
+shared fixture `valid-one-plan-three-imports.json` is that plan at the jobs and waits caps; `invalid-seven-jobs.json` (the same plan
+and a `merge_documents` job) is refused.
 
 ### Scoping a job
 
