@@ -42,6 +42,7 @@ import fcntl
 import json
 import os
 import re
+from collections import deque
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Final
 
@@ -253,6 +254,118 @@ def _cited_line(citation: str, texts: dict[str, list[str] | None],
     if last > len(lines):
         return f'past the file\'s end (it has {len(lines)} lines)'
     return path, first, last
+
+
+#: (the Mac's b- check of 7.229.00) The repository-level files a mapper's opening lists, at most this many; how deep a
+#: dot-folder is walked for them, and how many folders the walk lists at most (folders holding only folders count too).
+MAX_REPOSITORY_FILES: Final = 60
+MAX_REPOSITORY_DEPTH: Final = 3
+MAX_REPOSITORY_FOLDERS: Final = 40
+#: The CI files at the repository level a ci note's claim of absence is checked against: these top-level files, and
+#: the files in these folders (each probed by itself, never through the capped listing).
+CI_FILES: Final = ('.gitlab-ci.yml', '.travis.yml', 'azure-pipelines.yml', 'bitbucket-pipelines.yml', 'Jenkinsfile')
+CI_FOLDERS: Final = ('.github/workflows/', '.circleci/', '.buildkite/')
+CI_PATHS: Final = CI_FILES + CI_FOLDERS
+#: A claim that CI does not exist: a word of absence governing a CI noun at most two words on, or a CI noun followed
+#: within two words by a phrase of absence. Only CI nouns: "file" or "config" alone is any tooling file's.
+_CI_NOUN: Final = (r'(?:ci|continuous\W+integration|workflows?|pipelines?|github\W+actions|\.?travis\.yml'
+                   r'|\.?gitlab-ci\.yml|jenkinsfile|circleci)\b')
+_ABSENCE: Final = re.compile(
+    rf"\b(?:no|not|none|without|lacks?|nothing|isn't|aren't|doesn't|don't)(?!\w)(?:\W+\w+){{0,2}}?\W+{_CI_NOUN}"
+    rf"|\b{_CI_NOUN}(?:\W+\w+){{0,2}}?\W+(?:not present|missing|absent|does not exist|doesn't exist|not set up"
+    r"|not configured|isn't set up|isn't configured|not found|not be found)\b", re.IGNORECASE)
+_IN_SHARD: Final = re.compile(r'\bin this shard\b', re.IGNORECASE)
+#: A file name the refusal may quote (the repository's text never reaches the prompt outside a fence otherwise).
+_SAFE_NAME: Final = re.compile(r'[A-Za-z0-9._/-]{1,120}\Z')
+
+
+def _listed(listing: Callable[[str], list[str]], folder: str) -> list[str]:
+    try:
+        return listing(folder)
+    except (OutsideCheckout, FileNotFoundError, NotADirectoryError):
+        return []
+
+
+def repository_files(listing: Callable[[str], list[str]]) -> list[str]:
+    """(the Mac's b- check of 7.229.00) The checkout's repository-level files (``outputs.is_repository_level``): its CI
+    files first (``ci_files``), then the top-level files and those under a top-level dot-folder other than ``.git``,
+    breadth first, walked ``MAX_REPOSITORY_DEPTH`` deep and through at most ``MAX_REPOSITORY_FOLDERS`` folders, at most
+    ``MAX_REPOSITORY_FILES`` (``listing``: a directory's entries, folders with a trailing ``/``, links with ``@``,
+    never followed)."""
+    found = ci_files(listing)
+    pending: deque[tuple[str, int]] = deque([('', 0)])
+    visited = 0
+    while pending and visited < MAX_REPOSITORY_FOLDERS and len(found) < MAX_REPOSITORY_FILES:
+        folder, depth = pending.popleft()
+        visited += 1
+        for entry in _listed(listing, folder):
+            path = f'{folder}{entry}'
+            if entry.endswith('/'):
+                if depth < MAX_REPOSITORY_DEPTH and (folder or (entry.startswith('.') and entry.lower() != '.git/')):
+                    pending.append((path, depth + 1))
+            elif not entry.endswith('@') and path not in found:
+                found.append(path)
+    return found[:MAX_REPOSITORY_FILES]
+
+
+def ci_files(listing: Callable[[str], list[str]]) -> list[str]:
+    """The repository's CI files (``CI_FILES`` at the top, the files of ``CI_FOLDERS``): one listing of the top and one
+    of each CI folder, never capped by the opening's listing (round 1: a full listing hid the workflow)."""
+    top = set(_listed(listing, ''))
+    found = [name for name in CI_FILES if name in top]
+    for folder in CI_FOLDERS:
+        found += [f'{folder}{entry}' for entry in _listed(listing, folder) if not entry.endswith(('/', '@'))]
+    return found
+
+
+def absence_problems(rows: Sequence[Mapping[str, Any]], listing: Callable[[str], list[str]]) -> list[str]:
+    """(the Mac's b- check of 7.229.00: tests v8 wrote "No CI configuration file is present in the tests shard", while
+    .github/workflows/test.yml runs the tests) A ci note that says CI does not exist (``_ABSENCE``), while the
+    repository holds a CI file (``ci_files``), unless the note cites one or says it speaks of "this shard"; the message
+    says how to recover, naming the file only by a safe name (else its folder). Absence claims of other kinds are the
+    skill's to guide (Open)."""
+    claims = [(index, row) for index, row in enumerate(rows, start=1) if row['kind'] == 'ci'
+              and _ABSENCE.search(str(row['claim'])) and not _IN_SHARD.search(str(row['claim']))]
+    if not claims:
+        return []
+    held = ci_files(listing)
+    if not held:
+        return []
+    name = next((path for path in held if _SAFE_NAME.match(path)), '')
+    if not name:
+        name = next(folder for folder in CI_PATHS if held[0].startswith(folder))
+    return [f"note {index}: the repository holds {name}: cite it, or say 'in this shard'"
+            for index, row in claims if not any(is_ci_file(str(c).rpartition(':')[0]) for c in row['citations'])]
+
+
+def is_ci_file(path: str) -> bool:
+    """``path`` is a CI file: one of ``CI_FILES`` at the top, or a file in one of ``CI_FOLDERS``."""
+    return path in CI_FILES or (path.startswith(CI_FOLDERS) and not path.endswith('/'))
+
+
+def refuse_notes(rows: Sequence[Mapping[str, Any]], workspace: Any) -> None:
+    """Raise, naming each problem, when the notes cannot be written as they are: a citation the checkout does not
+    hold as cited (``citation_problems``), else a ci note calling CI missing while the repository holds a CI file
+    (``absence_problems``, the Mac's b- check of 7.229.00)."""
+    problems = citation_problems(rows, workspace.read)
+    if problems:
+        raise ValueError('nothing was written; re-cite these by the numbers read_file shows (or narrow the claim '
+                         'to what its lines hold), then call again: ' + '; '.join(problems))
+    absent = absence_problems(rows, workspace.list)
+    if absent:
+        raise ValueError('nothing was written; fix these claims, then call again: ' + '; '.join(absent))
+
+
+def mapper_parts(context: Built) -> list[str]:
+    """(the Mac's b- check of 7.229.00) A mapper's opening names the repository-level files its shard does not hold, so
+    a claim that something does not exist can be checked against the repository, not one shard (``absence_problems``)."""
+    if context.role != 'mapper':
+        return []
+    files = repository_files(context.workspace.list)
+    return ['', ("The repository's own files (CI, tooling, build: shared by every package; read one if a claim needs "
+                 "it; a claim that something does not exist says 'in this shard' unless this list shows the repository has "
+                 "none):"),
+            context.data('repository-files', '\n'.join(files) or '(none)')]
 
 
 def citation_problems(rows: Sequence[Mapping[str, Any]], read: Callable[[str], str]) -> list[str]:
@@ -483,10 +596,7 @@ def _output_handlers(context: Built, result: Callable[..., Built]
         # (the citations fix) every path:line checked against the checkout before anything is written; a problem
         # refuses the call, naming each, so the model re-cites and calls again (no correction of the harness's own:
         # which line a claim means is the claim's)
-        problems = citation_problems(rows, context.workspace.read)
-        if problems:
-            raise ValueError('nothing was written; re-cite these by the numbers read_file shows (or narrow the claim '
-                             'to what its lines hold), then call again: ' + '; '.join(problems))
+        refuse_notes(rows, context.workspace)
         # (a mapper typing another package than its task's is overridden, and its task's progress says so)
         mislabelled = bool(context.brief.shard) and typed.rstrip('/') not in ('', package)
         return record(key, _lines(rows), f'{len(rows)} notes under {package}, not under {typed[:80]!r} as given'

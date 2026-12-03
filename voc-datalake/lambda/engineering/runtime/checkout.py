@@ -107,6 +107,23 @@ def cache_source(commit: str, generation: int) -> str:
     return f'{CACHE_ROOT}/{commit}/g{check_generation(generation)}/{GIT_DIR}'
 
 
+#: (the .github release's must-fix) The top-level folders a mapper's sparse checkout also holds: where the CI files
+#: live (harness/role_tools.py ``CI_FOLDERS``), so the files its opening names, and that write_notes checks a claim
+#: of absence against, are in its working tree, and a citation of one is checked like any other. A folder the
+#: repository lacks is simply not there (cone mode). The top-level files are in every sparse checkout already.
+REPOSITORY_FOLDERS: Final = ('.github', '.circleci', '.buildkite')
+
+
+def checkout_paths(role: str, paths: Sequence[str]) -> list[str]:
+    """The sparse paths an agent of ``role`` checks out for its task's ``paths``: a mapper's add
+    ``REPOSITORY_FOLDERS`` (none it already names; at most ``MAX_SPARSE_PATHS`` in all); every other role's, and a
+    task with no paths (the whole tree), as given."""
+    if role != 'mapper' or not paths:
+        return list(paths)
+    named = {path.rstrip('/') for path in paths}
+    return [*paths, *(folder for folder in REPOSITORY_FOLDERS if folder not in named)][:MAX_SPARSE_PATHS]
+
+
 def checkout_commands(commit: str, paths: Sequence[str], generation: int, source: str | None = None) -> list[Command]:
     """The commands that check out ``commit`` with only ``paths`` (the whole tree when ``paths`` is empty).
 

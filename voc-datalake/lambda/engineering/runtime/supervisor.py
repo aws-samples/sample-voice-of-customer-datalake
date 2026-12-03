@@ -53,7 +53,7 @@ from dataclasses import dataclass, field, replace
 from typing import Final
 
 from engineering.runtime.caps import SESSION_LIFE_SECONDS, Timings
-from engineering.runtime.checkout import checkout_commands, step_name
+from engineering.runtime.checkout import checkout_commands, checkout_paths, step_name
 from engineering.runtime.checkpoints import CheckpointReader
 from engineering.runtime.interface import (
     AgentRuntime,
@@ -658,7 +658,9 @@ class Supervisor:
     def _boot_commands(self, session: AgentSession) -> list[Command]:
         harness = Command(argv=session.harness, timeout_seconds=SESSION_LIFE_SECONDS, repository_code=False,
                           network=True)
-        return [*self.checkout(session.commit, session.paths, session.cache_generation), harness]
+        # (the .github release's must-fix: a mapper's checkout also holds the top-level CI folders)
+        paths = checkout_paths(session.role, session.paths)
+        return [*self.checkout(session.commit, paths, session.cache_generation), harness]
 
     def _boot(self, session: AgentSession, now: int, lease: Lease | None = None) -> AgentSession:
         """The next boot command once the one running has ended, each checkout command after the other within the

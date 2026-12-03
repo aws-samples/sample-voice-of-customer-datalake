@@ -44,6 +44,7 @@ from engineering.knowledge.refresh import publish_refresh
 from engineering.knowledge.store import Actor, PackError, PackStore
 from engineering.knowledge.workspaces import ROOT, Package
 from engineering.rows import get_row, run_pk, run_rows, string_attr
+from engineering.runtime.outputs import is_repository_level
 from engineering.runtime.runs import flow_step
 from engineering.runtime.triage_end import FAILED, ended_meta, on_run_end_stores, run_tasks
 from engineering.workspace.layout import SHA, parse_agent_key
@@ -153,11 +154,11 @@ def under(path: str, package: str) -> bool:
 
 
 def is_root_file(path: str) -> bool:
-    """(the Mac's b- check of 7.223.00) ``path`` is a top-level file of the repository (``pyproject.toml``,
-    ``requirements-dev.txt``): where a package's tooling lives (its build, its test runner, its dependencies). The one
-    exception to the package-prefix rule: such a file, cited by a package's mapper, is that package's evidence
+    """(the Mac's b- checks of 7.223.00 and 7.229.00) ``path`` is the repository's (``outputs.is_repository_level``: a
+    top-level file, or a path under a top-level dot-folder such as ``.github/``): where a package's tooling and CI live.
+    The one exception to the package-prefix rule: such a path, cited by a package's mapper, is that package's evidence
     (``cited_paths``), and it never decides where a note goes (``_destination``)."""
-    return '/' not in path
+    return is_repository_level(path)
 
 
 def cited_paths(text: str, package: str) -> frozenset[str]:
@@ -241,9 +242,10 @@ def _destination(raw: str, package: str, packages: Collection[str]) -> tuple[str
     citations = data.get('citations')
     if not isinstance(citations, list):
         return package, raw
-    # (a root file is the citing package's evidence, never where a note goes: only the other paths decide)
+    # (a root file is the citing package's evidence, never where a note goes: only the other paths decide; a path in
+    # a mapped package, such as an action's own package under .github/, still decides: round 1)
     paths = [path for c in citations if isinstance(c, str) and ':' in c and not c.startswith('https://')
-             for path in [c.rpartition(':')[0]] if not is_root_file(path)]
+             for path in [c.rpartition(':')[0]] if not is_root_file(path) or _holder(path, packages)]
     if not paths or any(under(path, package) for path in paths):
         # (a note citing its own package's code stays: only one the package-prefix rule would drop moves, so the
         # root's notes, and a parent package's, never leave it for a package nested in it; review round 1)

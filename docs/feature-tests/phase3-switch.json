@@ -13887,6 +13887,243 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.261.00",
+      "aliases": [
+        "7.261.0"
+      ],
+      "title": "A mapper's claim that the repository has no CI file is checked against the repository, and a .github/ file it cites is its package's evidence (the Mac's b- check of 7.229.00, run 01M8W1GS: tests v8's…",
+      "source": {
+        "changelog": "7.261.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_a_repository_level_path_is_a_top_level_file_or_under_a_top_level_dot_folder[github]",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/175",
+          "accepted_at": "4bd8925fe",
+          "digest": "d00d47ae219de21d790a57c36f84d5a8cb554c304b7f7cc3334a6a846c7299b9",
+          "verdict": "docs/test-verdicts/7.261.00/pytest-03d3d6d30b6a.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_the_b_checks_workflow_citation_reaches_the_tests_draft",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/175",
+          "accepted_at": "4bd8925fe",
+          "digest": "d00d47ae219de21d790a57c36f84d5a8cb554c304b7f7cc3334a6a846c7299b9",
+          "verdict": "docs/test-verdicts/7.261.00/pytest-45ff59c956e1.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_a_top_level_ci_package_still_maps_as_a_package",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/175",
+          "accepted_at": "4bd8925fe",
+          "digest": "d00d47ae219de21d790a57c36f84d5a8cb554c304b7f7cc3334a6a846c7299b9",
+          "verdict": "docs/test-verdicts/7.261.00/pytest-fef8b0bd91ee.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_the_macs_claim_of_no_ci_file_is_refused_while_the_repository_holds_one",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/175",
+          "accepted_at": "4bd8925fe",
+          "digest": "d00d47ae219de21d790a57c36f84d5a8cb554c304b7f7cc3334a6a846c7299b9",
+          "verdict": "docs/test-verdicts/7.261.00/pytest-fb6558660f99.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_a_ci_note_citing_the_ci_file_is_written",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/175",
+          "accepted_at": "4bd8925fe",
+          "digest": "d00d47ae219de21d790a57c36f84d5a8cb554c304b7f7cc3334a6a846c7299b9",
+          "verdict": "docs/test-verdicts/7.261.00/pytest-629ba3c92bf2.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_a_ci_note_of_absence_in_this_shard_is_written",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/175",
+          "accepted_at": "4bd8925fe",
+          "digest": "d00d47ae219de21d790a57c36f84d5a8cb554c304b7f7cc3334a6a846c7299b9",
+          "verdict": "docs/test-verdicts/7.261.00/pytest-bc76b0c1ecdd.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_a_ci_note_of_absence_is_written_when_the_repository_holds_no_ci_file",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/175",
+          "accepted_at": "4bd8925fe",
+          "digest": "d00d47ae219de21d790a57c36f84d5a8cb554c304b7f7cc3334a6a846c7299b9",
+          "verdict": "docs/test-verdicts/7.261.00/pytest-b141fcffa271.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_an_absence_claim_of_another_kind_is_the_skills_to_guide",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/175",
+          "accepted_at": "4bd8925fe",
+          "digest": "d00d47ae219de21d790a57c36f84d5a8cb554c304b7f7cc3334a6a846c7299b9",
+          "verdict": "docs/test-verdicts/7.261.00/pytest-598f9a568d70.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_a_mappers_opening_lists_the_repository_level_files",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/175",
+          "accepted_at": "4bd8925fe",
+          "digest": "d00d47ae219de21d790a57c36f84d5a8cb554c304b7f7cc3334a6a846c7299b9",
+          "verdict": "docs/test-verdicts/7.261.00/pytest-ec6e69d0ed18.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_another_roles_opening_lists_none",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/175",
+          "accepted_at": "4bd8925fe",
+          "digest": "d00d47ae219de21d790a57c36f84d5a8cb554c304b7f7cc3334a6a846c7299b9",
+          "verdict": "docs/test-verdicts/7.261.00/pytest-1add9fd386ce.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_a_claim_of_absence_is_one_that_governs_a_ci_noun[continuous-integration]",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/175",
+          "accepted_at": "4bd8925fe",
+          "digest": "d00d47ae219de21d790a57c36f84d5a8cb554c304b7f7cc3334a6a846c7299b9",
+          "verdict": "docs/test-verdicts/7.261.00/pytest-5784aa0bde12.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_the_ci_file_is_found_past_a_full_listing",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/175",
+          "accepted_at": "4bd8925fe",
+          "digest": "d00d47ae219de21d790a57c36f84d5a8cb554c304b7f7cc3334a6a846c7299b9",
+          "verdict": "docs/test-verdicts/7.261.00/pytest-67ea3c9fe521.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_the_walk_lists_at_most_its_folders_and_never_follows_a_link_or_git",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/175",
+          "accepted_at": "4bd8925fe",
+          "digest": "d00d47ae219de21d790a57c36f84d5a8cb554c304b7f7cc3334a6a846c7299b9",
+          "verdict": "docs/test-verdicts/7.261.00/pytest-7b721a65eaa7.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_a_ci_file_name_that_is_not_safe_is_never_quoted",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/175",
+          "accepted_at": "4bd8925fe",
+          "digest": "d00d47ae219de21d790a57c36f84d5a8cb554c304b7f7cc3334a6a846c7299b9",
+          "verdict": "docs/test-verdicts/7.261.00/pytest-d6d632ea011a.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_a_package_under_a_dot_folder_still_takes_the_notes_about_it",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/175",
+          "accepted_at": "4bd8925fe",
+          "digest": "d00d47ae219de21d790a57c36f84d5a8cb554c304b7f7cc3334a6a846c7299b9",
+          "verdict": "docs/test-verdicts/7.261.00/pytest-b9c64d9158d7.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_the_check_probes_the_ci_files_by_themselves",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/175",
+          "accepted_at": "4bd8925fe",
+          "digest": "d00d47ae219de21d790a57c36f84d5a8cb554c304b7f7cc3334a6a846c7299b9",
+          "verdict": "docs/test-verdicts/7.261.00/pytest-8694bc341e20.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_a_note_cites_a_ci_file_only_by_its_path[jenkinsfile-backup]",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/175",
+          "accepted_at": "4bd8925fe",
+          "digest": "d00d47ae219de21d790a57c36f84d5a8cb554c304b7f7cc3334a6a846c7299b9",
+          "verdict": "docs/test-verdicts/7.261.00/pytest-74431f4d07b4.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_repository_level.py::test_the_refusal_names_the_first_safe_ci_file",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/175",
+          "accepted_at": "4bd8925fe",
+          "digest": "d00d47ae219de21d790a57c36f84d5a8cb554c304b7f7cc3334a6a846c7299b9",
+          "verdict": "docs/test-verdicts/7.261.00/pytest-77190c5c2a10.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_sparse_checkout.py::test_a_mappers_sparse_checkout_of_one_shard_holds_the_ci_workflow",
+          "written_by": "voc-lead-3h/b4wland",
+          "accepted_by": "voc-eval/175",
+          "accepted_at": "4bd8925fe",
+          "digest": "479eb9e120b63803a8ecb65aa62d1b86548d396476449b22b3999008b46d1dcb",
+          "verdict": "docs/test-verdicts/7.261.00/pytest-59d3a5ef8458.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_sparse_checkout.py::test_only_a_mappers_checkout_adds_the_ci_folders[a-mappers-shard]",
+          "written_by": "voc-lead-3h/b4wland",
+          "accepted_by": "voc-eval/175",
+          "accepted_at": "4bd8925fe",
+          "digest": "479eb9e120b63803a8ecb65aa62d1b86548d396476449b22b3999008b46d1dcb",
+          "verdict": "docs/test-verdicts/7.261.00/pytest-763f603a7d90.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_sparse_checkout.py::test_a_mappers_paths_stay_within_the_sparse_paths_bound",
+          "written_by": "voc-lead-3h/b4wland",
+          "accepted_by": "voc-eval/175",
+          "accepted_at": "4bd8925fe",
+          "digest": "479eb9e120b63803a8ecb65aa62d1b86548d396476449b22b3999008b46d1dcb",
+          "verdict": "docs/test-verdicts/7.261.00/pytest-05437ba3416a.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_sparse_checkout.py::test_the_supervisor_boots_a_mappers_checkout_with_the_ci_folders",
+          "written_by": "voc-lead-3h/b4wland",
+          "accepted_by": "voc-eval/175",
+          "accepted_at": "4bd8925fe",
+          "digest": "479eb9e120b63803a8ecb65aa62d1b86548d396476449b22b3999008b46d1dcb",
+          "verdict": "docs/test-verdicts/7.261.00/pytest-99142980b9de.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

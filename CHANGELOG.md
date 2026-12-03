@@ -18,6 +18,128 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.261.00] - 2026-12-03
+
+A mapper's claim that the repository has no CI file is checked against the repository, and a `.github/` file it
+cites is its package's evidence (the Mac's b- check of 7.229.00, run 01M8W1GS: tests v8's *gaps in ci* said "No CI
+configuration file is present in the tests shard, so test runs are not shown to be automated" while
+`.github/workflows/test.yml` runs the tests).
+
+### Fixed
+
+- **What went wrong:** a mapper reads its shard; the tests shard held only tests/, so the mapper wrote what it did
+  not see as missing. Had it read the workflow, 7.229.00's run's end would have dropped the citation: only a
+  top-level file (no `/`) was the exception to the package-prefix rule, and `.github/workflows/test.yml` is no
+  mapped package's.
+- **A repository-level path is the citing package's evidence** (`runtime/outputs.py` `is_repository_level`, read by
+  `runtime/understand_end.py` `is_root_file`): a top-level file, as before, or a path under a top-level dot-folder
+  other than `.git` (`.github/`, `.gitlab/`, `.circleci/`, `.devcontainer/`). It never decides where a note goes, as
+  7.229.00's root files, unless a mapped package holds it (an action's own package under `.github/actions/`
+  still takes the notes about it: review round 1). A plain top-level folder (`ci/`, `scripts/`) is not one: it may be
+  a package of its own, mapped as before; nor are `.`, `..` or `.git` in any case, alone or as a folder (the walk
+  never enters it either).
+- **A mapper's opening lists the repository's own files** (`runtime/harness/role_tools.py` `mapper_parts`, called by
+  `converse_loop.opening`): the CI files first, then the top-level files and those under a top-level dot-folder
+  other than `.git`, breadth first, three folders deep, through at most 40 folders (folders holding only folders
+  count: review round 1), at most 60 files, fenced as data; links are never followed nor listed. No other role's
+  opening changes; no new tool: the mapper's `read_file` reads its checkout, which now holds the CI folders (below).
+- **write_notes refuses a ci note that says a CI file does not exist while the repository holds one**
+  (`absence_problems`): a ci-kind claim where a word of absence ("no", "not", "none", "without", "lacks", "nothing",
+  "isn't", "aren't", "doesn't", "don't") governs a CI noun ("CI", "continuous integration", "workflow", "pipeline",
+  "GitHub Actions", a CI file's name; never "actions" alone) at most two words on, or a CI noun is followed within
+  two words by "missing", "not present", "does not exist", "not set up", "not configured", "not found" or "not be
+  found" (review round 2: the contractions and "not found"); it cites no CI file (`is_ci_file`: by its path, so
+  `Jenkinsfile.bak` is none) and does not say "in this shard"; and the repository holds a CI file (`ci_files`:
+  `.gitlab-ci.yml`, `.travis.yml`, `azure-pipelines.yml`, `bitbucket-pipelines.yml` or `Jenkinsfile` at the top, or
+  a file in `.github/workflows/`, `.circleci/` or `.buildkite/`): one listing of the top and one of each CI folder,
+  never the opening's capped walk (review round 1: a full listing hid the workflow). "File" or "config"
+  alone is no CI noun, so a ci note about another tooling file ("the pre-commit config does not exclude any files")
+  is written. Nothing is written, as for a bad citation, and the message says how to recover: "nothing was written;
+  fix these claims, then call again: note N: the repository holds .github/workflows/test.yml: cite it, or say 'in
+  this shard'". The first CI file whose name is plain (letters, digits, `.`, `_`, `/`, `-`, at most 120) is
+  named; with none, its folder (review round 1: the repository's text never reaches the prompt outside a fence). The
+  Mac's own words, "in the tests shard", are refused: they read as the repository's.
+- **A mapper's sparse checkout holds the repository's CI folders** (voc-lead's must-fix at the landing, voc-mp-b's
+  code: a sharded mapper's checkout held its shard and the top-level files only, so the CI files its opening names,
+  that write_notes checks a claim of absence against and that a citation may name were never in its tree):
+  `runtime/checkout.py` `checkout_paths(role, paths)` adds `REPOSITORY_FOLDERS` (`.github`, `.circleci`,
+  `.buildkite`) to a mapper's sparse paths, none it already names, within `MAX_SPARSE_PATHS`; every other role's,
+  and a task with no paths (the whole tree), as given; `supervisor._boot_commands` checks out with it. A folder the
+  repository lacks is simply not there (cone mode).
+- **The mapper's skill v4** (card and SKILL.md together; both bundles and the mapper's Kiro config recompiled): the
+  repository's files the task lists may be read when a claim about the shard needs one; a claim that something does
+  not exist says "in this shard" unless that list has none, and a CI file listed there is cited, never called
+  missing.
+
+### Upgrade notes
+
+- **Rebuild and push the four engineering images (v7261 or later), then deploy their digests**, as for 7.225.00: the
+  opening and write_notes are the harness's and run in the images. The run's end's rule, and the mapper's sparse
+  checkout paths (the supervisor's, `runtime/supervisor.py`, run by the engineering runtime's handler), are the
+  Lambdas'. The Mac's b- check needs v7261+ images, this release's Lambdas, and the mapper skill v4 accepted in the
+  Registry.
+
+### Tests
+
+- `runtime/test/test_engineering_repository_level.py` (new):
+  - `test_a_repository_level_path_is_a_top_level_file_or_under_a_top_level_dot_folder` (`.github`, `.circleci` red
+    before; `.git`, `ci/`, `scripts/`, a nested dot-folder, `.` and `..` are not);
+  - `test_the_b_checks_workflow_citation_reaches_the_tests_draft`, red before (dropped);
+  - `test_a_top_level_ci_package_still_maps_as_a_package` (voc-lead's: a note citing ci/'s code goes to ci/);
+  - `test_the_macs_claim_of_no_ci_file_is_refused_while_the_repository_holds_one`, red before (written);
+  - `test_a_ci_note_citing_the_ci_file_is_written`, `test_a_ci_note_of_absence_in_this_shard_is_written`,
+    `test_a_ci_note_of_absence_is_written_when_the_repository_holds_no_ci_file` (voc-lead's three);
+  - `test_an_absence_claim_of_another_kind_is_the_skills_to_guide`;
+  - `test_a_mappers_opening_lists_the_repository_level_files`, red before, and
+    `test_another_roles_opening_lists_none`;
+  - review round 1: `test_a_claim_of_absence_is_one_that_governs_a_ci_noun` (five refused, four written: a
+    tooling file's config, a missing variable, a Makefile's target, a positive claim);
+    `test_the_ci_file_is_found_past_a_full_listing`; `test_the_walk_lists_at_most_its_folders_and_never_follows_a_link_or_git`;
+    `test_a_ci_file_name_that_is_not_safe_is_never_quoted`; `test_a_package_under_a_dot_folder_still_takes_the_notes_about_it`;
+  - review round 2: `test_the_check_probes_the_ci_files_by_themselves` (the top and the three CI folders, one
+    listing each); `test_a_note_cites_a_ci_file_only_by_its_path`; `test_the_refusal_names_the_first_safe_ci_file`;
+    four more cases of the absence rule ("not found", "isn't configured", "aren't any", a bare "actions") and
+    `.git` alone; the walk's link and `.git` rules pinned on a listing that shows them.
+- Each of the rules has a one-part break that reddens its test (15: the routing, the probe and its own listings,
+  the safe name and the first safe one, the folder bound, links, `.git` in the walk, a CI file by its path, a bare
+  "actions", "not found", the contractions, the two-word window, `.git` in any case and alone). No existing test changes; the runtime, skills, orchestration and knowledge
+  tests pass.
+- `runtime/test/test_engineering_mapper_sparse_checkout.py` (new, the must-fix): a real sparse checkout of the b-
+  run's repository for the tests shard holds the workflow, and `ci_files` finds it; only a mapper's checkout adds
+  the folders; the bound; the supervisor boots a mapper's checkout with them (each red without the fix).
+- No e2e: no page changes; the notes reach the draft the page already shows.
+
+### Open
+
+- Absence claims of other kinds (a convention, a test strategy) are guided only by the skill.
+- The rule is lexical: a ci note such as "integration tests do not run in CI" that cites no CI file is refused too
+  and told to cite the workflow, one more turn (saying "in this shard" always passes, so it never loops); a claim of
+  absence with no CI noun near it ("nothing automates the tests") is not caught.
+- The opening's listing stops at 60 files and 40 folders: the CI files come first and the check probes them by
+  itself, but other repository-level files past the bound (a `.github/dependabot.yml`, `CODEOWNERS`) are not
+  listed.
+- A listing holds a folder's first 500 names (`Workspace.list`): a top-level CI file past 500 top-level entries, or a
+  workflow past 500 in its folder, is not found.
+- A ci note about CI's content that cites a tooling file ("CI is not configured to run on Windows", citing
+  `tox.ini`) is refused and told to cite the workflow, or to say "in this shard", which would not fit it (review
+  round 2): one more turn.
+- `REPOSITORY_FOLDERS` (checkout) and `CI_FOLDERS` (role_tools) spell the CI folders twice, and no test keeps them
+  in step: a CI folder added to `CI_FOLDERS` alone would not be in a sharded mapper's tree (review: one list, or a
+  test that each `CI_FOLDERS` folder's first segment is a `REPOSITORY_FOLDERS` one). A mapper's checkout takes all
+  of `.github`, not only `.github/workflows`.
+- When a top-level dot-folder is itself a mapped package (`.github/` with its own manifest), a note citing only its
+  workflow goes to that package, as before this release, not to the package whose tests it runs.
+
+### Tenet check
+
+- **Advanced:** 2 (an artifact cites its evidence: a claim of absence is checked against the repository, and the CI
+  file it should cite is kept).
+- **Held:** 4 (the rule is the harness's and the server's, not the model's say); 7 (one listing per mapper session, no
+  new call or resource); the repository's text stays data (fenced, the skill's planted-instruction rule).
+- 1, 3, 5, 6 and D1-D8 untouched.
+- **What it is not:** no new tool for the mapper and no other role's checkout widened (a mapper's adds the three CI
+  folders only); no correction of a note by the harness: the mapper re-writes it.
+
 ## [7.260.00] - 2026-12-03
 
 In the eval harness's account, a case with reviews now has them in the sources, categories, sentiment and personas

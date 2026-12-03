@@ -122,6 +122,19 @@ def is_cited_path(path: str) -> bool:
     return CITED_PATH.fullmatch(path) is not None and '..' not in parts and '' not in parts
 
 
+def is_repository_level(path: str) -> bool:
+    """(the Mac's b- checks of 7.223.00 and 7.229.00) ``path`` is the repository's, not a package's: a top-level file
+    (``pyproject.toml``, ``requirements-dev.txt``) or a path under a top-level dot-folder other than ``.git``
+    (``.github/workflows/test.yml``, ``.gitlab/``, ``.circleci/``, ``.devcontainer/``): where a package's tooling, CI
+    and build live. A plain top-level folder (``ci/``, ``scripts/``) is not: it may be a package of its own. The run's
+    end takes such a path, cited by a package's mapper, as that package's evidence, never as where a note goes
+    (runtime/understand_end.py); the harness lists them for a mapper (harness/role_tools.py ``mapper_parts``)."""
+    first, slash, _rest = path.partition('/')
+    if first in ('', '.', '..') or first.lower() == '.git':
+        return False
+    return not slash or first.startswith('.')
+
+
 _SPAN: Final = re.compile(r'([0-9]{1,9})(?:-([0-9]{1,9}))?')
 
 
