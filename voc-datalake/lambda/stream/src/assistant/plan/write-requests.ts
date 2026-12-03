@@ -24,7 +24,9 @@ const BUILDERS: ReadonlyMap<string, RequestBuilder> = new Map(Object.entries({ .
 export const PLAN_STEP_WRITE_TOOLS: readonly string[] = TOOL_PACKS.flatMap((pack) => planWriteTools(pack));
 
 
-/** The env a plan step writes with when its event names none (the stream's default analysis window). */
+/** The window a plan step reads and writes with when its event names none: 30 days, deliberately not
+ * DEFAULT_WINDOW_DAYS (no approval sends a plan a window, and 14 would halve every plan job's evidence; an owner
+ * decision, CHANGELOG 7.266.00 Open). */
 export const DEFAULT_PLAN_DAYS = 30;
 
 const PLAN_STEP: ReadonlySet<string> = new Set(PLAN_STEP_WRITE_TOOLS);

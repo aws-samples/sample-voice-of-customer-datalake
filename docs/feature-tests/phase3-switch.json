@@ -14423,6 +14423,54 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.266.00",
+      "aliases": [
+        "7.266.0"
+      ],
+      "title": "A request with no page window gets one default window: the assistant now describes the window its tools read.",
+      "source": {
+        "changelog": "7.266.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/runtime/default-window.test.ts",
+          "name": "the default analysis window > is the same number in the prompt and in a tool’s query, and the browser’s own (14 days)",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/179",
+          "accepted_at": "76faa0fd0",
+          "digest": "3124372fd4f762a726cff9f03f574394cc8aebe646f17b65e44fd3dbc9e1e9bd",
+          "verdict": "docs/test-verdicts/7.266.00/vitest-79b9a669db0a.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/runtime/default-window.test.ts",
+          "name": "the default analysis window > is the window search_feedback reads when the page sends none",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/179",
+          "accepted_at": "76faa0fd0",
+          "digest": "3124372fd4f762a726cff9f03f574394cc8aebe646f17b65e44fd3dbc9e1e9bd",
+          "verdict": "docs/test-verdicts/7.266.00/vitest-e01e5715b2c8.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "No user flow changes: the browser always sends its own window (14 days), so every browser request reads as before; only a scheduled or API run that sends no window changes (the prompt and the tools now agree on 14). That path has no screen. The unit layer pins the prompt's days, windowQuery's and search_feedback's to the one constant, and a frontend test pins the browser's default to it.",
+        "proposed_by": "voc-mp-e/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

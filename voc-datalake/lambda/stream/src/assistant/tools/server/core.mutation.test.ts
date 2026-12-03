@@ -9,6 +9,7 @@
 import { EventType } from '@ag-ui/core';
 import { describe, expect, it } from 'vitest';
 import { isRecord } from '../../../lib/is-record.js';
+import { DEFAULT_WINDOW_DAYS } from '../../contract.js';
 import { fakeContext, fakeDeps, serverTool } from '../test-fixtures.js';
 import { isAllowedNavigationPath } from './core.js';
 
@@ -77,7 +78,7 @@ describe('get_metrics arguments', () => {
     const deps = fakeDeps({ 'GET /metrics/summary': {} });
     await serverTool(deps, 'get_metrics').execute({ metric: 'summary', source: '  webscraper  ', key: 'product' }, fakeContext());
     const sent = Object.entries(deps.calls[0]?.call.query ?? {}).filter(([, value]) => value !== undefined);
-    expect(sent).toStrictEqual([['days', 30], ['source', 'webscraper']]);
+    expect(sent).toStrictEqual([['days', DEFAULT_WINDOW_DAYS], ['source', 'webscraper']]);
   });
 
   it('sends the trimmed key for metric=dimensions', async () => {

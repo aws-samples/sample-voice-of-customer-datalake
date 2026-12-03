@@ -14,7 +14,7 @@
  * message instead (see page-context.ts). Ids and the path are still
  * interpolated as JSON string literals with control characters stripped.
  */
-import { ALL_TIME_DAYS, type ForwardedProps, type PageContext } from '../contract.js';
+import { ALL_TIME_DAYS, DEFAULT_WINDOW_DAYS, type ForwardedProps, type PageContext } from '../contract.js';
 import { getLanguageInstruction, isSupportedLanguage } from '../../context/language.js';
 import type { ProjectPreload } from './preload.js';
 import { readLimitForRun } from '../tools/server/feedback-floor.js';
@@ -126,11 +126,9 @@ function preloadLines(preload: ProjectPreload | undefined): string[] {
   return [];
 }
 
-const DEFAULT_DAYS = 7;
-
 /** Request-specific block, placed after the cache checkpoint. */
 export function buildDynamicPrompt({ page, props, isAdmin, now, projectPreload, categoryRestricted, aiWriting }: DynamicPromptInput): string {
-  const days = props.days ?? DEFAULT_DAYS;
+  const days = props.days ?? DEFAULT_WINDOW_DAYS;
   const windowText = days === ALL_TIME_DAYS ? 'all time' : `the last ${days} days`;
   const basis = props.dateBasis === 'review' ? 'review date (when the customer wrote it)' : 'import date';
   const language = isSupportedLanguage(props.responseLanguage) ? props.responseLanguage : undefined;

@@ -4,12 +4,10 @@
 import type { Tool } from '@aws-sdk/client-bedrock-runtime';
 import type { DocumentType } from '@smithy/types';
 import { z } from 'zod';
-import { ALL_TIME_DAYS, type ServerToolName, type ToolPack } from '../../contract.js';
+import { ALL_TIME_DAYS, DEFAULT_WINDOW_DAYS, type ServerToolName, type ToolPack } from '../../contract.js';
 import type { AssistantRunContext, ServerToolDefinition, ServerToolResult } from '../../types.js';
 import type { ToolDeps } from '../deps.js';
 
-/** Default analysis window when neither the model nor the page picker says otherwise. */
-const DEFAULT_WINDOW_DAYS = 30;
 /**
  * Widest window the backend answers (`MAX_FEEDBACK_WINDOW_DAYS` in
  * lambda/shared/api.py): feedback is never deleted, so any window up to this is

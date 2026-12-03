@@ -3,7 +3,7 @@
  */
 import { EventType, type CustomEvent } from '@ag-ui/core';
 import { z } from 'zod';
-import { CUSTOM_EVENTS } from '../../contract.js';
+import { CUSTOM_EVENTS, DEFAULT_WINDOW_DAYS } from '../../contract.js';
 import type { AssistantRunContext, ServerToolDefinition } from '../../types.js';
 import type { ToolDeps } from '../deps.js';
 import { AssistantToolError } from '../errors.js';
@@ -126,7 +126,7 @@ function searchFeedbackTool(deps: ToolDeps): ServerToolDefinition {
     const labels = await readCategoryLabeller(deps, ctx);
     const result = await deps.searchFeedback(isRecord(input) ? input : {}, {
       scope,
-      days: ctx.props.days,
+      days: ctx.props.days ?? DEFAULT_WINDOW_DAYS,
       dateBasis: ctx.props.dateBasis,
       categoryLabel: (id) => labels.category(id),
       ...flooredSearch(ctx),

@@ -18,6 +18,47 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.266.00] - 2026-12-03
+
+A request with no page window gets one default window: the assistant now describes the window its tools read.
+
+### Fixed
+
+- **A chat request that named no window described one window and read another**: the system prompt said "the last 7
+  days" while the tools queried 30, so a scheduled or API run (the browser always sends its own window) answered
+  about a window it never read. One default, `DEFAULT_WINDOW_DAYS` (14 days, the browser's own default,
+  `assistant/contract.ts`), is now used by the prompt (`runtime/system-prompt.ts`), the tools' `windowQuery`
+  (`tools/server/common.ts`) and `search_feedback`, which used to fall back to 30 on its own
+  (`tools/server/core.ts`; its search engine's own fallback too, `tools/search-feedback.ts`). The browser's default
+  time range is pinned to it. Found by the assistant eval work.
+
+### Tests
+
+- `runtime/default-window.test.ts` (new): with no window, the prompt's days, a tool's query window and the days
+  `search_feedback` reads are the same number, 14; red on 7.242.00 (7 against 30). `helpers.test.ts`'s window line
+  follows the new default. `frontend/src/store/defaultTimeRange.test.ts` (new): the page's default time range is
+  that constant.
+
+### Open
+
+- A plan step still reads and writes with 30 days, its read tools and its jobs (personas, documents, research)
+  alike (`plan/write-requests.ts` `DEFAULT_PLAN_DAYS`): no approval sends a plan a window, so moving it to 14
+  would halve every plan job's evidence window. That is a product decision, left as it was; the alternative is
+  to carry the approving page's window into the plan.
+- The Python routes keep their own defaults for direct API callers (`shared/api.py` `validate_days`, 7; the project
+  job routes, 30). `get_radar` (90 days, 365 for releases) and `get_feature_requests` (all time) keep their own
+  documented defaults when the model gives no `days`; they do not take the page window.
+
+### Tenet check
+
+Tenets touched: 1, 4, 6 (TENETS.md).
+
+- 1 (data first): what the assistant says it read is what it read, for every read tool that takes the page window.
+- 4 (headless) and 6 (built as a service): one server default for every client that sends no window, the browser's
+  own number, pinned so they cannot drift.
+- What it is not: no change for a request that names its window (every browser request does), and none for a plan
+  step (Open); no new route or data.
+
 ## [7.265.00] - 2026-12-03
 
 Tooling only: the eval's build cases now measure planning, and one new case pins the categories question. In the Mac's

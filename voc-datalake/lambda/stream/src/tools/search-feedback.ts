@@ -7,7 +7,7 @@
  */
 import { z } from 'zod';
 import { ConfigurationError } from '../lib/errors.js';
-import { ALL_TIME_DAYS } from '../assistant/contract.js';
+import { ALL_TIME_DAYS, DEFAULT_WINDOW_DAYS } from '../assistant/contract.js';
 import { admitsItem, type CategoryScope } from './category-scope.js';
 import { windowDaysSchema } from '../assistant/tools/server/common.js';
 import { plainReviewText } from './review-text.js';
@@ -355,7 +355,7 @@ function resolveSearchParams(toolInput: unknown, contextFilters: ContextFilters)
 } {
   const parsed = searchInputSchema.safeParse(toolInput);
   const input: SearchInput = parsed.success ? parsed.data : {};
-  const requestedDays = Math.max(input.days ?? contextFilters.days ?? 30, ALL_TIME_DAYS);
+  const requestedDays = Math.max(input.days ?? contextFilters.days ?? DEFAULT_WINDOW_DAYS, ALL_TIME_DAYS);
   return {
     input,
     query: input.query ?? '',

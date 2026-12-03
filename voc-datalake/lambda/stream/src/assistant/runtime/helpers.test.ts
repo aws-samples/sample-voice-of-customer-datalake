@@ -110,7 +110,7 @@ describe('system prompt', () => {
       isAdmin: false,
       now: NOW,
     });
-    const expected = ['feedback item "f1"', 'last 7 days, by review date', 'Today is 2026-03-01', 'not an administrator', 'German'];
+    const expected = ['feedback item "f1"', 'last 14 days, by review date', 'Today is 2026-03-01', 'not an administrator', 'German'];
     expect(expected.filter((fragment) => !text.includes(fragment))).toStrictEqual([]);
   });
 

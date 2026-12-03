@@ -340,6 +340,10 @@ export const ENGINEERING_RUN_ID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 
 /** `forwardedProps.days = 0` is the all-time window (lambda/shared/api.py `ALL_TIME_DAYS`). */
 export const ALL_TIME_DAYS = 0;
+/** The analysis window of a request that names none (a scheduled or API run): the browser's own default (frontend
+ * DEFAULT_TIME_RANGE, 14 days), the one the system prompt describes and the tools read. A plan step keeps its own
+ * (plan/write-requests.ts DEFAULT_PLAN_DAYS). */
+export const DEFAULT_WINDOW_DAYS = 14;
 
 /**
  * The filters a page shows, from its URL query, so the assistant sees what is on screen (5.35):
