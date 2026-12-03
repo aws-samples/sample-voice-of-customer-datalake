@@ -93,7 +93,7 @@ describe('validate.sh --lane (CI runs one lane per job)', () => {
   it('runs only the steps defined in the named lane', () => {
     const { status, lines } = dryRun(['--lane', 'web']);
     assert.equal(status, 0, lines.join('\n'));
-    assert.deepEqual(startedSteps(lines), ['vitest: frontend']);
+    assert.deepEqual(startedSteps(lines).sort(), ["playwright: e2e suite's own checks", 'vitest: frontend']);
   });
 
   it('takes several lanes, and every step belongs to exactly one lane', () => {
@@ -101,7 +101,7 @@ describe('validate.sh --lane (CI runs one lane per job)', () => {
     const byLane = ['py', 'tsc', 'lint', 'test', 'web', 'sec'].flatMap((lane) => startedSteps(dryRun(['--lane', lane]).lines));
     assert.deepEqual(byLane.sort(), all);
     assert.deepEqual(startedSteps(dryRun(['--lane', 'py,web']).lines).sort(),
-      [...startedSteps(dryRun(['--lane', 'py']).lines), 'vitest: frontend'].sort());
+      [...startedSteps(dryRun(['--lane', 'py']).lines), 'vitest: frontend', "playwright: e2e suite's own checks"].sort());
   });
 
   it('keeps pytest in the py lane under --pytest-first and --serial', () => {

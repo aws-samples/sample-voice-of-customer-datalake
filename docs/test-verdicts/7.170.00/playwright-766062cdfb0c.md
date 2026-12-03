@@ -1,12 +1,12 @@
 ---
 item: 7.170.00
 test: voc-datalake/frontend/e2e/tests/erasure-board-ballots.spec.ts::erasure by email: the prioritization ballots > the verified account's ballots are erased and the row says how many
-digest: 9ef016caa9e226db8a9960630f5e9255d69347b13557ec8a01a5c412006019fc
+digest: 3c80ace76f00848eaae93d9badbe789bd4d2140bc9c0052b76aba65f4205d0db
 verdict: ACCEPT
-evaluator: voc-eval/123
+evaluator: voc-eval/147
 author: voc-mp-c/author
-sha: e60e59184
-tree: 862d772b2e71e1125d6e6933e3c0e0643428151d
+sha: f08e07090
+tree: 2490cd91f8e653d3b27b4d7d26bc27e46d22f2d2
 checks:
   tests_item: true
   real_path: true
@@ -28,15 +28,7 @@ a follow-up only when an account held the address unverified.
 bash scripts/pinned.sh env E2E_MOCK=1 npx --prefix voc-datalake/frontend/e2e playwright test -c voc-datalake/frontend/e2e/playwright.config.ts voc-datalake/frontend/e2e/tests/erasure-board-ballots.spec.ts -g '(^| )erasure by email: the prioritization ballots the verified account'"'"'s ballots are erased and the row says how many$'
 ```
 
-Every run below selected this one test the same way, on the dev mock on its own port pair: the mock
-(`PORT=3418 node mock-server.js`) and the web app (`npx vite --port 5418 --strictPort`, its API at the mock) started
-from the `voc-datalake/frontend` of a scratch tree whose `src`, `public`, `scripts` and top-level files (the mock's
-among them) were made equal to the author's staged tree (085924a5; only the version in package.json and its lock
-differ), and Playwright from the author's `voc-datalake/frontend/e2e` (the one place its dependencies are installed;
-nothing there was edited, and its output went to a scratch folder):
-`E2E_MOCK=1 E2E_SITE=http://localhost:5418 E2E_API=http://localhost:3418 E2E_OUT=<scratch> npx playwright test tests/erasure-board-ballots.spec.ts -g "the verified account's ballots are erased and the row says how many"`.
-The mock keeps its jobs for its process, so it was started fresh for every run. Recorded at 15c51a36e (origin, a
-parent of the author's merge), as the author asked. It went green once before the break.
+Re-recorded on the dev mock of a scratch tree whose `voc-datalake/frontend` equals 7.239.00's carry's staged tree (the `tree` above), through the repository's own `scripts/mock-e2e.sh` (a fresh mock and vite each run), its Playwright command narrowed by `-g` to this test (its title after the apostrophe), `--retries=0`, one worker. The author's tree was not edited. Recorded at f08e07090, the carry's base.
 
 ## Break
 
@@ -61,37 +53,41 @@ diff --git a/voc-datalake/frontend/src/components/SourcesManager/erasureParts.ts
 ## Red
 
 ```
-  ✘  1 [admin] › tests/erasure-board-ballots.spec.ts:60:3 › erasure by email: the prioritization ballots › the verified account's ballots are erased and the row says how many (50.5s)
-    Error: erasure-board-ballots-01-erased: <scratch>/screens/admin-dark-erasure-board-ballots-01-erased.png
+[1/1] [admin] › tests/erasure-board-ballots.spec.ts:61:3 › erasure by email: the prioritization ballots › the verified account's ballots are erased and the row says how many
+  1) [admin] › tests/erasure-board-ballots.spec.ts:61:3 › erasure by email: the prioritization ballots › the verified account's ballots are erased and the row says how many
     expect(received).toEqual(expected) // deep equality
     - Expected  - 1
     + Received  + 3
+    - Array []
     + Array [
     +   "Error: expect(locator).toBeVisible() failed",
     + ]
+      115 | export async function assertStep(page: Page, role: Role, step: string, action: (recorder: StepRecorder) => Promise<void>): Promise<void> {
+      116 |   const { record, problems } = await runStep({ page, role, theme: 'dark', step, action })
+    > 117 |   expect(problems, `${step}: ${record.screenshot ?? ''}`).toEqual([])
+      118 | }
+      119 |
+      120 | export function site(pathname: string): string {
   1 failed
+    [admin] › tests/erasure-board-ballots.spec.ts:61:3 › erasure by email: the prioritization ballots › the verified account's ballots are erased and the row says how many
 ```
 
-The step's one failing expectation is the counter's: the row never shows "Prioritization ballots erased: 2" within the step's 45 s wait (the run took 50.5 s), which the spec collects through its `assertStep` helper. The file was
-restored and compared with `cmp` after the run.
+The step's own `toBeVisible()` on the ballots' counter failed, and the spec's `assertStep` reported it.
 
 ## Green
 
-After `erasureParts.tsx` was copied back and compared byte-identical to the staged file (a fresh mock for each run):
+Restored from a byte copy (compared equal), then three runs, each on a fresh mock and vite, with no retry:
 
 ```
-  ✓  1 [admin] › tests/erasure-board-ballots.spec.ts:60:3 › erasure by email: the prioritization ballots › the verified account's ballots are erased and the row says how many (8.8s)
-  1 passed (9.3s)
-```
-
-```
-  ✓  1 [admin] › tests/erasure-board-ballots.spec.ts:60:3 › erasure by email: the prioritization ballots › the verified account's ballots are erased and the row says how many (8.8s)
-  1 passed (9.3s)
+  1 passed (11.2s)
 ```
 
 ```
-  ✓  1 [admin] › tests/erasure-board-ballots.spec.ts:60:3 › erasure by email: the prioritization ballots › the verified account's ballots are erased and the row says how many (8.8s)
-  1 passed (9.3s)
+  1 passed (10.3s)
+```
+
+```
+  1 passed (10.8s)
 ```
 
 ## Reasons
@@ -112,3 +108,5 @@ After `erasureParts.tsx` was copied back and compared byte-identical to the stag
 - **Judged again** by voc-eval/111 on voc-lead's carry of 7.175.00 as 7.210.00 (env.ts's MOCK_SPEC_NAMES merged with both names; tree 881b4473, at c86d8cde6; the spec or a file it imports moved, so its digest did): the same break, red at toBeVisible (50.6s), then green 3/3 (9.5 s, 8.9 s, 9.3 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/113 on voc-lead's carry of 7.177.00 as 7.212.00 (env.ts's MOCK_SPEC_NAMES gains knowledge-reject; tree bf2cfac6, at 560b1667f; the spec or a file it imports moved, so its digest did): the same break, red at toBeVisible (49.5s), then green 3/3 (9.9 s, 13.5 s, 8.6 s), with the brief's exact mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
 - **Judged again** by voc-eval/123 on voc-lead's carry of voc-mp-e's 9f776afc6 as 7.217.01 (MOCK_SPEC_NAMES moved out of env.ts into e2e/lib/mock-specs.ts, which no digest reads; env.ts changed once, so the spec's digest did; tree 862d772b, at e60e59184): the same break, red at toBeVisible (49.4s), then green 3/3 (8.7s, 8.6s, 8.6s), with the brief's mock commands, a fresh mock each run, in a scratch tree equal to the staged web app and mocks.
+
+**Re-recorded** by voc-eval/147 on voc-lead's carry of voc-mp-d's b1a141c87 as 7.239.00 (tree 2490cd91, at f08e07090): the spec's dialog lookup moved to `dialogNamed`, which moved its digest; the test is unchanged. The Break is the record's own; Red and Green are this run's.

@@ -227,6 +227,9 @@ def sec  codeql                             "codeql: security and quality"      
 # TypeScript. `tsc -b` gets --force: its up-to-date check trusts the shared node_modules/.tmp buildinfo.
 def tsc  frontend,frontend-static           "tsc: frontend app + node configs"   'cd "$FRONTEND" && npx tsc -b --noEmit --force'
 def tsc  frontend,frontend-static           "tsc: frontend specs"                'cd "$FRONTEND" && npx tsc -p tsconfig.test.json --noEmit --incremental --tsBuildInfoFile "$TSC_CACHE/frontend-specs.tsbuildinfo"'
+# The e2e suite's own package (frontend/e2e: specs, lib/, unit/): frontend/eslint.config.js leaves it out on the word
+# that this command checks it, and Playwright strips types without checking them (7.239.00: run nowhere before).
+def tsc  frontend,frontend-static           "tsc: e2e suite"                     'cd "$FRONTEND/e2e" && npx tsc --noEmit -p tsconfig.json'
 def tsc  stream,stream-static               "tsc: stream Lambda"                 'cd "$STREAM" && npx tsc --noEmit --incremental --tsBuildInfoFile "$TSC_CACHE/stream.tsbuildinfo"'
 def tsc  cdk,cdk-static                     "tsc: CDK app"                       'cd "$CDK" && npx tsc -p tsconfig.json --noEmit --incremental --tsBuildInfoFile "$TSC_CACHE/cdk.tsbuildinfo"'
 def tsc  cdk,cdk-static                     "tsc: CDK scripts + configs"         'cd "$CDK" && npx tsc -p tsconfig.tools.json'
@@ -270,6 +273,11 @@ def test audit,audit-tools                  "audit: detector tests"             
 def test cdk,cdk-tests                      "vitest: CDK app"                    'cd "$CDK" && npx vitest run --testTimeout "$VALIDATE_VITEST_TIMEOUT_MS" --hookTimeout "$VALIDATE_VITEST_TIMEOUT_MS" ${VALIDATE_CDK_VITEST_WORKERS:+--maxWorkers "$VALIDATE_CDK_VITEST_WORKERS"}'
 def test stream,stream-tests                "vitest: stream Lambda"              'cd "$STREAM" && rm -rf "$ROOT/.cache/coverage/stream" && npx vitest run ${VALIDATE_POOL:+--testTimeout "$VALIDATE_VITEST_TIMEOUT_MS" --hookTimeout "$VALIDATE_VITEST_TIMEOUT_MS"} --coverage.enabled --coverage.reporter=json-summary --coverage.reportsDirectory="$ROOT/.cache/coverage/stream" && cd "$ROOT" && node scripts/coverage/check-per-file-coverage.mjs $COVERAGE_PRUNE --suite stream'
 def web  frontend,frontend-tests            "vitest: frontend"                   'cd "$FRONTEND" && rm -rf "$ROOT/.cache/coverage/frontend" && npx vitest run --testTimeout "$VALIDATE_VITEST_TIMEOUT_MS" --coverage.enabled --coverage.reporter=json-summary --coverage.reportsDirectory="$ROOT/.cache/coverage/frontend" && cd "$ROOT" && node scripts/coverage/check-per-file-coverage.mjs $COVERAGE_PRUNE --suite frontend'
+# The e2e suite's own checks (frontend/e2e/unit, playwright.unit.config.ts, 7.239.00): offline, no deployment, a few
+# seconds (one local page for the pin bridge). They hold the suite to its rules: every spec in one shard group or
+# listed with a reason, every MOCK-branching spec in MOCK_SPEC_NAMES, dialogs looked up by name, the latency budgets.
+# Run nowhere before 7.239.00, five of them had gone red unseen.
+def web  frontend,frontend-tests            "playwright: e2e suite's own checks" 'cd "$FRONTEND/e2e" && npx playwright test -c playwright.unit.config.ts --reporter=line'
 # The dev-mock e2e run (7.185.00, scripts/mock-e2e.sh): every MOCK_SPEC_NAMES spec against the mock and Vite it starts on
 # OS-chosen 127.0.0.1 ports, and stops; a lane of its own (one Playwright worker, browser-bound). OPT-IN for now: it runs
 # only when asked for by name (`--only e2e-mock`, `--lane e2e`; `--failed` after such a run), since a full run takes

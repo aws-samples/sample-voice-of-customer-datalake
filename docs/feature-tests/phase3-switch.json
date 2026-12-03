@@ -2740,9 +2740,9 @@
           "spec": "voc-datalake/frontend/e2e/tests/erasure-board-ballots.spec.ts",
           "title": "erasure by email: the prioritization ballots > the verified account's ballots are erased and the row says how many",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/123",
-          "accepted_at": "e60e59184",
-          "digest": "9ef016caa9e226db8a9960630f5e9255d69347b13557ec8a01a5c412006019fc",
+          "accepted_by": "voc-eval/147",
+          "accepted_at": "f08e07090",
+          "digest": "3c80ace76f00848eaae93d9badbe789bd4d2140bc9c0052b76aba65f4205d0db",
           "verdict": "docs/test-verdicts/7.170.00/playwright-766062cdfb0c.md",
           "rejections": []
         }
@@ -10173,6 +10173,29 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.239.00",
+      "aliases": [
+        "7.239.0"
+      ],
+      "title": "The e2e suite's own checks run in validate and in CI.",
+      "source": {
+        "changelog": "7.239.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tests and tooling only. What changed is the e2e suite's own checks (frontend/e2e/unit, Playwright with playwright.unit.config.ts) and the validate step and CI install that run them. The gate registers Playwright tests only from the mock run's MOCK_SPEC_NAMES, which these offline unit checks are not part of; their own proof is the new validate step: 5 of 90 red on origin before, 90 of 90 green after, and scripts/validate.test.mjs pins the step in the web lane.",
+        "proposed_by": "voc-mp-d/author",
+        "reviewed_by": "voc-eval/147",
+        "reviewed_at": "f08e07090"
+      }
     }
   ]
 }

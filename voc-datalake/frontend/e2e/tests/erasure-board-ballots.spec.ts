@@ -20,6 +20,7 @@ import { expect, type Locator, type Page } from '@playwright/test'
 import { test } from '../lib/test'
 import { MOCK } from '../lib/env'
 import { assertStep, isApi, roleOf, settle, site } from '../lib/fixtures'
+import { dialogNamed } from '../lib/dialogs'
 
 const POLICIES = '/admin/access/policies'
 const VERIFIED = 'avery.reviewer@example.com'
@@ -46,7 +47,7 @@ async function eraseByEmail(page: Page, address: string): Promise<void> {
   await region.getByLabel('Value').fill(address)
   await region.getByLabel('Legal basis').fill(BASIS)
   await region.getByRole('button', { name: 'Erase' }).click()
-  const dialog = page.getByRole('dialog')
+  const dialog = dialogNamed(page, "Erase this person's feedback?")
   await expect(dialog).toBeVisible()
   const started = page.waitForResponse((r) => isApi(r, 'POST', /\/settings\/erasure$/))
   await dialog.getByRole('button', { name: 'Erase' }).click()

@@ -50,6 +50,7 @@ jobs:
             voc-datalake/package-lock.json
             voc-datalake/frontend/package-lock.json
             voc-datalake/lambda/stream/package-lock.json
+            voc-datalake/frontend/e2e/package-lock.json
             tools/kiro-acp-bridge/package-lock.json
 
       # The gates run on the Lambdas' interpreter, .python-version (3.15; test_python_runtime_lockstep.py holds it
@@ -66,6 +67,16 @@ jobs:
           npm ci --prefix voc-datalake/frontend
           npm ci --prefix voc-datalake/lambda/stream
           npm ci --prefix tools/kiro-acp-bridge
+
+      # The e2e suite's packages for the tsc lane's "tsc: e2e suite" and the web lane's "playwright: e2e suite's own
+      # checks" (validate.sh); the web lane also takes the one browser its pin-bridge check opens a local page in.
+      - name: Install the e2e suite (tsc and web lanes)
+        if: ${{ matrix.lane == 'tsc' || matrix.lane == 'web' }}
+        run: npm ci --prefix voc-datalake/frontend/e2e
+
+      - name: Install Chromium for the e2e suite's own checks (web lane)
+        if: ${{ matrix.lane == 'web' }}
+        run: npx --prefix voc-datalake/frontend/e2e playwright install --with-deps chromium
 
       - name: Install Python dependencies into voc-datalake/.venv
         working-directory: voc-datalake

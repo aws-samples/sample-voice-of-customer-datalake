@@ -18,6 +18,80 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.239.00] - 2026-12-03
+
+The e2e suite's own checks run in validate and in CI. `frontend/e2e/unit` (`playwright.unit.config.ts`) holds the suite
+to its rules: every spec in one shard group or listed with a reason, every MOCK-branching spec in `MOCK_SPEC_NAMES`,
+dialogs looked up by name, the latency budgets, the prototype pin bridge in a real browser. The README describes them
+as checks that fail, but no validate step, package script or CI job ran them, so five had gone red unseen. Each is
+fixed here.
+
+### Fixed
+
+- **A mock-only spec that ran in no run:** `import-wizard.spec.ts` skips off the mock but was missing from
+  `MOCK_SPEC_NAMES` (`e2e/lib/mock-specs.ts`), so neither the production run nor the mock run ran it. It is listed now.
+  It has not run on the mock since 7.67.00, and this release did not run it there (no mock run here): the next mock
+  run is its first, and may show it red.
+- **Specs in no shard group** (`e2e/shard-groups.txt`, `unit/shard-groups.spec.ts`):
+  - `participants-readers.spec.ts`, which runs in production too, joins the `writes` group beside
+    `participants.spec.ts` (it only reads; the groups exist to balance the shards, and it runs with the page it
+    checks);
+  - the seven mock-only ones are listed as not grouped, each with its reason: `erasure-review-copies`,
+    `knowledge-refresh-marks`, `knowledge-reject`, `knowledge-reworded`, `retention-windows`, `setup-guide-reviews`,
+    `wizard-start-error`.
+- **A dialog looked up by position:** `erasure-board-ballots.spec.ts` finds its confirmation by name ("Erase this
+  person's feedback?", `dialogNamed`), so an open assistant panel can never be the match.
+- **Two checks that had gone stale against the product** (the product was right):
+  - the latency budgets case asked for the Logs screen as `admin-logs`, its 7.54.00 step name. It is
+    `admin-system-logs` again since 7.59.00 (`lib/budgets.ts`), so the case now asks for that, with its boundary case;
+    `admin-logs` now takes the default;
+  - the pin bridge case expected only the widget's `ready`. Since 7.68.00 the widget also asks for its "Tell us how it
+    went" card once a load (`askCard`, `prototype-pin-widget.js`); both are now expected, polled, from the sandboxed
+    frame (20 of 20 runs).
+
+### Changed
+
+- **validate.sh runs them:** a new step in the `web` lane and the `frontend` / `frontend-tests` groups, "playwright:
+  e2e suite's own checks" (`cd frontend/e2e && npx playwright test -c playwright.unit.config.ts`): 90 tests in about 4
+  seconds, offline. `scripts/validate.test.mjs` pins it in the lane.
+- **validate.sh type-checks the e2e suite:** a new `tsc` lane step, "tsc: e2e suite" (`cd frontend/e2e && npx tsc
+  --noEmit -p tsconfig.json`). `frontend/eslint.config.js` leaves `e2e/**` out on the word that this command checks it,
+  but nothing ran it, and Playwright strips types without checking them.
+- **CI installs what they need** (`.github/workflows/quality-gates.yml`): the tsc and web lanes' jobs install the e2e
+  suite's packages, and the web lane's job Chromium; the e2e lockfile joins the npm cache key.
+- **A change to the pin widget runs them** (`scripts/validate-affected.sh`): a file under `lambda/shared/static/`
+  also selects `frontend-tests`, since the pin bridge check loads `prototype-pin-widget.js` in a browser (the 7.68.00
+  widget change that left that check stale selected only Python). `scripts/validate-affected.test.mjs` pins it, red
+  without the line.
+- **The unit checks never reach a deployment** (`playwright.unit.config.ts`): they always run with the fake API host
+  and a throwaway output folder, whatever the shell exported; before, an e2e session's real `E2E_API` or `E2E_OUT` won.
+
+### Upgrade notes
+
+- None for a deployment. A local validate now needs the e2e suite's packages (`npm ci --prefix
+  voc-datalake/frontend/e2e`) and Chromium (`npx --prefix voc-datalake/frontend/e2e playwright install chromium`), as
+  the e2e README's runs already do; CONTRIBUTING.md's Development setup lists both.
+
+### Tests
+
+- The e2e suite's checks themselves, run by the new step: on origin before this change, 5 of the 90 were red
+  (`shard-groups.spec.ts`; `helpers.spec.ts`: the positional dialog, the MOCK listing, the latency budgets;
+  `prototype-pin-bridge.spec.ts`). With it, 90 of 90 pass.
+- `scripts/validate.test.mjs`: the web lane runs the new step, and every step still belongs to exactly one lane.
+
+### Tenet check
+
+Tenets touched: 6 (TENETS.md).
+
+- 6, built as a service: the suite's own rules are checked on every change, as the rest of the repository's are. A
+  rule nothing runs is not a rule.
+
+- No product, data, access or workspace change: test files, a validate step and the CI job's install.
+
+What it is not: not the opt-in dev-mock e2e run (still opt-in), and no change to what any product spec checks. Not yet
+a check that every test file belongs to some validate step: the `node --test` lists in validate.sh still name each file
+by hand (all are covered today), a follow-up.
+
 ## [7.238.00] - 2026-12-02
 
 The Radar release extract runs on the model an administrator picked for the Utility surface. It asked for

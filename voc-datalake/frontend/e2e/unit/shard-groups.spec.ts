@@ -36,6 +36,13 @@ const NOT_GROUPED: Readonly<Record<string, string>> = {
   'tests/source-default-pii.spec.ts': 'dev mock only (its save changes a deployment\'s default PII policy, never done to a live deployment)',
   'tests/erasure-board-ballots.spec.ts': 'dev mock only (it starts erasure jobs, which delete and de-identify a person\'s data on a deployment)',
   'tests/plan-retry.spec.ts': 'dev mock only (its plan fails on purpose; a deployment\'s plan runs a real step)',
+  'tests/erasure-review-copies.spec.ts': 'dev mock only (it reads the mock\'s seeded erasure job)',
+  'tests/knowledge-refresh-marks.spec.ts': 'dev mock only (the review reads the deployment\'s own packs)',
+  'tests/knowledge-reject.spec.ts': 'dev mock only (it writes a rejection)',
+  'tests/knowledge-reworded.spec.ts': 'dev mock only (the review reads the deployment\'s own packs)',
+  'tests/retention-windows.spec.ts': 'dev mock only (it changes a retention window, which deletes customer data on a deployment)',
+  'tests/setup-guide-reviews.spec.ts': 'dev mock only (the guide reads the deployment\'s own repositories and approvers)',
+  'tests/wizard-start-error.spec.ts': 'dev mock only (it starts generation jobs on the mock project)',
   'tests/cleanup.spec.ts': 'the shared teardown, run by every group',
 }
 

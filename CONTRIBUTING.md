@@ -54,6 +54,8 @@ From the repository root (Node.js 24.15+ (CI runs Node 26, the Node Lambdas' run
 ```bash
 npm run install:all                               # root, CDK and frontend packages
 npm install --prefix voc-datalake/lambda/stream   # the AI assistant Lambda
+npm ci --prefix voc-datalake/frontend/e2e         # the e2e suite (validate type-checks it and runs its own checks)
+npx --prefix voc-datalake/frontend/e2e playwright install chromium   # the one browser those checks use
 cd voc-datalake && python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt \
   -r lambda/layers/ingestion-deps/requirements.txt -r lambda/layers/processing-deps/requirements.txt \
   -r lambda/layers/signing-deps/requirements.txt -r lambda/layers/email-intake-deps/requirements.txt && cd ..

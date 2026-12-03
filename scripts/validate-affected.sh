@@ -117,7 +117,9 @@ while IFS= read -r path; do
     voc-datalake/lambda/*|voc-datalake/plugins/*)
       add "python,cdk-tests" "$path (Python; the CDK app packages it and its suite reads handlers/plugins)"
       add "$AUDIT_PY,audit-unions" "$path (Python detectors; its strings produce TS union members)"
-      case "$path" in voc-datalake/plugins/*) add "frontend-tests" "$path (plugin manifests feed the SPA)" ;; esac ;;
+      case "$path" in voc-datalake/plugins/*) add "frontend-tests" "$path (plugin manifests feed the SPA)" ;; esac
+      case "$path" in voc-datalake/lambda/shared/static/*)
+        add "frontend-tests" "$path (the e2e suite's own checks load the prototype pin widget in a browser)" ;; esac ;;
     voc-datalake/pyproject.toml|voc-datalake/ruff.toml|voc-datalake/pytest.ini|voc-datalake/pyrightconfig.json|voc-datalake/pyrightconfig.production.json|voc-datalake/requirements-dev.txt|voc-datalake/scripts/*.py|voc-datalake/scripts/*/*.py)
       add "python" "$path (Python tooling)"
       case "$path" in voc-datalake/scripts/*) add "audit-patterns,audit-clones-py" "$path (scanned by patterns + Python clones)" ;; esac ;;

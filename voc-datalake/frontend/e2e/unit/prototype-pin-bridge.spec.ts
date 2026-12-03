@@ -81,8 +81,11 @@ test('the host reaches the sandboxed widget on its port, with no target-origin w
 
   const frame = page.frameLocator('#frame')
   await expect(frame.locator('#voc-pin-marker-0')).toHaveText('1')
-  expect(await page.evaluate(() => Reflect.get(window, 'hostSeen'))).toStrictEqual([
+  // The widget's ready, carrying its private port, then (since 7.68.00) its ask for the "Tell us how it went" card,
+  // sent once per page load (askCard): both from the sandboxed frame, origin 'null'.
+  await expect.poll(async () => page.evaluate(() => Reflect.get(window, 'hostSeen'))).toStrictEqual([
     { type: 'ready', origin: 'null', ports: 1 },
+    { type: 'card', origin: 'null', ports: 0 },
   ])
   expect(consoleLines.filter((line) => line.includes('does not match the recipient window'))).toStrictEqual([])
 })

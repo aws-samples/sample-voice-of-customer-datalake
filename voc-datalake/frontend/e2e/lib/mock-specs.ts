@@ -71,4 +71,7 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   // (B) slice 3: a failed plan step pauses on its one retry, and Retry resumes the plan (the mock's failing plan; mock
   // only).
   'plan-retry',
+  // 7.67.00: the import wizard, a review export and a survey export (writes feedback, which has no delete route; mock
+  // only). Missing from this list until 7.239.00, so it ran in no run at all.
+  'import-wizard',
 ]

@@ -94,6 +94,13 @@ describe('validate-affected path mapping (5.49.00 gates)', () => {
       ['frontend-tests', 'python-tests', 'repo', 'stream-tests']);
   });
 
+  it('runs the frontend tests for a static file the e2e suite loads (the pin widget), beside its Python groups', () => {
+    const groups = groupsFor('voc-datalake/lambda/shared/static/prototype-pin-widget.js');
+    assert.ok(groups.includes('frontend-tests'), groups.join(','));
+    assert.ok(groups.includes('python'), groups.join(','));
+    assert.ok(!groupsFor('voc-datalake/lambda/shared/converse.py').includes('frontend-tests'));
+  });
+
   it('runs only the repo group for GitHub config no gate step reads', () => {
     for (const path of ['.github/dependabot.yml', '.github/PULL_REQUEST_TEMPLATE.md', '.github/dependency-review-config.yml']) {
       assert.deepEqual(groupsFor(path), ['repo'], path);

@@ -222,10 +222,12 @@ test('latency budgets: mode from E2E_BUDGETS, per-route overrides, and the slowe
   expect(endpointBudget('/projects/proj_1/members')).toEqual(ENDPOINT_DEFAULT)
   expect(screenDclBudget('login').p95Ms).toBeGreaterThan(screenDclBudget('dashboard').p95Ms)
   expect(screenSlowestCallBudget('dashboard').source).not.toBe('')
-  // The Logs screen (System errors) waits on a Logs Insights search; no other admin screen inherits its budget.
-  expect(screenSlowestCallBudget('admin-logs').p95Ms).toBeGreaterThan(screenSlowestCallBudget('dashboard').p95Ms)
+  // The Logs screen (System errors) waits on a Logs Insights search; no other admin screen inherits its budget. Its step
+  // is `admin-system-logs` again since 7.59.00 (`admin-logs` in 7.54.00, which no screen is called any more).
+  expect(screenSlowestCallBudget('admin-system-logs').p95Ms).toBeGreaterThan(screenSlowestCallBudget('dashboard').p95Ms)
   expect(screenSlowestCallBudget('admin-home')).toEqual(screenSlowestCallBudget('dashboard'))
-  expect(screenSlowestCallBudget('admin-logsx')).toEqual(screenSlowestCallBudget('dashboard'))
+  expect(screenSlowestCallBudget('admin-system-logsx')).toEqual(screenSlowestCallBudget('dashboard'))
+  expect(screenSlowestCallBudget('admin-logs')).toEqual(screenSlowestCallBudget('dashboard'))
 
   const budget = { p95Ms: 100, source: 'unit' }
   expect(breachOf('x', 100, budget)).toBeNull()
