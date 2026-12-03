@@ -18,6 +18,73 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.246.00] - 2026-12-03
+
+A plan can wait for an agent run it started: a `run_agent` step, then an `agent_run` wait on its run, so a later step
+uses what the agent did ((B) slice 4, the second of its three changes). A plan's agent runs now count toward its
+background-jobs cap.
+
+### Added
+
+- **The `agent_run` wait** (`{for: "agent_run", agent_id, run_id, timeout_minutes?}`; `plan/schema.ts`,
+  `shared/plan_schema.py`, the regenerated `shared/plan_contract.json`).
+  - It waits only for a run the plan started itself: `run_id` is `{{sN.run_id}}` of a `run_agent` step it runs
+    after, and `agent_id` is exactly that step's (the same literal, or the same reference). A literal run id, another
+    tool's `run_id` or another agent is refused when the plan is validated (`plan/wait-rules.ts`, its Python mirror).
+  - The conductor reads the run's row (`AGENT#{agent_id}` / `RUN#{run_id}` in voc-agents, the deployment's: runs
+    happen outside a workspace only, `agents/plan_waits.py`). `completed` ends the wait with its status, `failed` and
+    `cancelled` fail it ("The agent run failed or was cancelled."), and `needs_human` keeps it pending. A run a
+    person answered with "stop" closes as completed with no further work, so it fails the wait ("A person stopped
+    the agent run."): the plan does not go on as if the agent had done its work.
+  - A plan approved in a workspace refuses to wait for an agent run ("An agent run can be waited for only outside a
+    workspace: ..."), never reading the deployment's run rows in its place.
+  - A timed-out agent-run wait names the run: "The agent run ar_9 did not finish within 30 minutes."
+    (`plan_waits.timeout_error`; every other kind still says "The wait timed out.").
+  - The planner rules and the plan card (its wait label, in every language) know the kind;
+    docs/assistant-plan-mode.md lists it.
+
+### Fixed
+
+- **A plan's agent runs counted toward none of its six background jobs**: the cap counted steps whose outputs held a
+  `job_id` or an `execution_id`, and a `run_agent` step's output is a `run_id`. It counts every done step of a job
+  tool now, whatever outputs it declared (`plan_state.jobs_started`), and still no other write's `run_id`.
+
+### Tests
+
+- Red on 7.236.00: the rule's cases (`test_plan_wait_rules.py`, `wait-rules.test.ts`, the four new shared fixtures),
+  the conductor's (`test_plan_waits_agent_run.py`: the row and its key, each ending, `needs_human` pending, another
+  agent's row unread, the timeout naming the run, a whole plan that waits and one that times out), the jobs cap's,
+  and the plan card's labels (`planWaitLabels.test.ts`: every wait kind, every language). Green on the fix.
+- Found in review, each red first on the reviewed tree: a stopped run fails the wait; a workspace plan's wait
+  refuses without a read; a run_agent step that declared no `run_id` still counts toward the cap; both validators
+  word a run step naming no agent the same way.
+- Guards, green before and after: a run_agent step that the agents API refuses inside a workspace fails for good,
+  saying why, with no retry (`agent-run-step.test.ts`); the kind is the deployment's only.
+
+### Follow-ups
+
+- The wait's outputs are the run's status only; a later step reading what the run produced is the choosing step's
+  and slice 7's.
+- A wait that times out on a run waiting for a person says only that the run did not finish; naming the pending
+  question, or showing it on the plan card, is a follow-up.
+- When agent runs come to workspaces, `agent_run` moves into the workspace kinds with the run route.
+
+### Tenet check
+
+Tenets touched: 3, 4, 6, D8 (TENETS.md).
+
+- 3 (teach before you accelerate): an agent's run becomes one step of a plan the user approves, shown as such on the
+  plan card, and a run that stops to ask a person keeps the plan waiting instead of going on without the answer.
+- 4 (headless): the wait, its rule and its timeout are the server's (the contract, the conductor), the same for every
+  client.
+- 6 (build it as a service): the jobs cap now bounds agent runs too; the wait reads one row by its key, consistently,
+  every poll, with no new table, index or permission (the conductor already reads voc-agents).
+- D8 (each workspace its own boundary): agent runs are the deployment's only until the flip; a plan approved in a
+  workspace refuses to wait for one, rather than read the deployment's rows, and its run_agent step is refused by
+  the agents API, as before.
+- In the CDK baseline only the template hashes move, with the version.
+- What it is not: no new route; no change to how agents run; no choosing step yet (the next change).
+
 ## [7.245.00] - 2026-12-02
 
 A plan's `create_app_connector` step can output `source_platform`, the source the connector's reviews are stored

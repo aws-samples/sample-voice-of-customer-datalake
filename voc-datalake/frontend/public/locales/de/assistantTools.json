@@ -328,7 +328,8 @@
       "waitFor": {
         "source_run": "Wartet, bis der Import fertig ist",
         "project_job": "Wartet, bis der Projektauftrag fertig ist",
-        "scraper_run": "Wartet, bis der Scraper-Lauf fertig ist"
+        "scraper_run": "Wartet, bis der Scraper-Lauf fertig ist",
+        "agent_run": "Wartet, bis der Agentenlauf fertig ist"
       },
       "kinds": {
         "write": "Änderung",

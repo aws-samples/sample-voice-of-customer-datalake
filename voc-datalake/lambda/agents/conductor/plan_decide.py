@@ -106,7 +106,9 @@ def _past_timeout(state: PlanState, step_id: str) -> bool:
 
 def _time_out(state: PlanState, step_id: str) -> bool:
     """A wait past its timeout fails (nothing read); True when that changed it."""
-    return _past_timeout(state, step_id) and _fail(state, step_id, 'The wait timed out.', (ps.STEP_WAITING,))
+    wait = state.definitions[step_id].get('wait') or {}
+    return _past_timeout(state, step_id) and _fail(
+        state, step_id, plan_waits.timeout_error(wait, state.outputs(think=False)), (ps.STEP_WAITING,))
 
 
 def _poll_wait(state: PlanState, step_id: str) -> bool:
@@ -114,6 +116,8 @@ def _poll_wait(state: PlanState, step_id: str) -> bool:
     wait = state.definitions[step_id].get('wait') or {}
     if _past_timeout(state, step_id):
         return _time_out(state, step_id)
+    if wait.get('for') in plan_waits.DEPLOYMENT_ONLY_KINDS and WORKSPACE_FIELD in state.meta:
+        return _fail(state, step_id, plan_waits.AGENT_RUN_NOT_IN_WORKSPACE, (ps.STEP_WAITING,))
     try:
         workspace = _wait_workspace(state, wait)
     except ValueError:

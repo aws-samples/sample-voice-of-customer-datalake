@@ -68,7 +68,9 @@ function catalogueLine(tool: AssistantToolDefinition): string {
 const PLAN_RULES = [
   'Plan rules (voc-plan/1): steps {id: "s1".., pack, kind, title, after?: [ids], produces?: [output names]}.',
   `kind "write" {write: {tool, args}} — one write tool of the step's pack (at most ${PLAN_LIMITS.writes});`,
-  `kind "wait" {wait: {for: source_run {source, execution_id} | project_job {project_id, job_id} | scraper_run {scraper_id, execution_id}}} (at most ${PLAN_LIMITS.waits});`,
+  `kind "wait" {wait: {for: source_run {source, execution_id} | project_job {project_id, job_id} | scraper_run {scraper_id, execution_id}`
+    + ' | agent_run {agent_id, run_id: "{{sN.run_id}}" of a run_agent step this one runs after, agent_id exactly that step\'s}}}'
+    + ` (at most ${PLAN_LIMITS.waits});`,
   `kind "think" {think: {brief}} — a read-only agent with its pack's read tools; its result text is the output "${THINK_DEFAULT_OUTPUT}" unless produces names it (at most ${PLAN_LIMITS.thinks}).`,
   `At most ${PLAN_LIMITS.steps} steps. Arg values: literals (shown to the user and approved as-is), "{{s2.project_id}}" `
     + '(an output of a step this one runs after), or "{{free}}" (only on a free: field; written at run time).',

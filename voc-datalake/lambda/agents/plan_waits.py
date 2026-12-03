@@ -5,9 +5,14 @@
 | `source_run`  | aggregates ``SOURCE_RUN#{source}`` / ``{execution_id}``           | ``completed``                           |
 | `scraper_run` | aggregates ``SCRAPER_RUN#{scraper_id}`` / ``{execution_id}``      | ``completed`` / ``completed_with_errors`` |
 | `project_job` | jobs ``PROJECT#{project_id}`` / ``JOB#{job_id}``                  | ``completed``                           |
+| `agent_run`   | voc-agents ``AGENT#{agent_id}`` / ``RUN#{run_id}``                | ``completed``                           |
 
 Rows are written by ``POST /sources/{source}/run`` + the ingestor, ``POST /scrapers/{id}/run`` + the web
-scraper, and ``shared/jobs.py``. A wait only ever learns a status and a count — never row content — so a
+scraper, ``shared/jobs.py``, and ``POST /agents/{id}/run`` + the run interpreter (shared/agents_store.py). An agent run
+that stops for a person's answer (``needs_human``) keeps its wait pending until the timeout, and a timed-out
+agent-run wait names the run (:func:`timeout_error`). An agent-run wait reads only a run the plan's own run_agent
+step started (its run_id is that step's output, the agents API's answer to the approver's own request:
+plan/wait-rules.ts), so the approver's access to the agent is not re-checked at each poll. A wait only ever learns a status and a count — never row content — so a
 reference to a job the approver cannot see leaks nothing but "it ended". An id may be a literal or a
 ``{{sN.output}}`` reference to an earlier step's recorded output.
 
@@ -29,6 +34,7 @@ from typing import Any, Final
 
 from botocore.exceptions import BotoCoreError, ClientError
 
+from shared import agents_store
 from shared.logging import logger
 from shared.plan_schema import CONTRACT
 from shared.project_keys import project_pk
@@ -49,6 +55,12 @@ def _project_job_partition(workspace: WorkspaceScope | None, project_id: str) ->
     """A project job's partition in voc-jobs: the workspace's when given (3h-S8: a project route started in a workspace
     keeps its job row there, api/projects_handler.py ``_job_event``), else the deployment's."""
     return project_pk(project_id, workspace=workspace)
+
+
+def _agent_partition(workspace: WorkspaceScope | None, agent_id: str) -> str:
+    """An agent's partition in voc-agents, where its runs' rows live (``AGENT#{agent_id}``). Runs are the deployment's
+    until the flip (the agents API refuses one in a workspace), so the conductor passes no workspace for them."""
+    return agents_store.agent_key(agent_id, workspace=workspace)['pk']
 
 
 @dataclass(frozen=True)
@@ -72,6 +84,9 @@ _TARGETS: Final[dict[str, _Target]] = {
                            'The scraper run failed.'),
     'project_job': _Target('jobs', (_project_job_partition, 'project_id'), ('JOB#', 'job_id'),
                            frozenset({'completed'}), frozenset({'failed'}), 'The project job failed.'),
+    'agent_run': _Target('agents', (_agent_partition, 'agent_id'), ('RUN#', 'run_id'),
+                         frozenset({'completed'}), frozenset({'failed', 'cancelled'}),
+                         'The agent run failed or was cancelled.'),
 }
 #: The kinds whose rows a workspace's run writes in that workspace (``WS#{ws}#SOURCE_RUN#…``, ``…#SCRAPER_RUN#…``): a
 #: plan approved in a workspace waits on them there (agents/conductor/plan_decide.py).
@@ -80,6 +95,11 @@ WORKSPACE_KINDS: Final = frozenset({'source_run', 'scraper_run'})
 #: started in a workspace plan's workspace has its row there once the seam resolves the workspace, and the
 #: deployment's until then (agents/conductor/plan_decide.py ``_wait_workspace``).
 SEAM_KINDS: Final = frozenset({'project_job'})
+#: The kinds whose rows are the deployment's only (agent runs, until the flip: the agents API refuses a run in a
+#: workspace): a plan approved in a workspace refuses to wait on one, never reading the deployment's row instead.
+DEPLOYMENT_ONLY_KINDS: Final = frozenset({'agent_run'})
+AGENT_RUN_NOT_IN_WORKSPACE: Final = ('An agent run can be waited for only outside a workspace: runs inside a '
+                                     'workspace come with a later release.')
 
 
 @dataclass(frozen=True)
@@ -115,10 +135,18 @@ def _key(target: _Target, wait: Mapping[str, Any], resolved: Mapping[str, str], 
 
 
 def _read(target: _Target, key: dict[str, str], *, workspace: WorkspaceScope | None) -> Mapping[str, Any]:
-    table = get_aggregates_table() if target.table == 'aggregates' else get_jobs_table()
+    getters = {'aggregates': get_aggregates_table, 'jobs': get_jobs_table, 'agents': agents_store.get_agents_table}
+    table = getters[target.table]()
     if table is None:
         raise RuntimeError(f'{target.table} table is not configured')
     return get_scoped_item(table, key, workspace, ConsistentRead=True)
+
+
+def _stopped(row: Mapping[str, Any]) -> bool:
+    """A paused agent run a person answered with "stop": it closes as completed with no further work
+    (shared/agent_run_resume.py ``close_run``), which a plan must not take for the agent's work done."""
+    decision = row.get('decision')
+    return isinstance(decision, Mapping) and decision.get('decision') == 'stop'
 
 
 def poll(wait: Mapping[str, Any], resolved: Mapping[str, str], *,
@@ -141,6 +169,8 @@ def poll(wait: Mapping[str, Any], resolved: Mapping[str, str], *,
         logger.warning('Plan wait poll failed; trying again next time', extra={'wait_for': wait.get('for')})
         return WaitResult(WAIT_PENDING)
     status = str(row.get('status'))
+    if target is _TARGETS['agent_run'] and _stopped(row):
+        return WaitResult(WAIT_FAILED, error='A person stopped the agent run.')
     if status in target.done:
         outputs = {'status': status}
         if row.get('items_found') is not None:
@@ -149,6 +179,18 @@ def poll(wait: Mapping[str, Any], resolved: Mapping[str, str], *,
     if status in target.failed:
         return WaitResult(WAIT_FAILED, error=target.failure)
     return WaitResult(WAIT_PENDING)
+
+
+def timeout_error(wait: Mapping[str, Any], resolved: Mapping[str, str]) -> str:
+    """Why a wait past its timeout fails: an agent-run wait names the run and its minutes."""
+    if wait.get('for') != 'agent_run':
+        return 'The wait timed out.'
+    try:
+        run = resolve_value(wait.get('run_id'), resolved)
+    except UnresolvedReference:
+        run = None
+    named = f' {run}' if isinstance(run, str) and run else ''
+    return f'The agent run{named} did not finish within {timeout_minutes(wait)} minutes.'
 
 
 def timeout_minutes(wait: Mapping[str, Any]) -> int:

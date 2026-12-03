@@ -328,7 +328,8 @@
       "waitFor": {
         "source_run": "取り込みの完了を待機",
         "project_job": "プロジェクトのジョブ完了を待機",
-        "scraper_run": "スクレイパーの実行完了を待機"
+        "scraper_run": "スクレイパーの実行完了を待機",
+        "agent_run": "エージェントの実行完了を待機"
       },
       "kinds": {
         "write": "変更",

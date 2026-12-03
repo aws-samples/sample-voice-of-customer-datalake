@@ -8,7 +8,8 @@ each side pins it). The shared fixtures in ``test/fixtures/plans/`` are validate
 TypeScript validators.
 
 :func:`validate_plan` applies rules 1-5 of ``validate.ts`` (shape, limits and size, ids and the
-dependency graph, packs/tools/admin gating, placeholders). It does NOT check literal arguments
+dependency graph, packs/tools/admin gating, placeholders, then an ``agent_run`` wait's own rule, wait-rules.ts).
+It does NOT check literal arguments
 against each tool's schema (rule 6, zod-only): the stream validated them when it proposed the plan,
 and every write is re-validated by its REST route when it runs. Errors are
 ``{'step'?, 'field'?, 'message'}`` with the same ``step``/``field`` as TypeScript; messages may differ.
@@ -62,6 +63,7 @@ _WAIT_FIELDS: Final = {
     'source_run': ('source', 'execution_id'),
     'project_job': ('project_id', 'job_id'),
     'scraper_run': ('scraper_id', 'execution_id'),
+    'agent_run': ('agent_id', 'run_id'),
 }
 _TOOL_NAME_MAX: Final = 64
 
@@ -348,6 +350,31 @@ def _placeholder_errors(step: Mapping[str, Any], facts: tuple[Mapping[str, Mappi
     return errors
 
 
+_RUN_ID_MESSAGE: Final = 'an agent_run wait must wait for the run_id of a run_agent step this one runs after'
+
+
+def _agent_run_wait_errors(step: Mapping[str, Any],
+                           facts: tuple[Mapping[str, Mapping[str, Any]], Mapping[str, set[str]]]) -> list[PlanError]:
+    """An ``agent_run`` wait waits for the run of a ``run_agent`` step it runs after, of that step's agent
+    (stream/src/assistant/plan/wait-rules.ts): ``run_id`` is ``{{sN.run_id}}`` of that step, ``agent_id`` exactly its
+    ``agent_id`` (the same literal, or the same reference)."""
+    wait = step.get('wait') if step['kind'] == 'wait' else None
+    if not isinstance(wait, dict) or wait.get('for') != 'agent_run':
+        return []
+    by_id, ancestors = facts
+    match = _REFERENCE_RE.fullmatch(str(wait.get('run_id')))
+    run = by_id.get(match.group(1)) if match is not None and match.group(2) == 'run_id' else None
+    if run is None or run['id'] not in ancestors.get(step['id'], set()) or run['kind'] != 'write' \
+            or run['write']['tool'] != 'run_agent':
+        return [_error(_RUN_ID_MESSAGE, step['id'], 'wait.run_id')]
+    agent = run['write']['args'].get('agent_id')
+    if wait.get('agent_id') == agent:
+        return []
+    named = agent if isinstance(agent, str) else ''
+    return [_error(f"an agent_run wait must name the agent step {run['id']} runs ({named})", step['id'],
+                   'wait.agent_id')]
+
+
 def validate_plan(raw: object, *, is_admin: bool, packs_allowed: list[str] | tuple[str, ...] | frozenset[str]) -> tuple[dict[str, Any] | None, list[PlanError]]:
     """``(plan, [])`` for a valid plan (strings trimmed as zod does), else ``(None, errors)``."""
     plan, errors = _plan_shape(raw)
@@ -359,5 +386,6 @@ def validate_plan(raw: object, *, is_admin: bool, packs_allowed: list[str] | tup
     allowed = frozenset(packs_allowed)
     facts = ({step['id']: step for step in plan['steps']}, _ancestors(plan['steps']))
     errors = [error for step in plan['steps']
-              for error in (*_pack_errors(step, is_admin, allowed), *_placeholder_errors(step, facts))]
+              for error in (*_pack_errors(step, is_admin, allowed), *_placeholder_errors(step, facts),
+                            *_agent_run_wait_errors(step, facts))]
     return (None, errors) if errors else (plan, [])

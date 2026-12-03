@@ -328,7 +328,8 @@
       "waitFor": {
         "source_run": "等待导入完成",
         "project_job": "等待项目任务完成",
-        "scraper_run": "等待抓取任务完成"
+        "scraper_run": "等待抓取任务完成",
+        "agent_run": "等待智能体运行完成"
       },
       "kinds": {
         "write": "写入",

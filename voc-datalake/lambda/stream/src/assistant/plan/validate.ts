@@ -16,6 +16,8 @@
  *      `{{free}}` only on that tool's FREE_TEXT_FIELDS; nothing else may contain
  *      `{{` or `}}`;
  *   6. literals against the tool's own argument schema (`ctx.argsSchemaFor`).
+ * After the placeholder rules, an `agent_run` wait must wait for the run of a `run_agent` step it runs after, of
+ * that step's agent (wait-rules.ts).
  *
  * How 6 works with placeholders: every placeholder string is replaced by the
  * dummy `"x"`, the args are parsed with the tool's schema, and any issue whose
@@ -34,6 +36,7 @@ import { CanonicalJsonError, canonicalJson } from './canonical.js';
 import { ancestorsOf, stepsInCycles } from './graph.js';
 import { dottedPath, findPlaceholders, isUnder, substitutePlaceholders, type PlaceholderLeaf } from './placeholders.js';
 import { FREE_TEXT_FIELDS, PLAN_FIELD_LIMITS, PLAN_LIMITS, planSchema, planWriteTools, type PlanStep, type VocPlan } from './schema.js';
+import { agentRunWaitErrors } from './wait-rules.js';
 
 interface PlanValidationError {
   step?: string;
@@ -180,7 +183,10 @@ function literalErrors(step: PlanStep, ctx: PlanValidationContext): Errors {
 
 function stepErrors(plan: VocPlan, ctx: PlanValidationContext): Errors {
   const facts: StepFacts = { byId: new Map(plan.steps.map((step) => [step.id, step])), ancestors: ancestorsOf(plan.steps) };
-  return plan.steps.flatMap((step) => [...packErrors(step, ctx), ...placeholderErrors(step, facts), ...literalErrors(step, ctx)]);
+  return plan.steps.flatMap((step) => [
+    ...packErrors(step, ctx), ...placeholderErrors(step, facts),
+    ...agentRunWaitErrors(step, facts.byId, facts.ancestors), ...literalErrors(step, ctx),
+  ]);
 }
 
 /** Validate a `voc-plan/1` plan for a caller. */

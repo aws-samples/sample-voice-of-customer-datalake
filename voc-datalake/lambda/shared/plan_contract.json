@@ -39,7 +39,8 @@
   "wait_kinds": [
     "source_run",
     "project_job",
-    "scraper_run"
+    "scraper_run",
+    "agent_run"
   ],
   "step_statuses": [
     "pending",

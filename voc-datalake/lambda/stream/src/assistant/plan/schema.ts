@@ -3,7 +3,7 @@
  *
  * A plan is a small DAG of steps. Each step runs with exactly ONE pack's tools:
  *   - `write`: one write tool with declared arguments;
- *   - `wait`:  polls a background job (`source_run`, `project_job`, `scraper_run`);
+ *   - `wait`:  polls a background job (`source_run`, `project_job`, `scraper_run`, `agent_run`);
  *   - `think`: a read-only agent with the pack's server tools and a brief.
  *
  * Argument values are literals, references `{{<step>.<output>}}` to an earlier
@@ -61,7 +61,7 @@ export const WAIT_VALUE_RE = /^(?:[\w.:-]{1,128}|\{\{s\d{1,3}\.[a-z_]{1,32}\}\})
 export const SOURCE_ID_RE = /^[a-z0-9_]{1,64}$/;
 
 export const PLAN_STEP_KINDS = ['write', 'wait', 'think'] as const;
-export const PLAN_WAIT_KINDS = ['source_run', 'project_job', 'scraper_run'] as const;
+export const PLAN_WAIT_KINDS = ['source_run', 'project_job', 'scraper_run', 'agent_run'] as const;
 
 export const PLAN_STEP_STATUSES = [
   'pending', 'running', 'waiting', 'done', 'failed', 'skipped', 'needs_approval', 'cancelled',
@@ -206,6 +206,8 @@ const planWaitSchema = z.discriminatedUnion('for', [
   }),
   z.strictObject({ for: z.literal('project_job'), project_id: waitRef, job_id: waitRef, timeout_minutes: timeoutMinutes }),
   z.strictObject({ for: z.literal('scraper_run'), scraper_id: waitRef, execution_id: waitRef, timeout_minutes: timeoutMinutes }),
+  // The run a run_agent step of the plan started (wait-rules.ts): AGENT#{agent_id} / RUN#{run_id}, the deployment's.
+  z.strictObject({ for: z.literal('agent_run'), agent_id: waitRef, run_id: waitRef, timeout_minutes: timeoutMinutes }),
 ]);
 
 const planStepSchema = z.discriminatedUnion('kind', [

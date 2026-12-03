@@ -336,7 +336,8 @@
       "waitFor": {
         "source_run": "Espera a que termine la importación",
         "project_job": "Espera a que termine la tarea del proyecto",
-        "scraper_run": "Espera a que termine la ejecución del scraper"
+        "scraper_run": "Espera a que termine la ejecución del scraper",
+        "agent_run": "Espera a que termine la ejecución del agente"
       },
       "kinds": {
         "write": "Cambio",

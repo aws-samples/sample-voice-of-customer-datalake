@@ -23,6 +23,15 @@ JOB_TOOLS: Final = frozenset({
 })
 
 
+def _started_a_job(row: Mapping[str, Any], definition: Mapping[str, Any]) -> bool:
+    """A job's output, or a done write step of a job tool: a run_agent step answers a run_id, not a job id, and a
+    step's outputs keep only the names it declared (write-step.ts ``declaredOutputs``)."""
+    outputs = row.get('outputs')
+    if isinstance(outputs, dict) and any(name in outputs for name in JOB_OUTPUTS):
+        return True
+    return row.get('status') == ps.STEP_DONE and write_tool(definition) in JOB_TOOLS
+
+
 def table() -> Any:
     found = agents_store.get_agents_table()
     if found is None:
@@ -64,8 +73,8 @@ class PlanState:
         return found
 
     def jobs_started(self) -> int:
-        return sum(1 for row in self.rows.values()
-                   if isinstance(row.get('outputs'), dict) and any(name in row['outputs'] for name in JOB_OUTPUTS))
+        """The steps that started a background job: a job or execution id, or a done step of a job tool."""
+        return sum(1 for step_id, row in self.rows.items() if _started_a_job(row, self.definitions.get(step_id, {})))
 
 
 def load(plan_id: str, now: datetime | None = None) -> PlanState | None:

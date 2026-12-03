@@ -10921,6 +10921,252 @@
         }
       ],
       "exemption": null
+    },
+    {
+      "id": "7.246.00",
+      "aliases": [
+        "7.246.0"
+      ],
+      "title": "A plan can wait for an agent run it started: a run_agent step, then an agent_run wait on its run, so a later step uses what the agent did ((B) slice 4, the second of its three changes).",
+      "source": {
+        "changelog": "7.246.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_plan_wait_rules.py::test_a_wait_on_the_run_its_run_agent_step_started_is_valid",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/157",
+          "accepted_at": "033be5937",
+          "digest": "1c198faedf91e42416b10cac767745e6d435290891c825b4134fe23994baa960",
+          "verdict": "docs/test-verdicts/7.246.00/pytest-06a69b1e73e8.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_plan_wait_rules.py::test_the_wait_must_name_the_agent_its_run_step_runs",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/157",
+          "accepted_at": "033be5937",
+          "digest": "1c198faedf91e42416b10cac767745e6d435290891c825b4134fe23994baa960",
+          "verdict": "docs/test-verdicts/7.246.00/pytest-f64c353400c1.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_plan_wait_rules.py::test_the_run_id_must_be_a_run_agent_steps_output",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/157",
+          "accepted_at": "033be5937",
+          "digest": "1c198faedf91e42416b10cac767745e6d435290891c825b4134fe23994baa960",
+          "verdict": "docs/test-verdicts/7.246.00/pytest-59bb73b0878e.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_plan_wait_rules.py::test_an_agent_created_by_the_plan_is_named_by_the_same_reference",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/157",
+          "accepted_at": "033be5937",
+          "digest": "1c198faedf91e42416b10cac767745e6d435290891c825b4134fe23994baa960",
+          "verdict": "docs/test-verdicts/7.246.00/pytest-617fae7ccf29.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_a_completed_run_ends_the_wait",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/157",
+          "accepted_at": "033be5937",
+          "digest": "fa859eae2da643b0b59cef069a767e252f44193e42008beaf4dca3eae71ec76c",
+          "verdict": "docs/test-verdicts/7.246.00/pytest-cbdb962ea384.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_a_failed_or_cancelled_run_fails_the_wait[failed]",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/157",
+          "accepted_at": "033be5937",
+          "digest": "fa859eae2da643b0b59cef069a767e252f44193e42008beaf4dca3eae71ec76c",
+          "verdict": "docs/test-verdicts/7.246.00/pytest-2d4c38fa732c.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_a_run_still_going_or_waiting_for_a_person_keeps_the_wait_pending[needs_human]",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/157",
+          "accepted_at": "033be5937",
+          "digest": "fa859eae2da643b0b59cef069a767e252f44193e42008beaf4dca3eae71ec76c",
+          "verdict": "docs/test-verdicts/7.246.00/pytest-fca1a95413ae.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_a_timed_out_agent_run_wait_names_the_run",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/157",
+          "accepted_at": "033be5937",
+          "digest": "fa859eae2da643b0b59cef069a767e252f44193e42008beaf4dca3eae71ec76c",
+          "verdict": "docs/test-verdicts/7.246.00/pytest-864f662ca1c1.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_a_plan_waits_for_its_agent_run_then_finishes",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/157",
+          "accepted_at": "033be5937",
+          "digest": "fa859eae2da643b0b59cef069a767e252f44193e42008beaf4dca3eae71ec76c",
+          "verdict": "docs/test-verdicts/7.246.00/pytest-2d2499bf839d.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_a_run_waiting_for_a_person_times_the_wait_out_naming_the_run",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/157",
+          "accepted_at": "033be5937",
+          "digest": "fa859eae2da643b0b59cef069a767e252f44193e42008beaf4dca3eae71ec76c",
+          "verdict": "docs/test-verdicts/7.246.00/pytest-58011f0c62ca.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_each_agent_run_a_plan_started_counts_toward_its_jobs_cap",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/157",
+          "accepted_at": "033be5937",
+          "digest": "fa859eae2da643b0b59cef069a767e252f44193e42008beaf4dca3eae71ec76c",
+          "verdict": "docs/test-verdicts/7.246.00/pytest-7fd891469682.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/plan/wait-rules.test.ts",
+          "name": "agent_run waits > accepts a wait on the run its run_agent step started",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/157",
+          "accepted_at": "033be5937",
+          "digest": "e643678c6d00bfeafa03729059eacca04bd2ad3a2719ed4fe8e3cd2b226906fb",
+          "verdict": "docs/test-verdicts/7.246.00/vitest-147492f04f59.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/plan/wait-rules.test.ts",
+          "name": "agent_run waits > refuses a wait naming another agent than its run step runs",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/157",
+          "accepted_at": "033be5937",
+          "digest": "e643678c6d00bfeafa03729059eacca04bd2ad3a2719ed4fe8e3cd2b226906fb",
+          "verdict": "docs/test-verdicts/7.246.00/vitest-a4463b4a1314.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/plan/wait-rules.test.ts",
+          "name": "agent_run waits > refuses a run id that is not a run_agent step’s output, literal or another tool’s",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/157",
+          "accepted_at": "033be5937",
+          "digest": "e643678c6d00bfeafa03729059eacca04bd2ad3a2719ed4fe8e3cd2b226906fb",
+          "verdict": "docs/test-verdicts/7.246.00/vitest-6f399e936dd2.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/plan/wait-rules.test.ts",
+          "name": "agent_run waits > names an agent the plan creates by the same reference the run step uses",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/157",
+          "accepted_at": "033be5937",
+          "digest": "e643678c6d00bfeafa03729059eacca04bd2ad3a2719ed4fe8e3cd2b226906fb",
+          "verdict": "docs/test-verdicts/7.246.00/vitest-b9bed741e7de.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/assistant/approvals/previews/planWaitLabels.test.ts",
+          "name": "the plan card’s wait labels > name every wait kind of the plan contract in every language",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/157",
+          "accepted_at": "033be5937",
+          "digest": "308648ee70b3f97d2fc8cb4dc1f7572bd45fb8534a442e9efca8b41c3b948305",
+          "verdict": "docs/test-verdicts/7.246.00/vitest-31c2ddeee574.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_a_run_a_person_stopped_fails_the_wait",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/157",
+          "accepted_at": "033be5937",
+          "digest": "fa859eae2da643b0b59cef069a767e252f44193e42008beaf4dca3eae71ec76c",
+          "verdict": "docs/test-verdicts/7.246.00/pytest-236c5d2bc3b8.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_a_workspace_plans_agent_run_wait_fails_without_a_read",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/157",
+          "accepted_at": "033be5937",
+          "digest": "fa859eae2da643b0b59cef069a767e252f44193e42008beaf4dca3eae71ec76c",
+          "verdict": "docs/test-verdicts/7.246.00/pytest-4b8eb659795e.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_a_run_agent_step_counts_whatever_outputs_it_declared",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/157",
+          "accepted_at": "033be5937",
+          "digest": "fa859eae2da643b0b59cef069a767e252f44193e42008beaf4dca3eae71ec76c",
+          "verdict": "docs/test-verdicts/7.246.00/pytest-7707fa035bc7.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_plan_wait_rules.py::test_a_run_step_naming_no_agent_is_reported_the_same_way_as_in_typescript",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/157",
+          "accepted_at": "033be5937",
+          "digest": "1c198faedf91e42416b10cac767745e6d435290891c825b4134fe23994baa960",
+          "verdict": "docs/test-verdicts/7.246.00/pytest-25a5cfdded2f.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/plan/wait-rules.test.ts",
+          "name": "agent_run waits > reports a run step naming no agent as the Python mirror does",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/157",
+          "accepted_at": "033be5937",
+          "digest": "e643678c6d00bfeafa03729059eacca04bd2ad3a2719ed4fe8e3cd2b226906fb",
+          "verdict": "docs/test-verdicts/7.246.00/vitest-3224acbf2f50.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "The plan's own refusals of an agent_run wait (another agent, a run id that is not a run_agent step's, before its run step) go to the model from the plan tool's server-side validatePlan, never to a person. The wait's new errors (the agent run <id> did not finish within N minutes; a person stopped the agent run) and the new card label reach a person only through the existing plan progress row (PlanStepRow's step.error) and the existing plan card; both texts are pinned at the unit layer (the timeout naming the run, the stopped run, the label in every language). A run_agent plan that produces them end to end is slice 7's e2e; a mock e2e would only show the mock echoing the conductor's sentence.",
+        "proposed_by": "voc-lead-3h/b4wland",
+        "reviewed_by": "voc-eval/157",
+        "reviewed_at": "033be5937"
+      }
     }
   ]
 }

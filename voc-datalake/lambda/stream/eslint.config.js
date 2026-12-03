@@ -38,6 +38,7 @@ export const BROWSER_SAFE_FILES = [
   'src/assistant/plan/plan-fixtures.ts',
   'src/assistant/plan/schema.ts',
   'src/assistant/plan/validate.ts',
+  'src/assistant/plan/wait-rules.ts',
   'src/assistant/session/persona-result.ts',
   'src/assistant/tools/agent-limits.ts',
   'src/assistant/tools/client/allowlists.ts',

@@ -106,7 +106,7 @@ Step kinds:
 | Kind | Runs | Model? | Notes |
 |---|---|---|---|
 | `write` | exactly one write tool with its declared arguments | no, unless it has `{{free}}` fields | most steps |
-| `wait` | polls a background job until done, failed or timed out | no | `source_run` (`SOURCE_RUN#{source}` rows written by `POST /sources/{source}/run`; `WS#{ws}#SOURCE_RUN#{source}` for a plan approved in a workspace, since 7.29.00), `project_job` (`voc-jobs`, the deployment's), `scraper_run` (likewise in the plan's workspace) |
+| `wait` | polls a background job until done, failed or timed out | no | `source_run` (`SOURCE_RUN#{source}` rows written by `POST /sources/{source}/run`; `WS#{ws}#SOURCE_RUN#{source}` for a plan approved in a workspace, since 7.29.00), `project_job` (`voc-jobs`, the deployment's), `scraper_run` (likewise in the plan's workspace), `agent_run` (`AGENT#{agent_id}` / `RUN#{run_id}` in `voc-agents`, the deployment's: the run a `run_agent` step it runs after started, `run_id` as `{{sN.run_id}}` and `agent_id` exactly that step's; a run waiting for a person's answer stays pending until the timeout, which names the run; a run a person stopped fails the wait; a plan approved in a workspace refuses to wait for one, as runs are outside workspaces only) |
 | `think` | a focused agent with read-only server tools and the step's brief | yes | produces text (summaries, findings) for later `{{free}}` fields |
 
 Argument values in a `write`:

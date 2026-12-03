@@ -216,7 +216,7 @@ class TestWaitShape:
     @pytest.mark.parametrize('wait_for', ['job', ['source_run'], None])
     def test_wait_for_names_the_kinds(self, wait_for):
         assert _errors(_plan(_wait('s1', {'for': wait_for}))) == [
-            _err('must be one of source_run, project_job, scraper_run', 's1', 'wait.for')]
+            _err('must be one of source_run, project_job, scraper_run, agent_run', 's1', 'wait.for')]
 
     def test_unknown_wait_keys_and_missing_fields(self):
         assert _errors(_plan(_wait('s1', {'for': 'project_job', 'source': 'x'}))) == [

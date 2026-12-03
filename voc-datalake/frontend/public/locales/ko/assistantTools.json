@@ -328,7 +328,8 @@
       "waitFor": {
         "source_run": "가져오기가 끝날 때까지 대기",
         "project_job": "프로젝트 작업이 끝날 때까지 대기",
-        "scraper_run": "스크레이퍼 실행이 끝날 때까지 대기"
+        "scraper_run": "스크레이퍼 실행이 끝날 때까지 대기",
+        "agent_run": "에이전트 실행이 끝날 때까지 대기"
       },
       "kinds": {
         "write": "변경",
