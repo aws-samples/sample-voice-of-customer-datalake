@@ -248,6 +248,10 @@
     "planApproval": {
       "title": "Ein Planschritt braucht Ihre Freigabe",
       "body": "Ein laufender Plan wartet darauf, dass Sie einen Schritt freigeben."
+    },
+    "planRetry": {
+      "title": "Ein Planschritt ist fehlgeschlagen",
+      "body": "Wiederholen Sie ihn oder lassen Sie den Plan ohne ihn weiterlaufen."
     }
   },
   "plan": {
@@ -264,6 +268,16 @@
       "destructive": "Dadurch werden Daten dauerhaft gelöscht; das lässt sich nicht rückgängig machen.",
       "approve": "Schritt freigeben",
       "decline": "Schritt ablehnen"
+    },
+    "retry": {
+      "title": "Dieser Schritt ist fehlgeschlagen. Erneut ausführen?",
+      "body": "Er läuft noch einmal mit diesen Argumenten. Schlägt er wieder fehl, werden die Schritte übersprungen, die ihn brauchen.",
+      "fields": "Was der Schritt erneut ausführt",
+      "bodyPlanned": "Er läuft noch einmal so, wie der Plan ihn vorsieht: Was der Assistent dafür schreibt, wird neu geschrieben. Schlägt er wieder fehl, werden die Schritte übersprungen, die ihn brauchen.",
+      "fieldsPlanned": "Der Schritt im Plan",
+      "mayHaveWritten": "Hat er vor dem Fehler schon etwas geschrieben, schreibt eine Wiederholung es erneut. Prüfen Sie das zuerst.",
+      "approve": "Schritt wiederholen",
+      "decline": "Nicht wiederholen"
     },
     "stepStatus": {
       "pending": "Ausstehend",

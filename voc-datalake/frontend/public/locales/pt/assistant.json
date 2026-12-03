@@ -250,6 +250,10 @@
     "planApproval": {
       "title": "Uma etapa do plano precisa da sua aprovação",
       "body": "Um plano em execução aguarda sua aprovação de uma etapa."
+    },
+    "planRetry": {
+      "title": "Uma etapa do plano falhou",
+      "body": "Repita-a ou deixe o plano seguir sem ela."
     }
   },
   "plan": {
@@ -266,6 +270,16 @@
       "destructive": "Isto apaga dados permanentemente e não pode ser desfeito.",
       "approve": "Aprovar etapa",
       "decline": "Recusar etapa"
+    },
+    "retry": {
+      "title": "Esta etapa falhou. Executá-la novamente?",
+      "body": "Ela é executada mais uma vez com estes argumentos. Se falhar de novo, as etapas que dependem dela são ignoradas.",
+      "fields": "O que a etapa executa novamente",
+      "bodyPlanned": "Ela é executada mais uma vez como o plano prevê: o que o assistente escreve para ela é escrito de novo. Se falhar de novo, as etapas que dependem dela são ignoradas.",
+      "fieldsPlanned": "A etapa do plano",
+      "mayHaveWritten": "Se ela gravou algo antes de falhar, repeti-la grava de novo. Verifique primeiro.",
+      "approve": "Repetir etapa",
+      "decline": "Não repetir"
     },
     "stepStatus": {
       "pending": "Pendente",

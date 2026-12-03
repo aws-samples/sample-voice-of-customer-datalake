@@ -1,7 +1,7 @@
 /**
  * One plan step, end to end, over injected deps (handler.ts wires the real
  * ones). Never throws: every failure is a `failed` result with client-safe
- * text, so the conductor records it and skips the step's dependents. Every
+ * text, so the conductor records it and offers its one retry (agents/conductor/plan_execution.py). Every
  * answer carries `model_calls` — the Converse calls made through `deps`
  * (free-field fills, think-step rounds) — for the plan's model-call cap.
  */
@@ -16,7 +16,7 @@ import { describeToolError } from '../assistant/tools/errors.js';
 import type { PageContext } from '../assistant/contract.js';
 import type { AssistantRunContext, CallerClaims } from '../assistant/types.js';
 import type { RunLimits } from '../assistant/runtime/run.js';
-import { failed, planStepEventSchema, type PlanStepAnswer, type PlanStepEvent, type PlanStepResult } from './event.js';
+import { failed, finalFailure, planStepEventSchema, type PlanStepAnswer, type PlanStepEvent, type PlanStepResult } from './event.js';
 import type { PlanStepDeps } from './deps.js';
 import { runThinkStep } from './think.js';
 import { runWriteStep } from './write-step.js';
@@ -82,7 +82,7 @@ async function dispatch(deps: PlanStepDeps, event: PlanStepEvent, limits: RunLim
   // The approver's e2e profile rides the claims the conductor built from Cognito (bedrock/model-profile.ts).
   const modelId = memo(async () => profiledModelId(await deps.resolveModel(), claims['cognito:groups'], 'agent_worker'));
   const { step } = event;
-  if (step.kind === 'wait') return failed('A wait step is run by the plan runtime, not by voc-plan-step.');
+  if (step.kind === 'wait') return finalFailure('A wait step is run by the plan runtime, not by voc-plan-step.');
   if (step.kind === 'think') {
     const context = Object.values(event.think_outputs).join('\n\n');
     // Fresh, when a read tool first asks in this step: a removed member's plan reads none of the workspace's rows, and a
@@ -115,7 +115,7 @@ function counted(deps: PlanStepDeps): { deps: PlanStepDeps; calls: () => number 
 
 async function outcome(raw: unknown, deps: PlanStepDeps, limits: RunLimits): Promise<PlanStepResult> {
   const parsed = planStepEventSchema.safeParse(raw);
-  if (!parsed.success) return failed('The plan step event is invalid.');
+  if (!parsed.success) return finalFailure('The plan step event is invalid.');
   try {
     return await dispatch(deps, parsed.data, limits);
   } catch (error) {

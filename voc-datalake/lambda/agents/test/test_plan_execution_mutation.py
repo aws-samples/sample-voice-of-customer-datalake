@@ -185,13 +185,23 @@ class TestPrepareFailsTheStepItMayNotRun:
         assert _journal(env, plan_id) == [('step_failed', reason, 's1'),
                                           ('plan_failed', f'The plan stopped: {reason}', None)]
 
-    def test_a_directory_fault_fails_only_the_step(self, env: PlanEnv):
+    def test_a_directory_fault_pauses_only_the_step_on_its_retry(self, env: PlanEnv):
         env.cognito.broken = True
         plan_id = _running(env, _create())
         assert plan_execution.prepare(plan_id, 's1') == {'run': False}
         message = 'The user directory could not confirm the approver.'
-        assert (env.statuses(plan_id), env.steps(plan_id)['s1']['error']) == ({'s1': ps.STEP_FAILED}, message)
+        assert (env.statuses(plan_id), env.steps(plan_id)['s1']['error']) == ({'s1': ps.STEP_NEEDS_APPROVAL}, message)
+        assert json.loads(env.steps(plan_id)['s1']['pending_json'])['pinned'] is False
         assert env.meta(plan_id)['status'] == ps.PLAN_RUNNING
+        assert _journal(env, plan_id) == [('step_retry_offered', message, 's1')]
+
+    def test_a_directory_fault_after_its_retry_fails_only_the_step(self, env: PlanEnv):
+        env.cognito.broken = True
+        plan_id = _running(env, _create())
+        _set(env, plan_id, 's1', {'retry_offered': True})
+        plan_execution.prepare(plan_id, 's1')
+        message = 'The user directory could not confirm the approver.'
+        assert (env.statuses(plan_id), env.steps(plan_id)['s1']['error']) == ({'s1': ps.STEP_FAILED}, message)
         assert _journal(env, plan_id) == [('step_failed', message, 's1')]
 
     def test_the_identity_check_is_asked_for_admin_exactly_as_the_step_needs(self, env: PlanEnv):
@@ -236,9 +246,32 @@ class TestAnInternalErrorIsRecordedByName:
         plan_id = _claimed(env, _free())
         assert _record(plan_id, {'status': 'done', 'model_calls': 4}, error) == {}
         row = env.steps(plan_id)['s1']
-        assert (row['status'], row['error']) == (ps.STEP_FAILED, f'The step stopped on an internal error ({name}).')
-        assert _journal(env, plan_id)[1:] == [('step_failed', name, 's1')]
+        message = (f'The step stopped on an internal error ({name}). It may have written before it stopped: check '
+                   'before you retry it.')
+        assert (row['status'], row['error'], row['pending_since']) == (ps.STEP_NEEDS_APPROVAL, message, STAMP)
+        assert _journal(env, plan_id)[1:] == [('step_retry_offered', message, 's1')]
         assert env.meta(plan_id)['model_calls'] == 0
+
+    def test_after_its_retry_it_fails(self, env: PlanEnv):
+        plan_id = _claimed(env, _free())
+        _set(env, plan_id, 's1', {'retry_offered': True})
+        _record(plan_id, None, {'Error': 'Lambda.Unknown'})
+        # (no retry follows, so the error never tells anyone to retry)
+        message = 'The step stopped on an internal error (Lambda.Unknown).'
+        assert (env.statuses(plan_id), env.steps(plan_id)['s1']['error']) == ({'s1': ps.STEP_FAILED}, message)
+        assert _journal(env, plan_id)[1:] == [('step_failed', message, 's1')]
+
+    @pytest.mark.parametrize(('result', 'error'), [
+        ({'status': 'failed', 'error': 'Timed out'}, None), (None, {'Error': 'Lambda.Unknown'})])
+    def test_a_second_record_of_the_same_failure_leaves_the_offer_and_says_nothing(
+            self, env: PlanEnv, result: dict | None, error: dict | None):
+        plan_id = _claimed(env, _free())
+        _record(plan_id, result, error)
+        offered = env.steps(plan_id)['s1']
+        journal = _journal(env, plan_id)
+        _record(plan_id, result, error)
+        assert env.steps(plan_id)['s1'] == offered
+        assert _journal(env, plan_id) == journal
 
 
 class TestADoneStep:
@@ -339,7 +372,7 @@ class TestTheTripwires:
         logger.error.assert_called_once_with(
             'Plan step reported a never-pre-approvable write as done without approval',
             extra={'plan_id': plan_id, 'step_id': 's1'})
-        assert _journal(env, plan_id)[1:] == [('step_failed', 'Run delete_document', 's1')]
+        assert _journal(env, plan_id)[1:] == [('step_failed', 'The write ran without its required approval.', 's1')]
 
     def test_another_write_than_the_approved_one_is_logged_and_failed(self, env: PlanEnv):
         plan_id = _running(env, _create())
@@ -406,7 +439,7 @@ class TestAPausedWrite:
         plan_id = _claimed(env, _create())
         _record(plan_id, {'status': 'needs_approval', 'pending': None})
         assert (env.statuses(plan_id), env.steps(plan_id)['s1']['error']) == ({'s1': ps.STEP_FAILED}, UNVERIFIED)
-        assert _journal(env, plan_id)[1:] == [('step_failed', 'Run create_project', 's1')]
+        assert _journal(env, plan_id)[1:] == [('step_failed', UNVERIFIED, 's1')]
 
     def test_a_pause_is_conditional_on_running(self, env: PlanEnv):
         plan_id = _running(env, _create())
@@ -419,8 +452,99 @@ class TestAFailedStepNamesItsCause:
         ('Project name taken', 'Project name taken'), ('', 'The step failed.'), ('   ', 'The step failed.'),
         (None, 'The step failed.'), (5, 'The step failed.')])
     def test_the_error(self, env: PlanEnv, error: object, stored: str):
+        """After its one retry (a step's first failure is offered again: test_plan_retry.py)."""
         plan_id = _claimed(env, _create())
+        _set(env, plan_id, 's1', {'retry_offered': True})
         _record(plan_id, {'status': 'failed', 'error': error})
         row = env.steps(plan_id)['s1']
         assert (row['status'], row['error'], row['finished_at']) == (ps.STEP_FAILED, stored, STAMP)
-        assert _journal(env, plan_id)[1:] == [('step_failed', 'Run create_project', 's1')]
+        assert _journal(env, plan_id)[1:] == [('step_failed', stored, 's1')]
+
+    def test_the_first_failure_offers_the_planned_write_again(self, env: PlanEnv):
+        plan_id = _claimed(env, _create())
+        _record(plan_id, {'status': 'failed', 'error': ' Project name taken '})
+        row = env.steps(plan_id)['s1']
+        pending = {'retry': True, 'tool': 'create_project', 'args': {'name': 'A'}, 'reason': 'Project name taken',
+                   'pinned': False}
+        assert json.loads(row['pending_json']) == pending
+        assert (row['status'], row['error'], row['pending_since'], row['retry_offered']) == (
+            ps.STEP_NEEDS_APPROVAL, 'Project name taken', STAMP, True)
+        assert row['pending_fingerprint'] == ps.retry_fingerprint('s1', pending)
+        assert 'finished_at' not in row
+        assert _journal(env, plan_id)[1:] == [('step_retry_offered', 'Project name taken', 's1')]
+
+    def test_the_exact_write_the_step_tried_is_pinned(self, env: PlanEnv):
+        plan_id = _claimed(env, _create())
+        args = {'name': 'A', 'description': 'Written by the step'}
+        tried = {'tool': 'create_project', 'args': args, 'fingerprint': canonical_write_fingerprint('create_project', args)}
+        _record(plan_id, {'status': 'failed', 'error': 'Timed out', 'tried': tried})
+        pending = json.loads(env.steps(plan_id)['s1']['pending_json'])
+        assert pending == {'retry': True, 'tool': 'create_project', 'args': args, 'reason': 'Timed out', 'pinned': True,
+                           'write_fingerprint': tried['fingerprint']}
+
+    @pytest.mark.parametrize('tried', [
+        {'tool': 'delete_document', 'args': {'name': 'A'}, 'fingerprint': canonical_write_fingerprint('delete_document', {'name': 'A'})},
+        {'tool': 'create_project', 'args': {'name': 'B'}, 'fingerprint': '0' * 64},
+        {'tool': 'create_project', 'args': 'B', 'fingerprint': '0' * 64},
+        {'tool': 'Create', 'args': {}, 'fingerprint': '0' * 64},
+        'tried',
+    ])
+    def test_a_tried_write_that_is_not_the_steps_own_is_not_pinned(self, env: PlanEnv, tried: object):
+        plan_id = _claimed(env, _create())
+        _record(plan_id, {'status': 'failed', 'error': 'x', 'tried': tried})
+        pending = json.loads(env.steps(plan_id)['s1']['pending_json'])
+        assert (pending['pinned'], pending['args'], 'write_fingerprint' in pending) == (False, {'name': 'A'}, False)
+
+    def test_the_approved_write_is_pinned_before_what_the_step_tried(self, env: PlanEnv):
+        plan_id = _running(env, _create())
+        args = {'name': 'Renamed'}
+        approved = {'tool': 'create_project', 'args': args, 'fingerprint': canonical_write_fingerprint('create_project', args)}
+        _set(env, plan_id, 's1', {'approved_pending_json': json.dumps(approved)})
+        plan_execution.prepare(plan_id, 's1')
+        other = {'tool': 'create_project', 'args': {'name': 'C'}, 'fingerprint': canonical_write_fingerprint('create_project', {'name': 'C'})}
+        _record(plan_id, {'status': 'failed', 'error': 'x', 'tried': other})
+        pending = json.loads(env.steps(plan_id)['s1']['pending_json'])
+        assert (pending['args'], pending['write_fingerprint']) == (args, approved['fingerprint'])
+
+    def test_a_final_failure_offers_no_retry(self, env: PlanEnv):
+        plan_id = _claimed(env, _create())
+        _record(plan_id, {'status': 'failed', 'error': 'create_project cannot run as a plan step.', 'final': True})
+        assert env.statuses(plan_id) == {'s1': ps.STEP_FAILED}
+        assert _journal(env, plan_id)[1:] == [('step_failed', 'create_project cannot run as a plan step.', 's1')]
+
+    @pytest.mark.parametrize('final', [False, 'true', 1, None])
+    def test_only_a_true_final_refuses_the_retry(self, env: PlanEnv, final: object):
+        plan_id = _claimed(env, _create())
+        _record(plan_id, {'status': 'failed', 'error': 'x', 'final': final})
+        assert env.statuses(plan_id) == {'s1': ps.STEP_NEEDS_APPROVAL}
+
+    def test_no_retry_is_offered_in_a_plan_that_no_longer_runs(self, env: PlanEnv):
+        plan_id = _claimed(env, _create())
+        assert ps.update_meta(env.agents, plan_id, ps.Change({'status': ps.PLAN_FAILED}, (ps.PLAN_RUNNING,)),
+                              now=T0) is not None
+        _record(plan_id, {'status': 'failed', 'error': 'x'})
+        assert (env.statuses(plan_id), 'pending_json' in env.steps(plan_id)['s1']) == ({'s1': ps.STEP_FAILED}, False)
+
+    def test_a_plan_stopped_while_the_offer_was_written_ends_it_again(self, env: PlanEnv):
+        plan_id = _claimed(env, _create())
+        state = plan_state.load(plan_id)  # (read while the plan runs: the offer is written)
+        assert state is not None
+        stopped = {**env.meta(plan_id), 'status': ps.PLAN_FAILED}
+        with patch.object(ps, 'get_meta', return_value=stopped):
+            kind, _ = plan_execution._record_failed(state, 's1', 'x', retry=True)
+        row = env.steps(plan_id)['s1']
+        assert (kind, row['status'], 'pending_json' in row, row['error']) == ('step_failed', ps.STEP_FAILED, False, 'x')
+
+    def test_an_offer_too_large_to_store_fails_the_step(self, env: PlanEnv):
+        plan_id = _claimed(env, _create())
+        args = {'name': 'A' * 40_000}
+        tried = {'tool': 'create_project', 'args': args, 'fingerprint': canonical_write_fingerprint('create_project', args)}
+        _record(plan_id, {'status': 'failed', 'error': 'x', 'tried': tried})
+        assert env.statuses(plan_id) == {'s1': ps.STEP_FAILED}
+
+    def test_a_retry_offer_is_conditional_on_running(self, env: PlanEnv):
+        plan_id = _claimed(env, _create())
+        _set(env, plan_id, 's1', {'status': ps.STEP_CANCELLED})
+        _record(plan_id, {'status': 'failed', 'error': 'x'})
+        assert env.statuses(plan_id) == {'s1': ps.STEP_CANCELLED}
+        assert 'pending_json' not in env.steps(plan_id)['s1']

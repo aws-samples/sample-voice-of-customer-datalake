@@ -250,6 +250,10 @@
     "planApproval": {
       "title": "Un paso del plan necesita tu aprobación",
       "body": "Un plan en curso espera a que apruebes un paso."
+    },
+    "planRetry": {
+      "title": "Un paso del plan falló",
+      "body": "Reinténtalo o deja que el plan siga sin él."
     }
   },
   "plan": {
@@ -266,6 +270,16 @@
       "destructive": "Esto borra datos de forma permanente y no se puede deshacer.",
       "approve": "Aprobar el paso",
       "decline": "Rechazar el paso"
+    },
+    "retry": {
+      "title": "Este paso falló. ¿Ejecutarlo de nuevo?",
+      "body": "Se ejecuta una vez más con estos argumentos. Si vuelve a fallar, se omiten los pasos que dependen de él.",
+      "fields": "Lo que el paso vuelve a ejecutar",
+      "bodyPlanned": "Se ejecuta una vez más tal como lo indica el plan: lo que el asistente escribe para él se vuelve a escribir. Si vuelve a fallar, se omiten los pasos que dependen de él.",
+      "fieldsPlanned": "El paso del plan",
+      "mayHaveWritten": "Si escribió algo antes de fallar, reintentarlo lo vuelve a escribir. Compruébalo primero.",
+      "approve": "Reintentar el paso",
+      "decline": "No reintentar"
     },
     "stepStatus": {
       "pending": "Pendiente",

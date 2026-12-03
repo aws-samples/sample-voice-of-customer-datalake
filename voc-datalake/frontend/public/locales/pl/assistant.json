@@ -284,6 +284,10 @@
     "planApproval": {
       "title": "Krok planu wymaga Twojej akceptacji",
       "body": "Uruchomiony plan czeka, aż zatwierdzisz krok."
+    },
+    "planRetry": {
+      "title": "Krok planu się nie powiódł",
+      "body": "Ponów go albo pozwól, by plan działał dalej bez niego."
     }
   },
   "plan": {
@@ -293,6 +297,16 @@
       "destructive": "Ta operacja trwale usuwa dane i nie można jej cofnąć.",
       "approve": "Zatwierdź krok",
       "decline": "Odrzuć krok"
+    },
+    "retry": {
+      "title": "Ten krok się nie powiódł. Uruchomić go ponownie?",
+      "body": "Zostanie uruchomiony jeszcze raz z tymi argumentami. Jeśli znowu się nie powiedzie, kroki, które go potrzebują, zostaną pominięte.",
+      "fields": "Co krok uruchomi ponownie",
+      "bodyPlanned": "Zostanie uruchomiony jeszcze raz tak, jak przewiduje plan: to, co asystent dla niego pisze, zostanie napisane od nowa. Jeśli znowu się nie powiedzie, kroki, które go potrzebują, zostaną pominięte.",
+      "fieldsPlanned": "Krok planu",
+      "mayHaveWritten": "Jeśli przed błędem coś zapisał, ponowienie zapisze to jeszcze raz. Najpierw to sprawdź.",
+      "approve": "Ponów krok",
+      "decline": "Nie ponawiaj"
     },
     "stepStatus": {
       "pending": "Oczekuje",

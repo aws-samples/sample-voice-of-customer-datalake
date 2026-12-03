@@ -248,6 +248,10 @@
     "planApproval": {
       "title": "A plan step needs your approval",
       "body": "A running plan is waiting for you to approve a step."
+    },
+    "planRetry": {
+      "title": "A plan step failed",
+      "body": "Retry it, or let the plan go on without it."
     }
   },
   "plan": {
@@ -264,6 +268,16 @@
       "destructive": "This permanently deletes data and cannot be undone.",
       "approve": "Approve step",
       "decline": "Decline step"
+    },
+    "retry": {
+      "title": "This step failed. Run it again?",
+      "body": "It runs once more with these arguments. If it fails again, the steps that need it are skipped.",
+      "fields": "What the step runs again",
+      "bodyPlanned": "It runs once more as the plan has it: anything the assistant writes for it is written again. If it fails again, the steps that need it are skipped.",
+      "fieldsPlanned": "The plan's step",
+      "mayHaveWritten": "If it wrote anything before it failed, a retry writes it again. Check first.",
+      "approve": "Retry step",
+      "decline": "Don’t retry"
     },
     "stepStatus": {
       "pending": "Pending",

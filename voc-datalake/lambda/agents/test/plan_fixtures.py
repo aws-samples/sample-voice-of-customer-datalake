@@ -8,7 +8,7 @@ import json
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 from unittest.mock import patch
 
@@ -45,6 +45,21 @@ def think_step(step_id: str, *, pack: str = 'insights', produces: list[str] | No
 
 def plan_of(*steps: dict) -> dict:
     return {'schema': 'voc-plan/1', 'goal': 'Test plan', 'steps': list(steps)}
+
+
+def two_independent_chains() -> dict:
+    """s1 → s2 (s2 needs s1's project), and s3 on its own: what a failure of s1 leaves running."""
+    return plan_of(
+        write_step('s1', 'create_project', {'name': 'A'}, produces=['project_id']),
+        write_step('s2', 'update_project', {'project_id': '{{s1.project_id}}', 'description': 'x'},
+                   pack='project', after=['s1']),
+        write_step('s3', 'create_project', {'name': 'B'}, produces=['project_id']),
+    )
+
+
+def later(minutes: int) -> Any:
+    """The conductor's clock, ``minutes`` from now."""
+    return patch.object(agents_store, 'utc_now', return_value=agents_store.utc_now() + timedelta(minutes=minutes))
 
 
 @dataclass

@@ -250,6 +250,10 @@
     "planApproval": {
       "title": "Une étape du plan attend votre approbation",
       "body": "Un plan en cours attend que vous approuviez une étape."
+    },
+    "planRetry": {
+      "title": "Une étape du plan a échoué",
+      "body": "Relancez-la, ou laissez le plan continuer sans elle."
     }
   },
   "plan": {
@@ -266,6 +270,16 @@
       "destructive": "Cela supprime définitivement des données et ne peut pas être annulé.",
       "approve": "Approuver l’étape",
       "decline": "Refuser l’étape"
+    },
+    "retry": {
+      "title": "Cette étape a échoué. La relancer ?",
+      "body": "Elle s’exécute une fois de plus avec ces arguments. Si elle échoue encore, les étapes qui en dépendent sont ignorées.",
+      "fields": "Ce que l’étape exécute à nouveau",
+      "bodyPlanned": "Elle s’exécute une fois de plus comme le prévoit le plan : ce que l’assistant rédige pour elle est rédigé à nouveau. Si elle échoue encore, les étapes qui en dépendent sont ignorées.",
+      "fieldsPlanned": "L’étape du plan",
+      "mayHaveWritten": "Si elle a écrit quelque chose avant d’échouer, la relancer l’écrit à nouveau. Vérifiez d’abord.",
+      "approve": "Relancer l’étape",
+      "decline": "Ne pas relancer"
     },
     "stepStatus": {
       "pending": "En attente",

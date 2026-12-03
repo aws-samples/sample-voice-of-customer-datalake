@@ -155,7 +155,7 @@ def test_paused_step_view_shows_the_pending_write_with_its_fingerprint(table):
     _pause(table, meta['plan_id'])
     view = ps.step_view(ps.get_steps(table, meta['plan_id'])[0])
     assert view['pending'] == {'tool': 'create_project', 'args': {'name': 'Other'}, 'reason': 'mismatch',
-                               'fingerprint': SEEN}
+                               'fingerprint': SEEN, 'retry': False, 'pinned': False}
 
 
 def test_an_approved_plan_older_than_24_hours_expires(table):

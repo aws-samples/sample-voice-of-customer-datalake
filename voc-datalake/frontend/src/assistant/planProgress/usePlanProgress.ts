@@ -29,7 +29,10 @@ export function planNoticeBetween(before: PlanView | undefined, after: PlanView)
     return after.status === 'completed' ? 'done' : 'issues'
   }
   const waitingBefore = new Set(before.steps.filter((s) => s.status === 'needs_approval').map((s) => s.id))
-  return after.steps.some((s) => s.status === 'needs_approval' && !waitingBefore.has(s.id)) ? 'approval' : null
+  const newlyWaiting = after.steps.filter((s) => s.status === 'needs_approval' && !waitingBefore.has(s.id))
+  if (newlyWaiting.length === 0) return null
+  // A failed step's retry says it failed; a paused write asks for its approval.
+  return newlyWaiting.every((s) => s.pending?.retry === true) ? 'retry' : 'approval'
 }
 
 function useAnnounceChanges(plan: PlanView | undefined, onOpen: () => void): void {

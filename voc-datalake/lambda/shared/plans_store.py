@@ -17,7 +17,8 @@ Rows (``voc-agents``):
          (a write waiting for the approver) with its ``pending_fingerprint`` (the approve route is
          conditional on it: the approver approves exactly the write their card showed),
          ``approved_pending_json`` (the write the approver accepted), ``fingerprint`` (of the
-         executed write), timestamps.
+         executed write), ``retry_offered`` (the step failed once and was offered its one retry:
+         ``offer_retry``, a ``pending_json`` with ``retry: true``), timestamps.
 - event  ``PLAN#{plan_id}`` / ``EVT#{seq:08d}``: the journal, like a run's ``RUN#…/EVT#…``.
 - cap    ``PLANCAP#{approver_sub}`` / ``META``: ``active``, the approver's plans that hold a slot. Creating
          a plan adds 1 in the SAME transaction as its rows, on the condition ``active < MAX_ACTIVE_PLANS``
@@ -31,6 +32,7 @@ Nothing here logs a subject, an e-mail, a goal or an argument: ids and counts on
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import secrets
@@ -49,6 +51,7 @@ from shared.dynamo_paging import iter_query
 from shared.dynamo_values import plain
 from shared.exceptions import ServiceError
 from shared.logging import logger
+from shared.memory_policy import redact_personal_data
 from shared.plan_canonical import canonical_json
 from shared.plan_schema import PLAN_LIMITS, PLAN_STATUSES, PLAN_STEP_STATUSES
 from shared.timestamps import parse_iso
@@ -94,6 +97,7 @@ DEFAULT_LIST_LIMIT: Final = 20
 MAX_LIST_LIMIT: Final = 50
 
 DECLINED_ERROR: Final = 'Declined by the approver.'
+RETRY_DECLINED: Final = 'The retry was declined.'
 STEP_CHANGED_ERROR: Final = 'This step changed; review it again'
 # The paused write's attributes, removed together once it is resolved.
 PENDING_FIELDS: Final = ('pending_json', 'pending_fingerprint', 'pending_since')
@@ -280,14 +284,15 @@ def list_plans(table: Any, sub: str, *, limit: int) -> list[dict]:
 
 @dataclass(frozen=True)
 class Change:
-    """One conditional update: SET ``sets``, REMOVE ``remove``, ADD ``add`` — while status ∈ ``when``
-    and every ``match`` attribute equals its value."""
+    """One conditional update: SET ``sets``, REMOVE ``remove``, ADD ``add`` — while status ∈ ``when``,
+    every ``match`` attribute equals its value and no ``absent`` attribute exists."""
 
     sets: Mapping[str, Any]
     when: Iterable[str]
     remove: Iterable[str] = ()
     add: Mapping[str, int] | None = None
     match: Mapping[str, Any] | None = None
+    absent: Iterable[str] = ()
 
 
 def _expression(change: Change) -> tuple[str, dict[str, str], dict[str, Any]]:
@@ -323,6 +328,9 @@ def _conditional(change: Change) -> tuple[str, str, dict[str, str], dict[str, An
         names[f'#m{index}'] = name
         values[f':m{index}'] = value
         condition += f' AND #m{index} = :m{index}'
+    for index, name in enumerate(change.absent):
+        names[f'#x{index}'] = name
+        condition += f' AND attribute_not_exists(#x{index})'
     return update, condition, names, values
 
 
@@ -343,14 +351,12 @@ def _apply(table: Any, key: Mapping[str, str], change: Change) -> dict | None:
 
 
 def update_meta(table: Any, plan_id: str, change: Change, *, now: datetime) -> dict | None:
-    return _apply(table, plan_key(plan_id), Change({**change.sets, 'updated_at': iso(now)}, change.when,
-                                                   change.remove, change.add, change.match))
+    return _apply(table, plan_key(plan_id), dataclasses.replace(change, sets={**change.sets, 'updated_at': iso(now)}))
 
 
 def update_step(table: Any, plan_id: str, step_id: str, change: Change, *, now: datetime) -> dict | None:
-    touched = {**change.sets, 'updated_at': iso(now)}
-    return _apply(table, step_key(plan_id, step_id), Change(touched, change.when, change.remove, change.add,
-                                                            change.match))
+    return _apply(table, step_key(plan_id, step_id),
+                  dataclasses.replace(change, sets={**change.sets, 'updated_at': iso(now)}))
 
 
 def finish_step(table: Any, plan_id: str, step_id: str, status: str, *, now: datetime, when: Iterable[str],
@@ -473,9 +479,15 @@ def approve_step(table: Any, plan_id: str, step_id: str, *, fingerprint: str, no
         return None
     if step.get('pending_fingerprint') != fingerprint:
         raise StepChanged(STEP_CHANGED_ERROR)
+    retry = is_retry(step)
+    approved_write = retry_write(step) if retry else step['pending_json']
+    # A retry of the exact write the step tried runs that write as its approved one; one as planned runs the plan's
+    # step, so no earlier approved write is left on the row to run in its place.
+    sets = {'status': STEP_PENDING, **({} if approved_write is None else {'approved_pending_json': approved_write})}
+    removed = (*PENDING_FIELDS, 'error', *(('approved_pending_json',) if approved_write is None else ())) if retry \
+        else PENDING_FIELDS
     approved = update_step(table, plan_id, step_id, Change(
-        {'status': STEP_PENDING, 'approved_pending_json': step['pending_json']},
-        (STEP_NEEDS_APPROVAL,), remove=PENDING_FIELDS,
+        sets, (STEP_NEEDS_APPROVAL,), remove=removed,
         match={'pending_fingerprint': fingerprint, 'pending_json': step['pending_json']},
     ), now=now)
     if approved is None:
@@ -486,9 +498,87 @@ def approve_step(table: Any, plan_id: str, step_id: str, *, fingerprint: str, no
 
 
 def decline_step(table: Any, plan_id: str, step_id: str, *, now: datetime) -> dict | None:
-    """The approver refuses the paused write: the step fails, its dependents are skipped."""
-    return finish_step(table, plan_id, step_id, STEP_FAILED, now=now, when=(STEP_NEEDS_APPROVAL,),
-                       error=DECLINED_ERROR)
+    """The approver refuses the paused write, or the retry of a failed step: the step fails (a retry with its
+    error), its dependents are skipped."""
+    step = get_step(table, plan_id, step_id) or {}
+    if not is_retry(step):
+        return finish_step(table, plan_id, step_id, STEP_FAILED, now=now, when=(STEP_NEEDS_APPROVAL,),
+                           error=DECLINED_ERROR)
+    error = with_suffix(str(step.get('error') or ''), RETRY_DECLINED)
+    # Conditional on the very offer read here: a decline never lands on a pause that replaced it.
+    return update_step(table, plan_id, step_id, Change(
+        {'status': STEP_FAILED, 'finished_at': iso(now), 'error': error}, (STEP_NEEDS_APPROVAL,),
+        remove=PENDING_FIELDS, match={'pending_json': step['pending_json']}), now=now)
+
+
+def error_text(error: object, default: str = 'The step failed.') -> str:
+    """A step's error as it is stored, journalled and summed up: no e-mail, phone, card number or credential-shaped
+    token (``shared/memory_policy.py``), trimmed, at most MAX_ERROR_CHARS; ``default`` when there is none."""
+    text = error.strip() if isinstance(error, str) else ''
+    return clip(redact_personal_data(text or default).strip(), MAX_ERROR_CHARS)
+
+
+def with_suffix(error: str, suffix: str) -> str:
+    """``error`` then ``suffix``, the error cut so the suffix always fits MAX_ERROR_CHARS."""
+    room = MAX_ERROR_CHARS - len(suffix) - 1
+    return f'{error[:room]} {suffix}'.strip()
+
+
+# --------------------------------------------------------------------------
+# A failed step's one retry: a pause like a write's, approved through the same routes.
+# --------------------------------------------------------------------------
+
+def is_retry(step: Mapping[str, Any]) -> bool:
+    """The step is paused on the retry of its failure (not on a write that differs from the plan)."""
+    pending = decode_json(step.get('pending_json'))
+    return isinstance(pending, dict) and pending.get('retry') is True
+
+
+def retry_write(step: Mapping[str, Any]) -> str | None:
+    """The approved write a retry's approval stores: the exact write the offer pinned (``write_fingerprint``, the
+    canonical one of its tool + args), encoded as an approved pending write; None for a retry as planned."""
+    pending = decode_json(step.get('pending_json'))
+    if not isinstance(pending, dict) or not isinstance(pending.get('write_fingerprint'), str):
+        return None
+    return json.dumps({'tool': pending.get('tool'), 'args': pending.get('args'),
+                       'fingerprint': pending['write_fingerprint']}, sort_keys=True)
+
+
+def retry_fingerprint(step_id: str, pending: Mapping[str, Any]) -> str:
+    """sha256 of the canonical retry offer and its step: never a write's fingerprint (that has no ``retry``)."""
+    return hashlib.sha256(canonical_json({'step_id': step_id, **pending}).encode()).hexdigest()
+
+
+@dataclass(frozen=True)
+class RetryOffer:
+    """What a retry runs again: ``tool`` with ``args``, the exact write (``write_fingerprint``, the canonical
+    fingerprint of tool + args) when it is pinned, else the step as planned."""
+
+    tool: str
+    args: Mapping[str, Any]
+    write_fingerprint: str | None = None
+
+
+def retry_pending(offer: RetryOffer, error: str) -> dict[str, Any]:
+    """The offer as ``pending_json`` holds it."""
+    pending: dict[str, Any] = {'retry': True, 'tool': offer.tool, 'args': dict(offer.args),
+                               'reason': clip(error, MAX_ERROR_CHARS), 'pinned': offer.write_fingerprint is not None}
+    if offer.write_fingerprint is not None:
+        pending['write_fingerprint'] = offer.write_fingerprint
+    return pending
+
+
+def offer_retry(table: Any, plan_id: str, step_id: str, *, offer: RetryOffer, error: str, now: datetime,
+                when: Iterable[str]) -> dict | None:
+    """Pause a failed step (still ``when``, never offered one before) on its one retry: ``needs_approval`` with the
+    offer, ``error`` as its reason. ``retry_offered`` stays on the row and the update requires its absence, so a
+    second failure ends it, and a second record of the same one finds no step to pause (the conductor then leaves the
+    pause as it is: plan_execution.py ``UNCHANGED``)."""
+    pending = retry_pending(offer, error)
+    return update_step(table, plan_id, step_id, Change(
+        {'status': STEP_NEEDS_APPROVAL, 'pending_json': json.dumps(pending, sort_keys=True),
+         'pending_fingerprint': retry_fingerprint(step_id, pending), 'pending_since': iso(now),
+         'error': pending['reason'], 'retry_offered': True}, when, absent=('retry_offered',)), now=now)
 
 
 def launch_plan(table: Any, meta: Mapping[str, Any], *, now: datetime) -> None:
@@ -551,7 +641,8 @@ def _pending_view(step: Mapping[str, Any]) -> dict[str, Any] | None:
     if not isinstance(pending, dict) or step.get('status') != STEP_NEEDS_APPROVAL:
         return None
     return {'tool': pending.get('tool'), 'args': pending.get('args'), 'reason': pending.get('reason'),
-            'fingerprint': step.get('pending_fingerprint') or pending.get('fingerprint')}
+            'fingerprint': step.get('pending_fingerprint') or pending.get('fingerprint'),
+            'retry': pending.get('retry') is True, 'pinned': pending.get('pinned') is True}
 
 
 def step_view(step: Mapping[str, Any]) -> dict[str, Any]:

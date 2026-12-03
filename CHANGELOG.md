@@ -18,6 +18,187 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.236.00] - 2026-12-02
+
+A plan step that fails says why and offers one retry, instead of ending its part of the plan with no reason and no way
+to go on (before: a failed step skipped everything after it, and the journal carried the step's title, not its
+error).
+
+### Changed
+
+- **A failed step pauses on one retry** (`agents/conductor/plan_execution.py` `_record_failed`,
+  `shared/plans_store.py` `offer_retry`), while the plan runs.
+  - When does it pause: when `voc-plan-step` answers `failed`, its Lambda stops on an error, or the user directory
+    cannot confirm the approver before the step runs. The step goes to `needs_approval`, and the view's `pending` is
+    a retry offer, `{retry: true, pinned, tool, args, reason, fingerprint}`, its error the reason.
+  - **Pinned, the exact write:** the write the approver already approved, if the step had one, else the one
+    `voc-plan-step` built and sent when a fault that may pass stopped it (the API unavailable, a timeout, a network
+    error). That is its failed answer's new `tried`, with references resolved and free fields written
+    (`plan-step/write-step.ts` `attempt`). Retry stores it as the step's approved write, so the runner executes
+    exactly it, and the tripwire fails any other.
+  - **As planned:** the step failed before it built a write (the model's fill, a Lambda error, the directory), or it
+    is a think step. The card shows the plan's step and says a Retry runs it as the plan has it, writing its free
+    fields again.
+  - How it is signed: its fingerprint is the sha256 of the canonical offer with its step id, so a write's card never
+    approves a retry, nor the other way round.
+  - What waits: the steps after it stay pending, and independent branches go on.
+  - Retry (the approve route with that fingerprint) runs the step again, and the steps after it resume.
+  - Don't retry (decline), a second failure, or no answer within 30 minutes fails the step with its error, and the
+    steps that need it are skipped as before. The decline holds to the offer it read and always keeps room for "The
+    retry was declined.".
+  - One retry per step: `retry_offered` stays on the row, and the offer's update requires it absent, so a retry never
+    loops. A second record of the same failure (a repeated state-machine task) leaves the pause as it is and journals
+    nothing. The wait, job and model-call caps are unchanged, and a retry's model calls count to the plan's cap.
+- **No retry for a failure a retry would meet again:** `voc-plan-step` now marks it `final`. That covers:
+  - a refusal the API made: invalid, not permitted, not found, too large, not configured;
+  - a refusal the write's precondition made, such as the app already configured;
+  - a tool that cannot run as a plan step or needs an administrator;
+  - a missing earlier output, a write that cannot be built, and an invalid event.
+- **No retry for what the conductor itself refuses:** an unexpected answer, an empty analysis result, the approval
+  tripwires, a paused write it could not verify, a cap or a refused approver. Nor for an offer too large to store, a
+  wait, or a plan that no longer runs: a plan stopped while the offer was written ends it again.
+- **A retry may write again, and says so:** a pinned retry's card warns "If it wrote anything before it failed, a
+  retry writes it again. Check first." (that write was sent, and may have reached the API before it timed out).
+  A Lambda that stopped on an error says so in its offer ("…It may have written before it stopped: check before you
+  retry it."): the state machine's `Map` retries only throttles. Neither text appears where no retry is offered.
+- **The error is reported, without secrets.** The step's error is what the step shows, what its journal row says
+  (`step_failed` and the new `step_retry_offered`: the error, no longer the step's title) and what the plan's summary
+  lists. Every path stores it through one helper, `plans_store.error_text`: a wait's job error and the conductor's own
+  as well as the step's. It is redacted (`shared/memory_policy.py` `redact_personal_data`: e-mails, phone and card
+  numbers, credential-shaped tokens), trimmed and at most 500 characters. A state-machine error is named, never its
+  Cause.
+- **The plan card's retry** (`PlanStepRow.tsx`, `plansApi.ts` `retry`, `pinned`). The same inline card as a paused
+  write, in the assistant bubble and on the Agents page:
+  - its title: "This step failed. Run it again?";
+  - its body, pinned: "It runs once more with these arguments. If it fails again, the steps that need it are
+    skipped.";
+  - its body, as planned: "It runs once more as the plan has it: anything the assistant writes for it is written
+    again. …";
+  - the write it would run, in the same table as a paused write;
+  - its buttons: **Retry step** and **Don't retry**;
+  - the error, shown once, on the step above the card;
+  - the delete warning and the red button kept for a destructive write.
+  - A failed step's notice reads "A plan step failed: Retry it, or let the plan go on without it." (`planRetry`), not
+    "needs your approval".
+  - The strings are in the assistant namespace in all 9 locales.
+- **The assistant's `get_plan` tool** says what `pending.retry` means, so the assistant reads a retry as a failed
+  step, not a write that differs. An API client reads the same `pending` from `GET /agents/plans/{plan_id}`.
+- A seeded dev-mock plan (`pl_0a1b2c3d4e5f`, `mock-plans.js`) fails its first step once and offers the retry; its
+  approve leaves the step pending, as the server does.
+
+### Upgrade notes
+
+- None. The plan rows gain `retry_offered`, the step view `pending.retry` and `pending.pinned`, and the plan-step
+  answer `final` and `tried`, all additive. There is no new route, permission or table. A plan running across the
+  deploy keeps its rows as they are, and a step that fails after the deploy pauses on its retry.
+
+### Tests
+
+- `lambda/agents/test/test_plan_retry.py` (new; red before, a failed step skipped its dependents):
+  - `test_a_failed_step_pauses_for_a_retry_and_its_dependents_wait`;
+  - `test_the_retry_offer_shows_the_step_and_its_arguments_and_the_error`;
+  - `test_a_paused_write_is_not_a_retry`; `test_the_retry_fingerprint_is_not_the_write_fingerprint`;
+  - `test_a_think_step_that_fails_offers_a_retry_of_its_brief`; `test_a_state_machine_error_offers_a_retry`;
+  - `test_a_result_the_conductor_refuses_fails_at_once` (an unexpected answer, an empty analysis result);
+  - `test_an_approved_retry_runs_the_step_again_and_resumes_the_steps_after_it`;
+  - `test_a_retry_after_an_approved_paused_write_runs_that_approved_write_again`;
+  - `test_a_second_failure_fails_the_step_and_skips_its_dependents`;
+  - `test_a_declined_retry_fails_the_step_with_its_error`;
+  - `test_a_retry_nobody_approves_fails_after_30_minutes_with_its_error`;
+  - `test_a_declined_paused_write_keeps_its_own_error`;
+  - `test_the_journal_carries_the_error_not_the_title`;
+  - `test_the_error_is_redacted_and_trimmed_everywhere_it_is_shown`;
+  - `test_an_approved_retry_of_the_write_the_step_tried_runs_exactly_that_write`;
+  - `test_a_failure_voc_plan_step_calls_final_fails_at_once`.
+- `lambda/shared/test/test_plans_store_mutation.py`:
+  - `TestARetry`:
+    - the fingerprint; the offer, its clip and its condition;
+    - a pinned offer holds the exact write, and its approval stores it as the approved write;
+    - a second offer is refused by the store;
+    - an approved retry as planned runs the plan's step and leaves no earlier approved write to run;
+    - a declined retry keeps the error (a long one too), or says it was declined;
+    - a decline never lands on a pause that replaced the offer;
+  - `TestErrorText` (the one redaction helper);
+  - `TestViews.test_only_a_true_retry_flag_is_a_retry`;
+  - `TestApproveAndDecline.test_a_declined_write_says_so`.
+- `lambda/agents/test/test_plan_execution_mutation.py`:
+  - the first failure offers the planned write;
+  - the exact write the step tried is pinned, the approved one before it, and a tried write that is not the step's
+    own is not (5 cases);
+  - a final failure offers no retry, and only a true `final` refuses it;
+  - no offer in a plan that no longer runs, or when the plan stopped while the offer was written;
+  - an offer too large to store fails the step;
+  - after its retry it fails;
+  - a directory fault pauses only the step, and fails it after its retry;
+  - the journal now carries the error in the failure cases.
+- `lambda/stream/src/plan-step/run-step.test.ts`, "how a failure may be retried":
+  - a write the API could not take (unavailable) carries the exact write it sent, and so does one that timed out;
+  - a write the API refused (5 codes) is final, and so is a write its precondition refused;
+  - every other failure a retry would meet again is final;
+  - a failure before the write was built carries neither;
+  - `handler.test.ts`'s invalid event is final.
+- `test_plan_execution_mutation.py` also: a second record of the same failure leaves the offer and journals nothing
+  (2 cases, red without the check); after its retry, an internal error's text no longer says to retry.
+- `lambda/agents/test/test_plan_decide_mutation.py`: `test_a_retry_nobody_approved_keeps_the_steps_error` (3 cases).
+- `lambda/api/test/test_agents_plans_routes.py`: `test_the_approver_retries_a_failed_step_through_the_approve_route`,
+  `test_the_approver_declines_a_retry_and_the_step_keeps_its_error`.
+- Changed cases that expected an immediate skip: `test_plan_conductor.py`
+  `test_a_failed_step_whose_retry_is_declined_skips_its_dependents_and_independent_steps_continue`; the view tests'
+  `retry: False`.
+- `frontend/src/assistant/planProgress/PlanProgress.component.test.tsx`, "a failed step's retry" (8 cases; red
+  before):
+  - the card's words and arguments, and a retry as planned's words;
+  - the error once;
+  - Retry sends the offer's fingerprint; Don't retry;
+  - a destructive retry warns;
+  - a write's retry warns that it writes again, and an analysis step's does not;
+  - a paused write is no retry.
+- `frontend/src/assistant/planProgress/planProgress.test.ts`: a step that failed and offers its retry announces a
+  failure, not an approval.
+- `frontend/scripts/mock-plans.test.mjs` (new, in validate.sh's mock coverage step): the mock's failing plan pauses,
+  refuses another card, and Retry runs it to the end.
+- `frontend/e2e/tests/plan-retry.spec.ts` (new, dev mock only, in `MOCK_SPEC_NAMES` and the shard groups' not-grouped
+  list): the Agents page shows the retry card, and Retry takes the plan to the end.
+- Landing fixes (voc-lead, on the evaluator's notes): `agent/test/test_plan_retry.py`
+  `test_the_store_offers_a_step_its_retry_once_whatever_its_status` (new) pins the store's own one-retry condition
+  (`absent=('retry_offered',)`), red with it removed; `_ended_with_s1_failed` reads the directive's status with
+  `.get`, so a plan left waiting fails at its assertion, not with a `KeyError`; the PlanProgress retry tests' describe
+  and one title no longer say "failed" (the roadmap gate reads a passing line naming it as a failure); a 6-line clone
+  in `stream/src/plan-step/run-step.test.ts` is one helper (`expectFinalWithNoRetry`).
+
+### Open
+
+- **Rules no registered test pins** (the evaluator's notes; follow-ups): the error's trim to `MAX_ERROR_CHARS`
+  (`clip` dropped passes every test; the redaction is pinned), and the retry fingerprint's binding to its step
+  (`step_id` left out passes every test).
+- **The roadmap gate refuses a passing line that holds "failed" in the test's own name** (`verdict.py`
+  `_passing_line`, `FAILURE_RE`): dropping the test's own name from the line before matching is a follow-up for the
+  gate, beside the `%s` one (7.234.00).
+
+### Tenet check
+
+Tenets touched: 3, 4, 6, D4 (TENETS.md).
+
+- 3, AI is a dial: the plan never retries on its own; only the person who approved it runs a failed step again, after
+  seeing why it failed and what it would run.
+- 4, headless: the retry is the conductor's and the store's, behind the existing approve and decline routes and their
+  fingerprint, so an API client gets the same offer and the same checks as the web app. (No MCP tool reads or
+  resolves a plan today; that gap is older than this change.)
+- 6, built as a service: one retry per step and the caps unchanged, so a failing step cannot loop or run up cost.
+  Every transition is still conditional on the row's status.
+  - The cost of a pause: a first failure that may pass now holds its plan open, and its active-plan slot, for up to
+    30 minutes. A paused step is polled every 30 s, as a paused write already was (about 60 decides at most), and the
+    plan's finish notice comes later.
+  - Failures a retry would meet again (`final`) end at once as before, so most refusals cost nothing new.
+- D4, audit: the journal records the error, the offer and the person's decision on each step.
+
+- No new route, permission, table or index, and no access across workspaces: the retry runs as the approver, with
+  the same identity re-check before it runs.
+- The same bounded reads and writes on the plan's own rows: no new hot key and no whole-partition read.
+
+What it is not: not the plan's run record, not a retry with arguments the person edits, not a retry of a wait, and no
+change to who may read a plan.
+
 ## [7.235.00] - 2026-12-02
 
 Only a deployment administrator reads the deployment's participants: their people and emails, the lists and the

@@ -33,7 +33,8 @@
     "scripts/mock-prototype-feedback.test.mjs",
     "scripts/mock-forms-events.test.mjs",
     "scripts/mock-product-sources.test.mjs",
-    "scripts/mock-source-runs.test.mjs"
+    "scripts/mock-source-runs.test.mjs",
+    "scripts/mock-plans.test.mjs"
   ],
   "project": [
     "src/**/*.{ts,tsx,css}!",

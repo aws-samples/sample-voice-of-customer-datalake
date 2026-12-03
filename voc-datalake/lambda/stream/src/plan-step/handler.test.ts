@@ -9,7 +9,7 @@ const ok: InvocationResponse = { StatusCode: 200, Payload: new TextEncoder().enc
 describe('voc-plan-step handler', () => {
   it('answers an invalid event with a client-safe failure and logs no payload', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    expect(await handler({ plan_id: 'pl_0123456789ab', step: { secret: 'x' } })).toStrictEqual({ status: 'failed', error: 'The plan step event is invalid.', model_calls: 0 });
+    expect(await handler({ plan_id: 'pl_0123456789ab', step: { secret: 'x' } })).toStrictEqual({ status: 'failed', error: 'The plan step event is invalid.', final: true, model_calls: 0 });
     expect(JSON.stringify(log.mock.calls)).not.toContain('secret');
     log.mockRestore();
   });

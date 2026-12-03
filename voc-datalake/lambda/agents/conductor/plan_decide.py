@@ -51,6 +51,8 @@ def _finish_directive(status: str) -> dict:
 
 
 def _fail(state: PlanState, step_id: str, error: str, when: tuple[str, ...]) -> bool:
+    # A wait's error comes from a job row: redacted and bounded like every step error (plans_store.error_text).
+    error = ps.error_text(error)
     done = ps.finish_step(plan_state.table(), state.plan_id, step_id, ps.STEP_FAILED, now=state.now,
                           when=when, error=error)
     if done is not None:
@@ -136,6 +138,15 @@ def _skip(state: PlanState, step_id: str) -> bool:
                           when=(ps.STEP_PENDING,), error=f'Skipped: step {blocker} did not complete.') is not None
 
 
+def _unapproved_error(row: Mapping[str, Any]) -> str:
+    """A pause nobody resolved in time: a failed step's retry keeps the step's own error."""
+    minutes = int(APPROVAL_TIMEOUT.total_seconds() // 60)
+    if ps.is_retry(row):
+        prefix = f'No one approved the retry within {minutes} minutes:'
+        return f"{prefix} {row.get('error') or ''}"[:ps.MAX_ERROR_CHARS].strip()
+    return f'No one approved the paused write within {minutes} minutes.'
+
+
 def _settle_step(state: PlanState, step_id: str, *, polls: bool) -> bool:
     """At most one transition for one step; True when it changed something. ``polls`` False: no wait is polled, but a
     wait past its timeout still fails."""
@@ -143,7 +154,7 @@ def _settle_step(state: PlanState, step_id: str, *, polls: bool) -> bool:
     if status == ps.STEP_RUNNING:
         return _fail(state, step_id, 'The step stopped before it reported a result.', (ps.STEP_RUNNING,))
     if status == ps.STEP_NEEDS_APPROVAL and _older_than(row.get('pending_since'), state, APPROVAL_TIMEOUT):
-        return _fail(state, step_id, 'No one approved the paused write within 30 minutes.', (ps.STEP_NEEDS_APPROVAL,))
+        return _fail(state, step_id, _unapproved_error(row), (ps.STEP_NEEDS_APPROVAL,))
     if status == ps.STEP_WAITING:
         return _poll_wait(state, step_id) if polls else _time_out(state, step_id)
     if status != ps.STEP_PENDING:

@@ -15,7 +15,9 @@
  *   {status:'done', outputs, fingerprint?, methodology?}   (fingerprint: canonical tool + args of the executed write;
  *     methodology: the block a methodology step's route answered — skipped steps, warnings — journalled by the conductor)
  *   | {status:'needs_approval', pending:{tool, args, fingerprint, reason}}
- *   | {status:'failed', error}   (error client-safe, ≤ 500 chars)
+ *   | {status:'failed', error, final?, tried?}   (error client-safe, ≤ 500 chars; final: true when a retry would
+ *     fail the same way, so the conductor offers none; tried: the exact write built and sent, which a retry the
+ *     approver accepts runs again as its approved write. agents/conductor/plan_execution.py `_record_failed`)
  */
 import { z } from 'zod';
 import { PLAN_ID_RE, planSchema } from '../assistant/plan/schema.js';
@@ -67,16 +69,25 @@ export interface PendingWrite {
   reason: string;
 }
 
+/** The write a failed step built and tried to run (its args already resolved and filled). */
+type TriedWrite = Omit<PendingWrite, 'reason'>;
+
+/** How a failure may be retried: not at all (`final`), or exactly the write it tried (`tried`); else as planned. */
+export type FailureRetry = { final: true } | { tried: TriedWrite };
+
 export type PlanStepResult =
   | { status: 'done'; outputs: Record<string, string>; fingerprint?: string; methodology?: Record<string, unknown> }
   | { status: 'needs_approval'; pending: PendingWrite }
-  | { status: 'failed'; error: string };
+  | ({ status: 'failed'; error: string } & Partial<{ final: true; tried: TriedWrite }>);
 
 /** What the Lambda answers: a result plus the step's model-call count. */
 export type PlanStepAnswer = PlanStepResult & { model_calls: number };
 
 const MAX_STEP_ERROR_CHARS = 500;
 
-export function failed(error: string): PlanStepResult {
-  return { status: 'failed', error: error.replaceAll(/\p{Cc}/gu, ' ').slice(0, MAX_STEP_ERROR_CHARS) };
+export function failed(error: string, retry?: FailureRetry): PlanStepResult {
+  return { status: 'failed', error: error.replaceAll(/\p{Cc}/gu, ' ').slice(0, MAX_STEP_ERROR_CHARS), ...retry };
 }
+
+/** A failure a retry would meet again (the tool cannot run, a missing output, a write that cannot be built). */
+export const finalFailure = (error: string): PlanStepResult => failed(error, { final: true });

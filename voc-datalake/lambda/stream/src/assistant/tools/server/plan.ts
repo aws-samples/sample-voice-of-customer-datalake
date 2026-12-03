@@ -134,8 +134,9 @@ const getPlanInput = z.object({ plan_id: planIdSchema }).strict();
 function getPlanTool(deps: ToolDeps): ServerToolDefinition {
   return serverTool('get_plan', 'core', toolSpec(
     'get_plan',
-    'Progress of an approved plan: its status and each step\u2019s status, outputs (ids; a think step\u2019s result text), error, or the write waiting '
-      + 'for approval. Only the user who approved it (or an administrator) can read it.',
+    'Progress of an approved plan: its status and each step\u2019s status, outputs (ids; a think step\u2019s result text), error, or what waits '
+      + 'for approval (`pending`): a write that differs from the plan, or, with `pending.retry`, the one retry a failed step offers. Only the '
+      + 'user who approved it (or an administrator) can read it.',
     { plan_id: { type: 'string', maxLength: 15, description: 'Plan id (pl_…) from the propose_plan result.' } },
     ['plan_id'],
   ), async (input, ctx) => {

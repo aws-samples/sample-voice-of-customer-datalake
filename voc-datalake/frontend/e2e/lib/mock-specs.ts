@@ -68,4 +68,7 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   'knowledge-reworded',
   // A refused PRD / PR-FAQ start says why; the retry asks only for the refused type (starts jobs; mock only).
   'wizard-start-error',
+  // (B) slice 3: a failed plan step pauses on its one retry, and Retry resumes the plan (the mock's failing plan; mock
+  // only).
+  'plan-retry',
 ]

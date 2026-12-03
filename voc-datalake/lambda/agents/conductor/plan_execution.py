@@ -10,7 +10,8 @@ approver in Cognito (``agents.plan_identity``) and builds the plan-step event::
     {plan_id, step, resolved: {"sN.out": v}, think_outputs: {"sN.out": text}, claims, approved_pending?}
 
 ``record`` accepts exactly one of the plan-step answers — ``done`` (outputs), ``needs_approval`` (the
-write it refused to run, whose fingerprint we recompute) or ``failed`` — or the state machine's error.
+write it refused to run, whose fingerprint we recompute) or ``failed`` — or the state machine's error. A ``failed``
+answer or the state machine's error pauses the step on its one retry the first time (``_record_failed``).
 """
 from __future__ import annotations
 
@@ -34,17 +35,25 @@ NOT_RUN: Final = {'run': False}
 MAX_PENDING_JSON_CHARS: Final = 32_000
 MAX_MODEL_CALLS_PER_STEP: Final = 100
 EMPTY_THINK_ERROR: Final = 'The analysis step finished without a result, so nothing was stored.'
+INTERNAL_ERROR: Final = 'The step stopped on an internal error ({name}).'
+# Added to that error only when a retry is offered: the Lambda may have run its write before it stopped.
+MAY_HAVE_WRITTEN: Final = 'It may have written before it stopped: check before you retry it.'
+# A second record of a failure whose retry is already offered: nothing changed, nothing is journalled.
+UNCHANGED: Final = 'unchanged'
 _TOOL_RE: Final = re.compile(r'[a-z_]{1,64}')
+# What ``record`` did with one answer: the journal's kind and, for a failure, its error (else the step's title).
+Recorded = tuple[str, str | None]
 
 
 # --------------------------------------------------------------------------
 # prepare
 # --------------------------------------------------------------------------
 
-def _fail_step(state: PlanState, step_id: str, error: str) -> dict:
-    ps.finish_step(plan_state.table(), state.plan_id, step_id, ps.STEP_FAILED, now=state.now,
-                   when=(ps.STEP_PENDING, ps.STEP_RUNNING), error=error)
-    plan_state.journal(state.plan_id, 'step_failed', error, now=state.now, step_id=step_id, meta=state.meta)
+def _fail_step(state: PlanState, step_id: str, error: str, *, retry: bool = False) -> dict:
+    """The step fails before it runs (``retry``: on a fault that may pass, it pauses on its one retry instead)."""
+    kind, note = _record_failed(state, step_id, error, retry=retry)
+    if kind != UNCHANGED:
+        plan_state.journal(state.plan_id, kind, note or error, now=state.now, step_id=step_id, meta=state.meta)
     return NOT_RUN
 
 
@@ -90,7 +99,7 @@ def prepare(plan_id: str, step_id: str) -> dict:
         plan_decide.stop(plan_id, f'The plan stopped: {refused}')
         return NOT_RUN
     except plan_identity.DirectoryUnavailable:
-        return _fail_step(state, step_id, 'The user directory could not confirm the approver.')
+        return _fail_step(state, step_id, 'The user directory could not confirm the approver.', retry=True)
     claimed = ps.update_step(plan_state.table(), plan_id, step_id, ps.Change(
         {'status': ps.STEP_RUNNING, 'started_at': iso(state.now)}, (ps.STEP_PENDING,)), now=state.now)
     if claimed is None:
@@ -158,7 +167,7 @@ def _not_the_approved_write(state: PlanState, step_id: str, fingerprint: object)
     return approved is not None and (not isinstance(fingerprint, str) or fingerprint != approved.get('fingerprint'))
 
 
-def _record_done(state: PlanState, step_id: str, result: Mapping[str, Any]) -> str:
+def _record_done(state: PlanState, step_id: str, result: Mapping[str, Any]) -> Recorded:
     if _ran_unapproved(state, step_id):
         logger.error('Plan step reported a never-pre-approvable write as done without approval',
                      extra={'plan_id': state.plan_id, 'step_id': step_id})
@@ -180,7 +189,7 @@ def _record_done(state: PlanState, step_id: str, result: Mapping[str, Any]) -> s
     if block is not None:
         sets['methodology'] = block
     ps.update_step(plan_state.table(), state.plan_id, step_id, ps.Change(sets, (ps.STEP_RUNNING,)), now=state.now)
-    return 'step_finished'
+    return 'step_finished', None
 
 
 def _verified_pending(raw: object) -> dict[str, Any] | None:
@@ -199,7 +208,7 @@ def _verified_pending(raw: object) -> dict[str, Any] | None:
             'reason': ps.clip(raw.get('reason') or 'The write differs from the approved plan.', ps.MAX_ERROR_CHARS)}
 
 
-def _record_paused(state: PlanState, step_id: str, result: Mapping[str, Any]) -> str:
+def _record_paused(state: PlanState, step_id: str, result: Mapping[str, Any]) -> Recorded:
     pending = _verified_pending(result.get('pending'))
     if pending is None or len(encoded := json.dumps(pending)) > MAX_PENDING_JSON_CHARS:
         return _record_failed(state, step_id, 'The paused write could not be verified.')
@@ -207,24 +216,90 @@ def _record_paused(state: PlanState, step_id: str, result: Mapping[str, Any]) ->
         {'status': ps.STEP_NEEDS_APPROVAL, 'pending_json': encoded, 'pending_fingerprint': pending['fingerprint'],
          'pending_since': iso(state.now)},
         (ps.STEP_RUNNING,), remove=('approved_pending_json',)), now=state.now)
-    return 'step_needs_approval'
+    return 'step_needs_approval', None
 
 
-def _record_failed(state: PlanState, step_id: str, error: object) -> str:
-    message = error if isinstance(error, str) and error.strip() else 'The step failed.'
-    ps.finish_step(plan_state.table(), state.plan_id, step_id, ps.STEP_FAILED, now=state.now,
-                   when=(ps.STEP_RUNNING, ps.STEP_PENDING), error=message)
-    return 'step_failed'
+def _exact_write(tool: object, args: object, fingerprint: object) -> ps.RetryOffer | None:
+    """``tool`` + ``args`` as a pinned retry, when ``fingerprint`` is their canonical one."""
+    if not isinstance(tool, str) or _TOOL_RE.fullmatch(tool) is None or not isinstance(args, dict) \
+            or not isinstance(fingerprint, str):
+        return None
+    try:
+        if canonical_write_fingerprint(tool, args) != fingerprint:
+            return None
+    except (CanonicalJsonError, TypeError, ValueError):
+        return None
+    return ps.RetryOffer(tool, args, fingerprint)
 
 
-def _apply_result(state: PlanState, step_id: str, result: Mapping[str, Any]) -> str:
+def _retry_offer(state: PlanState, step_id: str, tried: object = None) -> ps.RetryOffer:
+    """What a retry runs again. Pinned: the write the approver already approved, else the exact write the step tried
+    (``tried``, voc-plan-step's; only for the step's own tool). As planned: a think step's brief, or the plan's write
+    (its references resolved and its free fields written again when it runs)."""
+    definition = state.definitions[step_id]
+    if definition.get('kind') == 'think':
+        think = definition.get('think')
+        return ps.RetryOffer('think', dict(think) if isinstance(think, dict) else {})
+    tool = plan_state.write_tool(definition) or 'write'
+    approved = _approved_pending(state.rows[step_id])
+    if approved is not None:
+        pinned = _exact_write(approved.get('tool'), approved.get('args'), approved.get('fingerprint'))
+        if pinned is not None:
+            return pinned
+    if isinstance(tried, dict) and tried.get('tool') == tool:
+        pinned = _exact_write(tool, tried.get('args'), tried.get('fingerprint'))
+        if pinned is not None:
+            return pinned
+    write = definition.get('write')
+    args = write.get('args') if isinstance(write, dict) else None
+    return ps.RetryOffer(tool, args if isinstance(args, dict) else {})
+
+
+def _offered(state: PlanState, step_id: str, offer: ps.RetryOffer, message: str) -> bool:
+    """Pause the step on its retry while the plan runs. A plan stopped meanwhile (a refused approver, a cancel) has no
+    one to answer: the pause is ended again, and the step fails."""
+    if state.meta.get('status') != ps.PLAN_RUNNING or state.rows[step_id].get('retry_offered'):
+        return False
+    if len(json.dumps(ps.retry_pending(offer, message), default=str)) > MAX_PENDING_JSON_CHARS:
+        return False
+    table = plan_state.table()
+    if ps.offer_retry(table, state.plan_id, step_id, offer=offer, error=message, now=state.now,
+                      when=(ps.STEP_RUNNING, ps.STEP_PENDING)) is None:
+        return False
+    if (ps.get_meta(table, state.plan_id) or {}).get('status') == ps.PLAN_RUNNING:
+        return True
+    ps.finish_step(table, state.plan_id, step_id, ps.STEP_FAILED, now=state.now, when=(ps.STEP_NEEDS_APPROVAL,),
+                   error=message)
+    return False
+
+
+def _record_failed(state: PlanState, step_id: str, error: object, *, retry: bool = False, tried: object = None,
+                   offer_note: str = '') -> Recorded:
+    """The step failed. ``retry`` (a failure a retry may get past, not one the conductor refused): the first time, it
+    pauses on one retry the approver decides on (``plans_store.offer_retry``), ``offer_note`` added to its error; after
+    that, it fails. A second record of a failure whose retry is already offered changes nothing and says nothing
+    (``UNCHANGED``): the step stays paused on its offer."""
+    message = ps.error_text(error)
+    offered = ps.with_suffix(message, offer_note) if offer_note else message
+    if retry and _offered(state, step_id, _retry_offer(state, step_id, tried), offered):
+        return 'step_retry_offered', offered
+    done = ps.finish_step(plan_state.table(), state.plan_id, step_id, ps.STEP_FAILED, now=state.now,
+                          when=(ps.STEP_RUNNING, ps.STEP_PENDING), error=message)
+    if done is None and ps.is_retry(state.rows[step_id]) and state.status(step_id) == ps.STEP_NEEDS_APPROVAL:
+        return UNCHANGED, None
+    return 'step_failed', message
+
+
+def _apply_result(state: PlanState, step_id: str, result: Mapping[str, Any]) -> Recorded:
     status = result.get('status')
     if status == 'done':
         return _record_done(state, step_id, result)
     if status == 'needs_approval':
         return _record_paused(state, step_id, result)
     if status == 'failed':
-        return _record_failed(state, step_id, result.get('error'))
+        # `final`: voc-plan-step knows a retry would fail the same way (the tool cannot run, a missing output).
+        return _record_failed(state, step_id, result.get('error'), retry=result.get('final') is not True,
+                              tried=result.get('tried'))
     return _record_failed(state, step_id, 'The step returned an unexpected result.')
 
 
@@ -234,19 +309,26 @@ def record(plan_id: str, step_id: str, result: object, error: object) -> dict:
     if state is None or step_id not in state.rows:
         return {}
     if isinstance(error, dict):
+        # The error's name only: its Cause may quote what the step read. A Lambda that stopped may have written first
+        # (the Map retries only throttles), so its retry card says to look before running it again.
         name = str(error.get('Error') or 'Error')[:100]
-        kind = _record_failed(state, step_id, f'The step stopped on an internal error ({name}).')
-        plan_state.journal(plan_id, kind, name, now=state.now, step_id=step_id, meta=state.meta)
+        kind, note = _record_failed(state, step_id, INTERNAL_ERROR.format(name=name), retry=True,
+                                    offer_note=MAY_HAVE_WRITTEN)
+        if kind != UNCHANGED:
+            plan_state.journal(plan_id, kind, note or name, now=state.now, step_id=step_id, meta=state.meta)
         return {}
     outcome = result if isinstance(result, dict) else {}
-    kind = _apply_result(state, step_id, outcome)
+    kind, note = _apply_result(state, step_id, outcome)
+    if kind == UNCHANGED:
+        return {}
     calls = _model_calls(state.definitions[step_id], outcome)
     if calls:
         ps.update_meta(plan_state.table(), plan_id, ps.Change({}, ps.ACTIVE_PLAN_STATUSES + ps.TERMINAL_PLAN_STATUSES,
                                                               add={'model_calls': calls}), now=state.now)
     # A finished methodology step's row also carries what it skipped, like an agent run's (agents/run_methodology.py).
     block = methodology.compact(outcome.get('methodology')) if kind == 'step_finished' else None
-    plan_state.journal(plan_id, kind, str(state.definitions[step_id].get('title') or step_id),
+    # A failure is journalled with its error (the person reads why), anything else with the step's title.
+    plan_state.journal(plan_id, kind, note or str(state.definitions[step_id].get('title') or step_id),
                        now=state.now, step_id=step_id, meta=state.meta,
                        **({} if block is None else {'methodology_block': block}))
     return {}

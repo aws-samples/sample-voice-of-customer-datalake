@@ -9214,9 +9214,9 @@
           "file": "voc-datalake/lambda/stream/src/plan-step/run-step.test.ts",
           "name": "think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked when a tool first asks > reads a member's workspace",
           "written_by": "voc-mp-d/author",
-          "accepted_by": "voc-eval/141",
-          "accepted_at": "4554281b7",
-          "digest": "bb21139a778c6cf03d6974ec147e8566226288989252f3a4dc275b32fc876da3",
+          "accepted_by": "voc-eval/144",
+          "accepted_at": "71a653659",
+          "digest": "ba7ed1a6e54b4ca9f5961b8b1fb6acc89151d9c3b7dbb4770ecb93ab1bacdb1b",
           "verdict": "docs/test-verdicts/7.233.00/vitest-8303a129cc48.md",
           "rejections": [],
           "replaced_by": "voc-mp-d/author",
@@ -9228,9 +9228,9 @@
           "file": "voc-datalake/lambda/stream/src/plan-step/run-step.test.ts",
           "name": "think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked when a tool first asks > refuses a non-member, an admin too, and reads nothing",
           "written_by": "voc-mp-d/author",
-          "accepted_by": "voc-eval/141",
-          "accepted_at": "4554281b7",
-          "digest": "bb21139a778c6cf03d6974ec147e8566226288989252f3a4dc275b32fc876da3",
+          "accepted_by": "voc-eval/144",
+          "accepted_at": "71a653659",
+          "digest": "ba7ed1a6e54b4ca9f5961b8b1fb6acc89151d9c3b7dbb4770ecb93ab1bacdb1b",
           "verdict": "docs/test-verdicts/7.233.00/vitest-66c8f72c7ef1.md",
           "rejections": [],
           "replaced_by": "voc-mp-d/author",
@@ -9254,9 +9254,9 @@
           "file": "voc-datalake/lambda/stream/src/plan-step/run-step.test.ts",
           "name": "think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked when a tool first asks > makes no membership read in a step that reads nothing, so a failing read cannot fail it",
           "written_by": "voc-mp-d/author",
-          "accepted_by": "voc-eval/141",
-          "accepted_at": "4554281b7",
-          "digest": "bb21139a778c6cf03d6974ec147e8566226288989252f3a4dc275b32fc876da3",
+          "accepted_by": "voc-eval/144",
+          "accepted_at": "71a653659",
+          "digest": "ba7ed1a6e54b4ca9f5961b8b1fb6acc89151d9c3b7dbb4770ecb93ab1bacdb1b",
           "verdict": "docs/test-verdicts/7.233.00/vitest-0b98c49a92f2.md",
           "rejections": []
         },
@@ -9621,6 +9621,280 @@
           "accepted_at": "1d3340636",
           "digest": "d0eba8d162c33e56b45b73c4e7fa1e0bb9cc7cf249a08a83b70c2eccb594edf1",
           "verdict": "docs/test-verdicts/7.235.00/playwright-89a232a96b84.md",
+          "rejections": []
+        }
+      ],
+      "exemption": null
+    },
+    {
+      "id": "7.236.00",
+      "aliases": [
+        "7.236.0"
+      ],
+      "title": "A plan step that fails says why and offers one retry, instead of ending its part of the plan with no reason and no way to go on ((B) slice 3; the 15:43 diagnosis: a failed step skipped everything aft…",
+      "source": {
+        "changelog": "7.236.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_retry.py::test_a_failed_step_pauses_for_a_retry_and_its_dependents_wait",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/144",
+          "accepted_at": "71a653659",
+          "digest": "0e3d82e9e694c47d167ffb443a0dbb10b6af4d51cf3394872425cc891d7d79ca",
+          "verdict": "docs/test-verdicts/7.236.00/pytest-ba5436cf38e9.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_retry.py::test_the_retry_offer_shows_the_step_and_its_arguments_and_the_error",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/144",
+          "accepted_at": "71a653659",
+          "digest": "0e3d82e9e694c47d167ffb443a0dbb10b6af4d51cf3394872425cc891d7d79ca",
+          "verdict": "docs/test-verdicts/7.236.00/pytest-ac483d214f1b.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_retry.py::test_an_approved_retry_runs_the_step_again_and_resumes_the_steps_after_it",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/144",
+          "accepted_at": "71a653659",
+          "digest": "0e3d82e9e694c47d167ffb443a0dbb10b6af4d51cf3394872425cc891d7d79ca",
+          "verdict": "docs/test-verdicts/7.236.00/pytest-6cbadd5fadf8.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_retry.py::test_a_second_failure_fails_the_step_and_skips_its_dependents",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/144",
+          "accepted_at": "71a653659",
+          "digest": "0e3d82e9e694c47d167ffb443a0dbb10b6af4d51cf3394872425cc891d7d79ca",
+          "verdict": "docs/test-verdicts/7.236.00/pytest-79a6b782f03c.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_retry.py::test_a_declined_retry_fails_the_step_with_its_error",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/144",
+          "accepted_at": "71a653659",
+          "digest": "0e3d82e9e694c47d167ffb443a0dbb10b6af4d51cf3394872425cc891d7d79ca",
+          "verdict": "docs/test-verdicts/7.236.00/pytest-31dee0b32510.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_retry.py::test_a_retry_nobody_approves_fails_after_30_minutes_with_its_error",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/144",
+          "accepted_at": "71a653659",
+          "digest": "0e3d82e9e694c47d167ffb443a0dbb10b6af4d51cf3394872425cc891d7d79ca",
+          "verdict": "docs/test-verdicts/7.236.00/pytest-5ada0a2900ae.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_retry.py::test_the_journal_carries_the_error_not_the_title",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/144",
+          "accepted_at": "71a653659",
+          "digest": "0e3d82e9e694c47d167ffb443a0dbb10b6af4d51cf3394872425cc891d7d79ca",
+          "verdict": "docs/test-verdicts/7.236.00/pytest-3a85a227bb05.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_retry.py::test_the_error_is_redacted_and_trimmed_everywhere_it_is_shown",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/144",
+          "accepted_at": "71a653659",
+          "digest": "0e3d82e9e694c47d167ffb443a0dbb10b6af4d51cf3394872425cc891d7d79ca",
+          "verdict": "docs/test-verdicts/7.236.00/pytest-9d1ad769ff4a.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_retry.py::test_the_retry_fingerprint_is_not_the_write_fingerprint",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/144",
+          "accepted_at": "71a653659",
+          "digest": "0e3d82e9e694c47d167ffb443a0dbb10b6af4d51cf3394872425cc891d7d79ca",
+          "verdict": "docs/test-verdicts/7.236.00/pytest-27c8b88e6574.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_retry.py::test_a_retry_after_an_approved_paused_write_runs_that_approved_write_again",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/144",
+          "accepted_at": "71a653659",
+          "digest": "0e3d82e9e694c47d167ffb443a0dbb10b6af4d51cf3394872425cc891d7d79ca",
+          "verdict": "docs/test-verdicts/7.236.00/pytest-04ba5564bd89.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_retry.py::test_a_state_machine_error_offers_a_retry",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/144",
+          "accepted_at": "71a653659",
+          "digest": "0e3d82e9e694c47d167ffb443a0dbb10b6af4d51cf3394872425cc891d7d79ca",
+          "verdict": "docs/test-verdicts/7.236.00/pytest-db7d00c7b625.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_agents_plans_routes.py::test_the_approver_retries_a_failed_step_through_the_approve_route",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/144",
+          "accepted_at": "71a653659",
+          "digest": "9acd377f4d73ba1185042158e7056f040c7c07db5f0c23ace65f8d10dd60a75e",
+          "verdict": "docs/test-verdicts/7.236.00/pytest-42e6f5fb3d52.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/assistant/planProgress/PlanProgress.component.test.tsx",
+          "name": "PlanProgress — a step’s one retry > says why the step stopped and what it would run again, once",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/144",
+          "accepted_at": "71a653659",
+          "digest": "b0aa9873069a2a15dd5988478a7be18be4ae800ea6cb08cffc8697c702566cb3",
+          "verdict": "docs/test-verdicts/7.236.00/vitest-eb7e2c7bd09b.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/assistant/planProgress/PlanProgress.component.test.tsx",
+          "name": "PlanProgress — a step’s one retry > Retry sends the offer’s fingerprint and the step runs again",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/144",
+          "accepted_at": "71a653659",
+          "digest": "b0aa9873069a2a15dd5988478a7be18be4ae800ea6cb08cffc8697c702566cb3",
+          "verdict": "docs/test-verdicts/7.236.00/vitest-632f543316c0.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/assistant/planProgress/PlanProgress.component.test.tsx",
+          "name": "PlanProgress — a step’s one retry > Don’t retry ends the step with its error",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/144",
+          "accepted_at": "71a653659",
+          "digest": "b0aa9873069a2a15dd5988478a7be18be4ae800ea6cb08cffc8697c702566cb3",
+          "verdict": "docs/test-verdicts/7.236.00/vitest-40f4ee7aa628.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/assistant/planProgress/PlanProgress.component.test.tsx",
+          "name": "PlanProgress — a step’s one retry > a retry of a destructive write still warns",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/144",
+          "accepted_at": "71a653659",
+          "digest": "b0aa9873069a2a15dd5988478a7be18be4ae800ea6cb08cffc8697c702566cb3",
+          "verdict": "docs/test-verdicts/7.236.00/vitest-1510e7883e1c.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_retry.py::test_an_approved_retry_of_the_write_the_step_tried_runs_exactly_that_write",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/144",
+          "accepted_at": "71a653659",
+          "digest": "0e3d82e9e694c47d167ffb443a0dbb10b6af4d51cf3394872425cc891d7d79ca",
+          "verdict": "docs/test-verdicts/7.236.00/pytest-0aca190d36b1.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_retry.py::test_a_failure_voc_plan_step_calls_final_fails_at_once",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/144",
+          "accepted_at": "71a653659",
+          "digest": "0e3d82e9e694c47d167ffb443a0dbb10b6af4d51cf3394872425cc891d7d79ca",
+          "verdict": "docs/test-verdicts/7.236.00/pytest-82b1ee9fc006.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/plan-step/run-step.test.ts",
+          "name": "preconditions, fallbacks and admin gating > how a failure may be retried (the conductor offers one retry: plan_execution.py _record_failed) > a write the API could not take (unavailable) carries the exact write it sent",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/144",
+          "accepted_at": "71a653659",
+          "digest": "ba7ed1a6e54b4ca9f5961b8b1fb6acc89151d9c3b7dbb4770ecb93ab1bacdb1b",
+          "verdict": "docs/test-verdicts/7.236.00/vitest-e5729eca6fc4.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/assistant/planProgress/PlanProgress.component.test.tsx",
+          "name": "PlanProgress — a step’s one retry > a retry of a write it sent warns that it writes again; one never sent does not",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/144",
+          "accepted_at": "71a653659",
+          "digest": "b0aa9873069a2a15dd5988478a7be18be4ae800ea6cb08cffc8697c702566cb3",
+          "verdict": "docs/test-verdicts/7.236.00/vitest-25949612cc00.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/assistant/planProgress/planProgress.test.ts",
+          "name": "planNoticeBetween > a step that stopped and offers its retry announces a failure, not an approval",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/144",
+          "accepted_at": "71a653659",
+          "digest": "453a2510e55a8c32442c7395507f06238032e85e86de8d9ea5623adf6d1e814d",
+          "verdict": "docs/test-verdicts/7.236.00/vitest-9b323bb9f240.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_retry.py::test_the_store_offers_a_step_its_retry_once_whatever_its_status",
+          "written_by": "voc-lead-3h/b3land",
+          "accepted_by": "voc-eval/144",
+          "accepted_at": "71a653659",
+          "digest": "0e3d82e9e694c47d167ffb443a0dbb10b6af4d51cf3394872425cc891d7d79ca",
+          "verdict": "docs/test-verdicts/7.236.00/pytest-8a3c5797887b.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/plan-retry.spec.ts",
+          "title": "a failed plan step offers one retry > the failed step says why and offers its retry; the steps after it wait",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/144",
+          "accepted_at": "71a653659",
+          "digest": "6c29979c73d6cf8924b8b496999fdc8c411fb42c5c8c81d9fc0ad74861d80e79",
+          "verdict": "docs/test-verdicts/7.236.00/playwright-daf059e99f22.md",
+          "rejections": []
+        },
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/plan-retry.spec.ts",
+          "title": "a failed plan step offers one retry > Retry runs the step again and the plan goes on to the end",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/144",
+          "accepted_at": "71a653659",
+          "digest": "6c29979c73d6cf8924b8b496999fdc8c411fb42c5c8c81d9fc0ad74861d80e79",
+          "verdict": "docs/test-verdicts/7.236.00/playwright-7316b1530ad8.md",
           "rejections": []
         }
       ],

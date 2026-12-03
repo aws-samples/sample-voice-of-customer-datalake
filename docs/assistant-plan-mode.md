@@ -27,7 +27,10 @@ Any signed-in user can approve a plan. Every existing permission check still app
 5. **Deviation.** If a step needs a write that is not in the plan, or with arguments that differ from what you
    approved, the step pauses as **needs approval** and the bubble shows an ordinary approval card for it. Approve
    it and the step continues. Decline it and the step fails.
-6. **Finish.** The summary lists what ran, what was skipped and why, with links to the project, documents and
+6. **A failed step.** A step that fails shows its error and pauses on one retry: **Retry step** runs it again,
+   exactly the write the card shows (or, when the step failed before it built one, as the plan has it), and the
+   plan goes on; **Don't retry** fails it, and the steps that need it are skipped ("Failure, cancel and delete").
+7. **Finish.** The summary lists what ran, what was skipped and why, with links to the project, documents and
    prototype.
 
 You can **cancel** a running plan from the bubble or the Plans list: no new step starts, a running write finishes
@@ -185,7 +188,8 @@ content of a declared free-text field, never what is written or where.
 back (`POST …/steps/{step_id}/approve {fingerprint}`), and the update is conditional on the stored fingerprint. A
 stale card (the step was re-run and paused on a different write) gets 409 "This step changed; review it again" and
 the SPA reloads the plan. The runner executes an approved write only when its schema parse leaves the approved
-arguments unchanged, and the conductor fails a step whose result reports another fingerprint.
+arguments unchanged, and the conductor fails a step whose result reports another fingerprint. A failed step's retry
+offer is approved the same way, with its own fingerprint ("Failure, cancel and delete").
 
 Writes keep their REST validations. A precondition that no longer holds (the app connector already exists, you can
 no longer edit the project) fails the step with the domain API's reason.
@@ -220,6 +224,41 @@ runtime and MCP tokens use.
 
 ## Failure, cancel and delete
 
+- **A failed step pauses on one retry** (since 7.236.00) instead of ending its branch, while the plan runs. It pauses
+  when `voc-plan-step` answers `failed`, its Lambda stops on an error, or the user directory cannot confirm the
+  approver before the step runs. The step goes to `needs_approval`, and the view's `pending` is a retry offer:
+  `{retry: true, pinned, tool, args, reason, fingerprint}`, `reason` being the error.
+  - **Pinned** (`pinned: true`): `args` are the exact write, which a Retry runs as its approved write, held to it by
+    the tripwire that fails any other. That is the write the approver already approved, if the step had one, else the
+    one `voc-plan-step` built and sent when a fault that may pass stopped it: the API unavailable, a timeout, a
+    network error (its failed answer's `tried`: references resolved, free fields written).
+  - **As planned** (`pinned: false`): the step failed before it built a write (the model's fill, a Lambda error, the
+    directory), or it is a think step. `args` are the plan's own (a think step's brief), and a Retry runs the step as
+    the plan has it, writing its free fields again. The card says so.
+  - How it is signed: the fingerprint is the sha256 of the canonical offer with its step id, so a write's card never
+    approves a retry, nor the other way round.
+  - What the person sees: the same card as a paused write, with Retry step / Don't retry, and a notice "A plan step
+    failed". The steps after it stay `pending` and independent branches continue.
+  - Retry (the approve route with that fingerprint) runs the step again, and the steps after it resume.
+  - Don't retry (decline), a second failure, or no answer within 30 minutes fails the step with its error.
+  - One retry per step: `retry_offered` stays on the row, and the offer's update requires it absent, so a retry never
+    loops. A second record of the same failure leaves the pause as it is and journals nothing.
+  - The wait and job limits are unchanged. A paused retry holds its plan open, and its active-plan slot, for up to 30
+    minutes.
+  - A pinned retry's card warns that a write which reached the API before it failed is written again. A Lambda that
+    stopped may have written too (the `Map` retries only throttles), so its offer also says to check. Neither text
+    appears where no retry is offered.
+  - **Not offered** for a failure a retry would meet again, which `voc-plan-step` marks `final`: a refusal the API
+    made (invalid, not permitted, not found, too large, not configured) or the write's precondition made, a tool that
+    cannot run as a plan step or needs an administrator, an earlier step's output missing, a write that cannot be
+    built. Nor for
+    what the conductor itself refuses (an unexpected answer, an empty analysis result, the approval tripwires, a
+    paused write it could not verify, a cap, a refused approver), for an offer too large to store, for a wait, or in
+    a plan that no longer runs: a plan stopped while the offer was written ends it again.
+- **The error is reported.** A step's error is the text the person reads on the step, in the journal (`step_failed`,
+  `step_retry_offered`: the error, not the step's title) and in the summary. Every path stores it the same way
+  (`plans_store.error_text`): redacted (no e-mail, phone, card number or credential-shaped token:
+  `shared/memory_policy.py`), trimmed and at most 500 characters. A state-machine error is named, never its Cause.
 - A failed or declined step marks every step that depends on it `skipped`. Independent branches continue. The plan
   ends `completed_with_errors` and the summary names each failed and skipped step and why.
 - A plan never finishes while a step is still `pending`: a wait or skip that lost a race is retried by the next

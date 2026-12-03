@@ -547,6 +547,143 @@ class TestApproveAndDecline:
         ps.update_step(table, PLAN_ID, 's1', ps.Change({'status': 'waiting'}, ('pending',)), now=NOW)
         assert ps.decline_step(table, PLAN_ID, 's1', now=NOW) is None
 
+    def test_a_declined_write_says_so(self, table: Any) -> None:
+        _create(table)
+        _pause(table)
+        step = ps.decline_step(table, PLAN_ID, 's1', now=LATER)
+        assert step is not None
+        assert (step['status'], step['error'], step['finished_at']) == ('failed', 'Declined by the approver.',
+                                                                         LATER_STAMP)
+
+
+class TestErrorText:
+    @pytest.mark.parametrize(('error', 'text'), [
+        ('  Mail ops@example.org now  ', 'Mail [redacted] now'), ('', 'The step failed.'), ('   ', 'The step failed.'),
+        (None, 'The step failed.'), (5, 'The step failed.'), ('x' * 600, 'x' * 500)])
+    def test_an_error_is_redacted_trimmed_and_bounded(self, error: object, text: str) -> None:
+        assert ps.error_text(error) == text
+
+    def test_the_default_is_the_callers(self) -> None:
+        assert ps.error_text('', 'The job failed.') == 'The job failed.'
+
+
+PINNED = 'b' * 64
+
+
+def _offer(table: Any, error: str = 'Project name taken', pinned: str | None = None) -> dict | None:
+    return ps.offer_retry(table, PLAN_ID, 's1', offer=ps.RetryOffer('create_project', {'name': 'X'}, pinned),
+                          error=error, now=NOW, when=(ps.STEP_PENDING,))
+
+
+class TestARetry:
+    PENDING: Mapping[str, Any] = {'retry': True, 'tool': 'create_project', 'args': {'name': 'X'},
+                                  'reason': 'Project name taken', 'pinned': False}
+
+    def test_a_pinned_offer_holds_the_exact_write(self) -> None:
+        assert ps.retry_pending(ps.RetryOffer('create_project', {'name': 'X'}, PINNED), 'e' * 600) == {
+            **self.PENDING, 'reason': 'e' * 500, 'pinned': True, 'write_fingerprint': PINNED}
+
+    def test_an_approved_pinned_retry_stores_that_write_as_the_approved_one(self, table: Any) -> None:
+        _create(table)
+        step = _offer(table, pinned=PINNED)
+        assert step is not None
+        approved = ps.approve_step(table, PLAN_ID, 's1', fingerprint=step['pending_fingerprint'], now=NOW)
+        assert approved is not None
+        assert json.loads(approved['approved_pending_json']) == {'tool': 'create_project', 'args': {'name': 'X'},
+                                                                 'fingerprint': PINNED}
+
+    def test_a_second_offer_is_refused_by_the_store(self, table: Any) -> None:
+        _create(table)
+        step = _offer(table)
+        assert step is not None
+        ps.approve_step(table, PLAN_ID, 's1', fingerprint=step['pending_fingerprint'], now=NOW)
+        assert _offer(table) is None
+        assert _raw(table, 'STEP#s1')['status'] == 'pending'
+
+    @pytest.mark.parametrize(('pending', 'written'), [
+        ('{"retry": true}', None), ('{"retry": true, "write_fingerprint": 5}', None), ('[1]', None), (None, None)])
+    def test_a_retry_without_a_pinned_write_approves_none(self, pending: str | None, written: None) -> None:
+        assert ps.retry_write({'pending_json': pending}) is written
+
+    def test_the_fingerprint_is_the_canonical_offer_with_its_step(self) -> None:
+        expected = hashlib.sha256(canonical_json({'step_id': 's1', **self.PENDING}).encode()).hexdigest()
+        assert ps.retry_fingerprint('s1', self.PENDING) == expected
+        assert ps.retry_fingerprint('s2', self.PENDING) != expected
+
+    def test_an_offer_pauses_the_step_on_it(self, table: Any) -> None:
+        _create(table)
+        step = _offer(table)
+        assert step is not None
+        assert json.loads(step['pending_json']) == self.PENDING
+        assert {key: step[key] for key in ('status', 'pending_fingerprint', 'pending_since', 'error',
+                                           'retry_offered', 'updated_at')} == {
+            'status': 'needs_approval', 'pending_fingerprint': ps.retry_fingerprint('s1', self.PENDING),
+            'pending_since': STAMP, 'error': 'Project name taken', 'retry_offered': True, 'updated_at': STAMP}
+
+    def test_an_offer_clips_its_error(self, table: Any) -> None:
+        _create(table)
+        step = _offer(table, error='e' * 600)
+        assert step is not None
+        assert step['error'] == 'e' * 500
+        assert json.loads(step['pending_json'])['reason'] == 'e' * 500
+
+    def test_an_offer_is_conditional_on_the_status(self, table: Any) -> None:
+        _create(table)
+        ps.update_step(table, PLAN_ID, 's1', ps.Change({'status': 'cancelled'}, ('pending',)), now=NOW)
+        assert _offer(table) is None
+        assert 'pending_json' not in _raw(table, 'STEP#s1')
+
+    def test_an_approved_retry_as_planned_runs_the_plans_step_and_no_earlier_write(self, table: Any) -> None:
+        _create(table)
+        ps.update_step(table, PLAN_ID, 's1', ps.Change({'approved_pending_json': '{"fingerprint": "a"}'},
+                                                       ('pending',)), now=NOW)
+        _offer(table)
+        step = ps.approve_step(table, PLAN_ID, 's1', fingerprint=ps.retry_fingerprint('s1', self.PENDING), now=LATER)
+        assert step is not None
+        assert (step['status'], step['retry_offered'], step['updated_at']) == ('pending', True, LATER_STAMP)
+        assert not {'pending_json', 'pending_fingerprint', 'pending_since', 'error', 'approved_pending_json'} & set(step)
+
+    def test_an_approved_retry_of_a_step_without_an_approved_write_adds_none(self, table: Any) -> None:
+        _create(table)
+        _offer(table)
+        step = ps.approve_step(table, PLAN_ID, 's1', fingerprint=ps.retry_fingerprint('s1', self.PENDING), now=NOW)
+        assert step is not None
+        assert 'approved_pending_json' not in step
+
+    def test_a_declined_retry_keeps_the_error(self, table: Any) -> None:
+        _create(table)
+        _offer(table)
+        step = ps.decline_step(table, PLAN_ID, 's1', now=LATER)
+        assert step is not None
+        assert (step['status'], step['error'], step['finished_at']) == (
+            'failed', 'Project name taken The retry was declined.', LATER_STAMP)
+        assert not {'pending_json', 'pending_fingerprint', 'pending_since'} & set(step)
+
+    def test_a_declined_retry_of_a_long_error_still_says_it_was_declined(self, table: Any) -> None:
+        _create(table)
+        _offer(table, error='e' * 500)
+        step = ps.decline_step(table, PLAN_ID, 's1', now=NOW)
+        assert step is not None
+        assert step['error'] == f"{'e' * 476} The retry was declined."
+
+    def test_a_decline_never_lands_on_a_pause_that_replaced_the_offer(self, table: Any) -> None:
+        _create(table)
+        _offer(table)
+        read = ps.get_step(table, PLAN_ID, 's1')
+        ps.update_step(table, PLAN_ID, 's1', ps.Change({'pending_json': '{"retry": true, "tool": "other"}'},
+                                                       ('needs_approval',)), now=NOW)
+        with patch.object(ps, 'get_step', return_value=read):
+            assert ps.decline_step(table, PLAN_ID, 's1', now=NOW) is None
+        assert _raw(table, 'STEP#s1')['status'] == 'needs_approval'
+
+    def test_a_declined_retry_without_an_error_says_it_was_declined(self, table: Any) -> None:
+        _create(table)
+        _offer(table)
+        ps.update_step(table, PLAN_ID, 's1', ps.Change({}, ('needs_approval',), remove=('error',)), now=NOW)
+        step = ps.decline_step(table, PLAN_ID, 's1', now=NOW)
+        assert step is not None
+        assert step['error'] == 'The retry was declined.'
+
 
 class TestLaunch:
     def test_the_execution_is_named_after_the_plan_and_journalled(self, env: AgentsEnv) -> None:
@@ -605,7 +742,8 @@ class TestViews:
         assert ps.step_view(step) == {
             'id': 's1', 'title': 't', 'pack': 'core', 'kind': 'write', 'after': ['s0'], 'status': 'needs_approval',
             'outputs': {'o': 'y' * 500, '7': 'z'}, 'started_at': 'a', 'finished_at': 'b', 'error': 'e',
-            'pending': {'tool': 'x', 'args': {'n': 1}, 'reason': 'r', 'fingerprint': 'fp'}}
+            'pending': {'tool': 'x', 'args': {'n': 1}, 'reason': 'r', 'fingerprint': 'fp', 'retry': False,
+                        'pinned': False}}
 
     def test_a_bare_step_view(self) -> None:
         assert ps.step_view({'outputs': 'odd', 'started_at': '', 'status': 'pending',
@@ -614,7 +752,13 @@ class TestViews:
 
     def test_the_stored_pending_fingerprint_wins(self) -> None:
         step = {'status': 'needs_approval', 'pending_json': '{"fingerprint": "inner"}', 'pending_fingerprint': 'outer'}
-        assert ps.step_view(step)['pending'] == {'tool': None, 'args': None, 'reason': None, 'fingerprint': 'outer'}
+        assert ps.step_view(step)['pending'] == {'tool': None, 'args': None, 'reason': None, 'fingerprint': 'outer',
+                                                 'retry': False, 'pinned': False}
+
+    @pytest.mark.parametrize(('flag', 'retry'), [(True, True), (1, False), ('true', False), (None, False)])
+    def test_only_a_true_retry_flag_is_a_retry(self, flag: object, retry: bool) -> None:
+        step = {'status': 'needs_approval', 'pending_json': json.dumps({'retry': flag})}
+        assert (ps.step_view(step)['pending']['retry'], ps.is_retry(step)) == (retry, retry)
 
     def test_a_paused_step_whose_write_is_not_an_object_has_no_pending(self) -> None:
         assert 'pending' not in ps.step_view({'status': 'needs_approval', 'pending_json': '[1]'})

@@ -1,12 +1,12 @@
 ---
 item: 7.233.00
 test: voc-datalake/lambda/stream/src/plan-step/run-step.test.ts::think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked when a tool first asks > refuses a non-member, an admin too, and reads nothing
-digest: bb21139a778c6cf03d6974ec147e8566226288989252f3a4dc275b32fc876da3
+digest: ba7ed1a6e54b4ca9f5961b8b1fb6acc89151d9c3b7dbb4770ecb93ab1bacdb1b
 verdict: ACCEPT
-evaluator: voc-eval/141
+evaluator: voc-eval/144
 author: voc-mp-d/author
-sha: 4554281b7
-tree: 384e63114e3e9f45438a7bcb01c8819bb9ca853c
+sha: 71a653659
+tree: c6e757b962b3f5928672a010b57fc91e22daebc6
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ In a workspace the assistant's `search_feedback` and `get_source_run` read that 
 bash scripts/pinned.sh npx --prefix voc-datalake/lambda/stream vitest run --root voc-datalake/lambda/stream src/plan-step/run-step.test.ts -t '^think steps > search_feedback in a workspace \(B slice 1\): the approver'"'"'s membership, checked when a tool first asks > refuses a non-member, an admin too, and reads nothing$'
 ```
 
-Every run below is this command (the three green runs with `--reporter=verbose` added: the same selection), from the root of a scratch tree whose `voc-datalake/lambda`, `lib` and `schemas` were made equal to the carry's staged tree (the `tree` above). The author's tree was not edited. Recorded at 4554281b7, the carry's base.
+Every run below is this command (the three green runs with `--reporter=verbose` added: the same selection), from the root of a scratch tree whose `voc-datalake/lambda`, `lib` and `frontend` were made equal to 7.236.00's carry's staged tree (the `tree` above): re-recorded there, its digest having moved with slice 3's edits to the file. The author's tree was not edited. Recorded at 71a653659, that carry's base.
 
 ## Break
 
@@ -50,9 +50,9 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/tools/read-scope.ts b/voc-
 ## Red
 
 ```
-       × refuses a non-member, an admin too, and reads nothing 15ms
+       × refuses a non-member, an admin too, and reads nothing 24ms
  Test Files  1 failed (1)
-      Tests  1 failed | 43 skipped (44)
+      Tests  1 failed | 53 skipped (54)
  FAIL  src/plan-step/run-step.test.ts > think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked when a tool first asks > refuses a non-member, an admin too, and reads nothing
 AssertionError: expected [ 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' ] to strictly equal []
 - Expected
@@ -61,7 +61,7 @@ AssertionError: expected [ 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8' ] to strictly equal [
 + [
 +   "ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8",
 + ]
- ❯ src/plan-step/run-step.test.ts:359:26
+ ❯ src/plan-step/run-step.test.ts:408:26
 ```
 
 The failure is the test's own expectation, shown above.
@@ -71,21 +71,21 @@ The failure is the test's own expectation, shown above.
 After `read-scope.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/plan-step/run-step.test.ts > think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked when a tool first asks > refuses a non-member, an admin too, and reads nothing 9ms
+ ✓ src/plan-step/run-step.test.ts > think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked when a tool first asks > refuses a non-member, an admin too, and reads nothing 12ms
  Test Files  1 passed (1)
-      Tests  1 passed | 43 skipped (44)
+      Tests  1 passed | 53 skipped (54)
 ```
 
 ```
- ✓ src/plan-step/run-step.test.ts > think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked when a tool first asks > refuses a non-member, an admin too, and reads nothing 9ms
+ ✓ src/plan-step/run-step.test.ts > think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked when a tool first asks > refuses a non-member, an admin too, and reads nothing 12ms
  Test Files  1 passed (1)
-      Tests  1 passed | 43 skipped (44)
+      Tests  1 passed | 53 skipped (54)
 ```
 
 ```
- ✓ src/plan-step/run-step.test.ts > think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked when a tool first asks > refuses a non-member, an admin too, and reads nothing 9ms
+ ✓ src/plan-step/run-step.test.ts > think steps > search_feedback in a workspace (B slice 1): the approver's membership, checked when a tool first asks > refuses a non-member, an admin too, and reads nothing 10ms
  Test Files  1 passed (1)
-      Tests  1 passed | 43 skipped (44)
+      Tests  1 passed | 53 skipped (54)
 ```
 
 ## Reasons

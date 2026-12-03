@@ -112,6 +112,89 @@ describe('PlanProgress', () => {
   })
 })
 
+describe('PlanProgress — a step’s one retry', () => {
+  const ERROR = 'Project name taken'
+  const RETRY = { tool: 'create_project', args: { name: 'Acme' }, reason: ERROR, fingerprint: SEEN, retry: true, pinned: true }
+  const OFFERED = view('running', [step('s1', 'needs_approval', { error: ERROR, pending: RETRY }), step('s2', 'pending', { after: ['s1'] })])
+
+  it('says why the step stopped and what it would run again, once', async () => {
+    routeFetchApi({ [`GET /agents/plans/${ID}`]: () => OFFERED })
+    render(<PlanProgress planId={ID} onOpen={() => {}} />)
+    const card = await screen.findByTestId('plan-step-approval')
+    expect(within(card).getByText('This step failed. Run it again?')).toBeInTheDocument()
+    expect(within(card).getByText(/runs once more with these arguments/)).toBeInTheDocument()
+    expect(within(card).getByTestId('field-name')).toHaveTextContent('Acme')
+  })
+
+  it('a retry as planned says the assistant writes its part again, and shows the plan’s step', async () => {
+    routeFetchApi({ [`GET /agents/plans/${ID}`]: () => view('running', [step('s1', 'needs_approval', { error: ERROR, pending: { ...RETRY, pinned: false } })]) })
+    render(<PlanProgress planId={ID} onOpen={() => {}} />)
+    const card = await screen.findByTestId('plan-step-approval')
+    expect(within(card).getByText(/runs once more as the plan has it/)).toBeInTheDocument()
+    expect(within(card).queryByText(/runs once more with these arguments/)).not.toBeInTheDocument()
+  })
+
+  it('shows the error once, on the step, and offers no write approval', async () => {
+    routeFetchApi({ [`GET /agents/plans/${ID}`]: () => OFFERED })
+    render(<PlanProgress planId={ID} onOpen={() => {}} />)
+    const card = await screen.findByTestId('plan-step-approval')
+    expect(within(screen.getByTestId('plan-progress-step-s1')).getAllByText(ERROR)).toHaveLength(1)
+    expect(within(card).queryByRole('button', { name: 'Approve step' })).not.toBeInTheDocument()
+  })
+
+  it('Retry sends the offer’s fingerprint and the step runs again', async () => {
+    const sent: unknown[] = []
+    const again = view('running', [step('s1', 'running'), step('s2', 'pending', { after: ['s1'] })])
+    routeFetchApi({ [`GET /agents/plans/${ID}`]: () => OFFERED, [`POST /agents/plans/${ID}/steps/s1/approve`]: (body) => { sent.push(body); return again } })
+    render(<PlanProgress planId={ID} onOpen={() => {}} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Retry step' }))
+    await waitFor(() => expect(screen.getByTestId('plan-progress-step-s1')).toHaveAttribute('data-status', 'running'))
+    expect(sent).toStrictEqual([{ fingerprint: SEEN }])
+  })
+
+  it('Don’t retry ends the step with its error', async () => {
+    const declined = view('completed_with_errors', [step('s1', 'failed', { error: `${ERROR} The retry was declined.` }), step('s2', 'skipped')])
+    routeFetchApi({ [`GET /agents/plans/${ID}`]: () => OFFERED, [`POST /agents/plans/${ID}/steps/s1/decline`]: () => declined })
+    render(<PlanProgress planId={ID} onOpen={() => {}} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Don’t retry' }))
+    expect(await screen.findByText(`${ERROR} The retry was declined.`)).toBeInTheDocument()
+  })
+
+  it('a retry of a destructive write still warns', async () => {
+    const destructive = { ...RETRY, tool: 'delete_document', args: { document_id: 'd1' } }
+    routeFetchApi({ [`GET /agents/plans/${ID}`]: () => view('running', [step('s1', 'needs_approval', { error: ERROR, pending: destructive })]) })
+    render(<PlanProgress planId={ID} onOpen={() => {}} />)
+    const card = await screen.findByTestId('plan-step-approval')
+    expect(within(card).getByText('This permanently deletes data and cannot be undone.')).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Retry step' })).toHaveClass('btn-danger-solid')
+  })
+
+  it('a retry of a write it sent warns that it writes again; one never sent does not', async () => {
+    const think = { ...RETRY, tool: 'think', args: { brief: 'Summarise.' }, pinned: false }
+    const planned = { ...RETRY, pinned: false }
+    const warning = 'If it wrote anything before it failed, a retry writes it again. Check first.'
+    routeFetchApi({ [`GET /agents/plans/${ID}`]: () => view('running', [
+      step('s1', 'needs_approval', { error: ERROR, pending: RETRY }),
+      step('s2', 'needs_approval', { kind: 'think', error: ERROR, pending: think }),
+      step('s3', 'needs_approval', { error: ERROR, pending: planned }),
+    ]) })
+    render(<PlanProgress planId={ID} onOpen={() => {}} />)
+    await screen.findAllByTestId('plan-step-approval')
+    const cardOf = (id: string) => within(within(screen.getByTestId(`plan-progress-step-${id}`)).getByTestId('plan-step-approval'))
+    expect(cardOf('s1').getByText(warning)).toBeInTheDocument()
+    expect(cardOf('s2').queryByText(warning)).not.toBeInTheDocument()
+    expect(cardOf('s3').queryByText(warning)).not.toBeInTheDocument()
+  })
+
+  it('a paused write without the flag is no retry', async () => {
+    routeFetchApi({ [`GET /agents/plans/${ID}`]: () => RUNNING })
+    render(<PlanProgress planId={ID} onOpen={() => {}} />)
+    const card = await screen.findByTestId('plan-step-approval')
+    expect(within(card).queryByRole('button', { name: 'Retry step' })).not.toBeInTheDocument()
+    expect(within(card).getByText('The arguments differ from the approved plan.')).toBeInTheDocument()
+  })
+})
+
 describe('the bubble', () => {
   const outcome = (status: string) => JSON.stringify(status === 'executed'
     ? { status, summary: 'ok', data: { plan_id: ID } }

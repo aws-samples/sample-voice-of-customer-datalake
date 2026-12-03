@@ -29,7 +29,7 @@ import { missingStoreAppRefusal } from '../assistant/tools/client/store-app-chec
 import { describeToolError, isAssistantToolError } from '../assistant/tools/errors.js';
 import type { CallerClaims, ClientToolDefinition } from '../assistant/types.js';
 import { isRecord } from '../lib/is-record.js';
-import { failed, type PendingWrite, type PlanStepEvent, type PlanStepResult } from './event.js';
+import { failed, finalFailure, type PendingWrite, type PlanStepEvent, type PlanStepResult } from './event.js';
 import type { PlanStepDeps } from './deps.js';
 import { writeFreeFields } from './free-fields.js';
 import { freePaths, matchesDefinition, resolveReferences, withFreeValues } from './matching.js';
@@ -141,31 +141,51 @@ async function execute(deps: PlanStepDeps, c: WriteContext, toolName: string, ar
   };
 }
 
+/**
+ * Run the write. A fault that may pass (the API unavailable, a timeout, a network error) carries the exact write it
+ * tried (`tried`: the conductor's retry runs that write again as its approved one). A refusal the API or its
+ * precondition made (invalid, not permitted, not found, already there) and a write that could not be built would be
+ * met again: `final`, no retry.
+ */
+async function attempt(deps: PlanStepDeps, c: WriteContext, toolName: string, args: Record<string, unknown>): Promise<PlanStepResult> {
+  try {
+    const result = await execute(deps, c, toolName, args);
+    return result.status === 'failed' ? finalFailure(result.error) : result;
+  } catch (error) {
+    if (error instanceof WriteRequestError) return finalFailure(`The write could not be built: ${error.message}`);
+    if (isAssistantToolError(error) && error.code !== 'unavailable') return finalFailure(describeToolError(error));
+    return failed(describeToolError(error), { tried: { tool: toolName, args, fingerprint: canonicalWriteFingerprint(toolName, args) } });
+  }
+}
+
 async function decide(deps: PlanStepDeps, c: WriteContext, tool: ClientToolDefinition): Promise<PlanStepResult> {
   const approved = approvedArgs(tool, c);
-  if (approved !== undefined) return execute(deps, c, tool.name, approved);
+  if (approved !== undefined) return attempt(deps, c, tool.name, approved);
   const resolution = resolveReferences(c.event.step.write.args, c.event.resolved, c.event.think_outputs);
-  if (!resolution.ok) return failed(`An earlier step did not record ${resolution.missing}.`);
+  if (!resolution.ok) return finalFailure(`An earlier step did not record ${resolution.missing}.`);
   const final = await filledArgs(deps, c, resolution.args);
   const parsed = tool.argsSchema?.safeParse(final);
-  if (parsed === undefined) return failed(`${tool.name} has no argument schema.`);
+  if (parsed === undefined) return finalFailure(`${tool.name} has no argument schema.`);
   if (!parsed.success) return pending(tool.name, final, `The arguments do not pass ${tool.name}'s validation: ${describeIssues(parsed.error)}`);
   if (c.event.approved_pending !== undefined) return pending(tool.name, parsed.data, 'The approved write no longer matches; approve it again.');
   if (NEVER_PREAPPROVABLE.has(tool.name)) return pending(tool.name, parsed.data, `${tool.name} always asks for approval when it runs.`);
   if (!matchesDefinition(resolution.args, parsed.data)) return pending(tool.name, parsed.data, 'The write differs from the approved plan step.');
-  return execute(deps, c, tool.name, parsed.data);
+  return attempt(deps, c, tool.name, parsed.data);
 }
 
-/** The step's result; every failure is client-safe text. */
+/**
+ * The step's result; every failure is client-safe text. A failure before a write was built (the model's fill, say)
+ * carries neither `final` nor `tried`: its retry runs the step as planned.
+ */
 export async function runWriteStep(deps: PlanStepDeps, c: WriteContext): Promise<PlanStepResult> {
   const name = c.event.step.write.tool;
   const tool = deps.catalogue.find((candidate): candidate is ClientToolDefinition => candidate.kind === 'client' && candidate.name === name);
-  if (tool === undefined || !RUNNABLE.has(name)) return failed(`${name} cannot run as a plan step.`);
-  if (ADMIN_ONLY.has(name) && !c.isAdmin) return failed(`${name} needs an administrator, and the approver is not one now.`);
+  if (tool === undefined || !RUNNABLE.has(name)) return finalFailure(`${name} cannot run as a plan step.`);
+  if (ADMIN_ONLY.has(name) && !c.isAdmin) return finalFailure(`${name} needs an administrator, and the approver is not one now.`);
   try {
     return await decide(deps, c, tool);
   } catch (error) {
-    if (error instanceof WriteRequestError) return failed(`The write could not be built: ${error.message}`);
+    if (error instanceof WriteRequestError) return finalFailure(`The write could not be built: ${error.message}`);
     return failed(describeToolError(error));
   }
 }

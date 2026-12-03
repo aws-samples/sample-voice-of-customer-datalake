@@ -297,6 +297,55 @@ describe('preconditions, fallbacks and admin gating', () => {
     });
   });
 
+  describe('how a failure may be retried (the conductor offers one retry: plan_execution.py _record_failed)', () => {
+    const create = writeStep('create_project', { name: 'Ancillaries' });
+    const tried = { tool: 'create_project', args: { name: 'Ancillaries' }, fingerprint: canonicalWriteFingerprint('create_project', { name: 'Ancillaries' }) };
+    const expectFinalWithNoRetry = (result: unknown) => {
+      expect(result).toMatchObject({ status: 'failed', final: true });
+      expect(result).not.toHaveProperty('tried');
+    };
+
+    it('a write the API could not take (unavailable) carries the exact write it sent', async () => {
+      const h = harness({ 'POST /projects': new AssistantToolError('unavailable', 'The projects service is unavailable.') });
+      expect(await runPlanStep(event(create), h.deps)).toStrictEqual({ status: 'failed', error: 'The projects service is unavailable.', tried, model_calls: 0 });
+    });
+
+    it('a write that timed out or lost its connection carries it too', async () => {
+      const h = harness({ 'POST /projects': new Error('socket hang up') });
+      expect(await runPlanStep(event(create), h.deps)).toMatchObject({ status: 'failed', tried });
+    });
+
+    it.each(['invalid_input', 'not_permitted', 'not_found', 'too_large', 'not_configured'] as const)(
+      'a write the API refused (%s) is final: the same write would be refused again', async (code) => {
+        const h = harness({ 'POST /projects': new AssistantToolError(code, 'Refused.') });
+        expectFinalWithNoRetry(await runPlanStep(event(create), h.deps));
+      });
+
+    it('a write its precondition refused before it was sent is final', async () => {
+      const h = harness({ 'GET /integrations/app_reviews_ios/apps': { apps: [{ app_name: 'ExampleAir iOS', app_id: '1234567890' }] } });
+      expectFinalWithNoRetry(await runPlanStep(event(connector, { claims: ADMIN_CLAIMS }), h.deps));
+    });
+
+    it('a failure a retry would meet again is final, with no write', async () => {
+      const h = harness();
+      const missing = writeStep('update_project', { project_id: '{{s1.project_id}}', description: 'x' }, { pack: 'project' });
+      for (const answer of [
+        await runPlanStep(event(writeStep('cancel_plan', { plan_id: PLAN })), h.deps),
+        await runPlanStep(event(connector), h.deps),
+        await runPlanStep(event(missing), h.deps),
+        await runPlanStep({ plan_id: 'nope' }, h.deps),
+      ]) expect(answer).toMatchObject({ status: 'failed', final: true });
+    });
+
+    it('a failure before the write was built (the model) carries neither: its retry runs as planned', async () => {
+      const free = writeStep('create_project', { name: 'Ancillaries', description: '{{free}}' });
+      const result = await runPlanStep(event(free), harness(CREATED).deps);
+      expect(result).toMatchObject({ status: 'failed' });
+      expect(result).not.toHaveProperty('final');
+      expect(result).not.toHaveProperty('tried');
+    });
+  });
+
   it('refuses a plan control tool, an invalid event and a wait step', async () => {
     const h = harness();
     expect(await runPlanStep(event(writeStep('cancel_plan', { plan_id: PLAN })), h.deps)).toMatchObject({ status: 'failed' });
