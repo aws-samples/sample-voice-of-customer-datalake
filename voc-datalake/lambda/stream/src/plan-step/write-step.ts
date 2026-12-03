@@ -16,6 +16,9 @@
  * (409 `shared_flow`) becomes needs_approval: an ordinary card for the same
  * args with `confirm_shared: true`, naming them; approved, it saves the flow for
  * all of them. Already confirmed, the refusal is the step's failure.
+ *
+ * Before any of it, an automation create (`create_agent`, `create_workflow`, `duplicate_workflow`) from a workspace that still shares the
+ * deployment's data fails final with the server's sentence, nothing sent (plan-step/deployment-shared.ts).
  */
 import { ADMIN_ONLY_CLIENT_TOOLS } from '../assistant/contract.js';
 import { canonicalWriteFingerprint } from '../assistant/plan/fingerprint.js';
@@ -31,6 +34,7 @@ import type { CallerClaims, ClientToolDefinition } from '../assistant/types.js';
 import { isRecord } from '../lib/is-record.js';
 import { failed, finalFailure, type PendingWrite, type PlanStepEvent, type PlanStepResult } from './event.js';
 import type { PlanStepDeps } from './deps.js';
+import { sharedAutomationRefusal } from './deployment-shared.js';
 import { writeFreeFields } from './free-fields.js';
 import { freePaths, matchesDefinition, resolveReferences, withFreeValues } from './matching.js';
 
@@ -183,6 +187,9 @@ export async function runWriteStep(deps: PlanStepDeps, c: WriteContext): Promise
   if (tool === undefined || !RUNNABLE.has(name)) return finalFailure(`${name} cannot run as a plan step.`);
   if (ADMIN_ONLY.has(name) && !c.isAdmin) return finalFailure(`${name} needs an administrator, and the approver is not one now.`);
   try {
+    // Before anything is sent (a precondition read, a card): the refusal the web app gives (deployment-shared.ts).
+    const refusal = await sharedAutomationRefusal(deps, c.claims, name);
+    if (refusal !== undefined) return finalFailure(refusal);
     return await decide(deps, c, tool);
   } catch (error) {
     if (error instanceof WriteRequestError) return finalFailure(`The write could not be built: ${error.message}`);

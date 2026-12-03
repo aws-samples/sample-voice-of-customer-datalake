@@ -9242,9 +9242,9 @@
           "file": "voc-datalake/lib/stacks/plan-runtime.test.ts",
           "name": "voc-plan-step (VocProcessingStack) > checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1)",
           "written_by": "voc-mp-d/author",
-          "accepted_by": "voc-eval/141",
-          "accepted_at": "4554281b7",
-          "digest": "cce2a91cfd9b5272e00f7543ce271776fc1c5dc2b64b50e7d32d34335b16190b",
+          "accepted_by": "voc-eval/172",
+          "accepted_at": "c1234825a",
+          "digest": "e7af44c2b9adfb80dc06abe779ea24965629296f7fb21661ac4f88e05c23f985",
           "verdict": "docs/test-verdicts/7.233.00/vitest-6fd89476b1cf.md",
           "rejections": []
         },
@@ -13670,6 +13670,121 @@
         "reviewed_at": "34553b2ae"
       },
       "uncertain": "a patch release that names no fix"
+    },
+    {
+      "id": "7.258.00",
+      "aliases": [
+        "7.258.0"
+      ],
+      "title": "A plan approved in a workspace that still shares the deployment's data no longer creates the deployment's agent or flow around the refusal 7.240.00 added to the web app.",
+      "source": {
+        "changelog": "7.258.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/plan-step/deployment-shared.test.ts",
+          "name": "a plan's automation create from a workspace that still shares the deployment's data > create_agent from a workspace other than default before the flip: refused, final, nothing sent",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/172",
+          "accepted_at": "c1234825a",
+          "digest": "cd153b31b28fa0b377cfc7a10ed704165defe7ee6152f21fa0da130214b298b4",
+          "verdict": "docs/test-verdicts/7.258.00/vitest-93383bcfa333.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/plan-step/deployment-shared.test.ts",
+          "name": "a plan's automation create from a workspace that still shares the deployment's data > create_workflow from a workspace other than default before the flip: refused, final, nothing sent",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/172",
+          "accepted_at": "c1234825a",
+          "digest": "cd153b31b28fa0b377cfc7a10ed704165defe7ee6152f21fa0da130214b298b4",
+          "verdict": "docs/test-verdicts/7.258.00/vitest-ebc0f28026dc.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/plan-step/deployment-shared.test.ts",
+          "name": "a plan's automation create from a workspace that still shares the deployment's data > create_agent in the default workspace goes on",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/172",
+          "accepted_at": "c1234825a",
+          "digest": "cd153b31b28fa0b377cfc7a10ed704165defe7ee6152f21fa0da130214b298b4",
+          "verdict": "docs/test-verdicts/7.258.00/vitest-779773326c1d.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/plan-step/deployment-shared.test.ts",
+          "name": "a plan's automation create from a workspace that still shares the deployment's data > create_agent outside any workspace goes on, with no workspace read",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/172",
+          "accepted_at": "c1234825a",
+          "digest": "cd153b31b28fa0b377cfc7a10ed704165defe7ee6152f21fa0da130214b298b4",
+          "verdict": "docs/test-verdicts/7.258.00/vitest-b1f6fa37c55a.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/plan-step/deployment-shared.test.ts",
+          "name": "a plan's automation create from a workspace that still shares the deployment's data > after the flip (the workspace no longer shares) the create goes on",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/172",
+          "accepted_at": "c1234825a",
+          "digest": "cd153b31b28fa0b377cfc7a10ed704165defe7ee6152f21fa0da130214b298b4",
+          "verdict": "docs/test-verdicts/7.258.00/vitest-be9e6c2b3beb.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_plan_step_shared_rule.py::test_its_flip_is_the_servers",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/172",
+          "accepted_at": "c1234825a",
+          "digest": "f48e2f9223d633c4bd846250f49a8bcf66e4ab00e8fed99d8d47cca4e1b34a5d",
+          "verdict": "docs/test-verdicts/7.258.00/pytest-64940dd25bf6.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-d/author",
+          "replaces": "voc-datalake/lambda/api/test/test_shared_until_switched.py::TestThePlanStepsCopy::test_its_flip_is_the_servers"
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/plan-runtime.test.ts",
+          "name": "voc-plan-step (VocProcessingStack) > reads a workspace's slug with one GetItem held to pk, sk and slug (an automation create's refusal)",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/172",
+          "accepted_at": "c1234825a",
+          "digest": "e7af44c2b9adfb80dc06abe779ea24965629296f7fb21661ac4f88e05c23f985",
+          "verdict": "docs/test-verdicts/7.258.00/vitest-80a9cd446015.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-d/author",
+          "replaces": "voc-datalake/lib/stacks/plan-runtime.test.ts::voc-plan-step (VocProcessingStack) > reads a workspace through two GetItems: its slug alone, and the role and status keys (B slice 1)"
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/plan-step/deployment-shared.test.ts",
+          "name": "a plan's automation create from a workspace that still shares the deployment's data > duplicate_workflow from a workspace other than default before the flip: refused, final, nothing sent",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/172",
+          "accepted_at": "c1234825a",
+          "digest": "cd153b31b28fa0b377cfc7a10ed704165defe7ee6152f21fa0da130214b298b4",
+          "verdict": "docs/test-verdicts/7.258.00/vitest-ea7a8331a9dc.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

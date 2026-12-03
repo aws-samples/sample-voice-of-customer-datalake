@@ -8,7 +8,8 @@
  *   - `catalogue`: the assistant tool catalogue (tool definitions exist once);
  *   - `converse` + `resolveModel`: Bedrock Converse on the `agent_worker` surface;
  *   - `lookupStoreApp`: does an App Store id / Google Play package exist (create_app_connector, #38);
- *   - `membership`: the approver's membership of the step's workspace (a think step's direct reads, B slice 1).
+ *   - `membership`: the approver's membership of the step's workspace (a think step's direct reads, B slice 1);
+ *   - `sharing`: whether that workspace still shares the deployment's data (an automation create's refusal).
  */
 import { ConverseCommand, type ConverseCommandOutput, type Message, type SystemContentBlock, type Tool } from '@aws-sdk/client-bedrock-runtime';
 import type { AssistantToolDefinition, CallerClaims } from '../assistant/types.js';
@@ -17,6 +18,7 @@ import { capOutputTokens } from '../bedrock/custom-models.js';
 import { invocationModelId } from '../bedrock/model-override.js';
 import type { StoreLookupFn } from '../assistant/tools/client/store-app-check.js';
 import type { WorkspaceMembership } from '../assistant/session/workspace-member.js';
+import type { WorkspaceSharing } from './deployment-shared.js';
 
 export interface PlanStepDeps {
   invoke(call: ApiCall, claims: CallerClaims): Promise<unknown>;
@@ -30,6 +32,11 @@ export interface PlanStepDeps {
    * a workspace's rows (assistant/tools/read-scope.ts); absent (no WORKSPACES_TABLE): a named workspace is refused.
    */
   membership?: WorkspaceMembership;
+  /**
+   * Whether the step's workspace still shares the deployment's data (plan-step/deployment-shared.ts): read before an
+   * automation create; absent (no WORKSPACES_TABLE): such a create from a named workspace is refused.
+   */
+  sharing?: WorkspaceSharing;
 }
 
 /** The step agents' surface in the admin model picker (shared/model_config.py). */

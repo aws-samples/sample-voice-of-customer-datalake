@@ -14,7 +14,8 @@
  * Grants (exact): invoke on the domain API Lambdas below by unqualified name; Bedrock on the
  * allowlisted models; aggregates GetItem + Query (model settings, get_source_run's `SOURCE_RUN#…`
  * rows); feedback read (search_feedback in think steps, as the assistant's role has); voc-workspaces GetItem of `WS#*`
- * rows held to pk, sk, role and status (a step's membership, checked before a workspace's rows are read); KMS decrypt.
+ * rows held to pk, sk, role and status (a step's membership, checked before a workspace's rows are read), and of a
+ * `META` held to pk, sk and slug (whether it still shares the deployment's data, before an automation create); KMS decrypt.
  * No table writes at all: every write is a domain API call that applies its own checks.
  *
  * Bundled exactly like the assistant (`ChatStreamApi`, api-assistant-lambdas.ts): the stream's own
@@ -42,7 +43,7 @@ import {
 } from '../utils/function-names';
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { grantInvokeByName, workerRole } from '../utils/worker-lambda';
-import { grantWorkspaceRoleAndStatusReads } from '../utils/workspace-resolution-grants';
+import { grantPlanStepWorkspaceReads } from '../utils/workspace-resolution-grants';
 
 const STREAM_ROOT = path.join(__dirname, '../../lambda/stream');
 
@@ -85,7 +86,9 @@ export function createPlanStepFunction(scope: Construct, props: PlanStepProps): 
   feedbackTable.grantReadData(role);
   // The approver's MEMBER# row and the workspace's META status, held to pk, sk, role and status: the chat's own read
   // (session/workspace-member.ts), so search_feedback and get_source_run read a workspace's rows only for a member.
-  const workspaceEnv = grantWorkspaceRoleAndStatusReads(workspacesTable, role);
+  // And the workspace's slug, held to pk, sk and slug: whether it still shares the deployment's data, read before a
+  // plan's automation create (plan-step/deployment-shared.ts).
+  const workspaceEnv = grantPlanStepWorkspaceReads(workspacesTable, role);
   kmsKey.grantDecrypt(role);
   grantClaudeModels(role, 'stream');
   const delegates = Object.fromEntries(

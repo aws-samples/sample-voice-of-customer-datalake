@@ -112,6 +112,18 @@ export function grantWorkspaceRoleAndStatusReads(workspacesTable: dynamodb.ITabl
   return { WORKSPACES_TABLE: workspacesTable.tableName };
 }
 
+/** What the plan step reads of a workspace's `META` to tell whether it still shares the deployment's data (its slug:
+ *  every workspace but default shares until the flip; LOCKSTEP with lambda/stream/src/plan-step/deployment-shared.ts
+ *  `SLUG_READ_ATTRIBUTES`). Never its name or a member's email. */
+const PLAN_STEP_SLUG_ATTRIBUTES = ['pk', 'sk', 'slug'] as const;
+
+/** The plan step's reads: {@link grantWorkspaceRoleAndStatusReads}, plus a statement of its own held to
+ *  {@link PLAN_STEP_SLUG_ATTRIBUTES} (an automation create's refusal before the flip). Returns `WORKSPACES_TABLE`. */
+export function grantPlanStepWorkspaceReads(workspacesTable: dynamodb.ITable, role: iam.IRole): Record<string, string> {
+  grantWorkspaceAttributeRead(role, workspacesTable, PLAN_STEP_SLUG_ATTRIBUTES);
+  return grantWorkspaceRoleAndStatusReads(workspacesTable, role);
+}
+
 /** Grants `role` the workspace resolution's reads and its audit row; returns the Lambda's `WORKSPACES_TABLE`. */
 export function grantWorkspaceResolution(workspacesTable: dynamodb.ITable, role: iam.Role): Record<string, string> {
   role.addManagedPolicy(resolutionPolicy(role, workspacesTable));

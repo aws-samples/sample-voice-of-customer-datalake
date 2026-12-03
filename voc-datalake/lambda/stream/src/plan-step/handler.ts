@@ -15,7 +15,8 @@
  *   BEDROCK_INFERENCE_SCOPE — `eu` maps `global.` model ids to `eu.` profiles;
  *   FEEDBACK_TABLE (optional) — search_feedback in think steps;
  *   WORKSPACES_TABLE (optional) — the approver's membership of the step's workspace, before a think step reads a
- *     workspace's rows (without it, a named workspace is refused).
+ *     workspace's rows, and the workspace's slug before an automation create (without it, a named workspace is
+ *     refused).
  */
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { LambdaClient } from '@aws-sdk/client-lambda';
@@ -29,6 +30,7 @@ import { getDefaultCatalogue } from '../assistant/tools/catalogue.js';
 import { createWorkspaceMembership } from '../assistant/session/workspace-member.js';
 import { functionNamesFromEnv, invokeDomainRoute } from '../assistant/tools/internal-api.js';
 import { PLAN_STEP_SURFACE, type PlanStepDeps } from './deps.js';
+import { createWorkspaceSharing } from './deployment-shared.js';
 import { lookupStoreApp } from '../tools/store-app-lookup.js';
 import type { PlanStepAnswer } from './event.js';
 import { runPlanStep } from './run-step.js';
@@ -58,6 +60,8 @@ const deps: PlanStepDeps = {
   lookupStoreApp,
   // The approver's membership of the step's workspace (a think step's direct reads: assistant/tools/read-scope.ts).
   ...(WORKSPACES_TABLE ? { membership: createWorkspaceMembership(docClient, WORKSPACES_TABLE) } : {}),
+  // Whether it still shares the deployment's data (an automation create's refusal: plan-step/deployment-shared.ts).
+  ...(WORKSPACES_TABLE ? { sharing: createWorkspaceSharing(docClient, WORKSPACES_TABLE) } : {}),
 };
 
 export async function handler(event: unknown, context?: unknown): Promise<PlanStepAnswer> {

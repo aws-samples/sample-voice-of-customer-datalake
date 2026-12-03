@@ -90,27 +90,41 @@ describe('voc-plan-step (VocProcessingStack)', () => {
     expect(actions(dynamo, 'dynamodb:')).toStrictEqual(expect.arrayContaining(['dynamodb:GetItem', 'dynamodb:Query']));
   });
 
+  /** The plan-step role's statements on the workspaces table, split by whether they read the slug. */
+  const workspaceStatements = (slug: boolean) => Object.entries(template.findResources('AWS::IAM::Policy'))
+    .filter(([id]) => id.startsWith('AgentRuntimePlanStepRole'))
+    .flatMap(([, resource]) => z.object({ Properties: z.object({ PolicyDocument: z.object({
+      Statement: z.array(z.object({ Action: z.unknown(), Resource: z.unknown(), Condition: z.unknown().optional() })),
+    }) }) }).parse(resource).Properties.PolicyDocument.Statement)
+    .filter((statement) => JSON.stringify(statement.Resource).includes('Workspaces'))
+    .filter((statement) => JSON.stringify(statement.Condition).includes('"slug"') === slug);
+  const heldTo = (attributes: string[]) => ({
+    Action: 'dynamodb:GetItem',
+    Resource: expect.anything(),
+    Condition: {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*'] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': attributes },
+      StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+      Null: { 'dynamodb:Attributes': 'false' },
+    },
+  });
+
   it('checks a think step\'s workspace membership with one GetItem held to the role and status keys (B slice 1)', () => {
     // search_feedback and get_source_run read a workspace's rows only for a member, checked at the step's start
     // (lambda/stream/src/assistant/tools/read-scope.ts); the grant is grantWorkspaceRoleAndStatusReads, the chat's.
-    const raw = Object.entries(template.findResources('AWS::IAM::Policy'))
-      .filter(([id]) => id.startsWith('AgentRuntimePlanStepRole'))
-      .flatMap(([, resource]) => z.object({ Properties: z.object({ PolicyDocument: z.object({
-        Statement: z.array(z.object({ Action: z.unknown(), Resource: z.unknown(), Condition: z.unknown().optional() })),
-      }) }) }).parse(resource).Properties.PolicyDocument.Statement)
-      .filter((statement) => JSON.stringify(statement.Resource).includes('Workspaces'));
-    expect(raw).toStrictEqual([{
-      Action: 'dynamodb:GetItem',
-      Resource: expect.anything(),
-      Condition: {
-        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*'] },
-        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'role', 'status'] },
-        StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
-        Null: { 'dynamodb:Attributes': 'false' },
-      },
-    }]);
+    // Beside it, the slug read below has a statement of its own.
+    const raw = workspaceStatements(false);
+    expect(raw).toStrictEqual([heldTo(['pk', 'sk', 'role', 'status'])]);
     expect(JSON.stringify(raw[0]?.Resource)).not.toContain('/index/');
     expect(Object.keys(lambdaNamed(template, 'voc-plan-step').Environment.Variables)).toContain('WORKSPACES_TABLE');
+  });
+
+  it("reads a workspace's slug with one GetItem held to pk, sk and slug (an automation create's refusal)", () => {
+    // Whether the step's workspace still shares the deployment's data (lambda/stream/src/plan-step/
+    // deployment-shared.ts): never its name or a member's email.
+    const raw = workspaceStatements(true);
+    expect(raw).toStrictEqual([heldTo(['pk', 'sk', 'slug'])]);
+    expect(JSON.stringify(raw[0]?.Resource)).not.toContain('/index/');
   });
 
   it('invokes Bedrock on the allowlisted models only', () => {

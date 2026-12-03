@@ -18,6 +18,100 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.258.00] - 2026-12-03
+
+A plan approved in a workspace that still shares the deployment's data no longer creates the deployment's agent or
+flow around the refusal 7.240.00 added to the web app. A plan step's `create_agent`, `create_workflow` and
+`duplicate_workflow` call the agents API without the workspace header (`lambda/stream/src/assistant/tools/internal-api.ts`
+`deploymentScoped`), so the automation was always the deployment's and nothing refused it. The number is provisional:
+the lead sets it at landing.
+
+### Fixed
+
+- **A plan's automation create is refused from a workspace other than default before the flip**
+  (`lambda/stream/src/plan-step/deployment-shared.ts`, called first in `write-step.ts` `runWriteStep`):
+  - **Which writes:** the three that create an automation, `create_agent`, `create_workflow` and
+    `duplicate_workflow` (a new flow), from a named workspace. The writes that change one already there (update,
+    enable, run, cancel) are not creates and go on, as in the web app.
+  - **The check:** first the approver's membership, as slice 1 checks a step's reads (`read-scope.ts`
+    `verifyReadScope`: a member, the workspace active). Then whether the workspace still shares, by the server's
+    rule (`workspaces_handler.py` `deployment_shared`: every workspace but default, until `RESOLVE`).
+  - **The answer:** a refused step fails final with the server's sentence (`SHARED_UNTIL_SWITCHED`), no retry
+    offered and nothing sent: no precondition read, no card, no write. The sentence alone, in English: a step's
+    failure carries text, not the code `shared_until_switched_on`. A workspace the approver may not enter
+    answers the one `Workspace not found`. A deployment with no workspaces table refuses a named workspace (fail
+    closed). A failed read of the workspace is a failure the step's one retry may pass, which checks again (the
+    web app instead refuses on a failed read: either way nothing is created unchecked).
+  - **What goes on:** the same creates outside a workspace or in default, every other write, and every write after
+    the flip.
+
+### Upgrade notes
+
+- **`voc-plan-step` gains one read of voc-workspaces:** GetItem of a workspace's `META`, held to `pk`, `sk` and `slug`
+  (`lib/utils/workspace-resolution-grants.ts` `grantPlanStepWorkspaceReads`, `PLAN_STEP_SLUG_ATTRIBUTES`), in a
+  statement of its own beside its role-and-status read. Never a workspace's name or a member's email. The chat's
+  grant is unchanged. Nothing to do at deploy: CDK updates the role and the function together.
+- **Scale:** an automation create from a named workspace costs two GetItems more (the membership check's `MEMBER#`
+  row and `META` status) and one for the slug, all strongly consistent and uncached. Any other step costs nothing
+  new. No new route, key or partition read. The slug is read on its own, not with the status: that grant is the
+  chat's too, which must never read a slug.
+
+### Tests
+
+- `lambda/stream/src/plan-step/deployment-shared.test.ts` (new; red before: the five refusal cases): through
+  `runPlanStep`, the workspace read by the real sharing read:
+  - `create_agent`, `create_workflow` and `duplicate_workflow` from a non-default workspace before the flip are
+    refused, final, nothing sent;
+  - in default and outside a workspace they go on, outside with no workspace read;
+  - after the flip, the create the same workspace was refused goes on;
+  - a workspace the approver may not enter is refused as not found, nothing read of it or sent;
+  - a named workspace with no table to tell is refused;
+  - a failed read may be retried;
+  - every other write from such a workspace goes on, with no read.
+
+  The rule over a slug and after the flip; the read is `META`'s slug alone, strongly consistent; a missing `META`
+  shares (fail closed).
+- `lambda/api/test/test_plan_step_shared_rule.py` (new): the TypeScript copy's flip, default slug and sentence are
+  the server's (`project_request_scope.py` `RESOLVE`, `SHARED_UNTIL_SWITCHED`; `workspace_ids.py`
+  `DEFAULT_WORKSPACE_SLUG`), and its read is exactly its grant's attributes.
+- `lib/stacks/plan-runtime.test.ts`: a new case, the slug read's own GetItem held to `pk, sk, slug`. 7.233.00's case,
+  the role-and-status GetItem, now leaves the slug statement out and is otherwise unchanged; its digest moved with
+  the file, so it needs a re-acceptance.
+
+### Open
+
+- **The web app** refuses only `create_agent` (the Agents dialog, `Agents.tsx`, and the card executor). Its flow
+  creates are the same gap, a small follow-up: the card executor's `create_workflow` and `duplicate_workflow`
+  (`agentExecutors.ts`), the flow editor's save of a new flow (`WorkflowEditor/useWorkflowEditor.ts`), the
+  library's duplicate (`pages/Agents/WorkflowLibrary.tsx`) and a knowledge template's save
+  (`knowledgeExecutors.ts` `saveFromTemplate`).
+- **The server's own refusal** comes with 3g3-ui-agents, when the agents calls carry the workspace; the rule then
+  lives in one place again, and this copy goes with the flip. A nearer way, not taken: a header naming the origin
+  workspace on the deployment-scoped calls, so the agents API's create routes refuse for every caller with
+  `refuse_deployment_write_in_workspace`. It needs a route change and a header the web app sends too.
+- **The refusal's code:** a plan step's failure carries text, so a client shows the English sentence and cannot
+  match `shared_until_switched_on`. Carrying a code needs the step's answer and the conductor's record to change.
+
+### Tenet check
+
+- **Advanced:**
+  - 4 (headless: a client can never do what the UI would refuse): a plan, which runs without the web app, now
+    refuses the create the web app refuses, and more (the flow creates the web app does not refuse yet), on the
+    server side, in the plan step.
+  - D8 (each workspace is its own boundary): a plan can no longer put an automation in the deployment's shared rows
+    from a workspace without the person knowing.
+- **Held:**
+  - 6 (least privilege): the new grant is one attribute-limited GetItem, `pk, sk, slug`, in its own statement,
+    taken instead of an invoke on the workspaces API, whose admin routes the plan step must not reach.
+  - 7 (pay per use): no new route or table, and three reads only on an automation create from a workspace.
+- **A trade-off:** the rule now lives twice, the server's and a TypeScript copy. Reading the server's would need that
+  wider invoke, and least privilege (6) outweighs keeping one copy. A test holds the copy's constants (the flip, the
+  default slug, the sentence, the read) to the server's; its two-line rule is pinned by its own tests, not against
+  Python. The copy goes with the flip.
+- 1-3, 5 and D1-D7 untouched.
+- **What it is not:** no change to where any write lands or who may make it. It is no security boundary: the same
+  person may create the automation from default or outside a workspace.
+
 ## [7.257.01] - 2026-12-03
 
 Records only, no product change: 7.253.00's live verdict closes its end-to-end layer, and its owner-approved gap ends.
