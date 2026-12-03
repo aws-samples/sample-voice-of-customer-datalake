@@ -139,24 +139,67 @@ function feedbackRows(evalCase: EvalCase): Record<string, unknown>[] {
   return evalCase.fixtures.reviews.map((review) => ({ feedback_id: review.feedback_id, source_platform: review.source, original_text: review.text }));
 }
 
+/** The reviews a call counts: all of them, or those of the sources it filters on (a comma list, trimmed, blanks dropped,
+ *  as the handler's `parse_facet` reads it). */
+function rowsFor(rows: readonly Record<string, unknown>[], call: ApiCall): Record<string, unknown>[] {
+  const source = call.query?.source;
+  const wanted = typeof source === 'string' ? source.split(',').map((part) => part.trim()).filter((part) => part !== '') : [];
+  return wanted.length === 0 ? [...rows] : rows.filter((row) => wanted.includes(String(row.source_platform)));
+}
+
+/** Rows counted by source, most first (the metrics handler's `_ranked`). */
+function bySource(rows: readonly Record<string, unknown>[]): Record<string, number> {
+  const counts = rows.reduce<Map<string, number>>((acc, row) => acc.set(String(row.source_platform), (acc.get(String(row.source_platform)) ?? 0) + 1),
+    new Map());
+  return Object.fromEntries([...counts].sort((a, b) => b[1] - a[1]));
+}
+
 /**
- * The account for one case: its reviews are the account's feedback, so the list, an item by id and the summary agree
- * with what its feedback search finds (a case with none: the quiet account as it is).
+ * Each review-derived answer for the rows a call counts, as the metrics handler gives it for reviews that carry no
+ * category, sentiment label or persona: every one under `other` (it carries no category:
+ * lambda/shared/other_category.py category_bucket), neutral (the four labels always present), and in the `unknown` persona bucket
+ * (lambda/shared/feedback.py persona_bucket). An empty bucket is left out, as the handler's tallies leave it.
+ */
+function reviewAnswers(rows: readonly Record<string, unknown>[]): Record<string, Record<string, unknown>> {
+  const n = rows.length;
+  const some = (key: string): Record<string, number> => (n === 0 ? {} : { [key]: n });
+  return {
+    summary: { total_feedback: n },
+    sources: { sources: bySource(rows) },
+    categories: { categories: some('other') },
+    sentiment: { total: n, breakdown: { positive: 0, neutral: n, negative: 0, mixed: 0 },
+      percentages: { positive: 0, neutral: n === 0 ? 0 : 100, negative: 0, mixed: 0 } },
+    personas: { personas: some('unknown') },
+  };
+}
+
+/**
+ * The account for one case: its reviews are the account's feedback, so the list, an item by id, the summary and the
+ * sources, categories, sentiment and personas breakdowns agree with what its feedback search finds, counted over the
+ * call's `source` filter, the feedback list too (a case with none: the quiet account as it is). Its limits:
+ * `/feedback/entities` stays empty (account.test.ts's accepted verdicts pin it so), the summary's daily series stays
+ * empty (the reviews carry no date), and the channel, tag, dimension, category, subcategory, sentiment, usefulness,
+ * rating and urgent filters are not applied (the reviews carry none of those fields: the handler would count none of
+ * them under such a filter, or all of them under `category=other`).
  */
 export function accountFor(evalCase: EvalCase): readonly AccountRoute[] {
   const rows = feedbackRows(evalCase);
   if (rows.length === 0) return ACCOUNT;
-  // A review by its id; any other `/feedback/<x>` (urgent, entities, access, an id it does not hold) as the account answers it.
+  // A review by its id; any other `/feedback/<x>` (urgent, access, an id it does not hold) as the account answers it.
   const byId = (call: ApiCall): unknown => rows.find((row) => call.path === `/feedback/${String(row.feedback_id)}`)
     ?? accountAnswer(ACCOUNT, call)?.answer;
-  const summary = (call: ApiCall): unknown => {
+  const metric = (call: ApiCall): unknown => {
     const empty = emptyMetric(call);
-    return empty instanceof AssistantToolError ? empty : { ...empty, total_feedback: rows.length };
+    const name = call.path.split('/').at(-1) ?? '';
+    return empty instanceof AssistantToolError ? empty : { ...empty, ...reviewAnswers(rowsFor(rows, call))[name] };
   };
   return [
-    { route: 'GET /feedback', answer: { items: rows, total: rows.length, offset: 0 } },
+    { route: 'GET /feedback', respond: (call: ApiCall): unknown => {
+      const counted = rowsFor(rows, call);
+      return { items: counted, total: counted.length, offset: 0 };
+    } },
     { route: 'GET /feedback/:id', respond: byId },
-    { route: 'GET /metrics/summary', respond: summary },
+    ...['summary', 'sources', 'categories', 'sentiment', 'personas'].map((name): AccountRoute => ({ route: `GET /metrics/${name}`, respond: metric })),
     ...ACCOUNT,
   ];
 }

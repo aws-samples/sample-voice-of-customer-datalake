@@ -13830,6 +13830,63 @@
         "reviewed_by": "voc-eval/173",
         "reviewed_at": "66e4308c9"
       }
+    },
+    {
+      "id": "7.260.00",
+      "aliases": [
+        "7.260.0"
+      ],
+      "title": "In the eval harness's account, a case with reviews now has them in the breakdown metrics too.",
+      "source": {
+        "changelog": "7.260.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/account-breakdown.test.ts",
+          "name": "a case's reviews in the breakdowns > answers sources, categories, sentiment and personas for the reviews, as the metrics handler would, so they add up to the summary",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/174",
+          "accepted_at": "7dca3a827",
+          "digest": "4b9d6ad4f1e679249ced28a57bcfe53366a2bfbdc9e01f51af186066f1c2416f",
+          "verdict": "docs/test-verdicts/7.260.00/vitest-915e120f12c7.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-c/author",
+          "replaces": "voc-datalake/lambda/stream/src/evals/account-breakdown.test.ts::a case's reviews in the breakdowns > answers sources, categories and sentiment for the reviews, as the metrics handler would, so they add up to the summary"
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/account-breakdown.test.ts",
+          "name": "a case's reviews in the breakdowns > leaves the breakdowns of a case with no reviews as the quiet account answers them, and an unknown metric not found",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/174",
+          "accepted_at": "7dca3a827",
+          "digest": "4b9d6ad4f1e679249ced28a57bcfe53366a2bfbdc9e01f51af186066f1c2416f",
+          "verdict": "docs/test-verdicts/7.260.00/vitest-06312b81e74a.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/account-breakdown.test.ts",
+          "name": "a case's reviews in the breakdowns > counts only the reviews of the sources a call filters on (a comma list too), the feedback list as the metrics, and none for a source the case has none of",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/174",
+          "accepted_at": "7dca3a827",
+          "digest": "4b9d6ad4f1e679249ced28a57bcfe53366a2bfbdc9e01f51af186066f1c2416f",
+          "verdict": "docs/test-verdicts/7.260.00/vitest-8adda9a8f27f.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-c/author",
+          "replaces": "voc-datalake/lambda/stream/src/evals/account-breakdown.test.ts::a case's reviews in the breakdowns > counts only the reviews of the source a call filters on, and none for a source the case has none of"
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

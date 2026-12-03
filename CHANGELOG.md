@@ -18,6 +18,54 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.260.00] - 2026-12-03
+
+In the eval harness's account, a case with reviews now has them in the sources, categories, sentiment and personas
+breakdowns too. The summary counted a case's reviews while those breakdowns answered empty, so a real model asking for
+one saw none: numbers the backend could never give together (7.243.00's follow-up, which a fresh review of it found).
+
+### Fixed
+
+- `lambda/stream/src/evals/account.ts` `accountFor`: for a case with reviews, the summary and the sources, categories,
+  sentiment and personas breakdowns, and the feedback list, count the reviews the call asks for (all of them, or those
+  of its `source` filter, a comma list read as the handler's `parse_facet` reads it), as the metrics handler gives them for reviews that carry no category, sentiment
+  label or persona:
+  - sources by source, most first (the handler's `_ranked`);
+  - categories under `other` (the reviews carry no category: `lambda/shared/other_category.py` `category_bucket`);
+  - sentiment as neutral, the four labels always present;
+  - personas in the `unknown` bucket (`lambda/shared/feedback.py` `persona_bucket`).
+
+  For a case with reviews they add up to the summary's total. A case with no reviews keeps the quiet account's
+  answers (its sentiment breakdown stays `{}`, pinned by account.test.ts's accepted verdict).
+
+### Open
+
+- What still cannot agree with a case's reviews, written down rather than invented:
+  - `/feedback/entities` stays empty: account.test.ts's accepted verdicts pin it, so changing it is voc-eval's call;
+  - the summary's daily series stays empty (the reviews carry no date);
+  - the channel, tag, dimension, category, subcategory, sentiment, usefulness, rating and urgent filters are not
+    applied (the reviews carry none of those fields, so the handler would count none of them under such a filter, or
+    all of them under `category=other`; no case sets one today);
+  - the dimensions metric answers a key no dimension holds where the handler refuses it (older behaviour, pinned by an
+    accepted test).
+
+### Tests
+
+- `lambda/stream/src/evals/account-breakdown.test.ts` (new): the four breakdowns and the summary for a case's reviews,
+  the sources most first (the fixture lists the minority source first), red before the fix; a `source` filter (a
+  comma list too) counting only its sources' reviews, in the feedback list as in the metrics; a case with no reviews unchanged, and an unknown metric not found.
+  account.test.ts's parity test ("only the feedback list and the summary" change) still holds, as it compares the exact
+  routes and the metrics are a template; its title is narrower than the account now is, and it is left as it was (its
+  verdict is accepted).
+
+### Tenet check
+
+- **Advanced:** 7 (cost-optimised: a model comparison on a case with reviews measures the model, not an account whose
+  numbers disagree with each other).
+- 1-6 and D1-D8 untouched: test tooling only, nothing deployed changes.
+- **What it is not:** no change to the assistant or its tools; the reviews carry no sentiment, category or persona, so
+  the breakdowns say what the handler would for such reviews, not invented labels.
+
 ## [7.259.00] - 2026-12-03
 
 The project gate's two audits of a member platform admin's elevation are pinned by registered tests: the gap voc-eval
