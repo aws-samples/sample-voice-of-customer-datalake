@@ -504,6 +504,16 @@ def _renamed(gone: Sequence[Note], claims: Sequence[Note], refreshed: Collection
     return sorted([n for n in claims if n.key not in taken] + [f.edit for f in pairs], key=_order), pairs, left
 
 
+def _contradicts(claim: str, kept: str) -> bool:
+    """(the Mac's b- check of 7.229.00) Whether a flagged pair reads "contradicts": ``opposes`` and not the
+    ``same_fact``. When the two say the same fact by 7.218.00's evidence and oppose by its rules too ("All logic lives
+    in ops.py; __init__.py ... holds no logic" against "... __init__.py, which holds no logic"), the lexicon cannot tell
+    a contradiction from a rewording, so the pair reads as differing (7.231.00's heading: the approver checks whether
+    it adds or replaces): still flagged, with the same weight, never applied and never "said again". Four rules that
+    tried to decide it by shared words each missed a real contradiction or opposed a rewording (review rounds)."""
+    return opposes(claim, kept) and not same_fact(claim, kept)
+
+
 def _against_each(contradicted: Sequence[Flagged], held: Sequence[Note], since: int) -> list[Flagged]:
     """(KB P2) Each refreshed claim flagged against every kept claim on its subject (``_document`` names one), with
     ``since``; a flag against a person's edit as it is."""
@@ -516,7 +526,7 @@ def _against_each(contradicted: Sequence[Flagged], held: Sequence[Note], since: 
         if flag.edit.id in held_ids:
             # (each pair says whether its claims oppose: the subject is contested when any do, but a claim beside the
             # opposing one may only differ from the kept claim)
-            flags.extend(Flagged(flag.claim, kept, since, opposes(flag.claim.claim, kept.claim))
+            flags.extend(Flagged(flag.claim, kept, since, _contradicts(flag.claim.claim, kept.claim))
                          for kept in by_subject[flag.claim.subject])
         else:
             flags.append(flag)

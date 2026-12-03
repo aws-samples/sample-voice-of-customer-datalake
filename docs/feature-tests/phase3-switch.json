@@ -10627,6 +10627,117 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.244.00",
+      "aliases": [
+        "7.244.0"
+      ],
+      "title": "A refreshed claim that is the same fact as a kept one, though 7.218.00's rules read it as opposing, is flagged as differing, not as contradicting (the Mac's b- check of 7.229.00, run 01M8W1GS: calcul…",
+      "source": {
+        "changelog": "7.244.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_opposes_claims.py::test_the_b_checks_module_layout_pair_reads_as_differing",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/155",
+          "accepted_at": "800d303ba",
+          "digest": "7f4df96ecf57500f22cf15fa808aa21f5102dc9179a1bbaceb003a40f96af7af",
+          "verdict": "docs/test-verdicts/7.244.00/pytest-bf33ba6a43fa.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_opposes_claims.py::test_the_b_checks_module_layout_pair_does_not_oppose"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_opposes_claims.py::test_the_b_checks_module_layout_pair_stays_flagged_and_unapplied",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/155",
+          "accepted_at": "800d303ba",
+          "digest": "7f4df96ecf57500f22cf15fa808aa21f5102dc9179a1bbaceb003a40f96af7af",
+          "verdict": "docs/test-verdicts/7.244.00/pytest-fa53db818938.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_opposes_claims.py::test_the_b_checks_module_layout_pair_is_said_again_not_flagged"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_opposes_claims.py::test_the_opposition_rules_are_7_218s",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/155",
+          "accepted_at": "800d303ba",
+          "digest": "7f4df96ecf57500f22cf15fa808aa21f5102dc9179a1bbaceb003a40f96af7af",
+          "verdict": "docs/test-verdicts/7.244.00/pytest-65c86b0adccd.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_opposes_claims.py::test_a_real_contradiction_still_opposes[a-negation]"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_opposes_claims.py::test_a_contradiction_that_is_not_the_same_fact_still_reads_contradicts",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/155",
+          "accepted_at": "800d303ba",
+          "digest": "7f4df96ecf57500f22cf15fa808aa21f5102dc9179a1bbaceb003a40f96af7af",
+          "verdict": "docs/test-verdicts/7.244.00/pytest-ca2b194f5bd9.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_opposes_claims.py::test_a_clause_opposes_the_clause_it_corresponds_to[swapped-negations]"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_opposes_claims.py::test_the_b_checks_what_is_tested_pair_reads_as_differing",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/155",
+          "accepted_at": "800d303ba",
+          "digest": "7f4df96ecf57500f22cf15fa808aa21f5102dc9179a1bbaceb003a40f96af7af",
+          "verdict": "docs/test-verdicts/7.244.00/pytest-af47a6d973ce.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_opposes_claims.py::test_a_real_contradiction_is_never_said_again_nor_applied[logic-in-init]",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/155",
+          "accepted_at": "800d303ba",
+          "digest": "7f4df96ecf57500f22cf15fa808aa21f5102dc9179a1bbaceb003a40f96af7af",
+          "verdict": "docs/test-verdicts/7.244.00/pytest-2fddd077764e.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_opposes_claims.py::test_a_disagreement_as_strong_as_the_agreement_still_opposes"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_opposes_claims.py::test_the_differing_mark_is_kept_in_pack_json",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/155",
+          "accepted_at": "800d303ba",
+          "digest": "7f4df96ecf57500f22cf15fa808aa21f5102dc9179a1bbaceb003a40f96af7af",
+          "verdict": "docs/test-verdicts/7.244.00/pytest-8d811b7a76b7.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_opposes_claims.py::test_a_rewording_joined_by_a_comma_does_not_oppose"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_opposes_claims.py::test_a_rewording_that_does_not_oppose_is_still_said_again",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/155",
+          "accepted_at": "800d303ba",
+          "digest": "7f4df96ecf57500f22cf15fa808aa21f5102dc9179a1bbaceb003a40f96af7af",
+          "verdict": "docs/test-verdicts/7.244.00/pytest-4b8a97d86800.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-b/author",
+          "replaces": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_opposes_claims.py::test_a_negation_whose_words_a_stronger_clause_agrees_on_is_not_seen"
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

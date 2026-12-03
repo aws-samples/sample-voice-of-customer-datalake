@@ -18,6 +18,67 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.244.00] - 2026-12-02
+
+A refreshed claim that is the same fact as a kept one, though 7.218.00's rules read it as opposing, is flagged as
+differing, not as contradicting (the Mac's b- check of 7.229.00, run 01M8W1GS: calculator v10 flagged *module layout*,
+"All logic lives in calculator/ops.py; \_\_init\_\_.py only re-exports names and holds no logic.", as contradicting
+v8's "All operations are defined in calculator/ops.py and re-exported by the package \_\_init\_\_.py, which holds no
+logic of its own.": the two say the same thing).
+
+### Fixed
+
+- **What went wrong:** 7.218.00's `opposes` (`knowledge/reduce.py`) fires on this pair: v10's first clause says
+  *logic* un-negated where v8's one clause negates it (rule a), and v10 quantifies it {all, none} against v8's
+  {none} (rule b). The pair is also the same fact by 7.218.00's evidence (`same_fact`: a shared path, shared words,
+  no numbers). An opposing pair read "contradicts".
+- **A pair that opposes and is the same fact reads "differs"** (`_contradicts`, used where each flag's `opposed` is
+  set): 7.231.00's "Flagged for review: differs from version N's claim on this subject: check whether it adds to it or
+  replaces it (edit the kept claim either way); not applied". Still flagged, with the same weight; never applied;
+  never "said again". A pair that opposes and is not the same fact still reads "contradicts".
+- **Why not a sharper rule:** four rules that tried to tell such a pair from a contradiction by shared words, each
+  in a review round, either missed a real contradiction 7.218.00 caught ("ops.py holds no state; cache.py holds
+  state." against the swapped claim; a negation or a quantifier in a side clause; "integration tests do not run in
+  CI" against "unit and integration tests run in CI"; "\_\_init\_\_.py holds no logic" against "logic lives … in
+  \_\_init\_\_.py") or opposed a rewording joined by a comma. Opposition and the same fact together are what the
+  lexicon knows; which one wins is the approver's to read, which is what "differs" asks. `opposes` itself is 7.218.00's,
+  unchanged.
+- The run's other flag, tests v8's *what is tested* (a compatible claim that adds the divide case), already reads
+  "differs" since 7.231.00: pinned by a test of that pair here.
+
+### Tests
+
+- `knowledge/test/test_reduce_opposes_claims.py` (new), on the run's pairs and the review rounds' cases:
+  - `test_the_b_checks_module_layout_pair_reads_as_differing`: red before ("contradicts");
+  - `test_the_b_checks_module_layout_pair_stays_flagged_and_unapplied`;
+  - `test_the_opposition_rules_are_7_218s` (the pair opposes and is the same fact, both unchanged);
+  - `test_a_contradiction_that_is_not_the_same_fact_still_reads_contradicts`;
+  - `test_a_real_contradiction_is_never_said_again_nor_applied`: the four cases the review rounds found, each still
+    flagged, never listed as a rewording, the kept claim standing;
+  - `test_the_differing_mark_is_kept_in_pack_json`; `test_a_rewording_that_does_not_oppose_is_still_said_again`;
+  - `test_the_b_checks_what_is_tested_pair_reads_as_differing`.
+- The knowledge tests pass (291), 7.218.00's and 7.231.00's suites among them, unchanged. The one-part breaks turn a
+  test red at its own assertion: `_contradicts` as `opposes` alone (the code before) and as "not the same fact" alone.
+
+### Open
+
+- A real contradiction that is also the same fact by 7.218.00's evidence now reads "differs", not "contradicts": the
+  heading asks the approver to check, it stays flagged and is never applied; only the word "contradicts" is not
+  claimed. Telling the two apart needs more than shared words (the claims' subjects), a follow-up if a live check
+  shows one.
+- Pinned by no registered test (the evaluator's note): `not` dropped from the opposition lexicon passes all 8; of the
+  real-contradiction cases only `[logic-in-init]` is registered.
+- The decision record opens with its working number (7.233.00); it is this release, 7.244.00.
+
+### Tenet check
+
+- **Held:** 2 (a flag says what its evidence shows: "contradicts" only when the claims oppose and are not the same
+  fact; "differs" when the evidence conflicts, for the approver to decide); D4 (the kept and the refreshed claim side
+  by side, with their citations, as before); 4 and 7 (the server's rule; no new resource or call).
+- 1, 3, 5, 6, D1-D3 and D5-D8 untouched.
+- **What it is not:** no change to `opposes`, `same_fact`, what is flagged or what is applied; only the heading of a
+  flagged pair whose evidence conflicts.
+
 ## [7.243.00] - 2026-12-03
 
 A real-model run of the assistant eval harness now reaches no backend but the model. The Mac's calibration of
