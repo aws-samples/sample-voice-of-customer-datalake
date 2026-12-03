@@ -18,6 +18,26 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.262.00] - 2026-12-03
+
+Tooling only: a test of the eval harness now pins what it names. `account-breakdown.test.ts`'s third test ("leaves the
+breakdowns of a case with no reviews as the quiet account answers them, …") compared only `sources`, which is `{}`
+either way, so removing the quiet-account branch (`if (rows.length === 0) return ACCOUNT;` in `evals/account.ts`)
+passed all three tests (voc-eval's 7.260.00 review, 21:00). It now compares `sentiment` too: the quiet account answers
+`{total: 0, breakdown: {}, percentages: {}}`, while the computed path would answer four zero labels.
+
+### Tests
+
+- `lambda/stream/src/evals/account-breakdown.test.ts`, the third test: `sentiment` beside `sources` and the unknown
+  metric. Green as it is; with the quiet-account branch removed, red at its own assertion (`breakdown` and
+  `percentages` with the four labels instead of `{}`), the other two green. This edits a file whose three 7.260.00
+  tests are accepted, so their digests change: voc-eval re-records them under 7.260.00.
+
+### Tenet check
+
+- 1-7 and D1-D8 untouched: a test only; nothing deployed changes.
+- **What it is not:** no change to the account, the runner or any case.
+
 ## [7.261.00] - 2026-12-03
 
 A mapper's claim that the repository has no CI file is checked against the repository, and a `.github/` file it

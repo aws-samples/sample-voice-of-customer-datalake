@@ -1,12 +1,12 @@
 ---
 item: 7.260.00
 test: voc-datalake/lambda/stream/src/evals/account-breakdown.test.ts::a case's reviews in the breakdowns > counts only the reviews of the sources a call filters on (a comma list too), the feedback list as the metrics, and none for a source the case has none of
-digest: 4b9d6ad4f1e679249ced28a57bcfe53366a2bfbdc9e01f51af186066f1c2416f
+digest: 0c03df32ecd6d9e06999bc268f0fcdbceb18b5ecfea825aa635f8d2d945d5471
 verdict: ACCEPT
-evaluator: voc-eval/174
+evaluator: voc-eval/176
 author: voc-mp-c/author
-sha: 7dca3a827
-tree: 9b0bdb188bc7ef5ab67483889bfd9d2303dc1442
+sha: 9316f53df
+tree: e04378a022f23943c1278818e94d65980865490b
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ In the eval harness's account, a case with reviews has them in the breakdown met
 bash scripts/pinned.sh npx --prefix voc-datalake/lambda/stream vitest run --root voc-datalake/lambda/stream src/evals/account-breakdown.test.ts -t '^a case'"'"'s reviews in the breakdowns > counts only the reviews of the sources a call filters on \(a comma list too\), the feedback list as the metrics, and none for a source the case has none of$'
 ```
 
-Every run below is this command (the three green runs with `--reporter=verbose` added: the same selection), from the root of a scratch tree whose `voc-datalake` was made equal to the carry's staged tree (the `tree` above). The author's tree was not edited. Recorded at 7dca3a827, the carry's base.
+Every run below is this command (the three green runs with `--reporter=verbose` added: the same selection), from the root of a scratch tree whose `voc-datalake` was made equal to the carry's staged tree (the `tree` above). The author's tree was not edited. Recorded at 9316f53df, the carry's base.
 
 ## Break
 
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lambda/stream/src/evals/account.ts b/voc-datalake/lamb
 ## Red
 
 ```
-     × counts only the reviews of the sources a call filters on (a comma list too), the feedback list as the metrics, and none for a source the case has none of 11ms
+     × counts only the reviews of the sources a call filters on (a comma list too), the feedback list as the metrics, and none for a source the case has none of 15ms
  Test Files  1 failed (1)
       Tests  1 failed | 2 skipped (3)
  FAIL  src/evals/account-breakdown.test.ts > a case's reviews in the breakdowns > counts only the reviews of the sources a call filters on (a comma list too), the feedback list as the metrics, and none for a source the case has none of
@@ -79,13 +79,13 @@ After `account.ts` was copied back and compared byte-identical to the staged fil
 ```
 
 ```
- ✓ src/evals/account-breakdown.test.ts > a case's reviews in the breakdowns > counts only the reviews of the sources a call filters on (a comma list too), the feedback list as the metrics, and none for a source the case has none of 7ms
+ ✓ src/evals/account-breakdown.test.ts > a case's reviews in the breakdowns > counts only the reviews of the sources a call filters on (a comma list too), the feedback list as the metrics, and none for a source the case has none of 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 2 skipped (3)
 ```
 
 ```
- ✓ src/evals/account-breakdown.test.ts > a case's reviews in the breakdowns > counts only the reviews of the sources a call filters on (a comma list too), the feedback list as the metrics, and none for a source the case has none of 3ms
+ ✓ src/evals/account-breakdown.test.ts > a case's reviews in the breakdowns > counts only the reviews of the sources a call filters on (a comma list too), the feedback list as the metrics, and none for a source the case has none of 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 2 skipped (3)
 ```

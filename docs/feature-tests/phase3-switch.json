@@ -13850,9 +13850,9 @@
           "file": "voc-datalake/lambda/stream/src/evals/account-breakdown.test.ts",
           "name": "a case's reviews in the breakdowns > answers sources, categories, sentiment and personas for the reviews, as the metrics handler would, so they add up to the summary",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/174",
-          "accepted_at": "7dca3a827",
-          "digest": "4b9d6ad4f1e679249ced28a57bcfe53366a2bfbdc9e01f51af186066f1c2416f",
+          "accepted_by": "voc-eval/176",
+          "accepted_at": "9316f53df",
+          "digest": "0c03df32ecd6d9e06999bc268f0fcdbceb18b5ecfea825aa635f8d2d945d5471",
           "verdict": "docs/test-verdicts/7.260.00/vitest-915e120f12c7.md",
           "rejections": [],
           "replaced_by": "voc-mp-c/author",
@@ -13864,9 +13864,9 @@
           "file": "voc-datalake/lambda/stream/src/evals/account-breakdown.test.ts",
           "name": "a case's reviews in the breakdowns > leaves the breakdowns of a case with no reviews as the quiet account answers them, and an unknown metric not found",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/174",
-          "accepted_at": "7dca3a827",
-          "digest": "4b9d6ad4f1e679249ced28a57bcfe53366a2bfbdc9e01f51af186066f1c2416f",
+          "accepted_by": "voc-eval/176",
+          "accepted_at": "9316f53df",
+          "digest": "0c03df32ecd6d9e06999bc268f0fcdbceb18b5ecfea825aa635f8d2d945d5471",
           "verdict": "docs/test-verdicts/7.260.00/vitest-06312b81e74a.md",
           "rejections": []
         },
@@ -13876,9 +13876,9 @@
           "file": "voc-datalake/lambda/stream/src/evals/account-breakdown.test.ts",
           "name": "a case's reviews in the breakdowns > counts only the reviews of the sources a call filters on (a comma list too), the feedback list as the metrics, and none for a source the case has none of",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/174",
-          "accepted_at": "7dca3a827",
-          "digest": "4b9d6ad4f1e679249ced28a57bcfe53366a2bfbdc9e01f51af186066f1c2416f",
+          "accepted_by": "voc-eval/176",
+          "accepted_at": "9316f53df",
+          "digest": "0c03df32ecd6d9e06999bc268f0fcdbceb18b5ecfea825aa635f8d2d945d5471",
           "verdict": "docs/test-verdicts/7.260.00/vitest-8adda9a8f27f.md",
           "rejections": [],
           "replaced_by": "voc-mp-c/author",
@@ -14124,6 +14124,29 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.262.00",
+      "aliases": [
+        "7.262.0"
+      ],
+      "title": "Tooling only: a test of the eval harness now pins what it names.",
+      "source": {
+        "changelog": "7.262.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "A test only: account-breakdown.test.ts's third test compares the quiet account's sentiment beside its sources, so removing the quiet-account branch in evals/account.ts turns it red at its own assertion (it passed before). No production code, no eval code and no case changes; the deployed bundles reach nothing in src/evals. The strengthened test is 7.260.00's, re-recorded there by the evaluator.",
+        "proposed_by": "voc-mp-c/author",
+        "reviewed_by": "voc-eval/176",
+        "reviewed_at": "9316f53df"
+      }
     }
   ]
 }

@@ -59,7 +59,9 @@ describe('a case\'s reviews in the breakdowns', () => {
     const { deps } = evalToolDeps(quiet);
     const get = (metric: string) => deps.invoke({ fn: 'metrics', method: 'GET', path: `/metrics/${metric}`, resource: '/metrics/{proxy+}' },
       { sub: 's' }).catch(settled);
-    expect([await get('sources'), await get('nonsense')]).toStrictEqual([
-      { period_days: 30, is_partial: false, sources: {} }, new AssistantToolError('not_found', 'Not found.')]);
+    expect([await get('sources'), await get('sentiment'), await get('nonsense')]).toStrictEqual([
+      { period_days: 30, is_partial: false, sources: {} },
+      { period_days: 30, is_partial: false, total: 0, breakdown: {}, percentages: {} },
+      new AssistantToolError('not_found', 'Not found.')]);
   });
 });
