@@ -369,6 +369,11 @@ JOB_WORK_ROUTES: Final = frozenset({
     ('DELETE', f'{_P}/jobs/<job_id>'), ('POST', f'{_P}/feedback-preview'), ('POST', f'{_P}/personas/import'),
     ('POST', f'{_P}/documents/merge'),
 })
+#: Persona generation and research (3h-S8, the second half of part 5): the no-feedback pre-check reads the request's
+#: scope's feedback, a start asking for the feedback boards' requests is a 400 there (the boards' one table is the
+#: deployment's), the job row is there and the worker's event (or the research state machine's input) names the
+#: workspace; the persona generator and the research steps run there, and so does research's synchronous fallback.
+PERSONA_RESEARCH_ROUTES: Final = frozenset({('POST', f'{_P}/personas/generate'), ('POST', f'{_P}/research')})
 
 #: The route families threaded after 3h-S3a, each proved by an isolation suite of its own (the file named), so the
 #: core routes' suite (test_project_routes_workspace.py) covers exactly ``THREADED_ROUTES`` minus these.
@@ -385,6 +390,7 @@ THREADED_FAMILIES: Final[dict[str, frozenset[tuple[str, str]]]] = {
     'test_document_assists_workspace.py': DOC_ASSIST_ROUTES,
     'test_generator_routes_workspace.py': GENERATOR_ROUTES,
     'test_job_work_routes_workspace.py': JOB_WORK_ROUTES,
+    'test_persona_research_routes_workspace.py': PERSONA_RESEARCH_ROUTES,
 }
 
 #: The routes that act in the request's workspace (3h-S3a; the product routes since 3h-S3b, the decisions, the
@@ -445,11 +451,10 @@ NOT_YET: Final[dict[tuple[str, str], str]] = {
               ('DELETE', f'{_PROTO}/drafts/<draft_id>'), ('GET', f'{_PROTO}/outline'),
               ('GET', f'{_PROTO}/walkthrough'), ('PUT', f'{_PROTO}/walkthrough'),
               ('POST', f'{_PROTO}/walkthrough/draft'), ('POST', f'{_P}/build-prototype')),
-    # The jobs and the assists (the job list and status and the Product tab's extract since 3h-S8's part 1, the three
-    # feedback assists since its part 2, a document's persona review and "Revise from comments" since its part 3, the
-    # PRD / PR-FAQ, the product report and a decision's Pursue since its part 4, a job's delete, the live count, the
-    # persona import and a documents merge since its part 5).
-    **_family('3h-S8', ('POST', f'{_P}/personas/generate'), ('POST', f'{_P}/research')),
+    # (3h-S8, the jobs and the assists, has left whole: the job list and status and the Product tab's extract in its
+    # part 1, the three feedback assists in its part 2, a document's persona review and "Revise from comments" in its
+    # part 3, the PRD / PR-FAQ, the product report and a decision's Pursue in its part 4, a job's delete, the live
+    # count, the persona import, a documents merge, persona generation and research in its part 5.)
 }
 #: The reads that resolve fresh anyway: the member picker answers addresses, so a member removed a moment ago in
 #: another container must not list them.
@@ -1121,11 +1126,13 @@ def _start_persona_generation(project_id: str, body: dict) -> dict:
         # Feedback-board requests as a separate evidence source (opt-in, shared/feature_request_context.py).
         **feature_request_context.evidence_options(body),
     }
+    workspace = _request_scope().workspace
+    _refuse_board_requests_in_a_workspace(filters, workspace=workspace)
     # 400 before any job row or invoke when nothing matches (F1): the job
     # would only fail with this same message after the caller had moved on.
     job_id = _started_job(
         project_id, 'generate_personas', 'filters', filters, ttl_minutes=30*24*60,
-        precheck=lambda: ensure_persona_feedback(filters),
+        precheck=lambda: ensure_persona_feedback(filters, workspace=workspace),
     )
     invoke_lambda_async(PERSONA_GENERATOR_FUNCTION, _job_event({
         'project_id': project_id,
@@ -1133,6 +1140,14 @@ def _start_persona_generation(project_id: str, body: dict) -> dict:
         'filters': filters
     }))
     return {'success': True, 'job_id': job_id, 'status': 'running', 'message': 'Persona generation started.'}
+
+
+def _refuse_board_requests_in_a_workspace(config: dict, *, workspace: WorkspaceScope | None) -> None:
+    """A persona generation's or research's 400 before any job when, in a workspace, its body asks for the feedback
+    boards' requests: their one table (voc-feature-requests) is the deployment's, with no workspace path yet (the
+    workers skip them there too, shared/feature_request_context.py ``config_context``)."""
+    if workspace is not None and feature_request_context.wants_feature_requests(config):
+        raise ValidationError(feature_request_context.EVIDENCE_NOT_IN_WORKSPACE_MESSAGE)
 
 
 # ============================================
@@ -1182,15 +1197,18 @@ def api_run_research(project_id: str):
         category_access.SCOPE_CONFIG_KEY: _caller_category_scope(),
     }
     state_machine_arn = os.environ.get('RESEARCH_STATE_MACHINE_ARN', '')
+    workspace = _request_scope().workspace
+    _refuse_board_requests_in_a_workspace(research_config, workspace=workspace)
     # The methodology is read before anything starts: a failed read is a 500 with no job and no paid run.
     # Research reads personas only when some are selected: say so when it runs without.
-    assessment = methodology.assess('research', _methodology_items(project_id, workspace=_request_scope().workspace),
+    assessment = methodology.assess('research', _methodology_items(project_id, workspace=workspace),
                                     used={'personas': bool(research_config['selected_persona_ids'])})
     # 400 before any job row or execution when nothing matches (F1). Only on the
     # Step Functions path: the fallback (run_research) makes its own check.
     job_id = _started_job(
         project_id, 'research', 'research_config', research_config, status='pending',
-        precheck=(lambda: ensure_research_feedback(research_config)) if state_machine_arn else None,
+        precheck=(lambda: ensure_research_feedback(research_config, workspace=workspace)) if state_machine_arn
+        else None,
     )
 
     if state_machine_arn:
@@ -1203,7 +1221,7 @@ def api_run_research(project_id: str):
     else:
         answer = run_research(
             project_id, body,
-            category_scope=research_config[category_access.SCOPE_CONFIG_KEY],
+            category_scope=research_config[category_access.SCOPE_CONFIG_KEY], workspace=workspace,
         )
         return {**answer, 'methodology': assessment}
 

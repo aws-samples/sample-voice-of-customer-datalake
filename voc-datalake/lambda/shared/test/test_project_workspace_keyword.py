@@ -221,7 +221,11 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +1 (3h-S8, part 5): the avatar wrapper (`generate_persona_avatar`) takes a required workspace (the import's is
     # its job's): its own literal leaves (-1), its two deployment callers name it, the persona generation (its part
     # is later) and the avatars' assist (3h-S6) (+2).
-    'lambda/api/projects.py': 38,
+    # -20 (3h-S8, the second half of part 5): the persona generation takes its job's scope (-13: its feedback read,
+    # labels, names to avoid, kept personas, the clear's three, the persona keys, the avatar, the writable check and
+    # the save's three), its two pre-checks the request's (-2), and the research fallback the request's (-5:
+    # `get_project`, its feedback, labels, keys and counted create).
+    'lambda/api/projects.py': 18,
     # +6 -4 (3h-S1b): the job row (`create_job` in `_started_job`), the project assist (`assist_jobs.start`) and the
     # four decision routes name the deployment; the four `version_html` calls pass their PrototypeStore's
     # `store.workspace` (the S1 follow-up).
@@ -265,11 +269,7 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +1 (3h-S1b): the deployment's upload (`projects/…`), handed to `_extract_document`; a workspace's upload passes
     # the workspace id its key and claim named.
     'lambda/product_doc_extractor/handler.py': 1,
-    # +15 (3h-S1b): each step's job status and the completed notice; a step is refused in a workspace before it runs
-    # (`require_deployment(event_scope(event), PROJECT_JOB_WORK_STORE)`), the error step passes the run's scope.
-    # +2 (3h-S8, part 2): the feedback window's and the prompt labels' keywords name the deployment (the research
-    # job is a later part).
-    'lambda/research/research_step_handler.py': 20,
+    # (3h-S8, the second half of part 5: research_step_handler.py's 20 left: every step runs in its run's scope.)
     # +2 (3h-S1b): the company library's META and read.
     'lambda/shared/company_personas_routes.py': 2,
     # +1 (7.148.00): a deployment project's delete removes its review links (`delete_deployment_link`, the link row's

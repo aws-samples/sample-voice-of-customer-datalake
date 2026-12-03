@@ -29,7 +29,6 @@ from boto3.dynamodb.conditions import Key
 from shared.agentic_search import AgenticSearchOutcome
 from shared.derivation import build_derivation
 from shared.persona_context import personas_prompt_context
-from shared.project_keys import NotPerWorkspaceError
 from shared.prompts import get_response_language_instruction
 from shared.test.instrumentation_fixtures import assert_handler_wrapped, assert_tracer_wrapped
 from shared.ws_repo import WorkspaceScope
@@ -154,7 +153,7 @@ class TestFeedbackContextWrapper:
         table = object()
         with patch('research_step_handler._get_feedback_table', return_value=table), \
                 patch('research_step_handler._get_feedback_context', return_value=['x']) as shared:
-            assert rsh.get_feedback_context({'f': 1}) == ['x']
+            assert rsh.get_feedback_context({'f': 1}, workspace=None) == ['x']
         shared.assert_called_once_with(table, {'f': 1}, 100, workspace=None)
 
 
@@ -162,7 +161,7 @@ class TestProjectItems:
     def test_queries_the_project_partition(self) -> None:
         table = MagicMock()
         table.query.return_value = {'Items': [{'sk': 'A'}]}
-        assert rsh._project_items(table, 'p9') == [{'sk': 'A'}]
+        assert rsh._project_items(table, 'p9', workspace=None) == [{'sk': 'A'}]
         table.query.assert_called_once_with(KeyConditionExpression=Key('pk').eq('PROJECT#p9'))
 
     def test_every_page_is_read(self) -> None:
@@ -171,7 +170,7 @@ class TestProjectItems:
             {'Items': [{'sk': 'A'}], 'LastEvaluatedKey': {'pk': 'PROJECT#p9', 'sk': 'A'}},
             {'Items': [{'sk': 'B'}]},
         ]
-        assert rsh._project_items(table, 'p9') == [{'sk': 'A'}, {'sk': 'B'}]
+        assert rsh._project_items(table, 'p9', workspace=None) == [{'sk': 'A'}, {'sk': 'B'}]
         assert table.query.call_args_list[1].kwargs == {
             'KeyConditionExpression': Key('pk').eq('PROJECT#p9'),
             'ExclusiveStartKey': {'pk': 'PROJECT#p9', 'sk': 'A'},
@@ -180,7 +179,7 @@ class TestProjectItems:
     def test_the_walk_stops_at_the_page_ceiling_and_warns(self, log: MagicMock) -> None:
         table = MagicMock()
         table.query.return_value = {'Items': [{'sk': 'A'}], 'LastEvaluatedKey': {'pk': 'x', 'sk': 'A'}}
-        items = rsh._project_items(table, 'p9')
+        items = rsh._project_items(table, 'p9', workspace=None)
         assert table.query.call_count == rsh.MAX_PROJECT_ITEM_PAGES
         assert len(items) == rsh.MAX_PROJECT_ITEM_PAGES
         log.warning.assert_called_once_with(
@@ -191,7 +190,7 @@ class TestProjectItems:
     def test_a_response_without_items_is_empty(self) -> None:
         table = MagicMock()
         table.query.return_value = {}
-        assert rsh._project_items(table, 'p9') == []
+        assert rsh._project_items(table, 'p9', workspace=None) == []
 
     @pytest.mark.parametrize(('item', 'expected'), [
         ({'sk': 'DOC#1'}, 'DOC#1'), ({'sk': 5}, ''), ({}, ''),
@@ -213,7 +212,7 @@ class TestSelectedPersonas:
     @pytest.mark.parametrize(('ids', 'table'), [([], _table([PERSONA])), (['a'], None)])
     def test_nothing_selected_or_no_table_reads_nothing(self, job_status: MagicMock,
                                                         ids: list, table: Any) -> None:
-        assert rsh._selected_personas_context(table, P, J, ids) == ('', [])
+        assert rsh._selected_personas_context(table, P, J, ids, workspace=None) == ('', [])
         job_status.assert_not_called()
         if table is not None:
             table.query.assert_not_called()
@@ -224,7 +223,7 @@ class TestSelectedPersonas:
         no_sk = {'persona_id': 'a', 'name': 'Nosk'}
         table = _table([PERSONA, other, not_a_persona, no_sk])
 
-        context, used = rsh._selected_personas_context(table, P, J, ['a'])
+        context, used = rsh._selected_personas_context(table, P, J, ['a'], workspace=None)
 
         assert context == personas_prompt_context([PERSONA], header='## Selected Personas')
         assert context.startswith('## Selected Personas\n\n')
@@ -233,13 +232,13 @@ class TestSelectedPersonas:
 
     def test_a_blank_persona_id_is_not_recorded(self, job_status: MagicMock) -> None:
         blank = {'sk': 'PERSONA#x', 'persona_id': '', 'name': 'Blank'}
-        context, used = rsh._selected_personas_context(_table([blank, PERSONA]), P, J, ['', 'a'])
+        context, used = rsh._selected_personas_context(_table([blank, PERSONA]), P, J, ['', 'a'], workspace=None)
         assert 'Blank' in context
         assert used == ['a']
         assert job_status.call_count == 1
 
     def test_no_match_is_empty_after_the_status(self, job_status: MagicMock) -> None:
-        assert rsh._selected_personas_context(_table([PERSONA]), P, J, ['zzz']) == ('', [])
+        assert rsh._selected_personas_context(_table([PERSONA]), P, J, ['zzz'], workspace=None) == ('', [])
         job_status.assert_called_once_with(P, J, 'running', 17, 'fetching_personas', workspace=None)
 
 
@@ -251,30 +250,31 @@ class TestSelectedDocuments:
     @pytest.mark.parametrize(('ids', 'table'), [([], _table([_doc('DOC#1', '1')])), (['1'], None)])
     def test_nothing_selected_or_no_table_reads_nothing(self, job_status: MagicMock,
                                                         ids: list, table: Any) -> None:
-        assert rsh._selected_documents_context(table, P, J, ids) == ('', [])
+        assert rsh._selected_documents_context(table, P, J, ids, workspace=None) == ('', [])
         job_status.assert_not_called()
 
     @pytest.mark.parametrize('prefix', ['DOC#', 'RESEARCH#', 'PRD#', 'PRFAQ#'])
     def test_every_document_kind_is_read(self, job_status: MagicMock, prefix: str) -> None:
         table = _table([_doc(f'{prefix}1', '1', title='T', document_type='prd', content='body')])
-        context, sources = rsh._selected_documents_context(table, P, J, ['1'])
+        context, sources = rsh._selected_documents_context(table, P, J, ['1'], workspace=None)
         assert context == '## Reference Documents\n\n### T (PRD)\n\nbody\n\n---\n\n'
         assert sources == [{'document_id': '1', 'role': 'reference'}]
         job_status.assert_called_once_with(P, J, 'running', 18, 'fetching_documents', workspace=None)
 
     def test_a_bare_document_reads_untitled_doc_with_no_body(self, job_status: MagicMock) -> None:
-        context, _ = rsh._selected_documents_context(_table([_doc('DOC#1', '1')]), P, J, ['1'])
+        context, _ = rsh._selected_documents_context(_table([_doc('DOC#1', '1')]), P, J, ['1'], workspace=None)
         assert context == '## Reference Documents\n\n### Untitled (DOC)\n\n\n\n---\n\n'
         assert job_status.call_count == 1
 
     def test_unselected_or_foreign_items_are_skipped(self, job_status: MagicMock) -> None:
         table = _table([_doc('PERSONA#1', '1'), _doc('DOC#2', '2'), {'document_id': '1'}])
-        assert rsh._selected_documents_context(table, P, J, ['1']) == ('', [])
+        assert rsh._selected_documents_context(table, P, J, ['1'], workspace=None) == ('', [])
         assert job_status.call_count == 1
 
     def test_three_documents_and_5000_characters_each(self, job_status: MagicMock) -> None:
         docs = [_doc(f'DOC#{i}', str(i), title=f'T{i}', content=str(i) * 5001) for i in range(4)]
-        context, sources = rsh._selected_documents_context(_table(docs), P, J, ['0', '1', '2', '3'])
+        context, sources = rsh._selected_documents_context(_table(docs), P, J, ['0', '1', '2', '3'],
+                                                           workspace=None)
         expected = '## Reference Documents\n\n' + ''.join(
             f'### T{i} (DOC)\n\n{str(i) * 5000}\n\n---\n\n' for i in range(3)
         )
@@ -284,7 +284,7 @@ class TestSelectedDocuments:
 
     def test_a_blank_document_id_is_used_but_not_recorded(self, job_status: MagicMock) -> None:
         context, sources = rsh._selected_documents_context(
-            _table([_doc('DOC#x', '', title='Blank')]), P, J, [''],
+            _table([_doc('DOC#x', '', title='Blank')]), P, J, [''], workspace=None,
         )
         assert '### Blank (DOC)' in context
         assert sources == []
@@ -295,14 +295,14 @@ class TestWebSearchContext:
     @pytest.mark.parametrize('flag', [False, 'true', 1, None])
     def test_only_a_real_true_searches(self, job_status: MagicMock, flag: Any) -> None:
         with patch('research_step_handler.is_web_search_configured') as configured:
-            assert rsh._web_search_context(P, J, {'use_web_search': flag}, 's') == ('', [])
+            assert rsh._web_search_context(P, J, {'use_web_search': flag}, 's', workspace=None) == ('', [])
         configured.assert_not_called()
         job_status.assert_not_called()
 
     def test_unconfigured_warns_and_skips(self, job_status: MagicMock, log: MagicMock) -> None:
         with patch('research_step_handler.is_web_search_configured', return_value=False), \
                 patch('research_step_handler.run_agentic_web_search') as search:
-            assert rsh._web_search_context(P, J, {'use_web_search': True}, 's') == ('', [])
+            assert rsh._web_search_context(P, J, {'use_web_search': True}, 's', workspace=None) == ('', [])
         log.warning.assert_called_once_with(
             'use_web_search requested but web search is not configured; skipping')
         search.assert_not_called()
@@ -312,7 +312,8 @@ class TestWebSearchContext:
         outcome = AgenticSearchOutcome(context='CTX', queries=['q1', 'q2'], result_count=3)
         with patch('research_step_handler.is_web_search_configured', return_value=True), \
                 patch('research_step_handler.run_agentic_web_search', return_value=outcome) as search:
-            assert rsh._web_search_context(P, J, {'use_web_search': True}, 'hint') == ('CTX', ['q1', 'q2'])
+            assert rsh._web_search_context(P, J, {'use_web_search': True}, 'hint', workspace=None) == (
+                'CTX', ['q1', 'q2'])
         search.assert_called_once_with('', context_hint='hint')
         job_status.assert_called_once_with(P, J, 'running', 19, 'searching_web', workspace=None)
         log.info.assert_called_once_with('Web search grounding: 2 queries, 3 results')
@@ -320,7 +321,8 @@ class TestWebSearchContext:
     def test_a_failure_is_logged_and_degrades(self, job_status: MagicMock, log: MagicMock) -> None:
         with patch('research_step_handler.is_web_search_configured', return_value=True), \
                 patch('research_step_handler.run_agentic_web_search', side_effect=RuntimeError('x')):
-            assert rsh._web_search_context(P, J, {'use_web_search': True, 'question': 'Q'}, 's') == ('', [])
+            assert rsh._web_search_context(P, J, {'use_web_search': True, 'question': 'Q'}, 's',
+                                           workspace=None) == ('', [])
         log.exception.assert_called_once_with('Web search failed, continuing without web context')
         log.info.assert_not_called()
         assert job_status.call_count == 1
@@ -355,7 +357,7 @@ def initialize_stubs() -> Iterator[dict[str, MagicMock]]:
 
 
 def _initialize(config: dict) -> dict:
-    return rsh.step_initialize({'project_id': P, 'job_id': J, 'research_config': config})
+    return rsh.step_initialize({'project_id': P, 'job_id': J, 'research_config': config}, workspace=None)
 
 
 class TestStepInitialize:
@@ -367,7 +369,7 @@ class TestStepInitialize:
         initialize_stubs['fetch'].assert_called_once_with({
             'sources': [], 'categories': [], 'sentiments': [], 'days': 30,
             'date_basis': 'imported', 'category_scope': None,
-        }, limit=DEFAULT_FETCH_LIMIT)
+        }, limit=DEFAULT_FETCH_LIMIT, workspace=None)
         assert job_status.call_args_list == [
             _running(10, 'initializing'), _running(12, 'fetching_feedback'),
             _running(15, 'formatting_data'), _running(20, 'data_ready'),
@@ -392,7 +394,7 @@ class TestStepInitialize:
         initialize_stubs['fetch'].assert_called_once_with({
             'sources': ['s'], 'categories': ['c'], 'sentiments': ['n'], 'days': 7,
             'date_basis': 'review', 'category_scope': {'all': True},
-        }, limit=DEFAULT_FETCH_LIMIT)
+        }, limit=DEFAULT_FETCH_LIMIT, workspace=None)
 
     def test_no_feedback_stops_after_the_fetch(self, initialize_stubs: dict[str, MagicMock],
                                                job_status: MagicMock, scratch_s3: Any) -> None:
@@ -457,9 +459,9 @@ class TestStepInitialize:
             config = {'selected_persona_ids': ['a'], 'selected_document_ids': ['d', 'e']}
             result = _initialize(config)
 
-        personas.assert_called_once_with(table, P, J, ['a'])
-        documents.assert_called_once_with(table, P, J, ['d', 'e'])
-        web.assert_called_once_with(P, J, config, 'STATS')
+        personas.assert_called_once_with(table, P, J, ['a'], workspace=None)
+        documents.assert_called_once_with(table, P, J, ['d', 'e'], workspace=None)
+        web.assert_called_once_with(P, J, config, 'STATS', workspace=None)
         assert (result['personas_context'], result['documents_context']) == ('PERS', 'DOCS')
         assert (result['web_context'], result['web_search_queries']) == ('WEB', ['q'])
         assert result['derivation'] == build_derivation(
@@ -478,7 +480,7 @@ ANALYZE_EVENT = {
 class TestStepAnalyze:
     def test_progress_trail_inference_and_default_question(self, job_status: MagicMock, converse: MagicMock,
                                                            log: MagicMock, step_config: MagicMock) -> None:
-        assert rsh.step_analyze(dict(ANALYZE_EVENT)) == {'analysis': 'MODEL TEXT'}
+        assert rsh.step_analyze(dict(ANALYZE_EVENT), workspace=None) == {'analysis': 'MODEL TEXT'}
 
         step_config.assert_called_once_with('data_analysis')
         assert job_status.call_args_list == [
@@ -498,7 +500,8 @@ class TestStepAnalyze:
     @pytest.mark.usefixtures('job_status')
     def test_each_context_is_wrapped_in_newlines(self, converse: MagicMock) -> None:
         rsh.step_analyze({**ANALYZE_EVENT, 'research_config': {'question': 'Why?'},
-                          'personas_context': 'PERS', 'documents_context': 'DOCS', 'web_context': 'WEB'})
+                          'personas_context': 'PERS', 'documents_context': 'DOCS', 'web_context': 'WEB'},
+                         workspace=None)
         prompt = converse.call_args.kwargs['prompt']
         assert 'RESEARCH QUESTION: Why?\n' in prompt
         assert 'FBCTX\n\nPERS\n\nDOCS\n\n## PUBLIC WEB SEARCH RESULTS\n' in prompt
@@ -508,7 +511,7 @@ class TestStepAnalyze:
     @pytest.mark.parametrize('key', ['personas_context', 'documents_context', 'web_context'])
     @pytest.mark.usefixtures('job_status')
     def test_any_one_context_names_the_provided_context(self, converse: MagicMock, key: str) -> None:
-        rsh.step_analyze({**ANALYZE_EVENT, key: 'ONLY'})
+        rsh.step_analyze({**ANALYZE_EVENT, key: 'ONLY'}, workspace=None)
         prompt = converse.call_args.kwargs['prompt']
         assert 'above and the provided context, analyze:' in prompt
         assert '\nONLY\n' in prompt
@@ -519,7 +522,8 @@ class TestStepAnalyze:
 class TestStepSynthesizeAndValidate:
     def test_synthesize(self, job_status: MagicMock, converse: MagicMock,
                         log: MagicMock, step_config: MagicMock) -> None:
-        assert rsh.step_synthesize({'project_id': P, 'job_id': J, 'analysis': 'ANA'}) == {'synthesis': 'MODEL TEXT'}
+        assert rsh.step_synthesize({'project_id': P, 'job_id': J, 'analysis': 'ANA'}, workspace=None) == {
+            'synthesis': 'MODEL TEXT'}
         step_config.assert_called_once_with('synthesis')
         assert job_status.call_args_list == [
             _running(50, 'preparing_synthesis'), _running(55, 'calling_ai'), _running(70, 'synthesis_complete'),
@@ -533,7 +537,7 @@ class TestStepSynthesizeAndValidate:
     def test_validate(self, job_status: MagicMock, converse: MagicMock,
                       log: MagicMock, step_config: MagicMock) -> None:
         event = {'project_id': P, 'job_id': J, 'analysis': 'ANA', 'synthesis': 'SYN'}
-        assert rsh.step_validate(event) == {'validation': 'MODEL TEXT'}
+        assert rsh.step_validate(event, workspace=None) == {'validation': 'MODEL TEXT'}
         step_config.assert_called_once_with('validation')
         assert job_status.call_args_list == [
             _running(75, 'preparing_validation'), _running(80, 'calling_ai'), _running(90, 'validation_complete'),
@@ -575,7 +579,7 @@ def _saved_item(put: MagicMock) -> dict:
 class TestStepSave:
     def test_defaults_item_completion_and_result(self, saved: MagicMock, job_status: MagicMock,
                                                  log: MagicMock) -> None:
-        result = rsh.step_save(_save_event({}))
+        result = rsh.step_save(_save_event({}), workspace=None)
 
         assert result == {'success': True, 'document_id': RESEARCH_ID, 'feedback_count': 4}
         log.info.assert_called_once_with('Saving research results for job j1')
@@ -601,7 +605,7 @@ class TestStepSave:
 
     def test_the_report_body_in_order(self, saved: MagicMock, job_status: MagicMock) -> None:
         rsh.step_save(_save_event({'question': 'Q', 'filters': {
-            'sources': ['a', 'b'], 'categories': ['c', 'd'], 'sentiments': ['n', 'm'], 'days': 9}}))
+            'sources': ['a', 'b'], 'categories': ['c', 'd'], 'sentiments': ['n', 'm'], 'days': 9}}), workspace=None)
         assert _saved_item(saved)['content'] == (
             '# Research Report: Q\n\n**Generated:** 2026-03-04\n**Feedback Analyzed:** 4 items\n'
             '**Filters:** Sources: a, b | Categories: c, d | Sentiments: n, m | Days: 9 | Date basis: imported\n\n'
@@ -613,7 +617,7 @@ class TestStepSave:
     def test_title_question_and_derivation_come_from_the_event(self, saved: MagicMock,
                                                                job_status: MagicMock) -> None:
         derivation = {'sources': [], 'feedback_count': 4}
-        rsh.step_save(_save_event({'question': 'Q' * 60, 'title': 'Named'}, derivation=derivation))
+        rsh.step_save(_save_event({'question': 'Q' * 60, 'title': 'Named'}, derivation=derivation), workspace=None)
         item = _saved_item(saved)
         title = 'Named — 2026-03-04 05:06 UTC'
         assert (item['title'], item['question'], item['derivation']) == (title, 'Q' * 60, derivation)
@@ -624,7 +628,7 @@ class TestStepSave:
                                                                job_status: MagicMock) -> None:
         # 5.35.03: clipped for reading (shared.text_clip): a single over-long word is cut hard with an ellipsis
         # that counts towards the 50.
-        result = rsh.step_save(_save_event({'question': 'abcde' * 12}))
+        result = rsh.step_save(_save_event({'question': 'abcde' * 12}), workspace=None)
         title = 'Research: ' + ('abcde' * 10)[:49] + '… — 2026-03-04 05:06 UTC'
         assert _saved_item(saved)['title'] == title
         assert job_status.call_args.kwargs == {'result': {'document_id': result['document_id'], 'title': title},
@@ -632,13 +636,13 @@ class TestStepSave:
 
     @pytest.mark.usefixtures('job_status')
     def test_report_kept_whole_at_350000_and_cut_after(self, saved: MagicMock) -> None:
-        rsh.step_save(_save_event({}, validation=''))
+        rsh.step_save(_save_event({}, validation=''), workspace=None)
         base = len(_saved_item(saved)['content'])
-        rsh.step_save(_save_event({}, validation='a' * (350000 - base)))
+        rsh.step_save(_save_event({}, validation='a' * (350000 - base)), workspace=None)
         whole = _saved_item(saved)['content']
         assert len(whole) == 350000
         assert whole.endswith('a\n')
-        rsh.step_save(_save_event({}, validation='a' * (350001 - base)))
+        rsh.step_save(_save_event({}, validation='a' * (350001 - base)), workspace=None)
         # The report ends "<validation>\n"; one more character pushes that newline past the cut.
         assert _saved_item(saved)['content'] == \
             whole[:-1] + 'a' + '\n\n---\n\n*[Report truncated due to size limits]*'
@@ -646,7 +650,7 @@ class TestStepSave:
     def test_no_table_still_completes(self, job_status: MagicMock) -> None:
         with patch('research_step_handler._get_projects_table', return_value=None), \
                 patch('shared.project_writes.put_project_item_and_increment') as put:
-            assert rsh.step_save(_save_event({}))['success'] is True
+            assert rsh.step_save(_save_event({}), workspace=None)['success'] is True
         put.assert_not_called()
         assert job_status.call_args.args[2] == 'completed'
 
@@ -664,7 +668,7 @@ class TestStepSave:
     def test_web_search_disclosure(self, saved: MagicMock, queries: Any, note: str, section: str) -> None:
         extra = {} if queries is None else {'web_search_queries': queries}
         with patch('research_step_handler.is_web_search_configured', return_value=True):
-            rsh.step_save(_save_event({'use_web_search': True}, **extra))
+            rsh.step_save(_save_event({'use_web_search': True}, **extra), workspace=None)
         content = _saved_item(saved)['content']
         assert f'Date basis: imported{note}\n\n---' in content
         assert content.endswith(f'## Validation & Confidence Assessment\n\nVAL\n{section}')
@@ -672,13 +676,13 @@ class TestStepSave:
     @pytest.mark.usefixtures('job_status')
     def test_a_deployment_without_the_gateway_claims_no_web_search(self, saved: MagicMock) -> None:
         with patch('research_step_handler.is_web_search_configured', return_value=False):
-            rsh.step_save(_save_event({'use_web_search': True}, web_search_queries=['q']))
+            rsh.step_save(_save_event({'use_web_search': True}, web_search_queries=['q']), workspace=None)
         content = _saved_item(saved)['content']
         assert ('Web search' in content, content.endswith('Assessment\n\nVAL\n')) == (False, True)
 
     @pytest.mark.usefixtures('job_status')
     def test_queries_without_web_search_are_not_disclosed(self, saved: MagicMock) -> None:
-        rsh.step_save(_save_event({'use_web_search': 'yes'}, web_search_queries=['q']))
+        rsh.step_save(_save_event({'use_web_search': 'yes'}, web_search_queries=['q']), workspace=None)
         assert _saved_item(saved)['content'].endswith('Assessment\n\nVAL\n')
 
 
@@ -737,7 +741,7 @@ class TestLambdaHandler:
         event = {'step': 'save'}
         with patch('research_step_handler.step_save', return_value={'done': 1}) as step:
             assert rsh.lambda_handler(event, lambda_context) == {'done': 1}
-        step.assert_called_once_with(event)
+        step.assert_called_once_with(event, workspace=None)
         log.info.assert_called_once_with('Executing research step: save')
 
     def test_a_missing_step_is_unknown(self, lambda_context: Any, log: MagicMock) -> None:
@@ -753,14 +757,15 @@ class TestLambdaHandler:
         assert raised.value is error
         log.exception.assert_called_once_with('Bedrock throttling in step analyze: slow down')
 
-    # The run's workspace (7.29.00): a state's run_scope (lambda/shared/ws_repo.py event_scope).
+    # The run's workspace (7.29.00): a state's run_scope (lambda/shared/ws_repo.py event_scope). Since 3h-S8 part 5
+    # no step refuses a workspace's run (research/test/test_research_workspace.py): each runs in the run's scope.
     @pytest.mark.parametrize('step', ['initialize', 'analyze', 'synthesize', 'validate', 'save'])
     @pytest.mark.usefixtures('log')
-    def test_a_workspace_runs_state_refuses_its_work_before_any_read(self, lambda_context: Any, step: str) -> None:
-        with patch(f'research_step_handler.step_{step}') as work, \
-                pytest.raises(NotPerWorkspaceError, match=r'^Project job work is not per workspace yet$'):
-            rsh.lambda_handler({'step': step, 'run_scope': {'workspace_id': WS}}, lambda_context)
-        work.assert_not_called()
+    def test_a_workspace_runs_state_runs_its_step_in_the_runs_workspace(self, lambda_context: Any, step: str) -> None:
+        event = {'step': step, 'run_scope': {'workspace_id': WS}}
+        with patch(f'research_step_handler.step_{step}', return_value={'ran': step}) as work:
+            assert rsh.lambda_handler(event, lambda_context) == {'ran': step}
+        work.assert_called_once_with(event, workspace=WorkspaceScope(WS))
 
     @pytest.mark.usefixtures('log')
     def test_a_workspace_runs_error_state_fails_its_own_job_row(self, lambda_context: Any) -> None:
@@ -814,20 +819,21 @@ class TestFeedbackClaimCheck:
     @pytest.mark.usefixtures('step_config', 'job_status')
     def test_analyze_reads_the_block_initialize_stashed(self, converse: MagicMock, scratch_s3: Any) -> None:
         scratch_s3.objects[SCRATCH_KEY] = b'STASHED BLOCK'
-        rsh.step_analyze({'project_id': P, 'job_id': J, 'research_config': {}, 'feedback_stats': 'S'})
+        rsh.step_analyze({'project_id': P, 'job_id': J, 'research_config': {}, 'feedback_stats': 'S'}, workspace=None)
         assert '## ACTUAL CUSTOMER FEEDBACK DATA:\nSTASHED BLOCK\n' in converse.call_args.kwargs['prompt']
 
     @pytest.mark.usefixtures('step_config', 'job_status')
     def test_an_inline_block_from_an_older_execution_is_still_used(
             self, converse: MagicMock, scratch_s3: Any) -> None:
-        rsh.step_analyze({**ANALYZE_EVENT})
+        rsh.step_analyze({**ANALYZE_EVENT}, workspace=None)
         assert 'FBCTX' in converse.call_args.kwargs['prompt']
         assert scratch_s3.objects == {}
 
     @pytest.mark.usefixtures('step_config', 'job_status')
     def test_analyze_without_a_stash_fails_before_any_model_call(self, converse: MagicMock) -> None:
         with pytest.raises(KeyError, match='NoSuchKey'):
-            rsh.step_analyze({'project_id': P, 'job_id': J, 'research_config': {}, 'feedback_stats': 'S'})
+            rsh.step_analyze({'project_id': P, 'job_id': J, 'research_config': {}, 'feedback_stats': 'S'},
+                             workspace=None)
         converse.assert_not_called()
 
     def test_the_key_comes_from_the_job_id_only(self) -> None:
@@ -836,7 +842,7 @@ class TestFeedbackClaimCheck:
     @pytest.mark.usefixtures('frozen_clock', 'saved', 'job_status')
     def test_save_discards_the_stash(self, scratch_s3: Any) -> None:
         scratch_s3.objects[SCRATCH_KEY] = b'x'
-        rsh.step_save(_save_event({}))
+        rsh.step_save(_save_event({}), workspace=None)
         assert scratch_s3.objects == {}
         assert scratch_s3.deleted == [SCRATCH_KEY, GROUNDING_KEY]
 

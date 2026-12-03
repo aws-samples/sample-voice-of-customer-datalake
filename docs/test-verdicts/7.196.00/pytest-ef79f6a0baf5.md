@@ -1,12 +1,12 @@
 ---
 item: 7.196.00
 test: voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_every_threaded_document_assist_route_has_its_isolation_case
-digest: edbf8a87a12c8bc423ee4d0627f2c1052baeaf947e4da4879b0186b1e4c3b272
+digest: 5ffbb8d945764ee527fce1cad79e8a58265064e142520fda6bbe61a18c40b8ff
 verdict: ACCEPT
-evaluator: voc-eval/45
+evaluator: voc-eval/145
 author: voc-mp-d/author
-sha: 6f8c7adfb
-tree: 23ad938d0317796e5fd7cf0f325140f52ea44c00
+sha: cf863f02f
+tree: 9f0816e9a3b3ec1f07bdce707763b8e956897b28
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ A document's two assists take their workspace (3h-S8 part 3), behind the project
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_every_threaded_document_assist_route_has_its_isolation_case
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` was made equal to the author's working tree (voc-mp-i on b3501c3aa, the change unstaged and frozen; the `tree` above is that index's, since nothing was staged), on Python 3.15.2, one test file at a time (voc-lead's hold). The author's tree was not edited. Recorded at 6f8c7adfb (origin, an ancestor of the author's HEAD), as the author asked.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at cf863f02f, the carry's base.
 
 ## Break
 
@@ -36,14 +36,14 @@ The document assist routes are no longer threaded (out of the threaded families)
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -354,7 +354,6 @@
+@@ -387,7 +387,6 @@
      'test_review_links_workspace.py': LINK_ROUTES | REVIEWER_ROUTES,
      'test_jobs_workspace.py': JOB_ROUTES,
      'test_assists_workspace.py': ASSIST_ROUTES,
 -    'test_document_assists_workspace.py': DOC_ASSIST_ROUTES,
- }
- 
- #: The routes that act in the request's workspace (3h-S3a; the product routes since 3h-S3b, the decisions, the
+     'test_generator_routes_workspace.py': GENERATOR_ROUTES,
+     'test_job_work_routes_workspace.py': JOB_WORK_ROUTES,
+     'test_persona_research_routes_workspace.py': PERSONA_RESEARCH_ROUTES,
 ```
 
 ## Red
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 collected 1 item
 voc-datalake/lambda/api/test/test_document_assists_workspace.py F        [100%]
 voc-datalake/lambda/api/test/test_document_assists_workspace.py:138: in test_every_threaded_document_assist_route_has_its_isolation_case
-E   AssertionError: assert frozenset({('...m-comments')}) <= frozenset({('...jects'), ...})
+E   AssertionError: assert frozenset({('...m-comments')}) <= frozenset({('...a_id>'), ...})
 E     
 E     Extra items in the left set:
-E     ('POST', '/projects/<project_id>/documents/<document_id>/persona-review')
 E     ('POST', '/projects/<project_id>/documents/<document_id>/revise-from-comments')
+E     ('POST', '/projects/<project_id>/documents/<document_id>/persona-review')
 FAILED voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_every_threaded_document_assist_route_has_its_isolation_case
-========================= 1 failed, 1 warning in 0.58s =========================
+========================= 1 failed, 1 warning in 1.15s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `projects_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+========================= 1 passed, 1 warning in 0.68s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+========================= 1 passed, 1 warning in 0.72s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
 - **Stable.** Green 3/3 after the restore (and its file, 22 passed, before the breaks); no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval/45 after the author reshaped this suite for pyright and jscpd (its own world dataclass, the fixture's patches in a loop, five cases reworded with the same checks), so the digest moved: the Break is the same, and the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.

@@ -39,7 +39,7 @@ def world() -> Iterator[World]:
 def _generate(world: World, filters: dict, model: FakePersonaModel | None = None) -> tuple[dict, FakePersonaModel]:
     model = model or FakePersonaModel(NEW_NAMES)
 
-    def avatar(_project_id: str, _persona_id: str, persona: dict) -> dict:
+    def avatar(_project_id: str, _persona_id: str, persona: dict, **_scope: object) -> dict:
         world.avatar_for.append(persona['name'])
         return {'avatar_url': None, 'avatar_prompt': None}
 
@@ -47,7 +47,7 @@ def _generate(world: World, filters: dict, model: FakePersonaModel | None = None
             patch.object(projects, 'converse_detailed', model), \
             patch.object(projects, '_avatar_for', avatar), \
             patch.object(projects, 'AVATAR_MAX_CONCURRENCY', 1):
-        return projects.generate_personas(PROJECT, {'persona_count': 3, **filters}), model
+        return projects.generate_personas(PROJECT, {'persona_count': 3, **filters}, workspace=None), model
 
 
 class TestReplaceMode:

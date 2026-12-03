@@ -1,12 +1,12 @@
 ---
 item: 7.132.00
 test: voc-datalake/lambda/api/test/test_review_links_workspace.py::test_a_link_of_a_workspace_not_active_is_gone_before_its_row_is_read[deleting]
-digest: 9a41a11df9fbc4926edbb88cd92ec048391b0786c8fd4e1f1a37291758d8cbeb
+digest: 091834121ba0461039c0892f96cfae95f28c5966c5c3b90c6427eb67768f3e16
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/145
 author: voc-mp-d/author
-sha: e47b74861
-tree: aa1cb7fd51fd98c0428bf6f0d1922a75d80aa24d
+sha: cf863f02f
+tree: 9f0816e9a3b3ec1f07bdce707763b8e956897b28
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ A document's review link and its reviewers take the request's workspace (3h-S5 p
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q 'voc-datalake/lambda/api/test/test_review_links_workspace.py::test_a_link_of_a_workspace_not_active_is_gone_before_its_row_is_read[deleting]'
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` was made equal to
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at cf863f02f, the carry's base.
 voc-mp-i's working tree (the change unstaged on c9f771fc1; the `tree` above is that index's, since nothing was staged),
 on Python 3.15.2. Recorded at 6f8c7adfb as the author asked. The author's tree was not edited.
 
@@ -52,33 +52,40 @@ diff --git a/voc-datalake/lambda/shared/document_share.py b/voc-datalake/lambda/
 ## Red
 
 ```
-_ test_a_link_of_a_workspace_not_active_is_gone_before_its_row_is_read[deleting] _
-<scratch>/voc-datalake/lambda/api/test/test_review_links_workspace.py:201: in test_a_link_of_a_workspace_not_active_is_gone_before_its_row_is_read
-    assert _review(world, share_id) == LINK_GONE
+collected 1 item
+voc-datalake/lambda/api/test/test_review_links_workspace.py F            [100%]
+voc-datalake/lambda/api/test/test_review_links_workspace.py:201: in test_a_link_of_a_workspace_not_active_is_gone_before_its_row_is_read
 E   AssertionError: assert (500, {'error...r occurred.'}) == (404, {'succe... turned off'})
 E     
 E     At index 0 diff: 500 != 404
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_review_links_workspace.py::test_a_link_of_a_workspace_not_active_is_gone_before_its_row_is_read[deleting]
-============================== 1 failed in 0.78s ===============================
+FAILED voc-datalake/lambda/api/test/test_review_links_workspace.py::test_a_link_of_a_workspace_not_active_is_gone_before_its_row_is_read[deleting]
+========================= 1 failed, 1 warning in 0.96s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `document_share.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_review_links_workspace.py::test_a_link_of_a_workspace_not_active_is_gone_before_its_row_is_read[deleting]
-============================== 1 passed in 0.76s ===============================
-```
-
-```
-============================== 1 passed in 0.88s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_review_links_workspace.py .            [100%]
+========================= 1 passed, 1 warning in 0.90s =========================
 ```
 
 ```
-============================== 1 passed in 0.75s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_review_links_workspace.py .            [100%]
+========================= 1 passed, 1 warning in 0.91s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_review_links_workspace.py .            [100%]
+========================= 1 passed, 1 warning in 0.92s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -90,3 +97,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_review_links_workspace.py::te
   clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.

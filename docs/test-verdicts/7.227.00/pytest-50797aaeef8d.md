@@ -1,12 +1,12 @@
 ---
 item: 7.227.00
 test: voc-datalake/lambda/api/test/test_job_work_routes_workspace.py::test_with_the_seam_off_a_job_delete_is_the_deployments_whatever_the_header
-digest: 6b727a3d80f2b4269fc8c61c83a4991c8cfe8f6734df80d74e9308985b3eec03
+digest: 4de5b517c8d70abeac574f8e2d20d08454b34cdd456afd9eedfe094eba9820af
 verdict: ACCEPT
-evaluator: voc-eval/135
+evaluator: voc-eval/145
 author: voc-mp-e/author
-sha: 29b53bc5b
-tree: fe1b71ecf7928d4223583c067d212d924cfc32a8
+sha: cf863f02f
+tree: 9f0816e9a3b3ec1f07bdce707763b8e956897b28
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ The job delete, the feedback preview, the persona import and the documents merge
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/api/test/test_job_work_routes_workspace.py::test_with_the_seam_off_a_job_delete_is_the_deployments_whatever_the_header
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 29b53bc5b, the carry's base.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at cf863f02f, the carry's base.
 
 ## Break
 
@@ -58,7 +58,7 @@ E
 E     At index 0 diff: 404 != 200
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_job_work_routes_workspace.py::test_with_the_seam_off_a_job_delete_is_the_deployments_whatever_the_header
-========================= 1 failed, 1 warning in 0.83s =========================
+========================= 1 failed, 1 warning in 0.92s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `project_request_scope.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_job_work_routes_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_job_work_routes_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+========================= 1 passed, 1 warning in 0.88s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_job_work_routes_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+========================= 1 passed, 1 warning in 0.88s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/api/test/test_job_work_routes_workspace.py .         [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/135 on voc-lead's carry of voc-mp-e's d7ba9cf58 as 7.227.00 (tree fe1b71ec, at 29b53bc5b), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.

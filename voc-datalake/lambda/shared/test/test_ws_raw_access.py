@@ -295,7 +295,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # (shared/project_request_scope.py).
     # 3h-S8 part 5: +2 accessor calls: the avatar wrapper's workspace is required, so its two deployment callers (the
     # persona generation, its part later, and the avatars' assist, 3h-S6) name None where the wrapper did before.
-    'lambda/api/projects.py': (3, {'batch': 3, 'copy_object': 1, 'get_aggregates_table': 1, 'get_feedback_table': 1, 'get_jobs_table': 1, 'get_projects_table': 1, 'meta.client': 2, 'project accessor(workspace=None)': 12, 'transact': 2}),
+    # 3h-S8, the second half of part 5: -2 accessor calls, the persona generation's (its names-to-avoid read and its
+    # avatar) take its job's scope.
+    'lambda/api/projects.py': (3, {'batch': 3, 'copy_object': 1, 'get_aggregates_table': 1, 'get_feedback_table': 1, 'get_jobs_table': 1, 'get_projects_table': 1, 'meta.client': 2, 'project accessor(workspace=None)': 10, 'transact': 2}),
     # 3h-S1b: +2 accessor calls, the job row (`create_job` in `_started_job`) and the project assist
     # (`assist_jobs.start`). 3h-S8, part 1: -1, the job row (`create_job`) takes the request's scope; part 2: -1,
     # the project assist's start (`assist_jobs.start`) takes it too; part 3: -2, a document's persona review and
@@ -389,7 +391,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/product_doc_extractor/handler.py': (3, {'PROJECT#': 1, 'PROJECT_ID#': 1, 'Table': 1, 'delete_object': 1,
                                                     'put_object': 1}),
     # 3h-S1b: +15 accessor calls, each step's job status (`update_job_status`) and the completed notice.
-    'lambda/research/research_step_handler.py': (3, {'delete_object': 1, 'get_feedback_table': 1, 'get_projects_table': 1, 'project accessor(workspace=None)': 16, 'put_object': 2}),
+    # 3h-S8, the second half of part 5: -16 accessor calls, every step's take its run's scope.
+    'lambda/research/research_step_handler.py': (3, {'delete_object': 1, 'get_feedback_table': 1, 'get_projects_table': 1, 'put_object': 2}),
     # S1c-b: +5 accessor calls, a run's resume (its agent and run keys, the run read); -1 at the landing, the
     # last-run-status write's agent key now in shared/agents_store.py's write_last_run_status.
     'lambda/shared/agent_run_resume.py': (3, {'meta.client': 1, 'project accessor(workspace=None)': 4, 'transact': 1}),

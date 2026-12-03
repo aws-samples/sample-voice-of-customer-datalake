@@ -47,9 +47,9 @@ def _assert_company_only(text: str) -> None:
 @pytest.mark.usefixtures('configured_aggregates')
 class TestDesignSystemStaysOutOfWrittenDocuments:
     def test_a_persona_generation_reads_the_company_context_without_the_design_system(self):
-        _assert_company_only(persona_grounding({}).text)
+        _assert_company_only(persona_grounding({}, workspace=None).text)
 
     def test_a_research_report_reads_the_company_context_without_the_design_system(self):
         with patch.object(research_step_handler, 'get_s3_client'):
-            grounding = research_step_handler._research_grounding('job-1', {'question': 'Why churn?'})
+            grounding = research_step_handler._research_grounding('job-1', {'question': 'Why churn?'}, workspace=None)
         _assert_company_only(grounding.text)

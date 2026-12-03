@@ -59,7 +59,8 @@ def world() -> Iterator[World]:
 
 def _avatar_maker(world: World, *, delete_project_on_call: int | None = None):
     """A stand-in avatar generator that stores a real owner-stamped object (and can delete the project)."""
-    def make(project_id: str, persona_id: str, _persona: dict) -> dict:
+    def make(project_id: str, persona_id: str, _persona: dict, *, workspace: object) -> dict:
+        assert workspace is None
         world.avatar_calls += 1
         key = f'avatars/{persona_id}/a.jpeg'
         world.s3.put_object(Bucket=BUCKET, Key=key, Body=b'x', Metadata={AVATAR_OWNER_METADATA_KEY: project_id})
@@ -74,7 +75,7 @@ def _generate(world: World, filters: dict, **avatar_kwargs) -> dict:
             patch.object(projects, 'converse_detailed', FakePersonaModel(NAMES)), \
             patch.object(projects, '_avatar_for', _avatar_maker(world, **avatar_kwargs)), \
             patch.object(projects, 'AVATAR_MAX_CONCURRENCY', 1):
-        return projects.generate_personas(PROJECT, {'persona_count': 3, **filters})
+        return projects.generate_personas(PROJECT, {'persona_count': 3, **filters}, workspace=None)
 
 
 class TestAProjectDeletedDuringGeneration:
@@ -99,7 +100,7 @@ class TestAProjectDeletedDuringGeneration:
                 patch.object(projects, 'converse_detailed', delete_then_answer), \
                 patch.object(projects, '_avatar_for', _avatar_maker(world)), \
                 pytest.raises(persona_save.ProjectNotWritableError):
-            projects.generate_personas(PROJECT, {'persona_count': 3})
+            projects.generate_personas(PROJECT, {'persona_count': 3}, workspace=None)
         assert world.avatar_calls == 0
 
     def test_the_job_ends_as_a_terminal_not_found_without_raising_or_error_logs(self, world):

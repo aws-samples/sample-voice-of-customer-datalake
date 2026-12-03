@@ -48,7 +48,7 @@ def _replace(names: list[str] = NEW_NAMES) -> tuple[dict, FakePersonaModel]:
             patch.object(projects, 'converse_detailed', model), \
             patch.object(projects, '_avatar_for', return_value={'avatar_url': None, 'avatar_prompt': None}), \
             patch.object(projects, 'AVATAR_MAX_CONCURRENCY', 1):
-        return projects.generate_personas(PROJECT, {'persona_count': len(names)}), model
+        return projects.generate_personas(PROJECT, {'persona_count': len(names)}, workspace=None), model
 
 
 class TestAReplaceRunKeepsTheProtectedPersonas:

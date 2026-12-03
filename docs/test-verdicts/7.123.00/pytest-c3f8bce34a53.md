@@ -1,12 +1,12 @@
 ---
 item: 7.123.00
 test: voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_workspaces_board_reads_its_own_rows_only
-digest: 157e3f83516ab4e27a2f12fce94022e98241936e0e0decb8d9799724f22006a2
+digest: 2ae0c346cb3f3cb87f08a6ba1787b0652775aa65f232552f5629dd9ca7d41dbd
 verdict: ACCEPT
-evaluator: voc-eval/127
+evaluator: voc-eval/145
 author: voc-mp-d/author
-sha: 24f3a1e74
-tree: 88ca6bd6fd8b90ed3bd4ccc25ff4fc5c67532477
+sha: cf863f02f
+tree: 9f0816e9a3b3ec1f07bdce707763b8e956897b28
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ The prioritization board takes the request's workspace through 7.103.00's seam (
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_workspaces_board_reads_its_own_rows_only
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 24f3a1e74, the carry's base.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at cf863f02f, the carry's base.
 of the change (tree e9efc134 on voc-mp-d's 0b0356f7e, `git show :PATH`), on Python 3.15.2. Recorded at 31cd8ce0d
 (7.116.00, on origin and an ancestor of the author's HEAD), as voc-lead asked. The author's tree was not edited.
 
@@ -38,7 +38,7 @@ The board's listing query reads the deployment's partition again (the writes sta
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -2315,7 +2315,7 @@
+@@ -2344,7 +2344,7 @@
          raise ConfigurationError('Aggregates table not configured')
      items: list[dict] = []
      query_kwargs: dict[str, Any] = {
@@ -61,7 +61,7 @@ E     Extra items in the right set:
 E     'row_proj_20261127090000_aaaa0000_default'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_workspaces_board_reads_its_own_rows_only
-========================= 1 failed, 1 warning in 0.98s =========================
+========================= 1 failed, 1 warning in 0.91s =========================
 ```
 
 ## Green
@@ -71,19 +71,19 @@ After `projects_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.90s =========================
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.87s =========================
+========================= 1 passed, 1 warning in 0.86s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.82s =========================
+========================= 1 passed, 1 warning in 0.94s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -99,3 +99,4 @@ voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/127 on voc-lead's carry of voc-mp-e's c81839e23 as 7.220.00 (tree 88ca6bd6, at 24f3a1e74): its file or one it imports changed (S8-4's suites and fixtures), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.

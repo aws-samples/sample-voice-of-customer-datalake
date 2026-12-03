@@ -32,7 +32,8 @@ def initialize():
             patch('research_step_handler.get_feedback_statistics', return_value='STATS'), \
             patch('research_step_handler._get_projects_table', return_value=None), \
             patch('research_step_handler.update_job_status'):
-        yield lambda config: rsh.step_initialize({'project_id': 'p1', 'job_id': 'j1', 'research_config': config})
+        yield lambda config: rsh.step_initialize({'project_id': 'p1', 'job_id': 'j1', 'research_config': config},
+                                                 workspace=None)
 
 
 class TestInitialize:
@@ -86,19 +87,19 @@ class TestModelSteps:
     @pytest.mark.parametrize(('step', 'event'), MODEL_STEPS)
     def test_the_stash_reaches_the_prompt_with_the_guidance(self, model, scratch_s3, step, event):
         scratch_s3.objects[GROUNDING_KEY] = GROUNDED.text.encode('utf-8')
-        getattr(rsh, step)({**event, 'grounding_included': True})
+        getattr(rsh, step)({**event, 'grounding_included': True}, workspace=None)
         kwargs = model.call_args.kwargs
         assert (GROUNDED.text in kwargs['prompt'], kwargs['system_prompt']) == (True, f'SYS\n\n{GROUNDING_GUIDANCE}')
 
     @pytest.mark.parametrize(('step', 'event'), MODEL_STEPS)
     def test_without_the_flag_nothing_is_read_and_the_prompt_is_unchanged(self, model, scratch_s3, step, event):
         scratch_s3.objects[GROUNDING_KEY] = GROUNDED.text.encode('utf-8')
-        getattr(rsh, step)(dict(event))
+        getattr(rsh, step)(dict(event), workspace=None)
         kwargs = model.call_args.kwargs
         assert (rsh.GROUNDING_SECTION_HEADING in kwargs['prompt'], kwargs['system_prompt']) == (False, 'SYS')
 
     def test_a_missing_stash_degrades_to_no_knowledge(self, model):
-        rsh.step_analyze({**ANALYZE, 'grounding_included': True})
+        rsh.step_analyze({**ANALYZE, 'grounding_included': True}, workspace=None)
         assert model.call_args.kwargs['system_prompt'] == 'SYS'
 
 
@@ -130,5 +131,6 @@ class TestAgentWebQueryCap:
         with patch('research_step_handler.is_web_search_configured', return_value=True), \
                 patch('research_step_handler.update_job_status'), \
                 patch('research_step_handler.run_agentic_web_search', return_value=outcome) as search:
-            rsh._web_search_context('p1', 'j1', {'use_web_search': True, 'question': 'Q', **config}, 'S')
+            rsh._web_search_context('p1', 'j1', {'use_web_search': True, 'question': 'Q', **config}, 'S',
+                                    workspace=None)
         assert search.call_args.kwargs == {'context_hint': 'S', **kwargs}

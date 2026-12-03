@@ -40,7 +40,7 @@ def _save(**extra: Any) -> dict:
     return rsh.step_save({
         'project_id': 'p1', 'job_id': 'j1', 'research_config': {'question': 'Q'},
         'feedback_count': 50, 'analysis': 'A', 'synthesis': 'S', 'validation': 'V', **extra,
-    })
+    }, workspace=None)
 
 
 def _item(saved: MagicMock) -> dict:

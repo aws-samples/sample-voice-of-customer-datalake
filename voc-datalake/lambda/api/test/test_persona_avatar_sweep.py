@@ -37,13 +37,13 @@ class TestRegenerationSweepsTheReplacedAvatars:
         ]
         with patch.object(projects, 'projects_table', _table_with_rows(rows)), \
                 patch.object(projects, '_delete_project_avatar_objects') as sweep:
-            projects._clear_existing_personas('proj-1')
+            projects._clear_existing_personas('proj-1', workspace=None)
         sweep.assert_called_once_with('proj-1', BUCKET, ['persona_a', 'persona_b'], workspace=None)
 
     def test_nothing_cleared_means_no_sweep(self):
         with patch.object(projects, 'projects_table', _table_with_rows([])), \
                 patch.object(projects, '_delete_project_avatar_objects') as sweep:
-            projects._clear_existing_personas('proj-1')
+            projects._clear_existing_personas('proj-1', workspace=None)
         sweep.assert_not_called()
 
     def test_a_failed_sweep_is_logged_and_generation_continues(self):
@@ -51,7 +51,7 @@ class TestRegenerationSweepsTheReplacedAvatars:
         with patch.object(projects, 'projects_table', _table_with_rows(rows)), \
                 patch.object(projects, '_delete_project_avatar_objects', side_effect=RuntimeError('s3 down')), \
                 patch.object(projects, 'logger') as log:
-            assert projects._clear_existing_personas('proj-1') is None
+            assert projects._clear_existing_personas('proj-1', workspace=None) is None
         assert log.exception.call_args.args[0].startswith('[PERSONA] Failed to delete the avatars of removed personas')
 
 

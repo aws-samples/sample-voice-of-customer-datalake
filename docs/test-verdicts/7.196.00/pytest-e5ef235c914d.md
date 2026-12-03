@@ -1,12 +1,12 @@
 ---
 item: 7.196.00
 test: voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_a_workspaces_revise_pass_reads_its_own_threads_and_evidence
-digest: edbf8a87a12c8bc423ee4d0627f2c1052baeaf947e4da4879b0186b1e4c3b272
+digest: 5ffbb8d945764ee527fce1cad79e8a58265064e142520fda6bbe61a18c40b8ff
 verdict: ACCEPT
-evaluator: voc-eval/45
+evaluator: voc-eval/145
 author: voc-mp-d/author
-sha: 6f8c7adfb
-tree: 23ad938d0317796e5fd7cf0f325140f52ea44c00
+sha: cf863f02f
+tree: 9f0816e9a3b3ec1f07bdce707763b8e956897b28
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ A document's two assists take their workspace (3h-S8 part 3), behind the project
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_a_workspaces_revise_pass_reads_its_own_threads_and_evidence
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` was made equal to the author's working tree (voc-mp-i on b3501c3aa, the change unstaged and frozen; the `tree` above is that index's, since nothing was staged), on Python 3.15.2, one test file at a time (voc-lead's hold). The author's tree was not edited. Recorded at 6f8c7adfb (origin, an ancestor of the author's HEAD), as the author asked.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at cf863f02f, the carry's base.
 
 ## Break
 
@@ -36,7 +36,7 @@ The revise pass reads the deployment's evidence (the cited feedback) whatever th
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -5753,7 +5753,7 @@
+@@ -5839,7 +5839,7 @@
      the threads' addressed marks written there."""
      table, project_id, document, series = _assist_document(config, workspace=workspace)
      evidence = document_revision.read_evidence(
@@ -58,7 +58,7 @@ E
 E     At index 2 diff: False != True
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_a_workspaces_revise_pass_reads_its_own_threads_and_evidence
-========================= 1 failed, 1 warning in 0.86s =========================
+========================= 1 failed, 1 warning in 1.25s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `projects_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.81s =========================
+========================= 1 passed, 1 warning in 1.53s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.79s =========================
+========================= 1 passed, 1 warning in 1.17s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+========================= 1 passed, 1 warning in 1.21s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
 - **Stable.** Green 3/3 after the restore (and its file, 22 passed, before the breaks); no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval/45 after the author reshaped this suite for pyright and jscpd (its own world dataclass, the fixture's patches in a loop, five cases reworded with the same checks), so the digest moved: the Break is the same, and the Red and Green above are this run's.
+- **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.

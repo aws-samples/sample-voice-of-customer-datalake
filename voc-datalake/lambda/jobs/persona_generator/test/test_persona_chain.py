@@ -100,7 +100,7 @@ class TestCallShape:
     def test_one_analysis_one_plan_and_one_call_per_persona(self, chain):
         from api.projects import generate_personas
 
-        generate_personas('proj-1', {'persona_count': 2})
+        generate_personas('proj-1', {'persona_count': 2}, workspace=None)
 
         steps = [call['step_name'] for call in chain.calls]
         assert steps[:2] == [ANALYSIS_STEP, PLAN_STEP]
@@ -111,7 +111,7 @@ class TestCallShape:
         from api.projects import generate_personas
 
         with _model(FakePersonaModel(['Ada Moreno', 'Grace Okafor'])):
-            result = generate_personas('proj-1', {'persona_count': 2})
+            result = generate_personas('proj-1', {'persona_count': 2}, workspace=None)
 
         assert [p['name'] for p in result['personas']] == ['Ada Moreno', 'Grace Okafor']
         assert [i['name'] for i in _saved_items(projects_table)] == ['Ada Moreno', 'Grace Okafor']
@@ -129,7 +129,7 @@ class TestCallShape:
             persona_answer=lambda _name, _attempt: 'I was unable to produce the profile.',
         )
         with _model(model), pytest.raises(ServiceError):
-            generate_personas('proj-1', {'persona_count': 2})
+            generate_personas('proj-1', {'persona_count': 2}, workspace=None)
 
         assert projects_table.put_item.call_count == 0
 
@@ -144,7 +144,7 @@ class TestAnalysisPayload:
         and the jobs panel reads persona_id/document_id/title."""
         from api.projects import generate_personas
 
-        result = generate_personas('proj-1', {'persona_count': 2})
+        result = generate_personas('proj-1', {'persona_count': 2}, workspace=None)
 
         assert result['analysis'] == {'research': 'research_analysis prose output'}
         assert 'validation' not in result['analysis']
@@ -170,7 +170,7 @@ class TestReplaceSemantics:
         projects_table.query.side_effect = [
             old, old, old, {'Items': []}, {'Items': [{'sk': 'PERSONA#new-1'}, {'sk': 'PERSONA#new-2'}]}]
 
-        result = generate_personas('proj-1', {'persona_count': 2})
+        result = generate_personas('proj-1', {'persona_count': 2}, workspace=None)
 
         deleted = {c.kwargs['Key']['sk'] for c in projects_table.delete_item.call_args_list}
         assert deleted == {'PERSONA#old-1', 'PERSONA#old-2', 'PERSONA#old-3'}
@@ -187,7 +187,7 @@ class TestReplaceSemantics:
     ):
         from api.projects import generate_personas
 
-        generate_personas('proj-1', {'persona_count': 2})
+        generate_personas('proj-1', {'persona_count': 2}, workspace=None)
 
         item = _saved_items(projects_table)[0]
         for section in (
@@ -220,7 +220,7 @@ class TestAvatarConcurrency:
 
         with _model(FakePersonaModel(['A One', 'B Two', 'C Three'])), \
              patch('api.projects.generate_persona_avatar', MagicMock(side_effect=make_avatar)):
-            return generate_personas('proj-1', {'persona_count': 3})
+            return generate_personas('proj-1', {'persona_count': 3}, workspace=None)
 
     @pytest.mark.usefixtures("projects_table", "feedback")
     def test_avatars_for_three_personas_overlap_in_time(
@@ -345,7 +345,7 @@ class TestAvatarConcurrency:
         avatar call receives is the id stored on the persona."""
         from api.projects import generate_personas
 
-        generate_personas('proj-1', {'persona_count': 2})
+        generate_personas('proj-1', {'persona_count': 2}, workspace=None)
 
         requested = {c.args[0]['persona_id'] for c in avatars.call_args_list}
         assert requested == {i['persona_id'] for i in _saved_items(projects_table)}
@@ -358,7 +358,7 @@ class TestGenerateAvatarsFlag:
     ):
         from api.projects import generate_personas
 
-        result = generate_personas('proj-1', {'persona_count': 2, 'generate_avatars': False})
+        result = generate_personas('proj-1', {'persona_count': 2, 'generate_avatars': False}, workspace=None)
 
         # The avatar mock would have answered any number of calls, so this
         # fails on the guard rather than on an exhausted fixture.
@@ -372,7 +372,7 @@ class TestGenerateAvatarsFlag:
     ):
         from api.projects import generate_personas
 
-        result = generate_personas('proj-1', {'persona_count': 2})
+        result = generate_personas('proj-1', {'persona_count': 2}, workspace=None)
 
         assert avatars.call_count == 2
         assert all(p['avatar_url'] for p in result['personas'])
@@ -410,7 +410,7 @@ class TestSynthesisIsFoundByNameNotByPosition:
             'api.projects.get_persona_generation_steps',
             return_value=self._steps_with_a_trailing_step(),
         ):
-            result = generate_personas('proj-1', {'persona_count': 2})
+            result = generate_personas('proj-1', {'persona_count': 2}, workspace=None)
 
         assert [p['name'] for p in result['personas']] == ['Ada Moreno', 'Grace Okafor']
 
@@ -431,7 +431,7 @@ class TestSynthesisIsFoundByNameNotByPosition:
         ]
         with patch('api.projects.get_persona_generation_steps', return_value=renamed), \
                 pytest.raises(ServiceError):
-            generate_personas('proj-1', {'persona_count': 2})
+            generate_personas('proj-1', {'persona_count': 2}, workspace=None)
 
         assert projects_table.put_item.call_count == 0
 
@@ -460,7 +460,7 @@ class TestAvatarFailuresAreObservable:
 
         with patch('api.projects.generate_persona_avatar', **avatar_behaviour), \
                 patch('api.projects.metrics') as mock_metrics:
-            result = generate_personas('proj-1', {'persona_count': 2})
+            result = generate_personas('proj-1', {'persona_count': 2}, workspace=None)
         return result, self._counts(mock_metrics)
 
     @pytest.mark.usefixtures("projects_table", "feedback", "chain")
@@ -486,7 +486,7 @@ class TestAvatarFailuresAreObservable:
         from api.projects import generate_personas
 
         with patch('api.projects.metrics') as mock_metrics:
-            generate_personas('proj-1', {'persona_count': 2})
+            generate_personas('proj-1', {'persona_count': 2}, workspace=None)
 
         counts = self._counts(mock_metrics)
         assert counts.get('AvatarGenerationSucceeded') == 2
@@ -529,7 +529,7 @@ class TestAWorkerThatCannotStartIsNotFatal:
         pools = iter([ThreadPoolExecutor(max_workers=2), _RefusingPool()])
         with patch('api.projects.ThreadPoolExecutor', side_effect=lambda **_kw: next(pools)), \
                 patch('api.projects.metrics') as mock_metrics:
-            result = generate_personas('proj-1', {'persona_count': 2})
+            result = generate_personas('proj-1', {'persona_count': 2}, workspace=None)
 
         # Both personas survive, without avatars.
         assert len(result['personas']) == 2
@@ -564,7 +564,7 @@ class TestPersonaIdAndTimestampShareOneClock:
         os.environ['TZ'] = 'Asia/Tokyo'      # UTC+9, no DST — a stable offset
         time_mod.tzset()
         try:
-            result = generate_personas('proj-1', {'persona_count': 2})
+            result = generate_personas('proj-1', {'persona_count': 2}, workspace=None)
         finally:
             if original_tz is None:
                 del os.environ['TZ']
@@ -603,7 +603,7 @@ class TestProvenanceNamesTheModelThatRan:
         )
         with _model(model), \
                 patch('shared.converse.get_active_model_id', return_value=self.SWITCHED_TO) as resolve:
-            generate_personas('proj-1', {'persona_count': 2})
+            generate_personas('proj-1', {'persona_count': 2}, workspace=None)
 
         assert {i['llm_metadata']['model'] for i in _saved_items(projects_table)} == {self.SYNTHESIS_MODEL}
         resolve.assert_not_called()
@@ -614,7 +614,7 @@ class TestProvenanceNamesTheModelThatRan:
 
         with _model(FakePersonaModel(['Ada Moreno', 'Grace Okafor'], model_id='')), \
                 patch('shared.converse.get_active_model_id', return_value=self.SWITCHED_TO) as resolve:
-            generate_personas('proj-1', {'persona_count': 2})
+            generate_personas('proj-1', {'persona_count': 2}, workspace=None)
 
         assert {i['llm_metadata']['model'] for i in _saved_items(projects_table)} == {self.SWITCHED_TO}
         resolve.assert_called_once_with('documents')
@@ -623,7 +623,7 @@ class TestProvenanceNamesTheModelThatRan:
     def test_every_call_runs_on_the_persona_surface(self, chain):
         from api.projects import generate_personas
 
-        generate_personas('proj-1', {'persona_count': 2})
+        generate_personas('proj-1', {'persona_count': 2}, workspace=None)
 
         assert {call['surface'] for call in chain.calls} == {'documents'}
 
@@ -635,7 +635,7 @@ class TestAvatarsRecordTheirProject:
     def test_each_avatar_call_names_the_project(self, avatars):
         from api.projects import generate_personas
 
-        generate_personas('proj-1', {'persona_count': 2})
+        generate_personas('proj-1', {'persona_count': 2}, workspace=None)
 
         assert [c.kwargs for c in avatars.call_args_list] == [{'project_id': 'proj-1', 'workspace': None}] * 2
 
@@ -649,7 +649,7 @@ def test_each_persona_records_the_date_basis_it_was_built_on(projects_table, req
     """#258: the persona says which dates its corpus window applied to."""
     from api.projects import generate_personas
 
-    generate_personas('proj-1', {'persona_count': 2, **requested})
+    generate_personas('proj-1', {'persona_count': 2, **requested}, workspace=None)
 
     assert {i['date_basis'] for i in _saved_items(projects_table)} == {stored}
 
@@ -663,7 +663,7 @@ def test_one_persona_that_never_parses_no_longer_discards_the_run(projects_table
         return '{"name": "Grace Okafor",}' if name == 'Grace Okafor' else json.dumps(persona(name))
 
     with _model(FakePersonaModel(['Ada Moreno', 'Grace Okafor'], persona_answer=answer)):
-        result = generate_personas('proj-1', {'persona_count': 2})
+        result = generate_personas('proj-1', {'persona_count': 2}, workspace=None)
 
     assert [i['name'] for i in _saved_items(projects_table)] == ['Ada Moreno']
     assert (result['metadata']['parse_tiers'], result['metadata']['personas_dropped']) == (['strict'], 1)
@@ -681,7 +681,7 @@ class TestNamesToAvoid:
             {'pk': 'PROJECT#proj-1', 'sk': f'PERSONA#old-{i}', 'name': name}
             for i, name in enumerate(names)
         ]}
-        generate_personas('proj-1', {'persona_count': 2})
+        generate_personas('proj-1', {'persona_count': 2}, workspace=None)
         return {step: chain.prompts(step)[0] for step in (ANALYSIS_STEP, PLAN_STEP, PERSONA_STEP)}
 
     @pytest.mark.usefixtures("feedback", "avatars")

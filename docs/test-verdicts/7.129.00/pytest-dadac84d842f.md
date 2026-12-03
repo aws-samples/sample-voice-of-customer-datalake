@@ -1,12 +1,12 @@
 ---
 item: 7.129.00
 test: voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_every_threaded_comment_route_has_its_isolation_case
-digest: 6e3fde5564a9c5fa72d23915be176e22bd3481d9697b121b3bf5755fc111df70
+digest: c51823f56eebfbd1ff339dc24fd32b524b3e073d6309bd57995b9ab765a1ea21
 verdict: ACCEPT
-evaluator: voc-eval/127
+evaluator: voc-eval/145
 author: voc-mp-d/author
-sha: 24f3a1e74
-tree: 88ca6bd6fd8b90ed3bd4ccc25ff4fc5c67532477
+sha: cf863f02f
+tree: 9f0816e9a3b3ec1f07bdce707763b8e956897b28
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ A document's comment threads take the request's workspace through 7.103.00's sea
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_every_threaded_comment_route_has_its_isolation_case
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 24f3a1e74, the carry's base.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at cf863f02f, the carry's base.
 with the change copied in from voc-mp-i's working tree, where the author left it unstaged: its 16 files, among them
 `test_comment_routes_workspace.py` (sha256 11c35dbe516955f1...), `document_review_routes.py` (d600a7597799...),
 `projects_handler.py` (386d2caecd7f...) and `project_access.py` (52f05ded13a7...). The `tree` above is therefore the
@@ -35,17 +35,17 @@ base's (nothing was staged); the change is named by those files. Recorded at 6f8
 
 ## Break
 
-The comment routes are put back under `NOT_YET` (3h-S5), refused in a workspace again, with one code line after the dict (written after it as it is now: S8-4 changed the dict's last lines).
+The comment routes are put back under NOT_YET (3h-S5), refused in a workspace again, with one code line after the dict.
 
 ```diff
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -445,6 +445,7 @@
-               ('POST', f'{_P}/personas/generate'), ('POST', f'{_P}/research'),
-               ('POST', f'{_P}/documents/merge')),
+@@ -456,6 +456,7 @@
+     # part 3, the PRD / PR-FAQ, the product report and a decision's Pursue in its part 4, a job's delete, the live
+     # count, the persona import, a documents merge, persona generation and research in its part 5.)
  }
-+NOT_YET.update(dict.fromkeys(COMMENT_ROUTES, '3h-S5'))
++NOT_YET.update(dict.fromkeys(COMMENT_ROUTES, '3h-S8' if 'COMMENT_ROUTES' == 'PERSONA_RESEARCH_ROUTES' else '3h-S5'))
  #: The reads that resolve fresh anyway: the member picker answers addresses, so a member removed a moment ago in
  #: another container must not list them.
  _FRESH_READS: Final = frozenset({('GET', f'{_P}/members/candidates')})
@@ -58,12 +58,12 @@ collected 1 item
 voc-datalake/lambda/api/test/test_comment_routes_workspace.py F          [100%]
 voc-datalake/lambda/api/test/test_comment_routes_workspace.py:148: in test_every_threaded_comment_route_has_its_isolation_case
 E   AssertionError: assert False
-E    +  where False = <built-in method isdisjoint of frozenset object at 0xfb557b862dc0>({('GET', '/company-personas'): '3h-S3c', ('POST', '/company-personas/generate'): '3h-S3c', ('POST', '/company-personas/import'): '3h-S3c', ('GET', '/company-personas/jobs'): '3h-S3c', ...})
-E    +    where <built-in method isdisjoint of frozenset object at 0xfb557b862dc0> = frozenset({('DELETE', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>'), ('GET', '/projects/<pro...<comment_id>/replies'), ('POST', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>/resolve'), ...}).isdisjoint
+E    +  where False = <built-in method isdisjoint of frozenset object at 0xf6624c713060>({('GET', '/company-personas'): '3h-S3c', ('POST', '/company-personas/generate'): '3h-S3c', ('POST', '/company-personas/import'): '3h-S3c', ('GET', '/company-personas/jobs'): '3h-S3c', ...})
+E    +    where <built-in method isdisjoint of frozenset object at 0xf6624c713060> = frozenset({('DELETE', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>'), ('GET', '/projects/<pro...<comment_id>/replies'), ('POST', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>/resolve'), ...}).isdisjoint
 E    +      where frozenset({('DELETE', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>'), ('GET', '/projects/<pro...<comment_id>/replies'), ('POST', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>/resolve'), ...}) = projects_handler.COMMENT_ROUTES
 E    +    and   {('GET', '/company-personas'): '3h-S3c', ('POST', '/company-personas/generate'): '3h-S3c', ('POST', '/company-personas/import'): '3h-S3c', ('GET', '/company-personas/jobs'): '3h-S3c', ...} = projects_handler.NOT_YET
 FAILED voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_every_threaded_comment_route_has_its_isolation_case
-========================= 1 failed, 1 warning in 0.61s =========================
+========================= 1 failed, 1 warning in 0.68s =========================
 ```
 
 ## Green
@@ -73,19 +73,19 @@ After `projects_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_comment_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.56s =========================
+========================= 1 passed, 1 warning in 0.63s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_comment_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
+========================= 1 passed, 1 warning in 0.64s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_comment_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.56s =========================
+========================= 1 passed, 1 warning in 0.59s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -101,3 +101,4 @@ voc-datalake/lambda/api/test/test_comment_routes_workspace.py .          [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/127 on voc-lead's carry of voc-mp-e's c81839e23 as 7.220.00 (tree 88ca6bd6, at 24f3a1e74): its file or one it imports changed (S8-4's suites and fixtures), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.

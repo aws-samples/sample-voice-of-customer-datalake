@@ -1,12 +1,12 @@
 ---
 item: 7.132.00
 test: voc-datalake/lambda/api/test/test_review_links_workspace.py::test_every_threaded_link_route_has_its_isolation_case
-digest: 9a41a11df9fbc4926edbb88cd92ec048391b0786c8fd4e1f1a37291758d8cbeb
+digest: 091834121ba0461039c0892f96cfae95f28c5966c5c3b90c6427eb67768f3e16
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/145
 author: voc-mp-d/author
-sha: e47b74861
-tree: aa1cb7fd51fd98c0428bf6f0d1922a75d80aa24d
+sha: cf863f02f
+tree: 9f0816e9a3b3ec1f07bdce707763b8e956897b28
 checks:
   tests_item: true
   real_path: true
@@ -26,23 +26,23 @@ A document's review link and its reviewers take the request's workspace (3h-S5 p
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/api/test/test_review_links_workspace.py::test_every_threaded_link_route_has_its_isolation_case
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` was made equal to
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at cf863f02f, the carry's base.
 voc-mp-i's working tree (the change unstaged on c9f771fc1; the `tree` above is that index's, since nothing was staged),
 on Python 3.15.2. Recorded at 6f8c7adfb as the author asked. The author's tree was not edited.
 
 ## Break
 
-The link routes are put back under `NOT_YET` (3h-S5), refused in a workspace again, with one code line after the dict (a changed line starting with `*` would be read by the gate as a comment).
+The link routes are put back under NOT_YET (3h-S5), refused in a workspace again, with one code line after the dict.
 
 ```diff
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -432,6 +432,7 @@
-               ('POST', f'{_P}/personas/generate'), ('POST', f'{_P}/research'), ('POST', f'{_P}/document'),
-               ('POST', f'{_P}/documents/merge'), ('POST', f'{_P}/product-report')),
+@@ -456,6 +456,7 @@
+     # part 3, the PRD / PR-FAQ, the product report and a decision's Pursue in its part 4, a job's delete, the live
+     # count, the persona import, a documents merge, persona generation and research in its part 5.)
  }
-+NOT_YET.update(dict.fromkeys(LINK_ROUTES, '3h-S5'))
++NOT_YET.update(dict.fromkeys(LINK_ROUTES, '3h-S8' if 'LINK_ROUTES' == 'PERSONA_RESEARCH_ROUTES' else '3h-S5'))
  #: The reads that resolve fresh anyway: the member picker answers addresses, so a member removed a moment ago in
  #: another container must not list them.
  _FRESH_READS: Final = frozenset({('GET', f'{_P}/members/candidates')})
@@ -51,34 +51,41 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 ## Red
 
 ```
-____________ test_every_threaded_link_route_has_its_isolation_case _____________
-<scratch>/voc-datalake/lambda/api/test/test_review_links_workspace.py:90: in test_every_threaded_link_route_has_its_isolation_case
-    assert projects_handler.LINK_ROUTES.isdisjoint(projects_handler.NOT_YET)
+collected 1 item
+voc-datalake/lambda/api/test/test_review_links_workspace.py F            [100%]
+voc-datalake/lambda/api/test/test_review_links_workspace.py:90: in test_every_threaded_link_route_has_its_isolation_case
 E   AssertionError: assert False
-E    +  where False = <built-in method isdisjoint of frozenset object at 0xeb8efe41c820>({('GET', '/company-personas'): '3h-S3c', ('POST', '/company-personas/generate'): '3h-S3c', ('POST', '/company-personas/import'): '3h-S3c', ('GET', '/company-personas/jobs'): '3h-S3c', ...})
-E    +    where <built-in method isdisjoint of frozenset object at 0xeb8efe41c820> = frozenset({('DELETE', '/projects/<project_id>/documents/<document_id>/share'), ('GET', '/projects/<project_id>/documents/<document_id>/share'), ('POST', '/projects/<project_id>/documents/<document_id>/share')}).isdisjoint
+E    +  where False = <built-in method isdisjoint of frozenset object at 0xe99a7bbeb680>({('GET', '/company-personas'): '3h-S3c', ('POST', '/company-personas/generate'): '3h-S3c', ('POST', '/company-personas/import'): '3h-S3c', ('GET', '/company-personas/jobs'): '3h-S3c', ...})
+E    +    where <built-in method isdisjoint of frozenset object at 0xe99a7bbeb680> = frozenset({('DELETE', '/projects/<project_id>/documents/<document_id>/share'), ('GET', '/projects/<project_id>/documents/<document_id>/share'), ('POST', '/projects/<project_id>/documents/<document_id>/share')}).isdisjoint
 E    +      where frozenset({('DELETE', '/projects/<project_id>/documents/<document_id>/share'), ('GET', '/projects/<project_id>/documents/<document_id>/share'), ('POST', '/projects/<project_id>/documents/<document_id>/share')}) = projects_handler.LINK_ROUTES
 E    +    and   {('GET', '/company-personas'): '3h-S3c', ('POST', '/company-personas/generate'): '3h-S3c', ('POST', '/company-personas/import'): '3h-S3c', ('GET', '/company-personas/jobs'): '3h-S3c', ...} = projects_handler.NOT_YET
-FAILED <scratch>/voc-datalake/lambda/api/test/test_review_links_workspace.py::test_every_threaded_link_route_has_its_isolation_case
-============================== 1 failed in 0.55s ===============================
+FAILED voc-datalake/lambda/api/test/test_review_links_workspace.py::test_every_threaded_link_route_has_its_isolation_case
+========================= 1 failed, 1 warning in 0.62s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `projects_handler.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_review_links_workspace.py::test_every_threaded_link_route_has_its_isolation_case
-============================== 1 passed in 0.52s ===============================
-```
-
-```
-============================== 1 passed in 0.50s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_review_links_workspace.py .            [100%]
+========================= 1 passed, 1 warning in 0.60s =========================
 ```
 
 ```
-============================== 1 passed in 0.63s ===============================
+collected 1 item
+voc-datalake/lambda/api/test/test_review_links_workspace.py .            [100%]
+========================= 1 passed, 1 warning in 0.60s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_review_links_workspace.py .            [100%]
+========================= 1 passed, 1 warning in 0.58s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -90,3 +97,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_review_links_workspace.py::te
   clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.

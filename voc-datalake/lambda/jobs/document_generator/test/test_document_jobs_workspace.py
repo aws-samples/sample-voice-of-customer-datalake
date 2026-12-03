@@ -25,7 +25,7 @@ from moto import mock_aws
 
 from api.test.moto_helpers import pk_sk_table
 from jobs.document_generator import handler as H
-from jobs.test.workspace_stores import JOB, PROJECT, WS, JobStores
+from jobs.test.workspace_stores import BOARD_REQUEST_LINE, JOB, PROJECT, WS, JobStores, board_requests
 from jobs.test.workspace_stores import project_partition as _pk
 from jobs.test.workspace_stores import scope_of as _scope
 from shared import job_knowledge
@@ -281,17 +281,12 @@ def test_the_deployments_prd_is_grounded_as_before(knowledge):
 
 #: A document asking for the boards' requests (``data_sources.feature_requests``), as the route stores it.
 WITH_REQUESTS: Final = {**CONFIG, 'data_sources': {**CONFIG['data_sources'], 'feature_requests': True}}
-REQUEST: Final = {'request_id': 'fr_dep1', 'title': 'Deployment board request', 'supporters': 3}
-
-
-def _board_requests(**options: Any) -> Any:
-    return patch('shared.feature_request_context.load_feature_request_evidence', **options)
 
 
 def test_a_workspaces_document_never_reads_the_boards_even_when_asked():
     """The route refuses the flag in a workspace (test_generator_routes_workspace.py); a job that carries it anyway is
     generated without the requests: the one voc-feature-requests table is the deployment's."""
-    with _stores() as stores, _board_requests(side_effect=AssertionError('board requests read')) as loader:
+    with _stores() as stores, board_requests(read=False) as loader:
         assert _direct(WS, WITH_REQUESTS)['document_id'] == 'prd_1'
     loader.assert_not_called()
     assert 'FR:' not in _prompts(stores)
@@ -299,16 +294,15 @@ def test_a_workspaces_document_never_reads_the_boards_even_when_asked():
 
 
 def test_a_workspaces_gather_step_never_reads_the_boards_even_when_asked(state):
-    with _stores() as stores, _board_requests(side_effect=AssertionError('board requests read')) as loader:
+    with _stores() as stores, board_requests(read=False) as loader:
         assert state('gather', WS, doc_config=dict(WITH_REQUESTS))['num_steps'] == 3
     loader.assert_not_called()
     assert 'FR:' not in stores.puts[H._scratch_key(JOB, 'steps')]
 
 
 def test_the_deployments_document_reads_the_boards_as_before():
-    evidence = MagicMock(items=[REQUEST], total=1, truncated=False)
-    with _stores() as stores, _board_requests(return_value=evidence) as loader:
+    with _stores() as stores, board_requests(read=True) as loader:
         _direct(None, WITH_REQUESTS)
     loader.assert_called_once()
-    assert '[FR:fr_dep1] Deployment board request' in _prompts(stores)
+    assert BOARD_REQUEST_LINE in _prompts(stores)
     assert stores.persist.call_args.args[5]['derivation']['input_feature_request_ids'] == ['fr_dep1']

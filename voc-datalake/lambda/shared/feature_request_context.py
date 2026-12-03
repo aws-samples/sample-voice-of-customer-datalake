@@ -24,7 +24,9 @@ from shared.exceptions import ValidationError
 from shared.feature_boards_store import is_board_id
 from shared.feature_request_evidence import load_feature_request_evidence
 from shared.feedback_sampling import INPUT_FEATURE_REQUEST_IDS_FIELD
+from shared.logging import logger
 from shared.prompt_safety import data_block
+from shared.ws_repo import WorkspaceScope
 
 INCLUDE_FIELD: Final = 'include_feature_requests'
 BOARD_IDS_FIELD: Final = 'feature_request_board_ids'
@@ -45,6 +47,10 @@ BOARD_IDS_MESSAGE: Final = f'{BOARD_IDS_FIELD} must be a list of at most {MAX_BO
 #: workspace's PRD / PR-FAQ never reads it (the generator skips it too, jobs/document_generator ``_gather_context``).
 NOT_IN_WORKSPACE_MESSAGE: Final = (f"Feedback board requests aren't available in workspaces yet: leave "
                                    f'data_sources.{DATA_SOURCE_KEY} off.')
+#: The same 400 for a workspace's persona generation or research asking for them (3h-S8, part 5), naming the flag
+#: those bodies carry; their workers skip the boards there too (``config_context``).
+EVIDENCE_NOT_IN_WORKSPACE_MESSAGE: Final = (f"Feedback board requests aren't available in workspaces yet: leave "
+                                            f'{INCLUDE_FIELD} off.')
 _SEPARATOR: Final = '\n\n'
 
 
@@ -195,8 +201,18 @@ def feature_request_context(*, asked: bool, board_ids: object, days: object) -> 
     return build_context(evidence.items)
 
 
-def config_context(config: Mapping[str, Any]) -> FeatureRequestContext:
-    """``feature_request_context`` for a persona / research job config."""
+def config_context(config: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> FeatureRequestContext:
+    """``feature_request_context`` for a persona / research job config, run in ``workspace`` (None: the deployment's).
+
+    None in a workspace, even when the config asks: the boards' one table is the deployment's (no workspace path
+    yet), so the route refuses the flag there (``EVIDENCE_NOT_IN_WORKSPACE_MESSAGE``) and a job that carries it anyway
+    runs without them, logged.
+    """
+    if workspace is not None:
+        if wants_feature_requests(config):
+            logger.warning('Feedback board requests are not read in a workspace; generating without them',
+                           extra={'workspace_id': workspace.ws})
+        return NO_FEATURE_REQUESTS
     return feature_request_context(asked=wants_feature_requests(config), board_ids=config.get(BOARD_IDS_FIELD),
                                    days=config.get('days'))
 

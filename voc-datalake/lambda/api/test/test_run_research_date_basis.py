@@ -23,7 +23,7 @@ def _run_research(body: dict, project_filters: dict | None = None, feedback: lis
             patch('shared.project_writes.put_project_item_and_increment', save):
         from projects import run_research
 
-        run_research('p1', body, category_scope=None)
+        run_research('p1', body, category_scope=None, workspace=None)
     return query.call_args.args[0], save.call_args.args[2], str(chain.call_args.args[0])
 
 

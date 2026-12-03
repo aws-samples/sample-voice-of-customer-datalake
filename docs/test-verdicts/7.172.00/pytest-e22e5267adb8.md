@@ -1,12 +1,12 @@
 ---
 item: 7.172.00
 test: voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_the_board_offers_the_setup_editor_exactly_to_whom_its_save_accepts[ws-admin-outside-admins]
-digest: 157e3f83516ab4e27a2f12fce94022e98241936e0e0decb8d9799724f22006a2
+digest: 2ae0c346cb3f3cb87f08a6ba1787b0652775aa65f232552f5629dd9ca7d41dbd
 verdict: ACCEPT
-evaluator: voc-eval/127
+evaluator: voc-eval/145
 author: voc-mp-c/author
-sha: 24f3a1e74
-tree: 88ca6bd6fd8b90ed3bd4ccc25ff4fc5c67532477
+sha: cf863f02f
+tree: 9f0816e9a3b3ec1f07bdce707763b8e956897b28
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ A fix: the prioritization page offered the scoring setup's editor and a row's de
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q 'voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_the_board_offers_the_setup_editor_exactly_to_whom_its_save_accepts[ws-admin-outside-admins]'
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 24f3a1e74, the carry's base.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at cf863f02f, the carry's base.
 
 ## Break
 
@@ -36,7 +36,7 @@ The board's read answers no one as its admin (`board_admin` false whatever `_req
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -4327,7 +4327,7 @@
+@@ -4356,7 +4356,7 @@
          'axes': axes_mod.wire_axes(setup['axes']),
          'config_version': setup['config_version'],
          # Whether this caller administers the board (``is_board_admin``, the setup save's and the row delete's gate).
@@ -66,19 +66,19 @@ After `projects_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.79s =========================
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.81s =========================
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +93,4 @@ voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/127 on voc-lead's carry of voc-mp-e's c81839e23 as 7.220.00 (tree 88ca6bd6, at 24f3a1e74): its file or one it imports changed (S8-4's suites and fixtures), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.

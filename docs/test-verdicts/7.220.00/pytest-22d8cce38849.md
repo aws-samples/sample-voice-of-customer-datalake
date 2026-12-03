@@ -1,12 +1,12 @@
 ---
 item: 7.220.00
 test: voc-datalake/lambda/api/test/test_generator_routes_workspace.py::test_pursue_reads_its_workspaces_decision_and_notes_the_job_there
-digest: 16686578efe0a279ceef374195069831dfa5e071ac6ae2c2467b4061cfd14436
+digest: 47dae20acab5a9d77fa53032ed0609b053d5a47eb67672f8ac1eb6a6f5147f89
 verdict: ACCEPT
-evaluator: voc-eval/135
+evaluator: voc-eval/145
 author: voc-mp-e/author
-sha: 29b53bc5b
-tree: fe1b71ecf7928d4223583c067d212d924cfc32a8
+sha: cf863f02f
+tree: 9f0816e9a3b3ec1f07bdce707763b8e956897b28
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ Pursue and the document generator take the workspace (3h S8-4): a workspace's PR
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/api/test/test_generator_routes_workspace.py::test_pursue_reads_its_workspaces_decision_and_notes_the_job_there
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 29b53bc5b, the carry's base.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at cf863f02f, the carry's base.
 
 ## Break
 
@@ -36,7 +36,7 @@ Pursue reads the deployment's decision.
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -1424,7 +1424,7 @@
+@@ -1442,7 +1442,7 @@
      workspace = _request_scope().workspace
      _require_ai_writing(project_id, 'prfaq', workspace)
      table = get_projects_table()
@@ -52,10 +52,10 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_generator_routes_workspace.py F        [100%]
-voc-datalake/lambda/api/test/test_generator_routes_workspace.py:150: in test_pursue_reads_its_workspaces_decision_and_notes_the_job_there
+voc-datalake/lambda/api/test/test_generator_routes_workspace.py:145: in test_pursue_reads_its_workspaces_decision_and_notes_the_job_there
 E   assert 404 == 202
 FAILED voc-datalake/lambda/api/test/test_generator_routes_workspace.py::test_pursue_reads_its_workspaces_decision_and_notes_the_job_there
-========================= 1 failed, 1 warning in 0.93s =========================
+========================= 1 failed, 1 warning in 0.97s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `projects_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_generator_routes_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.86s =========================
+========================= 1 passed, 1 warning in 0.93s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_generator_routes_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.88s =========================
+========================= 1 passed, 1 warning in 0.93s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_generator_routes_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.90s =========================
+========================= 1 passed, 1 warning in 0.96s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ voc-datalake/lambda/api/test/test_generator_routes_workspace.py .        [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/127 on voc-lead's carry of voc-mp-e's c81839e23 as 7.220.00 (tree 88ca6bd6, at 24f3a1e74), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/135 on voc-lead's carry of voc-mp-e's d7ba9cf58 as 7.227.00 (tree fe1b71ec, at 29b53bc5b): its file moved its helpers into the shared test modules (api/test/workspace_route_cases.py, jobs/test/workspace_stores.py) or the guard's ratchet moved, which moved its digest; this test's own body is unchanged (or calls the moved helper by its new name). The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.

@@ -20,6 +20,7 @@ from shared import category_access
 from shared.derivation import build_derivation
 from shared.grounding import Grounding
 from shared.job_knowledge import PERSONA_MEMORY_KINDS, derivation_knowledge, shared_grounding, with_guidance
+from shared.ws_repo import WorkspaceScope
 
 #: The persona chain step that receives the knowledge (shared/prompts.py names it).
 PERSONA_KNOWLEDGE_STEP = 'research_analysis'
@@ -30,20 +31,21 @@ PERSONA_KNOWLEDGE_HEADING = (
 PERSONA_QUERY_FALLBACK = 'customer segments, needs and how they use the product'
 
 
-def persona_grounding(filters: dict) -> Grounding:
-    """Company knowledge for one persona generation, under the starter's category scope.
+def persona_grounding(filters: dict, *, workspace: WorkspaceScope | None) -> Grounding:
+    """Company knowledge for one persona generation, under the starter's category scope, in ``workspace`` (the job's;
+    None: the deployment's).
 
     Ranked by the generation's custom instructions and category filter, or a
-    generic customer-segment query when it has neither.
+    generic customer-segment query when it has neither. In a workspace, that workspace's own company context and no
+    memory (``shared.grounding.build_grounding``: the memory store has no workspace path yet).
     """
     parts = [str(filters.get('custom_instructions') or '').strip()]
     categories = filters.get('categories')
     if isinstance(categories, list):
         parts.extend(c for c in categories if isinstance(c, str))
     query = ' '.join(p for p in parts if p) or PERSONA_QUERY_FALLBACK
-    # deployment: the persona generation is refused in a workspace until its 3h-S8 part (NOT_YET).
     return shared_grounding(query, filters.get(category_access.SCOPE_CONFIG_KEY), kinds=PERSONA_MEMORY_KINDS,
-                            workspace=None)
+                            workspace=workspace)
 
 
 def with_persona_knowledge(chain_steps: list[dict], knowledge: Grounding | None) -> list[dict]:

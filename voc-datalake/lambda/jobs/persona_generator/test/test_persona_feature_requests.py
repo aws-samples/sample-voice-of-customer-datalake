@@ -32,7 +32,8 @@ def test_requests_reach_the_analysis_and_persona_calls_and_are_recorded(world):
     from api.projects import generate_personas
     table, model, load = world
     result = generate_personas('proj-1', {'persona_count': 1, 'generate_avatars': False, 'days': 30,
-                                          'include_feature_requests': True, 'feature_request_board_ids': ['brd_sales']})
+                                          'include_feature_requests': True, 'feature_request_board_ids': ['brd_sales']},
+                               workspace=None)
     assert load.call_args.kwargs['board_ids'] == ['brd_sales']
     assert '[FR:fr_00000000000000aa]' in model.prompts(ANALYSIS_STEP)[0]
     assert '[FR:fr_00000000000000aa]' in model.prompts(PERSONA_STEP)[0]
@@ -45,7 +46,7 @@ def test_requests_reach_the_analysis_and_persona_calls_and_are_recorded(world):
 def test_without_the_flag_nothing_is_read_or_recorded(world):
     from api.projects import generate_personas
     table, model, load = world
-    result = generate_personas('proj-1', {'persona_count': 1, 'generate_avatars': False})
+    result = generate_personas('proj-1', {'persona_count': 1, 'generate_avatars': False}, workspace=None)
     load.assert_not_called()
     assert '[FR:' not in model.prompts(ANALYSIS_STEP)[0]
     assert 'input_feature_request_ids' not in table.put_item.call_args.kwargs['Item']

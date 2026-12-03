@@ -1722,10 +1722,10 @@ def _persona_progress_reporter(progress_callback: Callable[[int, str], object] |
     return update_progress
 
 
-def _fetch_persona_feedback(filters: dict, fetch_limit: int) -> list[dict]:
-    """The feedback matching ``filters`` (at most ``fetch_limit``); 400 when there is none."""
+def _fetch_persona_feedback(filters: dict, fetch_limit: int, *, workspace: WorkspaceScope | None) -> list[dict]:
+    """The feedback matching ``filters`` in ``workspace`` (at most ``fetch_limit``); 400 when there is none."""
     try:
-        feedback_items = get_feedback_context(filters, limit=fetch_limit, workspace=None)
+        feedback_items = get_feedback_context(filters, limit=fetch_limit, workspace=workspace)
     except Exception:
         logger.exception("[PERSONA] Failed to fetch feedback")
         raise
@@ -1738,16 +1738,16 @@ def _fetch_persona_feedback(filters: dict, fetch_limit: int) -> list[dict]:
 
 PERSONA_NO_FEEDBACK_MESSAGE = 'No feedback data found for the given filters'
 
-def ensure_persona_feedback(filters: dict) -> None:
+def ensure_persona_feedback(filters: dict, *, workspace: WorkspaceScope | None) -> None:
     """Synchronous pre-check for ``POST /projects/{id}/personas/generate`` (F1).
 
-    The SAME window, filters and category scope the persona job reads, stopping
-    at the first match (``feedback_exists``: never the whole sampled pool), so
+    The SAME window, filters, category scope and workspace (the request's, 3h-S8 part 5) the persona job reads,
+    stopping at the first match (``feedback_exists``: never the whole sampled pool), so
     the route answers 400 with the job's own message before a job row exists or
     the generator is invoked. The job keeps its check: feedback can vanish
     between the two reads, and a replayed invoke never passes here.
     """
-    if not feedback_exists(filters, workspace=None):
+    if not feedback_exists(filters, workspace=workspace):
         logger.warning("[PERSONA] No feedback data found for filters")
         raise ValidationError(PERSONA_NO_FEEDBACK_MESSAGE)
 
@@ -1757,14 +1757,14 @@ RESEARCH_NO_FEEDBACK_MESSAGE = (
 )
 
 
-def ensure_research_feedback(research_config: dict) -> None:
+def ensure_research_feedback(research_config: dict, *, workspace: WorkspaceScope | None) -> None:
     """Synchronous pre-check for ``POST /projects/{id}/research`` (F1).
 
     Reads with exactly the filters the Step Functions research step builds from
     the same config (``research/research_step_handler.py``: sources, categories,
-    sentiments, days, date_basis and the captured category scope), stopping at
-    the first match. That step fails the whole execution on an empty read, so the route
-    answers 400 first with the message the synchronous fallback already uses.
+    sentiments, days, date_basis and the captured category scope), in ``workspace`` (the request's, which the run's
+    steps read in, 3h-S8 part 5), stopping at the first match. That step fails the whole execution on an empty read,
+    so the route answers 400 first with the message the synchronous fallback already uses.
     """
     filters = {
         'sources': research_config.get('sources', []),
@@ -1774,15 +1774,16 @@ def ensure_research_feedback(research_config: dict) -> None:
         'date_basis': validate_date_basis(research_config.get('date_basis')),
         category_access.SCOPE_CONFIG_KEY: research_config.get(category_access.SCOPE_CONFIG_KEY),
     }
-    if not feedback_exists(filters, workspace=None):
+    if not feedback_exists(filters, workspace=workspace):
         logger.warning("[RESEARCH] No feedback data found for filters")
         raise ValidationError(RESEARCH_NO_FEEDBACK_MESSAGE)
 
 
-def _format_persona_feedback(feedback_items: list[dict]) -> tuple[str, str]:
-    """(LLM-formatted feedback context, statistics block) for the persona prompts."""
+def _format_persona_feedback(feedback_items: list[dict], *, workspace: WorkspaceScope | None) -> tuple[str, str]:
+    """(LLM-formatted feedback context, statistics block) for the persona prompts, with ``workspace``'s category and
+    source names."""
     try:
-        labels = load_prompt_labels(workspace=None)
+        labels = load_prompt_labels(workspace=workspace)
         feedback_context = format_feedback_for_llm(feedback_items, labels)
         feedback_stats = get_feedback_statistics(feedback_items, labels)
     except Exception:
@@ -1793,8 +1794,9 @@ def _format_persona_feedback(feedback_items: list[dict]) -> tuple[str, str]:
     return feedback_context, feedback_stats
 
 
-def _load_persona_corpus(filters: dict, update_progress: PersonaProgress) -> _PersonaCorpus:
-    """Steps 1-2: fetch the feedback, format it, and trim it to the model's budget."""
+def _load_persona_corpus(filters: dict, update_progress: PersonaProgress, *,
+                         workspace: WorkspaceScope | None) -> _PersonaCorpus:
+    """Steps 1-2: fetch ``workspace``'s feedback, format it, and trim it to the model's budget."""
     logger.info("[PERSONA] Step 1/5: Fetching feedback data...")
     update_progress(5, 'fetching_feedback')
 
@@ -1807,11 +1809,11 @@ def _load_persona_corpus(filters: dict, update_progress: PersonaProgress) -> _Pe
         f"[PERSONA] Context budget: {context_budget} chars, fetch limit: {fetch_limit} items"
     )
 
-    feedback_items = _fetch_persona_feedback(filters, fetch_limit)
+    feedback_items = _fetch_persona_feedback(filters, fetch_limit, workspace=workspace)
 
     logger.info("[PERSONA] Step 2/5: Formatting feedback data for LLM...")
     update_progress(10, 'formatting_data')
-    feedback_context, feedback_stats = _format_persona_feedback(feedback_items)
+    feedback_context, feedback_stats = _format_persona_feedback(feedback_items, workspace=workspace)
 
     # The fetch limit is a cap in its own right, and the one that bounds a large
     # project: filters matching thousands of records yield exactly fetch_limit of
@@ -1889,15 +1891,15 @@ MAX_AVOID_PERSONA_NAMES = 30
 MAX_AVOID_NAME_CHARS = 60
 
 
-def _existing_persona_names(project_id: str) -> list[str]:
-    """The project's current persona names, newest last, de-duplicated and bounded.
+def _existing_persona_names(project_id: str, *, workspace: WorkspaceScope | None) -> list[str]:
+    """``workspace``'s project's current persona names, newest last, de-duplicated and bounded.
 
     Read BEFORE generation clears them (replace semantics), which is the only
     moment they exist. Best effort: a failed read just means no avoid list.
     """
     try:
         items = projects_table.query(
-            KeyConditionExpression=Key('pk').eq(project_pk(project_id, workspace=None))
+            KeyConditionExpression=Key('pk').eq(project_pk(project_id, workspace=workspace))
             & Key('sk').begins_with('PERSONA#'),
             ProjectionExpression='#name',
             ExpressionAttributeNames={'#name': 'name'},
@@ -1923,11 +1925,13 @@ def _is_additive(filters: dict) -> bool:
     return filters.get('keep_existing_personas') is True
 
 
-def _avoid_names(project_id: str, filters: dict, kept: persona_overlap.ExistingPersonas) -> list[str]:
-    """The names-to-avoid list. Add mode takes it from the kept-personas read (one query, #353)."""
+def _avoid_names(project_id: str, filters: dict, kept: persona_overlap.ExistingPersonas, *,
+                 workspace: WorkspaceScope | None) -> list[str]:
+    """The names-to-avoid list of ``workspace``'s project. Add mode takes it from the kept-personas read (one query,
+    #353)."""
     if _is_additive(filters):
         return _bounded_avoid_names(kept.names)
-    return _existing_persona_names(project_id)
+    return _existing_persona_names(project_id, workspace=workspace)
 
 
 def _one_line_name(value: object) -> str:
@@ -2491,8 +2495,9 @@ def _requested_by(filters: Mapping[str, Any]) -> dict[str, str] | None:
     return {'sub': sub, 'kind': kind} if isinstance(sub, str) and isinstance(kind, str) else None
 
 
-def _clear_existing_personas(project_id: str, actor: Mapping[str, str] | None = None) -> None:
-    """Replace semantics: delete the project's existing personas before saving new ones.
+def _clear_existing_personas(project_id: str, actor: Mapping[str, str] | None = None, *,
+                             workspace: WorkspaceScope | None) -> None:
+    """Replace semantics: delete ``workspace``'s project's existing personas before saving new ones.
 
     Re-running generation must not accumulate duplicates (e.g. "김지수" x2): each
     generation used to append a fresh set, and @all roundtable chat would have the
@@ -2501,10 +2506,10 @@ def _clear_existing_personas(project_id: str, actor: Mapping[str, str] | None = 
     is logged and the rest still go. Only the personas actually deleted take their
     avatar objects with them. Protected personas are kept (``shared.persona_replace``).
     Each removed persona is recorded (``persona_replaced``, by the person who started the
-    generation) and the documents written from it say so.
+    generation, the workspace's delete) and the workspace's documents written from it say so.
     """
     try:
-        cleared = persona_replace.clear_personas(projects_table, project_id, workspace=None)
+        cleared = persona_replace.clear_personas(projects_table, project_id, workspace=workspace)
     except Exception:
         logger.exception("[PERSONA] Failed to read the existing personas to clear (continuing)")
         return
@@ -2518,11 +2523,11 @@ def _clear_existing_personas(project_id: str, actor: Mapping[str, str] | None = 
     if cleared.deleted:
         logger.info(f"[PERSONA] Cleared {len(cleared.deleted)} existing persona(s) before regeneration")
         removed = _persona_ids_of([{'sk': sk} for sk in cleared.deleted])
-        _sweep_removed_persona_avatars(project_id, removed, workspace=None)
+        _sweep_removed_persona_avatars(project_id, removed, workspace=workspace)
         _after_personas_deleted(
             project_id,
             [DeletedSource('persona', pid, cleared.names.get(f'PERSONA#{pid}')) for pid in removed],
-            kind='persona_replaced', actor=actor, workspace=None,
+            kind='persona_replaced', actor=actor, workspace=workspace,
         )
 
 
@@ -2539,8 +2544,9 @@ def _build_persona_items(
     project_id: str, personas_data: list, feedback_items: list[dict], *,
     persona_count: int, source_breakdown: dict[str, int], llm_time: int, now_dt: datetime,
     model_id: str, date_basis: str, input_ids: list[str] | None = None, items_seen: int | None = None,
+    workspace: WorkspaceScope | None,
 ) -> list[tuple[str, dict, dict]]:
-    """``(persona_id, parsed persona, item to store)`` per persona, in parsed order.
+    """``(persona_id, parsed persona, item to store)`` per persona, in parsed order, keyed in ``workspace``'s project.
 
     One tz-aware reading drives BOTH the stored timestamps and the id stamp, so a
     persona id can never disagree with its own created_at about which day it is.
@@ -2564,7 +2570,7 @@ def _build_persona_items(
 
         # Build the full persona item with all 8 sections
         item = {
-            **persona_keys(project_id, persona_id, now, workspace=None),
+            **persona_keys(project_id, persona_id, now, workspace=workspace),
             'persona_id': persona_id,
             'name': fix_persona_name(persona.get('name', f'Persona {i+1}')),
             'tagline': persona.get('tagline', ''),
@@ -2611,9 +2617,9 @@ def _build_persona_items(
     return persona_items
 
 
-def _avatar_for(project_id: str, persona_id: str, persona: dict) -> dict:
-    # deployment: the persona generation, refused in a workspace until its 3h-S8 part (NOT_YET).
-    return generate_persona_avatar({'persona_id': persona_id, **persona}, project_id=project_id, workspace=None)
+def _avatar_for(project_id: str, persona_id: str, persona: dict, *, workspace: WorkspaceScope | None) -> dict:
+    """One persona's avatar in ``workspace`` (the wrapper skips it in a workspace until 3h-S6)."""
+    return generate_persona_avatar({'persona_id': persona_id, **persona}, project_id=project_id, workspace=workspace)
 
 
 def _count_avatar_failure(persona_id: str, reason: str) -> None:
@@ -2662,9 +2668,14 @@ def _record_avatar(item: dict, avatar_result: dict) -> None:
 
 
 def _attach_avatars(
-    project_id: str, persona_items: list[tuple[str, dict, dict]], update_progress: PersonaProgress,
+    project_id: str, persona_items: list[tuple[str, dict, dict]], update_progress: PersonaProgress, *,
+    workspace: WorkspaceScope | None,
 ) -> None:
     """Generate every persona's avatar concurrently, attaching each to its item.
+
+    In a workspace none is made until 3h-S6 serves workspace avatars (``generate_persona_avatar`` asks for no image
+    there either): the personas keep ``avatar_url`` None, the no-avatar fallback, and no failure is counted for them
+    (a skip is no outage).
 
     One unit of work per persona. Each call is ~5s of waiting on Bedrock (prompt
     writer + image model) and they don't touch each other, so a sequential loop
@@ -2684,6 +2695,10 @@ def _attach_avatars(
     is true of some X-Ray setups and has been raised against this block
     repeatedly.
     """
+    if workspace is not None:
+        logger.info('[PERSONA] No avatars in a workspace: workspace avatars are served from 3h-S6',
+                    extra={'workspace_id': workspace.ws, 'persona_count': len(persona_items)})
+        return
     logger.info(f"[PERSONA] Generating {len(persona_items)} avatar(s) concurrently...")
     # One step for the whole batch, replacing the per-persona
     # 'generating_avatar_{i}' steps — they were sequential progress and the work
@@ -2701,7 +2716,9 @@ def _attach_avatars(
         futures = {}
         for persona_id, persona, item in persona_items:
             try:
-                futures[pool.submit(_avatar_for, project_id, persona_id, persona)] = item
+                futures[pool.submit(
+                    lambda pid=persona_id, data=persona: _avatar_for(project_id, pid, data, workspace=workspace),
+                )] = item
             except RuntimeError as e:
                 _count_avatar_failure(item['persona_id'], f'could not start a worker: {e}')
 
@@ -2715,8 +2732,9 @@ def _attach_avatars(
                 _count_avatar_failure(item['persona_id'], str(e))
 
 
-def _save_personas(project_id: str, persona_items: list[tuple[str, dict, dict]], now: str) -> list[dict]:
-    """Write the personas and set the project's persona count; the saved items.
+def _save_personas(project_id: str, persona_items: list[tuple[str, dict, dict]], now: str, *,
+                   workspace: WorkspaceScope | None) -> list[dict]:
+    """Write the personas in ``workspace``'s project and set its persona count; the saved items.
 
     Written in parsed order so the stored order and the response order match the
     LLM's order regardless of avatar completion order. A project deleted
@@ -2725,17 +2743,18 @@ def _save_personas(project_id: str, persona_items: list[tuple[str, dict, dict]],
     """
     items = [item for _pid, _persona, item in persona_items]
     try:
-        saved_personas = persona_save.save_persona_items(projects_table, project_id, items, workspace=None)
-        persona_save.store_persona_count(projects_table, project_id, now, workspace=None)
+        saved_personas = persona_save.save_persona_items(projects_table, project_id, items, workspace=workspace)
+        persona_save.store_persona_count(projects_table, project_id, now, workspace=workspace)
     except persona_save.ProjectNotWritableError:
         _sweep_removed_persona_avatars(project_id, [str(item['persona_id']) for item in items if item.get('avatar_url')],
-                                       workspace=None)
+                                       workspace=workspace)
         raise
     return saved_personas
 
 
-def _kept_personas(project_id: str, filters: dict) -> persona_overlap.ExistingPersonas:
-    """The personas the project keeps, described for the prompt: every one in additive mode (#353),
+def _kept_personas(project_id: str, filters: dict, *,
+                   workspace: WorkspaceScope | None) -> persona_overlap.ExistingPersonas:
+    """The personas ``workspace``'s project keeps, described for the prompt: every one in additive mode (#353),
     the protected ones in replace mode (ported from #429 by @aws-bryan).
 
     A failed read is no description: the read is best effort like the names-to-avoid list,
@@ -2744,7 +2763,7 @@ def _kept_personas(project_id: str, filters: dict) -> persona_overlap.ExistingPe
     """
     try:
         return persona_overlap.read_existing_personas(
-            projects_table, project_id, only_protected=not _is_additive(filters), workspace=None,
+            projects_table, project_id, only_protected=not _is_additive(filters), workspace=workspace,
         )
     except Exception:
         logger.exception("[PERSONA] Could not read the kept personas (continuing)")
@@ -2752,9 +2771,11 @@ def _kept_personas(project_id: str, filters: dict) -> persona_overlap.ExistingPe
 
 
 def _personas_to_add(
-    project_id: str, filters: dict, personas: list[dict], kept: persona_overlap.ExistingPersonas,
+    project_id: str, filters: dict, personas: list[dict], kept: persona_overlap.ExistingPersonas, *,
+    workspace: WorkspaceScope | None,
 ) -> tuple[list[dict], int]:
-    """``(the personas to save, name clashes dropped)``; replace mode clears the unprotected set first.
+    """``(the personas to save, name clashes dropped)``; replace mode clears ``workspace``'s project's unprotected set
+    first.
 
     A new persona whose name repeats a kept one (every persona when adding, a protected one
     when replacing) is dropped. A repeat inside the new set cannot reach here in either mode:
@@ -2762,7 +2783,7 @@ def _personas_to_add(
     persona to its planned name.
     """
     if not _is_additive(filters):
-        _clear_existing_personas(project_id, actor=_requested_by(filters))
+        _clear_existing_personas(project_id, actor=_requested_by(filters), workspace=workspace)
     kept_personas, clashes = persona_overlap.drop_name_clashes(personas, kept.name_keys)
     if clashes:
         logger.warning(
@@ -2775,7 +2796,7 @@ def _personas_to_add(
 @tracer.capture_method
 def generate_personas(
     project_id: str, filters: dict, progress_callback: Callable[[int, str], object] | None = None,
-    knowledge: Grounding | None = None,
+    knowledge: Grounding | None = None, *, workspace: WorkspaceScope | None,
 ) -> dict:
     """Generate full UX research personas from feedback data using multi-step LLM chain.
 
@@ -2792,6 +2813,11 @@ def generate_personas(
     ``knowledge`` (company context + product/customer company memories, from
     ``shared.persona_knowledge.persona_grounding``) is context for the analysis
     step only; None generates from the feedback alone.
+
+    ``workspace``: the job's (None: the deployment's; 3h-S8 part 5). Every read and write is its: the feedback and the
+    labels, the names to avoid and the kept personas, the replace (its avatar sweep and its delete records), the
+    persona rows and the project's count. In a workspace the personas get no avatar until 3h-S6 and the feedback
+    boards' requests are never read (their one table is the deployment's; ``config_context``).
     """
     import time
 
@@ -2810,19 +2836,20 @@ def generate_personas(
     generate_avatars = filters.get('generate_avatars', True)
     logger.info(f"[PERSONA] Config: persona_count={persona_count}, generate_avatars={generate_avatars}")
 
-    corpus = _load_persona_corpus(filters, update_progress)
+    corpus = _load_persona_corpus(filters, update_progress, workspace=workspace)
     feedback_items = corpus.items
 
     try:
         logger.info("[PERSONA] Step 3/5: Building LLM chain steps from prompts...")
         update_progress(15, 'building_prompts')
-        kept = _kept_personas(project_id, filters)
-        avoid_names = _avoid_names(project_id, filters, kept)
+        kept = _kept_personas(project_id, filters, workspace=workspace)
+        avoid_names = _avoid_names(project_id, filters, kept, workspace=workspace)
         chain_steps = with_persona_knowledge(
             _build_persona_chain(corpus, filters, persona_count, avoid_names, kept.section), knowledge,
         )
-        # Board requests (opt-in, a separate source): the analysis and every persona call read them.
-        feature_requests = config_context(filters)
+        # Board requests (opt-in, a separate source): the analysis and every persona call read them (never in a
+        # workspace: the boards' one table is the deployment's).
+        feature_requests = config_context(filters, workspace=workspace)
         chain_steps = with_feature_requests(
             chain_steps, feature_requests, (PERSONA_KNOWLEDGE_STEP, PERSONA_SYNTHESIS_STEP),
         )
@@ -2845,7 +2872,8 @@ def generate_personas(
         # Additive mode (``keep_existing_personas``: autonomous agents always, people by
         # choice) never removes a persona someone may have edited (5.34.00 live: a run
         # replaced them); replace mode (the default) clears them so nothing accumulates.
-        new_personas, name_clashes = _personas_to_add(project_id, filters, run.batch.personas, kept)
+        new_personas, name_clashes = _personas_to_add(project_id, filters, run.batch.personas, kept,
+                                                      workspace=workspace)
 
         source_breakdown = _source_breakdown(feedback_items)
 
@@ -2859,7 +2887,7 @@ def generate_personas(
             llm_time=llm_time, now_dt=now_dt, model_id=model_id,
             date_basis=validate_date_basis(filters.get('date_basis')),
             input_ids=input_feedback_ids(feedback_items, feedback_items_used),
-            items_seen=feedback_items_used,
+            items_seen=feedback_items_used, workspace=workspace,
         )
         for _pid, _persona, persona_item in persona_items:
             persona_item.update(persona_knowledge_fields(knowledge, feedback_items_used))
@@ -2867,10 +2895,10 @@ def generate_personas(
 
         if generate_avatars and persona_items:
             # The avatars are the billed tail: none for a project deleted during the model calls.
-            persona_save.require_writable_project(projects_table, project_id, workspace=None)
-            _attach_avatars(project_id, persona_items, update_progress)
+            persona_save.require_writable_project(projects_table, project_id, workspace=workspace)
+            _attach_avatars(project_id, persona_items, update_progress, workspace=workspace)
 
-        saved_personas = _save_personas(project_id, persona_items, now)
+        saved_personas = _save_personas(project_id, persona_items, now, workspace=workspace)
         overall_elapsed = time.time() - overall_start
         logger.info("[PERSONA] ========== PERSONA GENERATION COMPLETE ==========")
         logger.info(f"[PERSONA] Total time: {overall_elapsed:.2f}s, Personas created: {len(saved_personas)}")
@@ -4063,7 +4091,8 @@ def delete_persona(project_id: str, persona_id: str, *, workspace: WorkspaceScop
 
 
 @tracer.capture_method
-def run_research(project_id: str, body: dict, *, category_scope: dict | None) -> dict:
+def run_research(project_id: str, body: dict, *, category_scope: dict | None,
+                 workspace: WorkspaceScope | None) -> dict:
     """Run deep research analysis on feedback data.
 
     FALLBACK PATH ONLY. ``projects_handler.py`` prefers the Step Functions
@@ -4079,6 +4108,9 @@ def run_research(project_id: str, body: dict, *, category_scope: dict | None) ->
     unset (local runs and tests), and a synchronous three-step chain behind the
     29 s API Gateway limit could not use a bigger budget anyway. It shares the
     saved-title format with the Step Functions path (``research_document_title``).
+
+    ``workspace``: the request's (None: the deployment's; 3h-S8 part 5): the project, its feedback and labels are read
+    there and the report is saved and counted there.
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
@@ -4089,7 +4121,7 @@ def run_research(project_id: str, body: dict, *, category_scope: dict | None) ->
     skipped_note = f"\n{fallback_skipped_note(body.get('response_language'))}\n" if skipped_requests else ''
 
     # Get project data - exceptions will propagate
-    project_data = get_project(project_id, workspace=None, membership=None)
+    project_data = get_project(project_id, workspace=workspace, membership=None)
 
     # Use filters from request body, fallback to project filters. date_basis is
     # carried either way: it decides WHICH dates the window applies to, and the
@@ -4103,13 +4135,14 @@ def run_research(project_id: str, body: dict, *, category_scope: dict | None) ->
 
     # Get feedback for research - this is the PRIMARY data source
     logger.info("Fetching research feedback", extra={'filters': filters_log_summary(filters)})
-    feedback_items = get_scoped_feedback_context(filters, FEEDBACK_LIMIT_RESEARCH, category_scope, workspace=None)
+    feedback_items = get_scoped_feedback_context(filters, FEEDBACK_LIMIT_RESEARCH, category_scope,
+                                                 workspace=workspace)
     logger.info(f"Found {len(feedback_items)} feedback items for research")
 
     if not feedback_items:
         raise ValidationError(RESEARCH_NO_FEEDBACK_MESSAGE)
 
-    labels = load_prompt_labels(workspace=None)
+    labels = load_prompt_labels(workspace=workspace)
     feedback_context = format_feedback_for_llm(feedback_items, labels)
     feedback_stats = get_feedback_statistics(feedback_items, labels)
 
@@ -4170,7 +4203,7 @@ def run_research(project_id: str, body: dict, *, category_scope: dict | None) ->
 
         def build(research_id: str) -> dict:
             return {
-                **document_keys(project_id, f'RESEARCH#{research_id}', now, workspace=None),
+                **document_keys(project_id, f'RESEARCH#{research_id}', now, workspace=workspace),
                 'document_id': research_id,
                 'document_type': 'research',
                 'title': research_document_title(body.get('title'), research_question, now_dt),
@@ -4183,7 +4216,7 @@ def run_research(project_id: str, body: dict, *, category_scope: dict | None) ->
 
         logger.info(f"Saving research document, content size: {len(full_report)} chars, feedback items: {len(feedback_items)}")
         item = create_counted_project_child(
-            projects_table, project_id, 'research', build, now=now_dt, workspace=None,
+            projects_table, project_id, 'research', build, now=now_dt, workspace=workspace,
         )
 
     except Exception as e:

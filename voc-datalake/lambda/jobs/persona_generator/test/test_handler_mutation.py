@@ -98,8 +98,9 @@ class TestProgressCallbackWritesTheJob:
     ):
         from jobs.persona_generator.handler import lambda_handler
 
-        def report_progress(_project_id, _filters, *, progress_callback, knowledge):
+        def report_progress(_project_id, _filters, *, progress_callback, knowledge, workspace):
             assert knowledge is not None
+            assert workspace is None
             mock_jobs_table.update_item.reset_mock()
             progress_callback(42, 'generating_personas')
             return {'personas': []}

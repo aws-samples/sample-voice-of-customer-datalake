@@ -1,12 +1,12 @@
 ---
 item: 7.227.00
 test: voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py::test_a_workspaces_import_makes_no_avatar_through_the_real_wrapper
-digest: b88b52a853f87226624068e954c0502fb7c8a12bf1cef058ae51cd27c746bb01
+digest: 381591532e437ad4a33cf13fecf2430272afda54a600b1c05531d145e85ae6be
 verdict: ACCEPT
-evaluator: voc-eval/135
+evaluator: voc-eval/145
 author: voc-mp-e/author
-sha: 29b53bc5b
-tree: fe1b71ecf7928d4223583c067d212d924cfc32a8
+sha: cf863f02f
+tree: 9f0816e9a3b3ec1f07bdce707763b8e956897b28
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ The job delete, the feedback preview, the persona import and the documents merge
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py::test_a_workspaces_import_makes_no_avatar_through_the_real_wrapper
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 29b53bc5b, the carry's base.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at cf863f02f, the carry's base.
 
 ## Break
 
@@ -54,9 +54,9 @@ collected 1 item
 voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py F [100%]
 voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py:110: in test_a_workspaces_import_makes_no_avatar_through_the_real_wrapper
 E   AssertionError: Expected 'mock' to not have been called. Called 1 times.
-E   Calls: [call({'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PROJECT#p1', 'sk': 'PERSONA#persona_20261202120000_06f7b5f5', 'gsi1pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PROJECT#p1#PERSONAS', 'gsi1sk': '2026-12-02T12:00:00.362290+00:00', 'persona_id': 'persona_20261202120000_06f7b5f5', 'name': 'Pat', 'tagline': 'Nurse', 'confidence': 'high', 'identity': {}, 'goals_motivations': {}, 'pain_points': {}, 'b
+E   Calls: [call({'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PROJECT#p1', 'sk': 'PERSONA#persona_20261203120000_93d8e1d7', 'gsi1pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#PROJECT#p1#PERSONAS', 'gsi1sk': '2026-12-03T12:00:00.533444+00:00', 'persona_id': 'persona_20261203120000_93d8e1d7', 'name': 'Pat', 'tagline': 'Nurse', 'confidence': 'high', 'identity': {}, 'goals_motivations': {}, 'pain_points': {}, 'b
 FAILED voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py::test_a_workspaces_import_makes_no_avatar_through_the_real_wrapper
-========================= 1 failed, 1 warning in 0.45s =========================
+========================= 1 failed, 1 warning in 0.80s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `projects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 1.50s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.43s =========================
+========================= 1 passed, 1 warning in 0.67s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.42s =========================
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py 
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/135 on voc-lead's carry of voc-mp-e's d7ba9cf58 as 7.227.00 (tree fe1b71ec, at 29b53bc5b), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.

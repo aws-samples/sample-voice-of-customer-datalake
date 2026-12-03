@@ -18,6 +18,102 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.237.00] - 2026-12-02
+
+Persona generation and research take their workspace (the fifth part of slice 3h-S8 of docs/multi-workspace.md's
+project plan, its second half, S8-5b; no production behaviour change): with the seam's `RESOLVE` off, as in every
+deployment until the flip (3h-S12), both are the deployment's exactly as before. Tests turn the seam on to prove the
+routes and their workers are ready. With them, every 3h-S8 route is threaded and 3h-S8 leaves `NOT_YET`.
+
+### Changed
+
+- **The routes threaded** (`api/projects_handler.py` `PERSONA_RESEARCH_ROUTES`, their own isolation suite in
+  `THREADED_FAMILIES`): `POST /projects/{id}/personas/generate` and `POST /projects/{id}/research`. Their no-feedback
+  pre-checks read the workspace's feedback, their jobs start there, and research's fallback without the state machine
+  (`api/projects.py` `run_research`) reads and writes the workspace's project, feedback, labels and document.
+- **Persona generation runs in the job's workspace** (`jobs/persona_generator/handler.py`, `every_work`;
+  `api/projects.py` `generate_personas` and each of its helpers take a required `workspace`): the workspace's feedback
+  and labels, its existing personas (kept, avoided or replaced: the replace, its avatar sweep and its delete audit in
+  the workspace), the new personas' keys and their save. A workspace's generated personas get no avatar until 3h-S6
+  (7.227.00's skip; the avatar step returns early, logged, so no failure is counted).
+- **Research runs in its run's workspace** (`research/research_step_handler.py`): the blanket refusal is gone, and
+  `lambda_handler` hands the run's scope (`event_scope`) to every step: its feedback, labels, project items, selected
+  personas and documents, every job status, the saved document's keys and counter, and the final notice.
+- **A workspace's grounding is its own** (`shared/persona_knowledge.py` `persona_grounding`, research's
+  `_research_grounding`): its own company context, and no memory recalled, as 7.220.00's documents.
+- **Feedback-board requests stay out of a workspace's personas and research**: the boards are not per workspace yet,
+  so in a workspace a start whose body asks for them (`include_feature_requests: true`) answers 400 ("Feedback board
+  requests aren't available in workspaces yet: leave include_feature_requests off.",
+  `feature_request_context.EVIDENCE_NOT_IN_WORKSPACE_MESSAGE`, naming these bodies' own field) before any job starts,
+  and the workers never read the boards in a workspace (`config_context` answers none, logged) even if the flag
+  reaches them. The deployment's path is unchanged.
+- The model settings stay the deployment's (decision 6's exception, as the other jobs'); research's working objects
+  stay under the deployment-wide scratch prefix, keyed by the job; web search is external; a replaced persona's
+  delete audit goes to the deployment's `AUDIT#delete` partition naming the workspace, as 7.220.00's.
+
+### Open
+
+- Avatars in a workspace: generated from 3h-S6, which lifts the skip in the same slice.
+- The feedback boards join a workspace with their own slice.
+- **Rules no registered test pins** (the evaluator's notes; follow-ups): the research route's own board refusal,
+  no-feedback precheck and methodology read in a workspace (only its `[generate]` case is registered); the persona
+  save (`save_persona_items`), the kept-personas read (additive mode) and the research steps' job-status writes. The
+  job's own path is pinned: `jobs/persona_generator/handler.py`'s `workspace=workspace` turned to `None` is red in five
+  registered tests (checked at the landing).
+
+### Upgrade notes
+
+- Nothing to do: no workspace reaches these routes until the flip.
+
+### Tests
+
+- `lambda/api/test/test_persona_research_routes_workspace.py` (new, 22 cases, with the seam on, in moto): the
+  outsider's and the other member's 404s before any read; a member's persona generation and research start in A;
+  their pre-checks read A's feedback; research's fallback reads and writes A; a board-requests start in A is refused
+  with nothing started; with the seam off, the deployment's. Seen red: 14 on the unfixed code; the other 8 green by
+  design (the outsiders' 6 and the seam-off 2).
+- `lambda/jobs/persona_generator/test/test_persona_generation_workspace.py` (new, 17 cases, in moto): a workspace's
+  generation reads, replaces and saves its own personas only (red first: with only the refusal lifted, a workspace's
+  job replaced the deployment's personas), checks that its own project is writable and sweeps its own avatars only,
+  grounds in its own company context with no memory, never reads the boards, makes no avatar; a workspace project
+  deleted during the model calls ends the job not writable with no persona written, whatever its deployment twin
+  holds; the deployment's as before. Seen red: 11 of the first 14, the other 3 green by design (deployment cases); in
+  review, the writable check's and both sweeps' scopes pinned and the deleted-project case, each red under its own
+  mutant (the call's scope set to the deployment's), and the avatar step stopping before any avatar is asked for
+  (no failure counted, no avatar progress; red with that early return removed).
+- `lambda/research/test/test_research_workspace.py` (new, 19 cases): every step of a workspace's run reads and writes
+  its scope, with its own grounding and no boards; the deployment's as before. Seen red: 13; the other 6 green by
+  design (deployment cases).
+- The changed call shapes in the projects, persona, research and shared suites name the scope; the research mutation
+  suite's case for the refusal this removes is replaced by one that pins the step running in its run's workspace.
+- Shared test helpers gain `rows_outside` (`api/test/workspace_route_cases.py`) and the board-request and memory
+  stand-ins (`jobs/test/workspace_stores.py`), so the new suites copy none.
+- The ratchets move: `LITERAL_NONE` for `api/projects.py` 38 to 18, and `research/research_step_handler.py` (20)
+  leaves the list; test_ws_raw_access.py's accessor count for `api/projects.py` 12 to 10, and the research handler's
+  16 leave its list.
+- Digests this moves once, for an evaluator to judge again: 93 accepted tests. Most move because
+  `test_project_routes_workspace.py`, whose pinned `NOT_YET` slice set loses 3h-S8, is the world nearly every
+  workspace suite imports (the board, decision, comment, review-link, deletes, persona-grounding and document-assist
+  suites: 7.116.00 5, 7.121.00 8, 7.123.00 11, 7.126.00 8, 7.129.00 7, 7.132.00 5, 7.172.00 2, 7.196.00 11); the
+  rest are the suites this change edits or whose helpers it extends (7.220.00 14, 7.227.00 16) and the keyword
+  guard's ratchet (7.219.00 3, 7.224.00 3).
+
+### Tenet check
+
+Tenets touched: D8, 6, 7 (TENETS.md).
+
+- D8, each workspace its own boundary: a workspace's personas and research read and write its own rows, are grounded
+  in its own company context, and never read the deployment's memories or boards; the outsider's 404 comes before any
+  read.
+- 6, built as a service: the same jobs per workspace, the deployment's path unchanged.
+- 7, pay per use: no avatar is generated in a workspace while nothing would show it.
+
+- No access across workspaces; no memory or board request reaches a workspace's personas or research.
+- The same bounded reads and writes on the workspace's own partitions: no new hot key and no whole-partition read.
+
+What it is not: not workspace avatars (3h-S6), not the feedback boards in a workspace, not the prototypes (3h-S7), not
+the flip.
+
 ## [7.236.00] - 2026-12-02
 
 A plan step that fails says why and offers one retry, instead of ending its part of the plan with no reason and no way

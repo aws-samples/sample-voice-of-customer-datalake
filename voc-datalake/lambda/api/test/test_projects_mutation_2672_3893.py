@@ -630,11 +630,11 @@ class TestRunResearch:
     @pytest.mark.usefixtures('no_table')
     def test_without_a_table_the_refusal_names_it(self):
         with pytest.raises(ConfigurationError) as exc:
-            projects.run_research('p1', {}, category_scope=None)
+            projects.run_research('p1', {}, category_scope=None, workspace=None)
         assert str(exc.value) == TABLE_NOT_CONFIGURED
 
     def test_body_filters_win_over_the_project_filters_when_any_is_set(self, research_env, log):
-        projects.run_research('p1', {'categories': ['billing']}, category_scope={'all': False})
+        projects.run_research('p1', {'categories': ['billing']}, category_scope={'all': False}, workspace=None)
         filters = {'sources': [], 'categories': ['billing'], 'sentiments': [], 'days': 30,
                    'date_basis': 'imported'}
         research_env['query'].assert_called_once_with(filters, 100, {'all': False}, workspace=None)
@@ -647,14 +647,14 @@ class TestRunResearch:
         ]
 
     def test_without_body_filters_the_project_filters_are_used(self, research_env):
-        projects.run_research('p1', {'days': 90}, category_scope=None)
+        projects.run_research('p1', {'days': 90}, category_scope=None, workspace=None)
         research_env['query'].assert_called_once_with(
             {'sources': ['app'], 'days': 7, 'date_basis': 'imported'}, 100, None, workspace=None,
         )
 
     def test_a_project_without_filters_keeps_the_body_defaults(self, research_env):
         research_env['project'].return_value = {'project': {}}
-        projects.run_research('p1', {}, category_scope=None)
+        projects.run_research('p1', {}, category_scope=None, workspace=None)
         research_env['query'].assert_called_once_with(
             {'sources': [], 'categories': [], 'sentiments': [], 'days': 30, 'date_basis': 'imported'},
             100, None, workspace=None,
@@ -663,7 +663,7 @@ class TestRunResearch:
     def test_no_feedback_is_a_named_refusal_before_any_model_call(self, research_env):
         research_env['query'].return_value = []
         with pytest.raises(ValidationError) as exc:
-            projects.run_research('p1', {}, category_scope=None)
+            projects.run_research('p1', {}, category_scope=None, workspace=None)
         assert str(exc.value) == (
             'No feedback data found matching the filters. Try adjusting your filter criteria.'
         )
@@ -673,7 +673,7 @@ class TestRunResearch:
         self, research_env,
     ):
         projects.run_research('p1', {'question': 'Why churn?', 'response_language': 'fr'},
-                              category_scope=None)
+                              category_scope=None, workspace=None)
         # Categories and sources reach the model by their labels (shared/prompt_labels.py).
         research_env['fmt'].assert_called_once_with(FEEDBACK, LABELS)
         research_env['stats'].assert_called_once_with(FEEDBACK, LABELS)
@@ -684,7 +684,7 @@ class TestRunResearch:
         research_env['chain'].assert_called_once_with(['step'], surface='documents')
 
     def test_the_default_question_and_an_absent_language(self, research_env):
-        projects.run_research('p1', {}, category_scope=None)
+        projects.run_research('p1', {}, category_scope=None, workspace=None)
         assert research_env['steps'].call_args.kwargs['research_question'] == (
             'What are the main customer pain points?'
         )
@@ -693,7 +693,7 @@ class TestRunResearch:
     def test_the_saved_document_and_its_report(self, research_env, log):
         body = {'question': 'Why churn?', 'sources': ['web', 'app'], 'categories': ['billing', 'ux'],
                 'sentiments': ['negative', 'mixed'], 'days': 14, 'date_basis': 'review'}
-        result = projects.run_research('p1', body, category_scope=None)
+        result = projects.run_research('p1', body, category_scope=None, workspace=None)
         content = _report(
             'Why churn?',
             'Sources: web, app | Categories: billing, ux | Sentiments: negative, mixed | Days: 14 '
@@ -723,7 +723,7 @@ class TestRunResearch:
 
     def test_empty_filters_read_all_and_the_project_days_default_to_30(self, research_env):
         research_env['project'].return_value = {'project': {'filters': {}}}
-        projects.run_research('p1', {}, category_scope=None)
+        projects.run_research('p1', {}, category_scope=None, workspace=None)
         content = research_env['put'].call_args.args[2]['content']
         assert content == _report(
             'What are the main customer pain points?',
@@ -735,11 +735,11 @@ class TestRunResearch:
         (50, 'Research: ' + 'q' * 50 + ' — 2026-03-04 05:06 UTC'), (51, 'Research: ' + 'q' * 49 + '… — 2026-03-04 05:06 UTC'),
     ])
     def test_the_default_title_keeps_fifty_characters_of_the_question(self, research_env, length, title):
-        projects.run_research('p1', {'question': 'q' * length}, category_scope=None)
+        projects.run_research('p1', {'question': 'q' * length}, category_scope=None, workspace=None)
         assert research_env['put'].call_args.args[2]['title'] == title
 
     def test_a_given_title_is_kept_with_the_creation_stamp(self, research_env):
-        projects.run_research('p1', {'title': 'Mine'}, category_scope=None)
+        projects.run_research('p1', {'title': 'Mine'}, category_scope=None, workspace=None)
         assert research_env['put'].call_args.args[2]['title'] == 'Mine — 2026-03-04 05:06 UTC'
 
     def _padded(self, research_env, extra: int) -> str:
@@ -748,7 +748,7 @@ class TestRunResearch:
         base = len(_report('Q', 'Sources: All | Categories: All | Sentiments: All | Days: 30 '
                                 '| Date basis: imported', ('', 'SUMMARY', 'VALIDATION')))
         research_env['chain'].return_value = ['x' * (MAX_REPORT - base + extra), 'SUMMARY', 'VALIDATION']
-        projects.run_research('p1', {'question': 'Q'}, category_scope=None)
+        projects.run_research('p1', {'question': 'Q'}, category_scope=None, workspace=None)
         return research_env['put'].call_args.args[2]['content']
 
     def test_a_report_of_exactly_the_limit_is_saved_whole(self, research_env, log):
@@ -770,7 +770,7 @@ class TestRunResearch:
         error = RuntimeError('boom')
         research_env['chain'].side_effect = error
         with pytest.raises(ServiceError) as exc:
-            projects.run_research('p1', {}, category_scope=None)
+            projects.run_research('p1', {}, category_scope=None, workspace=None)
         assert str(exc.value) == 'Failed to run research. Please try again.'
         assert exc.value.__cause__ is error
         log.exception.assert_called_once_with('Research failed: boom')

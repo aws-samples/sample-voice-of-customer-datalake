@@ -59,7 +59,7 @@ class TestInitializeRecordsInputs:
         mock_get_fb.return_value = [{'original_text': f'review {i}'} for i in range(feedback_count)]
         return step_initialize({
             'project_id': 'proj_1', 'job_id': 'job_1', 'research_config': config,
-        })
+        }, workspace=None)
 
     @pytest.mark.usefixtures("mock_tables", "mock_job_status")
     def test_records_the_three_documents_used_not_the_five_selected(
@@ -165,7 +165,7 @@ class TestSaveWritesDerivation:
             'synthesis': 'S',
             'validation': 'V',
             **event_extra,
-        })
+        }, workspace=None)
         return mock_tables['projects'].put_item.call_args.kwargs['Item']
 
     @pytest.mark.usefixtures("mock_tables", "mock_job_status")

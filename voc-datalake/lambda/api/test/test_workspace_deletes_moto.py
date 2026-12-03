@@ -98,7 +98,7 @@ class TestReplaceRegeneration:
         world.projects.put_item(Item={'pk': f'PROJECT#{P}', 'sk': 'PERSONA#b', 'persona_id': 'b', 'protected': True})
         world.projects.put_item(Item=_doc('d1', derivation={'persona_ids': ['a', 'b']}))
 
-        projects._clear_existing_personas(P, actor=projects._requested_by({'requested_by': ACTOR}))
+        projects._clear_existing_personas(P, actor=projects._requested_by({'requested_by': ACTOR}), workspace=None)
 
         assert [(a['kind'], a['target']['persona_id'], a['actor']) for a in world.audit()] == [
             ('persona_replaced', 'a', ACTOR)]

@@ -36,8 +36,8 @@ def test_grounding_uses_product_and_customer_kinds_under_the_starter_scope():
     scope = {'all': True}
     with patch.object(persona_knowledge, 'shared_grounding', return_value=KNOWLEDGE) as grounding:
         persona_knowledge.persona_grounding({'custom_instructions': 'clinic staff', 'categories': ['billing'],
-                                             'category_scope': scope})
-        persona_knowledge.persona_grounding({})
+                                             'category_scope': scope}, workspace=None)
+        persona_knowledge.persona_grounding({}, workspace=None)
     first, second = grounding.call_args_list
     assert first.args == ('clinic staff billing', scope)
     assert (first.kwargs, second.args[0]) == ({'kinds': PERSONA_MEMORY_KINDS, 'workspace': None},
@@ -58,5 +58,5 @@ def test_the_job_hands_its_grounding_to_the_generator(
     from jobs.persona_generator.handler import lambda_handler
     no_company_knowledge.return_value = KNOWLEDGE
     lambda_handler(persona_generation_event, lambda_context)
-    no_company_knowledge.assert_called_once_with(persona_generation_event['filters'])
+    no_company_knowledge.assert_called_once_with(persona_generation_event['filters'], workspace=None)
     assert mock_generate_personas.call_args.kwargs['knowledge'] is KNOWLEDGE

@@ -1,12 +1,12 @@
 ---
 item: 7.121.00
 test: voc-datalake/lambda/api/test/test_persona_grounding_workspace.py::test_with_the_seam_off_the_pack_is_the_deployments_whatever_the_header
-digest: d34cbebb2d69604db17cbe2bb426c964a5bdd5d89f3c8c0e4b2b879356d8598f
+digest: cc6e22b087b3f17e523f7ecb22601c47794497f2181db6ed09518696c9b27ed3
 verdict: ACCEPT
-evaluator: voc-eval/127
+evaluator: voc-eval/145
 author: voc-mp-d/author
-sha: 24f3a1e74
-tree: 88ca6bd6fd8b90ed3bd4ccc25ff4fc5c67532477
+sha: cf863f02f
+tree: 9f0816e9a3b3ec1f07bdce707763b8e956897b28
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ The personas' evidence (the pack, its freshness and the refresh) takes the reque
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/api/test/test_persona_grounding_workspace.py::test_with_the_seam_off_the_pack_is_the_deployments_whatever_the_header
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 24f3a1e74, the carry's base.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at cf863f02f, the carry's base.
 of the change (tree 0c65aa10 on 6df974e61, `git show :PATH`), on Python 3.15.2. The author's tree was not edited.
 
 ## Break
@@ -59,18 +59,12 @@ E
 E     At index 0 diff: 404 != 200
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_persona_grounding_workspace.py::test_with_the_seam_off_the_pack_is_the_deployments_whatever_the_header
-========================= 1 failed, 1 warning in 1.14s =========================
+========================= 1 failed, 1 warning in 1.07s =========================
 ```
 
 ## Green
 
 After `project_request_scope.py` was copied back and compared byte-identical:
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_persona_grounding_workspace.py .       [100%]
-========================= 1 passed, 1 warning in 0.92s =========================
-```
 
 ```
 collected 1 item
@@ -82,6 +76,12 @@ voc-datalake/lambda/api/test/test_persona_grounding_workspace.py .       [100%]
 collected 1 item
 voc-datalake/lambda/api/test/test_persona_grounding_workspace.py .       [100%]
 ========================= 1 passed, 1 warning in 1.02s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_persona_grounding_workspace.py .       [100%]
+========================= 1 passed, 1 warning in 1.03s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -98,3 +98,4 @@ voc-datalake/lambda/api/test/test_persona_grounding_workspace.py .       [100%]
 - **Re-recorded.** Moved to 328e8c631 (tree ab7912ea) when this release was carried onto origin: its test file, the suite it imports and every product file of the break are byte-identical to the tree judged (0c65aa10), so the break, the red and the greens above stand.
 - **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/127 on voc-lead's carry of voc-mp-e's c81839e23 as 7.220.00 (tree 88ca6bd6, at 24f3a1e74): its file or one it imports changed (S8-4's suites and fixtures), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.

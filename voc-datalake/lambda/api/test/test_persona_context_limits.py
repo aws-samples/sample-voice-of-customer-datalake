@@ -155,7 +155,7 @@ def _run_generate_personas(feedback_items):
                return_value={"avatar_url": None, "avatar_prompt": None}):
         result = projects.generate_personas(
             "proj-test",
-            {"persona_count": 1, "generate_avatars": False},
+            {"persona_count": 1, "generate_avatars": False}, workspace=None,
         )
 
     assert captured_steps, "generate_personas did not build any chain steps"
@@ -360,7 +360,7 @@ class TestLimitsReachTheirCallSites:
         """
         import projects
         limit = self._limit_passed_to_get_feedback_context(
-            lambda: projects.generate_personas("proj-test", {})
+            lambda: projects.generate_personas("proj-test", {}, workspace=None)
         )
         assert limit == projects.persona_context_budget()[1]
 
@@ -474,7 +474,7 @@ class TestOversizedInputErrorIsNamed:
              patch("projects.get_feedback_context",
                    return_value=[_make_feedback_item(i) for i in range(5)]), \
              patch("projects.converse_detailed", side_effect=error):
-            projects.generate_personas("proj-test", {"persona_count": 1})
+            projects.generate_personas("proj-test", {"persona_count": 1}, workspace=None)
 
     def test_oversized_input_points_the_user_at_what_they_control(self):
         """The message must name an action available in the browser.
@@ -560,7 +560,7 @@ class TestBudgetAndFetchLimitCannotDrift:
         with patch("projects.surface_context_window_tokens", return_value=60_000):
             expected = projects.persona_context_budget()[1]
             limit = TestLimitsReachTheirCallSites._limit_passed_to_get_feedback_context(
-                lambda: projects.generate_personas("proj-test", {})
+                lambda: projects.generate_personas("proj-test", {}, workspace=None)
             )
         assert limit == expected
         assert limit < FEEDBACK_LIMIT_PERSONA, (

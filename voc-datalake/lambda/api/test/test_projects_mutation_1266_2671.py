@@ -237,7 +237,7 @@ class TestFetchingTheCorpus:
     def test_the_fetch_passes_the_limit_and_logs_the_count(self, log):
         items = [{'feedback_id': 'a'}, {'feedback_id': 'b'}]
         with patch.object(projects, 'get_feedback_context', return_value=items) as fetch:
-            assert projects._fetch_persona_feedback({'days': 7}, 40) == items
+            assert projects._fetch_persona_feedback({'days': 7}, 40, workspace=None) == items
         fetch.assert_called_once_with({'days': 7}, limit=40, workspace=None)
         log.info.assert_called_once_with('[PERSONA] Fetched 2 feedback items')
 
@@ -245,7 +245,7 @@ class TestFetchingTheCorpus:
     def test_no_feedback_is_a_400_naming_the_filters(self, log, empty):
         with patch.object(projects, 'get_feedback_context', return_value=empty), \
                 pytest.raises(ValidationError) as exc:
-            projects._fetch_persona_feedback({}, 10)
+            projects._fetch_persona_feedback({}, 10, workspace=None)
         assert str(exc.value) == 'No feedback data found for the given filters'
         log.info.assert_called_once_with('[PERSONA] Fetched 0 feedback items')
         log.warning.assert_called_once_with('[PERSONA] No feedback data found for filters')
@@ -253,7 +253,7 @@ class TestFetchingTheCorpus:
     def test_a_failing_fetch_is_logged_with_its_traceback_and_re_raised(self, log):
         with patch.object(projects, 'get_feedback_context', side_effect=RuntimeError('db down')), \
                 pytest.raises(RuntimeError, match='db down'):
-            projects._fetch_persona_feedback({}, 10)
+            projects._fetch_persona_feedback({}, 10, workspace=None)
         log.exception.assert_called_once_with('[PERSONA] Failed to fetch feedback')
 
 
@@ -264,7 +264,7 @@ class TestFormattingTheCorpus:
         with patch.object(projects, 'format_feedback_for_llm', return_value='- a review') as fmt, \
                 patch.object(projects, 'get_feedback_statistics', return_value='1 review') as stats, \
                 patch.object(projects, 'load_prompt_labels', return_value=labels):
-            assert projects._format_persona_feedback(items) == ('- a review', '1 review')
+            assert projects._format_persona_feedback(items, workspace=None) == ('- a review', '1 review')
         # Categories and sources reach the model by their labels (shared/prompt_labels.py).
         fmt.assert_called_once_with(items, labels)
         stats.assert_called_once_with(items, labels)
@@ -276,7 +276,7 @@ class TestFormattingTheCorpus:
     def test_a_failing_formatter_is_logged_with_its_traceback_and_re_raised(self, log):
         with patch.object(projects, 'format_feedback_for_llm', side_effect=KeyError('text')), \
                 pytest.raises(KeyError):
-            projects._format_persona_feedback([{}])
+            projects._format_persona_feedback([{}], workspace=None)
         log.exception.assert_called_once_with('[PERSONA] Failed to format feedback')
 
 
@@ -290,7 +290,7 @@ class TestLoadingTheCorpus:
                 patch.object(projects, 'format_feedback_for_llm', return_value='CTX'), \
                 patch.object(projects, 'get_feedback_statistics', return_value='STATS'), \
                 patch.object(projects, 'truncate_feedback_context', return_value=trimmed) as trim:
-            corpus = projects._load_persona_corpus({'days': 7}, progress)
+            corpus = projects._load_persona_corpus({'days': 7}, progress, workspace=None)
         return corpus, progress, trim
 
     def test_the_two_progress_updates_and_the_step_logs(self, log):
@@ -388,7 +388,7 @@ class TestNamesToAvoidAreBounded:
         table = MagicMock()
         table.query.return_value = {'Items': [{'name': name} for name in stored]}
         with patch.object(projects, 'projects_table', table):
-            return projects._existing_persona_names('proj-1'), table
+            return projects._existing_persona_names('proj-1', workspace=None), table
 
     def test_the_query_reads_only_the_names_of_the_projects_personas(self):
         _names, table = self._names(['Ada'])
@@ -414,7 +414,7 @@ class TestNamesToAvoidAreBounded:
         table = MagicMock()
         table.query.side_effect = RuntimeError('throttled')
         with patch.object(projects, 'projects_table', table):
-            assert projects._existing_persona_names('proj-1') == []
+            assert projects._existing_persona_names('proj-1', workspace=None) == []
         log.exception.assert_called_once_with(
             '[PERSONA] Could not read existing persona names (continuing)',
         )
@@ -625,7 +625,7 @@ class TestClearingExistingPersonas:
         with patch.object(projects, 'projects_table', table), \
                 patch.object(projects, '_sweep_removed_persona_avatars') as sweep, \
                 patch.object(projects, '_after_personas_deleted') as audit:
-            projects._clear_existing_personas('proj-1')
+            projects._clear_existing_personas('proj-1', workspace=None)
         return self.Cleared(table, sweep, audit)
 
     def test_the_query_projects_only_the_keys_of_the_projects_personas(self):
@@ -660,7 +660,7 @@ class TestClearingExistingPersonas:
         table = MagicMock()
         table.query.side_effect = RuntimeError('throttled')
         with patch.object(projects, 'projects_table', table):
-            assert projects._clear_existing_personas('proj-1') is None
+            assert projects._clear_existing_personas('proj-1', workspace=None) is None
         log.exception.assert_called_once_with(
             '[PERSONA] Failed to read the existing personas to clear (continuing)')
 
@@ -685,7 +685,7 @@ class TestBuildingThePersonaItems:
         return projects._build_persona_items(
             'proj-1', personas, self.FEEDBACK, persona_count=3,
             source_breakdown={'webscraper': 22}, llm_time=4321, now_dt=NOW_DT,
-            model_id='model-x', date_basis='review', input_ids=['fb-3', 'fb-1'],
+            model_id='model-x', date_basis='review', input_ids=['fb-3', 'fb-1'], workspace=None,
         )
 
     def test_a_full_persona_is_stored_field_for_field(self):
@@ -747,7 +747,7 @@ class TestBuildingThePersonaItems:
         feedback = [{}] + [{'feedback_id': f'fb-{i}'} for i in range(21)]
         [(_id, _persona, item)] = projects._build_persona_items(
             'proj-1', [{}], feedback, persona_count=1, source_breakdown={}, llm_time=0,
-            now_dt=NOW_DT, model_id='m', date_basis='imported',
+            now_dt=NOW_DT, model_id='m', date_basis='imported', workspace=None,
         )
         assert item['source_feedback_ids'] == [''] + [f'fb-{i}' for i in range(19)]
         assert item['feedback_count'] == 22
@@ -763,7 +763,7 @@ class TestBuildingThePersonaItems:
 
 def test_the_avatar_call_carries_the_persona_id_and_the_project():
     with patch.object(projects, 'generate_persona_avatar', return_value={'avatar_url': 'u'}) as gen:
-        assert projects._avatar_for('proj-1', 'persona_1', {'name': 'Ada'}) == {'avatar_url': 'u'}
+        assert projects._avatar_for('proj-1', 'persona_1', {'name': 'Ada'}, workspace=None) == {'avatar_url': 'u'}
     gen.assert_called_once_with({'persona_id': 'persona_1', 'name': 'Ada'}, project_id='proj-1', workspace=None)
 
 
@@ -809,15 +809,17 @@ class TestAttachingAvatarsConcurrently:
         items = _persona_items(2)
         progress = MagicMock()
 
-        def avatar(_project_id: str, persona_id: str, _persona: dict) -> dict:
+        def avatar(_project_id: str, persona_id: str, _persona: dict, *, workspace: object) -> dict:
+            assert workspace is None
             return {'avatar_url': f'https://cdn/{persona_id}.png', 'avatar_prompt': f'prompt {persona_id}'}
 
         with patch.object(projects, '_avatar_for', side_effect=avatar) as gen:
-            projects._attach_avatars('proj-1', items, progress)
+            projects._attach_avatars('proj-1', items, progress, workspace=None)
         progress.assert_called_once_with(85, 'generating_avatars')
         log.info.assert_any_call('[PERSONA] Generating 2 avatar(s) concurrently...')
         assert sorted(gen.call_args_list, key=lambda c: c.args[1]) == [
-            call('proj-1', 'persona_0', {'name': 'P0'}), call('proj-1', 'persona_1', {'name': 'P1'}),
+            call('proj-1', 'persona_0', {'name': 'P0'}, workspace=None),
+            call('proj-1', 'persona_1', {'name': 'P1'}, workspace=None),
         ]
         assert [item for _id, _p, item in items] == [
             {'persona_id': 'persona_0', 'avatar_url': 'https://cdn/persona_0.png', 'avatar_prompt': 'prompt persona_0'},
@@ -830,7 +832,7 @@ class TestAttachingAvatarsConcurrently:
     def test_a_worker_that_raises_keeps_its_persona_and_is_logged_with_its_traceback(self, log, metrics):
         items = _persona_items(1)
         with patch.object(projects, '_avatar_for', side_effect=RuntimeError('image model down')):
-            projects._attach_avatars('proj-1', items, MagicMock())
+            projects._attach_avatars('proj-1', items, MagicMock(), workspace=None)
         assert items[0][2] == {'persona_id': 'persona_0', 'avatar_url': None, 'avatar_prompt': None}
         log.exception.assert_called_once_with('[PERSONA] Avatar worker for persona_0 raised')
         metrics.add_metric.assert_called_once_with(name='AvatarGenerationFailed', unit='Count', value=1)
@@ -846,7 +848,7 @@ class TestAttachingAvatarsConcurrently:
         executor.return_value.__enter__ = MagicMock(return_value=pool)
         executor.return_value.__exit__ = MagicMock(return_value=False)
         with patch.object(projects, 'ThreadPoolExecutor', executor):
-            projects._attach_avatars('proj-1', items, MagicMock())
+            projects._attach_avatars('proj-1', items, MagicMock(), workspace=None)
         executor.assert_called_once_with(max_workers=1)
         log.warning.assert_called_once_with(
             "[PERSONA] No avatar for persona_0 (saving persona without one): "
@@ -864,7 +866,7 @@ class TestAttachingAvatarsConcurrently:
         executor.return_value.__enter__ = MagicMock(return_value=MagicMock())
         executor.return_value.__exit__ = MagicMock(return_value=False)
         with patch.object(projects, 'ThreadPoolExecutor', executor):
-            projects._attach_avatars('proj-1', _persona_items(count), MagicMock())
+            projects._attach_avatars('proj-1', _persona_items(count), MagicMock(), workspace=None)
         executor.assert_called_once_with(max_workers=workers)
 
 
@@ -882,7 +884,7 @@ class TestSavingPersonas:
         with patch.object(projects, 'projects_table', table), \
                 patch.object(projects.persona_save, 'save_persona_items', return_value=[ada, anon]) as save, \
                 patch.object(projects.persona_save, 'store_persona_count') as count:
-            assert projects._save_personas('proj-1', items, '2026-03-04T05:06:07+00:00') == [ada, anon]
+            assert projects._save_personas('proj-1', items, '2026-03-04T05:06:07+00:00', workspace=None) == [ada, anon]
         save.assert_called_once_with(table, 'proj-1', [ada, anon], workspace=None)
         count.assert_called_once_with(table, 'proj-1', '2026-03-04T05:06:07+00:00', workspace=None)
 
@@ -895,7 +897,7 @@ class TestSavingPersonas:
                 patch.object(projects.persona_save, 'save_persona_items', side_effect=gone), \
                 patch.object(projects, '_sweep_removed_persona_avatars') as sweep, \
                 pytest.raises(projects.persona_save.ProjectNotWritableError):
-            projects._save_personas('proj-1', items, 'now')
+            projects._save_personas('proj-1', items, 'now', workspace=None)
         sweep.assert_called_once_with('proj-1', ['persona_0'], workspace=None)
 
 
@@ -966,7 +968,7 @@ class _Generation:
             if failing_step:
                 stubs['_build_persona_chain'].side_effect = failing_step
             try:
-                result = projects.generate_personas('proj-1', filters, progress)
+                result = projects.generate_personas('proj-1', filters, progress, workspace=None)
             finally:
                 for p in patches:
                     p.stop()
@@ -988,13 +990,13 @@ class TestGeneratePersonasOrchestration(_Generation):
         stubs['_load_persona_corpus'].assert_called_once()
         assert stubs['_load_persona_corpus'].call_args.args[0] == self.FILTERS
         update_progress = stubs['_load_persona_corpus'].call_args.args[1]
-        stubs['_existing_persona_names'].assert_called_once_with('proj-1')
+        stubs['_existing_persona_names'].assert_called_once_with('proj-1', workspace=None)
         stubs['_build_persona_chain'].assert_called_once_with(corpus, self.FILTERS, 4, ['Old Name'], '')
         stubs['_items_reaching_synthesis'].assert_called_once_with(self.STEPS, corpus)
         stubs['_run_persona_calls'].assert_called_once_with(
             self.STEPS, self.FILTERS, 4, ['Old Name'], update_progress, '',
         )
-        stubs['_clear_existing_personas'].assert_called_once_with('proj-1', actor=None)
+        stubs['_clear_existing_personas'].assert_called_once_with('proj-1', actor=None, workspace=None)
         stubs['datetime'].now.assert_called_once_with(UTC)
         stubs['_build_persona_items'].assert_called_once_with(
             'proj-1', run.batch.personas, corpus.items, persona_count=4,
@@ -1002,10 +1004,11 @@ class TestGeneratePersonasOrchestration(_Generation):
             date_basis='review',
             # The items the persona-writing step read (2 of the 3 fetched), in prompt order.
             input_ids=['fb-1', 'fb-2'],
-            items_seen=2,
+            items_seen=2, workspace=None,
         )
-        stubs['_attach_avatars'].assert_called_once_with('proj-1', self.ITEMS, update_progress)
-        stubs['_save_personas'].assert_called_once_with('proj-1', self.ITEMS, '2026-03-04T05:06:07+00:00')
+        stubs['_attach_avatars'].assert_called_once_with('proj-1', self.ITEMS, update_progress, workspace=None)
+        stubs['_save_personas'].assert_called_once_with('proj-1', self.ITEMS, '2026-03-04T05:06:07+00:00',
+                                                        workspace=None)
         assert progress.call_args_list == [call(15, 'building_prompts'), call(80, 'saving_personas')]
         assert result == {
             'success': True,
@@ -1068,11 +1071,11 @@ class TestGeneratePersonasOrchestration(_Generation):
     def test_no_persona_items_means_no_avatar_batch(self):
         _result, stubs, _progress = self.run({}, clock=[0.0, 0.0], items=[])
         stubs['_attach_avatars'].assert_not_called()
-        stubs['_save_personas'].assert_called_once_with('proj-1', [], '2026-03-04T05:06:07+00:00')
+        stubs['_save_personas'].assert_called_once_with('proj-1', [], '2026-03-04T05:06:07+00:00', workspace=None)
 
     def test_without_a_table_the_refusal_is_logged_and_named(self, log):
         with patch.object(projects, 'projects_table', None), pytest.raises(ConfigurationError) as exc:
-            projects.generate_personas('proj-1', {})
+            projects.generate_personas('proj-1', {}, workspace=None)
         assert str(exc.value) == 'Projects table not configured'
         log.error.assert_called_once_with('[PERSONA] Projects table not configured')
 

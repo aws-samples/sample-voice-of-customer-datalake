@@ -1,7 +1,8 @@
 """The checks every threaded job-starting route family's workspace suite runs (3h-S8): the call by route, "nothing
 changes", the outsider's and another workspace member's 404s, a job started in A and a job started as the
-deployment's. Each family's suite (test_generator_routes_workspace.py, test_job_work_routes_workspace.py) keeps its
-own route table and its cases, and calls these on test_jobs_workspace.py's world.
+deployment's. Each family's suite (test_generator_routes_workspace.py, test_job_work_routes_workspace.py,
+test_persona_research_routes_workspace.py) keeps its own route table and its cases, and calls these on
+test_jobs_workspace.py's world.
 """
 from __future__ import annotations
 
@@ -44,6 +45,13 @@ def nothing_changes(world: JobWorld) -> Generator[None, None, None]:
     yield
     assert world.all_rows() == before
     world.invoke.assert_not_called()
+
+
+def rows_outside(world: JobWorld, ws: str) -> tuple[list[dict], list[dict]]:
+    """The job rows and the project rows of every scope but ``ws``'s."""
+    prefix = f'WS#{ws}#'
+    return ([row for row in world.job_rows() if not row['pk'].startswith(prefix)],
+            [row for row in world.world.rows() if not row['pk'].startswith(prefix)])
 
 
 def assert_an_outsider_gets_no_workspace(never_read: Sequence[tuple[Any, str]], world: JobWorld, route: Route,

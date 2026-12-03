@@ -340,7 +340,7 @@ class TestTheResearchJob:
         # The run's own answer, plus the methodology block every research start answers.
         assert {k: v for k, v in body.items() if k != 'methodology'} == {'success': True, 'inline': 1}
         assert body['methodology']['step'] == 'research'
-        run.assert_called_once_with('p1', {'question': 'Q'}, category_scope=SCOPE_CONFIG)
+        run.assert_called_once_with('p1', {'question': 'Q'}, category_scope=SCOPE_CONFIG, workspace=None)
         world.boto_client.assert_not_called()
 
 

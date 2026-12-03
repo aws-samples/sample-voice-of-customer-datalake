@@ -15,7 +15,7 @@ def _item(evidence: object, items_seen: int) -> dict:
         'proj-1', [{'name': 'Ada Moreno', 'supporting_evidence': evidence}], FEEDBACK,
         persona_count=1, source_breakdown={'web': 5}, llm_time=1, now_dt=datetime(2026, 10, 1, tzinfo=UTC),
         model_id='model', date_basis='imported', input_ids=[f['feedback_id'] for f in FEEDBACK[:items_seen]],
-        items_seen=items_seen,
+        items_seen=items_seen, workspace=None,
     )
     return item
 

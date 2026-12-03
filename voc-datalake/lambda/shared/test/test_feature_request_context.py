@@ -59,8 +59,8 @@ def test_the_budget_stops_on_a_whole_request():
 
 def test_nothing_is_read_unless_asked():
     with patch.object(frc, 'load_feature_request_evidence') as load:
-        assert frc.config_context({'days': 30}) == frc.NO_FEATURE_REQUESTS
-        assert frc.config_context({'include_feature_requests': 'true'}) == frc.NO_FEATURE_REQUESTS
+        assert frc.config_context({'days': 30}, workspace=None) == frc.NO_FEATURE_REQUESTS
+        assert frc.config_context({'include_feature_requests': 'true'}, workspace=None) == frc.NO_FEATURE_REQUESTS
         assert frc.document_context({'data_sources': {'feature_requests': False}}) == frc.NO_FEATURE_REQUESTS
     load.assert_not_called()
 
@@ -69,7 +69,7 @@ def test_the_job_input_is_re_read_leniently():
     evidence = FeatureRequestEvidence([_item(1)], 1, False)
     with patch.object(frc, 'load_feature_request_evidence', return_value=evidence) as load:
         context = frc.config_context({'include_feature_requests': True, 'days': 0,
-                                      'feature_request_board_ids': ['brd_sales', 'bad']})
+                                      'feature_request_board_ids': ['brd_sales', 'bad']}, workspace=None)
         frc.document_context({'data_sources': {'feature_requests': True}, 'days': 7,
                               'feature_request_board_ids': 'brd_sales'})
     assert context.ids == ('fr_0000000000000001',)

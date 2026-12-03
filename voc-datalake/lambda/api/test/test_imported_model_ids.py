@@ -32,6 +32,7 @@ def test_a_generated_persona_names_an_imported_model_by_its_key():
         'proj-1', [{'name': 'Ada Moreno'}], [{'feedback_id': 'fb-1', 'source_platform': 'web'}],
         persona_count=1, source_breakdown={'web': 1}, llm_time=1, now_dt=datetime(2026, 11, 22, tzinfo=UTC),
         model_id=IMPORTED_ARN, date_basis='imported', input_ids=['fb-1'], items_seen=1,
+        workspace=None,
     )
     assert item['llm_metadata']['model'] == 'mine'
     assert '111111111111' not in repr(item)

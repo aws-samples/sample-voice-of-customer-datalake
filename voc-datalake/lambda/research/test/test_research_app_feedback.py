@@ -19,4 +19,4 @@ def test_research_reads_no_micro_feedback(monkeypatch):
          'date': today_utc(), 'tags': ['VOC_APP']},
     ]}
     with patch('research_step_handler._get_feedback_table', return_value=table):
-        assert {item['feedback_id'] for item in rsh.get_feedback_context({'days': 7}, 50)} == {'c1'}
+        assert {item['feedback_id'] for item in rsh.get_feedback_context({'days': 7}, 50, workspace=None)} == {'c1'}

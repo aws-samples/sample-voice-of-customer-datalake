@@ -34,6 +34,7 @@ from workspace_route_cases import (
     assert_the_deployments_job_started,
     call,
     nothing_changes,
+    rows_outside,
     the_one_invoke,
 )
 
@@ -117,23 +118,17 @@ def test_another_workspaces_member_gets_a_missing_projects_404(world, name):
 
 # ── In the workspace ─────────────────────────────────────────────────────────────────────────────────────────────
 
-def _rows_outside(world: JobWorld, ws: str) -> tuple[list[dict], list[dict]]:
-    prefix = f'WS#{ws}#'
-    return ([row for row in world.job_rows() if not row['pk'].startswith(prefix)],
-            [row for row in world.world.rows() if not row['pk'].startswith(prefix)])
-
-
 @pytest.mark.parametrize('name', sorted(ROUTES))
 def test_a_members_generation_starts_its_job_in_their_workspace(world, name):
     """The job row is A's; the generator's event names A and the doc_type; nothing of B or the deployment changes."""
-    others = _rows_outside(world, WS_A)
+    others = rows_outside(world, WS_A)
     job_id, row = a_job_started_in(world, 'A', _call(world, name, ED, P_A, WS_A), 'sub-ed')
     assert row['gsi1pk'] == f'WS#{WS_A}#STATUS#pending'
     function, event = the_one_invoke(world)
     assert function == projects_handler.DOCUMENT_GENERATOR_FUNCTION
     assert (event.get('workspace_id'), event['project_id'], event['job_id'], event['doc_config']['doc_type']) == (
         WS_A, P_A, job_id, ROUTES[name].doc_type)
-    assert _rows_outside(world, WS_A) == others
+    assert rows_outside(world, WS_A) == others
 
 
 @pytest.mark.parametrize('name', ['prd', 'prfaq', 'pursue'])
@@ -240,7 +235,7 @@ def test_the_product_reports_work_reads_and_saves_in_its_workspace(world):
         prompts.append(prompt)
         return '# Product description'
 
-    before = _rows_outside(world, WS_A)
+    before = rows_outside(world, WS_A)
     with patch('shared.converse.converse', model):
         result = product_context.generate_report(P_A, {}, workspace=WorkspaceScope(WS_A))
     [prompt] = prompts
@@ -250,7 +245,7 @@ def test_the_product_reports_work_reads_and_saves_in_its_workspace(world):
     saved = [row for row in world.world.rows() if row['sk'].startswith('PRODUCT_REPORT#')]
     assert [(row['pk'], row['document_id']) for row in saved] == [(_pk(WS_A, P_A), document_id)]
     assert saved[0]['gsi1pk'] == f'{_pk(WS_A, P_A)}#DOCUMENTS'
-    assert _rows_outside(world, WS_A)[1] == before[1]
+    assert rows_outside(world, WS_A)[1] == before[1]
 
 
 #: A product context the deployment holds under A's project id (its id-twin partition, ``PROJECT#{P_A}``): what a

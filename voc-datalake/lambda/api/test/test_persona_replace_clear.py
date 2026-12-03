@@ -43,7 +43,7 @@ def test_every_query_page_is_cleared():
     table = _paged_table([_row('a'), _row('b')], [_row('c')])
     with patch.object(projects, 'projects_table', table), \
             patch.object(projects, '_delete_project_avatar_objects') as sweep:
-        projects._clear_existing_personas('proj-1')
+        projects._clear_existing_personas('proj-1', workspace=None)
     assert _deleted(table) == ['PERSONA#a', 'PERSONA#b', 'PERSONA#c']
     assert table.query.call_args_list[1].kwargs['ExclusiveStartKey'] == {'pk': PK, 'sk': 'PERSONA#b'}
     sweep.assert_called_once_with('proj-1', BUCKET, ['a', 'b', 'c'], workspace=None)
@@ -56,7 +56,7 @@ def test_one_failed_delete_does_not_stop_the_rest_and_keeps_its_avatar():
     with patch.object(projects, 'projects_table', table), \
             patch.object(projects, '_delete_project_avatar_objects') as sweep, \
             patch.object(projects, 'logger') as log:
-        projects._clear_existing_personas('proj-1')
+        projects._clear_existing_personas('proj-1', workspace=None)
     assert _deleted(table) == ['PERSONA#a', 'PERSONA#b', 'PERSONA#c']
     sweep.assert_called_once_with('proj-1', BUCKET, ['a', 'c'], workspace=None)
     assert log.warning.call_args.kwargs['extra']['failed'] == ['PERSONA#b']
@@ -68,7 +68,7 @@ def test_a_failed_read_is_logged_and_deletes_nothing():
     with patch.object(projects, 'projects_table', table), \
             patch.object(projects, '_delete_project_avatar_objects') as sweep, \
             patch.object(projects, 'logger') as log:
-        assert projects._clear_existing_personas('proj-1') is None
+        assert projects._clear_existing_personas('proj-1', workspace=None) is None
     table.delete_item.assert_not_called()
     sweep.assert_not_called()
     assert log.exception.call_args.args[0].startswith('[PERSONA] Failed to read the existing personas')
@@ -79,5 +79,5 @@ def test_every_delete_failing_sweeps_nothing():
     table.delete_item.side_effect = RuntimeError('denied')
     with patch.object(projects, 'projects_table', table), \
             patch.object(projects, '_delete_project_avatar_objects') as sweep:
-        projects._clear_existing_personas('proj-1')
+        projects._clear_existing_personas('proj-1', workspace=None)
     sweep.assert_not_called()

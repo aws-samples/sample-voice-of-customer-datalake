@@ -11,7 +11,7 @@ index partition outside it; without one (None, spelled out at every call since 7
 request is the one sent before. ``job_handler``
 reads the workspace from the job's event (shared/ws_repo.py ``event_scope``) and hands it to every job-row call; a
 work is per workspace only when its handler names it (``per_workspace``, since 3h-S8: the document generator's product
-extract, PRD, PR/FAQ and product report, the merger and the persona importer), and any
+extract, PRD, PR/FAQ and product report, the merger, the persona importer and the persona generator), and any
 other job event that names a workspace marks its own row failed and does nothing else
 (shared/project_keys.py ``PROJECT_JOB_WORK_STORE``). Nothing reads
 ``gsi1-by-status``, so no sweeper or lister has to fan out over the workspaces' status partitions.
@@ -405,7 +405,7 @@ def _require_work_in_scope(workspace: WorkspaceScope | None,
 
 def every_work(_config: Mapping[str, Any]) -> bool:
     """``job_handler``'s ``per_workspace`` for a handler whose every work takes the job's workspace (whatever its
-    config): the merger and the persona importer since 3h-S8, part 5."""
+    config): the merger, the persona importer and the persona generator since 3h-S8, part 5."""
     return True
 
 
@@ -427,7 +427,7 @@ def job_handler(error_message: str = 'Job execution failed', *,
     the progress, the outcome and the notice. A work ``per_workspace`` does not name fails in a workspace
     (``NotPerWorkspaceError``, the 5xx path below) before the decorated function runs; one it names runs with
     ``ctx.workspace`` set (since 3h-S8: the document generator's product extract, PRD, PR/FAQ and product report;
-    the merger and the persona importer since its part 5).
+    the merger, the persona importer and the persona generator since its part 5).
 
     Failure contract:
         - An ApiError with a 4xx status (ValidationError, NotFoundError,
@@ -442,7 +442,7 @@ def job_handler(error_message: str = 'Job execution failed', *,
         @job_handler(error_message='Persona generation failed')
         def handle_generate_personas_job(ctx: JobContext, project_id: str, job_id: str, filters: dict) -> dict:
             ctx.update_progress(10, 'starting')
-            result = generate_personas(project_id, filters)
+            result = generate_personas(project_id, filters, workspace=ctx.workspace)
             return {'persona_count': len(result.get('personas', []))}
     """
     def decorator(func: Callable[..., dict]) -> Callable[..., dict]:

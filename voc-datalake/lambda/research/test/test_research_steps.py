@@ -77,7 +77,7 @@ class TestStepInitialize:
 
         event = _initialize_event(selected_persona_ids=['p1'])
 
-        result = step_initialize(event)
+        result = step_initialize(event, workspace=None)
         personas_context = result['personas_context']
         assert 'User A' in personas_context
         # The name alone was the whole assertion, and it passes whether or not the
@@ -100,7 +100,7 @@ class TestStepSave:
             'analysis': 'Analysis', 'synthesis': 'Synthesis', 'validation': 'Validation',
         }
 
-        result = step_save(event)
+        result = step_save(event, workspace=None)
 
         assert result['success'] is True
         assert 'document_id' in result
@@ -118,7 +118,7 @@ class TestStepSave:
             'project_id': 'p1', 'job_id': 'j1',
             'research_config': {'question': 'Q?', 'filters': {}, 'date_basis': basis},
             'feedback_count': 1, 'analysis': 'a', 'synthesis': 's', 'validation': 'v',
-        })
+        }, workspace=None)
 
         item = mock_tables['projects'].put_item.call_args.kwargs['Item']
         assert item['date_basis'] == basis
@@ -145,7 +145,8 @@ class TestStepInitializeWebSearch:
                 patch('research_step_handler.format_feedback_for_llm', return_value='fb'), \
                 patch('research_step_handler.get_feedback_statistics', return_value='stats-hint'), \
                 patch('research_step_handler.run_agentic_web_search', return_value=outcome) as mock_agentic:
-            result = step_initialize(_initialize_event(question='What are pain points?', use_web_search=True))
+            result = step_initialize(_initialize_event(question='What are pain points?', use_web_search=True),
+                                     workspace=None)
 
         mock_agentic.assert_called_once_with('What are pain points?', context_hint='stats-hint')
         assert outcome.context in result['web_context']
@@ -167,7 +168,7 @@ class TestStepAnalyzeWebContext:
             'research_config': {'question': 'Q?'},
             'feedback_context': 'fb', 'feedback_stats': 's',
             'web_context': WEB_CONTEXT,
-        })
+        }, workspace=None)
 
         prompt = mock_converse.call_args.kwargs['prompt']
         assert 'PUBLIC WEB SEARCH RESULTS' in prompt

@@ -52,7 +52,7 @@ from shared.jobs import error_state_scope, update_job_status
 from shared.logging import logger, tracer
 from shared.model_config import surface_context_window_tokens
 from shared.persona_context import personas_prompt_context
-from shared.project_keys import PROJECT_JOB_WORK_STORE, document_keys, project_pk, require_deployment
+from shared.project_keys import document_keys, project_pk
 from shared.project_writes import create_counted_project_child
 from shared.prompt_labels_store import load_prompt_labels
 from shared.prompts import (
@@ -133,9 +133,9 @@ def _step_inference(step_name: str, config: dict) -> dict:
 
 def _call_step_ai(project_id: str, job_id: str, inference: dict, user_prompt: str,
                   *, calling_progress: int, complete_progress: int,
-                  complete_status: str) -> str:
-    """Run one research step's model call, bracketed by its job-status updates."""
-    update_job_status(project_id, job_id, 'running', calling_progress, 'calling_ai', workspace=None)
+                  complete_status: str, workspace: WorkspaceScope | None) -> str:
+    """Run one research step's model call, bracketed by its job-status updates (on ``workspace``'s job row)."""
+    update_job_status(project_id, job_id, 'running', calling_progress, 'calling_ai', workspace=workspace)
     text = invoke_bedrock_with_retry(
         inference['system_prompt'],
         user_prompt,
@@ -144,13 +144,13 @@ def _call_step_ai(project_id: str, job_id: str, inference: dict, user_prompt: st
         step_name=inference['step_name'],
     )
 
-    update_job_status(project_id, job_id, 'running', complete_progress, complete_status, workspace=None)
+    update_job_status(project_id, job_id, 'running', complete_progress, complete_status, workspace=workspace)
 
     return text
 # Wrapper function to pass module-level table reference to shared function
-def get_feedback_context(filters: dict, limit: int = 100) -> list[dict]:
-    """Get feedback items based on filters for LLM context."""
-    return _get_feedback_context(_get_feedback_table(), filters, limit, workspace=None)
+def get_feedback_context(filters: dict, limit: int = 100, *, workspace: WorkspaceScope | None) -> list[dict]:
+    """Get ``workspace``'s feedback items based on filters for LLM context."""
+    return _get_feedback_context(_get_feedback_table(), filters, limit, workspace=workspace)
 
 
 # Research feedback budget (#231). Same mechanism as persona and document
@@ -220,15 +220,15 @@ def _grounding_key(job_id: str) -> str:
     return f'scratch/research_jobs/{job_id}/grounding.txt'
 
 
-def _research_grounding(job_id: str, config: dict) -> Grounding:
+def _research_grounding(job_id: str, config: dict, *, workspace: WorkspaceScope | None) -> Grounding:
     """Company knowledge for the research question, stashed for the model steps.
 
-    Best effort end to end: a failed stash costs the report its company
+    ``workspace``'s own company context, and no memory there (``shared.grounding.build_grounding``: the memory store
+    has no workspace path yet). Best effort end to end: a failed stash costs the report its company
     knowledge (and records none of it), never the job.
     """
     grounding = shared_grounding(
-        str(config.get('question') or ''), config.get(category_access.SCOPE_CONFIG_KEY),
-        workspace=None,  # deployment: a research step is refused in a workspace until its 3h-S8 part
+        str(config.get('question') or ''), config.get(category_access.SCOPE_CONFIG_KEY), workspace=workspace,
     )
     if not grounding.text:
         return grounding
@@ -353,13 +353,13 @@ def _feature_requests_line(event: dict) -> str:
 MAX_PROJECT_ITEM_PAGES = 50
 
 
-def _project_items(proj_table: Any, project_id: str) -> list[dict]:
-    """Every item of the project's partition, across query pages (bounded).
+def _project_items(proj_table: Any, project_id: str, *, workspace: WorkspaceScope | None) -> list[dict]:
+    """Every item of ``workspace``'s project's partition, across query pages (bounded).
 
     One query page stops at 1 MB, so a project with many long documents had its
     later personas and documents silently missing from the research context.
     """
-    query: dict[str, Any] = {'KeyConditionExpression': Key('pk').eq(project_pk(project_id, workspace=None))}
+    query: dict[str, Any] = {'KeyConditionExpression': Key('pk').eq(project_pk(project_id, workspace=workspace))}
     items: list[dict] = []
     for _page in range(MAX_PROJECT_ITEM_PAGES):
         response = proj_table.query(**query)
@@ -381,14 +381,14 @@ def _sort_key(item: dict) -> str:
 
 
 def _selected_personas_context(
-    proj_table: Any, project_id: str, job_id: str, selected_persona_ids: list,
+    proj_table: Any, project_id: str, job_id: str, selected_persona_ids: list, *, workspace: WorkspaceScope | None,
 ) -> tuple[str, list[str]]:
-    """Optional: the selected personas' prompt block and the persona ids it used."""
+    """Optional: the selected personas' prompt block (of ``workspace``'s project) and the persona ids it used."""
     if not (selected_persona_ids and proj_table):
         return "", []
-    update_job_status(project_id, job_id, 'running', 17, 'fetching_personas', workspace=None)
+    update_job_status(project_id, job_id, 'running', 17, 'fetching_personas', workspace=workspace)
     selected_personas = [
-        p for p in _project_items(proj_table, project_id)
+        p for p in _project_items(proj_table, project_id, workspace=workspace)
         if _sort_key(p).startswith('PERSONA#') and p.get('persona_id') in selected_persona_ids
     ]
     if not selected_personas:
@@ -404,14 +404,14 @@ def _selected_personas_context(
 
 
 def _selected_documents_context(
-    proj_table: Any, project_id: str, job_id: str, selected_document_ids: list,
+    proj_table: Any, project_id: str, job_id: str, selected_document_ids: list, *, workspace: WorkspaceScope | None,
 ) -> tuple[str, list[dict]]:
-    """Optional: the selected reference documents' prompt block and their sources."""
+    """Optional: the selected reference documents' prompt block (of ``workspace``'s project) and their sources."""
     if not (selected_document_ids and proj_table):
         return "", []
-    update_job_status(project_id, job_id, 'running', 18, 'fetching_documents', workspace=None)
+    update_job_status(project_id, job_id, 'running', 18, 'fetching_documents', workspace=workspace)
     selected_docs = [
-        d for d in _project_items(proj_table, project_id)
+        d for d in _project_items(proj_table, project_id, workspace=workspace)
         if _sort_key(d).startswith(('DOC#', 'RESEARCH#', 'PRD#', 'PRFAQ#'))
         and d.get('document_id') in selected_document_ids
     ]
@@ -442,9 +442,10 @@ def _web_query_cap(config: dict) -> dict:
 
 
 def _web_search_context(
-    project_id: str, job_id: str, config: dict, feedback_stats: str,
+    project_id: str, job_id: str, config: dict, feedback_stats: str, *, workspace: WorkspaceScope | None,
 ) -> tuple[str, list[str]]:
-    """Optional: web search grounding as ``(web_context, web_search_queries)``.
+    """Optional: web search grounding as ``(web_context, web_search_queries)`` (its progress on ``workspace``'s job
+    row).
 
     AgentCore Web Search Tool via a bounded agentic loop — the model plans
     several queries, reviews results, and refines until coverage is sufficient
@@ -462,7 +463,7 @@ def _web_search_context(
     if not is_web_search_configured():
         logger.warning("use_web_search requested but web search is not configured; skipping")
         return '', []
-    update_job_status(project_id, job_id, 'running', 19, 'searching_web', workspace=None)
+    update_job_status(project_id, job_id, 'running', 19, 'searching_web', workspace=workspace)
     question = config.get('question', '')
     try:
         outcome = run_agentic_web_search(question, context_hint=feedback_stats, **_web_query_cap(config))
@@ -479,14 +480,14 @@ def _web_search_context(
 
 
 @tracer.capture_method
-def step_initialize(event: dict) -> dict:
-    """Step 1: Initialize research - fetch data and prepare context."""
+def step_initialize(event: dict, *, workspace: WorkspaceScope | None) -> dict:
+    """Step 1: Initialize research - fetch data and prepare context (``workspace``'s: the run's, as every step's)."""
     project_id = event['project_id']
     job_id = event['job_id']
     config = event['research_config']
 
     logger.info(f"Initializing research for project {project_id}, job {job_id}")
-    update_job_status(project_id, job_id, 'running', 10, 'initializing', workspace=None)
+    update_job_status(project_id, job_id, 'running', 10, 'initializing', workspace=workspace)
 
     # Get feedback data - this is the PRIMARY data source for research
     filters = {
@@ -504,18 +505,18 @@ def step_initialize(event: dict) -> dict:
         category_access.SCOPE_CONFIG_KEY: config.get(category_access.SCOPE_CONFIG_KEY),
     }
 
-    update_job_status(project_id, job_id, 'running', 12, 'fetching_feedback', workspace=None)
+    update_job_status(project_id, job_id, 'running', 12, 'fetching_feedback', workspace=workspace)
 
     char_budget, fetch_limit = research_feedback_budget()
-    feedback_items = get_feedback_context(filters, limit=fetch_limit)
+    feedback_items = get_feedback_context(filters, limit=fetch_limit, workspace=workspace)
     logger.info(f"Fetched {len(feedback_items)} feedback items")
 
     if not feedback_items:
         raise ValueError("No feedback data found matching the filters")
 
-    update_job_status(project_id, job_id, 'running', 15, 'formatting_data', workspace=None)
+    update_job_status(project_id, job_id, 'running', 15, 'formatting_data', workspace=workspace)
 
-    labels = load_prompt_labels(workspace=None)  # categories and sources by name, never by id
+    labels = load_prompt_labels(workspace=workspace)  # categories and sources by name, never by id
     feedback_context, items_used, trimmed = truncate_feedback_context(
         format_feedback_for_llm(feedback_items, labels), char_budget,
     )
@@ -533,24 +534,26 @@ def step_initialize(event: dict) -> dict:
     selected_document_ids = config.get('selected_document_ids', [])
     proj_table = _get_projects_table()
     personas_context, used_persona_ids = _selected_personas_context(
-        proj_table, project_id, job_id, selected_persona_ids,
+        proj_table, project_id, job_id, selected_persona_ids, workspace=workspace,
     )
     documents_context, used_sources = _selected_documents_context(
-        proj_table, project_id, job_id, selected_document_ids,
+        proj_table, project_id, job_id, selected_document_ids, workspace=workspace,
     )
     # Planned from the question and the feedback statistics ONLY (privacy
     # guard): the company knowledge below is read after, and never reaches a query.
-    web_context, web_search_queries = _web_search_context(project_id, job_id, config, feedback_stats)
-    grounding = _research_grounding(job_id, config)
+    web_context, web_search_queries = _web_search_context(project_id, job_id, config, feedback_stats,
+                                                          workspace=workspace)
+    grounding = _research_grounding(job_id, config, workspace=workspace)
 
     # Board requests (opt-in, a separate source): their own fenced section after the reviews, cited
-    # [FR:<id>]. They ride the feedback block's claim-check, so the state machine carries only ids.
-    feature_requests = config_context(config)
+    # [FR:<id>]. They ride the feedback block's claim-check, so the state machine carries only ids. Never in a
+    # workspace: the boards' one table is the deployment's (``config_context``).
+    feature_requests = config_context(config, workspace=workspace)
 
     # The block is far larger than a Step Functions state may be; only step_analyze needs it.
     _stash_feedback_context(job_id, feedback_context + feature_requests.section)
 
-    update_job_status(project_id, job_id, 'running', 20, 'data_ready', workspace=None)
+    update_job_status(project_id, job_id, 'running', 20, 'data_ready', workspace=workspace)
 
     return {
         'feedback_stats': feedback_stats,
@@ -588,7 +591,7 @@ def step_initialize(event: dict) -> dict:
         },
     }
 @tracer.capture_method
-def step_analyze(event: dict) -> dict:
+def step_analyze(event: dict, *, workspace: WorkspaceScope | None) -> dict:
     """Step 2: Deep analysis of feedback data."""
     project_id = event['project_id']
     job_id = event['job_id']
@@ -603,7 +606,7 @@ def step_analyze(event: dict) -> dict:
     research_question = config.get('question', 'What are the main customer pain points?')
 
     logger.info(f"Starting analysis for job {job_id}")
-    update_job_status(project_id, job_id, 'running', 25, 'preparing_analysis', workspace=None)
+    update_job_status(project_id, job_id, 'running', 25, 'preparing_analysis', workspace=workspace)
 
     inference = _step_inference('data_analysis', config)
     inference['system_prompt'] = with_guidance(inference['system_prompt'], grounding)
@@ -650,12 +653,12 @@ IMPORTANT: Base ALL findings on the actual feedback data provided. Do not make a
 
     analysis = _call_step_ai(
         project_id, job_id, inference, user_prompt,
-        calling_progress=30, complete_progress=45, complete_status='analysis_complete',
+        calling_progress=30, complete_progress=45, complete_status='analysis_complete', workspace=workspace,
     )
 
     return {'analysis': analysis}
 @tracer.capture_method
-def step_synthesize(event: dict) -> dict:
+def step_synthesize(event: dict, *, workspace: WorkspaceScope | None) -> dict:
     """Step 3: Synthesize findings into actionable insights."""
     project_id = event['project_id']
     job_id = event['job_id']
@@ -663,7 +666,7 @@ def step_synthesize(event: dict) -> dict:
     config = event.get('research_config', {})
 
     logger.info(f"Synthesizing findings for job {job_id}")
-    update_job_status(project_id, job_id, 'running', 50, 'preparing_synthesis', workspace=None)
+    update_job_status(project_id, job_id, 'running', 50, 'preparing_synthesis', workspace=workspace)
 
     inference = _step_inference('synthesis', config)
     grounding = _grounding_for(event)
@@ -683,12 +686,12 @@ Provide:
 
     synthesis = _call_step_ai(
         project_id, job_id, inference, user_prompt,
-        calling_progress=55, complete_progress=70, complete_status='synthesis_complete',
+        calling_progress=55, complete_progress=70, complete_status='synthesis_complete', workspace=workspace,
     )
 
     return {'synthesis': synthesis}
 @tracer.capture_method
-def step_validate(event: dict) -> dict:
+def step_validate(event: dict, *, workspace: WorkspaceScope | None) -> dict:
     """Step 4: Validate and cross-check findings."""
     project_id = event['project_id']
     job_id = event['job_id']
@@ -697,7 +700,7 @@ def step_validate(event: dict) -> dict:
     config = event.get('research_config', {})
 
     logger.info(f"Validating research for job {job_id}")
-    update_job_status(project_id, job_id, 'running', 75, 'preparing_validation', workspace=None)
+    update_job_status(project_id, job_id, 'running', 75, 'preparing_validation', workspace=workspace)
 
     inference = _step_inference('validation', config)
 
@@ -719,13 +722,13 @@ Provide a final validated research report."""
 
     validation = _call_step_ai(
         project_id, job_id, inference, user_prompt,
-        calling_progress=80, complete_progress=90, complete_status='validation_complete',
+        calling_progress=80, complete_progress=90, complete_status='validation_complete', workspace=workspace,
     )
 
     return {'validation': validation}
 @tracer.capture_method
-def step_save(event: dict) -> dict:
-    """Step 5: Save final research results."""
+def step_save(event: dict, *, workspace: WorkspaceScope | None) -> dict:
+    """Step 5: Save final research results (in ``workspace``'s project, completing its job row)."""
     project_id = event['project_id']
     job_id = event['job_id']
     config = event['research_config']
@@ -737,7 +740,7 @@ def step_save(event: dict) -> dict:
     feedback_usage = _received_feedback_usage(event.get('feedback_usage'))
 
     logger.info(f"Saving research results for job {job_id}")
-    update_job_status(project_id, job_id, 'running', 95, 'saving', workspace=None)
+    update_job_status(project_id, job_id, 'running', 95, 'saving', workspace=workspace)
 
     research_question = config.get('question', 'Research')
     filters = config.get('filters', {})
@@ -822,7 +825,7 @@ Public-web grounding for this report came from the following searches:
     if proj_table:
         def build(document_id: str) -> dict:
             return {
-                **document_keys(project_id, f'RESEARCH#{document_id}', now, workspace=None),
+                **document_keys(project_id, f'RESEARCH#{document_id}', now, workspace=workspace),
                 'document_id': document_id,
                 'document_type': 'research',
                 'title': title,
@@ -842,7 +845,7 @@ Public-web grounding for this report came from the following searches:
             }
 
         research_id = create_counted_project_child(
-            proj_table, project_id, 'research', build, workspace=None,
+            proj_table, project_id, 'research', build, workspace=workspace,
         )['document_id']
 
     # Update job as completed
@@ -854,9 +857,9 @@ Public-web grounding for this report came from the following searches:
             # The persona job's shape, which the SPA's job list already reads.
             **({'metadata': _job_usage(feedback_usage)} if feedback_usage else {}),
         },
-        workspace=None,
+        workspace=workspace,
     )
-    notify_project_job(project_id, job_id, 'completed', workspace=None)
+    notify_project_job(project_id, job_id, 'completed', workspace=workspace)
     _discard_feedback_context(job_id)
 
     return {
@@ -891,9 +894,10 @@ def step_error(event: dict, *, workspace: WorkspaceScope | None) -> dict:
     return {'success': False, 'error': error_message}
 
 
-def _step_function(step: str) -> Callable[[dict], dict]:
-    """The handler for one work step; ValueError for an unknown step (``error`` is ``lambda_handler``'s own)."""
-    steps: dict[str, Callable[[dict], dict]] = {
+def _step_function(step: str) -> Callable[..., dict]:
+    """The handler for one work step (called with the event and ``workspace=``); ValueError for an unknown step
+    (``error`` is ``lambda_handler``'s own)."""
+    steps: dict[str, Callable[..., dict]] = {
         'initialize': step_initialize,
         'analyze': step_analyze,
         'synthesize': step_synthesize,
@@ -910,9 +914,10 @@ def _step_function(step: str) -> Callable[[dict], dict]:
 def lambda_handler(event: dict, context: Any) -> dict:
     """Main Lambda handler - routes to appropriate step function.
 
-    A step's workspace is its run's ``run_scope`` (shared/ws_repo.py ``event_scope``). The work is not per workspace
-    yet: in one, every step but ``error`` refuses (``NotPerWorkspaceError``) before it reads anything, and ``error``
-    marks the workspace's job row failed.
+    A step's workspace is its run's ``run_scope`` (shared/ws_repo.py ``event_scope``), and every step works in it
+    since 3h-S8 part 5: its feedback, labels, project items, grounding, document and job row are that workspace's
+    (``{}``, no ``workspace_id``, is the deployment's). A ``run_scope`` that names no workspace raises before any step
+    runs; ``error`` marks the run's job row failed.
     """
     step = event.get('step', 'unknown')
     logger.info(f"Executing research step: {step}")
@@ -921,8 +926,7 @@ def lambda_handler(event: dict, context: Any) -> dict:
         if step == 'error':
             return step_error(event, workspace=error_state_scope(event))
         handler = _step_function(step)
-        require_deployment(event_scope(event), PROJECT_JOB_WORK_STORE)
-        return handler(event)
+        return handler(event, workspace=event_scope(event))
     except BedrockThrottlingError as e:
         # Re-raise with specific error type for Step Functions retry
         logger.exception(f"Bedrock throttling in step {step}: {e}")
