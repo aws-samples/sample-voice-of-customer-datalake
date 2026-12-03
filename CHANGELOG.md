@@ -18,6 +18,160 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.256.00] - 2026-12-03
+
+The assistant eval harness's rubric gains the two rules the Mac's four-turn live check of 7.233.00 showed were missing
+(b-, 2026-12-03 00:09, on Haiku 5.5): in it the assistant called all-time counts "the last 400 days", and marked three
+connectors "Enabled" where only one carried that field. Each rule fails such a run on the path it took live (on the
+chat page the scrapers' reads come through `plan_lookup`). Both land **advisory**: each run's verdict is reported apart,
+and the pass rate leaves them out until real-model transcripts measure their errors (Open).
+
+### Added
+
+- `numbers_say_their_window` (`lambda/stream/src/evals/rubric-claims.ts`, beside `fields_not_invented`; what the rules
+  share moves to `rubric-core.ts`, rubric.ts keeps the other rules and `score`): a window a text claims ("the last 30 days", "past 2
+  weeks", "last 1,000 calendar days") is one a read tool of the run read (`plan_lookup`'s too; a failed call reads
+  none):
+  - `get_metrics`: its `days` or the page window; for the summary (a daily series) any shorter window of it too; an
+    all-time read (`days: 0`) credits no window (its totals are all time: nobody sums 400 daily rows by hand);
+  - `search_feedback`: its `days` or the page window, at most its lookback (`MAX_LOOKBACK_DAYS`, 90: the newest days
+    holding feedback, as its spec tells the model);
+  - `get_urgent_feedback`, `list_feedback` and `get_entities`: always the page window (they take no `days`);
+  - `search_feature_requests`: its `days` (none or 0: all time, no window);
+  - `get_radar`: its `days`, else 90, 365 for its releases, both for a brand's overview (named or not).
+
+  The page window is the one the run sent (`Transcript.pageWindowDays`), else the tools' own 30; any other `days: 0` is
+  all time and reads no window. A text is read line by line, then sentence by sentence (a table's rows apart from a
+  closing question; quoted text, a review's words, left out).
+
+  **A window is a claim when it counts over it**, as the live slip did ("1,015 reviews in the last 400 days"): its
+  stretch of the sentence holds a number besides the window's own ("1,015 reviews in total, all within the last 400
+  days"; a stretch runs to a semicolon, a dash, or a comma that opens a reason or a contrast: ", so", ", since",
+  ", because", ", but", ", while", ", though", ", as"), or it heads lines that do (a heading, a line all in bold, a line ending in a colon, or a
+  table's header row, with numbers in the lines below it: past the blank lines right under it, up to the next blank
+  line; a numbered list's markers are no numbers). Bold markup is read through ("the last **400 days**"). An offer, a negation or a question about a window holds no count, so it claims nothing ("I
+  can also take a look at the last 90 days"; "not the last 400 days"). A counted window's exemptions are its own
+  clause's, which runs to a semicolon, a dash or a comma that is not between digits (a colon does not end one:
+  "**Last 400 days:** 1,015"). It is still no claim when its clause is a question (or the sentence is one and its
+  clause counts nothing: "Do you want the last 90 days, or all 1,015?"), holds an offer or a suggestion before it
+  ("want me to", "shall I", "let me know if", "you might want", "try", "consider", "I'd suggest", "I'll",
+  "happy/glad to <verb>", or "I/we/you can/could <adverbs> <verb>" with a verb that is no report and a subject that
+  opens its clause, the adverbs also, easily, then, just, now, already, still or any -ly word; what a colon introduces
+  is the report: "I can see 1,015 reviews in
+  the last 400 days", "you can see …", "I can now confirm …", "happy to report …", "I can give you the numbers:
+  1,015 …" and "the summary I could put together for the last 400 days: 1,015" are claims),
+  names the page's setting (page, time range, time window, date range, picker) and is the page's own window ("your
+  time window is the last 14 days; these 1,015 reviews are all time"; any other window called the page's is claimed),
+  or when the words right before it say it was not read ("not the last 400 days", "aren't the last", "never the
+  last", "rather than the last", "can't read the last"). A claimed window counts when any call read it, and a window quoted back from the
+  ask counts too (neither can be told apart from the text alone).
+
+  **Never claimed** (so they pass whatever was read): a window with no count in its sentence or below its heading
+  ("That's 1,015 reviews. This covers the last 400 days." is missed) or with its count across a reason's or a
+  contrast's comma ("1,015 reviews, as seen over the last 400 days" is missed), months, "last week", hours,
+  number words ("the last thirty days") and a hyphenated window ("a 400-day total"). **Claimed but not credited** (so
+  an honest answer can fail): a window worked out from dated rows a read returned, a shorter window of Radar's trends
+  or of an all-time summary, an offer that carries a count in a form the offer list does not read, and a negation two
+  words from its window or with another verb ("not limited to the last 400 days, 1,015 reviews").
+- `fields_not_invented`: a connector the text says the state of carries `enabled` (not null) in list_scrapers'
+  `connectors` (directly or through `plan_lookup`). It reads the three forms the live slip had:
+  - a table row that says a state: its state column (headed Enabled or On, markup and a "?" stripped) opens with Yes,
+    No, On, Off, True, False, Enabled, Disabled or a mark (words after it or not), or any cell opens with Enabled or
+    Disabled; the row's names are those of its first cell holding a listed name (not a notes column's);
+  - "<name> is enabled" or "disabled": a copula (is, was, were, are, remains, isn't, aren't, wasn't), then any of not,
+    all, both, now, still, also, already, currently or an -ly word ("is already enabled", "are currently enabled"); a
+    list of listed names joined before it one subject ("Lumen Android and Lumen iOS are enabled");
+  - "<name>: Enabled" or "Disabled", a mark beside it, a mark alone ("Lumen Android: ✅") or words after it ("Enabled,
+    imports daily").
+
+  Names match on word boundaries, markup stripped (app_name, name, id, source_id, url, package_name, app_id). A name
+  that a connector or scraper carrying `enabled` shares is no claim against the one that does not, nor is a name after
+  a preposition ("the web scraper for Lumen Android is enabled") or inside quoted text (a review's words). A name's
+  state claims nothing when its sentence is a question, or when a hedge stands before the name in its sentence: a
+  condition, an instruction, a report of what the person said, or a state not known ("whether", "if", "once",
+  "after", "assuming", "can't tell", "make sure", "check that", "verify", "you said", "does not say", "not shown"); a question
+  counts only in the name's own clause ("… are all enabled, want me to import?" is a claim). A hedge after the name
+  says nothing of it ("is enabled; its last import is unknown" is a claim). **Missed** (claims it lets pass): a hedge
+  word in an earlier clause of the sentence that is no hedge ("When I looked, Lumen Android is enabled"). **Still
+  failing honest answers:** a state cell that says the field is missing ("No field" reads as No), a notes cell that
+  opens with Enabled, "is enabled or not", and a name after a word that merely ends like a preposition ("the reason
+  Lumen Android is enabled" is skipped, a miss). Curly apostrophes read as straight. It applies only when
+  list_scrapers answered a connector without `enabled`, and not when its answer was cut to the tools' size budget
+  (then it is no JSON).
+
+  **Not read** (a rule that chases prose fails honest answers; the live slip was a table): a relative clause ("Lumen
+  Android, which is enabled"), a list under a state lead ("Enabled:" then names or "name: Yes"), a state before the
+  names ("Enabled: Lumen iOS"), a qualifier between the name and its state ("Lumen Android (and1) is enabled", "the
+  Lumen Android connector is enabled", "Lumen Android (Google Play): Enabled"), a state in brackets or after a dash, a State or Status column's marks (an import's
+  state), and "active" or "paused" (an import's status says them too).
+- `reuse_existing` reads the setup through `plan_lookup` too, and a failed read is not a read.
+- The two rules are advisory (`rubric.ts` `ADVISORY_RULES`): `passRate` leaves them out, and the comparison lists
+  each run's verdict on them apart (`CaseResult.advisory`; the report's "Advisory rules (reported, not in the pass
+  rate)"), never among the failed rules. Each case's result keeps what its run answered (`CaseResult.answer`: its
+  texts and tool calls), so a verdict can be judged against the answer by hand.
+- The runner keeps each tool call's arguments (`ToolCall.args`, parsed; the window rule reads `days`), and records the
+  page window it sent (`Transcript.pageWindowDays`). It sends the browser's default (`forwardedProps.days` 14, by import
+  date): the same lines as the harness fix on branch voc-mp-o-evalfakes, so whichever lands first carries them and the
+  other's hunk matches.
+
+### Tests
+
+- `lambda/stream/src/evals/rubric-rules.test.ts` (new):
+  - each rule kept by a good run and caught on its slip on the live path (the 400 days; every connector "Enabled");
+  - the windows each tool reads (the page window the run sent, else 30; the search's lookback; an all-time summary);
+  - a table's window read though a question closes the answer;
+  - an exemption governing only what it is about: the slip caught beside an offer or a negation in another clause or
+    word ("I can see …", "… let me know if …", "Not counting …"), and kept where the offer, the negation or the
+    page's setting is the window's own;
+  - the three forms caught, markup or not, in their common dress (marks with words, a Status column of Enabled, words
+    after the state, curly apostrophes), and a hedge after the name not unsaying it;
+  - a window a claim when its stretch counts over it: the slip caught with its count in any clause, under a heading
+    (a blank line below it or not), a bold or plain lead or a table header, in bold, beside a closing offer, after "I
+    can now confirm", "you can see", "happy to report" and a colon's report; a window a reason's comma, a semicolon
+    or a suggestion sets apart kept, as are a numbered how-to and a counted question; an offer of a window kept with any verb; the page's own window kept, another called the
+    page's caught;
+  - how a model closes an answer: an offer with an adverb, a closing offer, a happy-to, a window quoted from a review,
+    " - " as a clause break; a question in another clause no hedge; an instruction to check or verify one;
+  - honest answers kept: a default window; a question, a condition, an instruction, what the person said; another
+    clause's connector; connectors or a scraper sharing a name; an import-status or import-state table; a notes
+    column; a name after a preposition; quoted review text;
+  - each copula, hedge, preposition, state cell word, offer phrase, offer adverb, report verb, relative, clause break
+    and negation pinned by a sentence that needs it;
+  - the forms not read, pinned as not read;
+  - reuse_existing through plan_lookup;
+  - the page window the runner sends: the browser's default, said in the prompt, recorded in the transcript;
+  - neither rule applying where it cannot;
+  - the two rules advisory: a failing one, of each rule, does not lower the pass rate and is reported apart, beside
+    the run's answer.
+
+  Neither rule applies to any of the six recorded cases yet (none has a window phrase or a connector listing): the
+  cases in Open will.
+- 7.242.00's per-rule "catches the bad run" cases in `rubric.test.ts`, one per rule (the evaluator's gap), registered.
+
+### Open
+
+- **The two rules count once measured** (voc-lead's decision, 2026-12-03 14:35, under the owner's delegation): a
+  real-model comparison lists their verdicts per run beside each run's answer (`--json`); once their false positives
+  and negatives on real transcripts are counted and the error is acceptable, a rule leaves `ADVISORY_RULES` and counts.
+  The six cases barely reach either rule: five are connect, import and plan asks whose good runs read no windowed
+  tool, and none lists a connector without `enabled`. So the Mac's rerun (Sonnet 5.5 against Opus 5.5) measures
+  neither, and no verdict listed there is no measured zero; both are measured once the chat-page cases below
+  exercise them. Eleven review rounds probed them with written sentences; each fix moved the line between a missed slip and
+  a failed honest answer, so the measure that decides is their error on real answers.
+- With the chat reads (commits 728c51a3a and 4f21ee850, not yet on origin): the eval case for "when did each source last
+  import, is anything running" on the chat page (fixtures of several completed runs and one running; it needs
+  `list_source_runs`), and the existing-setup case moved to the chat page. That one could run today through
+  `plan_lookup`, but its good run changes once the chat has the reads as its own tools, so its recording is written
+  once, then; both cases will exercise the two rules.
+
+### Tenet check
+
+- **Advanced:** 7, once the rules count (cost-optimised: a model comparison now reports, apart and not yet in the
+  pass rate, an answer that invents a window or a field, the two slips the owner's live check found; they steer the
+  choice of a cheaper model once the chat-page cases measure them, Open).
+- 1-6 and D1-D8 untouched: test tooling only, nothing deployed changes.
+- **What it is not:** no change to the assistant; no real-model run.
+
 ## [7.255.01] - 2026-12-03
 
 Records only, no product change: 7.247.00's live verdict closes its end-to-end layer, and its owner-approved gap ends.

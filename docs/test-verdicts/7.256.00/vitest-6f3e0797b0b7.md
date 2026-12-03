@@ -1,0 +1,97 @@
+---
+item: 7.256.00
+test: voc-datalake/lambda/stream/src/evals/rubric-rules.test.ts::the count is the sentence's, the exemptions the window's own clause's > keeps the page's window by its prompt words, a negation with n't or never, and a question split by a comma
+digest: 1faa700ba9f8be9f8a686cc98af2412d6bfca459cd2a53f26b4442807c4e206f
+verdict: ACCEPT
+evaluator: voc-eval/169
+author: voc-mp-c/author
+sha: 001b68f1b
+tree: b8b5d88db047e61efda4c4fcbbfb8b4722b8b24c
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+The assistant eval harness's rubric gains two advisory rules from the live slips: numbers_say_their_window (a count's window is one a tool call read, by its days or its default, the page's own, or none claimed) and fields_not_invented (a connector's state said only of one that carries it), each read clause by clause with its exemptions (offers, questions, hedges, quotes, conditions); advisory, so a failing one does not lower the pass rate; each run's verdict reported beside its answer.
+
+## Command
+
+```bash
+bash scripts/pinned.sh npx --prefix voc-datalake/lambda/stream vitest run --root voc-datalake/lambda/stream src/evals/rubric-rules.test.ts -t '^the count is the sentence'"'"'s, the exemptions the window'"'"'s own clause'"'"'s > keeps the page'"'"'s window by its prompt words, a negation with n'"'"'t or never, and a question split by a comma$'
+```
+
+Every run below is this command (the three green runs with `--reporter=verbose` added: the same selection), from the root of a scratch tree whose `voc-datalake` was made equal to the carry's staged tree (the `tree` above). The author's tree was not edited. Recorded at 001b68f1b, the carry's base.
+
+## Break
+
+In `rubric-claims.ts`, `return last === 'not' || last === 'never' || last.endsWith("n't") || pair === 'rather than` becomes `return last === 'not' || last === 'never' && last.endsWith("n't") || pair === 'rather than` (|| -> &&).
+
+```diff
+diff --git a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts b/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
+--- a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
++++ b/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
+@@ -163,7 +163,7 @@
+   const kept = words.slice(0, words.length - [...words].reverse().findIndex((w) => !FILLERS.has(w)));
+   const [last = '', previous = ''] = [...kept].reverse();
+   const pair = `${previous} ${last}`;
+-  return last === 'not' || last === 'never' || last.endsWith("n't") || pair === 'rather than' || pair === 'instead of'
++  return last === 'not' || last === 'never' && last.endsWith("n't") || pair === 'rather than' || pair === 'instead of'
+     || (READ_VERBS.has(last) && NOT_ABLE.has(previous));
+ }
+ 
+```
+
+## Red
+
+```
+     × keeps the page's window by its prompt words, a negation with n't or never, and a question split by a comma 9ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 51 skipped (52)
+ FAIL  src/evals/rubric-rules.test.ts > the count is the sentence's, the exemptions the window's own clause's > keeps the page's window by its prompt words, a negation with n't or never, and a question split by a comma
+AssertionError: expected [ true, true, true, false, true, …(2) ] to strictly equal [ true, true, true, true, true, …(2) ]
+- Expected
++ Received
+-   true,
++   false,
+ ❯ src/evals/rubric-rules.test.ts:423:8
+```
+
+The failure is the test's own expectation, shown above.
+
+## Green
+
+After `rubric-claims.ts` was copied back and compared byte-identical to the staged file:
+
+```
+ ✓ src/evals/rubric-rules.test.ts > the count is the sentence's, the exemptions the window's own clause's > keeps the page's window by its prompt words, a negation with n't or never, and a question split by a comma 5ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 51 skipped (52)
+```
+
+```
+ ✓ src/evals/rubric-rules.test.ts > the count is the sentence's, the exemptions the window's own clause's > keeps the page's window by its prompt words, a negation with n't or never, and a question split by a comma 5ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 51 skipped (52)
+```
+
+```
+ ✓ src/evals/rubric-rules.test.ts > the count is the sentence's, the exemptions the window's own clause's > keeps the page's window by its prompt words, a negation with n't or never, and a question split by a comma 5ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 51 skipped (52)
+```
+
+## Reasons
+
+- **Tests the item.** Keeps the page's window by its prompt words, a negation with n't or never, and a question split by a comma.
+- **Real path.** The real rubric (`evals/rubric.ts`, `rubric-core.ts`, `rubric-claims.ts`) and runner over the tests' own transcripts; nothing of the rule under test mocked.
+- **Not a tautology.** The expected texts and states are literals of the test, read from the DOM or the rules'
+  answer, not values the code under test computed.
+- **Fails on the break.** With that one change, the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
+- **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.

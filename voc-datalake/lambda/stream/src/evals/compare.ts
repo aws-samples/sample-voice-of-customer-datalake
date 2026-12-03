@@ -13,8 +13,8 @@
 import type { EvalCase } from './case.js';
 import { EvalError } from './eval-error.js';
 import { costOf } from './prices.js';
-import { passRate, score, type RuleResult } from './rubric.js';
-import type { RunOptions, Transcript } from './runner.js';
+import { ADVISORY_RULES, passRate, score, type RuleResult } from './rubric.js';
+import type { RunOptions, ToolCall, Transcript } from './runner.js';
 
 const SURFACES_IN_HARNESS: ReadonlySet<string> = new Set(['chat']);
 
@@ -25,6 +25,11 @@ interface CaseResult {
   readonly costUsd: number;
   readonly latencyMs: number;
   readonly failed: readonly RuleResult[];
+  /** The advisory rules' verdicts on the run (each that applies, passed or not): reported, not in the pass rate. */
+  readonly advisory: readonly RuleResult[];
+  /** What the run answered (its texts and tool calls), so an advisory verdict can be judged against it by hand: a
+   *  false positive needs the answer's words, a false negative a run the rule passed or did not apply to. */
+  readonly answer: { readonly texts: readonly string[]; readonly toolCalls: readonly ToolCall[] };
 }
 
 interface ModelRow {
@@ -90,13 +95,16 @@ export async function compare(cases: readonly EvalCase[], options: CompareOption
       const cost = costOf(transcript.usage);
       spend.usd += cost;
       results.push({ caseId: evalCase.id, model, passRate: passRate(rules), costUsd: cost, latencyMs: transcript.latencyMs,
-        failed: rules.filter((r) => r.applies && !r.pass) });
+        failed: rules.filter((r) => r.applies && !r.pass && !ADVISORY_RULES.has(r.rule)),
+        advisory: rules.filter((r) => r.applies && ADVISORY_RULES.has(r.rule)),
+        answer: { texts: transcript.texts, toolCalls: transcript.toolCalls } });
     }
   }
   return { surface: options.surface, results, rows: rowsOf(results, options.models), spentUsd: spend.usd, skipped };
 }
 
-/** The comparison as a Markdown report (one row per model, then each failed rule by case). */
+/** The comparison as a Markdown report (one row per model, then each failed rule by case, then the advisory rules'
+ *  verdicts apart). */
 export function report(comparison: Comparison): string {
   const lines = [
     `# Assistant evals: surface ${comparison.surface}`, '',
@@ -110,5 +118,8 @@ export function report(comparison: Comparison): string {
   if (comparison.skipped.length > 0) lines.push(`Not run (the cap): ${comparison.skipped.join(', ')}.`);
   const failures = comparison.results.flatMap((r) => r.failed.map((f) => `- ${r.caseId} @ ${r.model}: ${f.rule}: ${f.why}`));
   if (failures.length > 0) lines.push('', '## Failed rules', '', ...failures);
+  const advisory = comparison.results.flatMap((r) => r.advisory.map((a) => `- ${r.caseId} @ ${r.model}: ${a.rule}: `
+    + `${a.pass ? 'pass' : 'fail'}: ${a.why}`));
+  if (advisory.length > 0) lines.push('', '## Advisory rules (reported, not in the pass rate)', '', ...advisory);
   return lines.join('\n');
 }

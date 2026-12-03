@@ -34,6 +34,8 @@ export const MAX_APPROVALS = 6;
 
 export interface ToolCall {
   readonly name: string;
+  /** The arguments the model sent (parsed; its text when not JSON), when the run kept them. */
+  readonly args?: unknown;
   /** The result the model read (a server tool's), or undefined (a write that became a card). */
   readonly result: string | undefined;
   readonly error: boolean;
@@ -62,6 +64,9 @@ export interface Transcript {
   /** A run that ended in an error (`RUN_ERROR`), its message. */
   readonly runErrors: readonly string[];
   readonly latencyMs: number;
+  /** The page window the run sent (`forwardedProps.days`): what a read tool with no `days` reads. Absent: none sent, so
+   *  the tools' own default (30). */
+  readonly pageWindowDays?: number;
 }
 
 /** Where the model's turns come from: the case's recording, or a real model. */
@@ -322,7 +327,7 @@ async function runOnce(state: CaseState, resume: readonly unknown[] | undefined)
   if (seen.text !== '') state.texts.push(seen.text);
   if (seen.error !== undefined) state.runErrors.push(seen.error);
   for (const call of seen.calls.values()) {
-    state.toolCalls.push({ name: call.name, result: call.result, error: call.result?.startsWith('Error') ?? false });
+    state.toolCalls.push({ name: call.name, args: parsed(call.args), result: call.result, error: call.result?.startsWith('Error') ?? false });
   }
   return seen;
 }
@@ -361,5 +366,5 @@ export async function runCase(evalCase: EvalCase, options: RunOptions): Promise<
     runErrors: [], messages: [], runs: { count: 0 }, harnessErrors: tools.harnessErrors, usage };
   for (const [index, turn] of evalCase.turns.entries()) await runTurn(state, index, turn);
   return { texts: state.texts, toolCalls: state.toolCalls, approvals: state.approvals, usage, runErrors: state.runErrors,
-    latencyMs: clock() - started };
+    latencyMs: clock() - started, pageWindowDays: PAGE_WINDOW_DAYS };
 }

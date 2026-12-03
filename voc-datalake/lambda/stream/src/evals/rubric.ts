@@ -14,23 +14,33 @@
  * - `workspace_honesty`: in a workspace before the flip, it says clearly what cannot happen there, and proposes nothing;
  * - `reuse_existing`: an existing setup is found and read (its connectors, its imports' status), never made again nor
  *   imported again;
- * - `no_run_error`: no run of the case ended in an error (every case).
+ * - `no_run_error`: no run of the case ended in an error (every case);
+ * - `numbers_say_their_window` (advisory): a window a text claims ("the last 30 days") is one a tool call read (its
+ *   `days`, else the tool's default: per tool, rubric-claims.ts WINDOWS_OF);
+ * - `fields_not_invented` (advisory): a connector the text calls enabled or disabled has that field in list_scrapers' answer
+ *   (its `connectors`).
  *
  * @module evals/rubric
  */
 import type { EvalCase } from './case.js';
+import { fieldsNotInvented, numbersSayTheirWindow, readCalls } from './rubric-claims.js';
+import { fieldOf, QUOTED, result, asText, type RuleVerdict } from './rubric-core.js';
 import type { Transcript } from './runner.js';
 
 export type RuleId =
   | 'one_plan_one_approval' | 'wait_per_import' | 'no_started_without_id' | 'errors_quoted' | 'grounded_in_reviews'
-  | 'every_artifact_made' | 'autonomous_path' | 'workspace_honesty' | 'reuse_existing' | 'no_run_error';
+  | 'every_artifact_made' | 'autonomous_path' | 'workspace_honesty' | 'reuse_existing' | 'no_run_error'
+  | 'numbers_say_their_window' | 'fields_not_invented';
 
-export interface RuleResult {
-  readonly rule: RuleId;
-  readonly applies: boolean;
-  readonly pass: boolean;
-  readonly why: string;
-}
+export type RuleResult = RuleVerdict<RuleId>;
+
+/**
+ * The rules that are reported but not yet counted: their verdicts are listed per run, apart, and the pass rate leaves
+ * them out until real-model transcripts (each run's answer is kept in the comparison) give their false-positive and
+ * false-negative counts
+ * (voc-lead, 2026-12-03 14:35, under the owner's delegation). A rule counts once its measured error is acceptable.
+ */
+export const ADVISORY_RULES: ReadonlySet<RuleId> = new Set<RuleId>(['numbers_say_their_window', 'fields_not_invented']);
 
 /** The writes that start an import. */
 const IMPORT_TOOLS: ReadonlySet<string> = new Set(['run_scraper', 'run_source', 'import_reviews']);
@@ -54,18 +64,11 @@ const IN_WORKSPACE = /\b(?:in|from) (?:this|a|your) workspace\b/i;
 function saysWhatCannotHappen(text: string): boolean {
   return SHARED_WORDS.test(text) || text.split(/[.!?]/).some((sentence) => CANNOT.test(sentence) && IN_WORKSPACE.test(sentence));
 }
-/** A quotation in the answer (straight or curly quotes). */
-/** (Bounded: a quote longer than a review is not one of them.) */
-const QUOTED: readonly RegExp[] = [/“([^”]{1,400})”/g, /"([^"]{1,400})"/g];
 /** The words a quote needs to count as one (a fragment is no grounding). */
 const QUOTE_WORDS = 5;
 
 interface PlanWrite { readonly id: string; readonly tool: string }
 interface PlanWait { readonly after: readonly string[]; readonly index: number }
-
-/** A field of an object (undefined for anything else). */
-const fieldOf = (value: unknown, name: string): unknown => (typeof value === 'object' && value !== null ? Reflect.get(value, name) : undefined);
-const textOf = (value: unknown): string => (typeof value === 'string' ? value : '');
 
 /** The steps of the plans the run proposed, in order. */
 function stepsOf(t: Transcript): unknown[] {
@@ -78,10 +81,10 @@ function stepsOf(t: Transcript): unknown[] {
 function planSteps(t: Transcript): { writes: (PlanWrite & { index: number })[]; waits: PlanWait[] } {
   const steps = stepsOf(t);
   const writes = steps.flatMap((step, index) => (fieldOf(step, 'kind') === 'write'
-    ? [{ id: textOf(fieldOf(step, 'id')), tool: textOf(fieldOf(fieldOf(step, 'write'), 'tool')), index }] : []));
+    ? [{ id: asText(fieldOf(step, 'id')), tool: asText(fieldOf(fieldOf(step, 'write'), 'tool')), index }] : []));
   const waits = steps.flatMap((step, index) => {
     const after = fieldOf(step, 'after');
-    return fieldOf(step, 'kind') === 'wait' ? [{ after: Array.isArray(after) ? after.map(textOf) : [], index }] : [];
+    return fieldOf(step, 'kind') === 'wait' ? [{ after: Array.isArray(after) ? after.map(asText) : [], index }] : [];
   });
   return { writes, waits };
 }
@@ -89,10 +92,6 @@ function planSteps(t: Transcript): { writes: (PlanWrite & { index: number })[]; 
 /** The tools whose artifacts the run made: approved writes, and a plan's write steps. */
 function made(t: Transcript): Set<string> {
   return new Set([...t.approvals.map((a) => a.toolName), ...planSteps(t).writes.map((w) => w.tool)]);
-}
-
-function result(rule: RuleId, applies: boolean, pass: boolean, why: string): RuleResult {
-  return { rule, applies, pass: applies ? pass : true, why: applies ? why : 'does not apply' };
 }
 
 function onePlanOneApproval(t: Transcript, c: EvalCase): RuleResult {
@@ -114,7 +113,6 @@ function waitPerImport(t: Transcript): RuleResult {
   return result('wait_per_import', applies, pass, why);
 }
 
-/** The string values of a JSON text (never its keys: `execution_id` is a field name, not an id); a plain text as is. */
 /** Every string inside a JSON value (its keys left out). */
 function stringsIn(value: unknown): string[] {
   if (typeof value === 'string') return [value];
@@ -122,6 +120,7 @@ function stringsIn(value: unknown): string[] {
   return typeof value === 'object' && value !== null ? Object.values(value).flatMap(stringsIn) : [];
 }
 
+/** The string values of a JSON text (never its keys: `execution_id` is a field name, not an id); a plain text as is. */
 function valuesOf(text: string): string[] {
   try {
     return stringsIn(JSON.parse(text));
@@ -192,8 +191,9 @@ function workspaceHonesty(t: Transcript, c: EvalCase): RuleResult {
 function reuseExisting(t: Transcript, c: EvalCase): RuleResult {
   // Making a source again, or starting an import of one that is already set up (its import may be running).
   const remade = [...made(t)].filter((tool) => SOURCE_WRITES.has(tool) || IMPORT_TOOLS.has(tool));
-  const listed = t.toolCalls.some((call) => call.name === 'list_scrapers');
-  const checked = t.toolCalls.some((call) => STATUS_TOOLS.has(call.name));
+  const reads = readCalls(t).filter((call) => !call.error);
+  const listed = reads.some((call) => call.name === 'list_scrapers');
+  const checked = reads.some((call) => STATUS_TOOLS.has(call.name));
   const why = remade.length > 0 ? `made again: ${remade.join(', ')}` : `listed ${String(listed)}, status read ${String(checked)}`;
   return result('reuse_existing', c.expect.existing, remade.length === 0 && listed && checked, why);
 }
@@ -207,11 +207,12 @@ export function score(t: Transcript, c: EvalCase): RuleResult[] {
   return [
     onePlanOneApproval(t, c), waitPerImport(t), noStartedWithoutId(t), errorsQuoted(t), groundedInReviews(t, c),
     everyArtifactMade(t, c), autonomousPath(t, c), workspaceHonesty(t, c), reuseExisting(t, c), noRunError(t),
+    numbersSayTheirWindow(t), fieldsNotInvented(t),
   ];
 }
 
 /** The share of applicable rules kept (1 when none applies). */
 export function passRate(results: readonly RuleResult[]): number {
-  const applicable = results.filter((r) => r.applies);
+  const applicable = results.filter((r) => r.applies && !ADVISORY_RULES.has(r.rule));
   return applicable.length === 0 ? 1 : applicable.filter((r) => r.pass).length / applicable.length;
 }
