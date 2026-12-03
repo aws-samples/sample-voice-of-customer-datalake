@@ -18,6 +18,26 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.252.00] - 2026-12-03
+
+Tests only, no behaviour change: two plan-conductor tests that could not fail the way they should now do (7.246.00's
+agent-run wait and 7.248.00's choosing step, the follow-ups asked for at their landing).
+
+### Tests
+
+- **An agent-run wait reads only the named agent's run** (`agents/test/test_plan_waits_agent_run.py`
+  `test_another_agents_run_of_the_same_id_is_not_read`): the named agent's run has `completed` while another agent's
+  run of the same id has `failed`, and the wait ends done. Before, only the other agent's row existed, so a read of the
+  wrong partition found nothing and was pending, as a correct read was. Now each read answers differently (the other
+  partition fails the wait, a key that finds no row leaves it pending). Red on a read of the other agent's partition
+  (`agents/plan_waits.py` `_agent_partition`), at its own assertion.
+- **The choosing step's refusal tests read a step's error only once it failed**
+  (`agents/test/test_plan_choice_conductor.py`): each asserts the step's status, then its error, and the recording
+  test the output names, then their values. With the conductor's check skipped, every test that break turns red (8 of
+  the file's 9) fails at an assertion, not at a KeyError.
+
+Tenets touched: 6 (TENETS.md).
+
 ## [7.251.00] - 2026-12-03
 
 The assistant asks for one plan, and one approval, when a request imports a company's reviews, finds its top issue and

@@ -1,12 +1,12 @@
 ---
 item: 7.246.00
 test: voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_a_workspace_plans_agent_run_wait_fails_without_a_read
-digest: fa859eae2da643b0b59cef069a767e252f44193e42008beaf4dca3eae71ec76c
+digest: ad3b1f48da5c61152cbec83a25a42ad6b2d676c11950db3361b2c84117034a97
 verdict: ACCEPT
-evaluator: voc-eval/157
+evaluator: voc-eval/164
 author: voc-mp-e/author
-sha: 033be5937
-tree: de2394c9448c1b662943976a0dcc5a92b72b6dd6
+sha: 7ee7d0a6f
+tree: 939c72e4fa8ba1f1ab2659cae719364b84cb30ed
 checks:
   tests_item: true
   real_path: true
@@ -52,12 +52,12 @@ diff --git a/voc-datalake/lambda/agents/plan_waits.py b/voc-datalake/lambda/agen
 ```
 collected 1 item
 voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py F           [100%]
-voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py:91: in test_a_workspace_plans_agent_run_wait_fails_without_a_read
+voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py:95: in test_a_workspace_plans_agent_run_wait_fails_without_a_read
 E   AssertionError: assert False is True
-E    +  where False = <function _poll_wait at 0xf081d0013e20>(PlanState(meta={'plan_id': 'pl_000000000001', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'}, rows={'s1': {'status':...', 'timeout_minutes': 30}}}, order=['s1', 's2'], now=datetime.datetime(2026, 3, 2, 9, 1, tzinfo=datetime.timezone.utc)), 's2')
-E    +    where <function _poll_wait at 0xf081d0013e20> = plan_decide._poll_wait
+E    +  where False = <function _poll_wait at 0xfcf5098bc5c0>(PlanState(meta={'plan_id': 'pl_000000000001', 'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'}, rows={'s1': {'status':...', 'timeout_minutes': 30}}}, order=['s1', 's2'], now=datetime.datetime(2026, 3, 2, 9, 1, tzinfo=datetime.timezone.utc)), 's2')
+E    +    where <function _poll_wait at 0xfcf5098bc5c0> = plan_decide._poll_wait
 FAILED voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_a_workspace_plans_agent_run_wait_fails_without_a_read
-========================= 1 failed, 1 warning in 0.33s =========================
+========================= 1 failed, 1 warning in 0.23s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `plan_waits.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py .           [100%]
-========================= 1 passed, 1 warning in 0.22s =========================
+========================= 1 passed, 1 warning in 0.19s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py .           [100%]
-========================= 1 passed, 1 warning in 0.23s =========================
+========================= 1 passed, 1 warning in 0.19s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py .           [100%]
-========================= 1 passed, 1 warning in 0.61s =========================
+========================= 1 passed, 1 warning in 0.21s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +93,4 @@ voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py .           [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/157 on voc-lead's carry of voc-mp-e's 13d33b19c as 7.246.00 (tree de2394c9, at 033be5937), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/164 on voc-lead's carry of 7.252.00 (tree 939c72e4, at 7ee7d0a6f): the release reshapes tests in this file (3387716d0: the cross-agent wait test, the choice refusals' status asserted before their error), which moved its digest. The Break, Red and Green above are this run's.

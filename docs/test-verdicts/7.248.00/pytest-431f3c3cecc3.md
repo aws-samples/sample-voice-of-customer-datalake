@@ -1,12 +1,12 @@
 ---
 item: 7.248.00
 test: voc-datalake/lambda/agents/test/test_plan_choice_conductor.py::test_a_pick_outside_the_list_or_edited_text_is_refused_before_the_prfaq_runs[outputs0-The choosing step picked loyalty, which is not one of its approved options.]
-digest: d81f4635b17054a0d272b85ae4b727bd7240770f5f288177b277a88890375c26
+digest: 79a6b59f12b379930d00279a927a4e902f31a6f803bc902963d0347189eb520e
 verdict: ACCEPT
-evaluator: voc-eval/159
+evaluator: voc-eval/164
 author: voc-mp-e/author
-sha: 4f8698fd3
-tree: 0705a65def8d80265356c0a07c035b422df1b01f
+sha: 7ee7d0a6f
+tree: 939c72e4fa8ba1f1ab2659cae719364b84cb30ed
 checks:
   tests_item: true
   real_path: true
@@ -53,23 +53,17 @@ diff --git a/voc-datalake/lambda/agents/conductor/plan_execution.py b/voc-datala
 collected 1 item
 voc-datalake/lambda/agents/test/test_plan_choice_conductor.py F          [100%]
 voc-datalake/lambda/agents/test/test_plan_choice_conductor.py:98: in test_a_pick_outside_the_list_or_edited_text_is_refused_before_the_prfaq_runs
-E   AssertionError: assert ('needs_appro...ved options.') == ('failed', 'T...ved options.')
+E   AssertionError: assert 'needs_approval' == 'failed'
 E     
-E     At index 0 diff: 'needs_approval' != 'failed'
-E     Use -v to get more diff
+E     - failed
+E     + needs_approval
 FAILED voc-datalake/lambda/agents/test/test_plan_choice_conductor.py::test_a_pick_outside_the_list_or_edited_text_is_refused_before_the_prfaq_runs[outputs0-The choosing step picked loyalty, which is not one of its approved options.]
-========================= 1 failed, 1 warning in 0.49s =========================
+========================= 1 failed, 1 warning in 0.51s =========================
 ```
 
 ## Green
 
 After `plan_execution.py` was copied back and compared byte-identical:
-
-```
-collected 1 item
-voc-datalake/lambda/agents/test/test_plan_choice_conductor.py .          [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
-```
 
 ```
 collected 1 item
@@ -80,7 +74,13 @@ voc-datalake/lambda/agents/test/test_plan_choice_conductor.py .          [100%]
 ```
 collected 1 item
 voc-datalake/lambda/agents/test/test_plan_choice_conductor.py .          [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+========================= 1 passed, 1 warning in 0.49s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/agents/test/test_plan_choice_conductor.py .          [100%]
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/agents/test/test_plan_choice_conductor.py .          [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/159 on voc-lead's carry of voc-mp-e's 14c6fb99e as 7.248.00 (tree 0705a65d, at 4f8698fd3), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/164 on voc-lead's carry of 7.252.00 (tree 939c72e4, at 7ee7d0a6f): the release reshapes tests in this file (3387716d0: the cross-agent wait test, the choice refusals' status asserted before their error), which moved its digest. The Break, Red and Green above are this run's.

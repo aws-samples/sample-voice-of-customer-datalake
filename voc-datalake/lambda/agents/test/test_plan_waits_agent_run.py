@@ -61,8 +61,12 @@ def test_a_run_a_person_stopped_fails_the_wait(env: PlanEnv):
 
 
 def test_another_agents_run_of_the_same_id_is_not_read(env: PlanEnv):
-    _run_row(env, 'completed', agent_id='ag_other')
-    assert poll(WAIT, RESOLVED, workspace=None) == WaitResult('pending')
+    """The named agent's run has completed while another agent's run of the same id has failed: each read gives its own
+    answer, so only the named agent's row ends the wait done (the other partition's would fail it, a key that finds no
+    row would leave it pending)."""
+    _run_row(env, 'completed')
+    _run_row(env, 'failed', agent_id='ag_other')
+    assert poll(WAIT, RESOLVED, workspace=None) == WaitResult('done', {'status': 'completed'})
 
 
 def test_a_timed_out_agent_run_wait_names_the_run():

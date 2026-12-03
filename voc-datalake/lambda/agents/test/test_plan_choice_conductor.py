@@ -74,8 +74,8 @@ def test_the_pick_and_its_reason_are_recorded_whatever_the_step_declares(env: Pl
     plan_id = env.create(plan)
     drive(env, plan_id)
     outputs = env.steps(plan_id)['s2']['outputs']
-    assert (sorted(outputs), outputs['choice'], outputs['feature_idea']) == (
-        ['choice', 'feature_idea', 'reason'], 'tracking', TRACKING)
+    assert sorted(outputs) == ['choice', 'feature_idea', 'reason']  # first: then each one is there to read
+    assert (outputs['choice'], outputs['feature_idea']) == ('tracking', TRACKING)
     assert outputs['reason'].startswith('Most reviews ask where their bag is;')
     assert 'ada@example.com' not in outputs['reason']
 
@@ -95,7 +95,8 @@ def test_the_pick_and_its_reason_are_recorded_whatever_the_step_declares(env: Pl
 def test_a_pick_outside_the_list_or_edited_text_is_refused_before_the_prfaq_runs(env: PlanEnv, outputs: dict, error: str):
     plan_id = _answered(env, outputs)
     steps = env.steps(plan_id)
-    assert (steps['s2']['status'], steps['s2']['error']) == (ps.STEP_FAILED, error)
+    assert steps['s2']['status'] == ps.STEP_FAILED  # first: a done step has no error to read
+    assert steps['s2'].get('error') == error
     assert steps['s3']['status'] == ps.STEP_SKIPPED
     assert 's3' not in _ran(env)  # failed, not paused on a retry offer: the conductor refused it (final)
 
@@ -105,7 +106,8 @@ def test_an_approved_pick_whose_text_was_edited_is_refused_before_the_prfaq_runs
     edited = {'choice': 'tracking', 'feature_idea': TRACKING + ' and free upgrades', 'reason': 'r'}
     plan_id = _answered(env, edited)
     steps = env.steps(plan_id)
-    assert (steps['s2']['status'], steps['s2']['error']) == (
-        ps.STEP_FAILED, 'The choosing step answered text that is not the approved feature_idea of tracking.')
+    assert steps['s2']['status'] == ps.STEP_FAILED  # first: a done step has no error to read
+    assert steps['s2'].get('error') == (
+        'The choosing step answered text that is not the approved feature_idea of tracking.')
     assert steps['s3']['status'] == ps.STEP_SKIPPED
     assert 's3' not in _ran(env)

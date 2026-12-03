@@ -11095,9 +11095,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_a_completed_run_ends_the_wait",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/157",
-          "accepted_at": "033be5937",
-          "digest": "fa859eae2da643b0b59cef069a767e252f44193e42008beaf4dca3eae71ec76c",
+          "accepted_by": "voc-eval/164",
+          "accepted_at": "7ee7d0a6f",
+          "digest": "ad3b1f48da5c61152cbec83a25a42ad6b2d676c11950db3361b2c84117034a97",
           "verdict": "docs/test-verdicts/7.246.00/pytest-cbdb962ea384.md",
           "rejections": []
         },
@@ -11105,9 +11105,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_a_failed_or_cancelled_run_fails_the_wait[failed]",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/157",
-          "accepted_at": "033be5937",
-          "digest": "fa859eae2da643b0b59cef069a767e252f44193e42008beaf4dca3eae71ec76c",
+          "accepted_by": "voc-eval/164",
+          "accepted_at": "7ee7d0a6f",
+          "digest": "ad3b1f48da5c61152cbec83a25a42ad6b2d676c11950db3361b2c84117034a97",
           "verdict": "docs/test-verdicts/7.246.00/pytest-2d4c38fa732c.md",
           "rejections": []
         },
@@ -11115,9 +11115,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_a_run_still_going_or_waiting_for_a_person_keeps_the_wait_pending[needs_human]",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/157",
-          "accepted_at": "033be5937",
-          "digest": "fa859eae2da643b0b59cef069a767e252f44193e42008beaf4dca3eae71ec76c",
+          "accepted_by": "voc-eval/164",
+          "accepted_at": "7ee7d0a6f",
+          "digest": "ad3b1f48da5c61152cbec83a25a42ad6b2d676c11950db3361b2c84117034a97",
           "verdict": "docs/test-verdicts/7.246.00/pytest-fca1a95413ae.md",
           "rejections": []
         },
@@ -11125,9 +11125,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_a_timed_out_agent_run_wait_names_the_run",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/157",
-          "accepted_at": "033be5937",
-          "digest": "fa859eae2da643b0b59cef069a767e252f44193e42008beaf4dca3eae71ec76c",
+          "accepted_by": "voc-eval/164",
+          "accepted_at": "7ee7d0a6f",
+          "digest": "ad3b1f48da5c61152cbec83a25a42ad6b2d676c11950db3361b2c84117034a97",
           "verdict": "docs/test-verdicts/7.246.00/pytest-864f662ca1c1.md",
           "rejections": []
         },
@@ -11135,9 +11135,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_a_plan_waits_for_its_agent_run_then_finishes",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/157",
-          "accepted_at": "033be5937",
-          "digest": "fa859eae2da643b0b59cef069a767e252f44193e42008beaf4dca3eae71ec76c",
+          "accepted_by": "voc-eval/164",
+          "accepted_at": "7ee7d0a6f",
+          "digest": "ad3b1f48da5c61152cbec83a25a42ad6b2d676c11950db3361b2c84117034a97",
           "verdict": "docs/test-verdicts/7.246.00/pytest-2d2499bf839d.md",
           "rejections": []
         },
@@ -11145,9 +11145,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_a_run_waiting_for_a_person_times_the_wait_out_naming_the_run",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/157",
-          "accepted_at": "033be5937",
-          "digest": "fa859eae2da643b0b59cef069a767e252f44193e42008beaf4dca3eae71ec76c",
+          "accepted_by": "voc-eval/164",
+          "accepted_at": "7ee7d0a6f",
+          "digest": "ad3b1f48da5c61152cbec83a25a42ad6b2d676c11950db3361b2c84117034a97",
           "verdict": "docs/test-verdicts/7.246.00/pytest-58011f0c62ca.md",
           "rejections": []
         },
@@ -11155,9 +11155,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_each_agent_run_a_plan_started_counts_toward_its_jobs_cap",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/157",
-          "accepted_at": "033be5937",
-          "digest": "fa859eae2da643b0b59cef069a767e252f44193e42008beaf4dca3eae71ec76c",
+          "accepted_by": "voc-eval/164",
+          "accepted_at": "7ee7d0a6f",
+          "digest": "ad3b1f48da5c61152cbec83a25a42ad6b2d676c11950db3361b2c84117034a97",
           "verdict": "docs/test-verdicts/7.246.00/pytest-7fd891469682.md",
           "rejections": []
         },
@@ -11225,9 +11225,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_a_run_a_person_stopped_fails_the_wait",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/157",
-          "accepted_at": "033be5937",
-          "digest": "fa859eae2da643b0b59cef069a767e252f44193e42008beaf4dca3eae71ec76c",
+          "accepted_by": "voc-eval/164",
+          "accepted_at": "7ee7d0a6f",
+          "digest": "ad3b1f48da5c61152cbec83a25a42ad6b2d676c11950db3361b2c84117034a97",
           "verdict": "docs/test-verdicts/7.246.00/pytest-236c5d2bc3b8.md",
           "rejections": []
         },
@@ -11235,9 +11235,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_a_workspace_plans_agent_run_wait_fails_without_a_read",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/157",
-          "accepted_at": "033be5937",
-          "digest": "fa859eae2da643b0b59cef069a767e252f44193e42008beaf4dca3eae71ec76c",
+          "accepted_by": "voc-eval/164",
+          "accepted_at": "7ee7d0a6f",
+          "digest": "ad3b1f48da5c61152cbec83a25a42ad6b2d676c11950db3361b2c84117034a97",
           "verdict": "docs/test-verdicts/7.246.00/pytest-4b8eb659795e.md",
           "rejections": []
         },
@@ -11245,9 +11245,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_a_run_agent_step_counts_whatever_outputs_it_declared",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/157",
-          "accepted_at": "033be5937",
-          "digest": "fa859eae2da643b0b59cef069a767e252f44193e42008beaf4dca3eae71ec76c",
+          "accepted_by": "voc-eval/164",
+          "accepted_at": "7ee7d0a6f",
+          "digest": "ad3b1f48da5c61152cbec83a25a42ad6b2d676c11950db3361b2c84117034a97",
           "verdict": "docs/test-verdicts/7.246.00/pytest-7707fa035bc7.md",
           "rejections": []
         },
@@ -11729,9 +11729,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/agents/test/test_plan_choice_conductor.py::test_a_pick_outside_the_list_or_edited_text_is_refused_before_the_prfaq_runs[outputs0-The choosing step picked loyalty, which is not one of its approved options.]",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/159",
-          "accepted_at": "4f8698fd3",
-          "digest": "d81f4635b17054a0d272b85ae4b727bd7240770f5f288177b277a88890375c26",
+          "accepted_by": "voc-eval/164",
+          "accepted_at": "7ee7d0a6f",
+          "digest": "79a6b59f12b379930d00279a927a4e902f31a6f803bc902963d0347189eb520e",
           "verdict": "docs/test-verdicts/7.248.00/pytest-431f3c3cecc3.md",
           "rejections": []
         },
@@ -11935,9 +11935,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/agents/test/test_plan_choice_conductor.py::test_approved_text_is_stored_as_written_even_where_redaction_would_change_it",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/159",
-          "accepted_at": "4f8698fd3",
-          "digest": "d81f4635b17054a0d272b85ae4b727bd7240770f5f288177b277a88890375c26",
+          "accepted_by": "voc-eval/164",
+          "accepted_at": "7ee7d0a6f",
+          "digest": "79a6b59f12b379930d00279a927a4e902f31a6f803bc902963d0347189eb520e",
           "verdict": "docs/test-verdicts/7.248.00/pytest-332a19a410a1.md",
           "rejections": []
         },
@@ -12001,9 +12001,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/agents/test/test_plan_choice_conductor.py::test_the_pick_and_its_reason_are_recorded_whatever_the_step_declares",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/159",
-          "accepted_at": "4f8698fd3",
-          "digest": "d81f4635b17054a0d272b85ae4b727bd7240770f5f288177b277a88890375c26",
+          "accepted_by": "voc-eval/164",
+          "accepted_at": "7ee7d0a6f",
+          "digest": "79a6b59f12b379930d00279a927a4e902f31a6f803bc902963d0347189eb520e",
           "verdict": "docs/test-verdicts/7.248.00/pytest-a8c4736d47d9.md",
           "rejections": []
         },
@@ -12035,9 +12035,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/agents/test/test_plan_choice_conductor.py::test_an_approved_pick_whose_text_was_edited_is_refused_before_the_prfaq_runs",
           "written_by": "voc-lead-3h/b4wland",
-          "accepted_by": "voc-eval/159",
-          "accepted_at": "4f8698fd3",
-          "digest": "d81f4635b17054a0d272b85ae4b727bd7240770f5f288177b277a88890375c26",
+          "accepted_by": "voc-eval/164",
+          "accepted_at": "7ee7d0a6f",
+          "digest": "79a6b59f12b379930d00279a927a4e902f31a6f803bc902963d0347189eb520e",
           "verdict": "docs/test-verdicts/7.248.00/pytest-d34cb69cc16e.md",
           "rejections": []
         }
@@ -12386,6 +12386,33 @@
         "reviewed_by": "voc-eval/163",
         "reviewed_at": "5341ee683"
       }
+    },
+    {
+      "id": "7.252.00",
+      "aliases": [
+        "7.252.0"
+      ],
+      "title": "Tests only, no behaviour change: two plan-conductor tests that could not fail the way they should now do (7.246.00's agent-run wait and 7.248.00's choosing step, the follow-ups asked for at their lan…",
+      "source": {
+        "changelog": "7.252.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/agents/test/test_plan_waits_agent_run.py::test_another_agents_run_of_the_same_id_is_not_read",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/164",
+          "accepted_at": "7ee7d0a6f",
+          "digest": "ad3b1f48da5c61152cbec83a25a42ad6b2d676c11950db3361b2c84117034a97",
+          "verdict": "docs/test-verdicts/7.252.00/pytest-09221b3ff3ee.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }
