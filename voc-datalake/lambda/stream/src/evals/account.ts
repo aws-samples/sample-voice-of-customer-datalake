@@ -1,0 +1,202 @@
+/**
+ * @fileoverview The account every eval case runs in: each route a tool of the assistant can reach, answered as a
+ * small, quiet deployment answers it (an admin who sees every category, nothing set up yet), so a real-model run
+ * reaches no backend but the model. A case's own `fixtures.routes` win over it, and its reviews are the account's
+ * feedback. A route neither answers is a harness error (runner.ts), never a lookup the model is scored on: the Mac's
+ * 7.242.00 calibration (2026-12-03 10:44) saw every lookup fail because no case faked the category-access scope read.
+ *
+ * One limit, written down: an item's routes by id answer not found whatever the case lists, so a case that lists a
+ * project under `GET /projects` lists its own `GET /projects/<id>/…` routes too.
+ *
+ * @module evals/account
+ */
+import type { AppStoreApp } from '../tools/app-store-search.js';
+import type { StoreAppLookup } from '../tools/store-app-lookup.js';
+import type { ApiCall } from '../assistant/tools/internal-api.js';
+import { AssistantToolError } from '../assistant/tools/errors.js';
+import type { EvalCase } from './case.js';
+
+/** One route of the account: `METHOD /path` with `:name` for one path segment and a last `**` for one or more, and
+ *  its answer (an Error rejects) or a responder that answers from the call. */
+export interface AccountRoute {
+  readonly route: string;
+  readonly answer?: unknown;
+  readonly respond?: (call: ApiCall) => unknown;
+}
+
+/** The caller every case runs as (runner.ts claimsOf). */
+const CALLER = 'eval-sub';
+
+/** An item the account does not hold, as the backend says it (HTTP 404, no detail); a new one for each answer. */
+const notFound = (): AssistantToolError => new AssistantToolError('not_found', 'Not found.');
+
+/** The days a windowed read asked for (`query.days`), else the routes' default 30. */
+function daysOf(call: ApiCall): number {
+  const days = Number(call.query?.days);
+  return Number.isInteger(days) && days > 0 ? days : 30;
+}
+
+/** Each metric with no feedback in its window, by the keys lambda/api/metrics_handler.py answers it with. */
+const EMPTY_METRICS: Readonly<Record<string, Record<string, unknown>>> = {
+  summary: { total_feedback: 0, avg_sentiment: 0, urgent_count: 0, daily_totals: [], daily_sentiment: [] },
+  sentiment: { total: 0, breakdown: {}, percentages: {} },
+  categories: { categories: {} },
+  sources: { sources: {} },
+  personas: { personas: {}, has_legacy_persona_buckets: false },
+  dimensions: { values: {}, unassigned: 0 },
+  github: { releases: [], thresholds: {} },
+};
+
+function emptyMetric(call: ApiCall): Record<string, unknown> | AssistantToolError {
+  const metric = call.path.split('/').at(-1) ?? '';
+  const body = EMPTY_METRICS[metric];
+  if (body === undefined) return notFound();
+  const window = metric === 'github' ? { window_days: daysOf(call) } : {};
+  const key = metric === 'dimensions' ? { key: String(call.query?.key ?? '') } : {};
+  return { period_days: daysOf(call), is_partial: false, ...window, ...key, ...body };
+}
+
+/** A source the account has never run, as GET /scrapers/{id}/status answers it (lambda/shared/run_rows.py). */
+function neverRun(call: ApiCall): unknown {
+  return { scraper_id: call.path.split('/').at(-2) ?? '', status: 'never_run' };
+}
+
+/** The caller's own access (an admin: every category, every source; lambda/api/users_handler.py), anyone else's not
+ *  found. */
+function accessOf(call: ApiCall): unknown {
+  return call.path.split('/').at(-2) === CALLER
+    ? { all: true, categories: ['*'], sources: null, owned_categories: [] } : notFound();
+}
+
+/** A route with its answer; the marker NONE answers not found. */
+const NONE = Symbol('not found');
+const answers = (entries: Readonly<Record<string, unknown>>): AccountRoute[] =>
+  Object.entries(entries).map(([route, answer]) => (answer === NONE ? { route, respond: notFound } : { route, answer }));
+
+/**
+ * A quiet deployment: the admin (the only user) sees every category and source; no category, dimension, project,
+ * source, form, list, memory, agent, workflow or tracked brand is set up yet; no feedback has come in (but the case's
+ * reviews, accountFor). Any one item asked for by id is not found, as the backend answers it (a source's status: never
+ * run). The first match wins, so exact routes come before their `:id` and `**` siblings.
+ */
+export const ACCOUNT: readonly AccountRoute[] = [
+  ...answers({
+    'GET /feedback/access': { all: true, categories: [], sources_all: true, sources: [], source_rule: 'all', sources_denied: [] },
+    'GET /settings/categories': { categories: [] },
+    'GET /settings/dimensions': { dimensions: [] },
+    'GET /settings/sources': { sources: [] },
+    'GET /settings/resolved-problems': { resolved: {} },
+    'GET /settings/brand': {},
+    'GET /settings/company-context': {},
+    'GET /settings/design-system': {},
+    'GET /settings/my-context': {},
+    'GET /feedback': { items: [], total: 0, offset: 0 },
+    'GET /feedback/urgent': { items: [] },
+    'GET /feedback/entities': { entities: {} },
+    'GET /feedback/:id/**': NONE,
+    'GET /feedback/:id': NONE,
+    'GET /feedback-forms': { forms: [] },
+    'GET /feedback-forms/:id/**': NONE,
+    'GET /feature-requests/search': { items: [], total: 0 },
+    'GET /memory': { items: [] },
+    'GET /memory/review': { items: [] },
+    'GET /memory/conflict-check': { conflicts: [] },
+    'GET /participants/lists': { lists: [] },
+    'GET /projects': { projects: [] },
+    'GET /projects/prioritization': { axes: [] },
+    'POST /projects/library/context': { items: [], native: [], passages: [], missing: 0, pending: [] },
+    'GET /projects/:id/**': NONE,
+    'POST /projects/:id/chat-context': NONE,
+    'POST /projects/:id/personas/evidence-pack': NONE,
+    'GET /projects/:id': NONE,
+    'GET /agents': { agents: [] },
+    'GET /agents/:id/**': NONE,
+    'GET /agents/:id': NONE,
+    'POST /workflows/validate': { valid: true, errors: [] },
+    'GET /workflows/:id/**': NONE,
+    'GET /workflows/:id': NONE,
+    'GET /radar': { brands: [] },
+    'GET /radar/brands': { brands: [] },
+    'GET /radar/brands/:brand/**': NONE,
+    'GET /radar/brands/:brand': NONE,
+    'GET /scrapers': { scrapers: [] },
+    'GET /scrapers/connectors': { connectors: [] },
+    'GET /scrapers/review-methods': { methods: [] },
+    // The page analysis: its job starts and finds no selectors on the page.
+    'POST /scrapers/analyze-url': { job_id: 'job_eval' },
+    'GET /scrapers/jobs/:id': { status: 'completed', result: { selectors: {} } },
+    'GET /users': { users: [{ username: CALLER, sub: CALLER, email: 'eval@example.com', groups: ['admins'], enabled: true }] },
+  }),
+  { route: 'GET /users/:username/category-access', respond: accessOf },
+  { route: 'GET /metrics/:metric', respond: emptyMetric },
+  { route: 'GET /scrapers/:id/status', respond: neverRun },
+];
+
+/** A case's reviews as the feedback routes list them (feedback-shape.ts reads these fields). */
+function feedbackRows(evalCase: EvalCase): Record<string, unknown>[] {
+  return evalCase.fixtures.reviews.map((review) => ({ feedback_id: review.feedback_id, source_platform: review.source, original_text: review.text }));
+}
+
+/**
+ * The account for one case: its reviews are the account's feedback, so the list, an item by id and the summary agree
+ * with what its feedback search finds (a case with none: the quiet account as it is).
+ */
+export function accountFor(evalCase: EvalCase): readonly AccountRoute[] {
+  const rows = feedbackRows(evalCase);
+  if (rows.length === 0) return ACCOUNT;
+  // A review by its id; any other `/feedback/<x>` (urgent, entities, access, an id it does not hold) as the account answers it.
+  const byId = (call: ApiCall): unknown => rows.find((row) => call.path === `/feedback/${String(row.feedback_id)}`)
+    ?? accountAnswer(ACCOUNT, call)?.answer;
+  const summary = (call: ApiCall): unknown => {
+    const empty = emptyMetric(call);
+    return empty instanceof AssistantToolError ? empty : { ...empty, total_feedback: rows.length };
+  };
+  return [
+    { route: 'GET /feedback', answer: { items: rows, total: rows.length, offset: 0 } },
+    { route: 'GET /feedback/:id', respond: byId },
+    { route: 'GET /metrics/summary', respond: summary },
+    ...ACCOUNT,
+  ];
+}
+
+/** Whether `template` ("GET /projects/:id", "GET /projects/:id/**") names `key` ("GET /projects/p1"), by segment. */
+export function routeMatches(template: string, key: string): boolean {
+  const want = template.split('/');
+  const got = key.split('/');
+  const rest = want.at(-1) === '**';
+  const fixed = rest ? want.slice(0, -1) : want;
+  const sized = rest ? got.length > fixed.length : got.length === fixed.length;
+  return sized && fixed.every((part, i) => part === got[i] || (part.startsWith(':') && (got[i] ?? '') !== ''));
+}
+
+/** The account's answer to `call`, or undefined when it has none. */
+export function accountAnswer(account: readonly AccountRoute[], call: ApiCall): { answer: unknown } | undefined {
+  const key = `${call.method} ${call.path}`;
+  const found = account.find((entry) => routeMatches(entry.route, key));
+  if (found === undefined) return undefined;
+  return { answer: found.respond === undefined ? found.answer : found.respond(call) };
+}
+
+/** The stores one run sees: a search names the app it was asked for (one id per name), and a lookup finds only an id
+ *  a search gave; an Android package is never found (web search is off, so the model asks for it). */
+interface EvalStore {
+  search: (term: string) => AppStoreApp[];
+  lookup: (platform: 'ios' | 'android', id: string) => StoreAppLookup;
+}
+
+export function evalStore(): EvalStore {
+  const names = new Map<string, string>();
+  return {
+    search: (term) => {
+      const name = term.trim();
+      if (name === '') return [];
+      const id = [...names].find(([, known]) => known === name)?.[0] ?? String(6_450_000_001 + names.size);
+      names.set(id, name);
+      return [{ id, name, developer: 'Example Apps', url: `https://apps.apple.com/app/id${id}` }];
+    },
+    lookup: (platform, id) => {
+      const name = platform === 'ios' ? names.get(id) : undefined;
+      return name === undefined ? { status: 'missing' } : { status: 'found', app: { name, developer: 'Example Apps' } };
+    },
+  };
+}

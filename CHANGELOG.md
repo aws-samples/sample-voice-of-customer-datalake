@@ -18,6 +18,97 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.243.00] - 2026-12-03
+
+A real-model run of the assistant eval harness now reaches no backend but the model. The Mac's calibration of
+7.242.00 (2026-12-03 10:44, Sonnet 5.5, 6 runs, $0.33) saw every lookup fail with `ServiceError` and was scored as the
+model's failure: the harness's fake `invoke` rejects any route a case does not list, five of the six cases list none,
+and the category-access scope read (`GET /feedback/access`), which every feedback and category tool reads first,
+was among them. No AWS client was reached (every server tool goes through the faked `invoke`, `searchFeedback` and
+`readSourceRun`); the recorded runs never called those routes, so the tests stayed green.
+
+### Fixed
+
+- `lambda/stream/src/evals/account.ts` (new): the account every case runs in, a quiet deployment. The admin, its only
+  user, sees every category and source; no category, dimension, project, source, form, list, memory, agent, workflow
+  or tracked brand is set up; no feedback has come in but the case's own reviews (`accountFor`: the list, an item by
+  id and the summary's total agree with what the feedback search finds). Routes are `:name` for one path segment and
+  a last `**` for one or more, the first match winning. Its answers are the backend's for such a deployment:
+  - any one item asked for by id (and its subroutes) not found, as a 404 says it;
+  - a source's status never run (`lambda/shared/run_rows.py`);
+  - each metric empty by its own keys (`lambda/api/metrics_handler.py`) for the window asked;
+  - the page analysis completing with no selectors;
+  - a workflow valid;
+  - the caller listed (with its `sub`) and its own category access every category and source;
+  - the App Store search finding the app it is asked for, and the store lookup finding only an id that search gave
+    (it found nothing, and four of the six cases expect a connector; a guessed id is missing, as the store says it; an
+    Android package is never found, as web search is off).
+
+  A case's own `fixtures.routes` win over it; an item's routes by id answer not found whatever the case lists (a case
+  that lists a project lists that project's own routes too).
+- `runner.ts` `evalToolDeps`: the tools answer from the case's routes, then the account's. A route neither fakes, or a
+  tool's own model call, is recorded and fails the tool. The run then makes no more model calls, and the case stops
+  with `harness error: a tool reached <route>, which neither the case nor the account fakes (the case spent <n> USD)`.
+  That is an `EvalError`: `compare.ts` stops the comparison naming `<case>@<model>` and what it spent on the scored runs
+  before it (any other error goes on as it is), and the command exits 1. It is never a scored run. A case's own error route stays the model's to handle.
+- A run sends the page window the browser sends a person who has not picked one (`forwardedProps.days` 14,
+  frontend/src/store/timeRanges.ts `DEFAULT_TIME_RANGE`; by import date, `dateBasis` as it sends it). With none, the prompt told the model "the last 7 days" while
+  the tools read 30, so a real model was measured on a window its tools never read.
+- `--json` prints only the JSON on stdout (`cli.ts` `reportOnly`). The runtime's usage metric lines
+  (`lib/usage-meter.ts`, written straight to `process.stdout.write`, past the old `console.log` redirect) and its
+  `console.info` run lines now go to stderr. Run it as `npm run --silent evals -- … --json > out.json`: npm's own
+  header goes to stdout.
+
+### Found on the way
+
+- The calibration's "0.0x" costs are right: $0.33 over 6 runs is about $0.055 a run, in USD (the fields `…Usd`; the
+  report's 4 decimals). Nothing changed: `cli.test.ts`'s accepted verdict pins the JSON's numbers as computed.
+- The cases' `executed.propose_plan.plan_id` (`plan_lk42`) fails `PLAN_ID_RE` (`^pl_[0-9a-f]{12}$`), so a model that
+  follows up with `get_plan` is refused on the fixture's own id. This predates the change; `cases.json` holds accepted
+  verdicts, so it is left for the cases' next change.
+
+### Tests
+
+- `lambda/stream/src/evals/account.test.ts` (new):
+  - every server tool of the catalogue, with a valid input for each that takes one (ids the account does not hold),
+    and every read again through `plan_lookup`, reaches no unfaked route and no AWS client's `send`;
+  - every server tool reaches a route, except five named ones that read none (web search, the plan catalogue,
+    navigation, the store search, source runs: each faked as its own dependency or answered from the page);
+  - the reads the calibration saw fail are reached and answered;
+  - every client tool with a check or a description, each given a valid input (none skipped), reaches no unfaked
+    route;
+  - the route matching, the backend-shaped answers (each metric with its own window and key), a case's reviews as its
+    feedback, and the store's search and lookup;
+  - for a case with reviews, every exact route but the feedback list answers as the quiet account does;
+  - a real-model run whose stub model calls every server tool the chat offers gets an answer from each: no lookup
+    fails but for an item not found, where origin's fake answered `ServiceError`; it ends with no run error and no AWS
+    call;
+  - a case's own route wins;
+  - the model is told the window its tools read: 14 days in the prompt and in get_metrics' answer;
+  - the guard records an unfaked route and a tool's own model call, stops the case with an empty account after one
+    model call (the same case, on the account, answers "None yet." in two model calls), stops a comparison naming the case and the model, and
+    leaves a case's error route to the model; any other error of a run goes on as it is.
+- `lambda/stream/src/evals/cli-output.test.ts` (new): `reportOnly` sends a stray stdout write and every console line
+  to stderr, and the report alone to stdout.
+
+### Open
+
+- The Mac reruns the calibration on it: Sonnet 5.5 (b-'s chat default) against Opus 5.5.
+- For a case with reviews, the breakdown metrics (sources, sentiment, categories) answer empty while the summary
+  counts the reviews (voc-mp-c's note).
+- Pinned by no registered test (the evaluator's notes): an Android id a search gave being found (the store's
+  lookup is iOS only), and a Radar brand by key left out of the account (no tool reaches it with a valid input).
+- Landing fix: `cases.test.ts`'s "each eval case keeps every rule that applies to it" is one test looping the cases
+  (the roadmap gate runs a registered test alone and wants `1 passed`); 7.242.00's verdict of it is re-recorded.
+
+### Tenet check
+
+- **Advanced:** 7 (cost-optimised: the cheaper chat model can now be chosen on evidence, a comparison measuring the
+  model and not a broken fake) and 6 (cost visibility: a stopped comparison says what it spent).
+- 1-5 and D1-D8 untouched: test tooling only, nothing deployed changes.
+- **What it is not:** no change to the assistant or its tools; the account answers no write (the cards' outcomes stay
+  the cases' `executed` fixtures).
+
 ## [7.242.00] - 2026-12-02
 
 The assistant eval harness, (B) slice 8, brought forward on the owner's word (2026-12-02 21:09): one set of cases that

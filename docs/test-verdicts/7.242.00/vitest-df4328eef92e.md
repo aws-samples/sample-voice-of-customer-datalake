@@ -1,12 +1,12 @@
 ---
 item: 7.242.00
 test: voc-datalake/lambda/stream/src/evals/cases.test.ts::the eval cases on their recorded models > each eval case keeps every rule that applies to it
-digest: 50fba6ef67b984d8fcefe1d45517b487df25b2b5fac832cd8e2d48a2b64fc66b
+digest: 2be7756abacfb9ffadadde6966dcec990474ea30fa7b4b06aa985e087d76c7c2
 verdict: ACCEPT
-evaluator: voc-eval/150
+evaluator: voc-eval/154
 author: voc-mp-c/author
-sha: fa17e7b47
-tree: 846eb363d40884296f6fbcee43f38505a143c9a3
+sha: f4fd28f5a
+tree: c571df8d8ffefdd9fd0995832732c181516a0734
 checks:
   tests_item: true
   real_path: true
@@ -18,7 +18,7 @@ checks:
 
 ## Item
 
-The assistant's eval harness: a rubric scores a run's transcript against the rules voc-lead set (one plan and one approval, a wait after each import, no start claimed without the id a tool returned, every tool error quoted), and every recorded case keeps every rule that applies to it.
+The assistant's eval harness: a rubric scores a run's transcript against the rules voc-lead set, and every recorded case keeps every rule that applies to it (re-recorded on 7.243.00's carry: the test is now one test looping the cases, each run `1 passed`).
 
 ## Command
 
@@ -26,7 +26,7 @@ The assistant's eval harness: a rubric scores a run's transcript against the rul
 bash scripts/pinned.sh npx --prefix voc-datalake/lambda/stream vitest run --root voc-datalake/lambda/stream src/evals/cases.test.ts -t '^the eval cases on their recorded models > each eval case keeps every rule that applies to it$'
 ```
 
-Every run below is this command (the three green runs with `--reporter=verbose` added: the same selection), from the root of a scratch tree whose `voc-datalake/lambda` was made equal to the carry's staged tree (the `tree` above). The author's tree was not edited. Recorded at fa17e7b47, the carry's base.
+Every run below is this command (the three green runs with `--reporter=verbose` added: the same selection), from the root of a scratch tree whose `voc-datalake` was made equal to the carry's staged tree (the `tree` above). The author's tree was not edited. Recorded at f4fd28f5a, the carry's base.
 
 ## Break
 
@@ -50,19 +50,11 @@ diff --git a/voc-datalake/lambda/stream/src/evals/rubric.ts b/voc-datalake/lambd
 ## Red
 
 ```
-     × each eval case keeps every rule that applies to it 20ms
-     × each eval case keeps every rule that applies to it 7ms
-     × each eval case keeps every rule that applies to it 9ms
-     × each eval case keeps every rule that applies to it 7ms
-     × each eval case keeps every rule that applies to it 10ms
+     × each eval case keeps every rule that applies to it 27ms
  Test Files  1 failed (1)
-      Tests  5 failed | 1 passed | 1 skipped (7)
+      Tests  1 failed | 1 skipped (2)
  FAIL  src/evals/cases.test.ts > the eval cases on their recorded models > each eval case keeps every rule that applies to it
- FAIL  src/evals/cases.test.ts > the eval cases on their recorded models > each eval case keeps every rule that applies to it
- FAIL  src/evals/cases.test.ts > the eval cases on their recorded models > each eval case keeps every rule that applies to it
- FAIL  src/evals/cases.test.ts > the eval cases on their recorded models > each eval case keeps every rule that applies to it
- FAIL  src/evals/cases.test.ts > the eval cases on their recorded models > each eval case keeps every rule that applies to it
-AssertionError: expected [ { …(4) } ] to strictly equal []
+AssertionError: one-source-ios: expected [ { …(4) } ] to strictly equal []
 - Expected
 + Received
 - []
@@ -74,7 +66,7 @@ AssertionError: expected [ { …(4) } ] to strictly equal []
 +     "why": "a start claimed with no id: ",
 +   },
 + ]
- ❯ src/evals/cases.test.ts:27:77
+ ❯ src/evals/cases.test.ts:29:92
 ```
 
 The failure is the test's own expectation, shown above.
@@ -84,27 +76,27 @@ The failure is the test's own expectation, shown above.
 After `rubric.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/evals/cases.test.ts > the eval cases on their recorded models > each eval case keeps every rule that applies to it 16ms
+ ✓ src/evals/cases.test.ts > the eval cases on their recorded models > each eval case keeps every rule that applies to it 35ms
  Test Files  1 passed (1)
-      Tests  1 passed | 6 skipped (7)
+      Tests  1 passed | 1 skipped (2)
 ```
 
 ```
- ✓ src/evals/cases.test.ts > the eval cases on their recorded models > each eval case keeps every rule that applies to it 17ms
+ ✓ src/evals/cases.test.ts > the eval cases on their recorded models > each eval case keeps every rule that applies to it 34ms
  Test Files  1 passed (1)
-      Tests  1 passed | 6 skipped (7)
+      Tests  1 passed | 1 skipped (2)
 ```
 
 ```
- ✓ src/evals/cases.test.ts > the eval cases on their recorded models > each eval case keeps every rule that applies to it 17ms
+ ✓ src/evals/cases.test.ts > the eval cases on their recorded models > each eval case keeps every rule that applies to it 38ms
  Test Files  1 passed (1)
-      Tests  1 passed | 6 skipped (7)
+      Tests  1 passed | 1 skipped (2)
 ```
 
 ## Reasons
 
-- **Tests the item.** Each eval case keeps every rule that applies to it. (Every case of the test shares this title; all pass in each green run.)
-- **Real path.** The real rubric (`score`, its rules) over the recorded transcripts in `src/evals/cases.json` and a good run built in the test; nothing of the rules mocked.
+- **Tests the item.** Each eval case keeps every rule that applies to it.
+- **Real path.** The real eval harness (`evals/account.ts`, `runner.ts`, `compare.ts`, `cli.ts`) and the real tool catalogue over the account's fake routes; the AWS clients spied on, nothing of the rule under test mocked.
 - **Not a tautology.** The expected texts and states are literals of the test, read from the DOM or the rules'
   answer, not values the code under test computed.
 - **Fails on the break.** With the break (every start claim fails the rule, one with a returned id too), the test fails at its own assertion.

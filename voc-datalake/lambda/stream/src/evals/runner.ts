@@ -20,7 +20,10 @@ import { runAssistant, type RuntimeDeps } from '../assistant/runtime/run.js';
 import { bedrockEvents, lambdaEvent, recordingEmitter, runBody, streamOf } from '../assistant/runtime/__fixtures__/fakes.js';
 import { buildCatalogue } from '../assistant/tools/catalogue.js';
 import { selectToolset, toolGuidance } from '../assistant/tools/registry.js';
+import type { ToolDeps } from '../assistant/tools/deps.js';
 import { fakeDeps } from '../assistant/tools/test-fixtures.js';
+import { ServiceError } from '../lib/errors.js';
+import { accountAnswer, accountFor, evalStore, type AccountRoute } from './account.js';
 import type { EvalCase, RecordedTurn } from './case.js';
 import { EvalError } from './eval-error.js';
 import { costOf } from './prices.js';
@@ -73,12 +76,21 @@ export interface RunOptions {
   readonly clock?: () => number;
   /** The USD this run may still spend: a model call is refused once its spend reaches it (at most one call over). */
   readonly budgetUsd?: number;
+  /** The routes every case runs on under its own (account.ts; a test passes fewer to trip the guard). */
+  readonly account?: readonly AccountRoute[];
 }
 
 /** The error a model call answers once the run's budget is spent (the run then ends in RUN_ERROR, recorded). */
 export const BUDGET_SPENT = 'the eval budget is spent: no more model calls in this run';
 
+/** The error a model call answers once a tool reached something unfaked (the case then stops as a harness error). */
+const HARNESS_STOPPED = 'a tool reached something the eval does not fake: no more model calls in this run';
+
 const NOW = new Date('2026-12-02T12:00:00Z');
+
+/** The window the browser sends a person who has not picked one (frontend/src/store/timeRanges.ts DEFAULT_TIME_RANGE,
+ *  '14d', by import date as it sends it): with none, the prompt would say 7 days while the tools read 30. */
+const PAGE_WINDOW_DAYS = 14;
 
 interface CollectedCall { name: string; args: string; result: string | undefined }
 
@@ -188,8 +200,10 @@ function recordedConverse(turns: readonly RecordedTurn[]) {
 /** A converse that counts each call's tokens against the model it asked for, and refuses a call once `budgetUsd` is
  *  spent (so a run passes its budget by at most the one call that crossed it). */
 function metered(converse: (params: ConverseStreamParams) => AsyncIterable<ConverseStreamOutput>, usage: ModelUsage[],
-  budgetUsd: number) {
+  budgetUsd: number, harnessErrors: readonly string[]) {
   return async function* (params: ConverseStreamParams): AsyncGenerator<ConverseStreamOutput> {
+    // Once a tool reached something unfaked the run is the harness's failure: no more paid model calls on it.
+    if (harnessErrors.length > 0) throw new EvalError(HARNESS_STOPPED);
     if (costOf(usage) >= budgetUsd) throw new EvalError(BUDGET_SPENT);
     for await (const event of converse(params)) {
       const spent = event.metadata?.usage;
@@ -216,16 +230,50 @@ function eventFor(evalCase: EvalCase, body: unknown): Record<string, unknown> {
   return event;
 }
 
-function depsFor(evalCase: EvalCase, options: RunOptions, usage: ModelUsage[]): RuntimeDeps {
+interface EvalToolDeps {
+  readonly deps: ToolDeps;
+  readonly harnessErrors: string[];
+}
+
+/** What the case's tools reached that neither the case nor the account fakes ("GET /x"; a tool's own model call). */
+const TOOL_MODEL_CALL = "converse (a tool's own model call)";
+
+/**
+ * The tools' dependencies in an eval: the case's routes, then the account's; nothing else answers. Whatever the run
+ * reaches beyond them goes into `harnessErrors` (and fails the tool), so the run stops as a harness error.
+ */
+export function evalToolDeps(evalCase: EvalCase, account: readonly AccountRoute[] = accountFor(evalCase)): EvalToolDeps {
+  const store = evalStore();
+  const harnessErrors: string[] = [];
+  const routes = evalCase.fixtures.routes;
   const formatted = evalCase.fixtures.reviews.map((review) => `- [${review.source}] ${review.text}`).join('\n');
-  const tools = fakeDeps(evalCase.fixtures.routes, {
+  const deps = fakeDeps(routes, {
+    invoke: (call) => {
+      const key = `${call.method} ${call.path}`;
+      const answer = key in routes ? { answer: routes[key] } : accountAnswer(account, call);
+      if (answer === undefined) {
+        harnessErrors.push(key);
+        return Promise.reject(new ServiceError(`unfaked route ${key}`));
+      }
+      return answer.answer instanceof Error ? Promise.reject(answer.answer) : Promise.resolve(answer.answer);
+    },
+    converse: () => {
+      harnessErrors.push(TOOL_MODEL_CALL);
+      return Promise.reject(new ServiceError('a tool made its own model call, which an eval does not fake'));
+    },
     searchFeedback: () => Promise.resolve({ items: [], formatted: formatted || 'No feedback found matching the search criteria.' }),
     readSourceRun: (source) => Promise.resolve(evalCase.fixtures.sourceRuns[source]),
+    searchAppStore: (term) => Promise.resolve(store.search(term)),
+    lookupStoreApp: (platform, id) => Promise.resolve(store.lookup(platform, id)),
   });
-  const catalogue = buildCatalogue(tools);
+  return { deps, harnessErrors };
+}
+
+function depsFor(evalCase: EvalCase, options: RunOptions, usage: ModelUsage[], tools: EvalToolDeps): RuntimeDeps {
+  const catalogue = buildCatalogue(tools.deps);
   const converse = options.source.kind === 'recorded' ? recordedConverse(evalCase.recorded) : options.source.converse;
   return {
-    converse: metered(converse, usage, options.budgetUsd ?? Number.POSITIVE_INFINITY),
+    converse: metered(converse, usage, options.budgetUsd ?? Number.POSITIVE_INFINITY, tools.harnessErrors),
     getToolset: (toolsetOptions) => selectToolset(catalogue, toolsetOptions),
     toolGuidance,
     resolveModel: () => Promise.resolve(options.model),
@@ -245,15 +293,27 @@ interface CaseState {
   readonly runErrors: string[];
   readonly messages: Record<string, unknown>[];
   readonly runs: { count: number };
+  /** What the tools reached unfaked (evalToolDeps); any stops the case. */
+  readonly harnessErrors: readonly string[];
+  readonly usage: readonly ModelUsage[];
+}
+
+/** A run whose tools reached anything unfaked is the harness's failure, never the model's: it stops the case. */
+function guard(state: CaseState): void {
+  const [first] = state.harnessErrors;
+  if (first === undefined) return;
+  throw new EvalError(`harness error: a tool reached ${first}, which neither the case nor the account fakes `
+    + `(the case spent ${costOf(state.usage).toFixed(4)} USD)`);
 }
 
 /** One run of the assistant on the conversation so far (resuming a card when `resume` says so), recorded. */
 async function runOnce(state: CaseState, resume: readonly unknown[] | undefined): Promise<Collected> {
   state.runs.count += 1;
   const body = runBody({ runId: `run-${String(state.runs.count)}`, messages: structuredClone(state.messages),
-    forwardedProps: { page: state.evalCase.page }, ...(resume ? { resume } : {}) });
+    forwardedProps: { page: state.evalCase.page, days: PAGE_WINDOW_DAYS, dateBasis: 'imported' }, ...(resume ? { resume } : {}) });
   const { emitter, events } = recordingEmitter();
   await runAssistant(parseLambdaEvent(eventFor(state.evalCase, body)), emitter, state.deps);
+  guard(state);
   const seen = collect(events);
   if (seen.text !== '') state.texts.push(seen.text);
   if (seen.error !== undefined) state.runErrors.push(seen.error);
@@ -292,8 +352,9 @@ export async function runCase(evalCase: EvalCase, options: RunOptions): Promise<
   const clock = options.clock ?? Date.now;
   const started = clock();
   const usage: ModelUsage[] = [];
-  const state: CaseState = { evalCase, deps: depsFor(evalCase, options, usage), texts: [], toolCalls: [], approvals: [],
-    runErrors: [], messages: [], runs: { count: 0 } };
+  const tools = evalToolDeps(evalCase, options.account);
+  const state: CaseState = { evalCase, deps: depsFor(evalCase, options, usage, tools), texts: [], toolCalls: [], approvals: [],
+    runErrors: [], messages: [], runs: { count: 0 }, harnessErrors: tools.harnessErrors, usage };
   for (const [index, turn] of evalCase.turns.entries()) await runTurn(state, index, turn);
   return { texts: state.texts, toolCalls: state.toolCalls, approvals: state.approvals, usage, runErrors: state.runErrors,
     latencyMs: clock() - started };

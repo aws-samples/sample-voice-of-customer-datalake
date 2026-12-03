@@ -10376,9 +10376,9 @@
           "file": "voc-datalake/lambda/stream/src/evals/cases.test.ts",
           "name": "the eval cases on their recorded models > each eval case keeps every rule that applies to it",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/150",
-          "accepted_at": "fa17e7b47",
-          "digest": "50fba6ef67b984d8fcefe1d45517b487df25b2b5fac832cd8e2d48a2b64fc66b",
+          "accepted_by": "voc-eval/154",
+          "accepted_at": "f4fd28f5a",
+          "digest": "2be7756abacfb9ffadadde6966dcec990474ea30fa7b4b06aa985e087d76c7c2",
           "verdict": "docs/test-verdicts/7.242.00/vitest-df4328eef92e.md",
           "rejections": []
         }
@@ -10392,6 +10392,241 @@
         "reviewed_by": "voc-eval/150",
         "reviewed_at": "fa17e7b47"
       }
+    },
+    {
+      "id": "7.243.00",
+      "aliases": [
+        "7.243.0"
+      ],
+      "title": "A real-model run of the assistant eval harness now reaches no backend but the model.",
+      "source": {
+        "changelog": "7.243.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/account.test.ts",
+          "name": "the account > answers every route each server tool reaches with a valid input (and each read through plan_lookup), with no AWS call",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/154",
+          "accepted_at": "f4fd28f5a",
+          "digest": "82c90b06ea8fd5478797261fedda2c017b9286d1ccde3b4b08c0c7f866ca1728",
+          "verdict": "docs/test-verdicts/7.243.00/vitest-94739785ad08.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-c/author",
+          "replaces": "voc-datalake/lambda/stream/src/evals/account.test.ts::the account > answers every route each tool reaches (server tools run, client tools checked and described), with no AWS call"
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/account.test.ts",
+          "name": "the account > lets a case's own route win over the account's",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/154",
+          "accepted_at": "f4fd28f5a",
+          "digest": "82c90b06ea8fd5478797261fedda2c017b9286d1ccde3b4b08c0c7f866ca1728",
+          "verdict": "docs/test-verdicts/7.243.00/vitest-c2e5caedb60d.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-c/author",
+          "replaces": "voc-datalake/lambda/stream/src/evals/account.test.ts::the account > lets a case's own route win over the account's, an error one included"
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/account.test.ts",
+          "name": "a real-model run > whose model calls every server tool the chat offers gets an answer from each (no lookup fails but on its input), with no AWS call",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/154",
+          "accepted_at": "f4fd28f5a",
+          "digest": "82c90b06ea8fd5478797261fedda2c017b9286d1ccde3b4b08c0c7f866ca1728",
+          "verdict": "docs/test-verdicts/7.243.00/vitest-9f2a8fdadc54.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-c/author",
+          "replaces": "voc-datalake/lambda/stream/src/evals/account.test.ts::a real-model run > whose model calls every server tool the chat offers reaches no AWS client and no unfaked route, and ends cleanly"
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/account.test.ts",
+          "name": "the harness-error guard > records a route neither the case nor the account fakes, and a tool's own model call",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/154",
+          "accepted_at": "f4fd28f5a",
+          "digest": "82c90b06ea8fd5478797261fedda2c017b9286d1ccde3b4b08c0c7f866ca1728",
+          "verdict": "docs/test-verdicts/7.243.00/vitest-77f35d9c1667.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/account.test.ts",
+          "name": "the harness-error guard > stops the case as a harness error, with no more model calls, and the same case runs cleanly on the account",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/154",
+          "accepted_at": "f4fd28f5a",
+          "digest": "82c90b06ea8fd5478797261fedda2c017b9286d1ccde3b4b08c0c7f866ca1728",
+          "verdict": "docs/test-verdicts/7.243.00/vitest-8f247de5f509.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-c/author",
+          "replaces": "voc-datalake/lambda/stream/src/evals/account.test.ts::the harness-error guard > stops the case as a harness error, never a scored run, when a tool reached an unfaked route"
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/account.test.ts",
+          "name": "the harness-error guard > leaves a case's own error route to the model: a tool error, not a harness error",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/154",
+          "accepted_at": "f4fd28f5a",
+          "digest": "82c90b06ea8fd5478797261fedda2c017b9286d1ccde3b4b08c0c7f866ca1728",
+          "verdict": "docs/test-verdicts/7.243.00/vitest-79f1f4e7d0d7.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/cli-output.test.ts",
+          "name": "reportOnly > sends every other stdout write and console line to stderr, and the report alone to stdout",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/154",
+          "accepted_at": "f4fd28f5a",
+          "digest": "8ee847556b9a6f1395353fa6246efdfc01cbcedf54cc2ef5ded5e8d7fce21bb9",
+          "verdict": "docs/test-verdicts/7.243.00/vitest-ad0d9d6cc0bd.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/account.test.ts",
+          "name": "the page window > is the one the browser sends a new person (14 days): the model is told the window its tools read",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/154",
+          "accepted_at": "f4fd28f5a",
+          "digest": "82c90b06ea8fd5478797261fedda2c017b9286d1ccde3b4b08c0c7f866ca1728",
+          "verdict": "docs/test-verdicts/7.243.00/vitest-1566f3db51ca.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/account.test.ts",
+          "name": "the account > answers every route a client tool's check and description reach, each given a valid input, with no AWS call",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/154",
+          "accepted_at": "f4fd28f5a",
+          "digest": "82c90b06ea8fd5478797261fedda2c017b9286d1ccde3b4b08c0c7f866ca1728",
+          "verdict": "docs/test-verdicts/7.243.00/vitest-187195eb9edc.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-c/author",
+          "replaces": "voc-datalake/lambda/stream/src/evals/account.test.ts::the account > answers every route a client tool's check and description reach, with no AWS call"
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/account.test.ts",
+          "name": "the account > matches a route by segment: `:name` one, a last `**` one or more, nothing else",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/154",
+          "accepted_at": "f4fd28f5a",
+          "digest": "82c90b06ea8fd5478797261fedda2c017b9286d1ccde3b4b08c0c7f866ca1728",
+          "verdict": "docs/test-verdicts/7.243.00/vitest-697c4fe2071d.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/account.test.ts",
+          "name": "the account > answers as the backend does: an item by id not found, a source never run, each metric by its own keys, the caller listed with its access",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/154",
+          "accepted_at": "f4fd28f5a",
+          "digest": "82c90b06ea8fd5478797261fedda2c017b9286d1ccde3b4b08c0c7f866ca1728",
+          "verdict": "docs/test-verdicts/7.243.00/vitest-9150f3b8ad39.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-c/author",
+          "replaces": "voc-datalake/lambda/stream/src/evals/account.test.ts::the account > answers as the backend does: an item by id not found, a source never run, each metric by its own keys, the caller listed"
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/account.test.ts",
+          "name": "the account > has a store that finds the app it was asked for, and only an id its search gave (an Android package never)",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/154",
+          "accepted_at": "f4fd28f5a",
+          "digest": "82c90b06ea8fd5478797261fedda2c017b9286d1ccde3b4b08c0c7f866ca1728",
+          "verdict": "docs/test-verdicts/7.243.00/vitest-fb2c7fe39973.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-c/author",
+          "replaces": "voc-datalake/lambda/stream/src/evals/account.test.ts::the account > finds the app a case names in the store, so a plan can be built from it"
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/account.test.ts",
+          "name": "the harness-error guard > stops a comparison naming the case and the model, and what it spent before",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/154",
+          "accepted_at": "f4fd28f5a",
+          "digest": "82c90b06ea8fd5478797261fedda2c017b9286d1ccde3b4b08c0c7f866ca1728",
+          "verdict": "docs/test-verdicts/7.243.00/vitest-47a7499007fc.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/account.test.ts",
+          "name": "the account > holds a case's reviews as its feedback: the list, an item by id and the summary agree with the search",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/154",
+          "accepted_at": "f4fd28f5a",
+          "digest": "82c90b06ea8fd5478797261fedda2c017b9286d1ccde3b4b08c0c7f866ca1728",
+          "verdict": "docs/test-verdicts/7.243.00/vitest-7b7c77c84aa7.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/account.test.ts",
+          "name": "the account > answers each metric with its own window and key, and an empty store search with nothing",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/154",
+          "accepted_at": "f4fd28f5a",
+          "digest": "82c90b06ea8fd5478797261fedda2c017b9286d1ccde3b4b08c0c7f866ca1728",
+          "verdict": "docs/test-verdicts/7.243.00/vitest-1e5c96819fbe.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/account.test.ts",
+          "name": "the harness-error guard > passes any other error of a run on as it is (a bug keeps its type and stack)",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/154",
+          "accepted_at": "f4fd28f5a",
+          "digest": "82c90b06ea8fd5478797261fedda2c017b9286d1ccde3b4b08c0c7f866ca1728",
+          "verdict": "docs/test-verdicts/7.243.00/vitest-aa53a82c79b3.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/account.test.ts",
+          "name": "the account > changes, for a case with reviews, only the feedback list and the summary: every other exact route answers as the account does",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/154",
+          "accepted_at": "f4fd28f5a",
+          "digest": "82c90b06ea8fd5478797261fedda2c017b9286d1ccde3b4b08c0c7f866ca1728",
+          "verdict": "docs/test-verdicts/7.243.00/vitest-f65d9510040d.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

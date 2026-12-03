@@ -7,7 +7,10 @@
  * `--real` runs each case on Bedrock (the production `converseStream`, the caller's AWS credentials), once per model of
  * `--models` on the `--surface` (only `chat`: compare.ts), and stops starting runs once the spend reaches `--cap` USD
  * (default 3, at most 20; the total passes it by at most one model call). A model with no price (prices.ts) is refused
- * before any run. It prints the comparison as Markdown, or as JSON with `--json` (to redirect into a file).
+ * before any run. It prints the comparison as Markdown, or as JSON with `--json` (to redirect into a file: run it as
+ * `npm run --silent evals -- … --json > <file>`, as npm's own header lines go to stdout too). Its stdout is the
+ * report alone: everything else the runtime writes (its usage metric lines, its run lines) goes to stderr. Costs are
+ * USD (the fields `…Usd`; the report's 4 decimals: a run costs cents).
  * The cases are `cases.json`, beside this file.
  *
  * `npm run evals` runs vite's bundle of this file (dist/evals-cli, built by the same script): tsc's output cannot run
@@ -16,6 +19,7 @@
  * @module evals/cli
  */
 import { fileURLToPath } from 'node:url';
+import { format } from 'node:util';
 import { loadCases } from './case.js';
 import { compare, report, type Comparison } from './compare.js';
 import { EvalError } from './eval-error.js';
@@ -55,6 +59,24 @@ export function parseArgs(argv: readonly string[]): CliArgs {
   return { real: argv.includes('--real'), models, surface: value('--surface') ?? 'chat', capUsd: cap, json: argv.includes('--json') };
 }
 
+interface Stream {
+  write: (chunk: string) => boolean;
+}
+
+/**
+ * Makes `out` carry the report alone: every other write to it (the runtime's usage metric lines go straight to
+ * `process.stdout.write`, lib/usage-meter.ts) and every console line go to `err`. Returns the report's printer.
+ */
+export function reportOnly(out: Stream, err: Stream, con: Pick<Console, 'log' | 'info' | 'debug' | 'warn' | 'error'>): (text: string) => void {
+  const write = out.write.bind(out);
+  out.write = (chunk: string) => err.write(chunk);
+  const toErr = (...parts: unknown[]) => { err.write(`${format(...parts)}\n`); };
+  con.log = toErr;
+  con.info = toErr;
+  con.debug = toErr;
+  return (text) => { write(`${text}\n`); };
+}
+
 /** Run the command: load the cases, compare, print the report (or the comparison's JSON). */
 export async function main(argv: readonly string[], source: (args: CliArgs) => Promise<ModelSource>,
   print: (text: string) => void = console.log): Promise<Comparison> {
@@ -77,10 +99,9 @@ export async function sourceFor(args: CliArgs): Promise<ModelSource> {
 }
 
 if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.argv[1]) {
-  // The command's output is its report alone (Markdown, or JSON to redirect into a file): the assistant runtime's own
-  // log lines (its usage and run lines, one per model call) go to stderr.
-  console.log = console.error;
-  main(process.argv.slice(2), sourceFor, (text) => process.stdout.write(`${text}\n`)).catch((error: unknown) => {
+  // The command's output is its report alone (Markdown, or JSON to redirect into a file).
+  const print = reportOnly(process.stdout, process.stderr, console);
+  main(process.argv.slice(2), sourceFor, print).catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;
   });

@@ -78,7 +78,14 @@ export async function compare(cases: readonly EvalCase[], options: CompareOption
         continue;
       }
       // The run may spend only what is left of the cap (it stops before a model call once that is spent).
-      const transcript = await options.run(evalCase, { ...options.runOptions(model), budgetUsd: options.capUsd - spend.usd });
+      const transcript = await options.run(evalCase, { ...options.runOptions(model), budgetUsd: options.capUsd - spend.usd })
+        .catch((error: unknown) => {
+          // A run that cannot be scored (a harness error) stops the comparison: say where, and what was spent before it.
+          // Anything else is a bug and goes on as it is (its type and stack).
+          if (!(error instanceof EvalError)) throw error;
+          throw new EvalError(`${evalCase.id}@${model}: ${error.message} (the comparison spent ${spend.usd.toFixed(4)} USD on `
+            + `${String(results.length)} scored run(s) before it)`, { cause: error });
+        });
       const rules = score(transcript, evalCase);
       const cost = costOf(transcript.usage);
       spend.usd += cost;

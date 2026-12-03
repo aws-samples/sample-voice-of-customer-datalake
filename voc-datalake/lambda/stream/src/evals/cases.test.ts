@@ -21,9 +21,12 @@ describe('the eval cases on their recorded models', () => {
     ]);
   });
 
-  it.each(CASES.map((c) => [c.id, c] as const))('each eval case keeps every rule that applies to it', async (_id, evalCase) => {
-    const transcript = await runCase(evalCase, { source: { kind: 'recorded' }, model: 'global.anthropic.claude-sonnet-5-5', clock: () => 0 });
-    expect(transcript.runErrors).toStrictEqual([]);
-    expect(score(transcript, evalCase).filter((r) => r.applies && !r.pass)).toStrictEqual([]);
+  // One test over every case (a registered test must be one test the roadmap gate runs: '1 passed').
+  it('each eval case keeps every rule that applies to it', async () => {
+    for (const evalCase of CASES) {
+      const transcript = await runCase(evalCase, { source: { kind: 'recorded' }, model: 'global.anthropic.claude-sonnet-5-5', clock: () => 0 });
+      expect(transcript.runErrors, evalCase.id).toStrictEqual([]);
+      expect(score(transcript, evalCase).filter((r) => r.applies && !r.pass), evalCase.id).toStrictEqual([]);
+    }
   });
 });
