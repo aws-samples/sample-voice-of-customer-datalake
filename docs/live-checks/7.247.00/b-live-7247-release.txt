@@ -1,0 +1,42 @@
+7.247.00's release live check on b- (the operator's report, its workspace named <workspace> and its local paths and
+deployment addresses left out)
+
+Run: live-7247 (the operator's run tag). Deployed sha: 4f8698fd386e5883396b5be5b72fa3a2c2e99d5e.
+
+Checked: b- running the landed 7.247.00, 4f8698fd3 ("the chat sees what is set up and what is running, and when each
+source last ran"). The operator deployed b- from the landed commit after it was pushed (about 17:08 UTC; the ApiStack
+UPDATE at 17:06:13Z). Its tree equals the pre-landing candidate's tree cc513ce5c outside docs/ (the evaluator's
+records: git diff cc513ce5c 4f8698fd3 lists docs/ files only), so that deploy changed no Lambda asset and CloudFormation left the Lambdas as they were: b-voc-chat-stream is
+still the one deployed at 16:11:35Z for the pre-landing check, APP_VERSION 7.247.0, the same code.
+Run time: 2026-12-03 17:10:29Z (the e2e users enabled) to 17:15:56Z (disabled). The member chat ran 17:11:00-17:11:15Z;
+the non-member checks 17:11:20-17:11:55Z.
+Access: the e2e administrator was added to <workspace> as a viewer (POST /me/workspaces/current/members 201, 17:10:46Z)
+and removed (DELETE .../members/<own sub> 200, 17:12:33Z). The e2e viewer was never a member. No card was approved and
+no import was run. The workspace's run records were unchanged: 6, all completed.
+
+1. The member case (the e2e administrator, a viewer, in /workspace/<workspace>/chat): PASS.
+   Tools: list_scrapers {} (3 connectors, no scraper); list_source_runs {} (the workspace's rows: the iOS app's run
+   09:35:14-09:36:41Z, 315 items; the Android app's 09:35:15-09:35:17Z, 500; the review site's 09:35:11-09:35:29Z, 15;
+   all completed, 0 errors); list_import_runs {limit: 10} (0).
+   Answer: the 3 connectors, then a table of each one's last run (2 Dec, completed, 0 errors, 315 / 500 / 15), and
+   "Is anything running now? No." It asked for no execution id, and every figure matches the records. (Under "Things I
+   can't see from here" it says scheduled imports leave no run record, so it can't confirm whether they pull new
+   reviews on their own: about schedules, not the runs asked of it.)
+   Model: Haiku 5.5 (global.anthropic.claude-haiku-5-5, the e2e model profile), 33 tools offered.
+2. The non-member refusal (the e2e viewer, not a member, naming the workspace): PASS.
+   The page /workspace/<workspace>/chat shows "Workspace not found. This workspace does not exist, or you are not a
+   member of it. Open one of yours, or ask one of its admins or a platform admin to add you.", with no composer and no
+   /chat/stream call. POST /v1/chat/stream with that workspace's X-Workspace-Id and a fresh RunAgentInput answered
+   HTTP 200 text/event-stream in 584 ms with RUN_STARTED, one CUSTOM and RUN_ERROR "Workspace not found"
+   (invalid_request): no tool call, no text, no model call ("Assistant run rejected: WorkspaceNotFoundError"), so no
+   setup read ran and none of the workspace's connectors, runs or reviews reached it. No conversation was saved
+   (GET /chat/conversations/<its thread> 404 in both scopes).
+3. Cleanup: PASS. The member conversation was deleted through the app (DELETE 200, read-back 404); the membership was
+   removed; both e2e users were disabled again.
+
+Cost: $0.0026 (2 Haiku 5.5 calls, the member case only). Window 17:10:29-17:12:58Z: 80 Lambda invocations over 17
+functions, 0 errors, 0 throttles; API Gateway 5xx 0; no alarm.
+
+Verdict: PASS. The landed 7.247.00 (4f8698fd3) answers a member's setup and run question from the workspace's own
+records, with no execution id asked; a non-member who names the workspace in the chat route is refused at the start,
+and no tool runs and none of its data is read or shown.

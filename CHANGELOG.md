@@ -18,6 +18,35 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.255.01] - 2026-12-03
+
+Records only, no product change: 7.247.00's live verdict closes its end-to-end layer, and its owner-approved gap ends.
+
+### Changed
+
+- **7.247.00's e2e layer is closed by its live verdict** (`docs/test-verdicts/7.247.00/live-verdict.md`), in place of
+  the owner-approved gap it landed with. The operator deployed b- from the landed commit 4f8698fd3 after it was pushed
+  (the ApiStack UPDATE at 17:06:13Z). Its tree equals the pre-landing candidate's outside `docs/` (the evaluator's
+  records), so that deploy changed no Lambda asset and the chat stream it left in place is the landed code. The check ran
+  2026-12-03 17:10-17:16 UTC, tag live-7247:
+  - a member of the workspace asked what is set up and running: the chat called list_scrapers, list_source_runs and
+    list_import_runs, named the three connectors with their last runs as the run records hold, said nothing runs, and
+    asked for no execution id;
+  - a non-member naming the workspace was refused at the start ("Workspace not found"): no tool, no model call, no
+    data, no conversation saved (the case the pre-landing check left out);
+  - the cleanup passed.
+
+  The run's output is `docs/live-checks/7.247.00/b-live-7247-release.txt`, with the workspace's name, local paths and
+  deployment addresses left out.
+- `docs/test-verdicts/7.247.00/owner-gap.md` is removed here, as the gate requires once the live verdict holds (git
+  keeps it at 4f8698fd3). The gap lasted from the landing to this record, the same day.
+
+### Tenet check
+
+- Advanced: D4 (the release's end-to-end proof is now a run of the landed code, named by its sha and output). Held: D1
+  (the gap's record removed, kept in git's history), 4 (the gate's own rule decides it). 1-3, 5-7, D2, D3 and D5-D8
+  untouched (no product change). What it is not: no change to the gate, the runtime or the records of any other item.
+
 ## [7.255.00] - 2026-12-03
 
 The eval harness can make a case's lookup fail as the backend fails it, and a new case pins what a build request
