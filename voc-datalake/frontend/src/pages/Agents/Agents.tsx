@@ -44,6 +44,8 @@ import { AGENTS_VIEWS, agentPath, agentsPath, readAgentsAddress } from './agents
 import { useRunsNeedingYou, useSkillsToReview } from './orchestrationCounts'
 import type { AgentsView } from './agentsPaths'
 import type { LucideIcon } from 'lucide-react'
+import DeploymentDataNotice from '../../workspace/DeploymentDataNotice'
+import { sharedUntilSwitchedText, useAutomationRefused } from '../../workspace/sharedUntilSwitched'
 
 const VIEW_ICONS: Readonly<Record<AgentsView, LucideIcon>> = {
   agents: Bot, runs: History, skills: GraduationCap, spend: CircleDollarSign, workflows: Workflow, registry: Boxes,
@@ -67,7 +69,12 @@ function CreateAutomationDialog({ onClose }: Readonly<{ onClose: () => void }>) 
   const { t } = useTranslation('agents')
   const navigate = useNavigate()
   const create = useCreateAgent()
+  // In a workspace that still shares the deployment's data, a new automation would be the deployment's: refused here
+  // (its calls carry no workspace for the server to read until 3g3-ui-agents), said on open, nothing sent.
+  const refused = useAutomationRefused()
+  const failed = create.isError ? t('list.createFailed') : undefined
   const submit = (name: string, description: string) => {
+    if (refused) return
     create.mutate({ name, description, scope: { all: true, categories: [], subcategories: [] } }, {
       onSuccess: (agent) => {
         onClose()
@@ -79,7 +86,8 @@ function CreateAutomationDialog({ onClose }: Readonly<{ onClose: () => void }>) 
     <NameDialog title={t('shell.createTitle')} hint={t('list.createHint')} submitLabel={t('shell.createSubmit')} initialName=""
       label={t('fields.name')} maxLength={API_AGENT_LIMITS.maxNameChars}
       description={{ label: t('fields.description'), maxLength: API_AGENT_LIMITS.maxDescriptionChars }}
-      saving={create.isPending} error={create.isError ? t('list.createFailed') : undefined}
+      saving={create.isPending} blocked={refused}
+      error={refused ? sharedUntilSwitchedText() : failed}
       onSave={submit} onClose={onClose} />
   )
 }
@@ -160,6 +168,7 @@ export default function Agents() {
         </div>
         {isAdmin && view === 'agents' && <ListActions onCreate={() => setCreating(true)} />}
       </div>
+      <DeploymentDataNotice />
       {isAdmin && <ViewTabs view={view} isAdmin={isAdmin} onChange={setView} />}
       <div role={isAdmin ? 'tabpanel' : undefined} aria-label={isAdmin ? t(`shell.tabs.${view}`) : undefined} className="space-y-4 sm:space-y-6">
         <Suspense fallback={<div className="skeleton h-24" />}>{content}</Suspense>

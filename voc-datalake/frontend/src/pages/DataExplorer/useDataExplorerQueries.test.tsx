@@ -17,7 +17,7 @@ import { setCurrentWorkspace, type CurrentWorkspace } from '../../workspace/curr
 import { workspacesApi, type ServerWorkspace } from '../../api/workspacesApi'
 
 /** The workspace as `GET /me/workspaces/current` serves it, with the role the server applies there. */
-const served = (workspace: CurrentWorkspace): ServerWorkspace => ({ ...workspace, trial: null, playbook: null })
+const served = (workspace: CurrentWorkspace): ServerWorkspace => ({ ...workspace, trial: null, playbook: null, deployment_shared: false })
 
 const apiMocks = vi.hoisted(() => ({
   getFeedback: vi.fn(),

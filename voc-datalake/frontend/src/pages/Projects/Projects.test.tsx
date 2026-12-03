@@ -35,6 +35,7 @@ vi.mock('../../components/ConfirmModal/ConfirmModal', () => import('@test/page-m
 
 import Projects from './Projects'
 import { at } from '@test/defined'
+import { ApiError } from '../../lib/errors'
 
 function createWrapper() {
   const queryClient = new QueryClient({
@@ -302,6 +303,16 @@ describe('Projects', () => {
           visibility: 'private',
         })
       })
+    })
+
+    it("says why the server refused a create from a workspace that still shares the deployment's data", async () => {
+      mockCreateProject.mockRejectedValueOnce(new ApiError(400, 'refused', 'shared_until_switched_on'))
+      const user = await openCreateModal()
+      await typeProjectName(user, 'Test Project')
+      await submitCreateForm(user)
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        /^Projects, people and agents are shared across the deployment until workspaces are switched on/)
     })
 
     it('disables create button when name is empty', async () => {

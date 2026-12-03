@@ -34,13 +34,14 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final
 
-from shared.exceptions import AuthorizationError
+from shared.exceptions import AuthorizationError, ValidationError
 from shared.project_access import WorkspaceMembership
 from shared.request_workspace import current_members, current_role, request_workspace
 from shared.workspace import WORKSPACE_FAULT, WorkspaceContext, membership_of
+from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG
 from shared.ws_repo import WorkspaceScope, scope_of
 
-__all__ = ['DEPLOYMENT', 'SCOPE_CONTEXT_KEY', 'ProjectScope', 'held_scope', 'is_workspace_member', 'project_scope',
+__all__ = ['DEPLOYMENT', 'SCOPE_CONTEXT_KEY', 'ProjectScope', 'held_scope', 'is_workspace_member', 'project_scope', 'refuse_deployment_write_in_workspace',
            'workspace_members', 'workspace_role']
 
 #: Where the projects API's middleware keeps the request's ``ProjectScope`` in the resolver's context.
@@ -49,6 +50,11 @@ SCOPE_CONTEXT_KEY: Final = 'project_scope'
 #: Whether the projects API resolves ``X-Workspace-Id`` at all: False until the flip (3h-S12), which turns it on in the
 #: same change as the switch's reader. Never set anywhere else in production code.
 RESOLVE: bool = False
+
+#: The 400 of a deployment write made from a workspace other than default before the flip (the owner's item A).
+SHARED_UNTIL_SWITCHED: Final = ('Projects, people and agents are shared across the deployment until workspaces are '
+                                'switched on: do this outside a workspace or in the default workspace.')
+SHARED_UNTIL_SWITCHED_CODE: Final = 'shared_until_switched_on'
 
 
 @dataclass(frozen=True)
@@ -77,6 +83,22 @@ def project_scope(event: Mapping[str, Any], *, fresh: bool) -> ProjectScope:
     if context is None:
         return DEPLOYMENT
     return ProjectScope(workspace=scope_of(context), membership=membership_of(context), context=context)
+
+
+def refuse_deployment_write_in_workspace(event: Mapping[str, Any]) -> None:
+    """Refuse (``SHARED_UNTIL_SWITCHED``, a 400) a write that lands in the deployment's shared rows when the request
+    names a workspace other than default, before the flip: a project's create, a Promote, a new list, adding people
+    or linking them to a project. Called first in each route (before its own checks: a non-admin in such a workspace
+    reads this 400, not the route's 403). Such a person would write the deployment's data without knowing it (the
+    pages' note says so; frontend/src/workspace/DeploymentDataNotice.tsx). Not a security boundary: the same person
+    may make it outside a workspace or in default, where it goes on as before; after the flip (``RESOLVE``) nothing
+    is refused or resolved here. The workspace is resolved as the request names it (the one 404 for one it may not
+    enter); a workspace that took the slug ``default`` before it was reserved reads as default."""
+    if RESOLVE:
+        return
+    context = request_workspace(dict(event), WORKSPACE_FAULT, elevate=False)
+    if context is not None and context.slug != DEFAULT_WORKSPACE_SLUG:
+        raise ValidationError(SHARED_UNTIL_SWITCHED, code=SHARED_UNTIL_SWITCHED_CODE)
 
 
 def held_scope(context: Mapping[str, Any]) -> ProjectScope:

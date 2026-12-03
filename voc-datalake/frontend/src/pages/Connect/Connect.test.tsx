@@ -29,7 +29,9 @@ vi.mock('../../api/projectsApi', () => ({ projectsApi: { getProjects: () => getP
 const listWorkspaces = vi.fn<() => unknown>()
 vi.mock('../../api/workspacesApi', () => ({
   myWorkspacesKey: () => ['my-workspaces'],
-  workspacesApi: { list: () => listWorkspaces() },
+  currentWorkspaceKey: (id: string) => ['my-workspaces', 'current', id],
+  // `current`: the page's DeploymentDataNotice asks it; these tests are not about that note.
+  workspacesApi: { list: () => listWorkspaces(), current: () => Promise.resolve({ deployment_shared: false }) },
 }))
 
 const { default: Connect } = await import('./Connect')

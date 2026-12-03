@@ -66,6 +66,8 @@ describe('voc-engagement-api Lambda', () => {
       'AGGREGATES_TABLE', 'ALLOWED_ORIGIN', 'APP_CLIENT_IDS', 'APP_USER_POOL_ID', 'APP_VERSION', 'BOARD_USER_POOL_ID',
       'EMAIL_FROM', 'ENGAGEMENT_FUNCTION', 'FEATURE_REQUESTS_TABLE', 'FRONTEND_URL', 'LOG_LEVEL', 'PARTICIPANTS_TABLE',
       'POWERTOOLS_SERVICE_NAME', 'PROJECTS_TABLE', 'RAW_DATA_BUCKET',
+      // The workspace a write names, for the refusal of the deployment's writes from one (project_request_scope.py).
+      'WORKSPACES_TABLE',
     ]);
   });
 
@@ -111,6 +113,11 @@ describe('voc-engagement-api IAM', () => {
     expect(onTable(apiTemplate(), 'Projects')).not.toContain('dynamodb:PutItem');
     const aggregates = statements(apiTemplate()).filter((s) => s.resource.includes(exportOf('Aggregates')));
     expect(aggregates.map((s) => [s.actions, s.resource.includes('/index/')])).toStrictEqual([[['dynamodb:GetItem'], false]]);
+  });
+
+  it('only GetItems the workspaces table, for the workspace a write names (the refusal before the flip)', () => {
+    // project_request_scope.py refuse_deployment_write_in_workspace: the membership reads alone (elevate=False).
+    expect([...new Set(onTable(apiTemplate(), 'Workspaces'))]).toStrictEqual(['dynamodb:GetItem']);
   });
 
   it('invokes exactly itself, by name', () => {

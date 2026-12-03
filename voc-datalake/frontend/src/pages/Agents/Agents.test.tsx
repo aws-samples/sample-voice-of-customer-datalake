@@ -103,6 +103,32 @@ describe('the header', () => {
     expect(await screen.findByText('Agent detail page')).toBeInTheDocument()
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ name: 'Scout', scope: { all: true, categories: [], subcategories: [] } }))
   })
+
+  it("refuses a new automation in a workspace that still shares the deployment's data, saying why", async () => {
+    // Its calls carry no workspace for the server to read (3g3-ui-agents), so the web app refuses it.
+    const { setCurrentWorkspace } = await import('../../workspace/currentWorkspace')
+    const { ACME } = await import('../../test/workspaceFixtures')
+    setCurrentWorkspace(ACME)
+    try {
+      const create = vi.fn((_body: unknown) => ({ agent: agent('ag_new', 'Scout') }))
+      route({
+        'GET /agents': () => ({ items: [agent('ag_1', 'Existing')] }), 'POST /agents': create,
+        'GET /me/workspaces/current': () => ({ workspace: { ...ACME, platform_admin: false, trial: null, playbook: null, deployment_shared: true } }),
+      })
+      renderShell()
+      await screen.findByRole('note')
+      await userEvent.click(await screen.findByRole('button', { name: 'New automation' }))
+      const dialog = await screen.findByRole('dialog', { name: 'Create a product automation' })
+      // Said as the dialog opens, and the button stays off whatever is typed.
+      expect(within(dialog).getByRole('alert')).toHaveTextContent(
+        /^Projects, people and agents are shared across the deployment until workspaces are switched on: do this/)
+      await userEvent.type(within(dialog).getByLabelText('Name'), 'Scout{Enter}')
+      expect(within(dialog).getByRole('button', { name: 'Create automation' })).toBeDisabled()
+      expect(create).not.toHaveBeenCalled()
+    } finally {
+      setCurrentWorkspace(null)
+    }
+  })
 })
 
 describe('the tabs', () => {

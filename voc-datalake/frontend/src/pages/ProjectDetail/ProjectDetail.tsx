@@ -46,6 +46,7 @@ import type { ProjectDocument } from '../../api/types'
 import type { Project } from '../../api/projectTypes'
 import type { ComponentProps } from 'react'
 import { isVoiceAvailable } from '../../runtimeConfig'
+import DeploymentDataNotice from '../../workspace/DeploymentDataNotice'
 
 /** The project's header (with its jobs badge) and, for a viewer, the read-only banner. */
 function ProjectHeading({ project, canEdit, jobs, onShare, onDismissJob, onBack }: Readonly<{
@@ -235,8 +236,11 @@ export default function ProjectDetail() {
     // the tab's content never remounts).
     <div className={focusView ? undefined : 'space-y-6'}>
       {focusView ? null : (
-        <ProjectHeading project={project} canEdit={canEdit} jobs={jobs} onShare={() => setShowSharing(true)}
-          onDismissJob={(jobId) => dismissJobMut.mutate(jobId)} onBack={() => { void navigate('/projects') }} />
+        <>
+          <ProjectHeading project={project} canEdit={canEdit} jobs={jobs} onShare={() => setShowSharing(true)}
+            onDismissJob={(jobId) => dismissJobMut.mutate(jobId)} onBack={() => { void navigate('/projects') }} />
+          <DeploymentDataNotice />
+        </>
       )}
       <ProjectSharingModal
         isOpen={showSharing}

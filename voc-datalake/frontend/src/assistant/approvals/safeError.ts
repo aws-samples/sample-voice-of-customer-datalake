@@ -9,6 +9,7 @@
  */
 import { apiErrorStatus } from '../../api/apiErrorStatus'
 import { RelayedFailureError } from './shown'
+import { sharedUntilSwitchedMessage } from '../../workspace/sharedUntilSwitched'
 
 const SESSION_EXPIRED = 'Session expired. Please login again.'
 
@@ -23,6 +24,10 @@ const STATUS_MESSAGES: Record<number, string> = {
 }
 
 export function safeErrorMessage(error: unknown): string {
+  // A deployment write refused from a workspace that still shares the deployment's data: our own fixed sentence,
+  // chosen by the answer's code (never its text), safe to relay.
+  const shared = sharedUntilSwitchedMessage(error)
+  if (shared !== null) return shared
   const status = apiErrorStatus(error)
   if (status !== null) {
     return STATUS_MESSAGES[status] ?? `The request failed (HTTP ${status}).`

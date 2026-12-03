@@ -66,6 +66,7 @@ from shared.participants_store import (
     person_view,
 )
 from shared.project_access import LEVEL_EDIT, LEVEL_VIEW
+from shared.project_request_scope import refuse_deployment_write_in_workspace
 from shared.request_body import json_body_value, json_object_body
 from shared.tables import get_aggregates_table
 
@@ -112,7 +113,9 @@ def get_project_participants(project_id: str):
 @app.post('/participants/projects/<project_id>')
 @tracer.capture_method
 def post_project_participants(project_id: str):
-    """Edit: link lists and people (existing ids, or new people by email) to the project."""
+    """Edit: link lists and people (existing ids, or new people by email) to the project. Refused first from a
+    workspace other than default before the flip: the project and its participants are the deployment's."""
+    refuse_deployment_write_in_workspace(_event())
     project_id = require_project_access(_event(), project_id, LEVEL_EDIT, workspace=None)
     body = json_object_body(app)
     table = _table()

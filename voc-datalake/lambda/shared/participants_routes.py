@@ -56,6 +56,7 @@ from shared.participants_store import (
     require_person,
     update_person,
 )
+from shared.project_request_scope import refuse_deployment_write_in_workspace
 from shared.request_body import json_body_value, json_object_body
 from shared.timestamps import now_iso
 
@@ -139,6 +140,8 @@ def get_all_lists():
 @app.post('/participants/lists')
 @tracer.capture_method
 def post_list():
+    # The deployment's people: refused first from a workspace other than default before the flip.
+    refuse_deployment_write_in_workspace(app.current_event.raw_event)
     item = create_list(_table(), list_fields(json_object_body(app), partial=False), _sub(), workspace=None)
     return created({'list': list_view(item)})
 
@@ -181,6 +184,8 @@ def remove_list(list_id: str):
 @app.post('/participants/lists/<list_id>/members')
 @tracer.capture_method
 def post_members(list_id: str):
+    # The deployment's people: refused first from a workspace other than default before the flip.
+    refuse_deployment_write_in_workspace(app.current_event.raw_event)
     table = _table()
     require_list(table, _list_id(list_id), workspace=None)
     sub = _sub()
@@ -225,6 +230,8 @@ def get_people_route():
 @app.post('/participants/people')
 @tracer.capture_method
 def post_person():
+    # The deployment's people: refused first from a workspace other than default before the flip.
+    refuse_deployment_write_in_workspace(app.current_event.raw_event)
     body = json_object_body(app)
     table = _table()
     try:

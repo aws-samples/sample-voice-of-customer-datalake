@@ -16,7 +16,7 @@ function render(isDeploymentAdmin: boolean, workspace: CurrentWorkspace | null) 
 }
 
 /** The workspace as `GET /me/workspaces/current` serves it: no trial, no suggested playbook (7.71.00). */
-const served = (workspace: CurrentWorkspace): ServerWorkspace => ({ ...workspace, trial: null, playbook: null })
+const served = (workspace: CurrentWorkspace): ServerWorkspace => ({ ...workspace, trial: null, playbook: null, deployment_shared: false })
 
 afterEach(() => {
   setCurrentWorkspace(null)

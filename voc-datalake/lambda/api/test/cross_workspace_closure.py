@@ -82,6 +82,14 @@ ROUTES_RESOLVER_MIDDLEWARE = 'middleware'
 #: 3h-S12): not followed, so the routes behind one stay in cross_workspace_pending.py while it is off. The suite holds
 #: each flag off (test_cross_workspace_routes.py ``test_every_seam_the_scan_skips_is_off``); the flip removes the entry.
 SEAMS_OFF: dict[FunctionKey, str] = {('shared.project_request_scope', 'project_scope'): 'RESOLVE'}
+#: Helpers that resolve a request's workspace only to REFUSE it, and grant no scope (each returns None or raises):
+#: the routes that call one act on the deployment either way, so they stay where they are (pending, or the
+#: deployment's). shared/project_request_scope.py ``refuse_deployment_write_in_workspace``: before the flip, a
+#: deployment write from a workspace other than default is refused (7.240.00). Pinned by test_cross_workspace_routes.py
+#: ``test_a_refusal_only_helper_is_not_followed_and_grants_no_scope``.
+REFUSALS_ONLY: dict[FunctionKey, str] = {
+    ('shared.project_request_scope', 'refuse_deployment_write_in_workspace'): 'refuses, never acts in a workspace',
+}
 
 
 def _resolver_instances(module: _Module, cls: FunctionKey = INSTANCE_RESOLVER) -> set[str]:
@@ -172,7 +180,8 @@ def routes_reaching_the_resolver(lambda_dir: Path,
     calls = {(name, fn_name): _callees(name, module, fn, instances[name])
              for name, module in modules.items() for fn_name, fn in module.functions.items()}
     resolvers = {RESOLVER}
-    while more := {key for key, callees in calls.items() if callees & resolvers} - resolvers - SEAMS_OFF.keys():
+    while more := ({key for key, callees in calls.items() if callees & resolvers} - resolvers - SEAMS_OFF.keys()
+                   - REFUSALS_ONLY.keys()):
         resolvers |= more
     # Routes are read from every function at any depth (async ones and methods too); one that is not a module
     # function reaches the resolver when it calls one itself.

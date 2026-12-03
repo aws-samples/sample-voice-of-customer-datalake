@@ -24,6 +24,7 @@ import PeopleTab from './PeopleTab'
 import { useTabPath } from '../../utils/tabPaths'
 import { PARTICIPANTS_PAGE, PARTICIPANT_TABS } from './participantsPaths'
 import type { ParticipantTab } from './participantsPaths'
+import DeploymentDataNotice from '../../workspace/DeploymentDataNotice'
 
 const TAB_ICONS: Readonly<Record<ParticipantTab, LucideIcon>> = { lists: List, people: Contact, asks: Mail }
 
@@ -77,6 +78,7 @@ function ParticipantsPage() {
           </button>
         ) : null}
       </div>
+      <DeploymentDataNotice />
 
       <IconTabs tabs={PARTICIPANT_TABS} active={tab} icons={TAB_ICONS} label={t('page.title')}
         labelOf={(id) => <TabLabel tab={id} />} onSelect={setTab} />

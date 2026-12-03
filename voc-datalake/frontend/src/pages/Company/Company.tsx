@@ -31,6 +31,7 @@ import type { CompanyTab } from './companyPaths'
 import CompanyContextSection from './CompanyContextSection'
 import DesignSystemSection from './DesignSystemSection'
 import CompanyPersonasSection from './CompanyPersonasSection'
+import DeploymentDataNotice from '../../workspace/DeploymentDataNotice'
 
 const TAB_ICONS: Record<CompanyTab, LucideIcon> = { vision: Compass, design: Palette, personas: Users }
 
@@ -51,6 +52,7 @@ export default function Company() {
           <Link to={accountTabPath('objectives')} className="link">{t('company.myObjectivesLink')}</Link>
         </p>
       </div>
+      <DeploymentDataNotice />
       <IconTabs tabs={COMPANY_TABS} active={tab} icons={TAB_ICONS} label={t('company.title')}
         labelOf={(id) => t(`company.tabs.${id}`)} onSelect={setTab} />
       {config.apiEndpoint ? <CompanyTabContent tab={tab} isAdmin={isAdmin} /> : (

@@ -32,6 +32,8 @@ import ProjectListControls from './ProjectListControls'
 import { viewProjects } from './projectListFilter'
 import type { ProjectListView } from './projectListFilter'
 import type { CreateProjectBody, Project } from '../../api/projectTypes'
+import DeploymentDataNotice from '../../workspace/DeploymentDataNotice'
+import { sharedUntilSwitchedMessage } from '../../workspace/sharedUntilSwitched'
 
 interface CreateProjectModalProps {
   readonly isOpen: boolean
@@ -40,10 +42,12 @@ interface CreateProjectModalProps {
   readonly onChange: (value: NewProjectDraft) => void
   readonly onCancel: () => void
   readonly onCreate: () => void
+  /** A refusal to say in the dialog (the server's, in the reader's language), or none. */
+  readonly error?: string | null
 }
 
 function CreateProjectModal({
-  isOpen, value, isPending, onChange, onCancel, onCreate,
+  isOpen, value, isPending, onChange, onCancel, onCreate, error = null,
 }: CreateProjectModalProps) {
   const { t } = useTranslation('projects')
   const titleId = useId()
@@ -75,6 +79,7 @@ function CreateProjectModal({
               visibility,
             })}
           />
+          {error === null ? null : <p role="alert" className="text-sm text-danger">{error}</p>}
         </div>
         <div className="dialog-footer flex-col-reverse sm:flex-row">
           <button
@@ -229,14 +234,16 @@ export default function Projects() {
           {t('newProject')}
         </button>
       </div>
+      <DeploymentDataNotice />
 
       <CreateProjectModal
         isOpen={showCreate}
         value={newProject}
         isPending={createMutation.isPending}
         onChange={setNewProject}
-        onCancel={() => setShowCreate(false)}
+        onCancel={() => { setShowCreate(false); createMutation.reset() }}
         onCreate={handleCreate}
+        error={createMutation.isError ? sharedUntilSwitchedMessage(createMutation.error) : null}
       />
 
       {renderProjectsContent()}

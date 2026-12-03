@@ -36,16 +36,23 @@ describe('workspacesApi', () => {
 
   it('reads GET /me/workspaces/current as the workspace, without platform_admin', async () => {
     routeFetchApi({ 'GET /me/workspaces/current': () => ({ workspace: { ...ACME, platform_admin: true } }) })
-    await expect(workspacesApi.current()).resolves.toStrictEqual({ ...ACME, trial: null, playbook: null })
+    await expect(workspacesApi.current()).resolves.toStrictEqual({ ...ACME, trial: null, playbook: null, deployment_shared: false })
+  })
+
+  it('reads whether the workspace still shows the deployment’s data, and anything else as no', async () => {
+    routeFetchApi({ 'GET /me/workspaces/current': () => ({ workspace: { ...ACME, deployment_shared: true } }) })
+    await expect(workspacesApi.current()).resolves.toMatchObject({ deployment_shared: true })
+    routeFetchApi({ 'GET /me/workspaces/current': () => ({ workspace: { ...ACME, deployment_shared: 'yes' } }) })
+    await expect(workspacesApi.current()).resolves.toMatchObject({ deployment_shared: false })
   })
 
   // 7.71.00: a trial workspace's state and the playbook suggested to the caller, read leniently.
   it('reads its trial and the suggested playbook, and reads anything else as none', async () => {
     const trial = { days: 14, expires_at: '2026-12-05T09:00:00+00:00', paused_at: null, converted_at: null, paused: null }
     routeFetchApi({ 'GET /me/workspaces/current': () => ({ workspace: { ...ACME, trial, playbook: 'qa' } }) })
-    await expect(workspacesApi.current()).resolves.toStrictEqual({ ...ACME, trial, playbook: 'qa' })
+    await expect(workspacesApi.current()).resolves.toStrictEqual({ ...ACME, trial, playbook: 'qa', deployment_shared: false })
     routeFetchApi({ 'GET /me/workspaces/current': () => ({ workspace: { ...ACME, trial: 'soon', playbook: 'ceo' } }) })
-    await expect(workspacesApi.current()).resolves.toStrictEqual({ ...ACME, trial: null, playbook: null })
+    await expect(workspacesApi.current()).resolves.toStrictEqual({ ...ACME, trial: null, playbook: null, deployment_shared: false })
   })
 
   it('rejects with the API\'s 404 for a workspace the caller cannot enter', async () => {

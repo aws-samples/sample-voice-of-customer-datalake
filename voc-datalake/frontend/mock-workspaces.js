@@ -271,8 +271,10 @@ function currentWorkspace(req, send, shared) {
   if (entry.refusal) return send(entry.refusal[0], { success: false, error: entry.refusal[1] });
   const { id, name, slug, trial, members } = entry.workspace;
   const playbook = members.find((member) => member.sub === shared.mockCaller.sub)?.playbook ?? null;
+  // The mock has no flip: every workspace but default still shows the deployment's data (workspaces_handler.py
+  // deployment_shared).
   return send(200, { workspace: { id, name, slug, role: entry.role, platform_admin: entry.platformAdmin,
-    trial: trialSummary(trial), playbook } });
+    trial: trialSummary(trial), playbook, deployment_shared: slug !== 'default' } });
 }
 
 /** The 400 of a rename's body (platform_workspaces.py `validated_workspace_name`), or null; `name` is trimmed. */

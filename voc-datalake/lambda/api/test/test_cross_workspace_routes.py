@@ -53,6 +53,7 @@ import ast
 import importlib
 import json
 import re
+import textwrap
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import replace
 from functools import cache
@@ -63,6 +64,7 @@ import pytest
 from cross_workspace_closure import (
     INSTANCE_RESOLVER,
     INSTANCE_RESOLVER_METHODS,
+    REFUSALS_ONLY,
     ROUTES_RESOLVER,
     ROUTES_RESOLVER_MIDDLEWARE,
     SEAMS_OFF,
@@ -558,6 +560,28 @@ def test_an_off_seam_is_not_followed_but_its_resolution_is_there():
     with patch.dict(SEAMS_OFF, clear=True):
         followed = routes_reaching_the_resolver(API_DIR.parent, INSTANCE_RESOLVER_FILES)
     assert ('projects_handler.py', 'GET /projects/<project_id>') in followed
+
+
+def test_a_refusal_only_helper_is_not_followed_and_grants_no_scope():
+    """A helper that resolves only to refuse (cross_workspace_closure.py ``REFUSALS_ONLY``) returns None whenever it
+    lets the request go on, so its routes act on the deployment: not followed, they stay as they were; followed, the
+    deployment writes it guards would read as workspace-scoped."""
+    import inspect
+    for module, function in REFUSALS_ONLY:
+        helper = getattr(importlib.import_module(module), function)
+        assert inspect.signature(helper).return_annotation in (None, 'None'), f'{module}.{function} must grant nothing'
+        body = ast.parse(textwrap.dedent(inspect.getsource(helper)))
+        returned = [node for node in ast.walk(body) if isinstance(node, ast.Return) and node.value is not None]
+        stored = [node for node in ast.walk(body) if isinstance(node, ast.Attribute | ast.Subscript)
+                  and isinstance(node.ctx, ast.Store)]
+        globals_ = [node for node in ast.walk(body) if isinstance(node, ast.Global | ast.Nonlocal)]
+        assert (returned, stored, globals_) == ([], [], []), f'{module}.{function} must only refuse or return None'
+    reaching = routes_reaching_the_resolver(API_DIR.parent, INSTANCE_RESOLVER_FILES)
+    with patch.dict(REFUSALS_ONLY, clear=True):
+        followed = routes_reaching_the_resolver(API_DIR.parent, INSTANCE_RESOLVER_FILES)
+    assert sorted(route for route in followed - reaching if route[0] == 'projects_handler.py') == [
+        ('projects_handler.py', 'POST /projects')]
+    assert ('projects_handler.py', 'POST /projects') not in reaching
 
 
 def test_the_scan_follows_a_module_wide_middleware_that_resolves(tmp_path):

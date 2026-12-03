@@ -21,6 +21,7 @@ import { emailSenderOf, sesSendStatement } from '../utils/email-sender';
 import { appVersion } from '../utils/connector-version';
 import type { ApiStackContext } from './api-context';
 import { functionArnByName } from './api-assist-workers';
+import { grantWorkspaceMembershipReads } from '../utils/workspace-resolution-grants';
 
 /** Base physical name (before `uniqueName()`); also its POWERTOOLS_SERVICE_NAME. */
 const ENGAGEMENT_API_FUNCTION_BASE_NAME = 'voc-engagement-api';
@@ -53,6 +54,10 @@ export function createParticipantsLambda(ctx: ApiStackContext): lambda.Function 
   // enrichment, lambda/shared/feature_requests_enrich.py): single items, no index.
   role.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:GetItem'], resources: [aggregatesTable.tableArn] }));
   kmsKey.grantEncryptDecrypt(role);
+  // The deployment writes' refusal from a workspace other than default before the flip (Promote, a new list, a list's
+  // members, a new person, a project's participants: lambda/shared/project_request_scope.py refuse_deployment_write_in_workspace):
+  // the request's workspace resolved without a platform admin's entry, so the membership reads alone.
+  const workspaceEnv = grantWorkspaceMembershipReads(ctx.props.workspacesTable, role);
   // The board requests' enrichment: one `enrichment`-surface Converse call per request, on whichever allowlisted
   // model the picker or a capacity fallback lands on (the stack's shared managed policies: no new resource).
   grantClaudeModels(role, 'invoke');
@@ -84,6 +89,7 @@ export function createParticipantsLambda(ctx: ApiStackContext): lambda.Function 
       FEATURE_REQUESTS_TABLE: featureRequestsTable.tableName,
       PROJECTS_TABLE: projectsTable.tableName,
       AGGREGATES_TABLE: aggregatesTable.tableName,
+      ...workspaceEnv,
       // The boards' raw copies and their connector-version (lambda/shared/feature_requests_raw.py).
       RAW_DATA_BUCKET: rawDataBucket.bucketName,
       APP_VERSION: appVersion(),

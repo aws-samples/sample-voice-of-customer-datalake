@@ -181,7 +181,9 @@
       "editor": "Bearbeitung",
       "viewer": "Lesezugriff"
     },
-    "sharedData": "Jeder Arbeitsbereich hat sein eigenes Feedback, eigene Dashboards, eine eigene Marke, eigene gelöste Probleme, Kategorien, Dimensionen und Quellrichtlinien, und die Plugins, die seine Admins einschalten, sammeln Feedback in ihn. Projekte, der Assistent, Radar und die übrigen Einstellungen werden weiterhin von allen Arbeitsbereichen geteilt.",
+    "sharedData": "Jeder Arbeitsbereich hat sein eigenes Feedback, eigene Dashboards, eine eigene Marke, eigene gelöste Probleme, Kategorien, Dimensionen, Quellrichtlinien, Assistenten-Unterhaltungen, Erinnerungen, Dokumentenbibliothek und Radar, und die Plugins, die seine Admins einschalten, sammeln Feedback in ihn. Projekte, Personen, Agenten, Feedback-Boards, das Briefing auf der Startseite und die übrigen Einstellungen werden weiterhin von allen Arbeitsbereichen geteilt.",
+    "deploymentShared": "Projekte, Personen, Agenten, Feedback-Boards, Unternehmenseinstellungen und das Briefing auf der Startseite werden in der gesamten Bereitstellung geteilt, bis Arbeitsbereiche eingeschaltet sind: Was Sie hier sehen und anlegen, gehört nicht nur {{name}}.",
+    "sharedUntilSwitched": "Projekte, Personen und Agenten werden in der gesamten Bereitstellung geteilt, bis Arbeitsbereiche eingeschaltet sind: Tun Sie dies außerhalb eines Arbeitsbereichs oder im Standardarbeitsbereich.",
     "moreFailed": "Die nächste Seite konnte nicht geladen werden. Wählen Sie „Mehr anzeigen“, um es erneut zu versuchen.",
     "refreshFailed": "Die Liste konnte nicht aktualisiert werden und ist möglicherweise nicht mehr aktuell.",
     "members": {

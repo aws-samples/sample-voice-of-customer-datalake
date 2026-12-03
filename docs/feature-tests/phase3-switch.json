@@ -10196,6 +10196,77 @@
         "reviewed_by": "voc-eval/147",
         "reviewed_at": "f08e07090"
       }
+    },
+    {
+      "id": "7.240.00",
+      "aliases": [
+        "7.240.0"
+      ],
+      "title": "Before the flip, a workspace other than default says on every page that shows or writes the deployment's data that this data is shared across the deployment (the owner's item A, option 1).",
+      "source": {
+        "changelog": "7.240.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/workspace/DeploymentDataNotice.test.tsx",
+          "name": "DeploymentDataNotice > says, by the workspace's name, that what is seen and created here is the deployment's",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/148",
+          "accepted_at": "f1e2cd199",
+          "digest": "0bff93ab7f802c33db8189f51bb510aad14ac1d5d2cb749c0f75ac8775794d3d",
+          "verdict": "docs/test-verdicts/7.240.00/vitest-cd8c6b39d647.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_workspaces_handler.py::test_the_current_workspace_says_whether_it_still_shows_the_deployments_data[other-before-the-flip]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/148",
+          "accepted_at": "f1e2cd199",
+          "digest": "87428d6c358db6f47c6e06de11c6f121e284b439c64b46949feddc6b36bbf260",
+          "verdict": "docs/test-verdicts/7.240.00/pytest-9ee0ffe45713.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_shared_until_switched.py::test_each_engagement_write_is_refused_from_a_workspace_other_than_default[promote]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/148",
+          "accepted_at": "f1e2cd199",
+          "digest": "f67bcb16f42b337d3712572bdfe4895bf8f055e8309db0da6b4b51f0064dd0c8",
+          "verdict": "docs/test-verdicts/7.240.00/pytest-5b4dfe56d64a.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_shared_until_switched.py::test_a_projects_create_is_refused_from_a_workspace_other_than_default",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/148",
+          "accepted_at": "f1e2cd199",
+          "digest": "f67bcb16f42b337d3712572bdfe4895bf8f055e8309db0da6b4b51f0064dd0c8",
+          "verdict": "docs/test-verdicts/7.240.00/pytest-709edf442183.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/deployment-data-notice.spec.ts",
+          "title": "the deployment data note > Projects in a workspace other than default says its data is the deployment’s",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/148",
+          "accepted_at": "f1e2cd199",
+          "digest": "eb60f13c82c39b3646b0db41c59560b85bc67d49d6d1daffbf70749217e694cf",
+          "verdict": "docs/test-verdicts/7.240.00/playwright-257e41eb80ef.md",
+          "rejections": []
+        }
+      ],
+      "exemption": null
     }
   ]
 }

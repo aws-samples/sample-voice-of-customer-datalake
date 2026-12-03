@@ -25,6 +25,8 @@ interface NameDialogProps {
   submitLabel: string
   initialName: string
   saving: boolean
+  /** The submit is off whatever is typed (a refusal the dialog says in `error`); no spinner, unlike `saving`. */
+  blocked?: boolean
   /** Shown under the field (a failed save), if any. */
   error?: string
   /** The trimmed name, and the description as typed (`''` without the field). */
@@ -46,7 +48,7 @@ function DescriptionField({ label, maxLength, value, onChange }: Readonly<{
 }
 
 export function NameDialog({
-  title, hint, label, maxLength, description, submitLabel, initialName, saving, error, onSave, onClose,
+  title, hint, label, maxLength, description, submitLabel, initialName, saving, blocked = false, error, onSave, onClose,
 }: Readonly<NameDialogProps>) {
   const { t } = useTranslation('common')
   const [name, setName] = useState(initialName)
@@ -72,7 +74,7 @@ export function NameDialog({
         </div>
         <div className="dialog-footer">
           <button type="button" className="btn btn-secondary" onClick={onClose}>{t('cancel')}</button>
-          <button type="submit" className="btn btn-primary" disabled={saving || trimmed === ''}>
+          <button type="submit" className="btn btn-primary" disabled={saving || blocked || trimmed === ''}>
             {saving && <Loader2 size={14} className="animate-spin" aria-hidden="true" />} {submitLabel}
           </button>
         </div>

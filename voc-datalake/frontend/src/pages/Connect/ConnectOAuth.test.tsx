@@ -24,8 +24,11 @@ vi.mock('../../api/oauthApi', () => ({
 vi.mock('../../api/projectsApi', () => ({ projectsApi: { getProjects: () => Promise.resolve({ projects: [] }) } }))
 vi.mock('../../api/workspacesApi', () => ({
   myWorkspacesKey: () => ['my-workspaces'],
+  currentWorkspaceKey: (id: string) => ['my-workspaces', 'current', id],
   workspacesApi: {
     list: () => Promise.resolve([{ id: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', slug: 'acme', name: 'Acme Outfitters', role: 'editor' }]),
+    // The page's DeploymentDataNotice asks it; these tests are not about that note.
+    current: () => Promise.resolve({ deployment_shared: false }),
   },
 }))
 

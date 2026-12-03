@@ -18,6 +18,154 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.240.00] - 2026-12-02
+
+Before the flip, a workspace other than default says on every page that shows or writes the deployment's data that
+this data is shared across the deployment (the owner's item A, option 1). The number is provisional: the lead sets it
+at landing.
+
+### Added
+
+- **One shared note, `DeploymentDataNotice`** (`frontend/src/workspace/DeploymentDataNotice.tsx`, the existing
+  `Notice` banner, `role="note"`): "Projects, people, agents, feedback boards, company settings and the home brief
+  are shared across the deployment until workspaces are switched on: what you see and create here does not belong
+  to *{workspace}* alone." It is on
+  Projects, a project's page (not in its focus view), Prioritization (Room votes render in its rows), Feature
+  requests and a board's own page, Participants, Company (personas, company context, design system), the home brief, Agents (Plans render
+  there) and Connect (its project picker). Outside a workspace, in default, after the flip, and until the server
+  answers, it shows nothing. The public vote page (`/vote`) is outside any workspace.
+- **The server says when** (`GET /me/workspaces/current`, `lambda/api/workspaces_handler.py`): a new field
+  `deployment_shared`, true for every workspace but default (`shared/workspace_ids.py` `DEFAULT_WORKSPACE_SLUG`) until
+  the flip (`shared/project_request_scope.py` `RESOLVE`, 3h-S12), false for all after it, so the rule lives in one
+  place. The web app reads it leniently (`frontend/src/api/workspacesApi.ts`: a server that does not say means no),
+  and the dev mock answers it for every workspace but default (it has no flip).
+
+### Changed
+
+- `workspaces.sharedData` (Members and the platform console): the assistant's conversations, memory, the Documents
+  Library and Radar are named among each workspace's own, and people, agents, the feedback boards and the home brief
+  among what is still shared.
+- The new string and the corrected one are in all nine languages.
+
+### Changed (the second commit)
+
+- **The deployment writes a workspace other than default would make before the flip are refused**, the owner's
+  yes of 16:41: a project's create (`POST /projects`), a feature request's Promote
+  (`POST /feature-requests/{id}/promote`), a new list (`POST /participants/lists`), adding people
+  (`POST /participants/lists/{id}/members`, `POST /participants/people`) and linking participants to a project
+  (`POST /participants/projects/{id}`). Each calls `shared/project_request_scope.py`
+  `refuse_deployment_write_in_workspace` first, before the route reads or writes anything (and before its own
+  checks: a non-admin in such a workspace reads this 400, not the route's 403): while `RESOLVE` is off, a request
+  naming a workspace whose slug is not `default` answers 400 `shared_until_switched_on`, "Projects, people and
+  agents are shared across the deployment until workspaces are switched on: do this outside a workspace or in the
+  default workspace". In default, outside a workspace and after the flip each goes on as before. Not a security
+  boundary: the same person may make it from default.
+- **Creating an automation is refused in the web app**, at both of its entry points: the Agents page's create
+  dialog (the refusal said as it opens, its button off, nothing sent) and the assistant's `create_agent`
+  (`assistant/approvals/agentExecutors.ts`). Their calls carry no workspace header (the deployment's scope until
+  3g3-ui-agents), so the server cannot tell; both read one guard (`frontend/src/workspace/sharedUntilSwitched.ts`),
+  in which a workspace whose answer has not come yet counts as refused, so a quick save cannot slip through.
+  `NameDialog` gains `blocked` (its submit off with no spinner).
+- **The web app says the server's refusal** in the reader's language (`common.json`
+  `workspaces.sharedUntilSwitched`, nine languages): in the create project dialog (which said nothing on a failure
+  before; other failures still say nothing there; the alert clears when the dialog is cancelled), Promote's error
+  line (`writeErrorText`) and the participants' (`participantErrorMessage`).
+- **The assistant relays it too**: an approval's error (`assistant/approvals/safeError.ts`) says the refusal by its
+  code, for every tool that makes one of these writes (`create_project`, `create_participant_list`,
+  `add_participants`, and `create_agent`, which throws the same coded answer), never the generic "rejected as
+  invalid".
+- **IAM**: the engagement Lambda (`lib/stacks/api-participants-lambda.ts`) resolves the workspace a request names:
+  `grantWorkspaceMembershipReads` (GetItem on `WS#*`, held to the resolver's projected attributes; no audit row, no
+  Cognito: `elevate=False`) and `WORKSPACES_TABLE`. Load: one cached GetItem pair (the `MEMBER#` row and `META`, 30 s)
+  per write that names a workspace; none for one that names none.
+- **The cross-workspace closure scan** (`lambda/api/test/cross_workspace_closure.py`) skips a helper that resolves
+  only to refuse and grants no scope (`REFUSALS_ONLY`), so the routes it guards stay the deployment's in the route
+  inventory, as they act.
+
+### Tests
+
+- `lambda/api/test/test_workspaces_handler.py`: `deployment_shared` for a workspace other than default and for
+  default, before and after the flip (`RESOLVE` patched), and in `/current`'s full answer. Red first (5 failed), green
+  after (17 passed).
+- `frontend/src/workspace/DeploymentDataNotice.test.tsx`: the note with the workspace's name; nothing in default or
+  after the flip, from a server that does not say, for an answer about another workspace or outside a workspace; and
+  each of the ten pages carries it. Red first on the note broken three ways (always nothing: the shown case red;
+  `deployment_shared` ignored: the two "nothing" cases red; the answer's id unchecked: the other workspace's case
+  red), green after (15 passed); each "nothing" case waits until the answer has been read.
+- `frontend/src/pages/ProjectDetail/ProjectDetail.focusView.test.tsx`: the focus view hides the note with the rest of
+  the project's chrome and shows it again on leaving. `WorkspaceNameCard.test.tsx`: a rename keeps the cached
+  `deployment_shared` (the rename answers no such field; red with the keep dropped).
+- `frontend/src/api/workspacesApi.test.ts` reads the field leniently; its `/current` pins, the dev mock's
+  (`scripts/mock-workspaces.test.mjs`) and Connect's two page tests' module mocks follow the new field.
+- `frontend/e2e/tests/deployment-data-notice.spec.ts` (mock only, the mock's workspaces switched on for it and off
+  after): Projects outside any workspace shows no note; Projects in Acme Outfitters, entered by the picker and the
+  sidebar, shows it with its name. The mock group on the first tree (16:40): 232 passed, 57 failed, one of them this
+  spec (it loaded a workspace's page directly; fixed). Of the other 56, 53 fail on origin too (voc-eval's control on
+  6fe74405b, 19:20) and 3 passed 3/3 alone on this tree with no retries (voc-eval, 19:30): flakes, not this change.
+  The fixed spec's in-workspace case passed in the rerun on 194206d20 (stopped by a hold after it); its order is
+  outside first since, and that order has not run end to end here (this session cannot run one spec alone): the
+  lead runs it at the landing.
+- `lambda/api/test/test_shared_until_switched.py`: the refusal (a workspace other than default refused, default and
+  none going on, nothing resolved after the flip, the message) and each of the six routes (a new list, Promote, a
+  list's members, a new person, a project's participants, a project's create) refused from a workspace other than
+  default with nothing written, and from default answering its own (201 for a new list or person, 404 for the rest
+  with nothing seeded). Red first on a no-op helper (6 failed, 10 passed, before the new list joined), green after
+  (20 passed).
+- `lambda/api/test/test_cross_workspace_routes.py`: the refusal-only helper grants no scope and is not followed
+  (followed, `POST /projects` would read as workspace-scoped); the suite's two closure tests green again.
+- `lib/stacks/api-stack-engagement.test.ts`: the engagement Lambda's environment names `WORKSPACES_TABLE`, and its
+  role only GetItems the workspaces table.
+- vitest: the create automation dialog says the refusal on open and keeps its button off (`Agents.test.tsx`); the
+  assistant's `create_agent` refuses in such a workspace and creates outside one and in default
+  (`agentExecutors.test.ts`, new); the create project dialog, Promote's and the participants' error lines say the
+  refusal (`Projects.test.tsx`, `writeErrorText.test.ts`, `participantErrors.test.ts`), and the assistant relays it
+  (`safeError.test.ts`, new). Red first on the module
+  broken (the code unread, the guard false): each new case failed. The refusal-only pin also reads the helper's
+  body (no value returned, nothing stored outside its locals) and a request it lets go on is left unchanged.
+
+### Open
+
+- The server's refusal of an automation's create comes with 3g3-ui-agents (the web app's agents calls then carry the
+  workspace).
+- Not refused, for a later slice: an agent plan approved in the assistant (`propose_plan`), whose run may create a
+  project (`agents/nodes/select_or_create_project.py`) in the deployment's scope; and the personas' writes (copy,
+  promote to the company library, generate, import), which are the deployment's too.
+- **Pinned only by unregistered cases** (the evaluator's notes; follow-ups): four of the six refused routes (cases of
+  the parametrized function whose `[promote]` case is registered), create automation's refusal at its two entry
+  points (the Agents dialog, the assistant's `create_agent`), and the engagement grant's GetItem-only test
+  (`api-stack-engagement.test.ts`).
+- Landing fixes (voc-lead): `SHARED_UNTIL_SWITCHED` and `SHARED_UNTIL_SWITCHED_CODE` left `project_request_scope.py`'s
+  `__all__` (no production importer); the env audit's `USER_POOL_ID` read on the engagement API is allowlisted (the
+  refusal resolves with `elevate=False`, so no platform-admin check runs); the refusal's test Response is one helper
+  (`src/test/sharedUntilSwitchedRefusal.ts`); a type narrowing in a refusal test and in `automationRefusedNow`; the
+  e2e spec runs its outside case with the mock's workspaces still off.
+
+### Upgrade notes
+
+- **The engagement Lambda (`voc-engagement-api`) gains a read of voc-workspaces**: `grantWorkspaceMembershipReads`
+  (GetItem on `WS#*`, held to the resolver's projected attributes `pk, sk, role, status, name, slug`; no write, no
+  audit row, no Cognito) and `WORKSPACES_TABLE` in its environment, pinned by `lib/stacks/api-stack-engagement.test.ts`
+  (the environment's contract, and GetItem only on the workspaces table). The table is under the stack's own KMS key,
+  which the role already uses. Nothing to do at deploy: CDK updates the role and the function together.
+- **Scale:** a request to one of the six guarded writes that names a workspace costs the resolver's reads, a
+  `MEMBER#` row and the workspace's `META` (two GetItems, cached 30 s per warm container); one that names none
+  costs nothing new. No other engagement route reads the table. A DynamoDB fault on that read answers 500 instead of
+  the write going on.
+
+### Tenet check
+
+- **Advanced:** 6 (a workspace's data stays its own): before the flip a person in a workspace is told plainly that
+  what they see and make there is the deployment's, so nothing is put in the wrong place unknowingly. D8 held: no
+  read or write moves; one boolean on a route every workspace page already reads.
+- **Held:** 4 (one component, the existing notice, on every page); 7 (no new route: `/current` is already fetched and
+  cached per workspace; a page opened after its cache rule's 10 minutes reads it again once, in the background).
+- **The Agents page** shows the deployment's agents in any workspace: the web app's agents and workflows calls
+  send the deployment's scope until a workspace's Agents page ships (3g3-ui-agents, `workflowsApi.ts`), so the
+  note is true there, though the agents routes take a workspace through the API since 7.80.00.
+- 1-3, 5 and D1-D7 untouched.
+- **What it is not:** no change to who sees what or where a write lands; the refusals are no security boundary
+  (the same person may make the write from default).
+
 ## [7.239.00] - 2026-12-03
 
 The e2e suite's own checks run in validate and in CI. `frontend/e2e/unit` (`playwright.unit.config.ts`) holds the suite

@@ -61,6 +61,7 @@ import { useSkippableOpen } from './useSkippableOpen'
 import type { OnboardingPreferenceResult } from './onboarding/useOnboardingPreference'
 import type { Agent } from '../../api/agentsApi'
 import type { OnboardingPreference, StartPage } from '../../api/onboardingApi'
+import DeploymentDataNotice from '../../workspace/DeploymentDataNotice'
 
 /** The checklist is on Home: shown, or skipped (collapsed). Hidden / dismissed take it off. */
 const checklistOnHome = (preference: OnboardingPreference) => preference.visible || preference.state === 'skipped'
@@ -160,6 +161,7 @@ export default function Home() {
         </RefreshButton>
         {!isResolving && <ShowChecklist onboarding={onboarding} />}
       </BriefHeader>
+      <DeploymentDataNotice />
 
       <AgentDecisionCards agents={openDecisions(decisions, preference.dismissed_decision_runs)}
         onClose={onboarding.dismissDecisionRun} />

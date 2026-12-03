@@ -74,4 +74,6 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   // 7.67.00: the import wizard, a review export and a survey export (writes feedback, which has no delete route; mock
   // only). Missing from this list until 7.239.00, so it ran in no run at all.
   'import-wizard',
+  // The note on the pages showing the deployment's data in a workspace before the flip (the mock's workspaces; mock only).
+  'deployment-data-notice',
 ]

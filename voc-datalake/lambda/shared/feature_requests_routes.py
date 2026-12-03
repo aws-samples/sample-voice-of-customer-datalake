@@ -64,6 +64,7 @@ from shared.feature_requests_store import (
 from shared.logging import logger, tracer
 from shared.participants_settings import load_settings
 from shared.project_access import LEVEL_EDIT
+from shared.project_request_scope import refuse_deployment_write_in_workspace
 from shared.request_body import json_object_body
 
 app = Router()
@@ -323,7 +324,9 @@ def delete_support_route(request_id: str, support_id: str):
 @app.post('/feature-requests/<request_id>/promote')
 @tracer.capture_method
 def promote_request(request_id: str):
-    """Admin with edit on the project: the supporters become participants of the project."""
+    """Admin with edit on the project: the supporters become participants of the project. Refused first from a
+    workspace other than default before the flip: the participants are the deployment's."""
+    refuse_deployment_write_in_workspace(app.current_event.raw_event)
     viewer = require_board_admin(app.current_event.raw_event)
     body = json_object_body(app)
     project_id = require_project_access(app.current_event.raw_event, body.get('project_id'), LEVEL_EDIT, workspace=None)

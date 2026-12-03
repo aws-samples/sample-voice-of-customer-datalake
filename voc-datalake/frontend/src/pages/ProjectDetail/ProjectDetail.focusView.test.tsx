@@ -1,7 +1,8 @@
 /**
  * @fileoverview The document page's focus view through the project page: `/focus` on an open document hides the
- * project's header, banner and tabs (the page keeps the window), and leaving brings them back. An unknown document
- * (`/documents/focus` names a document whose id is `focus`) leaves the chrome as it is.
+ * project's header, banners (the workspace's deployment data note too) and tabs (the page keeps the window), and
+ * leaving brings them back. An unknown document (`/documents/focus` names a document whose id is `focus`) leaves the
+ * chrome as it is.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
@@ -16,6 +17,8 @@ import type { ProjectDocument } from '../../api/types'
 import type { Project } from '../../api/projectTypes'
 
 vi.mock('../../api/projectsApi', () => import('./page-api-fixtures').then((m) => ({ projectsApi: m.pageApi })))
+// The workspace note as a stub (its own test is workspace/DeploymentDataNotice.test.tsx): here only where the page puts it.
+vi.mock('../../workspace/DeploymentDataNotice', () => ({ default: () => <p>deployment data note</p> }))
 
 await preloadDocumentPage()
 
@@ -43,6 +46,7 @@ const chrome = () => ({
   tabs: screen.queryByRole('tablist') !== null,
   header: screen.queryByText('Focus project') !== null,
   banner: screen.queryByText(/view-only access/i) !== null,
+  note: screen.queryByText('deployment data note') !== null,
 })
 
 describe('ProjectDetail in the document page\'s focus view', () => {
@@ -57,11 +61,11 @@ describe('ProjectDetail in the document page\'s focus view', () => {
     renderAt('/projects/proj-1/documents/res-1/focus')
     const toggle = await screen.findByRole('button', { name: 'Full screen' })
     expect(toggle).toHaveAttribute('aria-pressed', 'true')
-    expect(chrome()).toStrictEqual({ tabs: false, header: false, banner: false })
+    expect(chrome()).toStrictEqual({ tabs: false, header: false, banner: false, note: false })
 
     await user.click(toggle)
     expect(await screen.findByRole('tablist')).toBeInTheDocument()
-    expect(chrome()).toStrictEqual({ tabs: true, header: true, banner: true })
+    expect(chrome()).toStrictEqual({ tabs: true, header: true, banner: true, note: true })
   })
 
   it('leaves the chrome for an unknown document (no document page to show)', async () => {

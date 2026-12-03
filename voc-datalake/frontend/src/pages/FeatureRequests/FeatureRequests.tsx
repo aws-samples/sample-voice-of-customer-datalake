@@ -20,6 +20,7 @@ import { searchWithout, segmentsUnder, usePlaceNavigate } from '../../utils/path
 import { useBoardList } from './useBoardQueries'
 import { INSIGHTS_VIEW_PARAMS } from './useInsights'
 import { Tooltip } from '../../components/Tooltip/Tooltip'
+import DeploymentDataNotice from '../../workspace/DeploymentDataNotice'
 
 type PageTab = 'boards' | 'insights'
 const BOARDS_PATH = APP_BOARD_HOST.basePath
@@ -71,6 +72,7 @@ function Boards() {
           </Tooltip>
         ) : null}
       </div>
+      <DeploymentDataNotice />
       <PageTabs active={tab} onChange={setTab} />
       {tab === 'insights'
         ? <InsightsTab boards={query.data?.boards ?? []} isAdmin={isAdmin} />

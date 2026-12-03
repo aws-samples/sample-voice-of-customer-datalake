@@ -63,7 +63,33 @@ def test_the_current_workspace_is_the_one_the_header_names(table, lambda_context
     status, body = _get(table, lambda_context, '/me/workspaces/current', ANA, {'x-workspace-id': OTHER_WS})
     assert status == 200
     assert body == {'workspace': {'id': OTHER_WS, 'name': 'Birch Lane', 'slug': 'birch', 'role': 'viewer',
-                                  'platform_admin': False, 'trial': None, 'playbook': None}}
+                                  'platform_admin': False, 'trial': None, 'playbook': None,
+                                  'deployment_shared': True}}
+
+
+DEFAULT_WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7DA'
+
+
+@pytest.fixture
+def with_default(table):
+    table.put_item(Item={'pk': f'WS#{DEFAULT_WS}', 'sk': 'META', 'name': 'Default', 'slug': 'default',
+                         'status': 'active'})
+    table.put_item(Item={'pk': f'WS#{DEFAULT_WS}', 'sk': 'MEMBER#sub-ana', 'role': 'viewer'})
+    table.put_item(Item={'pk': 'USER#sub-ana', 'sk': f'WS#{DEFAULT_WS}', 'name': 'Default', 'slug': 'default',
+                         'role': 'viewer'})
+    return table
+
+
+@pytest.mark.parametrize(('ws', 'resolve', 'shared'), [
+    (OTHER_WS, False, True), (DEFAULT_WS, False, False), (OTHER_WS, True, False), (DEFAULT_WS, True, False),
+], ids=['other-before-the-flip', 'default-before-the-flip', 'other-after-the-flip', 'default-after-the-flip'])
+def test_the_current_workspace_says_whether_it_still_shows_the_deployments_data(
+        with_default, lambda_context, ws, resolve, shared):
+    # Before the flip (shared/project_request_scope.py RESOLVE) a workspace other than default shows and writes the
+    # deployment's projects, people, agents and brief; the web app's banner reads this field (DeploymentDataNotice).
+    with patch('shared.project_request_scope.RESOLVE', resolve):
+        status, body = _get(with_default, lambda_context, '/me/workspaces/current', ANA, {'x-workspace-id': ws})
+    assert (status, body['workspace']['deployment_shared']) == (200, shared)
 
 
 def test_the_current_workspace_needs_the_header(table, lambda_context):

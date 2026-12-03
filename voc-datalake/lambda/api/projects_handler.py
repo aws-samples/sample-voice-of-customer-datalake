@@ -178,7 +178,7 @@ from shared.project_keys import (
     project_pk,
     require_deployment,
 )
-from shared.project_request_scope import DEPLOYMENT, ProjectScope
+from shared.project_request_scope import DEPLOYMENT, ProjectScope, refuse_deployment_write_in_workspace
 from shared.project_writes import (
     PROJECT_DELETION_ATTRIBUTE,
     is_project_tombstone,
@@ -881,7 +881,9 @@ def api_list_projects():
 @app.post("/projects")
 @tracer.capture_method
 def api_create_project():
-    """Create a project in the request's scope (in a workspace ``create_project`` refuses a viewer and an agent)."""
+    """Create a project in the request's scope (in a workspace ``create_project`` refuses a viewer and an agent).
+    Before the flip one asked from a workspace other than default is refused: it would be the deployment's."""
+    refuse_deployment_write_in_workspace(app.current_event.raw_event)
     scope = _request_scope()
     return create_project(json_object_body(app), _request_caller(), workspace=scope.workspace,
                           membership=scope.membership)

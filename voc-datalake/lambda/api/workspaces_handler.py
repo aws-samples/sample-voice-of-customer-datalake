@@ -141,6 +141,7 @@ from typing import Any, Final
 from aws_lambda_powertools.event_handler import Response, content_types
 from botocore.exceptions import BotoCoreError, ClientError
 
+from shared import project_request_scope
 from shared.api import api_handler, create_api_resolver, get_caller_subject, is_admin, require_admin
 from shared.aws import (
     get_cognito_idp_client,
@@ -195,6 +196,7 @@ from shared.workspace_deletes import (
     require_hard_delete,
     resume_delete,
 )
+from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG
 from shared.workspace_members import (
     MemberAccountError,
     add_member,
@@ -312,7 +314,19 @@ def current_workspace() -> dict:
     return {'workspace': {
         'id': context.ws, 'name': context.name, 'slug': context.slug, 'role': context.role,
         'platform_admin': context.platform_admin, 'trial': trial, 'playbook': playbook,
+        'deployment_shared': deployment_shared(context.slug),
     }}
+
+
+def deployment_shared(slug: str) -> bool:
+    """Whether a workspace still shows and writes the deployment's projects, people, agents and brief: every one but
+    default until the flip (shared/project_request_scope.py ``RESOLVE``, 3h-S12), none after. The web app's banner
+    (frontend/src/workspace/DeploymentDataNotice.tsx) reads it, so the rule lives here once. It flips with ``RESOLVE``
+    (one code change and deploy, so every API Lambda answers alike). A workspace that took the slug ``default``
+    before it was reserved (7.110.00, shared/workspace_ids.py) reads as default and shows no note: only a missing
+    warning, never a read or a write elsewhere (where data lands is project_request_scope's), until default has a
+    known id to compare."""
+    return not project_request_scope.RESOLVE and slug != DEFAULT_WORKSPACE_SLUG
 
 
 @app.put('/me/workspaces/current')

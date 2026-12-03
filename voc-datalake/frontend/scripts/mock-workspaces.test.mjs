@@ -72,7 +72,7 @@ describe('mock workspaces', () => {
 
     it('answers the workspace X-Workspace-Id names, 400 without it and one 404 for another id', async () => {
       const { juniper } = await mine()
-      assert.deepEqual(await current(juniper.id), [200, { workspace: { ...juniper, platform_admin: false, trial: null, playbook: null } }])
+      assert.deepEqual(await current(juniper.id), [200, { workspace: { ...juniper, platform_admin: false, trial: null, playbook: null, deployment_shared: true } }])
       assert.equal((await current())[0], 400)
       assert.deepEqual(await current('ws_01JCZZZZ0000000000000000Z9'), [404, { success: false, error: 'Workspace not found' }])
     })
@@ -220,7 +220,7 @@ describe('mock workspaces', () => {
 
     it('renames the workspace for its admins, trimmed, the slug kept, and lists it by its new name', async () => {
       const { acme, juniper } = await mine()
-      const renamed = { ...acme, name: 'Acme Trail Gear', platform_admin: false, trial: null, playbook: null }
+      const renamed = { ...acme, name: 'Acme Trail Gear', platform_admin: false, trial: null, playbook: null, deployment_shared: true }
       assert.deepEqual(await inWorkspace(acme.id, 'PUT', '/me/workspaces/current', { name: '  Acme Trail Gear  ' }), [200, { workspace: renamed }])
       assert.deepEqual((await mine()).acme, { ...acme, name: 'Acme Trail Gear' })
       for (const [name, error] of [['', 'name is required'], ['a'.repeat(81), 'name must be at most 80 characters'],

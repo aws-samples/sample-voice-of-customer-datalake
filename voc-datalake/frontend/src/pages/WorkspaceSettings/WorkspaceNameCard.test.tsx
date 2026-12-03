@@ -17,6 +17,7 @@ import { fetchApi, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import type { RouteHandler } from '@test/fetchApiRoutes'
 import { ApiError } from '../../lib/errors'
 import { currentWorkspaceKey, myWorkspacesKey } from '../../api/workspacesApi'
+import type { ServerWorkspace } from '../../api/workspacesApi'
 import type { CurrentWorkspace } from '../../workspace/currentWorkspace'
 import { useMyWorkspaces } from '../../workspace/useMyWorkspaces'
 import WorkspaceNameCard from './WorkspaceNameCard'
@@ -107,6 +108,22 @@ describe('WorkspaceNameCard', () => {
       current: client.getQueryData<CurrentWorkspace>(currentWorkspaceKey(ACME.id))?.name,
       reads: { current: currentReads(), list: reads('/me/workspaces') },
     }).toStrictEqual({ list: ['Acme Trail Gear', 'Juniper Trail Co.'], current: 'Acme Trail Gear', reads: { current: 1, list: 0 } })
+  })
+
+  it("keeps whether the workspace still shows the deployment's data: the rename does not answer it", async () => {
+    // The pages' deployment data note reads it from this cache (workspace/DeploymentDataNotice.tsx).
+    const client = renderCard(ACME, {
+      [`GET ${CURRENT}`]: () => ({ workspace: { ...ACME, platform_admin: false, deployment_shared: true } }),
+      [`PUT ${CURRENT}`]: () => ({ workspace: { ...ACME, name: 'Acme Trail Gear', platform_admin: false } }),
+    })
+    await waitFor(() => expect(currentReads()).toBe(1))
+    const { field, save } = await openRename()
+    await userEvent.clear(field)
+    await userEvent.type(field, 'Acme Trail Gear')
+    await userEvent.click(save)
+    await screen.findByRole('status')
+    expect(client.getQueryData<ServerWorkspace>(currentWorkspaceKey(ACME.id))).toMatchObject(
+      { name: 'Acme Trail Gear', deployment_shared: true })
   })
 
   it('refuses an empty name and one with a control character before sending anything', async () => {
