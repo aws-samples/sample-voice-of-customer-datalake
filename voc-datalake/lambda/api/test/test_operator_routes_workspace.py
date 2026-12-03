@@ -225,6 +225,18 @@ class TestRunNowInAWorkspace:
         assert world.invoked_payload(world.ingestor) == {'execution_id': body['execution_id']}
         assert world.partitions() == {'SOURCE_RUN#webscraper'}
 
+    def test_a_run_row_the_workspace_cannot_write_starts_nothing(self, world, lambda_context):
+        """No row, no run: a 500 that says so, no execution id, and the workspace's ingestor never invoked."""
+        throttled = ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException', 'Message': 'throttled'}},
+                                'PutItem')
+        with patch.object(world.aggregates, 'put_item', side_effect=throttled):
+            status, body = _integrations(lambda_context, 'POST', '/sources/webscraper/run', claims=ADMIN_A, ws=WS_A)
+
+        assert (status, body) == (500, {'success': False, 'error': (
+            'The webscraper run could not be recorded, so it was not started. Try again.')})
+        world.ingestor.invoke.assert_not_called()
+        assert world.partitions() == set()
+
     @pytest.mark.parametrize('claims', [EDITOR_A, VIEWER_A])
     def test_an_editor_or_a_viewer_is_refused(self, world, lambda_context, claims):
         status, _ = _integrations(lambda_context, 'POST', '/sources/webscraper/run', claims=claims, ws=WS_A)

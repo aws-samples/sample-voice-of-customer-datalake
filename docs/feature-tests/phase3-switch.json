@@ -9285,6 +9285,157 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.234.00",
+      "aliases": [
+        "7.234.0"
+      ],
+      "title": "A connector run is said to have started only once its run record is written (the owner's item (B), slice 2: no \"Started\" without its record).",
+      "source": {
+        "changelog": "7.234.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_integrations_handler_mutation.py::TestRunningASource::test_a_row_that_cannot_be_written_is_a_500_and_nothing_runs[client-error]",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/142",
+          "accepted_at": "f89cd5cd8",
+          "digest": "2ad23d92df2db02f275d4969696552932d505d7b248a4b0a0b150d8110e5c14b",
+          "verdict": "docs/test-verdicts/7.234.00/pytest-08b3515839a8.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_integrations_handler_mutation.py::TestRunningASource::test_no_aggregates_table_is_a_500_and_nothing_runs",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/142",
+          "accepted_at": "f89cd5cd8",
+          "digest": "2ad23d92df2db02f275d4969696552932d505d7b248a4b0a0b150d8110e5c14b",
+          "verdict": "docs/test-verdicts/7.234.00/pytest-a10ba5ede394.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_operator_routes_workspace.py::TestRunNowInAWorkspace::test_a_run_row_the_workspace_cannot_write_starts_nothing",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/142",
+          "accepted_at": "f89cd5cd8",
+          "digest": "1a5c162ef920292564a77dc2169e54942677032b330f3e10d5e14e7fbb3a172c",
+          "verdict": "docs/test-verdicts/7.234.00/pytest-4062ac5942c8.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/assistant/approvals/PlanCards.test.tsx",
+          "name": "run_source / build_prototype / cancel_plan cards > run_source starts the source run, reads its run row back and resumes with its execution id",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/142",
+          "accepted_at": "f89cd5cd8",
+          "digest": "636e479ef487952bc1c57f239e0212565961ec028ee0796525cc0baaee18b60b",
+          "verdict": "docs/test-verdicts/7.234.00/vitest-9a045d61c3ec.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/assistant/approvals/PlanCards.test.tsx",
+          "name": "run_source / build_prototype / cancel_plan cards > run_source of an S3 import reads its run back in the deployment, where it started",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/142",
+          "accepted_at": "f89cd5cd8",
+          "digest": "636e479ef487952bc1c57f239e0212565961ec028ee0796525cc0baaee18b60b",
+          "verdict": "docs/test-verdicts/7.234.00/vitest-df3b1d2e1cd9.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/api/client.test.ts",
+          "name": "the S3 import calls follow the scope they are given (7.86.00) > reads a source's run in the deployment's scope when asked, inside a workspace too",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/142",
+          "accepted_at": "f89cd5cd8",
+          "digest": "068a02f925001a9f53dac4aa35e089d541600c2fa570d5d9e91580fb2eb874da",
+          "verdict": "docs/test-verdicts/7.234.00/vitest-a032597bcb68.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/api/sourceRunsApi.test.ts",
+          "name": "startSourceRun > throws when the answer carries no usable execution id, never answering an empty id",
+          "written_by": "voc-lead-3h/b2land",
+          "accepted_by": "voc-eval/142",
+          "accepted_at": "f89cd5cd8",
+          "digest": "06d5619c3db703f04cf19ac7c60bb371ebe3b3d294e73cd5c2fac3b2268e04a7",
+          "verdict": "docs/test-verdicts/7.234.00/vitest-b934eaa29d53.md",
+          "rejections": [],
+          "replaced_by": "voc-lead-3h/b2land",
+          "replaces": "voc-datalake/frontend/src/api/sourceRunsApi.test.ts::startSourceRun > throws when the answer carries %s, never answering an empty id"
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/assistant/approvals/PlanCards.test.tsx",
+          "name": "run_source / build_prototype / cancel_plan cards > run_source answered without a usable execution id is shown as an error, never \"Started\"",
+          "written_by": "voc-lead-3h/b2land",
+          "accepted_by": "voc-eval/142",
+          "accepted_at": "f89cd5cd8",
+          "digest": "636e479ef487952bc1c57f239e0212565961ec028ee0796525cc0baaee18b60b",
+          "verdict": "docs/test-verdicts/7.234.00/vitest-8f952e9b422b.md",
+          "rejections": [],
+          "replaced_by": "voc-lead-3h/b2land",
+          "replaces": "voc-datalake/frontend/src/assistant/approvals/PlanCards.test.tsx::run_source / build_prototype / cancel_plan cards > run_source answered with %s is shown as an error, never \"Started\""
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/assistant/approvals/PlanCards.test.tsx",
+          "name": "run_source / build_prototype / cancel_plan cards > run_source whose run row read back is not this run reports the failure: the run may not have been recorded",
+          "written_by": "voc-lead-3h/b2land",
+          "accepted_by": "voc-eval/142",
+          "accepted_at": "f89cd5cd8",
+          "digest": "636e479ef487952bc1c57f239e0212565961ec028ee0796525cc0baaee18b60b",
+          "verdict": "docs/test-verdicts/7.234.00/vitest-f09186b72c7c.md",
+          "rejections": [],
+          "replaced_by": "voc-lead-3h/b2land",
+          "replaces": "voc-datalake/frontend/src/assistant/approvals/PlanCards.test.tsx::run_source / build_prototype / cancel_plan cards > run_source whose run row read back %s reports the failure: the run may not have been recorded"
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/assistant/approvals/PlanCards.test.tsx",
+          "name": "run_source / build_prototype / cancel_plan cards > run_source whose run row cannot be read back says it started and its status could not be read, never a failure",
+          "written_by": "voc-lead-3h/b2land",
+          "accepted_by": "voc-eval/142",
+          "accepted_at": "f89cd5cd8",
+          "digest": "636e479ef487952bc1c57f239e0212565961ec028ee0796525cc0baaee18b60b",
+          "verdict": "docs/test-verdicts/7.234.00/vitest-d39571e68c5b.md",
+          "rejections": [],
+          "replaced_by": "voc-lead-3h/b2land",
+          "replaces": "voc-datalake/frontend/src/assistant/approvals/PlanCards.test.tsx::run_source / build_prototype / cancel_plan cards > run_source whose run row read back %s says it started and its status could not be read, never a failure"
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/assistant/approvals/PlanCards.test.tsx",
+          "name": "run_source / build_prototype / cancel_plan cards > a 500 refusing the run (its row could not be written) is a failure, with no read-back",
+          "written_by": "voc-lead-3h/b2land",
+          "accepted_by": "voc-eval/142",
+          "accepted_at": "f89cd5cd8",
+          "digest": "636e479ef487952bc1c57f239e0212565961ec028ee0796525cc0baaee18b60b",
+          "verdict": "docs/test-verdicts/7.234.00/vitest-3a6ea2be6b0b.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

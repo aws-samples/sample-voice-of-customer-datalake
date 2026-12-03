@@ -15,12 +15,14 @@
 import { api } from '../../api/client'
 import { plansApi } from '../../api/plansApi'
 import { projectsApi } from '../../api/projectsApi'
-import { startSourceRun } from '../../api/sourceRunsApi'
+import { runScope } from '../../api/requestKit'
+import { RunNotStartedError, startSourceRun } from '../../api/sourceRunsApi'
+import { parseRunRecord } from '../../pages/Scrapers/sourceRunStatus'
 import { packsAllowedFor } from '../plan/packsAllowed'
 import { validatePlan } from '@stream/assistant/plan/validate'
 import { keysFor, refreshAfterWrite } from './invalidation'
 import { startProjectJob } from './projectJobStart'
-import { StaleApprovalError } from './shown'
+import { RelayedFailureError, StaleApprovalError } from './shown'
 import type { WriteToolExecutionContext } from '../types'
 import type { BuildPrototypeArgs, CancelPlanArgs, ProposePlanArgs, RunSourceArgs, SetSourceEnabledArgs } from './planSchemas'
 
@@ -32,12 +34,57 @@ interface ExecutionResult {
 /** How many plan problems a refusal names (the rest are counted). */
 const MAX_REPORTED_PROBLEMS = 5
 
+/** The run row `run_source` reads back is not there: the run may not have been recorded. */
+export function runNotFoundMessage(source: string, executionId: string): string {
+  return `The ${source} import was asked to start (execution ${executionId}), but its run record was not found, so it may not have been recorded. Check the source's last run on Data sources before running it again.`
+}
+
+/** The run started with an unreadable status: started (its row was written first), its progress not seen yet. */
+export function runStatusUnreadMessage(source: string, executionId: string): string {
+  return `Started the ${source} import (execution ${executionId}), but its run status could not be read yet; check Data sources for its progress.`
+}
+
+/**
+ * The run's own row read back (`GET /sources/status?run_status&execution_id`, where it was started): `recorded`,
+ * `not-found` (never run, or another run's), or `unreadable` (the read failed, answered `unknown`, or answered
+ * nothing a run record can be read from). The row is written before the start answers and read strongly consistent,
+ * so `not-found` means it was not recorded.
+ */
+async function runRecord(source: string, executionId: string): Promise<'recorded' | 'not-found' | 'unreadable'> {
+  try {
+    const raw = await api.getSourceRunStatus(source, { executionId }, runScope(source))
+    if (raw.status === 'never_run') return 'not-found'
+    const record = parseRunRecord(raw)
+    if (record === null || record.status === 'unknown' || record.execution_id === undefined) return 'unreadable'
+    return record.execution_id === executionId ? 'recorded' : 'not-found'
+  } catch {
+    return 'unreadable'
+  }
+}
+
+/** The run id `POST /sources/{source}/run` answered; an answer naming none is our own sentence, safe to relay. */
+async function startedRunId(source: string): Promise<string> {
+  try {
+    return (await startSourceRun(source)).execution_id
+  } catch (error) {
+    if (error instanceof RunNotStartedError) throw new RelayedFailureError(error.message)
+    throw error
+  }
+}
+
+/**
+ * `POST /sources/{source}/run`, then the run's row read back: "Started" only for a run anyone can find. An answer
+ * without a run id, or a row that is not there, is a failure the card shows; a status that cannot be read is said so.
+ */
 export async function runSource(args: RunSourceArgs, ctx: WriteToolExecutionContext): Promise<ExecutionResult> {
-  const res = await startSourceRun(args.source)
+  const executionId = await startedRunId(args.source)
   refreshAfterWrite(ctx, keysFor.sourceRuns())
-  const executionId = res.execution_id
+  const record = await runRecord(args.source, executionId)
+  if (record === 'not-found') throw new RelayedFailureError(runNotFoundMessage(args.source, executionId))
   return {
-    summary: `Started the ${args.source} import (execution ${executionId}); it runs in the background.`,
+    summary: record === 'recorded'
+      ? `Started the ${args.source} import (execution ${executionId}); it runs in the background.`
+      : runStatusUnreadMessage(args.source, executionId),
     data: { source: args.source, execution_id: executionId },
   }
 }

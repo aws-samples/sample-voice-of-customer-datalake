@@ -328,8 +328,9 @@ export const api = {
   }, runScope(source)),
 
   /** A source's latest manual run; with `appId`, that app's newest run (the `app_id` its Run now sent), with
-   *  `executionId` that run (and with both, only when it is that app's). `never_run` when there is none. */
-  getSourceRunStatus: (source: string, run?: { readonly appId?: string; readonly executionId?: string }) => {
+   *  `executionId` that run (and with both, only when it is that app's). `never_run` when there is none.
+   *  `scope`: where the run was started (`runScope(source)`: S3 import's is the deployment's); default the workspace. */
+  getSourceRunStatus: (source: string, run?: { readonly appId?: string; readonly executionId?: string }, scope?: RequestScope) => {
     const query = buildSearchParams({ run_status: source, app_id: run?.appId, execution_id: run?.executionId })
     return fetchApi<{
       source: string;
@@ -339,7 +340,7 @@ export const api = {
       completed_at?: string;
       items_found?: number;
       errors?: string[]
-    }>(`/sources/status?${query}`)
+    }>(`/sources/status?${query}`, { method: 'GET' }, scope)
   },
 
   // App Config CRUD (multi-instance plugins like iOS/Android app reviews)

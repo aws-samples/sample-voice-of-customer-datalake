@@ -11,7 +11,9 @@ const fetchApiDoubles = await vi.hoisted(async () => import('@test/fetchApiRoute
 vi.mock('../../api/client', fetchApiDoubles.clientWithMockedFetchApi)
 vi.mock('../../store/authStore', fetchApiDoubles.authStoreModule)
 
+import { api } from '../../api/client'
 import { resetExecutions } from './executionStore'
+import { runNotFoundMessage, runStatusUnreadMessage } from './planExecutors'
 import { stubElementScrollIntoView } from '../../test/stubScrollTo'
 import { adminFlag, resetFetchApi, routeFetchApi } from '@test/fetchApiRoutes'
 import { approve, outcomeOf, renderApprovalCard, resumedToolMessage, writes } from '@test/approvalCardHarness'
@@ -101,13 +103,90 @@ describe('propose_plan card', () => {
   })
 })
 
+/** What `GET /sources/status?run_status&execution_id` answers when run_source reads its run back. */
+const runRow = (answer: { source: string; status: string; execution_id?: string }) =>
+  vi.spyOn(api, 'getSourceRunStatus').mockResolvedValue(answer)
+const runSourceCard = (source = 'app_reviews_ios') =>
+  renderApprovalCard({ id: 'c2', name: 'run_source', args: { source } }, { kind: 'scrapers', path: '/scrapers' })
+const runAnswers = (answer: unknown, source = 'app_reviews_ios') => routeFetchApi({ [`POST /sources/${source}/run`]: () => answer })
+/** An app_reviews_ios run started as run_1, its row read back as `arrange` sets, the card approved: its onResolve. */
+async function approvedRunRead(arrange: () => unknown) {
+  runAnswers({ success: true, message: 'ok', source: 'app_reviews_ios', execution_id: 'run_1' })
+  arrange()
+  const { user, onResolve } = runSourceCard()
+  await approve(user, onResolve)
+  return onResolve
+}
+const failedError = (onResolve: Parameters<typeof outcomeOf>[0]) => {
+  const outcome = outcomeOf(onResolve)
+  return outcome?.status === 'failed' ? outcome.error : `not failed: ${outcome?.status ?? 'unresolved'}`
+}
+
 describe('run_source / build_prototype / cancel_plan cards', () => {
-  it('run_source starts the source run and resumes with its execution id', async () => {
-    routeFetchApi({ 'POST /sources/app_reviews_ios/run': () => ({ success: true, message: 'ok', source: 'app_reviews_ios', execution_id: 'run_1' }) })
-    const { user, onResolve } = renderApprovalCard({ id: 'c2', name: 'run_source', args: { source: 'app_reviews_ios' } }, { kind: 'scrapers', path: '/scrapers' })
+  it('run_source starts the source run, reads its run row back and resumes with its execution id', async () => {
+    runAnswers({ success: true, message: 'ok', source: 'app_reviews_ios', execution_id: 'run_1' })
+    const read = runRow({ source: 'app_reviews_ios', status: 'running', execution_id: 'run_1' })
+    const { user, onResolve } = runSourceCard()
     await approve(user, onResolve)
     expect(writes()).toStrictEqual([['/sources/app_reviews_ios/run', 'POST', undefined]])
+    expect(read).toHaveBeenCalledWith('app_reviews_ios', { executionId: 'run_1' }, undefined)
     expect(resumedToolMessage(onResolve, 'c2')).toMatchObject({ status: 'executed', data: { source: 'app_reviews_ios', execution_id: 'run_1' } })
+    expect(outcomeOf(onResolve)).toMatchObject({ summary: 'Started the app_reviews_ios import (execution run_1); it runs in the background.' })
+  })
+
+  it.each([
+    ['an empty execution id', { success: true, message: 'ok', source: 'app_reviews_ios', execution_id: '' }],
+    ['no execution id', { success: true, message: 'ok', source: 'app_reviews_ios' }],
+  ])('run_source answered without a usable execution id is shown as an error, never "Started"', async (_name, answer) => {
+    runAnswers(answer)
+    const read = runRow({ source: 'app_reviews_ios', status: 'running', execution_id: 'run_1' })
+    const { user, onResolve } = runSourceCard()
+    await approve(user, onResolve)
+    const error = 'The app_reviews_ios import was not started: the server named no run. Try again.'
+    expect(failedError(onResolve)).toBe(error)
+    expect(await screen.findByText(error)).toBeInTheDocument()
+    expect(screen.queryByText(/^Started/)).not.toBeInTheDocument()
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['answers never_run', () => runRow({ source: 'app_reviews_ios', status: 'never_run' })],
+    ['answers another run', () => runRow({ source: 'app_reviews_ios', status: 'running', execution_id: 'run_0' })],
+  ])('run_source whose run row read back is not this run reports the failure: the run may not have been recorded', async (_name, arrange) => {
+    const onResolve = await approvedRunRead(arrange)
+    const error = runNotFoundMessage('app_reviews_ios', 'run_1')
+    expect(failedError(onResolve)).toBe(error)
+    expect(error).toMatch(/run record was not found, so it may not have been recorded/)
+    expect(await screen.findByText(error)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['cannot be read (unknown)', () => runRow({ source: 'app_reviews_ios', status: 'unknown' })],
+    ['fails', () => vi.spyOn(api, 'getSourceRunStatus').mockRejectedValue(new Error('API Error: 500'))],
+    ['answers no run record (no status)', () => runRow({ source: 'app_reviews_ios', status: '' })],
+    ['answers a run with no execution id', () => runRow({ source: 'app_reviews_ios', status: 'running' })],
+  ])('run_source whose run row cannot be read back says it started and its status could not be read, never a failure', async (_name, arrange) => {
+    const onResolve = await approvedRunRead(arrange)
+    expect(outcomeOf(onResolve)).toMatchObject({ status: 'executed', summary: runStatusUnreadMessage('app_reviews_ios', 'run_1') })
+  })
+
+  it('run_source of an S3 import reads its run back in the deployment, where it started', async () => {
+    runAnswers({ success: true, message: 'ok', source: 's3_import', execution_id: 'run_s3' }, 's3_import')
+    const read = runRow({ source: 's3_import', status: 'running', execution_id: 'run_s3' })
+    const { user, onResolve } = runSourceCard('s3_import')
+    await approve(user, onResolve)
+    expect(read).toHaveBeenCalledWith('s3_import', { executionId: 'run_s3' }, 'deployment')
+    expect(outcomeOf(onResolve)).toMatchObject({ summary: 'Started the s3_import import (execution run_s3); it runs in the background.' })
+  })
+
+  it('a 500 refusing the run (its row could not be written) is a failure, with no read-back', async () => {
+    routeFetchApi({}, { missStatus: 500 })
+    const read = runRow({ source: 'app_reviews_ios', status: 'running', execution_id: 'run_1' })
+    const { user, onResolve } = runSourceCard()
+    await approve(user, onResolve)
+    expect(failedError(onResolve)).toBe('The request failed (HTTP 500).')
+    expect(screen.queryByText(/^Started/)).not.toBeInTheDocument()
+    expect(read).not.toHaveBeenCalled()
   })
 
   it('run_source cannot be approved by a non-admin', () => {

@@ -325,13 +325,15 @@ class TestRunSourceWithAppId:
     def _run_payload(mock_boto3, api_gateway_event, lambda_context, **event_kwargs) -> dict:
         """POST /sources/app_reviews_android/run; assert it succeeded and return the invoke payload."""
         mock_lambda = ingestor_behind(mock_boto3)
-        response, body = call_route(
-            lambda_handler, api_gateway_event, lambda_context,
-            method='POST',
-            path='/sources/app_reviews_android/run',
-            path_params={'source': 'app_reviews_android'},
-            **event_kwargs,
-        )
+        # The run row is written before the invoke (no row, no run): a table that takes it.
+        with patch('shared.tables.get_aggregates_table', return_value=MagicMock()):
+            response, body = call_route(
+                lambda_handler, api_gateway_event, lambda_context,
+                method='POST',
+                path='/sources/app_reviews_android/run',
+                path_params={'source': 'app_reviews_android'},
+                **event_kwargs,
+            )
         assert response['statusCode'] == 200
         assert body['success'] is True
         return json.loads(mock_lambda.invoke.call_args.kwargs['Payload'])

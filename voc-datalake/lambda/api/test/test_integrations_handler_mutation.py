@@ -37,6 +37,7 @@ from unittest.mock import MagicMock, call, patch
 
 import pytest
 from boto3.dynamodb.conditions import Key
+from botocore.exceptions import EndpointConnectionError
 from handler_events_fixtures import aws_error, call_route
 from integrations_fixtures import CLOSED_CIRCUIT, ingestor_behind, secret_string
 from module_reload_fixtures import reload_cycle
@@ -489,6 +490,7 @@ class TestAppConfigs:
 # ============================================
 
 EXECUTION_ID = re.compile(r'^run_webscraper_\d{14}_[0-9a-f]+$')
+RUN_NOT_RECORDED = 'The webscraper run could not be recorded, so it was not started. Try again.'
 
 
 class TestRunningASource:
@@ -555,13 +557,23 @@ class TestRunningASource:
         payload = json.loads(invoke.client.invoke.call_args.kwargs['Payload'])
         assert set(payload) == {'execution_id'}
 
-    def test_a_failed_row_write_is_a_warning_and_the_run_still_happens(self, route, invoke, table, logger):
-        error = aws_error('throttled')
+    @pytest.mark.parametrize('error', [aws_error('throttled'), EndpointConnectionError(endpoint_url='https://ddb')],
+                             ids=['client-error', 'botocore-error'])
+    def test_a_row_that_cannot_be_written_is_a_500_and_nothing_runs(self, route, invoke, table, logger, error):
+        """A run nobody can find is never started: no ``Triggered`` answer, no execution id, no invoke."""
         table.put_item.side_effect = error
-        status, _body = route('POST', '/sources/webscraper/run')
-        assert status == 200
-        logger.warning.assert_called_once_with(f'Failed to create run status: {error}')
-        invoke.client.invoke.assert_called_once()
+        assert route('POST', '/sources/webscraper/run') == (500, {'success': False, 'error': RUN_NOT_RECORDED})
+        invoke.boto3.client.assert_not_called()
+        invoke.client.invoke.assert_not_called()
+        logger.exception.assert_called_once_with(f'Failed to create run status: {error}')
+
+    def test_no_aggregates_table_is_a_500_and_nothing_runs(self, route, invoke, logger):
+        with patch('shared.tables.get_aggregates_table', return_value=None):
+            assert route('POST', '/sources/webscraper/run') == (500, {'success': False, 'error': RUN_NOT_RECORDED})
+        invoke.boto3.client.assert_not_called()
+        invoke.client.invoke.assert_not_called()
+        logger.error.assert_called_once_with('No aggregates table: the run could not be recorded',
+                                             extra={'source': 'webscraper'})
 
     @pytest.mark.usefixtures('table')
     def test_a_missing_ingestor_is_named(self, route, invoke):

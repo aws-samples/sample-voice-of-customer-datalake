@@ -1245,7 +1245,8 @@ class TestAnUnknownSourceReachesNoResource:
         lambda_context,
     ):
         lambda_client = stub_ingestor_invoke(mock_boto_client.return_value)
-        mock_table.return_value = None
+        # A table that takes the run's row: the run starts only once its row is written.
+        mock_table.return_value = MagicMock()
 
         response = call_source_action(api_gateway_event, lambda_context, 'POST', 'webscraper', 'run')
 
@@ -1267,7 +1268,8 @@ class TestAnUnknownSourceReachesNoResource:
         state — see TestNoNonAdminReachesASourceWrite.
         """
         stub_ingestor_invoke(mock_boto_client.return_value)
-        mock_table.return_value = None
+        # A table that takes the run's row: the run starts only once its row is written.
+        mock_table.return_value = MagicMock()
 
         response = call_source_action(api_gateway_event, lambda_context, 'POST', 'webscraper', 'run')
 

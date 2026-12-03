@@ -317,7 +317,10 @@ function mockSourceRunStatus(source, query) {
   const executionId = query.get('execution_id') || null;
   const neverRun = { source, status: 'never_run' };
   if (executionId !== null) {
-    const run = mockSourceRuns.find((r) => r.source === source && r.execution_id === executionId);
+    // A run started with no app (the assistant's run_source) is kept as the source's latest only: look there too.
+    const latest = mockSourceRunStatuses[source];
+    const run = mockSourceRuns.find((r) => r.source === source && r.execution_id === executionId)
+      ?? (latest?.execution_id === executionId ? latest : undefined);
     return run && (appId === null || run.app_id === appId) ? run : neverRun;
   }
   if (appId !== null) return mockSourceRuns.find((r) => r.source === source && r.app_id === appId) ?? neverRun;

@@ -18,6 +18,89 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.234.00] - 2026-12-02
+
+A connector run is said to have started only once its run record is written (the owner's item (B), slice 2: no
+"Started" without its record).
+
+### Fixed
+
+- **`POST /sources/{source}/run` starts nothing it cannot record** (`api/integrations_handler.py` `run_source`). It
+  used to log a warning when the run's `SOURCE_RUN#` row could not be written (or wrote none with no aggregates table),
+  then invoke the ingestor and answer success with an execution id nobody could find. Now it writes the row first;
+  if it cannot, it answers 500 ("The <source> run could not be recorded, so it was not started. Try again.") and
+  invokes nothing. The answer and the run are as before when the row is written, in the deployment and a workspace.
+- **The web app never turns a missing run id into "Started"** (`api/sourceRunsApi.ts` `startSourceRun`): an answer
+  with an empty, missing or non-string `execution_id`, or no body, is a `RunNotStartedError` ("The <source> import was
+  not started: the server named no run. Try again."), never an empty id.
+- **The assistant's `run_source` step reads its run back before it says "Started"**
+  (`assistant/approvals/planExecutors.ts` `runSource`). After the start it reads the run's own row
+  (`GET /sources/status?run_status`, by its execution id, in the scope it was started in: `api.getSourceRunStatus`
+  takes the scope) and reports "Started" only when that row is there. A start that names no run, or a row that is not
+  found (never run, or another run's), is shown on the approval card as a failure, in its own words ("…its run record
+  was not found, so it may not have been recorded. Check the source's last run on Data sources before running it
+  again."), never "Started". The row is written before the start answers and read strongly consistent, so not found
+  means not recorded; a read that fails or answers `unknown` says the run started and its status could not be read
+  yet (never a failure, so the model does not run it again).
+  - Both failures are a new `RelayedFailureError` (`assistant/approvals/shown.ts`), the one class whose sentence
+    `safeErrorMessage` shows as written; `StaleApprovalError` extends it, keeping its own meaning.
+- **The dev mock reads a run back by its id** (`mock-server.js` `mockSourceRunStatus`): a run started with no app (the
+  assistant's run_source) is kept as the source's latest only, and the lookup by `execution_id` now looks there too,
+  so the mock's run_source cards do not all fail.
+
+### Tests
+
+- On HEAD's product files these are red, on the fix green (raw output kept):
+  - `lambda/api/test/test_integrations_handler_mutation.py`: a row that cannot be written (a ClientError, a
+    BotoCoreError) is a 500 and nothing runs; no aggregates table is a 500 and nothing runs. They replace the case
+    that pinned the old behaviour (a failed row write a warning and the run still started).
+  - `lambda/api/test/test_operator_routes_workspace.py`: a run row a workspace cannot write (moto, throttled) starts
+    nothing.
+  - `frontend/src/api/sourceRunsApi.test.ts` (new): an empty, missing or non-string id, or no body, throws.
+  - `frontend/src/assistant/approvals/PlanCards.test.tsx`, through the real card: the success reads the row back and
+    says "Started"; an empty or missing id is an error with no read-back; a row read back as never run or another
+    run's reports the not-found failure; a read that answers `unknown`, fails, or answers no run record or one with
+    no execution id says the run started and its status could not be read.
+- A guard, green on HEAD too: `PlanCards.test.tsx`'s 500 on the start is a failure with no read-back.
+- Added in review: `frontend/src/api/client.test.ts`: a run read back in the deployment's scope sends no workspace,
+  inside a workspace too, and in the workspace's by default; `PlanCards.test.tsx`: an S3 import's run is read back in
+  the deployment.
+- `frontend/scripts/mock-source-runs.test.mjs` (new, in validate's mock step and knip's entries): a run started with no
+  app reads back by its id; an unknown id answers never_run. Red on the unfixed mock (the review's blocking finding).
+- `test_app_configs.py`'s run payload case and `test_integrations_security.py`'s two run cases (a real plugin id
+  runs; an unavailable allowlist still admits a run) now give their run a table: they had relied on a row write that
+  failed or was skipped and ignored. `startSourceRun` answers the run id only (its unread `source` dropped).
+
+### Open
+
+- The plan step's server path (`stream/`) is another session's slice 1; whether its `run_source` reports a run it
+  cannot find is for that slice.
+- No mock e2e drives the `run_source` approval card yet; the card's result is pinned through the real card in vitest.
+- An ingestor invoke that fails after the row is written leaves that row `running` (as before this change); closing it
+  as an error is a follow-up.
+- The route's 500 reaches the card as "The request failed (HTTP 500).": a distinct code the card maps to its own
+  sentence ("…was not recorded, so nothing started") is a follow-up.
+- The start and the read-back each take the workspace current at the call: a workspace switched between them would
+  read another one's partition (a narrow race, written down).
+- **The roadmap gate can't take a vitest `it.each` whose title holds `%s`** (`scripts/feature_gate/verdict.py`
+  `_red_problems` wants the registered name word for word in the Red output, and vitest prints each case with its
+  value). At the landing the four `it.each` titles here got fixed wording so they could be registered; matching a
+  `%s`/`%d`/`%j` as a wildcard there is a follow-up for the gate.
+
+### Tenet check
+
+Tenets touched: 1, 4, 6 (TENETS.md).
+
+- 1, data first: a run the app says started always has its record, so its data has a source anyone can find.
+- 6, "Build it as if it is already a service": a failure says what happened and what to do, instead of a success
+  nothing backs.
+- 4, headless by design: the refusal of a run that has no record is the server's, so every client gets it.
+- 2, 3, 5, 7 and D1-D8 untouched.
+- One more read by key after an approved run (the run's own row): no new route, no hot key, no whole-partition read.
+  In the CDK baseline only the template hashes move, with the version.
+
+What it is not: not the stream side's plan step, not a change to how a run is executed or recorded once started.
+
 ## [7.233.00] - 2026-12-02
 
 (B) slice 1: in a workspace, the assistant's `search_feedback` and `get_source_run` read that workspace's own rows, and

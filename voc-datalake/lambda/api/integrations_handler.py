@@ -979,6 +979,11 @@ def _run_app_id() -> str | None:
     return app_id
 
 
+def _run_not_recorded(source: str) -> str:
+    """The 500 a Run now answers when its run row could not be written: nothing was invoked."""
+    return f"The {source} run could not be recorded, so it was not started. Try again."
+
+
 @app.post("/sources/<source>/run")
 @tracer.capture_method
 def run_source(source: str):
@@ -1002,6 +1007,10 @@ def run_source(source: str):
     `_build_ingestor_function_name`, so an arbitrary value both named a function
     to invoke and wrote a `SOURCE_RUN#<source>` partition that nothing ever reads
     or expires.
+
+    The ``running`` row is written before the ingestor is invoked, and a row that cannot be written (no aggregates
+    table, or the write fails) is a 500 (``_run_not_recorded``) with nothing invoked: an answer of success always
+    names a run ``GET /sources/status?run_status=<source>&execution_id=<id>`` finds.
 
     In a workspace: its admins. The ingestor runs in the workspace (its credentials, watermarks, breaker, raw
     objects and queued messages are the workspace's; plugins/_shared/base_ingestor.py ``run_in_workspace``): the
@@ -1038,18 +1047,22 @@ def run_source(source: str):
         fields["app_id"] = app_id
     payload = workspace_payload(fields, context)
 
-    # Create initial run status record (with the app it runs, which the status route filters on)
+    # The run's row first (with the app it runs, which the status route filters on): a run nobody can find is
+    # never started, so a row that cannot be written (no table, or the write fails) is a 500 and nothing is invoked.
+    table = _aggregates()
+    if not table:
+        logger.error("No aggregates table: the run could not be recorded", extra={"source": source})
+        raise ServiceError(_run_not_recorded(source))
     try:
-        table = _aggregates()
-        if table:
-            table_view(scope, table).put_item({
-                'pk': source_run_partition(scope, source), 'sk': execution_id,
-                'status': 'running', 'items_found': 0,
-                'started_at': now_iso(),
-                **({'app_id': app_id} if app_id else {}),
-            })
+        table_view(scope, table).put_item({
+            'pk': source_run_partition(scope, source), 'sk': execution_id,
+            'status': 'running', 'items_found': 0,
+            'started_at': now_iso(),
+            **({'app_id': app_id} if app_id else {}),
+        })
     except (ClientError, BotoCoreError) as e:
-        logger.warning(f"Failed to create run status: {e}")
+        logger.exception(f"Failed to create run status: {e}")
+        raise ServiceError(_run_not_recorded(source)) from e
 
     lambda_client = boto3.client("lambda")
     try:

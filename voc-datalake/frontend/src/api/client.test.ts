@@ -404,6 +404,16 @@ describe('the S3 import calls follow the scope they are given (7.86.00)', () => 
   it.each(S3_IMPORT_CALLS)('%s names none outside every workspace, in the workspace scope too', async (_name, call) => {
     expect(await workspaceSent(() => call('workspace'), null)).toBeUndefined()
   })
+
+  // A run is read back where it was started: an S3 import's in the deployment, inside a workspace too.
+  it("reads a source's run in the deployment's scope when asked, inside a workspace too", async () => {
+    const read = () => api.getSourceRunStatus('s3_import', { executionId: 'run_s3_import_1' }, 'deployment')
+    expect(await workspaceSent(read)).toBeUndefined()
+  })
+
+  it("reads a source's run in the current workspace by default", async () => {
+    expect(await workspaceSent(() => api.getSourceRunStatus('app_reviews_ios', { executionId: 'run_1' }))).toBe(ACME.id)
+  })
 })
 
 describe("the Data Explorer calls act in the app's workspace (lambda/api/data_explorer_handler.py)", () => {

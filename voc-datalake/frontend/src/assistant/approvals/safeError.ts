@@ -8,7 +8,7 @@
  * @module assistant/approvals/safeError
  */
 import { apiErrorStatus } from '../../api/apiErrorStatus'
-import { StaleApprovalError } from './shown'
+import { RelayedFailureError } from './shown'
 
 const SESSION_EXPIRED = 'Session expired. Please login again.'
 
@@ -28,7 +28,8 @@ export function safeErrorMessage(error: unknown): string {
     return STATUS_MESSAGES[status] ?? `The request failed (HTTP ${status}).`
   }
   if (error instanceof Error && error.message === SESSION_EXPIRED) return SESSION_EXPIRED
-  // Our own fixed sentence (no server or document text): safe to relay.
-  if (error instanceof StaleApprovalError) return error.message
+  // Our own sentence (no server or document text; at most a run id the server minted and its status route accepts):
+  // safe to relay.
+  if (error instanceof RelayedFailureError) return error.message
   return 'The action failed before the server answered.'
 }

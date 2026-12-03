@@ -87,8 +87,16 @@ export type KnowledgeRefreshShown =
   | { mode: 'start'; workflowId: string; revision: number; commit: string; language: string }
   | { mode: 'create' }
 
+/** A failure whose message is our own sentence, safe to show on the card as written (`safeErrorMessage` relays it). */
+export class RelayedFailureError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'RelayedFailureError'
+  }
+}
+
 /** Raised when the state an approval was shown against has changed; its message reaches the model. */
-export class StaleApprovalError extends Error {
+export class StaleApprovalError extends RelayedFailureError {
   constructor(message: string) {
     super(message)
     this.name = 'StaleApprovalError'
