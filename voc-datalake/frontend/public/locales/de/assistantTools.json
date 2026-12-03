@@ -310,6 +310,8 @@
       "goal": "Ziel",
       "result": {
         "label": "Ergebnis",
+        "picked": "Gewählte Option",
+        "why": "Begründung",
         "showMore": "Ganzes Ergebnis anzeigen",
         "showLess": "Weniger anzeigen",
         "none": "Dieser Schritt wurde beendet, ohne ein Ergebnis zu speichern."
@@ -325,6 +327,12 @@
       "invalid": "Dieser Plan hat Fehler und startet nicht:",
       "runsInBackground": "Mit der Freigabe laufen alle Schritte wie gezeigt im Hintergrund. Weicht eine Änderung ab oder ist ein Schritt mit „fragt erneut“ markiert, werden Sie vorher gefragt. Sie können den Browser in der Zwischenzeit schließen.",
       "think": "Analyse mit den Lesewerkzeugen dieser Seite",
+      "chooseFrom": "Wählt eine dieser freigegebenen Optionen:",
+      "choiceList": "Freigegebene Optionen",
+      "choiceFields": {
+        "feature_idea": "Feature-Idee",
+        "custom_instructions": "Persona-Anweisungen"
+      },
       "waitFor": {
         "source_run": "Wartet, bis der Import fertig ist",
         "project_job": "Wartet, bis der Projektauftrag fertig ist",

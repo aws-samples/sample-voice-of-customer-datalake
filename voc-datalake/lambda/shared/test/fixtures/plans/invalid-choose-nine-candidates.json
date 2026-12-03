@@ -1,0 +1,123 @@
+{
+  "description": "invalid choose nine candidates",
+  "ctx": {
+    "isAdmin": true,
+    "packsAllowed": [
+      "core",
+      "insights",
+      "project",
+      "forms",
+      "prioritization",
+      "scrapers",
+      "settings",
+      "memory",
+      "agents",
+      "company"
+    ]
+  },
+  "plan": {
+    "schema": "voc-plan/1",
+    "goal": "Choose the delivery feature with the most evidence, then a PR/FAQ",
+    "steps": [
+      {
+        "id": "s1",
+        "pack": "core",
+        "kind": "write",
+        "title": "Create the delivery project",
+        "write": {
+          "tool": "create_project",
+          "args": {
+            "name": "Example Air - Delivery"
+          }
+        },
+        "produces": [
+          "project_id"
+        ]
+      },
+      {
+        "id": "s2",
+        "pack": "insights",
+        "kind": "think",
+        "after": [
+          "s1"
+        ],
+        "title": "Pick the strongest feature",
+        "think": {
+          "brief": "Read the delivery reviews and pick the feature idea with the most evidence.",
+          "choose_from": [
+            {
+              "id": "option_0",
+              "feature_idea": "Idea 0"
+            },
+            {
+              "id": "option_1",
+              "feature_idea": "Idea 1"
+            },
+            {
+              "id": "option_2",
+              "feature_idea": "Idea 2"
+            },
+            {
+              "id": "option_3",
+              "feature_idea": "Idea 3"
+            },
+            {
+              "id": "option_4",
+              "feature_idea": "Idea 4"
+            },
+            {
+              "id": "option_5",
+              "feature_idea": "Idea 5"
+            },
+            {
+              "id": "option_6",
+              "feature_idea": "Idea 6"
+            },
+            {
+              "id": "option_7",
+              "feature_idea": "Idea 7"
+            },
+            {
+              "id": "option_8",
+              "feature_idea": "Idea 8"
+            }
+          ]
+        },
+        "produces": [
+          "choice",
+          "feature_idea",
+          "reason"
+        ]
+      },
+      {
+        "id": "s3",
+        "pack": "project",
+        "kind": "write",
+        "after": [
+          "s2"
+        ],
+        "title": "Write the PR/FAQ",
+        "write": {
+          "tool": "generate_document",
+          "args": {
+            "project_id": "{{s1.project_id}}",
+            "doc_type": "prfaq",
+            "title": "Delivery PR/FAQ",
+            "feature_idea": "{{s2.feature_idea}}"
+          }
+        },
+        "produces": [
+          "job_id"
+        ]
+      }
+    ]
+  },
+  "valid": false,
+  "errors": [
+    {
+      "step": "s2",
+      "field": "think.choose_from"
+    }
+  ],
+  "needs_args_schema": false
+}

@@ -34,9 +34,42 @@ function stepAction(step: PlanStep, t: Translate): string {
   return t('preview.plan.think')
 }
 
+type ThinkStep = Extract<PlanStep, { kind: 'think' }>
+const CHOICE_TEXT_FIELDS = ['feature_idea', 'custom_instructions'] as const
+
+/** A choosing step's approved options, each in full: the exact texts the step may pick from. */
+function ChoiceList({ candidates }: Readonly<{ candidates: NonNullable<ThinkStep['think']['choose_from']> }>) {
+  const { t } = useTranslation('assistantTools')
+  return (
+    <div className="space-y-1">
+      <p className="text-[12px] text-muted">{t('preview.plan.chooseFrom')}</p>
+      <ul className="space-y-1" aria-label={t('preview.plan.choiceList')}>
+        {candidates.map((candidate) => (
+          <li key={candidate.id} data-choice={candidate.id} className="rounded-md border border-border bg-bg p-1.5">
+            <span className="font-mono text-[12px] text-text-strong">{candidate.id}</span>
+            {CHOICE_TEXT_FIELDS.map((field) => (candidate[field] === undefined ? null : (
+              <div key={field} className="text-[12px]">
+                <span className="text-muted">{t(`preview.plan.choiceFields.${field}`)}</span>
+                <p className="whitespace-pre-wrap text-text">{candidate[field]}</p>
+              </div>
+            )))}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function ThinkBody({ step }: Readonly<{ step: ThinkStep }>) {
+  const brief = <p className="whitespace-pre-wrap text-[13px] text-text">{step.think.brief}</p>
+  const candidates = step.think.choose_from
+  if (candidates === undefined) return brief
+  return <div className="space-y-1.5">{brief}<ChoiceList candidates={candidates} /></div>
+}
+
 function StepBody({ step, numberOf }: Readonly<{ step: PlanStep; numberOf: StepNumberOf }>) {
   const { t } = useTranslation('assistantTools')
-  if (step.kind === 'think') return <p className="whitespace-pre-wrap text-[13px] text-text">{step.think.brief}</p>
+  if (step.kind === 'think') return <ThinkBody step={step} />
   // A wait's kind is already its action line; its ids and timeout are the rows.
   const args: Record<string, unknown> = step.kind === 'write'
     ? step.write.args

@@ -310,6 +310,8 @@
       "goal": "목표",
       "result": {
         "label": "결과",
+        "picked": "선택한 옵션",
+        "why": "이유",
         "showMore": "전체 결과 보기",
         "showLess": "간단히 보기",
         "none": "이 단계는 결과를 저장하지 않고 끝났습니다."
@@ -325,6 +327,12 @@
       "invalid": "이 계획에는 문제가 있어 시작되지 않습니다:",
       "runsInBackground": "승인하면 표시된 대로 모든 단계가 백그라운드에서 실행됩니다. 내용이 다른 변경이나 “다시 묻습니다”로 표시된 단계는 먼저 확인합니다. 그동안 브라우저를 닫아도 됩니다.",
       "think": "이 페이지의 읽기 전용 도구로 분석",
+      "chooseFrom": "승인된 다음 옵션 중 하나를 선택합니다:",
+      "choiceList": "승인된 옵션",
+      "choiceFields": {
+        "feature_idea": "기능 아이디어",
+        "custom_instructions": "페르소나 지침"
+      },
       "waitFor": {
         "source_run": "가져오기가 끝날 때까지 대기",
         "project_job": "프로젝트 작업이 끝날 때까지 대기",

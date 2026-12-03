@@ -6,22 +6,11 @@ tool's output, could be any run the approver never saw started; another agent's 
 exists. Both are refused at validation, before the plan is approved.
 """
 import copy
-import json
-from pathlib import Path
 
 from shared.plan_schema import validate_plan
-
-PLANS = Path(__file__).parent / 'fixtures' / 'plans'
-ALL_PACKS = ['core', 'insights', 'project', 'forms', 'prioritization', 'scrapers', 'settings', 'memory', 'agents',
-             'company']
-
-
-def _fixture(name: str) -> dict:
-    return json.loads((PLANS / f'{name}.json').read_text(encoding='utf-8'))['plan']
-
-
-def _errors(plan: dict) -> list[dict]:
-    return validate_plan(plan, is_admin=True, packs_allowed=ALL_PACKS)[1]
+from shared.test.plan_rule_kit import ALL_PACKS
+from shared.test.plan_rule_kit import errors_of as _errors
+from shared.test.plan_rule_kit import fixture as _fixture
 
 
 def test_a_wait_on_the_run_its_run_agent_step_started_is_valid():

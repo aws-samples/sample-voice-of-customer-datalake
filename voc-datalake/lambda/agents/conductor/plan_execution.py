@@ -29,7 +29,13 @@ from shared.agents_store import iso
 from shared.logging import logger
 from shared.memory_policy import redact_personal_data
 from shared.plan_canonical import FINGERPRINT_RE, CanonicalJsonError, canonical_write_fingerprint
-from shared.plan_schema import CARD_ONLY_WRITE_TOOLS, NEVER_PREAPPROVABLE_TOOLS, THINK_DEFAULT_OUTPUT
+from shared.plan_schema import (
+    CANDIDATE_ID_RE,
+    CANDIDATE_TEXT_LIMITS,
+    CARD_ONLY_WRITE_TOOLS,
+    NEVER_PREAPPROVABLE_TOOLS,
+    THINK_DEFAULT_OUTPUT,
+)
 
 NOT_RUN: Final = {'run': False}
 MAX_PENDING_JSON_CHARS: Final = 32_000
@@ -167,6 +173,45 @@ def _not_the_approved_write(state: PlanState, step_id: str, fingerprint: object)
     return approved is not None and (not isinstance(fingerprint, str) or fingerprint != approved.get('fingerprint'))
 
 
+def _candidates(definition: Mapping[str, Any]) -> list[dict[str, Any]] | None:
+    """A choosing step's approved candidates (its ``think.choose_from``), else None."""
+    think = definition.get('think') if definition.get('kind') == 'think' else None
+    found = think.get('choose_from') if isinstance(think, dict) else None
+    return [c for c in found if isinstance(c, dict)] if isinstance(found, list) else None
+
+
+def _chosen(definition: Mapping[str, Any], raw: object) -> tuple[dict[str, Any] | None, str | None]:
+    """A choosing step's answer checked against the candidates the user approved: ``(candidate, None)`` when its
+    ``choice`` is one of their ids and every text it produces is, byte for byte, that candidate's; else
+    ``(None, why)``. ``(None, None)`` for any other step."""
+    candidates = _candidates(definition)
+    if candidates is None:
+        return None, None
+    answer = raw if isinstance(raw, dict) else {}
+    choice = answer.get('choice')
+    chosen = next((c for c in candidates if isinstance(choice, str) and c.get('id') == choice), None)
+    if chosen is None:
+        if not isinstance(choice, str) or CANDIDATE_ID_RE.fullmatch(choice) is None:
+            return None, 'The choosing step picked an option that is not on its approved list.'  # model text (feedback can steer it) is never quoted
+        return None, f'The choosing step picked {choice}, which is not one of its approved options.'
+    for name in _declared(definition):
+        if name in CANDIDATE_TEXT_LIMITS and answer.get(name) != chosen.get(name):
+            return None, f'The choosing step answered text that is not the approved {name} of {choice}.'
+    return chosen, None
+
+
+def _choice_outputs(definition: Mapping[str, Any], chosen: Mapping[str, Any], raw: object,
+                    outputs: dict[str, str]) -> dict[str, str]:
+    """The stored outputs of a checked pick: the definition's own texts it declared (approved, not model, text: kept
+    as they are), and always its id and the model's redacted reason, whatever it declared: the row is the record of
+    which approved option was picked and why, and the finished step labels it."""
+    declared = _declared(definition)
+    exact = {name: str(chosen[name]) for name in CANDIDATE_TEXT_LIMITS if name in declared and name in chosen}
+    reason = raw.get('reason') if isinstance(raw, dict) else None
+    why = _output_text(definition, reason) if isinstance(reason, str) else ''
+    return {**outputs, **exact, 'choice': str(chosen['id']), **({'reason': why} if why else {})}
+
+
 def _record_done(state: PlanState, step_id: str, result: Mapping[str, Any]) -> Recorded:
     if _ran_unapproved(state, step_id):
         logger.error('Plan step reported a never-pre-approvable write as done without approval',
@@ -178,7 +223,15 @@ def _record_done(state: PlanState, step_id: str, result: Mapping[str, Any]) -> R
                      extra={'plan_id': state.plan_id, 'step_id': step_id})
         return _record_failed(state, step_id, 'The write that ran is not the one you approved.')
     definition = state.definitions[step_id]
+    chosen, refusal = _chosen(definition, result.get('outputs'))
+    if refusal is not None:
+        # A pick outside the approved list, or text that is not the approved candidate's: never recorded, never used.
+        logger.error('A choosing step answered outside its approved candidates',
+                     extra={'plan_id': state.plan_id, 'step_id': step_id})
+        return _record_failed(state, step_id, refusal)
     outputs = _outputs(definition, result.get('outputs'))
+    if chosen is not None:
+        outputs = _choice_outputs(definition, chosen, result.get('outputs'), outputs)
     if definition.get('kind') == 'think' and not outputs:
         return _record_failed(state, step_id, EMPTY_THINK_ERROR)
     sets: dict[str, Any] = {'status': ps.STEP_DONE, 'finished_at': iso(state.now), 'outputs': outputs}

@@ -4,7 +4,8 @@
  * A plan is a small DAG of steps. Each step runs with exactly ONE pack's tools:
  *   - `write`: one write tool with declared arguments;
  *   - `wait`:  polls a background job (`source_run`, `project_job`, `scraper_run`, `agent_run`);
- *   - `think`: a read-only agent with the pack's server tools and a brief.
+ *   - `think`: a read-only agent with the pack's server tools and a brief; with `choose_from`, a choosing step
+ *     that picks one of 2-8 approved candidates (choice-rules.ts), its outputs their own text.
  *
  * Argument values are literals, references `{{<step>.<output>}}` to an earlier
  * step's recorded output, or `{{free}}` (a FREE_TEXT_FIELDS field the runner lets
@@ -47,6 +48,12 @@ export const PLAN_FIELD_LIMITS = {
   /** Canonical JSON of the whole plan (one DynamoDB item with room for status). */
   planJsonChars: 64_000,
   waitTimeoutMinutesMax: 1440,
+  /** A choosing step's candidates (each the text of one field: the tools' own bounds, as no literal check sees a
+   * value a reference fills). */
+  candidatesMin: 2,
+  candidatesMax: 8,
+  featureIdeaChars: 4000,
+  customInstructionsChars: 2000,
 } as const;
 
 /** `pl_<12 hex>`; cannot collide with agent ids (`ag_…`). */
@@ -59,6 +66,17 @@ export const FREE_PLACEHOLDER = '{{free}}';
 /** A literal id inside a `wait` (the charset of `idSchema`: no `/`, `?`, `#`, `%`), or a reference. */
 export const WAIT_VALUE_RE = /^(?:[\w.:-]{1,128}|\{\{s\d{1,3}\.[a-z_]{1,32}\}\})$/;
 export const SOURCE_ID_RE = /^[a-z0-9_]{1,64}$/;
+/** A choosing step's candidate id (`refunds`, `option_2`). */
+export const CANDIDATE_ID_RE = /^[a-z0-9_]{1,32}$/;
+
+/** The only write fields a choosing step's text may fill, each from the output of the same name: the generation
+ * scopes, which are otherwise literal only. */
+export const CHOICE_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  generate_document: ['feature_idea'],
+  generate_personas: ['custom_instructions'],
+};
+/** What a choosing step may produce: the chosen id, the chosen candidate's texts, and the model's reason. */
+export const CHOICE_OUTPUTS = ['choice', 'feature_idea', 'custom_instructions', 'reason'] as const;
 
 export const PLAN_STEP_KINDS = ['write', 'wait', 'think'] as const;
 export const PLAN_WAIT_KINDS = ['source_run', 'project_job', 'scraper_run', 'agent_run'] as const;
@@ -210,6 +228,14 @@ const planWaitSchema = z.discriminatedUnion('for', [
   z.strictObject({ for: z.literal('agent_run'), agent_id: waitRef, run_id: waitRef, timeout_minutes: timeoutMinutes }),
 ]);
 
+/** One approved candidate of a choosing step: an id and the text of at least one of the CHOICE_FIELDS fields. */
+const candidateSchema = z.strictObject({
+  id: z.string().regex(CANDIDATE_ID_RE, 'must be 1-32 of a-z, 0-9 and _'),
+  feature_idea: z.string().trim().min(1).max(PLAN_FIELD_LIMITS.featureIdeaChars).optional(),
+  custom_instructions: z.string().trim().min(1).max(PLAN_FIELD_LIMITS.customInstructionsChars).optional(),
+}).refine((candidate) => candidate.feature_idea !== undefined || candidate.custom_instructions !== undefined,
+  'must carry a feature_idea or custom_instructions');
+
 const planStepSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     ...stepBase,
@@ -223,7 +249,10 @@ const planStepSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     ...stepBase,
     kind: z.literal('think'),
-    think: z.strictObject({ brief: z.string().trim().min(1).max(PLAN_FIELD_LIMITS.briefChars) }),
+    think: z.strictObject({
+      brief: z.string().trim().min(1).max(PLAN_FIELD_LIMITS.briefChars),
+      choose_from: z.array(candidateSchema).min(PLAN_FIELD_LIMITS.candidatesMin).max(PLAN_FIELD_LIMITS.candidatesMax).optional(),
+    }),
   }),
 ]);
 

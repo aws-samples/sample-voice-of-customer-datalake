@@ -1,12 +1,12 @@
 ---
 item: 7.246.00
 test: voc-datalake/lambda/stream/src/assistant/plan/wait-rules.test.ts::agent_run waits > reports a run step naming no agent as the Python mirror does
-digest: e643678c6d00bfeafa03729059eacca04bd2ad3a2719ed4fe8e3cd2b226906fb
+digest: 16aefcd4d4b2cdd74b3d8fea7c0617542bfb3d6dcb7bd3156e154acad94fcd77
 verdict: ACCEPT
-evaluator: voc-eval/157
+evaluator: voc-eval/159
 author: voc-mp-e/author
-sha: 033be5937
-tree: de2394c9448c1b662943976a0dcc5a92b72b6dd6
+sha: 4f8698fd3
+tree: 803fa8e8845aba09139fd1d553c0a14dfc71f7e0
 checks:
   tests_item: true
   real_path: true
@@ -49,7 +49,7 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/plan/wait-rules.ts b/voc-d
 ## Red
 
 ```
-     × reports a run step naming no agent as the Python mirror does 12ms
+     × reports a run step naming no agent as the Python mirror does 8ms
  Test Files  1 failed (1)
       Tests  1 failed | 4 skipped (5)
  FAIL  src/assistant/plan/wait-rules.test.ts > agent_run waits > reports a run step naming no agent as the Python mirror does
@@ -58,7 +58,7 @@ AssertionError: expected [ { step: 's2', …(2) } ] to strictly equal [ { step: 
 + Received
 -     "message": "an agent_run wait must name the agent step s1 runs ()",
 +     "message": "an agent_run wait must name the agent step s1 runs (undefined)",
- ❯ src/assistant/plan/wait-rules.test.ts:62:31
+ ❯ src/assistant/plan/wait-rules.test.ts:53:31
 ```
 
 The failure is the test's own expectation, shown above.
@@ -68,19 +68,19 @@ The failure is the test's own expectation, shown above.
 After `wait-rules.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/assistant/plan/wait-rules.test.ts > agent_run waits > reports a run step naming no agent as the Python mirror does 6ms
+ ✓ src/assistant/plan/wait-rules.test.ts > agent_run waits > reports a run step naming no agent as the Python mirror does 4ms
  Test Files  1 passed (1)
       Tests  1 passed | 4 skipped (5)
 ```
 
 ```
- ✓ src/assistant/plan/wait-rules.test.ts > agent_run waits > reports a run step naming no agent as the Python mirror does 9ms
+ ✓ src/assistant/plan/wait-rules.test.ts > agent_run waits > reports a run step naming no agent as the Python mirror does 4ms
  Test Files  1 passed (1)
       Tests  1 passed | 4 skipped (5)
 ```
 
 ```
- ✓ src/assistant/plan/wait-rules.test.ts > agent_run waits > reports a run step naming no agent as the Python mirror does 11ms
+ ✓ src/assistant/plan/wait-rules.test.ts > agent_run waits > reports a run step naming no agent as the Python mirror does 4ms
  Test Files  1 passed (1)
       Tests  1 passed | 4 skipped (5)
 ```

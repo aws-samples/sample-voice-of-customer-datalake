@@ -5,16 +5,18 @@
  * reads (`list_users`, `get_user_access`: the directory never reaches a plan's
  * model, so voc-plan-step holds no Users API grant), and admin-only reads only
  * for an admin approver. Its final text is the step's output,
- * keyed by `produces[0]` (default `THINK_DEFAULT_OUTPUT`, `summary`).
+ * keyed by `produces[0]` (default `THINK_DEFAULT_OUTPUT`, `summary`). A choosing step (`choose_from`) ends instead
+ * when the model picks one of its approved candidates (choose.ts); a final text without a pick fails it.
  */
-import type { ContentBlock, Message, ToolResultContentBlock } from '@aws-sdk/client-bedrock-runtime';
+import type { ContentBlock, Message, Tool, ToolResultContentBlock } from '@aws-sdk/client-bedrock-runtime';
 import { ADMIN_ONLY_PACKS, ADMIN_ONLY_SERVER_TOOLS } from '../assistant/contract.js';
 import { THINK_DEFAULT_OUTPUT } from '../assistant/plan/outputs.js';
 import type { PlanStep } from '../assistant/plan/schema.js';
 import type { AssistantRunContext, ServerToolDefinition } from '../assistant/types.js';
 import { describeToolError } from '../assistant/tools/errors.js';
-import { failed, type PlanStepResult } from './event.js';
+import { failed, finalFailure, type PlanStepResult } from './event.js';
 import { answerText } from '../bedrock/answer-text.js';
+import { choiceAnswer, chooseTool, choosingBrief, pickIn } from './choose.js';
 import { converseCommand, type PlanStepDeps } from './deps.js';
 
 const MAX_THINK_ROUNDS = 8;
@@ -69,19 +71,32 @@ export interface ThinkInput {
   modelId: string;
 }
 
+type Candidates = NonNullable<ThinkStep['think']['choose_from']>;
+
 interface Loop {
   input: ThinkInput;
-  tools: ServerToolDefinition[];
   byName: ReadonlyMap<string, ServerToolDefinition>;
+  /** The read tools' specs, and a choosing step's pick tool. */
+  specs: Tool[];
+  candidates: Candidates | undefined;
+}
+
+/** A choosing step's end: the pick's answer, a final failure for a last turn without one, or undefined (go on). */
+function choosingEnd(candidates: Candidates, content: readonly ContentBlock[], stopReason: string | undefined): PlanStepResult | undefined {
+  const pick = pickIn(content);
+  if (pick !== undefined) return choiceAnswer(candidates, pick);
+  return stopReason === 'tool_use' ? undefined : finalFailure('The choosing step ended without picking one of its approved options.');
 }
 
 async function round(deps: PlanStepDeps, loop: Loop, messages: readonly Message[], index: number): Promise<PlanStepResult> {
   if (index >= MAX_THINK_ROUNDS) return failed(`The analysis step did not finish within ${MAX_THINK_ROUNDS} tool rounds.`);
   const { input } = loop;
   const output = await deps.converse(converseCommand({
-    modelId: input.modelId, system: system(input.context), messages: [...messages], maxTokens: MAX_THINK_TOKENS, tools: loop.tools.map((tool) => tool.spec),
+    modelId: input.modelId, system: system(input.context), messages: [...messages], maxTokens: MAX_THINK_TOKENS, tools: loop.specs,
   }));
   const content = output.output?.message?.content ?? [];
+  const chosen = loop.candidates === undefined ? undefined : choosingEnd(loop.candidates, content, output.stopReason);
+  if (chosen !== undefined) return chosen;
   if (output.stopReason !== 'tool_use') {
     const text = answerText(output);
     if (text === '') return failed('The analysis step produced no text.');
@@ -94,6 +109,9 @@ async function round(deps: PlanStepDeps, loop: Loop, messages: readonly Message[
 /** Run the step's agent loop; the final text is the output. */
 export async function runThinkStep(deps: PlanStepDeps, input: ThinkInput): Promise<PlanStepResult> {
   const tools = thinkTools(deps, input.step.pack, input.ctx.isAdmin);
-  const loop: Loop = { input, tools, byName: new Map(tools.map((tool) => [tool.name, tool])) };
-  return round(deps, loop, [{ role: 'user', content: [{ text: input.step.think.brief }] }], 0);
+  const { brief, choose_from: candidates } = input.step.think;
+  const specs = [...tools.map((tool) => tool.spec), ...(candidates === undefined ? [] : [chooseTool(candidates)])];
+  const loop: Loop = { input, byName: new Map(tools.map((tool) => [tool.name, tool])), specs, candidates };
+  const text = candidates === undefined ? brief : choosingBrief(brief, candidates);
+  return round(deps, loop, [{ role: 'user', content: [{ text }] }], 0);
 }

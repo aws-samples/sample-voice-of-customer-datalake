@@ -9,7 +9,10 @@
  */
 import { ADMIN_ONLY_CLIENT_TOOLS, ADMIN_ONLY_PACKS, ADMIN_ONLY_SERVER_TOOLS, PLAN_TOOL_NAMES, SERVER_TOOLS, TOOL_PACKS } from '../contract.js';
 import {
+  CANDIDATE_ID_RE,
   CARD_ONLY_WRITE_TOOLS,
+  CHOICE_FIELDS,
+  CHOICE_OUTPUTS,
   FREE_PLACEHOLDER,
   FREE_TEXT_FIELDS,
   NEVER_PREAPPROVABLE_TOOLS,
@@ -46,6 +49,7 @@ function planContract(): Record<string, unknown> {
       reference: REFERENCE_RE.source,
       wait_value: WAIT_VALUE_RE.source,
       source_id: SOURCE_ID_RE.source,
+      candidate_id: CANDIDATE_ID_RE.source,
     },
     free_placeholder: FREE_PLACEHOLDER,
     think_default_output: THINK_DEFAULT_OUTPUT,
@@ -62,6 +66,8 @@ function planContract(): Record<string, unknown> {
     never_preapprovable_tools: NEVER_PREAPPROVABLE_TOOLS,
     card_only_write_tools: CARD_ONLY_WRITE_TOOLS,
     free_text_fields: FREE_TEXT_FIELDS,
+    choice_fields: CHOICE_FIELDS,
+    choice_outputs: CHOICE_OUTPUTS,
   };
 }
 

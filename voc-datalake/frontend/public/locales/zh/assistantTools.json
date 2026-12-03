@@ -310,6 +310,8 @@
       "goal": "目标",
       "result": {
         "label": "结果",
+        "picked": "选中的选项",
+        "why": "原因",
         "showMore": "显示完整结果",
         "showLess": "收起",
         "none": "此步骤已结束，但没有保存任何结果。"
@@ -325,6 +327,12 @@
       "invalid": "此计划存在问题,无法启动:",
       "runsInBackground": "批准后,每个步骤都会按所示内容在后台运行。任何不一致的写入,以及标记为“会再次询问”的步骤,都会先征求你的确认。期间你可以关闭浏览器。",
       "think": "使用此页面的只读工具进行分析",
+      "chooseFrom": "从以下已批准的选项中选择一个:",
+      "choiceList": "已批准的选项",
+      "choiceFields": {
+        "feature_idea": "功能构想",
+        "custom_instructions": "用户画像说明"
+      },
       "waitFor": {
         "source_run": "等待导入完成",
         "project_job": "等待项目任务完成",

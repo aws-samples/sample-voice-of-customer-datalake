@@ -318,6 +318,8 @@
       "goal": "Objetivo",
       "result": {
         "label": "Resultado",
+        "picked": "Opção escolhida",
+        "why": "Por quê",
         "showMore": "Mostrar o resultado completo",
         "showLess": "Mostrar menos",
         "none": "Esta etapa terminou sem guardar nenhum resultado."
@@ -333,6 +335,12 @@
       "invalid": "Este plano tem problemas e não será iniciado:",
       "runsInBackground": "Ao aprovar, cada etapa é executada em segundo plano, como mostrado. Uma alteração diferente, ou uma etapa marcada “perguntará de novo”, pede sua confirmação antes. Enquanto isso, você pode fechar o navegador.",
       "think": "Análise com as ferramentas somente leitura desta página",
+      "chooseFrom": "Escolhe uma destas opções aprovadas:",
+      "choiceList": "Opções aprovadas",
+      "choiceFields": {
+        "feature_idea": "Ideia de funcionalidade",
+        "custom_instructions": "Instruções para as personas"
+      },
       "waitFor": {
         "source_run": "Aguarda a importação terminar",
         "project_job": "Aguarda a tarefa do projeto terminar",

@@ -3,22 +3,13 @@
  * test_plan_wait_rules.py): it waits for the run a `run_agent` step it runs after started, of that step's agent.
  */
 import { describe, expect, it } from 'vitest';
-import { PLAN_FIXTURES } from './plan-fixtures.js';
+import { ALL, errorsOf, fixture as kitFixture } from './plan-rule-fixtures.js';
 import { validatePlan } from './validate.js';
 
 type Step = { id: string; after?: string[]; write?: { tool: string; args: Record<string, unknown> }; wait?: Record<string, unknown> };
 type Plan = { steps: Step[] };
 
-const ALL = { isAdmin: true, packsAllowed: ['core', 'insights', 'project', 'forms', 'prioritization', 'scrapers', 'settings', 'memory', 'agents', 'company'] } as const;
-
-function fixture(name: string): Plan {
-  return structuredClone(PLAN_FIXTURES.find((candidate) => candidate.name === name)?.plan) as Plan;
-}
-
-function errorsOf(plan: unknown): { step?: string; field?: string; message: string }[] {
-  const result = validatePlan(plan, ALL);
-  return result.ok ? [] : result.errors;
-}
+const fixture = (name: string): Plan => kitFixture(name) as Plan;
 
 /** The valid fixture with the agent created by the plan (s0) and named by reference in the run and the wait. */
 function withCreatedAgent(waitAgent: string): Plan {

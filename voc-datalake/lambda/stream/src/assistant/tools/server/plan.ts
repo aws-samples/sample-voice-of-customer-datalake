@@ -21,7 +21,7 @@ import { AssistantToolError } from '../errors.js';
 import { isRecord } from '../../../lib/is-record.js';
 import { jsonResult } from '../format.js';
 import { parseToolInput, toolSpec } from '../spec.js';
-import { FREE_TEXT_FIELDS, NEVER_PREAPPROVABLE_TOOLS, PLAN_CONTROL_TOOLS, PLAN_ID_RE, PLAN_LIMITS } from '../../plan/schema.js';
+import { FREE_TEXT_FIELDS, NEVER_PREAPPROVABLE_TOOLS, PLAN_CONTROL_TOOLS, PLAN_FIELD_LIMITS, PLAN_ID_RE, PLAN_LIMITS } from '../../plan/schema.js';
 import { THINK_DEFAULT_OUTPUT } from '../../plan/outputs.js';
 import { seg, serverTool } from './common.js';
 
@@ -72,6 +72,11 @@ const PLAN_RULES = [
     + ' | agent_run {agent_id, run_id: "{{sN.run_id}}" of a run_agent step this one runs after, agent_id exactly that step\'s}}}'
     + ` (at most ${PLAN_LIMITS.waits});`,
   `kind "think" {think: {brief}} — a read-only agent with its pack's read tools; its result text is the output "${THINK_DEFAULT_OUTPUT}" unless produces names it (at most ${PLAN_LIMITS.thinks}).`,
+  'To let a think step pick among options you write out, add choose_from: [{id: "refunds", feature_idea: "..."}, ...] '
+    + `(${PLAN_FIELD_LIMITS.candidatesMin}-${PLAN_FIELD_LIMITS.candidatesMax} candidates, ids a-z 0-9 _, each a feature_idea and/or custom_instructions, `
+    + 'every one shown to the user and approved as written); it produces choice, feature_idea, custom_instructions, reason, '
+    + 'and {{sN.feature_idea}} may fill only generate_document.feature_idea, {{sN.custom_instructions}} only '
+    + 'generate_personas.custom_instructions (the picked candidate\u2019s own text, never the model\u2019s).',
   `At most ${PLAN_LIMITS.steps} steps. Arg values: literals (shown to the user and approved as-is), "{{s2.project_id}}" `
     + '(an output of a step this one runs after), or "{{free}}" (only on a free: field; written at run time).',
   'Outputs a write produces: project_id, job_id, execution_id, app_config_id, source_platform (create_app_connector: the source '

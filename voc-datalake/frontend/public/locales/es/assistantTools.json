@@ -318,6 +318,8 @@
       "goal": "Objetivo",
       "result": {
         "label": "Resultado",
+        "picked": "Opción elegida",
+        "why": "Por qué",
         "showMore": "Mostrar el resultado completo",
         "showLess": "Mostrar menos",
         "none": "Este paso terminó sin guardar ningún resultado."
@@ -333,6 +335,12 @@
       "invalid": "Este plan tiene problemas y no se iniciará:",
       "runsInBackground": "Al aprobar, cada paso se ejecuta en segundo plano tal como se muestra. Si un cambio difiere, o un paso está marcado con «volverá a preguntar», se te consulta antes. Mientras tanto puedes cerrar el navegador.",
       "think": "Análisis con las herramientas de solo lectura de esta página",
+      "chooseFrom": "Elige una de estas opciones aprobadas:",
+      "choiceList": "Opciones aprobadas",
+      "choiceFields": {
+        "feature_idea": "Idea de funcionalidad",
+        "custom_instructions": "Instrucciones para las personas"
+      },
       "waitFor": {
         "source_run": "Espera a que termine la importación",
         "project_job": "Espera a que termine la tarea del proyecto",

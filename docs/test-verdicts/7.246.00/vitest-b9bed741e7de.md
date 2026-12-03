@@ -1,12 +1,12 @@
 ---
 item: 7.246.00
 test: voc-datalake/lambda/stream/src/assistant/plan/wait-rules.test.ts::agent_run waits > names an agent the plan creates by the same reference the run step uses
-digest: e643678c6d00bfeafa03729059eacca04bd2ad3a2719ed4fe8e3cd2b226906fb
+digest: 16aefcd4d4b2cdd74b3d8fea7c0617542bfb3d6dcb7bd3156e154acad94fcd77
 verdict: ACCEPT
-evaluator: voc-eval/157
+evaluator: voc-eval/159
 author: voc-mp-e/author
-sha: 033be5937
-tree: de2394c9448c1b662943976a0dcc5a92b72b6dd6
+sha: 4f8698fd3
+tree: 803fa8e8845aba09139fd1d553c0a14dfc71f7e0
 checks:
   tests_item: true
   real_path: true
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/plan/wait-rules.ts b/voc-d
 ## Red
 
 ```
-     × names an agent the plan creates by the same reference the run step uses 10ms
+     × names an agent the plan creates by the same reference the run step uses 9ms
  Test Files  1 failed (1)
       Tests  1 failed | 4 skipped (5)
  FAIL  src/assistant/plan/wait-rules.test.ts > agent_run waits > names an agent the plan creates by the same reference the run step uses
@@ -61,7 +61,7 @@ AssertionError: expected [] to strictly equal [ 'wait.agent_id' ]
 -   "wait.agent_id",
 - ]
 + []
- ❯ src/assistant/plan/wait-rules.test.ts:69:81
+ ❯ src/assistant/plan/wait-rules.test.ts:60:81
 ```
 
 The failure is the test's own expectation, shown above.
@@ -71,19 +71,19 @@ The failure is the test's own expectation, shown above.
 After `wait-rules.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/assistant/plan/wait-rules.test.ts > agent_run waits > names an agent the plan creates by the same reference the run step uses 7ms
+ ✓ src/assistant/plan/wait-rules.test.ts > agent_run waits > names an agent the plan creates by the same reference the run step uses 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 4 skipped (5)
 ```
 
 ```
- ✓ src/assistant/plan/wait-rules.test.ts > agent_run waits > names an agent the plan creates by the same reference the run step uses 8ms
+ ✓ src/assistant/plan/wait-rules.test.ts > agent_run waits > names an agent the plan creates by the same reference the run step uses 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 4 skipped (5)
 ```
 
 ```
- ✓ src/assistant/plan/wait-rules.test.ts > agent_run waits > names an agent the plan creates by the same reference the run step uses 8ms
+ ✓ src/assistant/plan/wait-rules.test.ts > agent_run waits > names an agent the plan creates by the same reference the run step uses 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 4 skipped (5)
 ```

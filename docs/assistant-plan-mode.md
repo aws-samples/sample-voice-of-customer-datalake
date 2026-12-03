@@ -107,7 +107,7 @@ Step kinds:
 |---|---|---|---|
 | `write` | exactly one write tool with its declared arguments | no, unless it has `{{free}}` fields | most steps |
 | `wait` | polls a background job until done, failed or timed out | no | `source_run` (`SOURCE_RUN#{source}` rows written by `POST /sources/{source}/run`; `WS#{ws}#SOURCE_RUN#{source}` for a plan approved in a workspace, since 7.29.00), `project_job` (`voc-jobs`, the deployment's), `scraper_run` (likewise in the plan's workspace), `agent_run` (`AGENT#{agent_id}` / `RUN#{run_id}` in `voc-agents`, the deployment's: the run a `run_agent` step it runs after started, `run_id` as `{{sN.run_id}}` and `agent_id` exactly that step's; a run waiting for a person's answer stays pending until the timeout, which names the run; a run a person stopped fails the wait; a plan approved in a workspace refuses to wait for one, as runs are outside workspaces only) |
-| `think` | a focused agent with read-only server tools and the step's brief | yes | produces text (summaries, findings) for later `{{free}}` fields |
+| `think` | a focused agent with read-only server tools and the step's brief | yes | produces text (summaries, findings) for later `{{free}}` fields; with `choose_from`, a choosing step that picks one of 2-8 approved candidates (below) |
 
 Argument values in a `write`:
 
@@ -146,8 +146,24 @@ schema accepts.
 
 `generate_personas.custom_instructions`, `generate_document.feature_idea` and `merge_documents.instructions` decide
 what a job writes about, so they are always **literals** you approve on the plan card. Neither `{{free}}` nor a
-think step's output can fill them. The assistant is told to name the plan's subject in them, for example
-`custom_instructions: "Example Air customers, from the ExampleAir iOS app reviews only"`.
+think step's text can fill them. The assistant is told to name the plan's subject in them, for example
+`custom_instructions: "Example Air customers, from the ExampleAir iOS app reviews only"`. The one exception, for
+`generate_document.feature_idea` and `generate_personas.custom_instructions` only, is a choosing step's pick among
+texts you approved on the card.
+
+A **choosing step** is a `think` step with `choose_from`: 2-8 candidates, each an id (`a-z`, `0-9`, `_`, at most 32)
+and a `feature_idea` (at most 4000 characters) and/or `custom_instructions` (at most 2000), with no `{{` or `}}`. The
+plan card shows every candidate in full. At run time the step reads with its tools, then picks one candidate by its id
+through a `choose_candidate` tool whose ids are an enum (`plan-step/choose.ts`). It produces `choice` (the id), the
+picked candidate's own texts (at least one) and `reason` (the model's one-line why). `{{sN.feature_idea}}` may fill
+only `generate_document.feature_idea`, `{{sN.custom_instructions}}` only `generate_personas.custom_instructions`, each
+whole, `reason` only a free-text field, and `choice` nothing; only a choosing step may produce `choice`
+(`plan/choice-rules.ts` and its Python mirror). Before the answer is recorded, the conductor checks it against the
+definition: the choice must be one of the ids, and each text byte for byte the picked candidate's. A pick outside the
+list, edited text or no pick fails the step for good, so the write that would have used it is skipped
+(`agents/conductor/plan_execution.py`). What it stores is the definition's own text, so a later step gets exactly what
+you approved, and always the choice and (when the model gave one) the reason; the finished step shows the option
+picked, its text and the reason, each labelled and shown as written.
 
 The feedback a job reads is pinned with `sources` (optional on `generate_personas`, body `sources`, and on
 `generate_document`, body `feedback_sources`; at most 20 ids; omitted means every source you can see). Values are

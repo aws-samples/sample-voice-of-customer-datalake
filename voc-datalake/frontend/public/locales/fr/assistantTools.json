@@ -318,6 +318,8 @@
       "goal": "Objectif",
       "result": {
         "label": "Résultat",
+        "picked": "Option choisie",
+        "why": "Pourquoi",
         "showMore": "Afficher le résultat complet",
         "showLess": "Afficher moins",
         "none": "Cette étape s’est terminée sans enregistrer de résultat."
@@ -333,6 +335,12 @@
       "invalid": "Ce plan comporte des problèmes et ne démarrera pas :",
       "runsInBackground": "En approuvant, chaque étape s’exécute en arrière-plan comme indiqué. Une modification qui diffère, ou une étape marquée « redemandera », vous est soumise d’abord. Vous pouvez fermer le navigateur entre-temps.",
       "think": "Analyse avec les outils en lecture seule de cette page",
+      "chooseFrom": "Choisit l’une de ces options approuvées :",
+      "choiceList": "Options approuvées",
+      "choiceFields": {
+        "feature_idea": "Idée de fonctionnalité",
+        "custom_instructions": "Instructions pour les personas"
+      },
       "waitFor": {
         "source_run": "Attend la fin de l’import",
         "project_job": "Attend la fin de la tâche du projet",

@@ -310,6 +310,8 @@
       "goal": "Goal",
       "result": {
         "label": "Result",
+        "picked": "Picked option",
+        "why": "Why",
         "showMore": "Show the full result",
         "showLess": "Show less",
         "none": "This step finished without storing a result."
@@ -325,6 +327,12 @@
       "invalid": "This plan has problems and will not start:",
       "runsInBackground": "Approving runs every step in the background, as shown. A change to any write, and every step marked “will ask again”, asks you first. You can close the browser meanwhile.",
       "think": "Analysis with this page’s read-only tools",
+      "chooseFrom": "Picks one of these approved options:",
+      "choiceList": "Approved options",
+      "choiceFields": {
+        "feature_idea": "Feature idea",
+        "custom_instructions": "Persona instructions"
+      },
       "waitFor": {
         "source_run": "Waits for the import to finish",
         "project_job": "Waits for the project job to finish",

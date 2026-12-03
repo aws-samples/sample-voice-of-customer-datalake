@@ -18,6 +18,7 @@
  *   6. literals against the tool's own argument schema (`ctx.argsSchemaFor`).
  * After the placeholder rules, an `agent_run` wait must wait for the run of a `run_agent` step it runs after, of
  * that step's agent (wait-rules.ts).
+ * A choosing step (a `think` with `choose_from`) has rules of its own beside 3 and 5 (choice-rules.ts).
  *
  * How 6 works with placeholders: every placeholder string is replaced by the
  * dummy `"x"`, the args are parsed with the tool's schema, and any issue whose
@@ -35,6 +36,7 @@ import { ADMIN_ONLY_CLIENT_TOOLS, ADMIN_ONLY_PACKS, PLAN_TOOL_NAMES, type ToolPa
 import { CanonicalJsonError, canonicalJson } from './canonical.js';
 import { ancestorsOf, stepsInCycles } from './graph.js';
 import { dottedPath, findPlaceholders, isUnder, substitutePlaceholders, type PlaceholderLeaf } from './placeholders.js';
+import { choiceReferenceError, choiceStepErrors } from './choice-rules.js';
 import { FREE_TEXT_FIELDS, PLAN_FIELD_LIMITS, PLAN_LIMITS, planSchema, planWriteTools, type PlanStep, type VocPlan } from './schema.js';
 import { agentRunWaitErrors } from './wait-rules.js';
 
@@ -142,6 +144,8 @@ function referenceError(step: PlanStep, leaf: Extract<PlaceholderLeaf, { kind: '
     return `{{${leaf.step}.${leaf.output}}} must name a step this one runs after`;
   }
   if (!(target.produces ?? []).includes(leaf.output)) return `step ${leaf.step} does not produce ${leaf.output}`;
+  const choice = choiceReferenceError(target, leaf.output, tool, leaf.path);
+  if (choice !== undefined) return choice ?? undefined;
   if (target.kind === 'think' && !isFreeTextField(tool, leaf)) {
     return `the text output of think step ${leaf.step} may only fill a free-text field`;
   }
@@ -184,7 +188,7 @@ function literalErrors(step: PlanStep, ctx: PlanValidationContext): Errors {
 function stepErrors(plan: VocPlan, ctx: PlanValidationContext): Errors {
   const facts: StepFacts = { byId: new Map(plan.steps.map((step) => [step.id, step])), ancestors: ancestorsOf(plan.steps) };
   return plan.steps.flatMap((step) => [
-    ...packErrors(step, ctx), ...placeholderErrors(step, facts),
+    ...packErrors(step, ctx), ...choiceStepErrors(step), ...placeholderErrors(step, facts),
     ...agentRunWaitErrors(step, facts.byId, facts.ancestors), ...literalErrors(step, ctx),
   ]);
 }

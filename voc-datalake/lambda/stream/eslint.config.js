@@ -33,6 +33,7 @@ const PENDING_SUPPRESSION = {}
 export const BROWSER_SAFE_FILES = [
   'src/assistant/contract.ts',
   'src/assistant/plan/canonical.ts',
+  'src/assistant/plan/choice-rules.ts',
   'src/assistant/plan/graph.ts',
   'src/assistant/plan/placeholders.ts',
   'src/assistant/plan/plan-fixtures.ts',

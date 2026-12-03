@@ -18,6 +18,78 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.248.00] - 2026-12-03
+
+A plan can let one step pick among options the user approved: a choosing step reads the feedback, then picks one of
+2-8 feature ideas or persona instructions written out on the plan card, and the PR/FAQ or personas job that follows
+uses the picked text exactly as approved (the last of the three plan contract additions begun in 7.232.00).
+
+### Added
+
+- **The choosing step**: a `think` step with `choose_from` (`plan/schema.ts`, `shared/plan_schema.py`, the regenerated
+  `shared/plan_contract.json`).
+  - 2-8 candidates, each an id (`a-z`, `0-9`, `_`, at most 32, distinct) and a `feature_idea` (at most 4000 characters)
+    and/or `custom_instructions` (at most 2000): the two tools' own bounds, since no literal check sees a value a
+    reference fills. A candidate's text holds no `{{` or `}}`: it is approved as written, never resolved.
+  - It produces `choice` (the id), the picked candidate's texts and `reason` (the model's one-line why): at least one
+    text, and only what every candidate carries. Its `feature_idea` fills only `generate_document.feature_idea`, whole,
+    its `custom_instructions` only `generate_personas.custom_instructions`, its `reason` only a free-text field and its
+    `choice` nothing (`plan/choice-rules.ts`, its Python mirror): the one way a plan step's output reaches a
+    generation's scope. Only a choosing step may produce `choice`.
+  - At run time the step reads with its pack's tools and picks through a `choose_candidate` tool whose ids are an enum
+    (`plan-step/choose.ts`). Its texts are copied from the definition, never written by the model. A pick outside the
+    list fails the step for good, and so does a final answer with no pick; a pick that is not id-shaped is never quoted
+    in the error, as feedback text can steer the model.
+  - **The conductor checks the answer against the approved candidates before it records it**
+    (`conductor/plan_execution.py`): the choice must be one of the ids and each text byte for byte the picked
+    candidate's, else the step fails for good and the write that would have used it is skipped. It stores the
+    definition's own text (not redacted: the user's approved words), so the later write gets exactly what was
+    approved, and always the choice and, when the model gave one, its redacted reason, whatever the step declares.
+  - The plan card shows a choosing step's every candidate in full, each text with its label (`PlanCard.tsx`); once the
+    step has run, its result labels the option picked, its text and the reason, each shown as written
+    (`StepResult.tsx`); both in every language. The planner rules describe it; `docs/assistant-plan-mode.md` has its
+    section.
+
+### Tests
+
+- Red on 7.236.00: both validators' rules (`choice-rules.test.ts`, `test_plan_choice_rules.py`, six shared fixtures),
+  the runner (`choose-step.test.ts`: the copied text, the enum and the prompt, a pick outside the list, no pick), the
+  conductor (`test_plan_choice_conductor.py`: a pick outside the list, edited or missing text, no choice, each refused
+  before the PR/FAQ runs) and the card (`PlanChoiceCard.test.tsx`). Green on the fix.
+- Found in review, red first on the reviewed tree: a choosing step must produce a text; a candidate's text holds no
+  placeholder; a chosen text fills its field whole; a pick that is not an id is never quoted; no pick is final; Python
+  reports a bad candidate as zod does; the finished step's labels (`StepResult.choice.test.tsx`); only a choosing
+  step produces `choice`; the pick and its reason are recorded whatever the step declares; a pick's parts are shown
+  as written. Five shared fixtures pin the candidate bounds on both validators, at and over each.
+- Guards, green before and after: a good pick is stored as the approved bytes and reaches the PR/FAQ, its reason
+  still redacted; approved text that redaction would change is stored as written.
+
+### Follow-ups
+
+- A choosing step for `merge_documents.instructions`, and research's `sources`, are out of scope for this change.
+- A choosing step whose run fails for a reason a retry may get past (its round limit, a model error) offers its retry
+  with the whole step; with large candidates the offer may exceed its size cap and the step fails without it.
+- Linking a generated PR/FAQ or persona set back to the choosing step that scoped it (its document or job row).
+
+### Tenet check
+
+Tenets touched: 2, 3, 4, 6, D4 (TENETS.md).
+
+- 2 (the methodology prevails): a PR/FAQ or a persona set is still scoped by words the user wrote and approved; the
+  model only picks which approved option the evidence supports, and says why.
+- 3 (teach before you accelerate): the AI's part is a choice between options a person wrote, each shown in full on
+  the card and, after the run, the pick and its reason labelled; the way of working still gates the PR/FAQ that
+  follows (`shared/ai_writing.py` on the plan's write).
+- 4 (headless): the rule, the pick and the check are the server's (the contract, the runner, the conductor), the same
+  for every client.
+- 6 (build it as a service): the conductor trusts no model output: it checks the pick against the approved bytes
+  before anything later runs, and stores those bytes, not the model's copy.
+- D4 (full audit and lineage): the plan step's row records the choice, the approved text it carried and the reason;
+  the forward link from the generated document or job to that step is not there yet (a follow-up above), so the
+  lineage runs through the plan's own rows. D1-D3 and D5-D8 untouched.
+- In the CDK baseline only the template hashes move, with the version.
+- What it is not: no new route, table or permission; no change to how jobs generate; no pick by free text.
+
 ## [7.247.00] - 2026-12-03
 
 On the chat page the assistant can now see what is set up and what is running. It reads the scrapers, app connectors

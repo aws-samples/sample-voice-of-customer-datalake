@@ -1,12 +1,12 @@
 ---
 item: 7.246.00
 test: voc-datalake/lambda/shared/test/test_plan_wait_rules.py::test_a_wait_on_the_run_its_run_agent_step_started_is_valid
-digest: 1c198faedf91e42416b10cac767745e6d435290891c825b4134fe23994baa960
+digest: 7242639d4ea106168bf0ee8bdc6b0a82c40a6a0f2806d9f05e3b3f05625f2001
 verdict: ACCEPT
-evaluator: voc-eval/157
+evaluator: voc-eval/159
 author: voc-mp-e/author
-sha: 033be5937
-tree: de2394c9448c1b662943976a0dcc5a92b72b6dd6
+sha: 4f8698fd3
+tree: c568332aeb657e1fdde8b666b4ff9b8d930d3f16
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A valid agent_run wait (after its run step) is refused, the ancestor check inver
 diff --git a/voc-datalake/lambda/shared/plan_schema.py b/voc-datalake/lambda/shared/plan_schema.py
 --- a/voc-datalake/lambda/shared/plan_schema.py
 +++ b/voc-datalake/lambda/shared/plan_schema.py
-@@ -364,7 +364,7 @@
+@@ -453,7 +453,7 @@
      by_id, ancestors = facts
      match = _REFERENCE_RE.fullmatch(str(wait.get('run_id')))
      run = by_id.get(match.group(1)) if match is not None and match.group(2) == 'run_id' else None
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/shared/plan_schema.py b/voc-datalake/lambda/sha
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_plan_wait_rules.py F                [100%]
-voc-datalake/lambda/shared/test/test_plan_wait_rules.py:29: in test_a_wait_on_the_run_its_run_agent_step_started_is_valid
+voc-datalake/lambda/shared/test/test_plan_wait_rules.py:18: in test_a_wait_on_the_run_its_run_agent_step_started_is_valid
 E   AssertionError: assert [{'message': ...wait.run_id'}] == []
 E     
 E     Left contains one more item: {'message': 'an agent_run wait must wait for the run_id of a run_agent step this one runs after', 'step': 's2', 'field': 'wait.run_id'}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_plan_wait_rules.py::test_a_wait_on_the_run_its_run_agent_step_started_is_valid
-========================= 1 failed, 1 warning in 0.46s =========================
+========================= 1 failed, 1 warning in 0.36s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `plan_schema.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_plan_wait_rules.py .                [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
+========================= 1 passed, 1 warning in 0.30s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_plan_wait_rules.py .                [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+========================= 1 passed, 1 warning in 0.30s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_plan_wait_rules.py .                [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
+========================= 1 passed, 1 warning in 0.29s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_plan_wait_rules.py .                [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/157 on voc-lead's carry of voc-mp-e's 13d33b19c as 7.246.00 (tree de2394c9, at 033be5937), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/159 on voc-lead's carry (tree c568332a, at 4f8698fd3): the jscpd fix moved the file's shared helpers into the plan rule kit (shared/test/plan_rule_kit.py, plan/rule-test-kit.ts), which moved its digest; its assertions are unchanged. The Break, Red and Green above are this run's.

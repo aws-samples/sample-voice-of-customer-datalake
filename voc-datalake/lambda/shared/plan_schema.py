@@ -48,6 +48,13 @@ ADMIN_READ_PACKS: Final[frozenset[str]] = frozenset(CONTRACT['admin_read_packs']
 FREE_PLACEHOLDER: Final[str] = CONTRACT['free_placeholder']
 # The output a think step's answer is keyed under when it declares no ``produces``.
 THINK_DEFAULT_OUTPUT: Final[str] = CONTRACT['think_default_output']
+# A choosing step's texts may fill only these fields, each from the output of the same name (choice-rules.ts).
+CHOICE_FIELDS: Final[dict[str, list[str]]] = CONTRACT['choice_fields']
+CHOICE_OUTPUTS: Final[tuple[str, ...]] = tuple(CONTRACT['choice_outputs'])
+# Each choice text → the one tool whose field of the same name it fills.
+_CHOICE_TOOL: Final = {field: tool for tool, fields in CHOICE_FIELDS.items() for field in fields}
+CANDIDATE_TEXT_LIMITS: Final = {'feature_idea': FIELD_LIMITS['featureIdeaChars'],
+                                'custom_instructions': FIELD_LIMITS['customInstructionsChars']}
 
 _PATTERNS: Final = {name: re.compile(source, re.ASCII) for name, source in CONTRACT['patterns'].items()}
 PLAN_ID_RE: Final = _PATTERNS['plan_id']
@@ -56,6 +63,7 @@ _OUTPUT_RE: Final = _PATTERNS['output_name']
 _REFERENCE_RE: Final = _PATTERNS['reference']
 _WAIT_VALUE_RE: Final = _PATTERNS['wait_value']
 _SOURCE_RE: Final = _PATTERNS['source_id']
+CANDIDATE_ID_RE: Final = _PATTERNS['candidate_id']
 
 _STEP_KINDS: Final = frozenset(CONTRACT['step_kinds'])
 _STEP_BASE_KEYS: Final = frozenset({'id', 'pack', 'title', 'after', 'produces', 'kind'})
@@ -165,12 +173,41 @@ def _write_shape(shape: _Shape, write: object) -> None:
             shape.fail(f'write.args.{key}', 'invalid argument name')
 
 
+def _candidate_shape(shape: _Shape, raw: object, field: str) -> dict[str, Any] | None:
+    """One candidate of a choosing step: an id and the text of at least one CHOICE_FIELDS field (the tools' bounds)."""
+    if not isinstance(raw, dict):
+        shape.fail(field, 'must be an object')
+        return None
+    unknown = bool(set(raw) - {'id', *CANDIDATE_TEXT_LIMITS})
+    shape.strict_keys(raw, {'id', *CANDIDATE_TEXT_LIMITS}, field)
+    candidate_id = raw.get('id')
+    if not isinstance(candidate_id, str) or CANDIDATE_ID_RE.fullmatch(candidate_id) is None:
+        shape.fail(f'{field}.id', 'must be 1-32 of a-z, 0-9 and _')
+    cleaned: dict[str, Any] = {'id': candidate_id}
+    for name, limit in CANDIDATE_TEXT_LIMITS.items():
+        if name in raw:
+            cleaned[name] = shape.text(raw[name], f'{field}.{name}', limit)
+    # As zod: the object's own check runs after a pattern miss, never after a wrong type or an unknown key.
+    if len(cleaned) == 1 and isinstance(candidate_id, str) and not unknown:
+        shape.fail(field, 'must carry a feature_idea or custom_instructions')
+    return cleaned
+
+
 def _think_shape(shape: _Shape, think: object) -> dict[str, Any] | None:
     if not isinstance(think, dict):
         shape.fail('think', 'must be an object')
         return None
-    shape.strict_keys(think, {'brief'}, 'think')
-    return {**think, 'brief': shape.text(think.get('brief'), 'think.brief', FIELD_LIMITS['briefChars'])}
+    shape.strict_keys(think, {'brief', 'choose_from'}, 'think')
+    normalised = {**think, 'brief': shape.text(think.get('brief'), 'think.brief', FIELD_LIMITS['briefChars'])}
+    if 'choose_from' in think:
+        candidates = think['choose_from']
+        low, high = FIELD_LIMITS['candidatesMin'], FIELD_LIMITS['candidatesMax']
+        if not isinstance(candidates, list) or not low <= len(candidates) <= high:
+            shape.fail('think.choose_from', f'must be a list of {low}-{high} candidates')
+        else:
+            normalised['choose_from'] = [_candidate_shape(shape, raw, f'think.choose_from.{index}')
+                                         for index, raw in enumerate(candidates)]
+    return normalised
 
 
 def _payload_shape(shape: _Shape, kind: str, step: Mapping[str, Any], normalised: dict[str, Any]) -> None:
@@ -324,9 +361,61 @@ def _reference_error(step_id: str, target_id: str, output: str, tool: str | None
         return f'{{{{{target_id}.{output}}}}} must name a step this one runs after'
     if output not in (target.get('produces') or []):
         return f'step {target_id} does not produce {output}'
+    choice = _choice_reference_error(target, output, tool, path)
+    if choice is not _UNDECIDED:
+        return choice if isinstance(choice, str) else None
     if target['kind'] == 'think' and not _is_free_field(tool, path):
         return f'the text output of think step {target_id} may only fill a free-text field'
     return None
+
+
+def _is_choosing(step: Mapping[str, Any] | None) -> bool:
+    return step is not None and step.get('kind') == 'think' and isinstance((step.get('think') or {}).get('choose_from'), list)
+
+
+def _choice_step_errors(step: Mapping[str, Any]) -> list[PlanError]:
+    """A choosing step's own rules (choice-rules.ts ``choiceStepErrors``): distinct ids, texts with no placeholder,
+    ``produces`` only from CHOICE_OUTPUTS and at least one text, and every candidate carrying each text it
+    produces; any other step may not produce ``choice``."""
+    if not _is_choosing(step):
+        produces = step.get('produces') or []
+        return [_error('only a choosing step produces choice', step['id'], 'produces')] if 'choice' in produces else []
+    candidates = [c for c in step['think']['choose_from'] if isinstance(c, dict)]
+    ids = [c.get('id') for c in candidates]
+    errors = [_error(f'candidate id {i} is used more than once', step['id'], 'think.choose_from')
+              for i in _duplicates([str(i) for i in ids])]
+    errors += [_error("a candidate's text is approved as written: it may not contain {{ or }}", step['id'], f'think.choose_from.{index}.{name}')
+               for index, c in enumerate(candidates) for name in _CHOICE_TOOL
+               if isinstance(c.get(name), str) and ('{{' in c[name] or '}}' in c[name])]
+    produces = list(step.get('produces') or [])
+    if any(name not in CHOICE_OUTPUTS for name in produces):
+        errors.append(_error('a choosing step produces only choice, feature_idea, custom_instructions or reason',
+                             step['id'], 'produces'))
+    texts = [name for name in produces if name in _CHOICE_TOOL]
+    if not texts:
+        errors.append(_error('a choosing step must produce the feature_idea or custom_instructions it picks', step['id'], 'produces'))
+    errors += [_error(f'every candidate of a choosing step must carry the {name} it produces', step['id'], 'produces')
+               for name in texts if any(name not in c for c in candidates)]
+    return errors
+
+
+#: ``_choice_reference_error``'s "not a choice case: the think rule decides".
+_UNDECIDED: Final = object()
+
+
+def _choice_reference_error(target: Mapping[str, Any], output: str, tool: str | None,
+                            path: tuple[str | int, ...]) -> object:
+    """choice-rules.ts ``choiceReferenceError``: _UNDECIDED, None (allowed) or the error text."""
+    if not _is_choosing(target):
+        return _UNDECIDED
+    if output == 'choice':
+        return 'the choice a choosing step outputs is its candidate id: it fills no argument'
+    owner = _CHOICE_TOOL.get(output)
+    if owner is None:
+        return _UNDECIDED
+    if tool == owner and path == (output,):
+        return None
+    return f'the {output} a choosing step outputs may only fill {owner}.{output}'
 
 
 def _leaf_error(step: Mapping[str, Any], path: tuple[str | int, ...], value: str, tool: str | None,
@@ -386,6 +475,6 @@ def validate_plan(raw: object, *, is_admin: bool, packs_allowed: list[str] | tup
     allowed = frozenset(packs_allowed)
     facts = ({step['id']: step for step in plan['steps']}, _ancestors(plan['steps']))
     errors = [error for step in plan['steps']
-              for error in (*_pack_errors(step, is_admin, allowed), *_placeholder_errors(step, facts),
-                            *_agent_run_wait_errors(step, facts))]
+              for error in (*_pack_errors(step, is_admin, allowed), *_choice_step_errors(step),
+                            *_placeholder_errors(step, facts), *_agent_run_wait_errors(step, facts))]
     return (None, errors) if errors else (plan, [])

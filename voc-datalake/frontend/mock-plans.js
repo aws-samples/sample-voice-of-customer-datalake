@@ -39,6 +39,7 @@ function stepView(step, index) {
   return {
     id: step.id, title: step.title, pack: step.pack, kind: step.kind, after: step.after ?? [],
     status: 'pending', outputs: {}, index, write: step.write ?? null, produces: step.produces ?? [],
+    choose: step.think?.choose_from ?? null,
   };
 }
 
@@ -58,6 +59,7 @@ function createPlan(plan, conversationId, planId = `pl_${hex12()}`) {
 const PLAN_FIELDS = ['plan_id', 'status', 'goal', 'created_at', 'updated_at', 'started_at', 'finished_at', 'conversation_id', 'summary'];
 // Markdown like a real analysis step's result (the plan card renders it, collapsed when long).
 const MOCK_THINK_RESULT = '## Mock findings\n\n1. **Delays**: most complaints mention late departures.\n2. **Baggage fees**: seen as unclear at booking.'
+const MOCK_PICK_REASON = 'Most reviews ask where their order is; none ask for points.';
 const STEP_FIELDS = ['id', 'title', 'pack', 'kind', 'after', 'status', 'started_at', 'finished_at', 'outputs', 'error', 'pending'];
 const pick = (source, fields) => Object.fromEntries(fields.filter((f) => source[f] !== undefined).map((f) => [f, source[f]]));
 
@@ -72,7 +74,15 @@ function fakeOutputs(step) {
 function finishStep(step) {
   step.status = 'done';
   step.finished_at = now();
-  step.outputs = step.kind === 'think' ? { [step.produces[0] ?? 'summary']: MOCK_THINK_RESULT } : fakeOutputs(step);
+  if (step.choose) step.outputs = pickOf(step);
+  else step.outputs = step.kind === 'think' ? { [step.produces[0] ?? 'summary']: MOCK_THINK_RESULT } : fakeOutputs(step);
+}
+
+/** A choosing step's result, as the conductor stores it: the first approved option, its text as approved, and why. */
+function pickOf(step) {
+  const [first] = step.choose;
+  const field = step.produces[0] ?? 'feature_idea';
+  return { choice: first.id, [field]: first[field], reason: MOCK_PICK_REASON };
 }
 
 /** Every step that depends (transitively) on a failed or skipped one is skipped. */
@@ -302,6 +312,19 @@ const retried = createPlan({
   ],
 }, undefined, 'pl_0a1b2c3d4e5f');
 retried.failOnce = 's1';
+
+// A plan whose one step picks one of two approved feature ideas ((B) slice 4 part 3; e2e/tests/plan-choice.spec.ts).
+createPlan({
+  schema: 'voc-plan/1',
+  goal: 'Acme: pick the feature idea the reviews back',
+  steps: [
+    { id: 's1', pack: 'core', kind: 'think', title: 'Pick the feature idea', produces: ['feature_idea'],
+      think: { brief: 'Pick the idea the reviews ask for most.', choose_from: [
+        { id: 'tracking', feature_idea: 'Live order tracking from the warehouse to the door.' },
+        { id: 'loyalty', feature_idea: 'A points scheme for repeat orders.' },
+      ] } },
+  ],
+}, undefined, 'pl_c0ffee0c4a1d');
 
 // A finished plan, so "Delete" shows in the list and has its own probe target.
 cancel(createPlan({

@@ -308,6 +308,8 @@
     "plan": {
       "result": {
         "label": "Wynik",
+        "picked": "Wybrana opcja",
+        "why": "Dlaczego",
         "showMore": "Pokaż pełny wynik",
         "showLess": "Pokaż mniej",
         "none": "Ten krok zakończył się bez zapisania wyniku."
@@ -346,7 +348,13 @@
       "limits": "{{steps, number}} z {{maxSteps, number}} kroków · {{writes, number}} z {{maxWrites, number}} zmian · {{waits, number}} z {{maxWaits, number}} oczekiwań · {{thinks, number}} z {{maxThinks, number}} analiz",
       "invalid": "Ten plan zawiera błędy i nie zostanie uruchomiony:",
       "runsInBackground": "Zatwierdzenie uruchamia wszystkie kroki w tle, zgodnie z podglądem. Zmiana dowolnej operacji zapisu oraz każdego kroku oznaczonego jako „zapyta ponownie” wymaga Twojej zgody. W międzyczasie możesz zamknąć przeglądarkę.",
-      "think": "Analiza z narzędziami tylko do odczytu na tej stronie"
+      "think": "Analiza z narzędziami tylko do odczytu na tej stronie",
+      "chooseFrom": "Wybiera jedną z tych zatwierdzonych opcji:",
+      "choiceList": "Zatwierdzone opcje",
+      "choiceFields": {
+        "feature_idea": "Pomysł na funkcję",
+        "custom_instructions": "Instrukcje dla person"
+      }
     },
     "reviewImport": {
       "summaryLabel": "Szczegóły importu",
