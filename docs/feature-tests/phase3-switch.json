@@ -10456,6 +10456,28 @@
           "digest": "9c14f89e26f45053e82559936717e38075d210fa3d92eeb5c1975c988b589046",
           "verdict": "docs/test-verdicts/7.241.00/pytest-5919581c8e7d.md",
           "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_elevation.py::test_the_admin_bypass_itself_audits_a_members_elevation_and_refuses_without_one[viewer]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/173",
+          "accepted_at": "66e4308c9",
+          "digest": "9c14f89e26f45053e82559936717e38075d210fa3d92eeb5c1975c988b589046",
+          "verdict": "docs/test-verdicts/7.241.00/pytest-fc3da5e16895.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-d/author",
+          "replaces": "voc-datalake/lambda/shared/test/test_workspace_elevation.py::test_the_admin_bypass_itself_audits_a_members_elevation_and_refuses_without_one"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_elevation.py::test_a_viewer_creating_a_project_is_audited_and_refused_without_an_audit",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/173",
+          "accepted_at": "66e4308c9",
+          "digest": "9c14f89e26f45053e82559936717e38075d210fa3d92eeb5c1975c988b589046",
+          "verdict": "docs/test-verdicts/7.241.00/pytest-9794945e29aa.md",
+          "rejections": []
         }
       ],
       "e2e": [],
@@ -13785,6 +13807,29 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.259.00",
+      "aliases": [
+        "7.259.0"
+      ],
+      "title": "The projects' admin bypass's audit of a member platform admin's elevation is pinned by a registered test: the gap voc-eval found in 7.241.00, whose six registered tests all pass with that audit dropp…",
+      "source": {
+        "changelog": "7.259.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Registrations only: two existing tests of the project gate's audits of a member platform admin's elevation (shared/test/test_workspace_elevation.py) are registered under 7.241.00; the rest is the CHANGELOG, the decision record, the version files and the CDK baseline's template hashes. No production code, test, route, stack or stored data changes, in any layer.",
+        "proposed_by": "voc-lead-3h/b4wland",
+        "reviewed_by": "voc-eval/173",
+        "reviewed_at": "66e4308c9"
+      }
     }
   ]
 }

@@ -18,6 +18,40 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.259.00] - 2026-12-03
+
+The project gate's two audits of a member platform admin's elevation are pinned by registered tests: the gap voc-eval
+found in 7.241.00, whose six registered tests all pass with the admin bypass's audit dropped (the project create's
+too). The number is provisional: the lead sets it at landing.
+
+### Tests
+
+7.241.00 gains two registered tests from `lambda/shared/test/test_workspace_elevation.py`, both written in 7.241.00
+and not registered then, through `shared/project_access.py`:
+
+- `test_the_admin_bypass_itself_audits_a_members_elevation_and_refuses_without_one[viewer]` (`admin_bypass`): a
+  platform admin who is a viewer member holds the bypass only through the elevation and writes one
+  `platform_admin_entry` row; with no audit bound, the bypass is refused. Red with `admin_bypass`'s
+  `membership.record_elevation()` dropped (no row is written).
+- `test_a_viewer_creating_a_project_is_audited_and_refused_without_an_audit` (`membership_edits`): the same for a
+  project create. Red with `membership_edits`'s `membership.record_elevation()` dropped.
+
+**Unreachable in production today:** the projects and boards APIs resolve the workspace with `elevate=False`
+(`shared/project_request_scope.py`), so their memberships never carry an elevation and neither audit runs. The tests
+guard the gate for a future caller that elevates.
+
+### Upgrade notes
+
+- None. No code, route, permission, table or setting changes: two registry lines, this release's roadmap item and
+  its kind change (`docs/test-verdicts/7.259.00/decision.md`), the version and the regenerated baseline.
+
+### Tenet check
+
+- **Held:** D4 (full audit): every elevation the projects' gate allows is audited, and the test now says so; a drop
+  of that audit fails it. 6 (least privilege): unchanged.
+- 1-5, 7 and D1-D3, D5-D8 untouched.
+- **What it is not:** no behaviour change and no new test code; the path stays unreachable until a caller elevates.
+
 ## [7.258.00] - 2026-12-03
 
 A plan approved in a workspace that still shares the deployment's data no longer creates the deployment's agent or
