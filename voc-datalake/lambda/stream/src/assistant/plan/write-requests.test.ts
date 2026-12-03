@@ -135,6 +135,15 @@ describe('extractOutputs', () => {
     expect(extractOutputs('x', 'not json')).toStrictEqual({});
   });
 
+  it('outputs the source an app connector’s reviews are stored under, from the save’s answer', () => {
+    const answer = { success: true, app: { id: 'app_1', app_name: 'Example Air' }, source_platform: 'Example Air_iOS' };
+    expect(extractOutputs('create_app_connector', answer)).toStrictEqual({ app_config_id: 'app_1', source_platform: 'Example Air_iOS' });
+  });
+
+  it('takes source_platform from a connector save only, never from another write’s answer', () => {
+    expect(extractOutputs('generate_personas', { success: true, job_id: 'j1', source_platform: 'Other_iOS' })).toStrictEqual({ job_id: 'j1' });
+  });
+
   it('caps an output at 500 characters', () => {
     expect(extractOutputs('x', { job_id: 'j'.repeat(900) }).job_id).toHaveLength(500);
   });

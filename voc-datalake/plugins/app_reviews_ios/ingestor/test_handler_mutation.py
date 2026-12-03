@@ -60,7 +60,9 @@ from _shared.test.workspace_fixtures import (
     WS,
     ws_event,
 )
+from shared.source_platforms import app_source_platform
 from shared.test.emf_fixtures import emf_metric_names
+from shared.test.stored_key_fixtures import stored_key
 from shared.ws_repo import ws_table
 
 IOS_DIR = Path(__file__).resolve().parent
@@ -335,6 +337,16 @@ class TestWatermarkUsesTheReviewDate:
             for c in table.put_item.call_args_list
         }
         assert written[f"WS#{WS}#test_source#MyApp_last_published_at"] == "2024-05-03T00:00:00+00:00"
+
+
+def test_the_source_platform_is_the_one_the_save_route_answers(handler):
+    """A plan's create_app_connector step outputs `shared.source_platforms.app_source_platform` as the source a later
+    step scopes to: the key an ingest message stores for the plugin's override must be that one (a padded,
+    full-width name with a control character, which the schema cleans)."""
+    app_config = {"app_name": "  \uff25xample\x01 Air ", "app_id": "123"}
+    with _ingestor(handler, _configs(app_config)) as ingestor:
+        item = ingestor._format_review({"composite_id": "c"}, ingestor.app_configs[0])
+        assert stored_key(item["source_platform_override"]) == app_source_platform("app_reviews_ios", app_config)
 
 
 class TestFormatReview:

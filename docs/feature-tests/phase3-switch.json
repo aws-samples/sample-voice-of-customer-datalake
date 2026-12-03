@@ -9303,9 +9303,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_integrations_handler_mutation.py::TestRunningASource::test_a_row_that_cannot_be_written_is_a_500_and_nothing_runs[client-error]",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/142",
-          "accepted_at": "f89cd5cd8",
-          "digest": "2ad23d92df2db02f275d4969696552932d505d7b248a4b0a0b150d8110e5c14b",
+          "accepted_by": "voc-eval/156",
+          "accepted_at": "5e5041841",
+          "digest": "de82d9218b16ec370a7781fc9777516d26e98610b7282babefffcbd824a7053d",
           "verdict": "docs/test-verdicts/7.234.00/pytest-08b3515839a8.md",
           "rejections": []
         },
@@ -9313,9 +9313,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_integrations_handler_mutation.py::TestRunningASource::test_no_aggregates_table_is_a_500_and_nothing_runs",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/142",
-          "accepted_at": "f89cd5cd8",
-          "digest": "2ad23d92df2db02f275d4969696552932d505d7b248a4b0a0b150d8110e5c14b",
+          "accepted_by": "voc-eval/156",
+          "accepted_at": "5e5041841",
+          "digest": "de82d9218b16ec370a7781fc9777516d26e98610b7282babefffcbd824a7053d",
           "verdict": "docs/test-verdicts/7.234.00/pytest-a10ba5ede394.md",
           "rejections": []
         },
@@ -10737,6 +10737,189 @@
         }
       ],
       "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.245.00",
+      "aliases": [
+        "7.245.0"
+      ],
+      "title": "A plan's create_app_connector step can output source_platform, the source the connector's reviews are stored under, so a later persona or document job is scoped by reference (sources: [\"{{s1.source_p…",
+      "source": {
+        "changelog": "7.245.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_source_platforms.py::test_an_app_review_connector_is_its_name_and_platform[app_reviews_ios-Example Air_iOS]",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/156",
+          "accepted_at": "5e5041841",
+          "digest": "7bab0b42c31ac21136d19c71ca269fcdbf89f63d1f25075d0ca2e61fcfbdacb6",
+          "verdict": "docs/test-verdicts/7.245.00/pytest-02750001ed5a.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_source_platforms.py::test_a_web_reviews_target_is_its_minted_source_id",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/156",
+          "accepted_at": "5e5041841",
+          "digest": "7bab0b42c31ac21136d19c71ca269fcdbf89f63d1f25075d0ca2e61fcfbdacb6",
+          "verdict": "docs/test-verdicts/7.245.00/pytest-7bf0ffde51b5.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_source_platforms.py::test_the_name_is_the_key_the_ingest_schema_stores",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/156",
+          "accepted_at": "5e5041841",
+          "digest": "7bab0b42c31ac21136d19c71ca269fcdbf89f63d1f25075d0ca2e61fcfbdacb6",
+          "verdict": "docs/test-verdicts/7.245.00/pytest-c7e402ad93e4.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_app_configs.py::TestTheSourcePlatformAnswer::test_a_save_answers_it[web_reviews-app2-web_trustpilot_example_air]",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/156",
+          "accepted_at": "5e5041841",
+          "digest": "5331a25b5086285e10822bdd7e962fb5d397a1cc9c13605388fe65e513c18c15",
+          "verdict": "docs/test-verdicts/7.245.00/pytest-96de6764a6d5.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_app_configs.py::TestTheSourcePlatformAnswer::test_a_rename_answers_the_new_name",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/156",
+          "accepted_at": "5e5041841",
+          "digest": "5331a25b5086285e10822bdd7e962fb5d397a1cc9c13605388fe65e513c18c15",
+          "verdict": "docs/test-verdicts/7.245.00/pytest-75794070591f.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_app_configs.py::TestTheSourcePlatformAnswer::test_a_web_target_rename_answers_its_kept_source[stored1]",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/156",
+          "accepted_at": "5e5041841",
+          "digest": "5331a25b5086285e10822bdd7e962fb5d397a1cc9c13605388fe65e513c18c15",
+          "verdict": "docs/test-verdicts/7.245.00/pytest-08ec9311c0bd.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_source_platforms.py::test_a_control_character_goes_before_the_name_is_normalised",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/156",
+          "accepted_at": "5e5041841",
+          "digest": "7bab0b42c31ac21136d19c71ca269fcdbf89f63d1f25075d0ca2e61fcfbdacb6",
+          "verdict": "docs/test-verdicts/7.245.00/pytest-63d86f5e82d7.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/app_reviews_ios/ingestor/test_handler_mutation.py::test_the_source_platform_is_the_one_the_save_route_answers",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/156",
+          "accepted_at": "5e5041841",
+          "digest": "dc51214d7a809e08c840baeee8592d08a7142febbd6eb2ea2980486b7398d2d7",
+          "verdict": "docs/test-verdicts/7.245.00/pytest-446a32068d14.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/plugins/app_reviews_android/ingestor/test_app_reviews_android_handler_mutation.py::test_the_source_platform_is_the_one_the_save_route_answers",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/156",
+          "accepted_at": "5e5041841",
+          "digest": "944742e7070e73de4ea2737bae3e26ffe750ff281fddcd50f635603ede625357",
+          "verdict": "docs/test-verdicts/7.245.00/pytest-6edbcb11fecf.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/plan/write-requests.test.ts",
+          "name": "extractOutputs > outputs the source an app connector’s reviews are stored under, from the save’s answer",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/156",
+          "accepted_at": "5e5041841",
+          "digest": "1b4da18c92d03e0cd3f39f8260fa48d7d7dad1c2b28f41321b4ce583e4654649",
+          "verdict": "docs/test-verdicts/7.245.00/vitest-c113aefd5641.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_app_configs.py::TestSaveAppConfig::test_a_blank_app_name_is_a_400[app_reviews_ios]",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/156",
+          "accepted_at": "5e5041841",
+          "digest": "5331a25b5086285e10822bdd7e962fb5d397a1cc9c13605388fe65e513c18c15",
+          "verdict": "docs/test-verdicts/7.245.00/pytest-376950ba6f4c.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_source_platforms.py::test_the_key_is_the_one_an_ingest_message_stores[Cafe\\x01\\u0301]",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/156",
+          "accepted_at": "5e5041841",
+          "digest": "7bab0b42c31ac21136d19c71ca269fcdbf89f63d1f25075d0ca2e61fcfbdacb6",
+          "verdict": "docs/test-verdicts/7.245.00/pytest-463e1af9a935.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_app_configs.py::TestSaveAppConfig::test_a_name_its_reviews_could_never_be_stored_under_is_a_400[Example #1]",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/156",
+          "accepted_at": "5e5041841",
+          "digest": "5331a25b5086285e10822bdd7e962fb5d397a1cc9c13605388fe65e513c18c15",
+          "verdict": "docs/test-verdicts/7.245.00/pytest-a44cedf61448.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/plan/write-requests.test.ts",
+          "name": "extractOutputs > takes source_platform from a connector save only, never from another write’s answer",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/156",
+          "accepted_at": "5e5041841",
+          "digest": "1b4da18c92d03e0cd3f39f8260fa48d7d7dad1c2b28f41321b4ce583e4654649",
+          "verdict": "docs/test-verdicts/7.245.00/vitest-9a8355aec340.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_source_platforms.py::test_none_for_a_name_of_invisible_characters_only[\\x01]",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/156",
+          "accepted_at": "5e5041841",
+          "digest": "7bab0b42c31ac21136d19c71ca269fcdbf89f63d1f25075d0ca2e61fcfbdacb6",
+          "verdict": "docs/test-verdicts/7.245.00/pytest-811eaabe3885.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/connector-app-names.spec.ts",
+          "title": "an app connector name its reviews could not be imported under > mock: \"Example #1\" is refused above Add App and nothing is saved; a plain name saves",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/156",
+          "accepted_at": "5e5041841",
+          "digest": "0bec6e574e8fa298e17e8081d92075855f585e923a2d66b9f586ae5778221906",
+          "verdict": "docs/test-verdicts/7.245.00/playwright-19321686e71a.md",
+          "rejections": []
+        }
+      ],
       "exemption": null
     }
   ]

@@ -59,6 +59,7 @@ from shared.exceptions import (
     ValidationError,
 )
 from shared.ids import timestamped_id
+from shared.ingest_schemas import MAX_SOURCE_PLATFORM_LENGTH
 from shared.ingest_tables import table_view
 from shared.logging import logger, metrics, tracer
 from shared.plugin_circuit import clear_circuit, closed_circuit, read_circuits
@@ -68,6 +69,7 @@ from shared.request_body import json_body_value, json_object_body
 from shared.run_rows import run_app_id_error, run_execution_id_error, run_status, source_run_partition
 from shared.scraper_limits import INVALID_CONFIGS, reserved_name_error, scraper_list_error
 from shared.snapstart import api_route_warmer, botocore_model_warmer, register_snapshot_hooks
+from shared.source_platforms import APP_REVIEW_SUFFIXES, app_source_platform
 from shared.timestamps import now_iso
 from shared.url_policy import scraper_url_error, validate_url
 from shared.warm_init import warm_at_init
@@ -759,6 +761,17 @@ def _validated_app_config(source: str, app_config: dict) -> dict:
     return _with_radar_brand(app_config)
 
 
+def _check_app_review_name(source: str, app_config: dict) -> None:
+    """An app-review connector's name must be text its reviews can be stored under (shared/source_platforms.py): with
+    a `#`, too long once its `_iOS` / `_Android` is added, or not text, the import would refuse every review (or stop
+    the plugin's other apps); of invisible characters only, they would land under a bare suffix. So the save is a
+    400 instead."""
+    if source in APP_REVIEW_SUFFIXES and app_source_platform(source, app_config) is None:
+        raise ValidationError(
+            f'Reviews cannot be imported under that app_name: use visible text with no "#", at most '
+            f'{MAX_SOURCE_PLATFORM_LENGTH - len(APP_REVIEW_SUFFIXES[source])} characters once normalised.')
+
+
 def _with_radar_brand(app_config: dict) -> dict:
     """An app-review connector with its optional `radar_brand` (a Radar brand key, docs/radar.md)
     checked: kept when set, dropped when blank, a 400 when malformed."""
@@ -868,8 +881,11 @@ def save_app_config(source: str):
     if not app_config.get('id'):
         import uuid
         app_config['id'] = str(uuid.uuid4())[:8]
-    if not app_config.get('app_name'):
+    name = app_config.get('app_name')
+    # A name of spaces too: an app-review plugin strips it, so its reviews would import as plain `_iOS` / `_Android`.
+    if not name or (isinstance(name, str) and not name.strip()):
         raise ValidationError('app_name is required')
+    _check_app_review_name(source, app_config)
     app_config = _validated_app_config(source, app_config)
     # In a workspace no Radar brand (a workspace's Radar takes no reviews yet: its messages would be refused).
     _request.refuse_radar_brand(app_config.get('radar_brand'))
@@ -894,7 +910,8 @@ def save_app_config(source: str):
         logger.warning(f'Failed to save app config for {source}', extra={'error_type': type(e).__name__})
         raise ServiceError('Failed to save app configuration') from e
     else:
-        return {'success': True, 'app': app_config}
+        # `source_platform`: the source its reviews are stored under, a plan step's output (shared/source_platforms.py).
+        return {'success': True, 'app': app_config, 'source_platform': app_source_platform(source, app_config)}
 
 
 #: The field that names the same app / page twice, per connector (frontend APP_ID_FIELD).

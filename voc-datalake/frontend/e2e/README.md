@@ -167,6 +167,8 @@ run). It is also validate.sh's `e2e: dev mock` step (lane `e2e`, group `e2e-mock
 
 `csv-dataset-update.spec.ts` (issue #411, [docs/csv-import.md](../../../docs/csv-import.md)) runs ONLY there: a CSV upload under a dataset name is previewed and imported, then the corrected file is previewed (one row to update, its before / after text) and confirmed with `apply_updates`; the API refuses an unconfirmed change (409) and `GET /feedback` holds the corrected text once. On a deployment it would write feedback, which has no delete route.
 
+`connector-app-names.spec.ts` runs ONLY there: on `/scrapers`, New source → iPhone app (App Store) → Add App, the name "Example #1" is refused by the save (400, `mock-app-names.js`, the API's rule copied; `scripts/mock-app-names.test.mjs` pins it), the form says why above its button and nothing is saved; the same app under a plain name saves and the save answers `source_platform` (`<name>_iOS`). The spec deletes the app it saved. On a deployment the save would create a connector that imports reviews on its schedule.
+
 `document-canvas.spec.ts` (6.05, the document canvas; helpers in `lib/canvas.ts`) runs ONLY there for now, on documents
 it creates itself in `proj_1` (`e2e-<run id>-canvas …`): edit in place (the `## ` shortcut, "/" → To-do list, the
 format bar's Bold), Save as one PUT with the loaded `expected_revision` ("Saved · v2", kept after a reload), Discard

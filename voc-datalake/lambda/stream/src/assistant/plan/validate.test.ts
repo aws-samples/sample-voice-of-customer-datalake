@@ -12,6 +12,18 @@ const INVALID = PLAN_FIXTURES.filter((fixture) => !fixture.valid);
 const STRUCTURAL = INVALID.filter((fixture) => !fixture.needs_args_schema);
 const LITERAL = INVALID.filter((fixture) => fixture.needs_args_schema);
 
+type FixtureStep = { id: string; produces?: string[]; write?: { tool?: string; args: Record<string, unknown> } };
+
+/** The example plan with s6's personas scoped to the s1 connector's `source_platform`, s1 producing `s1Produces`. */
+function scopedByConnector(plan: unknown, s1Produces: string[]): unknown {
+  const steps = (plan as { steps: FixtureStep[] }).steps.map((step) => {
+    if (step.id === 's1') return { ...step, produces: s1Produces };
+    if (step.id !== 's6' || step.write === undefined) return step;
+    return { ...step, write: { ...step.write, args: { ...step.write.args, sources: ['{{s1.source_platform}}'] } } };
+  });
+  return { ...(plan as object), steps };
+}
+
 describe('validatePlan over the shared fixtures', () => {
   it('loads the shared fixture set (positive control)', () => {
     expect(VALID.length).toBeGreaterThanOrEqual(2);
@@ -54,6 +66,16 @@ describe('validatePlan details', () => {
     const plan = { schema: 'voc-plan/1', goal: 'bad \uD800 text', steps: [{ id: 's1', pack: 'core', kind: 'think', title: 'T', think: { brief: 'b' } }] };
     const result = validatePlan(plan, { isAdmin: true, packsAllowed: ['core'] });
     expect(result.ok ? '' : result.errors[0]?.message).toContain('Unicode');
+  });
+
+  it('scopes a job to the source a connector step outputs, and only once that step declares it', () => {
+    const ctx = withSchemas(example?.ctx ?? { isAdmin: true, packsAllowed: [] });
+    const tools = (example?.plan as { steps: FixtureStep[] }).steps.filter((step) => ['s1', 's6'].includes(step.id)).map((step) => step.write?.tool);
+    expect(tools).toStrictEqual(['create_app_connector', 'generate_personas']);
+    const refused = validatePlan(scopedByConnector(example?.plan, ['app_config_id']), ctx);
+    expect(refused.ok ? [] : refused.errors.map((error) => error.message))
+      .toStrictEqual([expect.stringContaining('step s1 does not produce source_platform')]);
+    expect(validatePlan(scopedByConnector(example?.plan, ['app_config_id', 'source_platform']), ctx).ok).toBe(true);
   });
 
   it('allows a never-pre-approvable tool in a plan (it asks again at run time)', () => {

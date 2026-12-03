@@ -450,7 +450,7 @@ class TestAppConfigs:
         with patch('uuid.uuid4', return_value=uuid.UUID('12345678-9abc-def0-1234-56789abcdef0')):
             status, body = route('POST', '/integrations/app_reviews_ios/apps', body={'app': {'app_name': 'New'}})
         new = {'app_name': 'New', 'id': '12345678'}
-        assert (status, body) == (200, {'success': True, 'app': new})
+        assert (status, body) == (200, {'success': True, 'app': new, 'source_platform': 'New_iOS'})
         assert json.loads(_written(put)['app_reviews_ios_configs']) == [*stored, new]
 
     def test_an_existing_id_is_replaced_in_place(self, route, secrets, put):
@@ -460,7 +460,7 @@ class TestAppConfigs:
         })}
         edited = {'id': 'b', 'app_name': 'B2'}
         assert route('POST', '/integrations/app_reviews_ios/apps', body={'app': edited}) == (
-            200, {'success': True, 'app': edited},
+            200, {'success': True, 'app': edited, 'source_platform': 'B2_iOS'},
         )
         assert json.loads(_written(put)['app_reviews_ios_configs']) == [stored[0], edited, stored[2]]
 

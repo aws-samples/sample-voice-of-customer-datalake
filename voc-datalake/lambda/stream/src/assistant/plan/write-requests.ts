@@ -90,8 +90,9 @@ function personaIds(body: Record<string, unknown>): Record<string, string> {
 
 /**
  * The ids a write's answer carries, by output name (`project_id`, `job_id`,
- * `execution_id`, `app_config_id`, `document_id`, `persona_ids`, …). The
- * scraper id of a create is its argument (the route echoes the saved record).
+ * `execution_id`, `app_config_id`, `source_platform`, `document_id`, `persona_ids`, …). The
+ * scraper id of a create is its argument (the route echoes the saved record); `source_platform` comes from an
+ * app connector's save only.
  */
 export function extractOutputs(tool: string, response: unknown, args: Args = {}): Record<string, string> {
   const body = isRecord(response) ? response : {};
@@ -100,5 +101,9 @@ export function extractOutputs(tool: string, response: unknown, args: Args = {})
     return value === undefined ? [] : [[name, value] as const];
   });
   const fromArgs: Record<string, string> = tool === 'create_scraper' && typeof args.id === 'string' ? { scraper_id: args.id } : {};
-  return { ...Object.fromEntries(found), ...personaIds(body), ...fromArgs };
+  // The source a saved connector's reviews are stored under (shared/source_platforms.py), for a later step's sources:
+  // from a connector save only, so no other route's answer can name a job's feedback scope.
+  const platform = tool === 'create_app_connector' ? asOutput(body.source_platform) : undefined;
+  const fromConnector: Record<string, string> = platform === undefined ? {} : { source_platform: platform };
+  return { ...Object.fromEntries(found), ...personaIds(body), ...fromArgs, ...fromConnector };
 }

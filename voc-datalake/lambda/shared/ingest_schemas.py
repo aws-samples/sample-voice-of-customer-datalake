@@ -117,6 +117,19 @@ def _normalized_source_platform(value: str) -> str:
     return visible
 
 
+def stored_source_platform(value: str) -> str:
+    """The ``source_platform`` an ``IngestMessage`` stores for *value*: its field's length bound on the raw value, then
+    its validators in their order (``sanitize_string``'s control-character strip, then ``_normalized_source_platform``,
+    whose own blank check covers ``require_non_blank``). ValueError when the message would be refused.
+
+    For a key computed outside a message: ``shared/source_platforms.py`` answers a saved connector's with it, and
+    ``test_source_platforms.py`` pins it to the model itself.
+    """
+    if len(value) > MAX_SOURCE_PLATFORM_LENGTH:
+        raise ValueError(f"must be at most {MAX_SOURCE_PLATFORM_LENGTH} characters")
+    return _normalized_source_platform(_strip_control_chars(value))
+
+
 _DATETIME_ADAPTER = TypeAdapter(datetime)
 
 

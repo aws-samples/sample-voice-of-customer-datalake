@@ -17,6 +17,7 @@ import {
 import { handleSourceRoutes } from './mock-sources.js';
 import { handleImportHistoryRoutes } from './mock-import-history.js';
 import { handleWebReviewMethodRoutes } from './mock-web-review-methods.js';
+import { appReviewNameError, appSourcePlatform, pyStrip } from './mock-app-names.js';
 import { handleFormRoutes } from './mock-forms.js';
 import { SEED_FORMS as FORMS_V2_SEEDS, seedStats as formsV2SeedStats } from './mock-forms-seeds.js';
 import { brandFormTheme, listedForm, listedStats } from './mock-forms-v2.js';
@@ -1972,8 +1973,13 @@ function handleAppConfigRoutes(req, res, url, send) {
           send(400, { success: false, error: 'No app config provided' });
           return;
         }
-        if (typeof app.app_name !== 'string' || app.app_name.trim() === '') {
+        if (typeof app.app_name !== 'string' || pyStrip(app.app_name) === '') {
           send(400, { success: false, error: 'app_name is required' });
+          return;
+        }
+        const nameError = appReviewNameError(source, app);
+        if (nameError) {
+          send(400, { success: false, error: nameError });
           return;
         }
         const targetError = (source === 'web_reviews' ? webTargetError(app) : null) ?? radarBrandError(app.radar_brand);
@@ -2001,7 +2007,9 @@ function handleAppConfigRoutes(req, res, url, send) {
         }
         if (index >= 0) apps[index] = clean;
         else apps.push(clean);
-        send(200, { success: true, app: clean });
+        // `source_platform`: the source its reviews are stored under (a web target's minted source_id).
+        const sourcePlatform = source === 'web_reviews' ? clean.source_id : appSourcePlatform(source, clean);
+        send(200, { success: true, app: clean, source_platform: sourcePlatform });
       });
     } else if (req.method === 'DELETE' && appId) {
       mockAppConfigs[source] = apps.filter((a) => a.id !== appId);

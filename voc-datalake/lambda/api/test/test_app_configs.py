@@ -111,6 +111,30 @@ class TestSaveAppConfig:
         assert len(saved_configs) == 1
         assert saved_configs[0]['app_name'] == 'NewName'
 
+    @pytest.mark.parametrize('source', ['app_reviews_ios', 'app_reviews_android'])
+    @patch('integrations_handler.secretsmanager')
+    def test_a_blank_app_name_is_a_400(self, mock_secrets, source, api_gateway_event, lambda_context):
+        """A name of spaces would import its reviews as plain `_iOS` / `_Android` (the plugin strips it)."""
+        _stored_configs(mock_secrets)
+        response, body = _apps_route(api_gateway_event, lambda_context, 'POST', source,
+                                     body={'app': {'app_name': '   ', 'app_id': '1', 'package_name': 'com.example.a'}})
+        assert response['statusCode'] == 400
+        assert 'app_name is required' in json.dumps(body)
+        mock_secrets.put_secret_value.assert_not_called()
+
+    @pytest.mark.parametrize('name', ['Example #1', 'x' * 253, 7, ['x'], '\u200b'])
+    @patch('integrations_handler.secretsmanager')
+    def test_a_name_its_reviews_could_never_be_stored_under_is_a_400(self, mock_secrets, name, api_gateway_event,
+                                                                      lambda_context):
+        """A `#`, a name too long once `_iOS` is added, or not text: the import would refuse every review (or, for a
+        non-text name, stop the plugin's other apps), so the connector is refused before it is saved."""
+        _stored_configs(mock_secrets)
+        response, body = _apps_route(api_gateway_event, lambda_context, 'POST', 'app_reviews_ios',
+                                     body={'app': {'app_name': name, 'app_id': '1'}})
+        assert response['statusCode'] == 400
+        assert 'cannot be imported under that app_name' in json.dumps(body)
+        mock_secrets.put_secret_value.assert_not_called()
+
     @pytest.mark.parametrize('value', ['web', ['x'], 42, True])
     @patch('integrations_handler.secretsmanager')
     def test_a_non_object_app_is_a_400(self, mock_secrets, value, api_gateway_event, lambda_context):
@@ -284,6 +308,40 @@ class TestTheWebReviewsSourceLabel:
         assert 'source_id' not in _saved_configs(mock_secrets, 'app_reviews_ios')[0]
 
 
+@pytest.mark.usefixtures('_public_dns')
+class TestTheSourcePlatformAnswer:
+    """A save answers the `source_platform` the connector's reviews will be stored under (a plan step's output)."""
+
+    @pytest.mark.parametrize(('source', 'app', 'expected'), [
+        ('app_reviews_ios', {'app_name': ' Example Air ', 'app_id': '1'}, 'Example Air_iOS'),
+        ('app_reviews_android', {'app_name': 'Example Air', 'package_name': 'com.example.air'}, 'Example Air_Android'),
+        ('web_reviews', EXAMPLE_AIR, 'web_trustpilot_example_air'),
+    ])
+    @patch('integrations_handler.secretsmanager')
+    def test_a_save_answers_it(self, mock_secrets, source, app, expected, api_gateway_event, lambda_context):
+        _stored_configs(mock_secrets)
+        response, body = _apps_route(api_gateway_event, lambda_context, 'POST', source, body={'app': app})
+        assert response['statusCode'] == 200
+        assert body['source_platform'] == expected
+
+    @patch('integrations_handler.secretsmanager')
+    def test_a_rename_answers_the_new_name(self, mock_secrets, api_gateway_event, lambda_context):
+        _stored_configs(mock_secrets, {'app_reviews_ios': [{'id': 'x1', 'app_name': 'Old', 'app_id': '1'}]})
+        _, body = _apps_route(api_gateway_event, lambda_context, 'POST', 'app_reviews_ios',
+                              body={'app': {'id': 'x1', 'app_name': 'New', 'app_id': '1'}})
+        assert body['source_platform'] == 'New_iOS'
+
+    @pytest.mark.parametrize('stored', [
+        {**EXAMPLE_AIR, 'id': 't1', 'source_id': 'web_trustpilot_example_air'},
+        {**EXAMPLE_AIR, 'id': 't1'},  # saved before source ids: minted from the stored values
+    ])
+    @patch('integrations_handler.secretsmanager')
+    def test_a_web_target_rename_answers_its_kept_source(self, mock_secrets, stored, api_gateway_event, lambda_context):
+        """The reviews stay under the target's first label, so the answer is that one, not one minted from the new name."""
+        _stored_configs(mock_secrets, {'web_reviews': [stored]})
+        _, body = _apps_route(api_gateway_event, lambda_context, 'POST', 'web_reviews',
+                              body={'app': {**EXAMPLE_AIR, 'id': 't1', 'app_name': 'Example Air main'}})
+        assert body['source_platform'] == 'web_trustpilot_example_air'
 
 
 class TestDeleteAppConfig:

@@ -76,4 +76,6 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   'import-wizard',
   // The note on the pages showing the deployment's data in a workspace before the flip (the mock's workspaces; mock only).
   'deployment-data-notice',
+  // An app connector's name its reviews could not be imported under is refused at Save (creates a connector; mock only).
+  'connector-app-names',
 ]

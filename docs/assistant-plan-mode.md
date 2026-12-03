@@ -163,10 +163,18 @@ The feedback a job reads is pinned with `sources` (optional on `generate_persona
   `web_search` (through `plan_lookup`), lists each chosen URL as a literal
   `create_app_connector {source: "web_reviews", url, app_name}` write, then adds `run_source web_reviews` and a
   `source_run` wait.
+- When the plan creates the connector itself, its `create_app_connector` step can produce `source_platform`: the
+  save answers the source its reviews will be stored under (`shared/source_platforms.py`, which each app-review
+  plugin's test pins its stored key to). A later job then names it by reference,
+  `sources: ["{{s1.source_platform}}"]`, rather than by spelling it out. The save refuses an app-review connector
+  whose name could never be stored (a `#`, too long with its suffix, not text, invisible characters only), so the
+  reference always resolves.
+  After a rename the answer is where reviews go from then on; those already imported keep the old name's source.
 
-Without `sources`, personas and PR/FAQs mix in every other source's feedback. With it, the plan card shows exactly
-which reviews the job reads. The same argument works on an ordinary chat card. `merge_documents` has no feedback
-scope (it merges documents; `use_feedback` stays false).
+Without `sources`, personas and PR/FAQs mix in every other source's feedback. With it, the plan card shows which
+reviews the job reads: the source by name, or by reference to the connector step whose reviews it reads. The same
+argument works on an ordinary chat card. `merge_documents` has no feedback scope (it merges documents;
+`use_feedback` stays false).
 
 ## How a write is checked
 

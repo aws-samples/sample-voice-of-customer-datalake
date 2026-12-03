@@ -51,7 +51,9 @@ from _shared.test.workspace_fixtures import (
     WS,
     ws_event,
 )
+from shared.source_platforms import app_source_platform
 from shared.test.emf_fixtures import emf_metric_names
+from shared.test.stored_key_fixtures import stored_key
 from shared.ws_repo import ws_table
 
 ANDROID_DIR = str(Path(__file__).resolve().parent)
@@ -430,6 +432,16 @@ class TestLambdaHandlerWorkspace:
         assert run(event) == {"status": "success"}
         scope, handed_event, context = run_in_scope.call_args.args
         assert (scope, handed_event, context.aws_request_id) == (SCOPE, event, "req-android-1")
+
+
+def test_the_source_platform_is_the_one_the_save_route_answers(android):
+    """A plan's create_app_connector step outputs `shared.source_platforms.app_source_platform` as the source a later
+    step scopes to: the key an ingest message stores for the plugin's override must be that one (a padded,
+    full-width name with a control character, which the schema cleans)."""
+    app_config = {"app_name": "  \uff25xample\x01 Air ", "package_name": PKG}
+    ingestor = _build(android, _apps(app_config))
+    item = ingestor._format_review({"composite_id": "c", "content": "Hi"}, ingestor.app_configs[0])
+    assert stored_key(item["source_platform_override"]) == app_source_platform("app_reviews_android", app_config)
 
 
 class TestRadarBrand:

@@ -18,6 +18,83 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.245.00] - 2026-12-02
+
+A plan's `create_app_connector` step can output `source_platform`, the source the connector's reviews are stored
+under, so a later persona or document job is scoped by reference (`sources: ["{{s1.source_platform}}"]`) instead of
+by a name the planner spells out ((B) slice 4, the first of its three changes).
+
+### Added
+
+- **`POST /integrations/<source>/apps` answers `source_platform`** beside the saved app. It comes from
+  `shared/source_platforms.py` `app_source_platform`.
+  - For the app-review connectors it is `<app_name>_iOS` / `<app_name>_Android` (the name stripped), cleaned as an
+    ingest message stores it: the new `ingest_schemas.stored_source_platform` runs `IngestMessage`'s own chain in its
+    order (the length bound on the raw value, control characters out, then NFKC with invisible characters dropped).
+  - For a `web_reviews` target it is the `source_id` the route minted or kept, already a stored key (ASCII).
+  - After a rename it is where reviews go from then on: an app connector's imported reviews keep the old name's key.
+- **A plan write's outputs gain `source_platform`**, from a connector save only (`write-requests.ts`
+  `extractOutputs`: no other route's answer can name a job's feedback scope). The planner rules list it, and tell the
+  planner to reference it, one per connector, when the plan creates the connector itself
+  (docs/assistant-plan-mode.md → the feedback scope).
+
+### Fixed
+
+- **An app-review connector whose reviews could never be imported is refused at save** (400), where it used to be
+  saved and import nothing:
+  - a name of spaces ("app_name is required", as an empty name was): the plugin strips it, so its reviews imported
+    as a plain `_iOS` / `_Android` source that no name could scope to;
+  - a name with a `#`, longer than the stored key allows once its suffix is added, or not text ("Reviews cannot be
+    imported under that app_name"): the ingest schema refused every review, and a name that is not text stopped
+    the import of the plugin's other apps;
+  - a name of invisible characters only (a control or a zero-width space, which `strip` keeps): the stored key drops
+    them, so its reviews landed under a bare `_iOS` / `_Android` too.
+
+  Found in this release's reviews. Red first: the save answered 200 for each.
+
+### Tests
+
+- `stored_source_platform` is pinned to `IngestMessage` itself on fourteen names it changes or refuses (a control
+  before a combining mark, full-width and zero-width characters, NFKC expansion, `#` plain and full-width, the
+  length bound either side, before and after the strip).
+- Each app-review plugin's test pins the key an ingest message stores for its override (a padded, full-width name
+  with a control character) to `app_source_platform`, so a plugin and the save's answer cannot drift.
+- Red on 7.231.00's route and outputs, with a helper that names no source: 13 pytest cases (five of the helper's,
+  the save's answer for iOS, Android, web_reviews, an iOS rename and two web target renames, each plugin's pin) and
+  `extractOutputs`' `source_platform` case. The control-before-accent case (found in review) is also red on the
+  first draft's helper, which normalised without the control strip first. The refusals are red on the reviewed
+  tree (200 for each name), as is the case that another write's answer gives no `source_platform`. Green on the fix.
+- `validate.test.ts`'s new case is a guard: a job may reference the connector step's `source_platform` only once that
+  step declares it, refused with "step s1 does not produce source_platform" before (green before and after).
+- The refusal a person sees (dbb3abb58, carried with it at the landing): `frontend/e2e/tests/connector-app-names.spec.ts`
+  (mock only, in MOCK_SPEC_NAMES): on the Scrapers page an iOS app named "Example #1" is refused above Add App with the
+  sentence word for word and nothing is saved, then a plain name saves. The mock's copy of the name rule
+  (`frontend/mock-app-names.js`, used by mock-server.js's app save) has `scripts/mock-app-names.test.mjs` (12 tests,
+  red on the mock before, in validate.sh's mock step).
+
+### Follow-ups
+
+- Research's `sources` (start_research has no sources argument yet): later, by voc-lead's decision on slice 4.
+- The plan card shows a referenced source as its reference; showing the resolved name beside it is (B) slice 7's.
+- Pinned by no registered test (the evaluator's notes): a web target answering any `source_id`, a minted one or not;
+  the stored key's length limit (`MAX_SOURCE_PLATFORM_LENGTH`) dropped.
+
+### Tenet check
+
+Tenets touched: 1, 2, 4 (TENETS.md).
+
+- 1 (data first): a job's feedback scope is the key the reviews are stored under, the same normaliser deciding both,
+  not a spelling the planner guesses, and a connector whose reviews could never be stored is refused, not saved.
+- 2 (the methodology prevails): the evidence a persona or PR/FAQ is built from is the connector's own reviews; a
+  guessed name that matched nothing used to leave the job reading no reviews. The plan card shows the reference and
+  the connector step it comes from.
+- 4 (headless): the server answers the source, so the planner, a plan step and any other client get it from the save
+  instead of re-deriving the plugins' naming.
+- D8 (each workspace its own boundary): the answer is computed from the config just saved through the request's own
+  credentials store, with no other read; a later job looks the key up in its own workspace's partitions only.
+- No new route, table, read or permission: the save route stays admin-gated and adds one field to its answer.
+- What it is not: no change to how reviews are stored; no agent-run wait or choosing step yet (the next two changes).
+
 ## [7.244.00] - 2026-12-02
 
 A refreshed claim that is the same fact as a kept one, though 7.218.00's rules read it as opposing, is flagged as

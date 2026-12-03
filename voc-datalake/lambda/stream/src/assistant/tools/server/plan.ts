@@ -72,7 +72,8 @@ const PLAN_RULES = [
   `kind "think" {think: {brief}} — a read-only agent with its pack's read tools; its result text is the output "${THINK_DEFAULT_OUTPUT}" unless produces names it (at most ${PLAN_LIMITS.thinks}).`,
   `At most ${PLAN_LIMITS.steps} steps. Arg values: literals (shown to the user and approved as-is), "{{s2.project_id}}" `
     + '(an output of a step this one runs after), or "{{free}}" (only on a free: field; written at run time).',
-  'Outputs a write produces: project_id, job_id, execution_id, app_config_id, document_id, persona_ids, run_id, workflow_id, agent_id.',
+  'Outputs a write produces: project_id, job_id, execution_id, app_config_id, source_platform (create_app_connector: the source '
+    + 'its reviews are stored under), document_id, persona_ids, run_id, workflow_id, agent_id.',
   'Scope every generation job to the plan\u2019s subject with LITERALS the user approves: generate_personas.custom_instructions, '
     + 'generate_document.feature_idea and merge_documents.instructions are never "{{free}}" or a step reference — write them '
     + 'out (e.g. custom_instructions "Example Air customers, from Example Air reviews only"), and pin the job\u2019s feedback with '
@@ -80,6 +81,8 @@ const PLAN_RULES = [
     + 'so a connector with app_name "ExampleAir" is sources ["ExampleAir_iOS"]; a web_reviews connector imports as '
     + '"web_<site>_<app_name>" (its app_name lower-cased, other characters as "_"), so app_name "Example Air" on '
     + 'https://www.trustpilot.com/review/www.example-air.com is sources ["web_trustpilot_example_air"]. '
+    + 'When the plan creates the connector, let its step produce source_platform and reference it instead, one per connector '
+    + '(the connector step s1: sources ["{{s1.source_platform}}"]). '
     + 'Without sources a job reads every source the user can see.',
 ].join('\n');
 
