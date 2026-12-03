@@ -26,7 +26,7 @@ import { clip, firstString } from './format.js';
 
 const API_FUNCTIONS = [
   'metrics', 'projects', 'feedbackForms', 'settings', 'scrapers', 'memory', 'agents', 'users', 'integrations', 'feedbackEdit',
-  'radar', 'engagement',
+  'radar', 'engagement', 'manualImport',
 ] as const;
 export type ApiFunction = (typeof API_FUNCTIONS)[number];
 
@@ -52,6 +52,9 @@ const API_FUNCTION_ENV: Record<ApiFunction, string> = {
   // Participant lists (`list_participant_lists`, docs/participants.md): GET only; the
   // list and member writes are client tools the SPA executes after approval.
   engagement: 'ENGAGEMENT_FUNCTION',
+  // Import runs (`list_import_runs`, docs/import-history.md): GET /scrapers/manual/history only, admin-only there;
+  // every import itself is a client tool the SPA executes after approval.
+  manualImport: 'MANUAL_IMPORT_FUNCTION',
 };
 
 const API_LABEL: Record<ApiFunction, string> = {
@@ -67,6 +70,7 @@ const API_LABEL: Record<ApiFunction, string> = {
   feedbackEdit: 'Feedback edit',
   radar: 'Radar',
   engagement: 'Participants',
+  manualImport: 'Imports',
 };
 
 /** A read despite the verb: the project chat context. */
@@ -239,8 +243,18 @@ function pathMatchesResource(path: string, resource: string): boolean {
  * routes on `path`, not `resource`, so a read POST must also carry a path that
  * IS that resource — otherwise an allowlisted resource could smuggle a write path.
  */
+/**
+ * The GETs a function is held to, when it is held (others take any GET): the manual import API only for its import
+ * history (`list_import_runs`), never a parse job's raw text and authors (`/scrapers/manual/parse/{job}`).
+ */
+const HISTORY = '/scrapers/manual/history';
+const RUN_ID = /^[\w-]{1,64}$/;
+const GET_PATHS: Partial<Record<ApiFunction, (path: string) => boolean>> = {
+  manualImport: (path) => path === HISTORY || (path.startsWith(`${HISTORY}/`) && RUN_ID.test(path.slice(HISTORY.length + 1))),
+};
+
 function assertAllowed(call: ApiCall): void {
-  if (call.method === 'GET') return;
+  if (call.method === 'GET' && (GET_PATHS[call.fn]?.(call.path) ?? true)) return;
   if (call.method === 'POST' && READ_POSTS.get(call.resource) === call.fn
     && pathMatchesResource(call.path, call.resource)) return;
   throw new AssistantToolError('not_permitted', 'The assistant can only read data; that request is not allowed.');

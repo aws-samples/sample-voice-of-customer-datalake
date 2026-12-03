@@ -52,6 +52,7 @@ export function fakeDeps(routes: Record<string, unknown> = {}, overrides: Partia
     // Found, without details: a connector test that does not stub the store sees no extra card text.
     lookupStoreApp: () => Promise.resolve({ status: 'found', app: { name: '', developer: '' } }),
     readSourceRun: () => Promise.resolve(UNSET_ROW.value),
+    readRecentSourceRuns: () => Promise.resolve([]),
     // A fixed clock and an instant pause: a polling tool's loop runs without real waits.
     nowMs: () => 1_000_000,
     sleep: () => Promise.resolve(),

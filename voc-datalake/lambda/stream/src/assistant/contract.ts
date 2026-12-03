@@ -92,6 +92,17 @@ export const PAGE_TOOL_PACKS: Record<PageKind, readonly ToolPack[]> = {
   other: ['core', 'insights'],
 };
 
+/**
+ * Read tools a page offers beyond its packs, none of them a write: on the chat, what is set up and what is running
+ * (the owner, 2026-12-02: "make sure the agent can read and see what's running"): the scrapers, app connectors and
+ * review pages, a scraper's latest run, a source's run (its newest, or one by execution_id; administrators), the
+ * recent import runs (administrators). Setting one up or starting an import stays a plan card. A tool here keeps its own pack (plans name it by that pack) and its
+ * admin gate.
+ */
+export const PAGE_READ_TOOLS: Partial<Record<PageKind, readonly ServerToolName[]>> = {
+  chat: ['list_scrapers', 'get_scraper_status', 'get_source_run', 'list_source_runs', 'list_import_runs'],
+};
+
 /** Packs whose tools are only offered to callers in the `admins` group. */
 export const ADMIN_ONLY_PACKS: readonly ToolPack[] = ['settings'];
 
@@ -117,8 +128,8 @@ export const SERVER_TOOLS = {
   forms: ['list_feedback_forms', 'get_feedback_form_stats', 'get_feedback_form_submissions'],
   prioritization: ['get_prioritization'],
   scrapers: [
-    'list_scrapers', 'get_scraper_status', 'analyze_scraper_url', 'get_source_run', 'find_app_store_app',
-    'list_review_site_methods',
+    'list_scrapers', 'get_scraper_status', 'analyze_scraper_url', 'get_source_run', 'list_source_runs', 'find_app_store_app',
+    'list_review_site_methods', 'list_import_runs',
   ],
   settings: ['get_categories_config', 'get_brand_settings', 'list_users', 'get_user_access'],
   memory: ['get_memory_review'],
@@ -217,7 +228,8 @@ export const ADMIN_ONLY_CLIENT_TOOLS: readonly ClientToolName[] = [
  * and refused when called.
  */
 export const ADMIN_ONLY_SERVER_TOOLS: readonly ServerToolName[] = [
-  'analyze_scraper_url', 'list_users', 'get_user_access', 'get_source_run', 'get_engineering_run',
+  'analyze_scraper_url', 'list_users', 'get_user_access', 'get_source_run', 'get_engineering_run', 'list_import_runs',
+  'list_source_runs',
 ];
 
 /**

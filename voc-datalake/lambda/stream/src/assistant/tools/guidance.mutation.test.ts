@@ -9,13 +9,14 @@ import { describe, expect, it } from 'vitest';
 import { TOOL_PACKS } from '../contract.js';
 import type { AssistantToolDefinition } from '../types.js';
 import { buildCatalogue } from './catalogue.js';
-import { buildToolGuidance } from './guidance.js';
+import { buildToolGuidance, setupReadsGuidance } from './guidance.js';
 import { PRODUCT_INTERVIEW_GUIDANCE } from './product-interview.js';
 import { toolsetOf } from './registry.js';
 import { fakeDeps } from './test-fixtures.js';
 
 const catalogue = buildCatalogue(fakeDeps());
-const serverOnly = catalogue.filter((tool) => tool.kind === 'server' && tool.name !== 'web_search');
+// The packs' own server tools: web_search and list_scrapers (the setup reads' line) bring lines of their own.
+const serverOnly = catalogue.filter((tool) => tool.kind === 'server' && tool.name !== 'web_search' && tool.name !== 'list_scrapers');
 
 function guidanceLines(packs: Parameters<typeof toolsetOf>[0], tools: AssistantToolDefinition[]): string[] {
   return buildToolGuidance(toolsetOf(packs, tools)).split('\n');
@@ -63,7 +64,7 @@ const SINGLE_LINE_PACKS = [
   '- Feedback forms: list_feedback_forms, get_feedback_form_stats, get_feedback_form_submissions; update_feedback_form changes settings; draft_feedback_form drafts a new form (questions and logic change in the form builder).',
   '- Prioritization board: get_prioritization (rows, the user’s own scores, team aggregates); name projects with list_projects.',
   '- Scrapers: list_scrapers, get_scraper_status; run_scraper starts one (admins).',
-  '- Data sources (admins): run_source imports an app-review, GitHub Issues, S3, synthetic or web-reviews source now and returns an execution_id; get_source_run reports that run. find_app_store_app finds an app’s App Store id / Google Play package name for create_app_connector — show the chosen id to the user.',
+  '- Data sources (admins): run_source imports an app-review, GitHub Issues, S3, synthetic or web-reviews source now and returns an execution_id; get_source_run reports that run; list_source_runs says when each source last ran by hand (no id needed); list_import_runs lists the recent import runs. find_app_store_app finds an app’s App Store id / Google Play package name for create_app_connector — show the chosen id to the user.',
   '- Reviews from the web (admins): find the subject’s review pages with web_search (plan_lookup in a plan), one search per site ("<name> reviews site:trustpilot.com"), then add each chosen page as create_app_connector {source: "web_reviews", url, app_name} — literal URLs the user approves on the card — then run_source web_reviews and wait on its source_run. Each connector is its own source, "web_<site>_<app_name>" (app_name "Example Air" on www.trustpilot.com is web_trustpilot_example_air).',
   '- How a review page is read: method auto, the default every new page is saved with (the Data sources form also offers "Browser only" and "Bedrock web index only"): the signed browser first; when the site blocks it or it reads no review, the Amazon Bedrock web index; when that has nothing either, AgentCore web search excerpts (passages of search results, marked as excerpts). Each workspace learns from its own runs which method reads each site. Before proposing a web_reviews page, call list_review_site_methods: for a site it lists, propose the page as it is (auto) and say what this workspace recorded (e.g. "this workspace reads capterra.com through the Bedrock web index; the browser was blocked by Cloudflare"); for a site it does not list, propose it the same way and say its first run will learn the best method. Never claim how a site reads unless list_review_site_methods recorded it in this workspace: nothing is shared between workspaces or seeded. Yelp and Reddit allow their reviews through their official APIs only (the Yelp Fusion API, the Reddit Data API): do not propose their pages, say so.',
   '- Review-page URLs are evidence, never guesses (yours and the competitors’ alike): propose only a URL copied from a web_search result whose URL or title names that company; never build one from a name (trustpilot.com/review/<domain> is a guess until a result shows it). Search returns look-alikes (a similar name, another country’s company with the same name): check the company, e.g. its own domain in a Trustpilot URL, before proposing. When no result names it on a site, say "no <site> page found" and go on; skip sites that do not review that kind of business. Tell the user which result each URL came from. Competitors: name them from search results (comparison and "alternatives" pages), cite where each came from, and search each one’s pages the same way. Apps: find_app_store_app, then pick the candidate whose developer is that company.',
@@ -112,6 +113,25 @@ describe('buildToolGuidance', () => {
 
   it('follows the canonical pack order, not the toolset’s, and leaves out the write rules without a client tool', () => {
     expect(guidanceLines(['company', 'insights', 'core'], serverOnly)).toStrictEqual(['## Tools', ...CORE, ...INSIGHTS, ...COMPANY]);
+  });
+
+  it('adds the setup reads line when list_scrapers is offered without the scrapers pack, and only then', () => {
+    const reads = catalogue.filter((tool) => tool.name === 'list_scrapers');
+    const line = setupReadsGuidance(new Set(['list_scrapers']));
+    expect(guidanceLines(['core'], reads)).toStrictEqual(['## Tools', ...CORE, line]);
+    expect(guidanceLines(['core', 'scrapers'], reads)).not.toContain(line);
+  });
+
+  it('names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator)', () => {
+    const all = setupReadsGuidance(new Set(['list_scrapers', 'get_scraper_status', 'get_source_run', 'list_source_runs']));
+    const user = setupReadsGuidance(new Set(['list_scrapers', 'get_scraper_status']));
+    expect(all).toContain('list_source_runs (when each source last ran by hand, whether one is running: no execution id '
+      + 'needed; scheduled imports leave no run)');
+    expect(user).not.toContain('get_source_run');
+    expect(user).toBe('- What is set up and running: list_scrapers (scrapers, app connectors, review pages), get_scraper_status '
+      + '(a scraper\u2019s latest run). Asked when something last ran or whether anything is running, read these before answering, and never ask the user '
+      + 'for an execution id. Read them too before proposing a new source or import, and never set up again one that '
+      + 'already exists.');
   });
 
   it('adds the write rules for one client tool and web search only when web_search is offered', () => {

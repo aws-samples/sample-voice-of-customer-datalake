@@ -1,12 +1,12 @@
 ---
 item: 7.243.00
 test: voc-datalake/lambda/stream/src/evals/account.test.ts::the account > matches a route by segment: `:name` one, a last `**` one or more, nothing else
-digest: 82c90b06ea8fd5478797261fedda2c017b9286d1ccde3b4b08c0c7f866ca1728
+digest: 971722d7260122987579de5d81ed7a898b0ed688451c6b3179ff74569faf2495
 verdict: ACCEPT
-evaluator: voc-eval/154
+evaluator: voc-eval/158
 author: voc-mp-c/author
-sha: f4fd28f5a
-tree: c571df8d8ffefdd9fd0995832732c181516a0734
+sha: 3d986600e
+tree: cc513ce5cfb93fe7455719f43b622c70db514af7
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ A real-model run of the assistant eval harness reaches no backend but the model:
 bash scripts/pinned.sh npx --prefix voc-datalake/lambda/stream vitest run --root voc-datalake/lambda/stream src/evals/account.test.ts -t '^the account > matches a route by segment: `:name` one, a last `\*\*` one or more, nothing else$'
 ```
 
-Every run below is this command (the three green runs with `--reporter=verbose` added: the same selection), from the root of a scratch tree whose `voc-datalake` was made equal to the carry's staged tree (the `tree` above). The author's tree was not edited. Recorded at f4fd28f5a, the carry's base.
+Every run below is this command (the three green runs with `--reporter=verbose` added: the same selection), from the root of a scratch tree whose `voc-datalake` was made equal to the carry's staged tree (the `tree` above). The author's tree was not edited. Recorded at 3d986600e, the carry's base.
 
 ## Break
 
@@ -36,7 +36,7 @@ A last `**` matches zero segments too.
 diff --git a/voc-datalake/lambda/stream/src/evals/account.ts b/voc-datalake/lambda/stream/src/evals/account.ts
 --- a/voc-datalake/lambda/stream/src/evals/account.ts
 +++ b/voc-datalake/lambda/stream/src/evals/account.ts
-@@ -165,7 +165,7 @@
+@@ -167,7 +167,7 @@
    const got = key.split('/');
    const rest = want.at(-1) === '**';
    const fixed = rest ? want.slice(0, -1) : want;
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lambda/stream/src/evals/account.ts b/voc-datalake/lamb
 ## Red
 
 ```
-     × matches a route by segment: `:name` one, a last `**` one or more, nothing else 6ms
+     × matches a route by segment: `:name` one, a last `**` one or more, nothing else 19ms
  Test Files  1 failed (1)
       Tests  1 failed | 15 skipped (16)
  FAIL  src/evals/account.test.ts > the account > matches a route by segment: `:name` one, a last `**` one or more, nothing else
@@ -59,7 +59,7 @@ AssertionError: expected [ Array(6) ] to strictly equal [ true, false, true, fal
 + Received
 -   false,
 +   true,
- ❯ src/evals/account.test.ts:175:8
+ ❯ src/evals/account.test.ts:176:8
 ```
 
 The failure is the test's own expectation, shown above.
@@ -75,13 +75,13 @@ After `account.ts` was copied back and compared byte-identical to the staged fil
 ```
 
 ```
- ✓ src/evals/account.test.ts > the account > matches a route by segment: `:name` one, a last `**` one or more, nothing else 2ms
+ ✓ src/evals/account.test.ts > the account > matches a route by segment: `:name` one, a last `**` one or more, nothing else 9ms
  Test Files  1 passed (1)
       Tests  1 passed | 15 skipped (16)
 ```
 
 ```
- ✓ src/evals/account.test.ts > the account > matches a route by segment: `:name` one, a last `**` one or more, nothing else 2ms
+ ✓ src/evals/account.test.ts > the account > matches a route by segment: `:name` one, a last `**` one or more, nothing else 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 15 skipped (16)
 ```

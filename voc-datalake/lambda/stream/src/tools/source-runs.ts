@@ -17,6 +17,27 @@ function asRow(item: unknown): Record<string, unknown> | undefined {
   return row.success ? row.data : undefined;
 }
 
+/** The source's newest `limit` runs, newest first (one Query; empty when it never ran). */
+export async function readRecentSourceRuns(
+  docClient: Pick<DynamoDBDocumentClient, 'send'>,
+  tableName: string,
+  source: string,
+  limit: number,
+  workspace?: string,
+): Promise<Record<string, unknown>[]> {
+  const result = await docClient.send(new QueryCommand({
+    TableName: tableName,
+    KeyConditionExpression: 'pk = :pk',
+    ExpressionAttributeValues: { ':pk': sourceRunPartition(workspace, source) },
+    ScanIndexForward: false,
+    Limit: limit,
+  }));
+  return (result.Items ?? []).flatMap((item) => {
+    const row = asRow(item);
+    return row === undefined ? [] : [row];
+  });
+}
+
 /** One run (by execution id), or the newest run of the source; undefined when there is none. */
 export async function readSourceRun(
   docClient: Pick<DynamoDBDocumentClient, 'send'>,

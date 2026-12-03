@@ -67,7 +67,8 @@ const MORE_INPUTS: readonly (readonly [string, Record<string, unknown>])[] = [['
 
 /** The server tools that read no route: what they read is faked as a dependency of its own (the web, the stores,
  *  the source runs), or they answer from the catalogue or the page. */
-const NO_ROUTE = new Set(['web_search', 'plan_catalogue', 'suggest_navigation', 'find_app_store_app', 'get_source_run']);
+const NO_ROUTE = new Set(['web_search', 'plan_catalogue', 'suggest_navigation', 'find_app_store_app', 'get_source_run',
+  'list_source_runs']);
 
 /** A valid input for each client tool with a check or a description (the client tools' fixtures, and the rest). */
 const CLIENT_INPUTS: Readonly<Record<string, Record<string, unknown>>> = {

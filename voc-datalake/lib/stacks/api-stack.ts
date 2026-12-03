@@ -309,8 +309,7 @@ export class VocApiStack extends VocStack {
       settingsLambda: data.settingsLambda,
       scrapersLambda: data.scrapersLambda,
       usersLambda: engagement.usersLambda,
-      radarLambda,
-      engagementLambda,
+      radarLambda, engagementLambda, manualImportLambda: data.manualImportLambda,
     }, {
       s3ImportIngestorDeployed: s3ImportIngestorDeployed(getEnabledPlugins(data.allPlugins, props.enabledSources)),
     });

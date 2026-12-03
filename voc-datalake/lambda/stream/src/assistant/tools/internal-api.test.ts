@@ -184,6 +184,17 @@ describe('createInternalApiInvoker', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it('lets the manual import API be read only for its import history, never a parse job', async () => {
+    const { send, invoke } = setup(proxy(200, { runs: [] }), { manualImport: 'voc-manual-import-api' });
+    const manual = (path: string): ApiCall => ({ fn: 'manualImport', method: 'GET', path, resource: '/scrapers/manual/{proxy+}' });
+    await invoke(manual('/scrapers/manual/history'), CLAIMS);
+    await invoke(manual('/scrapers/manual/history/0b6c7d4e-1f2a-4b3c-8d9e-0f1a2b3c4d5e'), CLAIMS);
+    for (const path of ['/scrapers/manual/parse/job-1', '/scrapers/manual/history/a/b', '/scrapers/manual/historyx']) {
+      await expect(invoke(manual(path), CLAIMS)).rejects.toMatchObject({ code: 'not_permitted' });
+    }
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
   it('allows the memory-recall and workflow-validate POSTs on their owning functions only', async () => {
     const { send, invoke } = setup(proxy(200, {}), { memory: 'voc-memory-api', agents: 'voc-agents-api', projects: 'p' });
     await invoke({ fn: 'memory', method: 'POST', path: '/memory/retrieve', resource: MEMORY_RETRIEVE_RESOURCE, body: { query: 'q' } }, CLAIMS);

@@ -18,6 +18,8 @@ const h = vi.hoisted(() => ({
   send: vi.fn(),
   avatar: vi.fn(),
   invoker: vi.fn(),
+  runRow: vi.fn(),
+  recentRuns: vi.fn(),
 }));
 
 vi.mock('@aws-sdk/client-dynamodb', () => ({ DynamoDBClient: class FakeDynamoDBClient {} }));
@@ -28,6 +30,7 @@ vi.mock('../../context/avatar-url.js', () => ({ resolveAvatarUrl: h.avatar }));
 vi.mock('../../tools/search-feedback.js', () => ({ executeSearchFeedback: h.search }));
 vi.mock('../../tools/web-search.js', () => ({ executeWebSearch: h.web }));
 vi.mock('./internal-api.js', () => ({ getInternalApiInvoker: () => h.invoker }));
+vi.mock('../../tools/source-runs.js', () => ({ readSourceRun: h.runRow, readRecentSourceRuns: h.recentRuns }));
 
 /** A fresh copy of the module, so each case starts with nothing cached. */
 async function freshDeps() {
@@ -40,6 +43,7 @@ beforeEach(() => {
   h.from.mockReset().mockReturnValue(h.documentClient);
   vi.stubEnv('FEEDBACK_TABLE', 'voc-feedback');
   vi.stubEnv('BEDROCK_MODEL_ID', 'global.anthropic.claude-sonnet-5');
+  vi.stubEnv('AGGREGATES_TABLE', 'voc-aggregates');
 });
 
 afterEach(() => {
@@ -89,5 +93,17 @@ describe('getDefaultToolDeps', () => {
     expect(h.web).toHaveBeenCalledWith({ query: 'pricing' });
     await expect(deps.converse(command)).resolves.toBe(answer);
     expect(h.send).toHaveBeenCalledWith(command);
+  });
+
+  it('reads source runs from the configured aggregates table with the document client', async () => {
+    h.runRow.mockResolvedValueOnce({ sk: 'run_1' });
+    h.recentRuns.mockResolvedValueOnce([{ sk: 'run_2' }]);
+    const deps = (await freshDeps())();
+    await expect(deps.readSourceRun('s3_import', 'run_1', 'ws_1')).resolves.toStrictEqual({ sk: 'run_1' });
+    await expect(deps.readRecentSourceRuns('s3_import', 3, 'ws_1')).resolves.toStrictEqual([{ sk: 'run_2' }]);
+    expect([h.runRow.mock.calls, h.recentRuns.mock.calls]).toStrictEqual([
+      [[h.documentClient, 'voc-aggregates', 's3_import', 'run_1', 'ws_1']],
+      [[h.documentClient, 'voc-aggregates', 's3_import', 3, 'ws_1']],
+    ]);
   });
 });

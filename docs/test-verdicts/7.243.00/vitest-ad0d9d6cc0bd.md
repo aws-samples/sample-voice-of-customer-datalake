@@ -3,10 +3,10 @@ item: 7.243.00
 test: voc-datalake/lambda/stream/src/evals/cli-output.test.ts::reportOnly > sends every other stdout write and console line to stderr, and the report alone to stdout
 digest: 8ee847556b9a6f1395353fa6246efdfc01cbcedf54cc2ef5ded5e8d7fce21bb9
 verdict: ACCEPT
-evaluator: voc-eval/154
+evaluator: voc-eval/158
 author: voc-mp-c/author
-sha: f4fd28f5a
-tree: c571df8d8ffefdd9fd0995832732c181516a0734
+sha: 3d986600e
+tree: cc513ce5cfb93fe7455719f43b622c70db514af7
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ A real-model run of the assistant eval harness reaches no backend but the model:
 bash scripts/pinned.sh npx --prefix voc-datalake/lambda/stream vitest run --root voc-datalake/lambda/stream src/evals/cli-output.test.ts -t '^reportOnly > sends every other stdout write and console line to stderr, and the report alone to stdout$'
 ```
 
-Every run below is this command (the three green runs with `--reporter=verbose` added: the same selection), from the root of a scratch tree whose `voc-datalake` was made equal to the carry's staged tree (the `tree` above). The author's tree was not edited. Recorded at f4fd28f5a, the carry's base.
+Every run below is this command (the three green runs with `--reporter=verbose` added: the same selection), from the root of a scratch tree whose `voc-datalake` was made equal to the carry's staged tree (the `tree` above). The author's tree was not edited. Recorded at 3d986600e, the carry's base.
 
 ## Break
 
@@ -49,7 +49,7 @@ diff --git a/voc-datalake/lambda/stream/src/evals/cli.ts b/voc-datalake/lambda/s
 ## Red
 
 ```
-     × sends every other stdout write and console line to stderr, and the report alone to stdout 6ms
+     × sends every other stdout write and console line to stderr, and the report alone to stdout 16ms
  Test Files  1 failed (1)
       Tests  1 failed (1)
  FAIL  src/evals/cli-output.test.ts > reportOnly > sends every other stdout write and console line to stderr, and the report alone to stdout
@@ -76,13 +76,13 @@ After `cli.ts` was copied back and compared byte-identical to the staged file:
 ```
 
 ```
- ✓ src/evals/cli-output.test.ts > reportOnly > sends every other stdout write and console line to stderr, and the report alone to stdout 2ms
+ ✓ src/evals/cli-output.test.ts > reportOnly > sends every other stdout write and console line to stderr, and the report alone to stdout 7ms
  Test Files  1 passed (1)
       Tests  1 passed | 0 skipped (1)
 ```
 
 ```
- ✓ src/evals/cli-output.test.ts > reportOnly > sends every other stdout write and console line to stderr, and the report alone to stdout 2ms
+ ✓ src/evals/cli-output.test.ts > reportOnly > sends every other stdout write and console line to stderr, and the report alone to stdout 6ms
  Test Files  1 passed (1)
       Tests  1 passed | 0 skipped (1)
 ```

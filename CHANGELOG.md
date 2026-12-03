@@ -18,6 +18,140 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.247.00] - 2026-12-03
+
+On the chat page the assistant can now see what is set up and what is running. It reads the scrapers, app connectors
+and review pages (`list_scrapers`) and a scraper's latest run (`get_scraper_status`); administrators also get when each
+source last ran by hand and whether one is running, with no execution id (`list_source_runs`, new; scheduled imports
+leave no run row), one run by its id (`get_source_run`) and the recent import runs (`list_import_runs`, new). A
+guidance line says when to use them. The
+owner asked, through the Mac at 21:09 on 2026-12-02: "make sure the agent can read and see what's running"; the
+Mac's live check of 7.233.00 (00:09) then showed the slip this aims to answer (proven by the eval case in Open and the
+Mac's question asked again live): asked "when did each source last import, is
+anything running", the assistant listed the connectors, said it "can't confirm" and asked for an execution id, never
+reading the day's six completed runs (whether they were manual runs, which leave a run row, is to be confirmed before
+the live re-ask). Before, the chat loaded only the core and insights packs: it could reach
+`list_scrapers` and `get_scraper_status` only through `plan_lookup` (a plan's fact-finding read), and was never told
+to look. Setting a source up or starting an import stays a plan card on any page; the chat gets no write.
+
+### Added
+
+- `list_source_runs` (`tools/server/source-tools.ts`, the scrapers pack, administrators): without `source`, each data
+  source's newest manual run (`no_manual_run` for one with none: it may still import on a schedule, which writes no
+  run row, plugins/_shared/base_ingestor.py); with `source`, its newest runs (`limit` 1-10, default 5; a limit without a
+  source is refused), each as `get_source_run` shows a run (status, start and end, items found, error count, errors
+  redacted) plus the connector it was for (`app_id`, clipped at 300; none = every connector of the source) and
+  `running_over_an_hour: true` on a run still `running` an hour after it started: a doubt, never a verdict, as app and
+  web review runs continue in parts that keep the first part's `started_at` (plugins/_shared/app_reviews_parts.py);
+  a `note` says the rows are manual runs and what the flag means; one source whose read fails says `unreadable` and
+  the others still answer. `get_source_run` says manual runs too (it said "or its schedule") and answers
+  `no_manual_run` where it said `never_run`. Read from the aggregates table
+  (`tools/source-runs.ts` `readRecentSourceRuns`: one Query per source, newest first; in a workspace its own
+  `WS#{ws}#SOURCE_RUN#` partition) through the verified read scope.
+- `list_import_runs` (`tools/server/workspace.ts`, the scrapers pack, administrators): the recent import runs, newest
+  first, from `GET /scrapers/manual/history` (voc-manual-import-api, admin-only there, a workspace's own runs;
+  docs/import-history.md): each run's id, method, source, start and end, status, counts, and warning and error counts,
+  without who ran it (no actor, no e-mail, no S3 key); `limit` 1-25, default 10. Through the verified read scope first.
+  The chat stream may now invoke that Lambda: `MANUAL_IMPORT_FUNCTION` and its ARN in the one invoke statement (eleven,
+  pinned by `lib/stacks/api-stack-jobs.test.ts`), and the invoker holds it to its history GETs (`internal-api.ts`
+  `GET_PATHS`: never a parse job, whose answer holds the raw text and authors; no POST). voc-plan-step gets no such
+  grant, so a think step leaves the tool out (`plan-step/think.ts`).
+
+### Changed
+
+- `lambda/stream/src/assistant/contract.ts` `PAGE_READ_TOOLS`: the read tools a page offers beyond its packs, `chat`:
+  `list_scrapers`, `get_scraper_status`, `get_source_run`, `list_source_runs`, `list_import_runs`. Each keeps its own
+  pack (`scrapers`), so a plan's read step and the plan contract (`lambda/shared/plan_contract.json`) are unchanged, and
+  its admin gate (the last three stay administrators'). `tools/registry.ts` `selectToolset` adds them on that page,
+  after the admin gate, as server tools only.
+- `tools/guidance.ts` `setupReadsGuidance`: one line on a page that has `list_scrapers` without the scrapers pack's own
+  section (587 characters for an administrator, 368 for others), naming only the reads the caller has: asked when
+  something last ran or whether anything is running, read them before answering, and never ask the user for an
+  execution id; read them too before proposing a new source or import. The scrapers pack's "Data sources" line names
+  `list_source_runs` and `list_import_runs` too.
+- `tools/server/workspace.ts`: `list_scrapers`, `get_scraper_status` and `list_review_site_methods` (what a workspace
+  learned of its review sites) read only through 7.233.00's verified read scope (`read-scope.ts` `readWorkspaceOf`), as
+  `get_source_run` already does: in a workspace, its member's; a named workspace nobody verified (an entered platform
+  admin who is not a member) is refused with how to proceed, before any call. On every page and through `plan_lookup`
+  too, which before reached them with no refusal in the stream: the scrapers API checks the membership of the header
+  it is sent anyway, so a member sees no change; a non-member is told so instead of a failed call.
+- **Prompt size and load (Scale):** the chat's tool specs grow by 3,176 characters for administrators (27 to 32 tools,
+  +11.7 %) and 1,051 for others (26 to 28 tools, +4.1 %), plus the guidance line; an administrator's scrapers and Radar
+  pages get two more specs (`list_source_runs`, 955 characters; `list_import_runs`, 484) and the plan catalogue two
+  more lines. Reads, only when an administrator's model asks: `list_source_runs` makes six Queries of one row (every
+  source) or one of at most ten; `list_import_runs` one Query of at most 25 rows on the `IMPORT_RUN` partition through
+  the manual import API. In a plan step `list_scrapers`, `get_scraper_status`, `list_review_site_methods`,
+  `get_source_run` and `list_source_runs` make the step's lazy membership check (one `MEMBER#`
+  and one `META` GetItem) on their first use in a workspace, as search_feedback already does. One new invoke target; no
+  new route, table, key or index.
+
+### Tests
+
+- `tools/registry.test.ts` (red on f89cd5cd8): the chat offers `list_scrapers` and `get_scraper_status`, and to
+  administrators `get_source_run`, `list_source_runs` and `list_import_runs`, none of the scrapers pack's writes and
+  none of its setup helpers; a non-administrator's chat guidance names no administrators' read; each page read tool is
+  a server tool of its own pack; every page's tools are its packs' or its page reads; the chat's guidance has the setup
+  line and the scrapers page keeps its own section only.
+- `tools/server/setup-reads.test.ts` (new; slice 1's workspace-reads.test.ts left as it was, its verdicts with it):
+  - `list_source_runs`: each source's newest run with no execution id (`no_manual_run` for one with none, its connector,
+    the manual-runs note) in a member's workspace; a run still running after an hour flagged as a doubt (still
+  `running`), errors redacted; one failed read `unreadable`, the others answered;
+    one source's newest runs, five by default; a non-administrator (before its input is read), a scope that was not
+    verified, a limit over 10 and a limit without a source refused before any read;
+  - `get_source_run` (`source-tools.test.ts`): `no_manual_run` for a source with no run row;
+  - `list_import_runs`: a deployment administrator's runs, as a verified member, without who ran them (the route and
+    its limit); a non-administrator and a scope that was not verified refused before any call; a limit of 1 to 25;
+  - from the chat, the three scrapers reads answer a verified member's workspace, refuse a scope that was not verified
+    before any call (red on f89cd5cd8), and read the deployment's with no workspace named; `plan_lookup` of
+    `list_scrapers` is refused the same way (red on f89cd5cd8).
+- `tools/source-runs-recent.test.ts` (new): the Query (newest first, the limit), a workspace's own partition, a source
+  that never ran.
+- `plan-step/think-tools.test.ts` (new): a think step never offers `list_import_runs` (no grant), and offers
+  `list_source_runs` to an admin approver only.
+- `lib/stacks/api-stack-jobs.test.ts`: the chat's eleven invoke targets and their env vars. `internal-api.test.ts`: the
+  manual import API is read only for its history, never a parse job.
+- `tools/guidance.mutation.test.ts`: the setup line appears with `list_scrapers` and no scrapers pack, and only then;
+  it names only the reads the caller has.
+- `tools/deps.mutation.test.ts`: both run readers are wired to the aggregates table with the document client.
+- `runtime/memory-recall.test.ts` (voc-lead 00:16): memory recall in a workspace sends `X-Workspace-Id`, and with no
+  workspace sends none, through the real invoker (red with the header dropped for `/memory/retrieve`).
+- The stream suite passes (3086 tests in 170 files).
+- No e2e here: the dev mock's `/chat/stream` is a scripted stream that runs no real tool (as 7.233.00), and the chat's
+  answer is a model's; the e2e layer is proposed as a live-only exemption, closed by a live check on the chat (the
+  Mac's question of 00:09, asked again).
+
+### Open
+
+- **With the eval harness (slice 8, 085a43132, not yet on origin), as a follow-up commit once it lands:** the
+  existing-setup case on the chat page; a case for "when did each source last run, is anything running" on the chat,
+  with fixtures of several completed runs and one running; and two rubric rules from the live run's slips, each with
+  a transcript that breaks it: numbers say their window (it called all-time counts "the last 400 days"), and fields
+  are not invented (it marked three connectors "Enabled" where only one carries that field). The live chat ran on
+  Haiku 5.5; these slips are what a Sonnet 5.5 comparison should measure. With them, `npm run evals` recorded.
+- A scheduled import's last run: the ingestors keep it as a `_last_run` watermark (the watermarks table), which the
+  stream cannot read; a reader for it needs that grant.
+- `get_source_run`'s gate is the deployment's administrators (`ctx.isAdmin`), not the caller's role in the workspace
+  (7.233.00's Open); `list_source_runs` and `list_import_runs` follow it (the import route also lets a workspace's own
+  admins in). A role-based gate is a follow-up; a member reads every source's latest run through
+  `GET /sources/status` anyway.
+- The sources' status (`GET /sources/status`, what the scrapers page shows of each source: enabled, its last run) is on
+  the integrations API, which only voc-plan-step invokes; the chat would need its own grant. One import run's detail
+  (`GET /scrapers/manual/history/{run_id}`, its warnings and errors): its messages are free text from the files; a
+  reader for it, with their redaction, is a follow-up (the invoker already allows the route).
+- The scrapers' run logs (`GET /logs/scraper/{id}`) are on the logs API, which the stream does not invoke.
+
+### Tenet check
+
+- **Advanced:** 3 (asked what is running, the assistant looks instead of guessing, planning or asking for an id); D8
+  (the three scrapers reads that went by the header alone now go through the verified scope first, on every page and
+  through plan_lookup: a workspace's setup is read only by its members).
+- **Held:** 6 (one new invoke target, GET only and held to its history routes, to an admin-only route; no new route,
+  table or key; bounded reads; the tool list grows by 2-5 specs, measured above); 4 (writes stay plan cards, approved
+  by a person).
+- 1, 2, 5, 7, D1-D7 untouched.
+- **What it is not:** no write on the chat, no new pack, no change to the plan contract, no change to the scrapers or
+  manual import API.
+
 ## [7.246.00] - 2026-12-03
 
 A plan can wait for an agent run it started: a `run_agent` step, then an `agent_run` wait on its run, so a later step

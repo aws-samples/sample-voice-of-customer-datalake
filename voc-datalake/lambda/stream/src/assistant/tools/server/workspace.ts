@@ -12,6 +12,7 @@ import { idProperty, idSchema, parseToolInput, toolSpec } from '../spec.js';
 import { recordsAt, toFeedbackSources } from './feedback-shape.js';
 import { getSettingsRoute, seg, serverTool } from './common.js';
 import { AssistantToolError } from '../errors.js';
+import { readWorkspaceOf } from '../read-scope.js';
 import { ApiError } from '../../../lib/errors.js';
 import { SCRAPER_ANALYZE_RESOURCE } from '../internal-api.js';
 import { SCRAPER_SELECTOR_FIELDS, publicUrlSchema } from '../client/scraper-schemas.js';
@@ -294,6 +295,8 @@ function reviewMethodsTool(get: Invoke): ServerToolDefinition {
     {},
   ), async (input, ctx) => {
     parseToolInput(noInput, input);
+    // What a workspace learned is its own: read only through the verified scope (read-scope.ts).
+    await readWorkspaceOf(ctx);
     const body = await get({
       fn: 'scrapers', path: '/scrapers/review-methods', resource: '/scrapers/{proxy+}',
       pathParameters: { proxy: 'review-methods' },
@@ -302,6 +305,46 @@ function reviewMethodsTool(get: Invoke): ServerToolDefinition {
     return { content: jsonResult({
       count: records.length, sites: records.map(reviewSiteMethod), ...(records.length === 0 ? { note: NOTHING_LEARNED_NOTE } : {}),
     }) };
+  });
+}
+
+/** What an import run's summary shows the model (shared/import_runs.py `run_view`): without who ran it (actor,
+ *  actor_email) and where its file is (raw_s3_key); its `truncated` and `radar_brand` are left out as well. */
+const IMPORT_RUN_FIELDS = ['run_id', 'method', 'source', 'source_id', 'started_at', 'finished_at', 'status'] as const;
+const IMPORT_RUN_COUNTS = ['received', 'imported', 'skipped', 'duplicate', 'failed'] as const;
+const MAX_IMPORT_RUNS = 25;
+const importRunsInput = z.object({ limit: z.number().int().min(1).max(MAX_IMPORT_RUNS).optional() }).strict();
+
+const countOf = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
+
+function importRun(record: Record<string, unknown>): Record<string, unknown> {
+  const counts = isRecord(record.counts) ? record.counts : {};
+  return {
+    ...pick(record, IMPORT_RUN_FIELDS, 200),
+    counts: Object.fromEntries(IMPORT_RUN_COUNTS.map((name) => [name, countOf(counts[name])])),
+    warning_count: countOf(record.warning_count),
+    error_count: countOf(record.error_count),
+  };
+}
+
+function importRunsTool(get: Invoke): ServerToolDefinition {
+  return serverTool('list_import_runs', 'scrapers', toolSpec(
+    'list_import_runs',
+    'Administrators: the recent import runs, newest first (run_id, method, source, started_at, finished_at, status, '
+      + 'counts received / imported / skipped / duplicate / failed, warning and error counts): what has run and '
+      + 'what is still running.',
+    { limit: { type: 'integer', minimum: 1, maximum: MAX_IMPORT_RUNS, description: 'How many (default 10).' } },
+  ), async (input, ctx) => {
+    const { limit } = parseToolInput(importRunsInput, input);
+    if (!ctx.isAdmin) throw new AssistantToolError('not_permitted', 'list_import_runs is only available to administrators.');
+    // A workspace's runs only for its verified member (read-scope.ts), refused before the call otherwise.
+    await readWorkspaceOf(ctx);
+    const body = await get({
+      fn: 'manualImport', path: '/scrapers/manual/history', resource: '/scrapers/manual/{proxy+}',
+      pathParameters: { proxy: 'history' }, query: { limit: limit ?? 10 },
+    }, ctx);
+    const runs = recordsAt(body, 'runs');
+    return { content: jsonResult({ count: runs.length, runs: runs.map(importRun) }) };
   });
 }
 
@@ -317,6 +360,9 @@ function scrapersTools(get: Invoke, deps: ToolDeps): ServerToolDefinition[] {
     {},
   ), async (input, ctx) => {
     parseToolInput(noInput, input);
+    // A named workspace nobody verified is refused before any call (read-scope.ts, as get_source_run); the header
+    // the call sends names the same workspace (internal-api.ts headersFor, the claim the scope was verified for).
+    await readWorkspaceOf(ctx);
     const [scraperBody, connectors] = await Promise.all([
       get({ fn: 'scrapers', path: '/scrapers', resource: '/scrapers' }, ctx),
       readConnectors(get, ctx),
@@ -335,6 +381,8 @@ function scrapersTools(get: Invoke, deps: ToolDeps): ServerToolDefinition[] {
     ['scraper_id'],
   ), async (input, ctx) => {
     const { scraper_id: scraperId } = parseToolInput(scraperIdInput, input);
+    // As list_scrapers: refused before the call for a workspace nobody verified.
+    await readWorkspaceOf(ctx);
     const body = await get({
       fn: 'scrapers',
       path: `/scrapers/${seg(scraperId)}/status`,
@@ -343,7 +391,7 @@ function scrapersTools(get: Invoke, deps: ToolDeps): ServerToolDefinition[] {
     }, ctx);
     return { content: jsonResult(body) };
   });
-  return [list, status, analyzeTool(deps), reviewMethodsTool(get)];
+  return [list, status, analyzeTool(deps), reviewMethodsTool(get), importRunsTool(get)];
 }
 
 function settingsTools(deps: ToolDeps): ServerToolDefinition[] {

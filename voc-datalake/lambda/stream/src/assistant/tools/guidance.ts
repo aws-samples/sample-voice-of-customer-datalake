@@ -135,7 +135,10 @@ const PACK_GUIDANCE: Record<ToolPack, string> = {
   scrapers: [
     '- Scrapers: list_scrapers, get_scraper_status; run_scraper starts one (admins).',
     '- Data sources (admins): run_source imports an app-review, GitHub Issues, S3, synthetic or web-reviews source now and returns an '
-      + 'execution_id; get_source_run reports that run. find_app_store_app finds an app\u2019s App Store id / Google Play '
+      + 'execution_id; get_source_run reports that run; list_source_runs says when each source last ran by hand (no id '
+      + 'needed); '
+      + 'list_import_runs lists the recent import runs. find_app_store_app '
+      + 'finds an app\u2019s App Store id / Google Play '
       + 'package name for create_app_connector — show the chosen id to the user.',
     '- Reviews from the web (admins): find the subject\u2019s review pages with web_search (plan_lookup in a plan), one '
       + 'search per site ("<name> reviews site:trustpilot.com"), then add each chosen page as create_app_connector '
@@ -244,6 +247,23 @@ const PACK_GUIDANCE: Record<ToolPack, string> = {
   ].join('\n'),
 };
 
+/** The setup reads (the chat's PAGE_READ_TOOLS), in one line naming only those the caller has. */
+const SETUP_READS = [
+  ['list_scrapers', 'list_scrapers (scrapers, app connectors, review pages)'],
+  ['get_scraper_status', 'get_scraper_status (a scraper\u2019s latest run)'],
+  ['get_source_run', 'get_source_run (one run by execution_id)'],
+  ['list_source_runs', 'list_source_runs (when each source last ran by hand, whether one is running: no execution id '
+    + 'needed; scheduled imports leave no run)'],
+  ['list_import_runs', 'list_import_runs (the recent import runs)'],
+] as const;
+
+export function setupReadsGuidance(names: ReadonlySet<string>): string {
+  const offered = SETUP_READS.filter(([name]) => names.has(name)).map(([, said]) => said);
+  return `- What is set up and running: ${offered.join(', ')}. Asked when something last ran or whether anything is `
+    + 'running, read these before answering, and never ask the user for an execution id. Read them too before '
+    + 'proposing a new source or import, and never set up again one that already exists.';
+}
+
 const WRITE_RULES = [
   'Write tools (anything that creates, changes, deletes or starts work) never act on their own: calling one shows '
     + 'the user an approval card with exactly your arguments and the run pauses until they decide.',
@@ -258,6 +278,8 @@ export function buildToolGuidance(toolset: AssistantToolset): string {
   const sections = ['## Tools', ...packs.map((pack) => PACK_GUIDANCE[pack])];
   // Only with the write it ends in: a view-only caller (project writes dropped) is never interviewed.
   if (names.has('update_product_context')) sections.push(PRODUCT_INTERVIEW_GUIDANCE);
+  // The setup reads (the chat's PAGE_READ_TOOLS, or a thread tail's) on a page without the scrapers pack's guidance.
+  if (names.has('list_scrapers') && !packs.includes('scrapers')) sections.push(setupReadsGuidance(names));
   if (names.has('web_search')) {
     sections.push('- Public web search is on for this conversation: web_search, and cite every web source inline.');
   }

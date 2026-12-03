@@ -96,6 +96,8 @@ export interface AssistantDelegates {
   radarLambda: lambda.Function;
   /** Participant lists (`list_participant_lists`, docs/participants.md): voc-engagement-api, read as the caller. */
   engagementLambda: lambda.Function;
+  /** Import runs (`list_import_runs`, docs/import-history.md): voc-manual-import-api's GET history, read as the caller. */
+  manualImportLambda: lambda.Function;
 }
 
 export interface AssistantLambdas {
@@ -293,6 +295,7 @@ export function createAssistantLambdas(
   const { stack, allowedOrigin, apiLayer, apiCode: createApiLambdaCode } = ctx;
   const {
     projectsLambda, metricsLambda, feedbackFormLambda, settingsLambda, scrapersLambda, usersLambda, radarLambda, engagementLambda,
+    manualImportLambda,
   } = delegates;
   const {
     feedbackTable, aggregatesTable, memoryTable, agentsTable, conversationsTable, kmsKey, rawDataBucket,
@@ -461,6 +464,9 @@ export function createAssistantLambdas(
       // (GET /participants/lists). Creating lists and adding people stay client tools
       // the SPA executes after approval; voc-plan-step gets no ENGAGEMENT_FUNCTION.
       ENGAGEMENT_FUNCTION: engagementLambda.functionName,
+      // Import runs (docs/import-history.md): the read-only `list_import_runs` (GET /scrapers/manual/history, admin-only
+      // there). Every import stays a client tool the SPA executes after approval; voc-plan-step gets no such grant.
+      MANUAL_IMPORT_FUNCTION: manualImportLambda.functionName,
       FEEDBACK_TABLE: feedbackTable.tableName,
       AGGREGATES_TABLE: aggregatesTable.tableName,
       // Server-side session persistence (lambda/stream/src/assistant/session/):
@@ -554,7 +560,7 @@ export function createAssistantLambdas(
   // reaches project data only through the Projects API below.
   // Read-only server tools delegate to the canonical domain APIs (internal
   // invoke with the caller's claims) rather than reimplementing their reads.
-  // Exactly these ten — pinned by 'ChatStream (AI assistant) delegation'.
+  // Exactly these eleven — pinned by 'ChatStream (AI assistant) delegation'.
   // One explicit statement on the unqualified ARNs, not grantInvoke (which
   // adds `<fn>.Arn:*`, every version and alias): the invoker calls by
   // unqualified name, as the MCP role does below.
@@ -562,7 +568,7 @@ export function createAssistantLambdas(
     actions: ['lambda:InvokeFunction'],
     resources: [
       projectsLambda, metricsLambda, feedbackFormLambda, settingsLambda, scrapersLambda, memoryLambda, agentsLambda,
-      usersLambda, radarLambda, engagementLambda,
+      usersLambda, radarLambda, engagementLambda, manualImportLambda,
     ].map((fn) => fn.functionArn),
   }));
   // Encrypt too: the conversations table's CMK encrypts the item it writes.

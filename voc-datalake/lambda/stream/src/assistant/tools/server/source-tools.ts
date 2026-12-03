@@ -1,11 +1,16 @@
 /**
  * Plan-mode read tools of the `scrapers` pack:
  *
- *   - `get_source_run` (admin): the status row of a manual or scheduled source
- *     run (`SOURCE_RUN#{source}` / `{execution_id}`, aggregates table; in a
+ *   - `get_source_run` (admin): the status row of a manual source run (Run now,
+ *     run_source, a reprocess; a scheduled import writes none: plugins/_shared/base_ingestor.py)
+ *     (`SOURCE_RUN#{source}` / `{execution_id}`, aggregates table; in a
  *     workspace a verified member's `WS#{ws}#SOURCE_RUN#…`, read-scope.ts). Errors
  *     are redacted to their count plus exception-class-shaped entries, the only
  *     detail an ingestor writes that cannot carry upstream text.
+ *   - `list_source_runs` (admin): a source's recent manual runs, or each source's newest, with no execution id (the
+ *     question "when did X last run, is anything running"), through the same read scope; a run still running an
+ *     hour after it started is marked `running_over_an_hour` (it may have stopped, or a long run may still be going in
+ *     parts).
  *   - `find_app_store_app`: candidate store ids for `create_app_connector`.
  *     iOS from Apple's public iTunes Search API; Android from `web_search`
  *     results (package names out of `play.google.com/store/apps/details?id=`
@@ -38,9 +43,9 @@ function redactedErrors(errors: unknown): { error_count: number; errors: string[
 const stringOrUndefined = (value: unknown) => (typeof value === 'string' ? value : undefined);
 const count = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
 
-/** The client-safe view of one run row. */
+/** The client-safe view of one run row; `no_manual_run` for none (a scheduled import writes no row). */
 export function sourceRunView(source: string, row: Record<string, unknown> | undefined): Record<string, unknown> {
-  if (row === undefined) return { source, status: 'never_run' };
+  if (row === undefined) return { source, status: 'no_manual_run' };
   return {
     source,
     execution_id: stringOrUndefined(row.sk),
@@ -55,8 +60,10 @@ export function sourceRunView(source: string, row: Record<string, unknown> | und
 function getSourceRun(deps: ToolDeps): ServerToolDefinition {
   return serverTool('get_source_run', 'scrapers', toolSpec(
     'get_source_run',
-    'Administrators: status of a data-source run started by run_source (or its schedule): running, completed or '
-      + 'failed, items found, error count. With execution_id that run; without it the newest run of the source.',
+    'Administrators: status of a manual data-source run (run_source, Run now or a reprocess; a scheduled import '
+      + 'leaves no run row, so no_manual_run says nothing about a schedule): running, completed or error, items found, '
+      + 'error count. With execution_id that run; '
+      + 'without it the newest run of the source.',
     {
       source: { type: 'string', enum: [...RUN_SOURCE_IDS], description: 'The data source.' },
       execution_id: { type: 'string', maxLength: 128, description: 'Execution id returned by run_source.' },
@@ -71,6 +78,69 @@ function getSourceRun(deps: ToolDeps): ServerToolDefinition {
       throw new AssistantToolError('not_found', `No run ${args.execution_id} of ${args.source}.`);
     }
     return { content: jsonResult(sourceRunView(args.source, row)) };
+  });
+}
+
+const MAX_SOURCE_RUNS = 10;
+const sourceRunsInput = z.object({
+  source: z.enum(RUN_SOURCE_IDS).optional(),
+  limit: z.number().int().min(1).max(MAX_SOURCE_RUNS).optional(),
+}).strict().refine((args) => args.limit === undefined || args.source !== undefined, { message: 'limit needs a source' });
+
+/**
+ * A run still `running` an hour after it started: it may have stopped without saying, or still be going (app and web
+ * review runs continue in parts, each keeping the first part's started_at: plugins/_shared/app_reviews_parts.py).
+ */
+const LONG_RUN_MS = 60 * 60 * 1000;
+const MAX_APP_ID_CHARS = 300;
+const MANUAL_ONLY = 'Run rows are manual runs (run_source, Run now, a reprocess); a scheduled import leaves none, so '
+  + 'no_manual_run or an older run says nothing about a schedule. app_id is the connector a run was for; none = '
+  + 'every connector of that source. running_over_an_hour: it may have stopped without saying, or a run of many apps '
+  + 'or pages may still be going in parts; say which you cannot tell.';
+
+/**
+ * sourceRunView for the list, with the connector a run was for (`app_id`, clipped; none = every connector of the
+ * source) and `running_over_an_hour: true` on a run still running an hour after it started (a doubt, not a verdict).
+ */
+function listedRun(source: string, row: Record<string, unknown> | undefined, nowMs: number): Record<string, unknown> {
+  if (row === undefined) return sourceRunView(source, row);
+  const view: Record<string, unknown> = {
+    ...sourceRunView(source, row), ...(typeof row.app_id === 'string' ? { app_id: clip(row.app_id, MAX_APP_ID_CHARS) } : {}),
+  };
+  const started = typeof view.started_at === 'string' ? Date.parse(view.started_at) : Number.NaN;
+  return view.status === 'running' && nowMs - started > LONG_RUN_MS ? { ...view, running_over_an_hour: true } : view;
+}
+
+function listSourceRuns(deps: ToolDeps): ServerToolDefinition {
+  return serverTool('list_source_runs', 'scrapers', toolSpec(
+    'list_source_runs',
+    'Administrators: when each data source last ran by hand and whether one is running, with no execution id: '
+      + 'without `source`, each source\u2019s newest manual run (no_manual_run when it has none); with `source`, its newest '
+      + 'runs (status running, completed or error, started_at, completed_at, items found, error count, app_id = the '
+      + 'connector; running_over_an_hour = it may have stopped or still be going in parts). Scheduled imports leave no '
+      + 'run row. Call it for "when did X last run '
+      + '/ is anything running".',
+    {
+      source: { type: 'string', enum: [...RUN_SOURCE_IDS], description: 'One data source (default: every source, its newest run).' },
+      limit: { type: 'integer', minimum: 1, maximum: MAX_SOURCE_RUNS, description: 'With source only: how many (default 5).' },
+    },
+  ), async (input, ctx) => {
+    if (!ctx.isAdmin) throw new AssistantToolError('not_permitted', 'list_source_runs is only available to administrators.');
+    const args = parseToolInput(sourceRunsInput, input);
+    const workspace = await readWorkspaceOf(ctx);
+    const now = deps.nowMs();
+    if (args.source !== undefined) {
+      const source = args.source;
+      const rows = await deps.readRecentSourceRuns(source, args.limit ?? 5, workspace);
+      return { content: jsonResult({ source, runs: rows.map((row) => listedRun(source, row, now)), note: MANUAL_ONLY }) };
+    }
+    // One source's failed read says so; the others still answer.
+    const settled = await Promise.allSettled(RUN_SOURCE_IDS.map((source) => deps.readRecentSourceRuns(source, 1, workspace)));
+    const newest = settled.map((result, at) => {
+      const source = RUN_SOURCE_IDS[at] ?? '';
+      return result.status === 'fulfilled' ? listedRun(source, result.value[0], now) : { source, status: 'unreadable' };
+    });
+    return { content: jsonResult({ sources: newest, note: MANUAL_ONLY }) };
   });
 }
 
@@ -158,5 +228,5 @@ function findAppStoreApp(deps: ToolDeps): ServerToolDefinition {
 }
 
 export function createSourceServerTools(deps: ToolDeps): ServerToolDefinition[] {
-  return [getSourceRun(deps), findAppStoreApp(deps)];
+  return [getSourceRun(deps), listSourceRuns(deps), findAppStoreApp(deps)];
 }

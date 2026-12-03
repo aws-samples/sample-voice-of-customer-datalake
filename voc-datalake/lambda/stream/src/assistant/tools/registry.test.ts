@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ADMIN_ONLY_CLIENT_TOOLS,
   CLIENT_TOOLS,
+  PAGE_READ_TOOLS,
   DESTRUCTIVE_CLIENT_TOOLS,
   PAGE_KINDS,
   packsForPage,
@@ -56,7 +57,9 @@ describe('selectToolset', () => {
     const first = selectToolset(catalogue, options(kind));
     const second = selectToolset(catalogue, options(kind));
     expect(first.bedrockTools).toStrictEqual(second.bedrockTools);
-    expect(first.tools.every((tool) => first.packs.includes(tool.pack))).toBe(true);
+    // Every tool is one of the page's packs, or one of its read tools beyond them (PAGE_READ_TOOLS: server tools).
+    const pageReads: readonly string[] = PAGE_READ_TOOLS[kind] ?? [];
+    expect(first.tools.every((tool) => first.packs.includes(tool.pack) || (pageReads.includes(tool.name) && tool.kind === 'server'))).toBe(true);
     expect(first.packs[0]).toBe('core');
     expect([...first.byName.keys()]).toStrictEqual(first.tools.map((tool) => tool.name));
   });
@@ -81,6 +84,26 @@ describe('selectToolset', () => {
     expect(names('scrapers')).toContain('list_scrapers');
     expect(names('scrapers')).not.toContain('run_scraper');
     expect(names('scrapers', { isAdmin: true })).toContain('run_scraper');
+  });
+
+  it('offers the chat what is set up and what is running, and no setup write (the owner, 2026-12-02)', () => {
+    const SETUP_WRITES: readonly string[] = CLIENT_TOOLS.scrapers;
+    for (const isAdmin of [false, true]) {
+      const chat = names('chat', { isAdmin });
+      expect(chat.filter((name) => SETUP_WRITES.includes(name))).toStrictEqual([]);
+      // Only the reads it is given: not the setup helpers (analyze_scraper_url, find_app_store_app, …).
+      expect(chat.filter((name) => (SERVER_TOOLS.scrapers as readonly string[]).includes(name)))
+        .toStrictEqual(isAdmin ? ['list_scrapers', 'get_scraper_status', 'get_source_run', 'list_source_runs', 'list_import_runs'] : ['list_scrapers', 'get_scraper_status']);
+    }
+  });
+
+  it('keeps a page read tool a read: none is a write, and each keeps its own pack', () => {
+    const reads = Object.values(PAGE_READ_TOOLS).flat();
+    expect(reads.length).toBeGreaterThan(0);
+    for (const name of reads) {
+      const pack = TOOL_PACKS.find((candidate) => (SERVER_TOOLS[candidate] as readonly string[]).includes(name));
+      expect(catalogue.find((tool) => tool.name === name)).toMatchObject({ kind: 'server', pack });
+    }
   });
 
   it('drops admin-only packs and write tools for non-admins even via alsoInclude', () => {
@@ -151,6 +174,21 @@ describe('memory, agents and company packs', () => {
 });
 
 describe('toolGuidance', () => {
+  it('names no administrators\' read in a non-administrator\'s chat guidance', () => {
+    const chat = toolGuidance(selectToolset(catalogue, options('chat')));
+    expect(chat).toContain('- What is set up and running: list_scrapers');
+    expect(['get_source_run', 'list_source_runs', 'list_import_runs'].filter((name) => chat.includes(name))).toStrictEqual([]);
+  });
+
+  it('gives the chat one line for its setup reads, and the scrapers page its own section only', () => {
+    const chat = toolGuidance(selectToolset(catalogue, options('chat', { isAdmin: true })));
+    expect(chat).toContain('- What is set up and running: list_scrapers');
+    expect(chat).toContain('list_source_runs (when each source last ran by hand');
+    expect(chat).not.toContain('- Scrapers: list_scrapers');
+    const scrapers = toolGuidance(selectToolset(catalogue, options('scrapers', { isAdmin: true })));
+    expect(scrapers).not.toContain('- What is set up and running');
+  });
+
   it('is deterministic and describes only the loaded packs', () => {
     const projectSet = selectToolset(catalogue, options('project'));
     expect(toolGuidance(projectSet)).toBe(toolGuidance(selectToolset(catalogue, options('project'))));

@@ -34,9 +34,10 @@ const FunctionRoleSchema = z.object({ 'Fn::GetAtt': z.tuple([z.string(), z.strin
 
 describe('ChatStream (AI assistant) delegation', () => {
   // The assistant is read-only server-side: its server tools read through the
-  // ten canonical domain APIs (internal invoke with forwarded claims; memory
+  // eleven canonical domain APIs (internal invoke with forwarded claims; memory
   // and agents joined for recall and the memory/agents read tools, users for
-  // the admin-only user-administration reads, engagement for the participant lists), and every write is a client
+  // the admin-only user-administration reads, engagement for the participant lists, manual import for the import
+  // runs' history), and every write is a client
   // tool the SPA executes after user approval. These cases pin that boundary
   // in the role, not just in the stream code.
   const FunctionSchema = z.object({
@@ -57,6 +58,7 @@ describe('ChatStream (AI assistant) delegation', () => {
     USERS_FUNCTION: 'UsersApi',
     RADAR_FUNCTION: 'RadarApi',
     ENGAGEMENT_FUNCTION: 'EngagementApi',
+    MANUAL_IMPORT_FUNCTION: 'ManualImportApi',
   } as const;
 
   type ParsedFunction = { logicalId: string; properties: z.infer<typeof FunctionSchema>['Properties'] };
@@ -105,7 +107,7 @@ describe('ChatStream (AI assistant) delegation', () => {
     expect(variables).not.toHaveProperty('PROJECTS_TABLE');
   });
 
-  it('may invoke exactly the ten delegate domain APIs, by unqualified ARN in one statement', () => {
+  it('may invoke exactly the eleven delegate domain APIs, by unqualified ARN in one statement', () => {
     const all = functions();
     const chat = byLogicalPrefix(all, 'ChatStreamApi');
     const invokeStatements = chatStatements(chat)

@@ -1,12 +1,12 @@
 ---
 item: 7.243.00
 test: voc-datalake/lambda/stream/src/evals/account.test.ts::the harness-error guard > passes any other error of a run on as it is (a bug keeps its type and stack)
-digest: 82c90b06ea8fd5478797261fedda2c017b9286d1ccde3b4b08c0c7f866ca1728
+digest: 971722d7260122987579de5d81ed7a898b0ed688451c6b3179ff74569faf2495
 verdict: ACCEPT
-evaluator: voc-eval/154
+evaluator: voc-eval/158
 author: voc-mp-c/author
-sha: f4fd28f5a
-tree: c571df8d8ffefdd9fd0995832732c181516a0734
+sha: 3d986600e
+tree: cc513ce5cfb93fe7455719f43b622c70db514af7
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ A real-model run of the assistant eval harness reaches no backend but the model:
 bash scripts/pinned.sh npx --prefix voc-datalake/lambda/stream vitest run --root voc-datalake/lambda/stream src/evals/account.test.ts -t '^the harness-error guard > passes any other error of a run on as it is \(a bug keeps its type and stack\)$'
 ```
 
-Every run below is this command (the three green runs with `--reporter=verbose` added: the same selection), from the root of a scratch tree whose `voc-datalake` was made equal to the carry's staged tree (the `tree` above). The author's tree was not edited. Recorded at f4fd28f5a, the carry's base.
+Every run below is this command (the three green runs with `--reporter=verbose` added: the same selection), from the root of a scratch tree whose `voc-datalake` was made equal to the carry's staged tree (the `tree` above). The author's tree was not edited. Recorded at 3d986600e, the carry's base.
 
 ## Break
 
@@ -49,7 +49,7 @@ diff --git a/voc-datalake/lambda/stream/src/evals/compare.ts b/voc-datalake/lamb
 ## Red
 
 ```
-     × passes any other error of a run on as it is (a bug keeps its type and stack) 7ms
+     × passes any other error of a run on as it is (a bug keeps its type and stack) 12ms
  Test Files  1 failed (1)
       Tests  1 failed | 15 skipped (16)
  FAIL  src/evals/account.test.ts > the harness-error guard > passes any other error of a run on as it is (a bug keeps its type and stack)
@@ -61,7 +61,7 @@ AssertionError: expected EvalError: account@global.anthropic.claud… to be Type
 + EvalError {
 +   "message": "account@global.anthropic.claude-haiku-5-5: x is not a function (the comparison spent 0.0000 USD on 0 scored run(s) before it)",
 +   "name": "EvalError",
- ❯ src/evals/account.test.ts:322:154
+ ❯ src/evals/account.test.ts:323:154
 ```
 
 The failure is the test's own expectation, shown above.

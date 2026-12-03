@@ -11,7 +11,7 @@ import { executeSearchFeedback } from '../../tools/search-feedback.js';
 import { executeWebSearch, type WebSource } from '../../tools/web-search.js';
 import { searchAppStore, type AppStoreApp } from '../../tools/app-store-search.js';
 import { lookupStoreApp, type StoreAppLookup } from '../../tools/store-app-lookup.js';
-import { readSourceRun } from '../../tools/source-runs.js';
+import { readRecentSourceRuns, readSourceRun } from '../../tools/source-runs.js';
 import type { FeedbackItem } from '../../tools/feedback-scan.js';
 import type { CategoryScope } from '../../tools/category-scope.js';
 import { getInternalApiInvoker, type ApiInvoker } from './internal-api.js';
@@ -49,6 +49,8 @@ export interface ToolDeps {
    * `WS#{ws}#SOURCE_RUN#…`); newest when no execution id.
    */
   readSourceRun(source: string, executionId?: string, workspace?: string): Promise<Record<string, unknown> | undefined>;
+  /** The source's newest `limit` run rows, newest first (list_source_runs; the workspace as for readSourceRun). */
+  readRecentSourceRuns(source: string, limit: number, workspace?: string): Promise<Record<string, unknown>[]>;
   /** Wall clock (epoch ms) and a pause, for tools that poll a background job. */
   nowMs(): number;
   sleep(ms: number): Promise<void>;
@@ -73,6 +75,7 @@ function createDefaultDeps(): ToolDeps {
     searchAppStore: (term, country) => searchAppStore(term, country),
     lookupStoreApp,
     readSourceRun: (source, executionId, workspace) => readSourceRun(docClient, aggregatesTable, source, executionId, workspace),
+    readRecentSourceRuns: (source, limit, workspace) => readRecentSourceRuns(docClient, aggregatesTable, source, limit, workspace),
     nowMs: () => Date.now(),
     sleep: (ms) => new Promise((resolve) => {
       setTimeout(resolve, ms);

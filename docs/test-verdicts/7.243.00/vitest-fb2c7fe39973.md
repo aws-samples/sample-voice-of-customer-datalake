@@ -1,12 +1,12 @@
 ---
 item: 7.243.00
 test: voc-datalake/lambda/stream/src/evals/account.test.ts::the account > has a store that finds the app it was asked for, and only an id its search gave (an Android package never)
-digest: 82c90b06ea8fd5478797261fedda2c017b9286d1ccde3b4b08c0c7f866ca1728
+digest: 971722d7260122987579de5d81ed7a898b0ed688451c6b3179ff74569faf2495
 verdict: ACCEPT
-evaluator: voc-eval/154
+evaluator: voc-eval/158
 author: voc-mp-c/author
-sha: f4fd28f5a
-tree: c571df8d8ffefdd9fd0995832732c181516a0734
+sha: 3d986600e
+tree: cc513ce5cfb93fe7455719f43b622c70db514af7
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ A real-model run of the assistant eval harness reaches no backend but the model:
 bash scripts/pinned.sh npx --prefix voc-datalake/lambda/stream vitest run --root voc-datalake/lambda/stream src/evals/account.test.ts -t '^the account > has a store that finds the app it was asked for, and only an id its search gave \(an Android package never\)$'
 ```
 
-Every run below is this command (the three green runs with `--reporter=verbose` added: the same selection), from the root of a scratch tree whose `voc-datalake` was made equal to the carry's staged tree (the `tree` above). The author's tree was not edited. Recorded at f4fd28f5a, the carry's base.
+Every run below is this command (the three green runs with `--reporter=verbose` added: the same selection), from the root of a scratch tree whose `voc-datalake` was made equal to the carry's staged tree (the `tree` above). The author's tree was not edited. Recorded at 3d986600e, the carry's base.
 
 ## Break
 
@@ -36,7 +36,7 @@ A store lookup finds any id, not only one a search gave.
 diff --git a/voc-datalake/lambda/stream/src/evals/account.ts b/voc-datalake/lambda/stream/src/evals/account.ts
 --- a/voc-datalake/lambda/stream/src/evals/account.ts
 +++ b/voc-datalake/lambda/stream/src/evals/account.ts
-@@ -195,7 +195,7 @@
+@@ -197,7 +197,7 @@
        return [{ id, name, developer: 'Example Apps', url: `https://apps.apple.com/app/id${id}` }];
      },
      lookup: (platform, id) => {
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lambda/stream/src/evals/account.ts b/voc-datalake/lamb
 ## Red
 
 ```
-     × has a store that finds the app it was asked for, and only an id its search gave (an Android package never) 7ms
+     × has a store that finds the app it was asked for, and only an id its search gave (an Android package never) 10ms
  Test Files  1 failed (1)
       Tests  1 failed | 15 skipped (16)
  FAIL  src/evals/account.test.ts > the account > has a store that finds the app it was asked for, and only an id its search gave (an Android package never)
@@ -63,7 +63,7 @@ AssertionError: expected [ { id: '6450000001', …(3) }, …(3) ] to strictly eq
 +       "name": "Example",
 +     },
 +     "status": "found",
- ❯ src/evals/account.test.ts:226:68
+ ❯ src/evals/account.test.ts:227:68
 ```
 
 The failure is the test's own expectation, shown above.
@@ -73,7 +73,7 @@ The failure is the test's own expectation, shown above.
 After `account.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/evals/account.test.ts > the account > has a store that finds the app it was asked for, and only an id its search gave (an Android package never) 2ms
+ ✓ src/evals/account.test.ts > the account > has a store that finds the app it was asked for, and only an id its search gave (an Android package never) 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 15 skipped (16)
 ```
@@ -85,7 +85,7 @@ After `account.ts` was copied back and compared byte-identical to the staged fil
 ```
 
 ```
- ✓ src/evals/account.test.ts > the account > has a store that finds the app it was asked for, and only an id its search gave (an Android package never) 2ms
+ ✓ src/evals/account.test.ts > the account > has a store that finds the app it was asked for, and only an id its search gave (an Android package never) 3ms
  Test Files  1 passed (1)
       Tests  1 passed | 15 skipped (16)
 ```

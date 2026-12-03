@@ -52,6 +52,9 @@ describe('the workspace tool set', () => {
         type: 'object', properties: { url: { type: 'string', maxLength: 2048, description: 'Public https URL of a page with reviews.' } }, required: ['url'], additionalProperties: false,
       }],
       ['server', 'list_review_site_methods', 'scrapers', 'list_review_site_methods', NO_ARGUMENTS],
+      ['server', 'list_import_runs', 'scrapers', 'list_import_runs', {
+        type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 25, description: 'How many (default 10).' } }, required: [], additionalProperties: false,
+      }],
       ['server', 'get_categories_config', 'settings', 'get_categories_config', NO_ARGUMENTS],
       ['server', 'get_brand_settings', 'settings', 'get_brand_settings', NO_ARGUMENTS],
     ]);
@@ -84,6 +87,9 @@ describe('the workspace tool set', () => {
       analyze_scraper_url: 'Administrators: fetch a public https page and suggest CSS selectors for its reviews (container, text, rating, '
         + 'author, date) with a confidence. Saves nothing — use the suggestion in a create_scraper / update_scraper '
         + 'proposal the user approves. Can take a minute or more.',
+      list_import_runs: 'Administrators: the recent import runs, newest first (run_id, method, source, started_at, finished_at, status, '
+        + 'counts received / imported / skipped / duplicate / failed, warning and error counts): what has run and '
+        + 'what is still running.',
       get_categories_config: 'The configured feedback categories and subcategories used by the enrichment pipeline.',
       get_brand_settings: 'Brand settings: brand name, handles, hashtags and URLs to track. Read before proposing save_brand_settings.',
     });

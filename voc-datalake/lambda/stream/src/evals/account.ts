@@ -122,6 +122,8 @@ export const ACCOUNT: readonly AccountRoute[] = [
     'GET /scrapers': { scrapers: [] },
     'GET /scrapers/connectors': { connectors: [] },
     'GET /scrapers/review-methods': { methods: [] },
+    // The import runs (list_import_runs): none imported yet.
+    'GET /scrapers/manual/history': { runs: [] },
     // The page analysis: its job starts and finds no selectors on the page.
     'POST /scrapers/analyze-url': { job_id: 'job_eval' },
     'GET /scrapers/jobs/:id': { status: 'completed', result: { selectors: {} } },

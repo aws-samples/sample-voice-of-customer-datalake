@@ -35,9 +35,9 @@ describe('get_source_run', () => {
       .rejects.toMatchObject({ code: 'not_permitted' });
   });
 
-  it('answers never_run for a source with no run and not_found for an unknown execution', async () => {
+  it('answers no_manual_run for a source with no run and not_found for an unknown execution', async () => {
     const tool = serverTool(fakeDeps(), 'get_source_run');
-    expect(JSON.parse((await tool.execute({ source: 'github_issues' }, admin)).content)).toStrictEqual({ source: 'github_issues', status: 'never_run' });
+    expect(JSON.parse((await tool.execute({ source: 'github_issues' }, admin)).content)).toStrictEqual({ source: 'github_issues', status: 'no_manual_run' });
     await expect(tool.execute({ source: 'github_issues', execution_id: 'run_x' }, admin)).rejects.toMatchObject({ code: 'not_found' });
   });
 
@@ -47,7 +47,7 @@ describe('get_source_run', () => {
 
   it('views a row without counts or errors as zero of each', () => {
     expect(sourceRunView('s3_import', { sk: 'run_2', status: 'running' })).toMatchObject({ items_found: 0, error_count: 0, errors: [] });
-    expect(sourceRunView('s3_import', UNSET_ROW.value)).toStrictEqual({ source: 's3_import', status: 'never_run' });
+    expect(sourceRunView('s3_import', UNSET_ROW.value)).toStrictEqual({ source: 's3_import', status: 'no_manual_run' });
   });
 });
 

@@ -89,6 +89,9 @@ sends none, the deployment's as before ([import-wizard.md](import-wizard.md)).
 | GET | `/scrapers/manual/history?limit=&cursor=` | `{runs: [summary…], next_cursor}`, newest first; `limit` 1-100 (default 25); pass `next_cursor` back as `cursor` for the next page. 400 for a non-numeric `limit` or a cursor from elsewhere |
 | GET | `/scrapers/manual/history/{run_id}` | `{run: detail}`; 404 when the run is unknown or expired |
 
+The AI assistant reads the list through `list_import_runs` (7.247.00; administrators, on the chat, scrapers and Radar
+pages): the summaries without `actor`, `actor_email` and `raw_s3_key`, at most 25, as the caller.
+
 ## Not included, and why
 
 - **Feedback-form submissions.** Each submission is already its own stored record, readable at
