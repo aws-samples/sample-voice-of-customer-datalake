@@ -57,12 +57,15 @@ describe('mock-e2e.sh --plan', () => {
 });
 
 describe('the validate.sh step', () => {
-  it('is its own lane and group, so --only e2e-mock and --lane e2e select it alone', () => {
+  it('is in the opt-in lane with the recorded assistant evals, and its own group, so --only e2e-mock selects it alone', () => {
     const validate = join(dirname(SCRIPT), 'validate.sh');
     const { status, stdout } = spawnSync('/bin/bash', [validate, '--list', '--lane', 'e2e'], { encoding: 'utf8' });
     const rows = stdout.split('\n').filter((line) => /\be2e-mock\b|^e2e /.test(line));
     assert.equal(status, 0);
-    assert.deepEqual(rows.map((line) => line.split(/\s{2,}/)), [['e2e', 'e2e-mock', 'e2e: dev mock']]);
+    assert.deepEqual(rows.map((line) => line.split(/\s{2,}/)),
+      [['e2e', 'e2e-mock', 'e2e: dev mock'], ['e2e', 'evals', 'evals: assistant (recorded)']]);
+    const only = spawnSync('/bin/bash', [validate, '--list', '--only', 'e2e-mock'], { encoding: 'utf8' });
+    assert.deepEqual(only.stdout.split('\n').filter((line) => /^e2e /.test(line)).map((line) => line.split(/\s{2,}/)[1]), ['e2e-mock']);
   });
 
   it('is opt-in: a run that does not name it leaves it out; its group or its lane takes it', () => {

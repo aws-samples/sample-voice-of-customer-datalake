@@ -10,6 +10,8 @@
     "src/plan-step/handler.ts!",
     "src/voice/main.ts!",
     "src/assistant/plan/contract-json.ts!",
+    // The assistant evals' command ((B) slice 8): run by hand (`npm run evals`), never bundled.
+    "src/evals/cli.ts!",
     "scripts/write-plan-contract.mjs"
   ],
   "project": [

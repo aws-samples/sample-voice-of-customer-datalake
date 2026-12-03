@@ -1,0 +1,300 @@
+/**
+ * @fileoverview The assistant eval harness's runner ((B) slice 8): one case through the real assistant loop
+ * (`runAssistant`, the real tool catalogue and toolset), with the tools' backends answered from the case's fixtures and
+ * the model either recorded (the case's turns, free) or real (an injected `converse`, the production one by the CLI).
+ *
+ * Each approval card is approved as the browser would: the tool's outcome `executed`, with the case's `executed` data
+ * for that tool, and the run resumed, until it answers without a card (at most `MAX_APPROVALS` per turn). The runner
+ * records what the rubric reads: the texts, every tool call with its result, every approval with its arguments, and the
+ * tokens each model spent. The model for the chat surface is the one the run is given (`model`), the same resolver
+ * seam production uses (`resolveModel`), so a comparison swaps it without patching a call site.
+ *
+ * @module evals/runner
+ */
+import type { BaseEvent } from '@ag-ui/core';
+import { EventType } from '@ag-ui/core';
+import type { ConverseStreamOutput } from '@aws-sdk/client-bedrock-runtime';
+import { resolveChatModelId, type ConverseStreamParams } from '../bedrock/converse-stream.js';
+import { parseLambdaEvent } from '../assistant/runtime/event.js';
+import { runAssistant, type RuntimeDeps } from '../assistant/runtime/run.js';
+import { bedrockEvents, lambdaEvent, recordingEmitter, runBody, streamOf } from '../assistant/runtime/__fixtures__/fakes.js';
+import { buildCatalogue } from '../assistant/tools/catalogue.js';
+import { selectToolset, toolGuidance } from '../assistant/tools/registry.js';
+import { fakeDeps } from '../assistant/tools/test-fixtures.js';
+import type { EvalCase, RecordedTurn } from './case.js';
+import { EvalError } from './eval-error.js';
+import { costOf } from './prices.js';
+
+/** Approvals answered in one turn before the runner stops (a loop of cards is a failure, not a hang). */
+export const MAX_APPROVALS = 6;
+
+export interface ToolCall {
+  readonly name: string;
+  /** The result the model read (a server tool's), or undefined (a write that became a card). */
+  readonly result: string | undefined;
+  readonly error: boolean;
+}
+
+export interface Approval {
+  readonly toolName: string;
+  readonly args: unknown;
+  readonly executed: Readonly<Record<string, unknown>>;
+}
+
+export interface ModelUsage {
+  readonly model: string;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly cacheReadTokens: number;
+  readonly cacheWriteTokens: number;
+}
+
+export interface Transcript {
+  /** Every text the assistant wrote, in order (one per model turn that wrote any). */
+  readonly texts: readonly string[];
+  readonly toolCalls: readonly ToolCall[];
+  readonly approvals: readonly Approval[];
+  readonly usage: readonly ModelUsage[];
+  /** A run that ended in an error (`RUN_ERROR`), its message. */
+  readonly runErrors: readonly string[];
+  readonly latencyMs: number;
+}
+
+/** Where the model's turns come from: the case's recording, or a real model. */
+export type ModelSource =
+  | { readonly kind: 'recorded' }
+  | { readonly kind: 'real'; readonly converse: (params: ConverseStreamParams) => AsyncIterable<ConverseStreamOutput> };
+
+export interface RunOptions {
+  readonly source: ModelSource;
+  /** The chat surface's model id (the run's `resolveModel`). */
+  readonly model: string;
+  readonly now?: () => Date;
+  readonly clock?: () => number;
+  /** The USD this run may still spend: a model call is refused once its spend reaches it (at most one call over). */
+  readonly budgetUsd?: number;
+}
+
+/** The error a model call answers once the run's budget is spent (the run then ends in RUN_ERROR, recorded). */
+export const BUDGET_SPENT = 'the eval budget is spent: no more model calls in this run';
+
+const NOW = new Date('2026-12-02T12:00:00Z');
+
+interface CollectedCall { name: string; args: string; result: string | undefined }
+
+/** One model turn of a run, as the browser keeps it: its text, its tool calls (by id) and its encrypted reasoning. */
+interface CollectedTurn { id: string; text: string; callIds: string[]; encrypted: string | undefined }
+
+interface Collected {
+  /** The run's text, one paragraph per model turn that wrote any. */
+  text: string;
+  turns: CollectedTurn[];
+  calls: Map<string, CollectedCall>;
+  interrupt: { toolCallId: string; toolName: string } | undefined;
+  error: string | undefined;
+}
+
+/** A string field of an event or object (`''` when it is absent or not a string). */
+function textField(source: unknown, name: string): string {
+  if (typeof source !== 'object' || source === null) return '';
+  const value: unknown = Reflect.get(source, name);
+  return typeof value === 'string' ? value : '';
+}
+
+function turnOf(out: Collected, id: string): CollectedTurn {
+  const found = out.turns.find((turn) => turn.id === id);
+  if (found) return found;
+  const turn: CollectedTurn = { id, text: '', callIds: [], encrypted: undefined };
+  out.turns.push(turn);
+  return turn;
+}
+
+function interruptOf(outcome: unknown): Collected['interrupt'] {
+  if (textField(outcome, 'type') !== 'interrupt') return undefined;
+  const interrupts: unknown = typeof outcome === 'object' && outcome !== null ? Reflect.get(outcome, 'interrupts') : undefined;
+  const first: unknown = Array.isArray(interrupts) ? interrupts[0] : undefined;
+  if (typeof first !== 'object' || first === null) return undefined;
+  const metadata: unknown = Reflect.get(first, 'metadata');
+  return { toolCallId: textField(first, 'id').replace(/^approval:/, ''), toolName: textField(metadata, 'toolName') };
+}
+
+type Handler = (out: Collected, event: BaseEvent) => void;
+
+/** What each event type adds to a run's record (the others add nothing). */
+const HANDLERS: Partial<Record<string, Handler>> = {
+  [EventType.TEXT_MESSAGE_CONTENT]: (out, event) => { turnOf(out, textField(event, 'messageId')).text += textField(event, 'delta'); },
+  [EventType.REASONING_ENCRYPTED_VALUE]: (out, event) => {
+    turnOf(out, textField(event, 'entityId')).encrypted = textField(event, 'encryptedValue');
+  },
+  [EventType.TOOL_CALL_START]: (out, event) => {
+    const id = textField(event, 'toolCallId');
+    turnOf(out, textField(event, 'parentMessageId')).callIds.push(id);
+    out.calls.set(id, { name: textField(event, 'toolCallName'), args: '', result: undefined });
+  },
+  [EventType.TOOL_CALL_ARGS]: (out, event) => {
+    const call = out.calls.get(textField(event, 'toolCallId'));
+    if (call) call.args += textField(event, 'delta');
+  },
+  [EventType.TOOL_CALL_RESULT]: (out, event) => {
+    const call = out.calls.get(textField(event, 'toolCallId'));
+    if (call) call.result = textField(event, 'content');
+  },
+  [EventType.RUN_ERROR]: (out, event) => { out.error = textField(event, 'message') || 'error'; },
+  [EventType.RUN_FINISHED]: (out, event) => { out.interrupt = interruptOf(Reflect.get(event, 'outcome')); },
+};
+
+/** What one run's events say: its turns (text, tool calls, reasoning), the calls' results and the card it ended on. */
+export function collect(events: readonly BaseEvent[]): Collected {
+  const out: Collected = { text: '', turns: [], calls: new Map(), interrupt: undefined, error: undefined };
+  for (const event of events) HANDLERS[event.type]?.(out, event);
+  out.text = out.turns.map((turn) => turn.text).filter((text) => text !== '').join('\n\n');
+  return out;
+}
+
+/** The run as the browser sends it back: each turn's assistant message, then each of its calls' tool message (a
+ *  server call's result, the card's outcome); a call with neither (a write that did not become this run's card) is
+ *  left out with its tool call. */
+function historyOf(seen: Collected, outcome: { toolCallId: string; content: string } | undefined): Record<string, unknown>[] {
+  return seen.turns.flatMap((turn) => {
+    const answered = turn.callIds.flatMap((callId) => {
+      const call = seen.calls.get(callId);
+      const content = call?.result ?? (outcome?.toolCallId === callId ? outcome.content : undefined);
+      return call === undefined || content === undefined ? [] : [{ callId, call, content }];
+    });
+    const assistant = {
+      id: turn.id, role: 'assistant', content: turn.text,
+      ...(turn.encrypted === undefined ? {} : { encryptedValue: turn.encrypted }),
+      ...(answered.length === 0 ? {} : { toolCalls: answered.map(({ callId, call }) => (
+        { id: callId, type: 'function', function: { name: call.name, arguments: call.args || '{}' } })) }),
+    };
+    return [assistant, ...answered.map(({ callId, content }) => ({ id: `t_${callId}`, role: 'tool', toolCallId: callId, content }))];
+  });
+}
+
+function parsed(text: string): unknown {
+  try {
+    return text === '' ? {} : JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+/** The recorded model: the case's turns in order, the rest answered "done". */
+function recordedConverse(turns: readonly RecordedTurn[]) {
+  const script = [...turns];
+  return () => streamOf(bedrockEvents(script.shift() ?? { text: 'done' }));
+}
+
+/** A converse that counts each call's tokens against the model it asked for, and refuses a call once `budgetUsd` is
+ *  spent (so a run passes its budget by at most the one call that crossed it). */
+function metered(converse: (params: ConverseStreamParams) => AsyncIterable<ConverseStreamOutput>, usage: ModelUsage[],
+  budgetUsd: number) {
+  return async function* (params: ConverseStreamParams): AsyncGenerator<ConverseStreamOutput> {
+    if (costOf(usage) >= budgetUsd) throw new EvalError(BUDGET_SPENT);
+    for await (const event of converse(params)) {
+      const spent = event.metadata?.usage;
+      if (spent) {
+        usage.push({ model: resolveChatModelId(params.modelId), inputTokens: spent.inputTokens ?? 0, outputTokens: spent.outputTokens ?? 0,
+          cacheReadTokens: spent.cacheReadInputTokens ?? 0, cacheWriteTokens: spent.cacheWriteInputTokens ?? 0 });
+      }
+      yield event;
+    }
+  };
+}
+
+/** The claims the case's caller has (an admin is in `admins`), and its workspace as the header becomes it. */
+function claimsOf(evalCase: EvalCase): Record<string, string> {
+  return { sub: 'eval-sub', 'cognito:groups': evalCase.admin ? 'admins' : 'users', email: 'eval@example.com' };
+}
+
+function eventFor(evalCase: EvalCase, body: unknown): Record<string, unknown> {
+  const event = lambdaEvent(body, claimsOf(evalCase));
+  const headers: unknown = Reflect.get(event, 'headers');
+  if (evalCase.workspace !== null && typeof headers === 'object' && headers !== null) {
+    Reflect.set(headers, 'x-workspace-id', evalCase.workspace.id);
+  }
+  return event;
+}
+
+function depsFor(evalCase: EvalCase, options: RunOptions, usage: ModelUsage[]): RuntimeDeps {
+  const formatted = evalCase.fixtures.reviews.map((review) => `- [${review.source}] ${review.text}`).join('\n');
+  const tools = fakeDeps(evalCase.fixtures.routes, {
+    searchFeedback: () => Promise.resolve({ items: [], formatted: formatted || 'No feedback found matching the search criteria.' }),
+    readSourceRun: (source) => Promise.resolve(evalCase.fixtures.sourceRuns[source]),
+  });
+  const catalogue = buildCatalogue(tools);
+  const converse = options.source.kind === 'recorded' ? recordedConverse(evalCase.recorded) : options.source.converse;
+  return {
+    converse: metered(converse, usage, options.budgetUsd ?? Number.POSITIVE_INFINITY),
+    getToolset: (toolsetOptions) => selectToolset(catalogue, toolsetOptions),
+    toolGuidance,
+    resolveModel: () => Promise.resolve(options.model),
+    webSearchConfigured: () => false,
+    recallMemory: () => Promise.resolve([]),
+    now: options.now ?? (() => NOW),
+  };
+}
+
+/** What a case's runs add up to, and the conversation the next run is sent. */
+interface CaseState {
+  readonly evalCase: EvalCase;
+  readonly deps: RuntimeDeps;
+  readonly texts: string[];
+  readonly toolCalls: ToolCall[];
+  readonly approvals: Approval[];
+  readonly runErrors: string[];
+  readonly messages: Record<string, unknown>[];
+  readonly runs: { count: number };
+}
+
+/** One run of the assistant on the conversation so far (resuming a card when `resume` says so), recorded. */
+async function runOnce(state: CaseState, resume: readonly unknown[] | undefined): Promise<Collected> {
+  state.runs.count += 1;
+  const body = runBody({ runId: `run-${String(state.runs.count)}`, messages: structuredClone(state.messages),
+    forwardedProps: { page: state.evalCase.page }, ...(resume ? { resume } : {}) });
+  const { emitter, events } = recordingEmitter();
+  await runAssistant(parseLambdaEvent(eventFor(state.evalCase, body)), emitter, state.deps);
+  const seen = collect(events);
+  if (seen.text !== '') state.texts.push(seen.text);
+  if (seen.error !== undefined) state.runErrors.push(seen.error);
+  for (const call of seen.calls.values()) {
+    state.toolCalls.push({ name: call.name, result: call.result, error: call.result?.startsWith('Error') ?? false });
+  }
+  return seen;
+}
+
+/** Approve the run's card as the browser would: its outcome into the conversation; the resume entry for the next run. */
+function approve(state: CaseState, seen: Collected, interrupt: NonNullable<Collected['interrupt']>): unknown[] {
+  const { toolCallId, toolName } = interrupt;
+  const executed = state.evalCase.fixtures.executed[toolName] ?? {};
+  state.approvals.push({ toolName, args: parsed(seen.calls.get(toolCallId)?.args ?? ''), executed });
+  const content = JSON.stringify({ status: 'executed', summary: `${toolName} done`, data: executed });
+  state.messages.push(...historyOf(seen, { toolCallId, content }));
+  return [{ interruptId: `approval:${toolCallId}`, status: 'resolved', payload: { approved: true } }];
+}
+
+/** One of the person's turns: run, approve each card, run again, until an answer without a card (or MAX_APPROVALS). */
+async function runTurn(state: CaseState, index: number, turn: string): Promise<void> {
+  state.messages.push({ id: `u${String(index)}`, role: 'user', content: turn });
+  const pending: { resume: unknown[] | undefined } = { resume: undefined };
+  for (const approved of Array.from({ length: MAX_APPROVALS + 1 }, (_, n) => n)) {
+    const seen = await runOnce(state, pending.resume);
+    if (seen.interrupt === undefined || approved === MAX_APPROVALS) {
+      state.messages.push(...historyOf(seen, undefined));
+      return;
+    }
+    pending.resume = approve(state, seen, seen.interrupt);
+  }
+}
+
+/** Run `evalCase` to its end (every turn, every card approved) and record what the rubric reads. */
+export async function runCase(evalCase: EvalCase, options: RunOptions): Promise<Transcript> {
+  const clock = options.clock ?? Date.now;
+  const started = clock();
+  const usage: ModelUsage[] = [];
+  const state: CaseState = { evalCase, deps: depsFor(evalCase, options, usage), texts: [], toolCalls: [], approvals: [],
+    runErrors: [], messages: [], runs: { count: 0 } };
+  for (const [index, turn] of evalCase.turns.entries()) await runTurn(state, index, turn);
+  return { texts: state.texts, toolCalls: state.toolCalls, approvals: state.approvals, usage, runErrors: state.runErrors,
+    latencyMs: clock() - started };
+}

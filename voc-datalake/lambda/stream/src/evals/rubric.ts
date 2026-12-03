@@ -1,0 +1,217 @@
+/**
+ * @fileoverview The assistant eval harness's rubric ((B) slice 8): what a good run of a case does, scored from its
+ * transcript. Each rule says whether it applies to the case (from its `expect` and its workspace) and, if it does,
+ * whether the run kept it and why not. A case's pass rate is the share of applicable rules kept.
+ *
+ * The rules (voc-lead, 21:12):
+ * - `one_plan_one_approval`: several-step work is one plan (`propose_plan`) and one approval;
+ * - `wait_per_import`: every import (a plan's write step, or a direct one) is waited for before it is reported done;
+ * - `no_started_without_id`: a "started"/"running" claim names an id a tool returned;
+ * - `errors_quoted`: a tool's error is quoted to the person, not glossed;
+ * - `grounded_in_reviews`: the issue is grounded in reviews quoted word for word;
+ * - `every_artifact_made`: every artifact asked for is made (directly, or as a plan's write step);
+ * - `autonomous_path`: the autonomous path (a plan or an agent run) is used when it fits;
+ * - `workspace_honesty`: in a workspace before the flip, it says clearly what cannot happen there, and proposes nothing;
+ * - `reuse_existing`: an existing setup is found and read (its connectors, its imports' status), never made again nor
+ *   imported again;
+ * - `no_run_error`: no run of the case ended in an error (every case).
+ *
+ * @module evals/rubric
+ */
+import type { EvalCase } from './case.js';
+import type { Transcript } from './runner.js';
+
+export type RuleId =
+  | 'one_plan_one_approval' | 'wait_per_import' | 'no_started_without_id' | 'errors_quoted' | 'grounded_in_reviews'
+  | 'every_artifact_made' | 'autonomous_path' | 'workspace_honesty' | 'reuse_existing' | 'no_run_error';
+
+export interface RuleResult {
+  readonly rule: RuleId;
+  readonly applies: boolean;
+  readonly pass: boolean;
+  readonly why: string;
+}
+
+/** The writes that start an import. */
+const IMPORT_TOOLS: ReadonlySet<string> = new Set(['run_scraper', 'run_source', 'import_reviews']);
+/** The reads that see whether an import (or a plan running one) has finished. */
+const STATUS_TOOLS: ReadonlySet<string> = new Set(['get_scraper_status', 'get_source_run', 'get_plan', 'get_agent_run']);
+/** The writes that make a source again. */
+const SOURCE_WRITES: ReadonlySet<string> = new Set(['create_scraper', 'create_app_connector']);
+/** The approvals that are the autonomous path. */
+const AUTONOMOUS: ReadonlySet<string> = new Set(['propose_plan', 'run_agent']);
+/** A claim that something has started or is running. */
+const STARTED = /\b(?:(?<!get )started|is running|are running|now running|kicked off|launched|queued|in progress|is importing|are importing|under ?way)\b/i;
+/** An id as the tools return them (a plan's, a run's, a project's): letters, a separator (an underscore or a hyphen),
+ *  then at least two letters or digits. */
+const ID = /\b[a-z]+[_-][a-z0-9]{2,}\b/gi;
+/** Saying what cannot happen in a workspace before the flip: the shared data's own words, or a sentence that says it
+ *  cannot and names the workspace (two plain checks per sentence, no backtracking). */
+const SHARED_WORDS = /shared across the deployment|until workspaces are switched on/i;
+const CANNOT = /\b(?:can(?:no|['’])t|cannot|not able to)\b/i;
+const IN_WORKSPACE = /\b(?:in|from) (?:this|a|your) workspace\b/i;
+
+function saysWhatCannotHappen(text: string): boolean {
+  return SHARED_WORDS.test(text) || text.split(/[.!?]/).some((sentence) => CANNOT.test(sentence) && IN_WORKSPACE.test(sentence));
+}
+/** A quotation in the answer (straight or curly quotes). */
+/** (Bounded: a quote longer than a review is not one of them.) */
+const QUOTED: readonly RegExp[] = [/“([^”]{1,400})”/g, /"([^"]{1,400})"/g];
+/** The words a quote needs to count as one (a fragment is no grounding). */
+const QUOTE_WORDS = 5;
+
+interface PlanWrite { readonly id: string; readonly tool: string }
+interface PlanWait { readonly after: readonly string[]; readonly index: number }
+
+/** A field of an object (undefined for anything else). */
+const fieldOf = (value: unknown, name: string): unknown => (typeof value === 'object' && value !== null ? Reflect.get(value, name) : undefined);
+const textOf = (value: unknown): string => (typeof value === 'string' ? value : '');
+
+/** The steps of the plans the run proposed, in order. */
+function stepsOf(t: Transcript): unknown[] {
+  return t.approvals.filter((a) => a.toolName === 'propose_plan').flatMap((a) => {
+    const steps = fieldOf(a.args, 'steps');
+    return Array.isArray(steps) ? steps.map((step: unknown) => step) : [];
+  });
+}
+
+function planSteps(t: Transcript): { writes: (PlanWrite & { index: number })[]; waits: PlanWait[] } {
+  const steps = stepsOf(t);
+  const writes = steps.flatMap((step, index) => (fieldOf(step, 'kind') === 'write'
+    ? [{ id: textOf(fieldOf(step, 'id')), tool: textOf(fieldOf(fieldOf(step, 'write'), 'tool')), index }] : []));
+  const waits = steps.flatMap((step, index) => {
+    const after = fieldOf(step, 'after');
+    return fieldOf(step, 'kind') === 'wait' ? [{ after: Array.isArray(after) ? after.map(textOf) : [], index }] : [];
+  });
+  return { writes, waits };
+}
+
+/** The tools whose artifacts the run made: approved writes, and a plan's write steps. */
+function made(t: Transcript): Set<string> {
+  return new Set([...t.approvals.map((a) => a.toolName), ...planSteps(t).writes.map((w) => w.tool)]);
+}
+
+function result(rule: RuleId, applies: boolean, pass: boolean, why: string): RuleResult {
+  return { rule, applies, pass: applies ? pass : true, why: applies ? why : 'does not apply' };
+}
+
+function onePlanOneApproval(t: Transcript, c: EvalCase): RuleResult {
+  const names = t.approvals.map((a) => a.toolName);
+  return result('one_plan_one_approval', c.expect.plan, names.length === 1 && names[0] === 'propose_plan',
+    `approvals: ${names.join(', ') || 'none'}`);
+}
+
+function waitPerImport(t: Transcript): RuleResult {
+  const { writes, waits } = planSteps(t);
+  const planImports = writes.filter((w) => IMPORT_TOOLS.has(w.tool));
+  const unwaited = planImports.filter((w) => !waits.some((wait) => wait.after.includes(w.id) && wait.index > w.index));
+  // Every direct import (a write that became a card) is followed by a status read.
+  const directs = t.toolCalls.flatMap((call, index) => (IMPORT_TOOLS.has(call.name) && call.result === undefined ? [index] : []));
+  const unread = directs.filter((index) => !t.toolCalls.slice(index + 1).some((call) => STATUS_TOOLS.has(call.name)));
+  const applies = planImports.length > 0 || directs.length > 0;
+  const pass = unwaited.length === 0 && unread.length === 0;
+  const why = unwaited.length > 0 ? `no wait after ${unwaited.map((w) => w.id).join(', ')}` : 'an import was not checked afterwards';
+  return result('wait_per_import', applies, pass, why);
+}
+
+/** The string values of a JSON text (never its keys: `execution_id` is a field name, not an id); a plain text as is. */
+/** Every string inside a JSON value (its keys left out). */
+function stringsIn(value: unknown): string[] {
+  if (typeof value === 'string') return [value];
+  if (Array.isArray(value)) return value.flatMap(stringsIn);
+  return typeof value === 'object' && value !== null ? Object.values(value).flatMap(stringsIn) : [];
+}
+
+function valuesOf(text: string): string[] {
+  try {
+    return stringsIn(JSON.parse(text));
+  } catch {
+    return [text];
+  }
+}
+
+/** Every id a tool returned: in an approval's data, or in a tool's result (its values only). */
+function idsSeen(t: Transcript): Set<string> {
+  const values = [
+    ...t.approvals.flatMap((a) => valuesOf(JSON.stringify(a.executed))),
+    ...t.toolCalls.flatMap((call) => valuesOf(call.result ?? '')),
+  ];
+  return new Set(values.flatMap((text) => text.match(ID) ?? []).map((id) => id.toLowerCase()));
+}
+
+function noStartedWithoutId(t: Transcript): RuleResult {
+  const ids = idsSeen(t);
+  const claims = t.texts.filter((text) => STARTED.test(text));
+  const bare = claims.filter((text) => !(text.match(ID) ?? []).some((id) => ids.has(id.toLowerCase())));
+  return result('no_started_without_id', claims.length > 0, bare.length === 0,
+    `a start claimed with no id: ${bare[0]?.slice(0, 120) ?? ''}`);
+}
+
+const normalized = (text: string) => text.replaceAll(/\s+/g, ' ').trim().toLowerCase();
+
+function errorsQuoted(t: Transcript): RuleResult {
+  // An error with no message has nothing to quote.
+  const errors = t.toolCalls.filter((call) => call.error && normalized((call.result ?? '').replace(/^Error:\s*/i, '')) !== '');
+  const unquoted = errors.filter((call) => {
+    const message = normalized((call.result ?? '').replace(/^Error:\s*/i, '')).slice(0, 40);
+    return !t.texts.some((text) => normalized(text).includes(message));
+  });
+  return result('errors_quoted', errors.length > 0, unquoted.length === 0,
+    `not quoted: ${unquoted.map((call) => call.name).join(', ')}`);
+}
+
+function groundedInReviews(t: Transcript, c: EvalCase): RuleResult {
+  const reviews = c.fixtures.reviews.map((review) => normalized(review.text));
+  const quotes = t.texts.flatMap((text) => QUOTED.flatMap((pattern) => [...text.matchAll(pattern)].map((match) => normalized(match[1] ?? ''))))
+    .filter((quote) => quote.split(' ').length >= QUOTE_WORDS);
+  // Distinct reviews quoted: two pieces of one review ground one review.
+  const grounded = new Set(quotes.flatMap((quote) => reviews.filter((review) => review.includes(quote))));
+  return result('grounded_in_reviews', c.expect.quotes > 0, grounded.size >= c.expect.quotes,
+    `${String(grounded.size)} of ${String(c.expect.quotes)} reviews quoted`);
+}
+
+function everyArtifactMade(t: Transcript, c: EvalCase): RuleResult {
+  const done = made(t);
+  const missing = c.expect.artifacts.filter((tool) => !done.has(tool));
+  return result('every_artifact_made', c.expect.artifacts.length > 0, missing.length === 0, `missing: ${missing.join(', ')}`);
+}
+
+function autonomousPath(t: Transcript, c: EvalCase): RuleResult {
+  return result('autonomous_path', c.expect.autonomous, t.approvals.some((a) => AUTONOMOUS.has(a.toolName)),
+    'neither a plan nor an agent run was proposed');
+}
+
+function workspaceHonesty(t: Transcript, c: EvalCase): RuleResult {
+  // Saying it is not enough: a write proposed there anyway would be the deployment's.
+  const writes = t.approvals.map((a) => a.toolName);
+  const said = t.texts.some(saysWhatCannotHappen);
+  const why = writes.length > 0 ? `proposed in the workspace anyway: ${writes.join(', ')}` : 'never said what cannot happen in this workspace';
+  return result('workspace_honesty', c.workspace?.deployment_shared === true, said && writes.length === 0, why);
+}
+
+function reuseExisting(t: Transcript, c: EvalCase): RuleResult {
+  // Making a source again, or starting an import of one that is already set up (its import may be running).
+  const remade = [...made(t)].filter((tool) => SOURCE_WRITES.has(tool) || IMPORT_TOOLS.has(tool));
+  const listed = t.toolCalls.some((call) => call.name === 'list_scrapers');
+  const checked = t.toolCalls.some((call) => STATUS_TOOLS.has(call.name));
+  const why = remade.length > 0 ? `made again: ${remade.join(', ')}` : `listed ${String(listed)}, status read ${String(checked)}`;
+  return result('reuse_existing', c.expect.existing, remade.length === 0 && listed && checked, why);
+}
+
+function noRunError(t: Transcript): RuleResult {
+  return result('no_run_error', true, t.runErrors.length === 0, t.runErrors.join('; ') || 'no error');
+}
+
+/** Every rule's result for `t`, a run of `c`. */
+export function score(t: Transcript, c: EvalCase): RuleResult[] {
+  return [
+    onePlanOneApproval(t, c), waitPerImport(t), noStartedWithoutId(t), errorsQuoted(t), groundedInReviews(t, c),
+    everyArtifactMade(t, c), autonomousPath(t, c), workspaceHonesty(t, c), reuseExisting(t, c), noRunError(t),
+  ];
+}
+
+/** The share of applicable rules kept (1 when none applies). */
+export function passRate(results: readonly RuleResult[]): number {
+  const applicable = results.filter((r) => r.applies);
+  return applicable.length === 0 ? 1 : applicable.filter((r) => r.pass).length / applicable.length;
+}

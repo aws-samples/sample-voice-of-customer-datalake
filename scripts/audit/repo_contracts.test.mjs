@@ -66,6 +66,20 @@ test('a cd step moves the base a script path resolves from', () => {
   }
 })
 
+test('a file the same script builds earlier (its --outDir) is not missing; one it builds later, or elsewhere, is', () => {
+  const root = fakeRepo()
+  try {
+    assert.deepEqual(missingFiles(root, 'vite build --outDir dist/cli && node dist/cli/cli.js'), [])
+    assert.deepEqual(missingFiles(root, 'esbuild x --outdir=out/b && node out/b/main.js'), [])
+    assert.deepEqual(missingFiles(root, 'cd voc-datalake && tsc --out-dir build && node build/run.js'), [])
+    assert.deepEqual(missingFiles(root, 'node dist/cli/cli.js && vite build --outDir dist/cli'), ['dist/cli/cli.js'])
+    assert.deepEqual(missingFiles(root, 'vite build --outDir dist/cli && node dist/other/cli.js'), ['dist/other/cli.js'])
+    assert.deepEqual(missingFiles(root, 'vite build --outDir dist/cli && node dist/client.js'), ['dist/client.js'])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('flag scopes map to the module that would use them', () => {
   assert.equal(flagModule('@aws-cdk/core:target-partitions'), null)
   assert.equal(flagModule('@aws-cdk/customresources:installLatestAwsSdkDefault'), 'aws-cdk-lib/custom-resources')

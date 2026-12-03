@@ -10344,6 +10344,54 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.242.00",
+      "aliases": [
+        "7.242.0"
+      ],
+      "title": "The assistant eval harness, (B) slice 8, brought forward on the owner's word (2026-12-02 21:09): one set of cases that every later (B) slice and any model change is measured against.",
+      "source": {
+        "changelog": "7.242.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/rubric.test.ts",
+          "name": "score > keeps every rule on a good run",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/150",
+          "accepted_at": "fa17e7b47",
+          "digest": "9e43d7750f3a840d70b5d2922cfdbca6e3024b86228d275f3ca46f6d30ed2515",
+          "verdict": "docs/test-verdicts/7.242.00/vitest-e95a07e71207.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/cases.test.ts",
+          "name": "the eval cases on their recorded models > each eval case keeps every rule that applies to it",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/150",
+          "accepted_at": "fa17e7b47",
+          "digest": "50fba6ef67b984d8fcefe1d45517b487df25b2b5fac832cd8e2d48a2b64fc66b",
+          "verdict": "docs/test-verdicts/7.242.00/vitest-df4328eef92e.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "An offline harness and a command run by hand (lambda/stream/src/evals: cases, runner, rubric, the evals CLI): nothing a person goes through in the app changes, so there is no user flow for an e2e test to drive. The harness is pinned by its unit tests and by validate's opt-in evals step, which runs the cases on their recorded models.",
+        "proposed_by": "voc-lead-3h/b8land",
+        "reviewed_by": "voc-eval/150",
+        "reviewed_at": "fa17e7b47"
+      }
     }
   ]
 }

@@ -124,6 +124,8 @@ export function realPrograms(root = REPO_ROOT) {
         { file: 'src/voice/main.ts', module: true, exports: true },
         // Printed by scripts/write-plan-contract.mjs into lambda/shared/plan_contract.json.
         { file: 'src/assistant/plan/contract-json.ts', module: true, exports: true },
+        // The assistant evals' command ((B) slice 8), run by hand (`npm run evals` in lambda/stream), never bundled.
+        { file: 'src/evals/cli.ts', module: true, exports: true },
       ],
       isTestFile: isTestPath,
       min: { files: 100, declarations: 1500 },

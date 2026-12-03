@@ -1,5 +1,6 @@
 /**
- * Test fixtures for the tool catalogue (imported by *.test.ts only).
+ * Test fixtures for the tool catalogue (imported by *.test.ts, and by the eval harness, src/evals/runner.ts, whose
+ * tools answer from a case's fixtures).
  */
 import type { BaseEvent, EventType } from '@ag-ui/core';
 import type { ConverseCommandOutput } from '@aws-sdk/client-bedrock-runtime';

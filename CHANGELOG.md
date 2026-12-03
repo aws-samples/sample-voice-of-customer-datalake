@@ -18,6 +18,104 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.242.00] - 2026-12-02
+
+The assistant eval harness, (B) slice 8, brought forward on the owner's word (2026-12-02 21:09): one set of cases that
+every later (B) slice and any model change is measured against. The number is a working one: the lead sets it at
+landing.
+
+### Added
+
+- **Cases** (`lambda/stream/src/evals/cases.json`, `src/evals/case.ts`): one JSON array, read from that fixed path, each case holding the
+  person's turns, the page, the workspace (or none), whether they are an admin, the fixtures (the internal API's
+  answers by `METHOD path`, the reviews a search finds, each source's last run as `get_source_run` reads it, what each
+  approved write returns), what a good run does
+  (`expect`) and a recorded model (the model's turns), so a case runs free and in seconds. Six, with an invented company
+  (Lumen Kettle): the owner's request (both apps, the top issue, a project with personas, a PR/FAQ and a prototype),
+  another source (the Android app), one source (the iOS app), a vaguer ask, the same ask from a workspace before the
+  flip, and a setup that already exists (its connector found, its import seen running, the reviews quoted, nothing made
+  again). Each recording is a hand-written good run that passes the real tools' validation (the plans are checked by
+  `validatePlan` against the real catalogue).
+- **The runner** (`src/evals/runner.ts`): a case through the real assistant loop (`runAssistant`, the real tool
+  catalogue and toolset over fakes answered from the fixtures), the model recorded or real. Each approval card is
+  approved as the browser would (the tool's outcome `executed`, with the case's data) and the run resumed, at most 6 per
+  turn, with the history the browser sends back: one assistant message per model turn (its text, every tool call, its
+  encrypted reasoning), each server call's result and the card's outcome. It records the texts, every tool call and
+  its result, every approval and its arguments, the tokens per model (cache reads and writes too) and the time. The chat surface's model is swapped through the run's `resolveModel`, the seam production uses.
+- **The rubric** (`src/evals/rubric.ts`), each rule applying or not from the case: one plan and one approval; a wait per
+  import; no "started" or "running" without an id a tool returned; tool errors quoted; the issue grounded in reviews
+  quoted word for word; every artifact asked for made (directly or as a plan's write step); the autonomous path used
+  when it fits; in a workspace before the flip, saying clearly what cannot happen there; an existing setup found and read,
+  never made again nor imported again; and, in every case, no run ended in an error. An id counts only as a value a tool returned (never a field name); a quote counts
+  at five words or more, by the distinct reviews it is found in; in a workspace before the flip, a write proposed
+  there fails the honesty rule even when the limit is said. A case's pass rate is the share of applicable rules kept.
+  The plan cases ask for no quotes: the issue is found by the plan's own think step, after the imports.
+- **The comparison** (`src/evals/compare.ts`, `src/evals/cli.ts`, `npm run evals` in lambda/stream, which runs vite's bundle of
+  the command: tsc's output cannot run in plain Node, the tool catalogue importing JSON): every case once per
+  model, each model's pass rate, cost per run (`src/evals/prices.ts`, LOCKSTEP with `lambda/shared/model_prices.py`) and
+  latency, as Markdown or, with `--json`, as JSON on standard output. Recorded by default; `--real` runs on Bedrock (the production
+  `converseStream`, the caller's credentials) with a dollar cap (`--cap`, default 3 USD, at most 20 per command): each
+  run may spend only what is left of it and the runner refuses a model call once that is spent, so a command passes its
+  cap by at most one model call. A model with no price is refused before any run. The night's 20 USD in all is the
+  Mac's to keep across commands. Only the `chat` surface (the chat and the planner) can be swapped here: `agent_worker`, `documents`,
+  `enrichment` and `memory` run in jobs and plan steps the harness answers from fixtures, so a comparison of one of them
+  is refused, saying so, rather than measured wrongly; the report says the comparison is the chat surface's alone. There
+  is no model-choosing step in the assistant (that row is n/a). The decision rule (10 points of pass rate or more, the
+  cost per run under about 2x) is applied by whoever reads the report, not computed.
+- **In validate:** an opt-in step, `evals: assistant (recorded)` (`--only evals`), and the same cases in the stream's
+  vitest step (`src/evals/cases.test.ts`), free and seconds long; the opt-in step also starts the command itself, recorded,
+  and parses its `--json` output (the runtime's own log lines go to stderr).
+
+### Open
+
+- The other surfaces' comparison: `agent_worker` through the plan steps (`plan-step/run-step.ts` `runPlanStep`), and
+  rules for what the steps make; `documents`, `enrichment` and `memory` live in the jobs, outside the stream.
+- A web-reviews (scraper) variant among the cases.
+- On a capacity error the runtime's fallback chain (`MODEL_FALLBACK_ORDER`) can answer a run on another model, and the
+  comparison credits it to the model asked for; a run whose usage names another model should be flagged (one falling to
+  an unpriced model already stops the command, fail-closed).
+- A test that each run is given what is left of the cap (`budgetUsd`), across several runs.
+- **Each rule's "catches the bad run" case is unregistered** (the evaluator's note): the two registered tests pin
+  that a rule never fails a good run; a rule loosened so a bad run passes is red only on unregistered `score > <rule>`
+  cases. Registering one per rule comes with the harness's next cases (voc-mp-c).
+- Landing fix: the cases' `it.each` title has fixed wording (no `%s`), which the roadmap gate needs to match it.
+
+### Changed
+
+- `scripts/audit/repo_contracts.mjs`: a file under an `--outDir` (`--outdir`, `--out-dir`) that an earlier part of the
+  same npm script builds into is that script's output, not a missing file (`npm run evals` builds `dist/evals-cli`,
+  absent on a clean tree); a later or other path still is (a test).
+- `vite` (8.3.5, already in lambda/stream through vitest) is a direct dev dependency there: `npm run evals` runs it.
+
+### Found on the way
+
+- On the chat page the assistant is not offered the scrapers' tools (`PAGE_TOOL_PACKS.chat` is core and insights): it
+  cannot list connectors or read an import's status there, only plan them. The existing-setup case runs on the scrapers
+  page for that reason; it is one of the owner's (B) findings to fix in its own slice.
+
+### Tests
+
+- `src/evals/rubric.test.ts`: a transcript that keeps every rule, and one failing each rule on its own (15 passed).
+- `src/evals/cases.test.ts`: the six cases on their recorded models, through the real loop, each keeping every rule that
+  applies (7 passed).
+- `src/evals/runner.test.ts`, `compare.test.ts`, `prices.test.ts` (the lockstep with model_prices.py), `cli.test.ts`:
+  a run of cards stopped, tokens per model, the cap stopping the next run, a surface refused, the options, a recorded
+  run printed as Markdown and as JSON, a server call and a card resumed together, the budget refusing a call, a bad
+  case refused naming its place (43 in all).
+- `scripts/audit/repo_contracts.test.mjs`: a file the same script builds earlier is not missing, one built later or
+  elsewhere is; the opt-in `evals` step runs the built command, recorded, and parses its JSON.
+
+### Tenet check
+
+- **Advanced:** 2 (methodology): every later assistant change and any model switch is measured against one rubric,
+  with its cost; D4 (a claim traces to its source): a grounded answer quotes reviews that exist.
+- **Held:** 7 (no fixed cost: the recorded runs are free, a real run is an explicit command under a dollar cap); D8 (no
+  data path: the harness reads fixtures, never a deployment's tables).
+- 1, 3-6, D1-D3 and D5-D7 untouched.
+- **What it is not:** no model switch (a switch is its own release, a config change and a test, by the decision rule:
+  10 points of pass rate or more, and the flow's cost per run under about 2x); no real-model run in validate or CI;
+  not the (B) fixes themselves.
+
 ## [7.241.00] - 2026-12-03
 
 A platform admin who is also a member of a workspace acts as that member: the `platform_admin_entry` audit row is

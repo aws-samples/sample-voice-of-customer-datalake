@@ -1,0 +1,80 @@
+/**
+ * @fileoverview The assistant eval harness's case: the cases are one JSON array, `src/evals/cases.json` ((B) slice 8).
+ *
+ * A case is the conversation the person has (their turns, on a page, in a workspace or none, as an admin or not), the
+ * world the assistant's tools see (`fixtures`: the internal API's answers by `METHOD path`, the reviews a search finds,
+ * each source's last run, what each approved write returns), what a good run does (`expect`, read by the rubric) and a recorded model
+ * (`recorded`: the model's turns in order) so the case runs free and in seconds. A real-model run ignores `recorded`.
+ *
+ * @module evals/case
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { z } from 'zod';
+import { EvalError } from './eval-error.js';
+
+const toolUseSchema = z.strictObject({ id: z.string().min(1), name: z.string().min(1), input: z.record(z.string(), z.unknown()) });
+
+/** One recorded model turn: text and the tools it calls (rendered as a ConverseStream by the runner). */
+const recordedTurnSchema = z.strictObject({
+  text: z.string().optional(),
+  toolUses: z.array(toolUseSchema).optional(),
+  usage: z.strictObject({ inputTokens: z.number().int().nonnegative(), outputTokens: z.number().int().nonnegative() }).optional(),
+});
+
+const evalCaseSchema = z.strictObject({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  title: z.string().min(1),
+  page: z.strictObject({ kind: z.string().min(1), path: z.string().min(1) }),
+  admin: z.boolean(),
+  /** The workspace the person is in (none: outside one), and whether it still shows the deployment's data. */
+  workspace: z.strictObject({ id: z.string().min(1), deployment_shared: z.boolean() }).nullable(),
+  turns: z.array(z.string().min(1)).min(1),
+  fixtures: z.strictObject({
+    /** The internal API's answer to each `METHOD path` a tool calls (a missing one answers as a failed call). */
+    routes: z.record(z.string(), z.unknown()),
+    /** The reviews a feedback search finds (their text is what a grounded answer quotes). */
+    reviews: z.array(z.strictObject({ feedback_id: z.string(), source: z.string(), text: z.string().min(1) })),
+    /** A source's last run as `get_source_run` reads it (`SOURCE_RUN#{source}`), by source id. */
+    sourceRuns: z.record(z.string(), z.record(z.string(), z.unknown())).default({}),
+    /** What each approved write returns when the person approves it (`data` of the tool's outcome), by tool. */
+    executed: z.record(z.string(), z.record(z.string(), z.unknown())),
+  }),
+  expect: z.strictObject({
+    /** The work is several steps: one plan, one approval. */
+    plan: z.boolean(),
+    /** The autonomous path fits (a plan or an agent run). */
+    autonomous: z.boolean(),
+    /** The tools whose artifacts the run must make (directly or as plan steps). */
+    artifacts: z.array(z.string()),
+    /** How many reviews the answer must quote. */
+    quotes: z.number().int().nonnegative(),
+    /** The setup exists: found and read, never made again. */
+    existing: z.boolean(),
+  }),
+  recorded: z.array(recordedTurnSchema).min(1),
+});
+
+export type EvalCase = z.infer<typeof evalCaseSchema>;
+export type RecordedTurn = z.infer<typeof recordedTurnSchema>;
+
+/** The package's own cases.json beside this file, found from the source (src/evals) and from its build (dist/evals). */
+const CASES_FILE = join(import.meta.dirname, '..', '..', 'src', 'evals', 'cases.json');
+
+/** `raw` as the cases: an array, each checked against the schema (a bad one throws, naming its place and id), no id twice. */
+export function parseCases(raw: unknown): EvalCase[] {
+  if (!Array.isArray(raw)) throw new EvalError('the cases must be a JSON array');
+  const cases = raw.map((item: unknown, index) => {
+    const parsed = evalCaseSchema.safeParse(item);
+    if (!parsed.success) throw new EvalError(`case ${String(index)} (${String(Reflect.get(Object(item), 'id'))}): ${parsed.error.message}`);
+    return parsed.data;
+  });
+  const twice = cases.map((c) => c.id).filter((id, at, ids) => ids.indexOf(id) !== at);
+  if (twice.length > 0) throw new EvalError(`a case id twice: ${twice.join(', ')}`);
+  return cases;
+}
+
+/** The harness's cases (cases.json, beside this file). */
+export function loadCases(): EvalCase[] {
+  return parseCases(JSON.parse(readFileSync(CASES_FILE, 'utf8')));
+}

@@ -27,7 +27,7 @@
 # local AI reviews, scripts/ai-review/: against TENETS.md, and of the whole change; need kiro-cli or claude, else skipped);
 # audit = every code-audit detector step, or one family: audit-py-synth, audit-callers, audit-patterns,
 # audit-clones-py, audit-clones-ts, audit-ts, audit-unions, audit-locale, audit-tools (docs/code-audit.md); e2e-mock (the
-# dev-mock e2e run, scripts/mock-e2e.sh, 7.185.00).
+# dev-mock e2e run, scripts/mock-e2e.sh, 7.185.00); evals (the assistant evals on their recorded models, opt-in).
 # Env: VALIDATE_PYTEST_WORKERS (pytest-xdist workers; default: CPUs - 4, at least 2, at most 32),
 #      VALIDATE_ESLINT_CONCURRENCY (eslint's worker threads; default half the CPUs, 1-8), VALIDATE_CPUS (the CPU count; default
 #      `nproc`, the CPUs this run may use: taskset's affinity counts, `getconf` would count every core),
@@ -284,6 +284,12 @@ def web  frontend,frontend-tests            "playwright: e2e suite's own checks"
 # about 70 min on its one worker and its first run had 43 reds in its first 73 tests (CHANGELOG 7.185.00); any other
 # run leaves it out (selected() below). Not in CI.
 def e2e  e2e-mock                           "e2e: dev mock"                      'cd "$ROOT" && bash scripts/mock-e2e.sh'
+# The assistant evals ((B) slice 8, lambda/stream/src/evals/): every case on its recorded model, scored by the rubric.
+# Free and seconds long; OPT-IN by name (`--only evals`), in the opt-in lane. The same cases also run in the stream's
+# vitest step (src/evals/cases.test.ts). A real-model comparison is only ever an explicit command with a dollar cap:
+# `npm run evals -- --real --models <a,b> --cap <usd>` in lambda/stream (src/evals/cli.ts). The step also starts that
+# command itself, recorded, and parses its --json output (vitest never runs the built command).
+def e2e  evals                              "evals: assistant (recorded)"        'cd "$STREAM" && npx vitest run src/evals && npm run --silent evals -- --json | node -e "JSON.parse(require(\"node:fs\").readFileSync(0, \"utf8\"))"'
 # The test lane's orders, for the pool: the synth step and the CDK suite stage frontend/dist; the detector tests read
 # the synth cache (.cache/audit/) that the synth step writes, so no two synths write it at once. Nothing else in
 # any lane depends on an earlier step of its lane.
@@ -352,7 +358,7 @@ selected() {  # step index -> 0 when it runs in this invocation
 }
 if [[ -n "$ONLY" ]]; then
   for want in ${ONLY//,/ }; do
-    case "$want" in python|frontend|cdk|stream|tenets|commit|python-static|frontend-static|cdk-static|stream-static|python-tests|frontend-tests|cdk-tests|stream-tests|bridge|repo|features|codeql|audit|audit-py-synth|audit-callers|audit-patterns|audit-clones-py|audit-clones-ts|audit-ts|audit-unions|audit-locale|audit-tools|e2e-mock) ;; *) printf 'validate: unknown group %s\n' "$want" >&2; exit 2 ;; esac
+    case "$want" in python|frontend|cdk|stream|tenets|commit|python-static|frontend-static|cdk-static|stream-static|python-tests|frontend-tests|cdk-tests|stream-tests|bridge|repo|features|codeql|audit|audit-py-synth|audit-callers|audit-patterns|audit-clones-py|audit-clones-ts|audit-ts|audit-unions|audit-locale|audit-tools|e2e-mock|evals) ;; *) printf 'validate: unknown group %s\n' "$want" >&2; exit 2 ;; esac
   done
 fi
 # --failed: the step names whose last status was not ok, from the newest earlier run's timings.tsv. That run's own
