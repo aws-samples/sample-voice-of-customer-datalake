@@ -182,6 +182,7 @@
   "errors": {
     "generic": "Algo ha salido mal. Inténtalo de nuevo.",
     "forbidden": "No tienes permiso para hacer esto.",
+    "adminOnly": "Los participantes se comparten en toda la implementación, por lo que solo un administrador puede ver personas, listas y solicitudes.",
     "notFound": "Ya no existe.",
     "conflict": "Ya existe alguien con este correo electrónico.",
     "throttled": "Demasiadas solicitudes. Espera un momento y vuelve a intentarlo.",

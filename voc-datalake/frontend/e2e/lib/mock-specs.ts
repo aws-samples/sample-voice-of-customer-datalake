@@ -15,7 +15,7 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   's2-workflow-rebuild', 'prioritization', 'account', 'in-page-tabs', 'i18n-smoke', 'network',
   'concurrency', 'auth-session', 'assistant-notifications', 'flows-matrix', 'prototype-enlarge',
   // 5.35 coverage (COVERAGE.md): the 5.00–5.34 features.
-  'participants', 'unsubscribe', 'feature-requests', 'feedback-boards', 'board', 'product-interview', 'workflow-history', 'radar',
+  'participants', 'participants-readers', 'unsubscribe', 'feature-requests', 'feedback-boards', 'board', 'product-interview', 'workflow-history', 'radar',
   'decisions', 'persona-avatars', 'surfaces',
   // Issue #411: CSV dataset re-upload updates (writes feedback, so mock only).
   'csv-dataset-update',

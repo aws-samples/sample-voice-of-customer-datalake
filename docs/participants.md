@@ -1,11 +1,13 @@
 # Participants
 
 Participants are the people a product team can email to ask for feedback: employees, paid participants, beta
-customers, sales people, customers. Every signed-in user can keep lists of them. People can be brought into a project (directly or through a list), and an **ask** emails
+customers, sales people, customers. Only an administrator reads them (people, lists, asks: they are shared across
+the deployment; the owner's privacy fix, 12-02), and every signed-in user can still add them. People can be brought into a project (directly or through a list), and an **ask** emails
 them a feedback form or a link. Answers to a form link are attributed to the person and the ask.
 
-Pages: **Participants** in the sidebar (Validate section, `/participants`), and a project's **Participants** tab
-(`/projects/{id}/participants`). The unsubscribe page is `/unsubscribe` (public).
+Pages: **Participants** in the sidebar (Validate section, `/participants`; an administrator's: anyone else's page
+says why and shows no participant), and a project's **Participants** tab (`/projects/{id}/participants`; for anyone
+else the same notice). The unsubscribe page is `/unsubscribe` (public).
 
 ## Setup
 
@@ -28,31 +30,34 @@ Settings (`SETTINGS` / `engagement` in the participants table):
 
 All routes need the app's Cognito sign-in (`/participants/*` is behind the main authorizer), except
 `POST /unsubscribe`. Errors use the API's usual `{success: false, error}` body. Access is "every signed-in
-user" unless the table says otherwise. Project routes use the project's access (view for reads, edit for
-writes; 404 without view).
+user" unless the table says otherwise; every read of people, lists or asks is an administrator's
+(`shared/participants_access.py`), refused to anyone else with **403** "Participants are shared across the
+deployment, so only an administrator can see people, lists and asks." The gate does not lift when workspaces are
+switched on (until participants are per workspace: the owner's call). Project writes use the project's access (edit; 404 without view);
+the project read is an administrator's.
 
 | Method | Path | Access | Body → answer |
 |---|---|---|---|
 | GET | `/participants/settings` | any | `{settings, email_enabled, board_enabled, board_url}` |
 | PUT | `/participants/settings` | **admin** | any settings fields → `{settings}` |
-| GET | `/participants/lists` | any | `{lists}` (by name) |
+| GET | `/participants/lists` | **admin** (read) | `{lists}` (by name) |
 | POST | `/participants/lists` | any | `{name, description?, kind}` → 201 `{list}`. `kind`: `employees`, `paid`, `beta`, `sales`, `customers`, `requesters`, `custom` |
-| GET | `/participants/lists/{list_id}` | any | `{list, members}` (up to 2000) |
-| PUT | `/participants/lists/{list_id}` | any | `{name?, description?, kind?}` → `{list}` |
+| GET | `/participants/lists/{list_id}` | **admin** (read) | `{list, members}` (up to 2000) |
+| PUT | `/participants/lists/{list_id}` | any | `{name?, description?, kind?}` → `{list}` (an administrator's: the stored list; anyone else's: `list_id` and the fields sent) |
 | DELETE | `/participants/lists/{list_id}` | **admin** | the list, its memberships and project links. The people stay. |
 | POST | `/participants/lists/{list_id}/members` | any | `{person_ids?, people?: [{email, name?, company?, title?, tags?}], origin?: 'manual' \| 'assistant'}` (≤ 200; `origin` of the people it creates, default `manual`, the assistant's card sends `assistant`, anything else 400 — `feature_request` is set by the board only) → `{added, already, created, rejected: [{email, reason}]}` |
 | DELETE | `/participants/lists/{list_id}/members/{person_id}` | any | `{success: true}` |
-| GET | `/participants/people?q=&list_id=` | any | `{people}` (≤ 500; `q` matches email, name, company) |
+| GET | `/participants/people?q=&list_id=` | **admin** (read) | `{people}` (≤ 500; `q` matches email, name, company) |
 | POST | `/participants/people` | any | `{email, name?, company?, title?, notes?, tags?, list_ids?}` → 201 `{person}`; 409 for a known email; 400 `external_not_allowed` |
-| GET | `/participants/people/{person_id}` | any | `{person, lists, asks}` |
-| PUT | `/participants/people/{person_id}` | any | `{name?, company?, title?, notes?, tags?}` → `{person}`. The email cannot change. |
+| GET | `/participants/people/{person_id}` | **admin** (read) | `{person, lists, asks}` |
+| PUT | `/participants/people/{person_id}` | any | `{name?, company?, title?, notes?, tags?}` → `{person}` (an administrator's: the stored person; anyone else's: `person_id` and the fields sent). The email cannot change. |
 | DELETE | `/participants/people/{person_id}` | **admin** | erasure (below) |
-| GET | `/participants/projects/{project_id}` | view | `{lists, people, reach}`. `reach` = distinct active people across the linked lists and people. |
-| POST | `/participants/projects/{project_id}` | edit | `{list_ids?, person_ids?, people?}` → the GET shape + `created`, `rejected` |
+| GET | `/participants/projects/{project_id}` | **admin** (read) | `{lists, people, reach}`. `reach` = distinct active people across the linked lists and people. |
+| POST | `/participants/projects/{project_id}` | edit | `{list_ids?, person_ids?, people?}` → the GET shape + `created`, `rejected` (the GET shape to an administrator only) |
 | DELETE | `/participants/projects/{project_id}/lists/{list_id}`, `/people/{person_id}` | edit | `{success: true}` |
 | POST | `/participants/asks` | any (edit when `project_id`) | `{project_id?, list_ids?, person_ids?, subject (≤ 160), message (≤ 4000), link: {kind: 'form', form_id} \| {kind: 'url', url}}` → 202 `{ask}` |
-| GET | `/participants/asks?project_id=` | any (a project's asks need view) | `{asks}` (newest first, ≤ 200) |
-| GET | `/participants/asks/{ask_id}` | any (view when it has a project) | `{ask, recipients: [{person_id, email, name, status, sent_at, responded_at, error}]}` |
+| GET | `/participants/asks?project_id=` | **admin** (read) | `{asks}` (newest first, ≤ 200) |
+| GET | `/participants/asks/{ask_id}` | **admin** (read) | `{ask, recipients: [{person_id, email, name, status, sent_at, responded_at, error}]}` |
 | POST | `/unsubscribe` | **public** | `{token}` or `?t=` → always 200 `{success: true}` |
 
 Every Person carries `list_ids`. `rejected` / `skipped` reasons: `invalid_email`, `external_not_allowed`. An address that is already known
@@ -71,7 +76,8 @@ attach a list and ask, for example "make a beta list and add these". Each write 
 names the list and shows every row, scrollable; a repeated email collapses to its first row with a note. Invalid
 addresses, more than 200 rows and an unknown list are refused before any card. After approval the card reports
 added, already on the list, created and rejected (with the reason). Known addresses are reused and nobody is
-emailed. Every signed-in user can use these tools; they are not plan steps and not on `/mcp/global`. Removing
+emailed. Only an administrator can use these tools: their prechecks read the lists, an administrator's read
+(the privacy fix, 12-02); they are not plan steps and not on `/mcp/global`. Removing
 people, deleting lists and sending asks stay on the page. `voc-chat-stream` invokes `voc-engagement-api` as the
 caller for them (`ENGAGEMENT_FUNCTION`).
 
@@ -136,8 +142,9 @@ stay the deployment's ([multi-workspace.md](multi-workspace.md#the-project-plan-
 
 ## Privacy
 
-- **Personal data**: people's emails, names, companies, titles, notes and tags. Readable by every signed-in app
-  user (participants are shared team state), never by a feedback board. Logs carry ids and counts,
+- **Personal data**: people's emails, names, companies, titles, notes and tags. Readable by a deployment
+  administrator only (participants are shared across the deployment: the privacy fix, 12-02), never by a feedback
+  board. Logs carry ids and counts,
   never an address or a token.
 - **Tokens**: each email carries two random tokens (32 characters): one unsubscribes the person, one attributes a
   form answer to the recipient. They grant nothing else and are not sign-in credentials. Only their SHA-256 is

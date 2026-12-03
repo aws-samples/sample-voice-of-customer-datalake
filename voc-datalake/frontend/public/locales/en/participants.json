@@ -178,6 +178,7 @@
   "errors": {
     "generic": "Something went wrong. Please try again.",
     "forbidden": "You are not allowed to do this.",
+    "adminOnly": "Participants are shared across the deployment, so only an administrator can see people, lists and asks.",
     "notFound": "It no longer exists.",
     "conflict": "Someone with this email already exists.",
     "throttled": "Too many requests. Wait a moment and try again.",

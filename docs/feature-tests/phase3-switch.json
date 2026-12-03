@@ -9436,6 +9436,195 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.235.00",
+      "aliases": [
+        "7.235.0"
+      ],
+      "title": "Only a deployment administrator reads the deployment's participants: their people and emails, the lists and the asks (the owner's privacy fix, 12-02).",
+      "source": {
+        "changelog": "7.235.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_participants_read_gate.py::test_an_administrator_reads_every_participants_route",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/143",
+          "accepted_at": "1d3340636",
+          "digest": "a8980e86af2c6e259fb34a72a139528bfe32f07c61cdcca162c9b96b957319ad",
+          "verdict": "docs/test-verdicts/7.235.00/pytest-d7257fde519a.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_participants_read_gate.py::test_a_signed_in_user_is_refused_every_participants_read_with_the_reason",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/143",
+          "accepted_at": "1d3340636",
+          "digest": "a8980e86af2c6e259fb34a72a139528bfe32f07c61cdcca162c9b96b957319ad",
+          "verdict": "docs/test-verdicts/7.235.00/pytest-45adba4c9b7c.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_participants_read_gate.py::test_a_workspaces_member_is_refused_too",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/143",
+          "accepted_at": "1d3340636",
+          "digest": "a8980e86af2c6e259fb34a72a139528bfe32f07c61cdcca162c9b96b957319ad",
+          "verdict": "docs/test-verdicts/7.235.00/pytest-d646999ced59.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_participants_read_gate.py::test_the_gate_stays_after_the_flip",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/143",
+          "accepted_at": "1d3340636",
+          "digest": "a8980e86af2c6e259fb34a72a139528bfe32f07c61cdcca162c9b96b957319ad",
+          "verdict": "docs/test-verdicts/7.235.00/pytest-50ce5365126b.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_participants_read_gate.py::test_each_participants_read_is_gated_first_thing[participants_routes.py]",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/143",
+          "accepted_at": "1d3340636",
+          "digest": "a8980e86af2c6e259fb34a72a139528bfe32f07c61cdcca162c9b96b957319ad",
+          "verdict": "docs/test-verdicts/7.235.00/pytest-55a63ffc0c5b.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_participants_read_gate.py::test_the_participants_read_gate_is_an_admin_check",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/143",
+          "accepted_at": "1d3340636",
+          "digest": "a8980e86af2c6e259fb34a72a139528bfe32f07c61cdcca162c9b96b957319ad",
+          "verdict": "docs/test-verdicts/7.235.00/pytest-9d21303217b1.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_participants_read_gate.py::test_a_project_link_answers_its_view_to_an_administrator_only",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/143",
+          "accepted_at": "1d3340636",
+          "digest": "a8980e86af2c6e259fb34a72a139528bfe32f07c61cdcca162c9b96b957319ad",
+          "verdict": "docs/test-verdicts/7.235.00/pytest-2d6ce862c4b4.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Participants/ParticipantsReadFailed.test.tsx",
+          "name": "ParticipantsReadFailed > says a refused read is the administrators, with no retry",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/143",
+          "accepted_at": "1d3340636",
+          "digest": "11e072f9662493ac6b3b55c3f05e6c0a052c0247ebf191740fed567c9a023dab",
+          "verdict": "docs/test-verdicts/7.235.00/vitest-9f2d839281eb.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Participants/ParticipantsReadFailed.test.tsx",
+          "name": "ParticipantsReadFailed > offers a retry for any other failure",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/143",
+          "accepted_at": "1d3340636",
+          "digest": "11e072f9662493ac6b3b55c3f05e6c0a052c0247ebf191740fed567c9a023dab",
+          "verdict": "docs/test-verdicts/7.235.00/vitest-196b06cd7bc7.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/server/participants.refusal.test.ts",
+          "name": "list_participant_lists for a non-administrator > reports the API's refusal in its words, not an empty list",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/143",
+          "accepted_at": "1d3340636",
+          "digest": "524a2d660822057fb250405b7abbcf5ebe7001e6080291faee37cd9ed7b488b4",
+          "verdict": "docs/test-verdicts/7.235.00/vitest-75d1835b6765.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_participants_read_gate.py::test_a_persons_edit_answers_the_stored_person_to_an_administrator_only",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/143",
+          "accepted_at": "1d3340636",
+          "digest": "a8980e86af2c6e259fb34a72a139528bfe32f07c61cdcca162c9b96b957319ad",
+          "verdict": "docs/test-verdicts/7.235.00/pytest-f253edb3cb3b.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_participants_read_gate.py::test_a_lists_edit_answers_the_stored_list_to_an_administrator_only",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/143",
+          "accepted_at": "1d3340636",
+          "digest": "a8980e86af2c6e259fb34a72a139528bfe32f07c61cdcca162c9b96b957319ad",
+          "verdict": "docs/test-verdicts/7.235.00/pytest-42ae4efc88b3.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/Layout/Layout.test.tsx",
+          "name": "nav sections and gating (Listen → Understand → Build → Validate, Knowledge, Connect, Administration) > hides Participants from non-admins, the deployment's people being an admin's (the privacy fix, 12-02)",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/143",
+          "accepted_at": "1d3340636",
+          "digest": "d0897dc1f123fdcafed5ec09aaad6a2345aa3bf09d305a6ad33ee908ff064e07",
+          "verdict": "docs/test-verdicts/7.235.00/vitest-380a7d274031.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/participants-readers.spec.ts",
+          "title": "participants readers > a non-administrator reads why on the lists, not an empty list",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/143",
+          "accepted_at": "1d3340636",
+          "digest": "d0eba8d162c33e56b45b73c4e7fa1e0bb9cc7cf249a08a83b70c2eccb594edf1",
+          "verdict": "docs/test-verdicts/7.235.00/playwright-dd19619d83a9.md",
+          "rejections": []
+        },
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/participants-readers.spec.ts",
+          "title": "participants readers > a non-administrator reads why on the people, not an empty list",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/143",
+          "accepted_at": "1d3340636",
+          "digest": "d0eba8d162c33e56b45b73c4e7fa1e0bb9cc7cf249a08a83b70c2eccb594edf1",
+          "verdict": "docs/test-verdicts/7.235.00/playwright-9ccc56a8edc7.md",
+          "rejections": []
+        },
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/participants-readers.spec.ts",
+          "title": "participants readers > a non-administrator reads why on the asks, not an empty list",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/143",
+          "accepted_at": "1d3340636",
+          "digest": "d0eba8d162c33e56b45b73c4e7fa1e0bb9cc7cf249a08a83b70c2eccb594edf1",
+          "verdict": "docs/test-verdicts/7.235.00/playwright-89a232a96b84.md",
+          "rejections": []
+        }
+      ],
+      "exemption": null
     }
   ]
 }

@@ -59,8 +59,11 @@ AGENTS_GATE = 'require_agents_admin'
 # `_require_board_admin` (api/projects_handler.py, 3h-S3c; not `require_board_admin`, the feedback boards'): the prioritization board's gate, `require_admin` on the
 # deployment's board and the request's workspace's admin role on a workspace's (pinned below).
 BOARD_GATE = '_require_board_admin'
+# `require_participants_reader` (``shared.participants_access``, the privacy fix, 12-02): the participants' reads, a
+# deployment administrator only (an `if not api.is_admin(...): raise AuthorizationError`, pinned below).
+PARTICIPANTS_GATE = 'require_participants_reader'
 GATE_PRIMITIVES = frozenset({GATE_PRIMITIVE, 'require_admin_caller', 'require_board_admin', 'require_settings_admin',
-                             TWO_PATH_GATE, ERASURE_GATE, AGENTS_GATE, BOARD_GATE})
+                             TWO_PATH_GATE, ERASURE_GATE, AGENTS_GATE, BOARD_GATE, PARTICIPANTS_GATE})
 SHARED_DIR = API_DIR.parent / 'shared'
 MUTATING_METHODS = frozenset({'post', 'put', 'patch', 'delete'})
 # Top-level statements whose `.value` call runs unconditionally: `f()`, `x = f()`, `x: T = f()`, `return f()`.
@@ -1232,6 +1235,15 @@ def test_only_the_recorded_handlers_are_not_resolvers():
 # pinned so they cannot silently reopen. The reads in OPEN_BY_DESIGN_READS are pinned the other
 # way: open to every signed-in user, each with its reason, so gating one is a visible decision.
 ADMIN_ONLY_READS: dict[str, frozenset[str]] = {
+    # The privacy fix (12-02): the deployment's participants (people and emails, the lists, the asks) are an
+    # administrator's to read, not lifted at the flip (shared/participants_access.py). Settings stay open (below).
+    'participants_routes.py': frozenset({
+        'GET /participants/lists', 'GET /participants/lists/<list_id>', 'GET /participants/people',
+        'GET /participants/people/<person_id>',
+    }),
+    'participants_ask_routes.py': frozenset({
+        'GET /participants/projects/<project_id>', 'GET /participants/asks', 'GET /participants/asks/<ask_id>',
+    }),
     # #242: the import bucket and parse jobs are admin-only (the S3 import's reads: TWO_PATH_ADMIN_READS).
     'manual_import_handler.py': frozenset({
         'GET /scrapers/manual/parse/<job_id>',
@@ -1283,6 +1295,11 @@ def test_every_admin_only_read_exists_and_carries_its_gate(handler, route):
 
 
 OPEN_BY_DESIGN_READS: dict[tuple[str, str], str] = {
+    ('participants_routes.py', 'GET /participants/settings'): (
+        "The participants' settings (company domains, external people, the daily send cap, the sender name, flags): "
+        'no people. Three non-admin screens read them (the ask composer, the company domains card, a board\'s '
+        "audience fields); the participants' people, lists and asks are an administrator's (the privacy fix, 12-02)."
+    ),
     ('settings_handler.py', 'GET /settings/model'): (
         'The agent detail page\'s Models tab (every signed-in user, read-only for non-admins) reads '
         'the allowlist here; the answer is the per-surface model ids, the allowlist and the image '
@@ -1310,7 +1327,8 @@ OPEN_BY_DESIGN_READS: dict[tuple[str, str], str] = {
 @pytest.mark.parametrize(('handler', 'route'), sorted(OPEN_BY_DESIGN_READS))
 def test_every_open_by_design_read_exists_without_an_admin_gate(handler, route):
     assert OPEN_BY_DESIGN_READS[(handler, route)].strip(), 'an open read needs its reason'
-    reads = routes_with_gates((API_DIR / handler).read_text(encoding='utf-8'), frozenset({'get'}))
+    # (a handler in lambda/api/, or a router it includes in lambda/shared/, as the admin-only reads)
+    reads = routes_with_gates(_route_file(handler).read_text(encoding='utf-8'), frozenset({'get'}))
     assert reads.get(route) is False, (
         f'{handler} {route} is missing or now admin-gated: update OPEN_BY_DESIGN_READS deliberately')
 
@@ -1399,6 +1417,8 @@ def test_every_shared_gate_primitive_is_an_admin_check():
     assert _is_admin_check(functions['require_admin_caller'])
     board = _module_functions(ast.parse((SHARED_DIR / 'engagement_identity.py').read_text(encoding='utf-8')))
     assert _is_admin_check(board['require_board_admin'])
+    participants = _module_functions(ast.parse((SHARED_DIR / 'participants_access.py').read_text(encoding='utf-8')))
+    assert _is_admin_check(participants[PARTICIPANTS_GATE])
     api_functions = _module_functions(ast.parse((SHARED_DIR / 'api.py').read_text(encoding='utf-8')))
     require_admin = api_functions[GATE_PRIMITIVE]
     assert any(isinstance(stmt, ast.If) and _raises_authorization_error(stmt.body) for stmt in require_admin.body)

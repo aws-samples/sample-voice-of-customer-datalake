@@ -93,7 +93,8 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/agents', icon: Workflow, labelKey: 'agents:nav.label', menuKey: 'agents', section: 'nav.section.build' },
   { to: '/feedback-forms', icon: FileText, labelKey: 'nav.feedbackForms', menuKey: 'feedback-forms', section: 'nav.section.validate' },
   { to: '/prioritization', icon: ListOrdered, labelKey: 'nav.prioritization', menuKey: 'prioritization', section: 'nav.section.validate' },
-  { to: '/participants', icon: Contact, labelKey: 'nav.participants', menuKey: 'participants', section: 'nav.section.validate' },
+  // (an administrator's: the deployment's participants, the owner's privacy fix, 12-02)
+  { to: '/participants', icon: Contact, labelKey: 'nav.participants', menuKey: 'participants', adminOnly: true, section: 'nav.section.validate' },
   { to: '/company', icon: Compass, labelKey: 'nav.company', menuKey: 'company', section: 'nav.section.knowledge' },
   { to: '/memory', icon: Brain, labelKey: 'nav.memory', menuKey: 'memory', section: 'nav.section.knowledge' },
   { to: '/library', icon: Library, labelKey: 'nav.library', menuKey: 'library', section: 'nav.section.knowledge' },

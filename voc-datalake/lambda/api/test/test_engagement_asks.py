@@ -27,6 +27,7 @@ def world():
         yield w
 
 
+
 def _people(ctx, *emails):
     return [ok(ctx, 'POST', '/participants/people', 201, body={'email': e, 'name': e.split('@')[0]})['person']
             ['person_id'] for e in emails]
@@ -55,12 +56,14 @@ def test_project_links_lists_and_people_with_reach(world, lambda_context):
     a, b, c = _people(lambda_context, 'a@example.com', 'b@example.com', 'c@example.com')
     list_id = ok(lambda_context, 'POST', '/participants/lists', 201, body={'name': 'Panel', 'kind': 'paid'})['list']
     ok(lambda_context, 'POST', f'/participants/lists/{list_id["list_id"]}/members', body={'person_ids': [a, b]})
-    body = ok(lambda_context, 'POST', f'/participants/projects/{PUBLIC_PROJECT}', claims=USER, body={
+    # (a project's editor links; only an administrator reads the project's people back: the privacy fix, 12-02)
+    linked = ok(lambda_context, 'POST', f'/participants/projects/{PUBLIC_PROJECT}', claims=USER, body={
         'list_ids': [list_id['list_id']], 'person_ids': [b, c], 'people': [{'email': 'd@example.com'}]})
+    assert linked == {'created': 1, 'rejected': []}
+    body = ok(lambda_context, 'GET', f'/participants/projects/{PUBLIC_PROJECT}')
     assert [entry['list_id'] for entry in body['lists']] == [list_id['list_id']]
     assert [p['email'] for p in body['people']] == ['b@example.com', 'c@example.com', 'd@example.com']
     assert body['reach'] == 4
-    assert body['created'] == 1
     _mark_unsubscribed(world, c)
     assert ok(lambda_context, 'GET', f'/participants/projects/{PUBLIC_PROJECT}')['reach'] == 3
     ok(lambda_context, 'DELETE', f'/participants/projects/{PUBLIC_PROJECT}/lists/{list_id["list_id"]}')
@@ -73,10 +76,11 @@ def test_project_links_lists_and_people_with_reach(world, lambda_context):
 @pytest.mark.usefixtures('world')
 def test_project_routes_follow_project_access(lambda_context):
     outsider = {**USER, 'sub': 'outsider-sub'}
-    # USER is a viewer of the private project: view yes, edit no; an outsider gets 404 for both.
-    assert call(lambda_context, 'GET', f'/participants/projects/{PRIVATE_PROJECT}', claims=USER)[0] == 200
+    # The reads are an administrator's (the privacy fix, 12-02: refused before project access is asked); the writes
+    # follow project access: USER, a viewer of the private project, may not edit; an outsider gets 404.
+    assert call(lambda_context, 'GET', f'/participants/projects/{PRIVATE_PROJECT}', claims=USER)[0] == 403
     assert call(lambda_context, 'POST', f'/participants/projects/{PRIVATE_PROJECT}', claims=USER, body={})[0] == 403
-    assert call(lambda_context, 'GET', f'/participants/projects/{PRIVATE_PROJECT}', claims=outsider)[0] == 404
+    assert call(lambda_context, 'GET', f'/participants/projects/{PRIVATE_PROJECT}', claims=outsider)[0] == 403
     assert call(lambda_context, 'DELETE', f'/participants/projects/{PRIVATE_PROJECT}/lists/lst_0000000000000000',
                 claims=outsider)[0] == 404
     assert call(lambda_context, 'POST', f'/participants/projects/{PRIVATE_PROJECT}', claims=OWNER, body={})[0] == 200
@@ -167,19 +171,20 @@ def test_unsubscribed_only_recipients_are_no_recipients(world, lambda_context):
 
 
 @pytest.mark.usefixtures('world')
-def test_ask_lists_hide_projects_the_caller_cannot_view(lambda_context):
+def test_ask_reads_are_an_administrators(lambda_context):
+    # (the privacy fix, 12-02: a project's viewer and an outsider alike are refused the asks, which name people)
     (person,) = _people(lambda_context, 'a@example.com')
     _ask(lambda_context, person_ids=[person], project_id=PRIVATE_PROJECT)
-    plain = _ask(lambda_context, person_ids=[person])['ask']
+    _ask(lambda_context, person_ids=[person])
     outsider = {**USER, 'sub': 'outsider-sub'}
-    assert [a['ask_id'] for a in ok(lambda_context, 'GET', '/participants/asks', claims=outsider)['asks']] == \
-        [plain['ask_id']]
-    assert len(ok(lambda_context, 'GET', '/participants/asks', claims=USER)['asks']) == 2
-    assert call(lambda_context, 'GET', '/participants/asks', claims=outsider,
-                query={'project_id': PRIVATE_PROJECT})[0] == 404
+    assert len(ok(lambda_context, 'GET', '/participants/asks')['asks']) == 2
+    for claims in (USER, outsider):
+        assert call(lambda_context, 'GET', '/participants/asks', claims=claims)[0] == 403
+        assert call(lambda_context, 'GET', '/participants/asks', claims=claims,
+                    query={'project_id': PRIVATE_PROJECT})[0] == 403
     private_id = next(a['ask_id'] for a in ok(lambda_context, 'GET', '/participants/asks')['asks']
                       if a.get('project_id') == PRIVATE_PROJECT)
-    assert call(lambda_context, 'GET', f'/participants/asks/{private_id}', claims=outsider)[0] == 404
+    assert call(lambda_context, 'GET', f'/participants/asks/{private_id}', claims=outsider)[0] == 403
     assert call(lambda_context, 'GET', '/participants/asks/ask_0000000000000000')[0] == 404
 
 

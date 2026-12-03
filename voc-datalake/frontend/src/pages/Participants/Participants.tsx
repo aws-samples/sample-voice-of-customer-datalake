@@ -11,9 +11,11 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { IconTabs } from '../../components/IconTabs/IconTabs'
-import { Contact, List, Mail, Send } from 'lucide-react'
+import { Contact, List, Lock, Mail, Send } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import Notice from '../../components/Notice/Notice'
 import { PageTitle } from '../../components/PageTitle/PageTitle'
+import { useIsAdmin } from '../../store/authStore'
 import { useConfigStore } from '../../store/configStore'
 import AskComposer from './AskComposer'
 import AsksList from './AsksList'
@@ -42,7 +44,23 @@ function TabContent({ tab }: Readonly<{ tab: ParticipantTab }>) {
   }
 }
 
+/** A non-administrator's page (the owner's privacy fix, 12-02): the deployment's participants are an administrator's
+ * to read, so the page says so, with no tab, list, search or composer that could only be refused. */
+function AdminOnly() {
+  const { t } = useTranslation('participants')
+  return (
+    <div className="max-w-5xl mx-auto min-w-0 w-full space-y-4 sm:space-y-6">
+      <PageTitle title={t('page.title')} subtitle={t('page.subtitle')} />
+      <Notice variant="banner" tone="warn" role="alert" icon={Lock} text={t('errors.adminOnly')} />
+    </div>
+  )
+}
+
 export default function Participants() {
+  return useIsAdmin() ? <ParticipantsPage /> : <AdminOnly />
+}
+
+function ParticipantsPage() {
   const { t } = useTranslation('participants')
   const { config } = useConfigStore()
   const configured = Boolean(config.apiEndpoint)

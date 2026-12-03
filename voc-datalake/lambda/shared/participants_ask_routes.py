@@ -1,9 +1,10 @@
 """Participants routes, part 2: project links, asks and the public unsubscribe.
 
-Project routes need view (GET) or edit (writes) on the project
-(``shared/project_access.py``; 404 without view). An ask tied to a project needs edit
-to create and view to read; an ask list shows a project's asks only to callers who
-can view that project. ``POST /unsubscribe`` is PUBLIC and always answers 200.
+The reads (a project's participants, the asks) are a deployment administrator's
+(``shared/participants_access.py``, the privacy fix, 12-02). Project writes need edit on the project
+(``shared/project_access.py``; 404 without view), and a project link answers its view of the linked people to an
+administrator only. An ask tied to a project needs edit to create. ``POST /unsubscribe`` is PUBLIC and always
+answers 200.
 """
 from __future__ import annotations
 
@@ -26,6 +27,7 @@ from shared.engagement_common import (
 from shared.engagement_identity import can_view_project, require_project_access, verified_email
 from shared.exceptions import ConflictError, NotFoundError, TooManyRequestsError, ValidationError
 from shared.logging import logger, tracer
+from shared.participants_access import may_read_participants, require_participants_reader
 from shared.participants_asks import (
     CAP_SENDER_FIELD,
     DAILY_CAP_REFUSAL,
@@ -102,6 +104,7 @@ def _project_view(table: Any, project_id: str) -> dict[str, Any]:
 @app.get('/participants/projects/<project_id>')
 @tracer.capture_method
 def get_project_participants(project_id: str):
+    require_participants_reader(_event())
     project_id = require_project_access(_event(), project_id, LEVEL_VIEW, workspace=None)
     return _project_view(_table(), project_id)
 
@@ -125,7 +128,10 @@ def post_project_participants(project_id: str):
         link(table, project_id, 'PERSON', person_id, sub, workspace=None)
     logger.info('Project participants linked', extra={'project_id': project_id, 'lists': len(list_ids),
                                                       'people': len(intake.person_ids)})
-    return {**_project_view(table, project_id), 'created': intake.created, 'rejected': intake.rejected}
+    outcome = {'created': intake.created, 'rejected': intake.rejected}
+    # (the owner's privacy fix: the project's view names every linked person's email, a read of the deployment's
+    # participants, so only an administrator is answered it; anyone else, what their own input did)
+    return {**_project_view(table, project_id), **outcome} if may_read_participants(_event()) else outcome
 
 
 @app.delete('/participants/projects/<project_id>/lists/<list_id>')
@@ -263,6 +269,7 @@ def _listed(ask: Mapping[str, Any], wanted: str | None, event: dict[str, Any], s
 @app.get('/participants/asks')
 @tracer.capture_method
 def get_asks():
+    require_participants_reader(_event())
     params = app.current_event.query_string_parameters or {}
     event = _event()
     wanted = params.get('project_id')
@@ -284,12 +291,14 @@ def _recipient_view(row: Mapping[str, Any], person: Mapping[str, Any] | None) ->
 @app.get('/participants/asks/<ask_id>')
 @tracer.capture_method
 def get_one_ask(ask_id: str):
+    require_participants_reader(_event())
     table = _table()
     ask = get_ask(table, ask_id) if is_id(ask_id, 'ask') else None
     if ask is None:
         raise NotFoundError(ASK_NOT_FOUND)
     if isinstance(ask.get('project_id'), str) and not can_view_project(_event(), ask['project_id'], workspace=None):
         raise NotFoundError(ASK_NOT_FOUND)
+    # (the project check stays live for an administrator: an ask's project deleted since is not found, and hidden)
     rows = recipient_rows(table, ask_id)
     people = get_people(table, [str(row['person_id']) for row in rows], workspace=None)
     return {'ask': ask_view(ask), 'recipients': [_recipient_view(row, people.get(str(row['person_id'])))

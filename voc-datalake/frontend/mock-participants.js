@@ -259,7 +259,20 @@ const EXACT = {
 };
 const EXACT_PATHS = new Set(Object.keys(EXACT).map((key) => key.split(' ')[1]));
 
+// The deployment's participants are its administrators' to read (the owner's privacy fix, 12-02:
+// lambda/shared/participants_access.py). The mock's caller is its admin, so no other spec changes; `x-mock-board-viewer:
+// user` (the non-admin app user, as the boards' mock reads it) is refused each read, with the API's own sentence.
+const ADMIN_ONLY = 'Participants are shared across the deployment, so only an administrator can see people, lists and asks.';
+const READS = [/^\/participants\/lists(?:\/[^/]+)?$/u, /^\/participants\/people(?:\/[^/]+)?$/u,
+  /^\/participants\/projects\/[^/]+$/u, /^\/participants\/asks(?:\/[^/]+)?$/u];
+
+function refusedRead(req, url) {
+  return req.method === 'GET' && req.headers['x-mock-board-viewer'] === 'user'
+    && READS.some((pattern) => pattern.test(url.pathname));
+}
+
 function route(req, url, body) {
+  if (refusedRead(req, url)) return fail(403, ADMIN_ONLY);
   const handler = EXACT[`${req.method} ${url.pathname}`];
   if (handler) return handler(url, body);
   if (EXACT_PATHS.has(url.pathname)) return fail(405, 'Method not allowed');

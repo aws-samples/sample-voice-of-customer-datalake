@@ -182,6 +182,7 @@
   "errors": {
     "generic": "Une erreur s'est produite. Veuillez réessayer.",
     "forbidden": "Vous n'êtes pas autorisé à effectuer cette action.",
+    "adminOnly": "Les participants sont partagés dans tout le déploiement : seul un administrateur peut donc voir les personnes, les listes et les demandes.",
     "notFound": "Cet élément n'existe plus.",
     "conflict": "Une personne avec cette adresse e-mail existe déjà.",
     "throttled": "Trop de requêtes. Patientez un instant puis réessayez.",

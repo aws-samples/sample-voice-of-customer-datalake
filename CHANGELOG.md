@@ -18,6 +18,116 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.235.00] - 2026-12-02
+
+Only a deployment administrator reads the deployment's participants: their people and emails, the lists and the
+asks (the owner's privacy fix, 12-02). Every other signed-in user could read them, a workspace's member included,
+though the participants are one store for the whole deployment.
+
+### Security
+
+- **What went wrong:** the participants API (voc-engagement-api, `/participants/*`) let any signed-in app user read
+  every person with their email, every list with its members, a person's asks, a project's linked people and every
+  ask with its recipients. The participants are the deployment's, shared across workspaces, so a workspace's member
+  read people of every workspace.
+- **The seven reads are an administrator's** (`shared/participants_access.py` `require_participants_reader`, the
+  first statement of each route): GET `/participants/lists`, `/participants/lists/<id>`, `/participants/people`,
+  `/participants/people/<id>`, `/participants/projects/<id>`, `/participants/asks` and `/participants/asks/<id>`.
+  Anyone else, a workspace's member or admin included, gets a 403 with "Participants are shared across the
+  deployment, so only an administrator can see people, lists and asks.", and nothing is read.
+  - The gate is admin-only, **not lifted when workspaces are switched on** (`project_request_scope.RESOLVE`): lifting
+    it then would show every member of every workspace the deployment's people (voc-lead's 17:36; see Open).
+  - Three writes no longer read others' data back: a project's link (POST `/participants/projects/<id>`, project
+    edit) answers its view of every linked person only to an administrator, anyone else what their own input did
+    (`created`, `rejected`); a person's edit (PUT `/participants/people/<id>`) answers the stored person (its email,
+    notes, tags) only to an administrator, anyone else the person's id and the fields they sent (review round 1);
+    a list's edit (PUT `/participants/lists/<id>`) the stored list (its description, member count and maker) likewise
+    (review round 2).
+  - The settings (GET `/participants/settings`) stay open: no people, and three non-admin screens read them (the ask
+    composer, the company domains card, a board's audience fields), pinned as an open read.
+  - The writes are unchanged here; voc-mp-c's slice refuses adding participants from a workspace.
+- **The page says why**: a non-administrator's Participants page is the notice alone (`participants:
+  errors.adminOnly`, nine languages): no tab, list, search, "Create list" or "New ask" that could only be refused
+  (review round 1), and the sidebar's Participants entry is an administrator's. A refused read anywhere else (the
+  tabs' and a project's Participants tab, `ParticipantsReadFailed.tsx`) shows the same notice with no retry, never an
+  empty list; any other failure is a load that failed, with a retry, as before. A project's Participants tab stays
+  for its editors, showing the notice: hiding a project tab by role is its own change (see Open).
+- **The docs** (`docs/participants.md`): who reads what, the seven reads marked admin in the API table, the two
+  writes' answers, and the Privacy section's "personal data".
+- **The assistant says why**: its `list_participant_lists` reads the lists as the caller, so a non-administrator's
+  assistant gets the 403 and reports it in the API's words (`not_permitted`), never an empty list. Its two writes
+  (`create_participant_list`, `add_participants`) read the lists first, so a non-administrator's assistant is refused
+  them too, though the routes take them (Open).
+- **The route-gate inventory knows the gate** (`api/test/test_route_admin_gates.py`): `require_participants_reader`
+  joins the shared gates (structurally an admin check), the seven reads are in `ADMIN_ONLY_READS`, and the settings
+  read in `OPEN_BY_DESIGN_READS`, whose check now finds a router in `lambda/shared/` as the admin-only reads' does.
+- **The mock** answers a non-admin's reads as the API does: `x-mock-board-viewer: user` (the boards' non-admin
+  switch) is refused each read; its default caller stays the admin, so no other spec changes.
+
+### Tests
+
+- `lambda/api/test/test_participants_read_gate.py` (new):
+  - `test_an_administrator_reads_every_participants_route`;
+  - `test_a_signed_in_user_is_refused_every_participants_read_with_the_reason` (no email in the answer): red before
+    (200);
+  - `test_a_workspaces_member_is_refused_too` (X-Workspace-Id): red before;
+  - `test_the_gate_stays_after_the_flip`;
+  - `test_each_participants_read_is_gated_first_thing` (both route files) and
+    `test_the_participants_read_gate_is_an_admin_check`: red before;
+  - `test_a_project_link_answers_its_view_to_an_administrator_only`;
+    `test_a_persons_edit_answers_the_stored_person_to_an_administrator_only` (review round 1);
+    `test_a_lists_edit_answers_the_stored_list_to_an_administrator_only` (review round 2).
+- `lambda/api/test/test_engagement_asks.py` changes three tests to the new rule: a project editor's link answers
+  its own outcome and an administrator reads the view (`test_project_links_lists_and_people_with_reach`); a
+  project viewer and an outsider are refused the project's people (`test_project_routes_follow_project_access`,
+  the writes still following project access); `test_ask_lists_hide_projects_the_caller_cannot_view` becomes
+  `test_ask_reads_are_an_administrators`. Their accepted digests move.
+- `lambda/api/test/test_route_admin_gates.py`: the gate, the seven reads and the settings read, as above (its
+  digests move).
+- `frontend/src/pages/Participants/ParticipantsReadFailed.test.tsx` (new): a refusal says why with no retry; any
+  other failure retries. Red with the 403 branch off.
+- `frontend/src/pages/Participants/Participants.test.tsx`: its two non-admin tests (no delete, no erasure) become
+  the page's notice with no participant, tab or composer, on the lists and on a deep link to people.
+- `frontend/src/components/Layout/Layout.test.tsx`: Participants is hidden from a non-admin's sidebar (review
+  round 2).
+- `lambda/stream/src/assistant/tools/server/participants.refusal.test.ts` (new): the tool reports the 403 in the
+  API's words.
+- Mock e2e `frontend/e2e/tests/participants-readers.spec.ts` (new, listed in `mock-specs.ts`): on the Lists, People
+  and Asks tabs a non-administrator reads why in an alert, with no "No lists yet" or retry. On a deployment it runs
+  as e2e-user.
+- Each rule has a one-part break that turns a test red at its own assertion (16 breaks).
+
+### Open
+
+- **The writes stay every signed-in user's** (voc-mp-c's slice refuses them from a workspace): a non-administrator
+  may still create and edit people and lists they cannot read back; POST `/participants/people` answers 409 for
+  an address already known, and POST `/participants/lists/<id>/members` counts those `already` on a list, so each
+  tells whether an email is in the deployment's people or on a list; and the assistant's two participant writes are
+  refused a non-administrator by their precheck's read while the routes take them. A conflict with D8 the reads'
+  gate does not close. The two email probes are closed by the next release (voc-mp-b's second commit); whether a
+  non-administrator may write participants at all is parked for the owner (voc-lead recommends administrators
+  only).
+- A project's Participants tab is shown to its non-administrator editors as the notice (no Add); hiding it by role,
+  and the person, list and ask dialogs' and the assistant's preview card's generic error on a 403 (reachable only
+  from admin screens, but the preview card), are follow-ups.
+- **The owner's call:** the gate stays when workspaces are switched on, until participants are per workspace; it was
+  asked as "until the flip", and lifting it then would open the deployment's people to every workspace.
+- The frontend's refusal notice names the deployment-wide rule; when participants become per workspace, its words
+  and the gate change together.
+- **Pinned only by unregistered tests** (the evaluator's notes; follow-ups): the page-level gate
+  (`useIsAdmin() ? <ParticipantsPage /> : <AdminOnly />`, production's path; the mock e2e reaches the tabs' notice
+  instead), and the "gated first thing" check for `participants_ask_routes.py` (registered for
+  `participants_routes.py` only; the ask reads' gate is pinned by the behaviour tests).
+
+### Tenet check
+
+- **Advanced:** D8 (each workspace is its own boundary: a workspace's member no longer reads the people of every
+  workspace); 6 (a service's access is enforced on the server, said on the page).
+- **Held:** 4 (the rule is the server's; the page and the assistant say its words); 7 (no new resource or call).
+- **Conflict:** D8 for the writes, which stay every signed-in user's (Open): the reads' gate does not close it.
+- 1-3, 5, D1-D7 untouched.
+- **What it is not:** no change to the writes, no per-workspace participants, no new role.
+
 ## [7.234.00] - 2026-12-02
 
 A connector run is said to have started only once its run record is written (the owner's item (B), slice 2: no

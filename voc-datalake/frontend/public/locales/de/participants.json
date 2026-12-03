@@ -178,6 +178,7 @@
   "errors": {
     "generic": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
     "forbidden": "Dazu sind Sie nicht berechtigt.",
+    "adminOnly": "Teilnehmende werden in der gesamten Bereitstellung geteilt, daher können nur Administratoren Personen, Listen und Anfragen sehen.",
     "notFound": "Dies existiert nicht mehr.",
     "conflict": "Es gibt bereits eine Person mit dieser E-Mail-Adresse.",
     "throttled": "Zu viele Anfragen. Warten Sie einen Moment und versuchen Sie es erneut.",

@@ -2,7 +2,9 @@
 
 Included by ``api/engagement_handler.py`` (voc-engagement-api). Every route is behind
 the main Cognito authorizer: any signed-in app user, except the ADMIN routes
-(settings write, list delete, person erasure). The resolver below is a Powertools
+(settings write, list delete, person erasure) and the reads of lists and people (shared/participants_access.py:
+the deployment's participants are its administrators' to read; part 2 gates the asks' and a project's reads); a
+list's or a person's edit answers the stored row to an administrator only. The resolver below is a Powertools
 ``Router`` named ``app`` so the route tooling (the admin-gate inventory, vulture's
 registered-decorator list) reads it like a handler's own routes.
 """
@@ -19,6 +21,7 @@ from shared.engagement_common import created, id_list, is_id, normalize_email
 from shared.exceptions import NotFoundError, ValidationError
 from shared.legal_basis import required_legal_basis
 from shared.logging import logger, tracer
+from shared.participants_access import may_read_participants, require_participants_reader
 from shared.participants_asks import asks_of_person
 from shared.participants_erasure import erase_person
 from shared.participants_intake import collect_people
@@ -129,6 +132,7 @@ def put_settings():
 @app.get('/participants/lists')
 @tracer.capture_method
 def get_all_lists():
+    require_participants_reader(_event())
     return {'lists': [list_view(item) for item in all_lists(_table(), workspace=None)]}
 
 
@@ -142,6 +146,7 @@ def post_list():
 @app.get('/participants/lists/<list_id>')
 @tracer.capture_method
 def get_one_list(list_id: str):
+    require_participants_reader(_event())
     table = _table()
     item = require_list(table, _list_id(list_id), workspace=None)
     return {'list': list_view(item), 'members': _people_views(table, member_ids(table, list_id, workspace=None))}
@@ -153,7 +158,12 @@ def put_list(list_id: str):
     fields = list_fields(json_object_body(app), partial=True)
     if not fields:
         raise ValidationError('Nothing to update: send name, description or kind')
-    return {'list': list_view(update_list(_table(), _list_id(list_id), fields, workspace=None))}
+    item = update_list(_table(), _list_id(list_id), fields, workspace=None)
+    # (the privacy fix, round 2: the stored list, its count and who made it, is an administrator's to read; anyone
+    # else is answered only what they sent)
+    if may_read_participants(_event()):
+        return {'list': list_view(item)}
+    return {'list': {'list_id': item['list_id'], **fields}}
 
 
 @app.delete('/participants/lists/<list_id>')
@@ -198,6 +208,7 @@ def delete_member(list_id: str, person_id: str):
 @app.get('/participants/people')
 @tracer.capture_method
 def get_people_route():
+    require_participants_reader(_event())
     params = app.current_event.query_string_parameters or {}
     query = (params.get('q') or '').strip().lower()[:160]
     table = _table()
@@ -236,6 +247,7 @@ def post_person():
 @app.get('/participants/people/<person_id>')
 @tracer.capture_method
 def get_person_route(person_id: str):
+    require_participants_reader(_event())
     table = _table()
     item = require_person(table, _person_id(person_id), workspace=None)
     lists = get_lists(table, list_ids_of_person(table, person_id, workspace=None), workspace=None)
@@ -253,7 +265,12 @@ def put_person(person_id: str):
     fields = person_fields(body)
     if not fields:
         raise ValidationError('Nothing to update: send name, company, title, notes or tags')
-    return {'person': person_view(update_person(_table(), _person_id(person_id), fields, workspace=None))}
+    item = update_person(_table(), _person_id(person_id), fields, workspace=None)
+    # (the privacy fix, round 1: the stored person, its email and notes among them, is an administrator's to read;
+    # anyone else is answered only what they sent)
+    if may_read_participants(_event()):
+        return {'person': person_view(item)}
+    return {'person': {'person_id': item['person_id'], **fields}}
 
 
 @app.delete('/participants/people/<person_id>')

@@ -546,6 +546,13 @@ describe('nav sections and gating (Listen → Understand → Build → Validate,
     expect(screen.getByRole('link', { name: /dashboard/i })).toBeInTheDocument()
   })
 
+  it('hides Participants from non-admins, the deployment\'s people being an admin\'s (the privacy fix, 12-02)', async () => {
+    vi.mocked(useIsAdmin).mockReturnValue(false)
+    await renderNavWithPhases()
+    expect(screen.queryByRole('link', { name: /participants/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /prioritization/i })).toBeInTheDocument()
+  })
+
   it('names the account menu after the user and opens My profile, outside the rail sections', async () => {
     vi.mocked(useAuthStore).mockReturnValue({
       isAuthenticated: true,

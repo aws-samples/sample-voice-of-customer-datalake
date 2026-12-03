@@ -97,12 +97,20 @@ describe('Participants page', () => {
     expect(scope.getByText('2 members')).toBeInTheDocument()
   })
 
-  it('offers delete to admins only', async () => {
+  it('shows a non-admin why, and reads no participant (the privacy fix, 12-02)', async () => {
     adminFlag.isAdmin = false
     renderPage()
-    await screen.findByText('Example Air employees')
-    expect(screen.queryByRole('button', { name: /delete example air employees/i })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /edit example air employees/i })).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent(/only an administrator can see people, lists and asks/i)
+    expect(screen.queryByText('Example Air employees')).not.toBeInTheDocument()
+    expect(bodiesOf('GET', '/participants/lists')).toHaveLength(0)
+  })
+
+  it('offers a non-admin no tab and no composer', async () => {
+    adminFlag.isAdmin = false
+    renderPage()
+    await screen.findByRole('alert')
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /new ask/i })).not.toBeInTheDocument()
   })
 
   it('deletes a list after the confirmation that says its people stay', async () => {
@@ -202,13 +210,11 @@ describe('Participants page', () => {
     expect(callsAfter(ERASE_ANA)).not.toContain('GET /participants/people/per_ana')
   })
 
-  it('hides erasure from non-admins', async () => {
+  it('shows a non-admin on a deep link to people why, and no person', async () => {
     adminFlag.isAdmin = false
-    const user = userEvent.setup()
     renderPage('/participants/people')
-    await user.click(await screen.findByRole('button', { name: ANA.email }))
-    await screen.findByText('Tell us about the booking flow')
-    expect(screen.queryByRole('button', { name: /delete person/i })).not.toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent(/only an administrator/i)
+    expect(screen.queryByRole('button', { name: ANA.email })).not.toBeInTheDocument()
   })
 
   it('shows an ask with each recipient status, an erased person included', async () => {
