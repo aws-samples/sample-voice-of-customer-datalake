@@ -18,6 +18,40 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.249.00] - 2026-12-03
+
+Tests only: each workspace rule 7.237.00 left without a test of its own (its Open, "Rules no registered test pins")
+now has one, red when that rule's `workspace` is turned to `None`. No production code changes.
+
+### Tests
+
+- The research route in a workspace (`api/test/test_research_route_rules_workspace.py`, new, on
+  `test_persona_research_routes_workspace.py`'s world): its refusal of the feedback boards' requests, its no-feedback
+  pre-check reading the workspace's feedback, and its methodology assessment reading the workspace's project (a
+  persona A keeps is "not selected"; the deployment's partition would read it as missing). Before, the first two were
+  only the research half of tests registered for the persona route, and the third had no test at all.
+- The persona save in a workspace (`jobs/persona_generator/test/test_persona_save_workspace.py`, new): the save's
+  writable check reads the workspace's project, so a workspace project that is gone takes no persona whatever the
+  deployment's project of the same id holds. The save writes each persona at its own (the workspace's) key, so the
+  check is the one place its `workspace` shows.
+- The research run's synthesis and validation steps' own progress writes (`research/test/
+  test_research_step_status_workspace.py`, new): each on the workspace's job row.
+- Registered for 7.237.00 too, as they stand: the kept-personas read in additive mode
+  (`test_adding_keeps_the_workspaces_personas_and_describes_them_only`) and the shared model-call helper's job-status
+  writes (`test_a_model_step_records_its_progress_on_its_runs_job_row`, its analysis case) and the error step's
+  (`test_the_error_step_writes_the_workspaces_job_row`); the initializing, fetching and saving writes were already
+  pinned by registered tests.
+- Each of the eight red on its own break (that call's `workspace` turned to `None`) and green on the code.
+
+### Tenet check
+
+Tenets touched: 6, D8 (TENETS.md).
+
+- 6 (build it as a service) and D8 (each workspace its own boundary): every rule that keeps a workspace's research
+  and persona work inside the workspace now has a test that fails when it reads or writes outside it.
+- What it is not: no production code, route or data change; the CDK baseline moves only its template hashes, with the
+  version.
+
 ## [7.248.00] - 2026-12-03
 
 A plan can let one step pick among options the user approved: a choosing step reads the feedback, then picks one of
