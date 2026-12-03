@@ -10331,6 +10331,42 @@
           "digest": "f67bcb16f42b337d3712572bdfe4895bf8f055e8309db0da6b4b51f0064dd0c8",
           "verdict": "docs/test-verdicts/7.240.00/pytest-709edf442183.md",
           "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Agents/Agents.test.tsx",
+          "name": "the header > refuses a new automation in a workspace that still shares the deployment's data, saying why",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/161",
+          "accepted_at": "bc32924cd",
+          "digest": "7dd409a637abea607614b57b3c4d6b33837013142e9da6fdca3805cf38226ecb",
+          "verdict": "docs/test-verdicts/7.240.00/vitest-5c0d6cc4bb19.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/assistant/approvals/agentExecutors.test.ts",
+          "name": "createAgent > refuses in a workspace that still shares the deployment's data, saying why, and sends nothing",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/161",
+          "accepted_at": "bc32924cd",
+          "digest": "e282f6709f66699c703d9d119c1f02b02576ffdaff136c54ac44952bce0477f0",
+          "verdict": "docs/test-verdicts/7.240.00/vitest-0fd9c7c22537.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/api-stack-engagement.test.ts",
+          "name": "voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip)",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/161",
+          "accepted_at": "bc32924cd",
+          "digest": "7cddde291e8768b3ec21bb34f3ab79b7a2b1a2f9713e07ba77018d3a0e29524c",
+          "verdict": "docs/test-verdicts/7.240.00/vitest-4e4daebe2acd.md",
+          "rejections": []
         }
       ],
       "e2e": [
@@ -12051,6 +12087,135 @@
         "reviewed_at": "c234f26e2"
       },
       "uncertain": "the words \"tests only\" suggest no-behaviour: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.250.00",
+      "aliases": [
+        "7.250.0"
+      ],
+      "title": "7.240.00's two live gaps (the Mac on b-, 04:50) and its registration follow-ups.",
+      "source": {
+        "changelog": "7.250.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Projects/Projects.test.tsx",
+          "name": "Projects > create project > in a workspace that still shares the deployment's data (before the flip) > says why as the dialog opens and keeps Create disabled whatever is typed, sending nothing",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/161",
+          "accepted_at": "bc32924cd",
+          "digest": "ec40888223d7b8fd344a382d21946eafed131aa4b15c1ccbd4400a6a84a001c0",
+          "verdict": "docs/test-verdicts/7.250.00/vitest-f717ef8e35ff.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Projects/Projects.test.tsx",
+          "name": "Projects > create project > in a workspace that still shares the deployment's data (before the flip) > says Public means everyone in the deployment there, not the workspace",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/161",
+          "accepted_at": "bc32924cd",
+          "digest": "ec40888223d7b8fd344a382d21946eafed131aa4b15c1ccbd4400a6a84a001c0",
+          "verdict": "docs/test-verdicts/7.250.00/vitest-ce5592a30958.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Projects/Projects.test.tsx",
+          "name": "Projects > create project > says Public means everyone in the workspace, and offers Create, outside one",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/161",
+          "accepted_at": "bc32924cd",
+          "digest": "ec40888223d7b8fd344a382d21946eafed131aa4b15c1ccbd4400a6a84a001c0",
+          "verdict": "docs/test-verdicts/7.250.00/vitest-85eab5f9cc42.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_shared_until_switched_routes.py::test_a_new_list_is_refused_from_a_workspace_other_than_default",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/161",
+          "accepted_at": "bc32924cd",
+          "digest": "78be3002c1dc050084e892ea1aff41275849d15904f7b5c87ee8a22f62dfb280",
+          "verdict": "docs/test-verdicts/7.250.00/pytest-84598b4fcaaf.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_shared_until_switched_routes.py::test_adding_a_lists_members_is_refused_from_a_workspace_other_than_default",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/161",
+          "accepted_at": "bc32924cd",
+          "digest": "78be3002c1dc050084e892ea1aff41275849d15904f7b5c87ee8a22f62dfb280",
+          "verdict": "docs/test-verdicts/7.250.00/pytest-109dc2ecdf94.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_shared_until_switched_routes.py::test_a_new_person_is_refused_from_a_workspace_other_than_default",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/161",
+          "accepted_at": "bc32924cd",
+          "digest": "78be3002c1dc050084e892ea1aff41275849d15904f7b5c87ee8a22f62dfb280",
+          "verdict": "docs/test-verdicts/7.250.00/pytest-8c7362017d2f.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_shared_until_switched_routes.py::test_linking_a_projects_participants_is_refused_from_a_workspace_other_than_default",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/161",
+          "accepted_at": "bc32924cd",
+          "digest": "78be3002c1dc050084e892ea1aff41275849d15904f7b5c87ee8a22f62dfb280",
+          "verdict": "docs/test-verdicts/7.250.00/pytest-66bf8a36f8b3.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Projects/Projects.test.tsx",
+          "name": "Projects > create project > in a workspace that still shares the deployment's data (before the flip) > says nothing and keeps Create off while the answer is coming",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/161",
+          "accepted_at": "bc32924cd",
+          "digest": "ec40888223d7b8fd344a382d21946eafed131aa4b15c1ccbd4400a6a84a001c0",
+          "verdict": "docs/test-verdicts/7.250.00/vitest-b4a825b84d38.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Projects/Projects.test.tsx",
+          "name": "Projects > create project > in a workspace that still shares the deployment's data (before the flip) > says the check could not be made, and keeps Create off, when the answer cannot be read",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/161",
+          "accepted_at": "bc32924cd",
+          "digest": "ec40888223d7b8fd344a382d21946eafed131aa4b15c1ccbd4400a6a84a001c0",
+          "verdict": "docs/test-verdicts/7.250.00/vitest-a6439cec9c72.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/promote-refused.spec.ts",
+          "title": "Promote in a workspace that shares the deployment's data > Promote from a workspace other than default is refused, saying why, and the request is not planned",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/161",
+          "accepted_at": "bc32924cd",
+          "digest": "427c6e70b9faba886a57f86a52a107771891ab7cfba48d0ae5a6b321b2848de4",
+          "verdict": "docs/test-verdicts/7.250.00/playwright-edd9b308f6b8.md",
+          "rejections": []
+        }
+      ],
+      "exemption": null
     }
   ]
 }

@@ -3,8 +3,8 @@
  * people, agents and brief (docs/multi-workspace.md, 3h-S12). Whether the current one does, as the server says
  * (`GET /me/workspaces/current` `deployment_shared`), and the refusal the server answers a deployment write made from
  * one (`shared_until_switched_on`, lambda/shared/project_request_scope.py): a project's create, a Promote, a new
- * list, adding people or linking them to a project. Creating an automation is refused here, in the web app, as its calls carry no
- * workspace for the server to read until a workspace's Agents page ships (3g3-ui-agents).
+ * list, adding people or linking them to a project. The dialogs of a new automation and a new project say so as they
+ * open and keep their create off (useDeploymentWriteRefused).
  *
  * @module workspace/sharedUntilSwitched
  */
@@ -27,14 +27,27 @@ export function useDeploymentShared(): boolean {
   return workspace !== null && server.data?.id === workspace.id && server.data.deployment_shared
 }
 
-/** Whether a new automation must be refused here: in a workspace, until the server says it does not share the
- *  deployment's data (unknown counts as shared, so a quick save cannot slip through before the answer; a failed
- *  read stays refused too, closed, its sentence the refusal's rather than the read's). */
-export function useAutomationRefused(): boolean {
+/** Whether a deployment write (a new automation, a new project) must be refused here: in a workspace, until the
+ *  server says it does not share the deployment's data (unknown counts as shared, so a quick save cannot slip
+ *  through before the answer; a failed read stays refused too, closed, its sentence the refusal's rather than the
+ *  read's). */
+export function useDeploymentWriteRefused(): boolean {
   const workspace = useCurrentWorkspace()
   const server = useServerWorkspace(workspace?.id ?? null)
   if (workspace === null) return false
   return server.data?.id !== workspace.id || server.data.deployment_shared
+}
+
+/** Whether the server's answer about the current workspace failed (a deployment write stays refused then). */
+export function useWorkspaceCheckFailed(): boolean {
+  const workspace = useCurrentWorkspace()
+  const server = useServerWorkspace(workspace?.id ?? null)
+  return workspace !== null && server.isError
+}
+
+/** A new automation's refusal: the deployment write's (the web app's: its agents calls carry no workspace). */
+export function useAutomationRefused(): boolean {
+  return useDeploymentWriteRefused()
 }
 
 /** The same decision outside React (the assistant's create_agent): the answer read when it is not cached yet. */

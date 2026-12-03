@@ -18,6 +18,79 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.250.00] - 2026-12-03
+
+7.240.00's two live gaps (the Mac on b-, 04:50) and its registration follow-ups. In a workspace other than default
+before the flip, the new-project dialog now says why a project cannot be made there as it opens and keeps Create off,
+as the new-automation dialog does; and Public, in the create, edit and sharing dialogs there, says everyone in the
+deployment, not the workspace. A feature request's Promote from such a workspace has a mock e2e. The tests that pin
+7.240.00's other rules are registered.
+
+### Fixed
+
+- **The new-project dialog** (`frontend/src/pages/Projects/Projects.tsx` `CreateProjectModal`): in a workspace that
+  still shares the deployment's data, the refusal's sentence (`workspaces.sharedUntilSwitched`) is said as the dialog
+  opens and Create stays off whatever is typed (`blocked`), as the Agents dialog does; before, it was said only after
+  a create the server refused. Create is off by one hook, `useDeploymentWriteRefused` (`workspace/sharedUntilSwitched.ts`:
+  in a workspace, refused until the server says it does not share; unknown or a failed read counts as shared), which
+  the Agents dialog's `useAutomationRefused` now calls. The dialog says only what the server answered: the refusal
+  when it says the workspace shares, "Could not check whether this workspace still shares the deployment's data…"
+  when the read failed (`projects.json` `createModal.workspaceCheckFailed`, nine locales), nothing while it is coming.
+- **Public's hint** (`components/VisibilityChoice/VisibilityChoice.tsx` `deploymentShared`): there it reads "Everyone in
+  the deployment can view and edit it: projects are shared across the deployment until workspaces are switched on."
+  (`projects.json` `visibility.publicHintDeployment`, nine locales), in the create, edit and sharing dialogs; elsewhere
+  "Everyone in this workspace can view and edit it." as before.
+- **The dev mock refuses Promote** from a workspace other than default as the server does (`mock-workspaces.js`
+  `refuseDeploymentWrite`: the 400 `shared_until_switched_on`, the resolver's 404 for a workspace the caller may not
+  enter; `mock-feature-requests.js`, first, before the request is looked up), so the mock e2e can drive it. Only
+  Promote: the mock does not refuse the other four deployment writes the server refuses.
+
+### Not changed
+
+- **An agent's create on the server:** since 7.80.00 the agents API acts in the workspace a request names, so a
+  create that sends `X-Workspace-Id` makes that workspace's own agent (its `WS#…` rows), not the deployment's, and one
+  that sends none makes the deployment's, as before; the server cannot tell an unheadered caller sits in a workspace.
+  The web app's refusal (its calls carry no header until 3g3-ui-agents) stays the one for the deployment write.
+- **Not refused yet: an automation a plan creates** (found in review). `create_agent` is a plan write; a plan step
+  runs with the approver's claims, `voc:workspace` among them, but the stream's invoker sends the agents API no
+  workspace header (`internal-api.ts` `deploymentScoped`, but for `/agents/plans`), so a plan approved in a
+  workspace that still shares the deployment's data creates the deployment's agent, and nothing refuses it (the web
+  app's refusal covers the card executor only). Here the server knows the workspace: a refusal in the plan step's
+  write (`plan-step/write-step.ts`, the rule of `automationRefusedNow`) is a follow-up (Open).
+
+### Tests
+
+- `frontend/src/pages/Projects/Projects.test.tsx` (red before the fix): in a workspace that still shares the
+  deployment's data, the dialog says why as it opens and keeps Create off whatever is typed, sending nothing; while
+  the answer is coming it says nothing and Create is off; when the read fails it says so and Create is off; Public
+  there says the deployment; outside a workspace, Public says the workspace and Create is offered.
+- `lambda/api/test/test_shared_until_switched_routes.py` (new): the four engagement writes besides Promote (a new list,
+  a list's members, a new person, a project's participants), each refused from a workspace other than default and
+  writing nothing, as one test function each (the registry takes one entry per function; the parametrized one is
+  registered by its `[promote]` case, and its file stays as it was).
+- `frontend/e2e/tests/promote-refused.spec.ts` (new, mock; in `e2e/lib/mock-specs.ts`): from Acme Outfitters, Promote is
+  refused, saying why, and the request stays under review.
+- Registered for 7.240.00 (written then): the Agents dialog's and the assistant's `create_agent` refusals
+  (`Agents.test.tsx`, `agentExecutors.test.ts`), and the engagement grant's GetItem-only test
+  (`lib/stacks/api-stack-engagement.test.ts`).
+
+### Open
+
+- The plan step's refusal of an automation a plan creates in a workspace that still shares the deployment's data
+  (above, "Not refused yet").
+- The other create dialogs say why only after the server's 400: the Participants page's new list and add people, and
+  the Promote panel's New project (the server refuses them all; wording, not trust).
+
+### Tenet check
+
+- **Advanced:** 6 (a workspace's data stays its own: a project made there before the flip is refused before it is
+  typed, and what Public means is said truly); 3 (the refusal says why and where to go, as the dialog opens).
+- **Held:** D8 (no read or write moves; the same `/current` answer the pages already read); 4 (one hook for both
+  dialogs, one component's hint).
+- 1, 2, 5, 7 and D1-D7 untouched.
+- **What it is not:** no server change; the refusals are no security boundary (the same person may make the project
+  from default).
+
 ## [7.249.00] - 2026-12-03
 
 Tests only: each workspace rule 7.237.00 left without a test of its own (its Open, "Rules no registered test pins")

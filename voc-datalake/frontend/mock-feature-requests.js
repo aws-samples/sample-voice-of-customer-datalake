@@ -13,6 +13,7 @@ import {
   Refusal, SEEDED_BOARD_ID, SUPPORT_KEYS, boardFor, boardWire, fieldValues, handleBoardRoutes, refuse, refuseWhenPaused, registerRequestQueries, templateOfBoard,
 } from './mock-boards.js';
 import { handleFeatureRequestInsightRoutes, textSha16 } from './mock-feature-request-insights.js';
+import { refuseDeploymentWrite } from './mock-workspaces.js';
 
 const PATH = /^\/feature-requests(?:\/([^/]+)(?:\/(status|promote|supports)(?:\/([^/]+))?)?)?$/;
 /** An `anyone` board's per-poster daily cap on new requests (the API's own; 429 `rate_limited`). */
@@ -343,6 +344,10 @@ function route(req, match, body, viewer, shared, url) {
     if (req.method === 'POST') return createRequest(body, viewer);
     return fail(405, 'Method not allowed');
   }
+  // Promote makes the deployment's list and links its project: refused first from another workspace, before the
+  // request is looked up or the caller's role is checked (the server's order, feature_requests_routes.py).
+  const refusal = sub === 'promote' && req.method === 'POST' ? refuseDeploymentWrite(req, shared) : null;
+  if (refusal !== null) return refusal;
   const entry = find(decodeURIComponent(rawId), viewer);
   if (sub === undefined) return requestRoute(req, entry, body, viewer);
   if (sub === 'supports' && rawSupportId !== undefined && (req.method === 'PUT' || req.method === 'DELETE')) {

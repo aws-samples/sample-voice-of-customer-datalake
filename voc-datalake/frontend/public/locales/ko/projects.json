@@ -31,7 +31,8 @@
     "descriptionPlaceholder": "이 프로젝트는 무엇에 관한 것인가요?",
     "nameLabel": "프로젝트 이름",
     "namePlaceholder": "예: Q1 제품 개선",
-    "title": "새 프로젝트 만들기"
+    "title": "새 프로젝트 만들기",
+    "workspaceCheckFailed": "이 워크스페이스가 아직 배포 전체의 데이터를 공유하는지 확인할 수 없어 지금은 여기서 프로젝트를 만들 수 없습니다. 잠시 후 다시 시도하세요."
   },
   "deleteModal": {
     "confirm": "삭제",
@@ -107,6 +108,7 @@
     "private": "비공개",
     "privateHint": "소유자, 초대된 멤버, 관리자만 볼 수 있습니다.",
     "public": "공개",
-    "publicHint": "이 워크스페이스의 모든 사용자가 보고 편집할 수 있습니다."
+    "publicHint": "이 워크스페이스의 모든 사용자가 보고 편집할 수 있습니다.",
+    "publicHintDeployment": "배포의 모든 사용자가 보고 편집할 수 있습니다. 워크스페이스가 켜질 때까지 프로젝트는 배포 전체에서 공유됩니다."
   }
 }

@@ -17,6 +17,8 @@ interface VisibilityChoiceProps {
   readonly value: ProjectVisibility
   readonly onChange: (value: ProjectVisibility) => void
   readonly disabled?: boolean
+  /** Before the flip, in a workspace that shows the deployment's data: Public means everyone in the deployment. */
+  readonly deploymentShared?: boolean
 }
 
 const OPTIONS = [
@@ -25,7 +27,7 @@ const OPTIONS = [
 ] as const
 
 export default function VisibilityChoice({
-  value, onChange, disabled = false,
+  value, onChange, disabled = false, deploymentShared = false,
 }: VisibilityChoiceProps) {
   const { t } = useTranslation('projects')
   const name = useId()
@@ -59,7 +61,7 @@ export default function VisibilityChoice({
               <span className="min-w-0">
                 <span className="block text-[13px] font-medium text-text-strong">{t(option.labelKey)}</span>
                 {/* `text-muted` is only 4.05:1 on the dark `bg-accent-subtle` fill, so the selected hint steps up to `text-text`. */}
-                <span id={hintId} className={clsx('block text-xs', checked ? 'text-text' : 'text-muted')}>{t(option.hintKey)}</span>
+                <span id={hintId} className={clsx('block text-xs', checked ? 'text-text' : 'text-muted')}>{t(deploymentShared && option.value === 'public' ? 'visibility.publicHintDeployment' : option.hintKey)}</span>
               </span>
             </label>
           )

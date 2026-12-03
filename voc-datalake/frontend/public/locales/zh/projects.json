@@ -31,7 +31,8 @@
     "descriptionPlaceholder": "这个项目是关于什么的？",
     "nameLabel": "项目名称",
     "namePlaceholder": "例如：Q1产品改进",
-    "title": "创建新项目"
+    "title": "创建新项目",
+    "workspaceCheckFailed": "无法确认此工作区是否仍共享整个部署的数据，因此现在无法在此创建项目。请稍后重试。"
   },
   "deleteModal": {
     "confirm": "删除",
@@ -107,6 +108,7 @@
     "private": "私有",
     "privateHint": "只有所有者、受邀成员和管理员可以查看。",
     "public": "公开",
-    "publicHint": "此工作区中的所有人都可以查看和编辑。"
+    "publicHint": "此工作区中的所有人都可以查看和编辑。",
+    "publicHintDeployment": "部署中的所有人都可以查看和编辑：在启用工作区之前，项目在整个部署中共享。"
   }
 }

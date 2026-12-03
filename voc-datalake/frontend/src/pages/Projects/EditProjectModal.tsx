@@ -17,6 +17,7 @@ import {
 } from './editProject'
 import ProjectFormFields from './ProjectFormFields'
 import type { Project } from '../../api/projectTypes'
+import { useDeploymentShared } from '../../workspace/sharedUntilSwitched'
 
 interface EditProjectModalProps {
   readonly project: Project
@@ -31,6 +32,7 @@ function nameError(draft: EditProjectDraft): string | null {
 
 export default function EditProjectModal({ project, onClose }: EditProjectModalProps) {
   const { t } = useTranslation('projects')
+  const deploymentShared = useDeploymentShared()
   const titleId = useId()
   const [draft, setDraft] = useState<EditProjectDraft>(() => draftFrom(project))
   const canManage = project.access?.can_manage === true
@@ -62,7 +64,7 @@ export default function EditProjectModal({ project, onClose }: EditProjectModalP
             nameError={error === null ? null : t(error)}
           />
           {canManage
-            ? <VisibilityChoice value={draft.visibility} onChange={(visibility) => setDraft({ ...draft, visibility })} disabled={save.isPending} />
+            ? <VisibilityChoice deploymentShared={deploymentShared} value={draft.visibility} onChange={(visibility) => setDraft({ ...draft, visibility })} disabled={save.isPending} />
             : <p className="text-xs text-muted">{t('editModal.visibilityManageOnly')}</p>}
           {save.isError ? <p role="alert" className="text-sm text-danger bg-danger-subtle p-3 rounded-lg">{t('editModal.saveFailed')}</p> : null}
         </div>

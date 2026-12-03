@@ -22,6 +22,7 @@ import { MemberRow, OwnerRow } from './MemberList'
 import { sharingErrorKey } from './sharingErrors'
 import { personLabel } from './sharingHelpers'
 import { useProjectSharing } from './useProjectSharing'
+import { useDeploymentShared } from '../../workspace/sharedUntilSwitched'
 import type { ProjectMember, ProjectMembersResponse } from '../../api/projectTypes'
 
 interface ProjectSharingModalProps {
@@ -147,6 +148,7 @@ function SharingContent({
   const membersHeadingId = useId()
   const canManage = data.access.can_manage
   const busy = sharing.isMutating
+  const deploymentShared = useDeploymentShared()
 
   return (
     <>
@@ -163,6 +165,7 @@ function SharingContent({
 
       {canManage ? (
         <VisibilityChoice
+          deploymentShared={deploymentShared}
           value={data.visibility}
           disabled={busy}
           onChange={(visibility) => {

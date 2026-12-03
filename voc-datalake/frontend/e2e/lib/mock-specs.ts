@@ -81,4 +81,6 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   'deployment-data-notice',
   // An app connector's name its reviews could not be imported under is refused at Save (creates a connector; mock only).
   'connector-app-names',
+  // 7.250.00: a feature request's Promote refused from a workspace other than default (the mock's workspaces; mock only).
+  'promote-refused',
 ]

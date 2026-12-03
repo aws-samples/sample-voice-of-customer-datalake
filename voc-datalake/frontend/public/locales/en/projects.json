@@ -31,7 +31,8 @@
     "descriptionPlaceholder": "What is this project about?",
     "nameLabel": "Project Name",
     "namePlaceholder": "e.g., Q1 Product Improvements",
-    "title": "Create New Project"
+    "title": "Create New Project",
+    "workspaceCheckFailed": "Could not check whether this workspace still shares the deployment’s data, so a project cannot be created here now. Try again in a moment."
   },
   "deleteModal": {
     "confirm": "Delete",
@@ -107,6 +108,7 @@
     "private": "Private",
     "privateHint": "Only the owner, invited members, and admins can see it.",
     "public": "Public",
-    "publicHint": "Everyone in this workspace can view and edit it."
+    "publicHint": "Everyone in this workspace can view and edit it.",
+    "publicHintDeployment": "Everyone in the deployment can view and edit it: projects are shared across the deployment until workspaces are switched on."
   }
 }
