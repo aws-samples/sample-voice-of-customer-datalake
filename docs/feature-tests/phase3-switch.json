@@ -9242,9 +9242,9 @@
           "file": "voc-datalake/lib/stacks/plan-runtime.test.ts",
           "name": "voc-plan-step (VocProcessingStack) > checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1)",
           "written_by": "voc-mp-d/author",
-          "accepted_by": "voc-eval/172",
-          "accepted_at": "c1234825a",
-          "digest": "e7af44c2b9adfb80dc06abe779ea24965629296f7fb21661ac4f88e05c23f985",
+          "accepted_by": "voc-eval/177",
+          "accepted_at": "afecde9ef",
+          "digest": "d40fa6262210628627b6fe98dd85969fd8be4539789e34f9105b133ff2dafd2b",
           "verdict": "docs/test-verdicts/7.233.00/vitest-6fd89476b1cf.md",
           "rejections": []
         },
@@ -13784,9 +13784,9 @@
           "file": "voc-datalake/lib/stacks/plan-runtime.test.ts",
           "name": "voc-plan-step (VocProcessingStack) > reads a workspace's slug with one GetItem held to pk, sk and slug (an automation create's refusal)",
           "written_by": "voc-mp-d/author",
-          "accepted_by": "voc-eval/172",
-          "accepted_at": "c1234825a",
-          "digest": "e7af44c2b9adfb80dc06abe779ea24965629296f7fb21661ac4f88e05c23f985",
+          "accepted_by": "voc-eval/177",
+          "accepted_at": "afecde9ef",
+          "digest": "d40fa6262210628627b6fe98dd85969fd8be4539789e34f9105b133ff2dafd2b",
           "verdict": "docs/test-verdicts/7.258.00/vitest-80a9cd446015.md",
           "rejections": [],
           "replaced_by": "voc-mp-d/author",
@@ -13803,6 +13803,44 @@
           "digest": "cd153b31b28fa0b377cfc7a10ed704165defe7ee6152f21fa0da130214b298b4",
           "verdict": "docs/test-verdicts/7.258.00/vitest-ea7a8331a9dc.md",
           "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/plan-step/deployment-shared.test.ts",
+          "name": "a plan's automation create from a workspace that still shares the deployment's data > a workspace the approver may not enter is refused as not found, nothing read of it or sent",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/177",
+          "accepted_at": "afecde9ef",
+          "digest": "cd153b31b28fa0b377cfc7a10ed704165defe7ee6152f21fa0da130214b298b4",
+          "verdict": "docs/test-verdicts/7.258.00/vitest-9f410f86e12e.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/plan-step/deployment-shared.test.ts",
+          "name": "a plan's automation create from a workspace that still shares the deployment's data > a membership with no sharing read is refused too (a defensive branch: production builds both or neither)",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/177",
+          "accepted_at": "afecde9ef",
+          "digest": "cd153b31b28fa0b377cfc7a10ed704165defe7ee6152f21fa0da130214b298b4",
+          "verdict": "docs/test-verdicts/7.258.00/vitest-ff006d81a88f.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/plan-step/deployment-shared-slug.test.ts",
+          "name": "a plan's automation create from a workspace whose META has no slug > a workspace whose META has no slug is refused as one that shares (never read as default), nothing sent",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/177",
+          "accepted_at": "afecde9ef",
+          "digest": "edaaf272fbf4546689bbaef736a6421bb3f998c998faac8beec9cfce612a25be",
+          "verdict": "docs/test-verdicts/7.258.00/vitest-d3e59ab8a0b5.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-d/author",
+          "replaces": "voc-datalake/lambda/stream/src/plan-step/deployment-shared.test.ts::a plan's automation create from a workspace that still shares the deployment's data > a workspace whose META has no slug is refused as one that shares (never read as default), nothing sent"
         }
       ],
       "e2e": [],
@@ -14147,6 +14185,30 @@
         "reviewed_by": "voc-eval/176",
         "reviewed_at": "9316f53df"
       }
+    },
+    {
+      "id": "7.263.00",
+      "aliases": [
+        "7.263.0"
+      ],
+      "title": "7.258.00's review follow-ups, tests only: the plan-step role's CDK case fails at its own assertion on a whole-table grant, and the plan refusal's three fail-closed rules are pinned by registered test…",
+      "source": {
+        "changelog": "7.263.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tests only: plan-runtime.test.ts's helper reads Condition ?? {} (7.233.00's case fails at its own assertion on a whole-table grant), and three fail-closed rules of 7.258.00's plan-step refusal get tests of their own, registered under 7.258.00 (one in the new deployment-shared-slug.test.ts); the rest is the CHANGELOG, the decision record, the version files and the CDK baseline's template hashes. No production code, route, stack or stored data changes, in any layer.",
+        "proposed_by": "voc-lead-3h/b4wland",
+        "reviewed_by": "voc-eval/177",
+        "reviewed_at": "afecde9ef"
+      },
+      "uncertain": "the words \"tests only\" suggest no-behaviour: a reviewed decision lets it stand"
     }
   ]
 }

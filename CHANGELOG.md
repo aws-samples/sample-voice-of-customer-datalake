@@ -18,6 +18,43 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.263.00] - 2026-12-03
+
+7.258.00's review follow-ups, tests only: the plan-step role's CDK case fails at its own assertion on a whole-table
+grant, and the plan refusal's three fail-closed rules are pinned by registered tests. The number is provisional: the
+lead sets it at landing.
+
+### Tests
+
+- `lib/stacks/plan-runtime.test.ts`: the helper that splits the plan-step role's workspace statements by their slug
+  read now reads a statement with no Condition as no slug read (`Condition ?? {}`). On a whole-table `grantReadData`
+  (no Condition) it threw a TypeError, so 7.233.00's "checks a think step's workspace membership …" failed in the
+  helper instead of at its own `toStrictEqual`, on the grant it most guards against. Checked: with that grant added,
+  the case now fails at its assertion.
+- Registered under 7.258.00, each red at its own assertion on a one-rule break of `deployment-shared.ts`:
+  - `deployment-shared.test.ts` "a workspace the approver may not enter is refused as not found, nothing read of it
+    or sent" (break: the refused scope goes on);
+  - `deployment-shared.test.ts` "a membership with no sharing read is refused too …" (break: no sharing read goes
+    on);
+  - `deployment-shared-slug.test.ts` (new) "a workspace whose META has no slug is refused as one that shares (never
+    read as default), nothing sent", through `runPlanStep` and the real sharing read. The rule was pinned only by an
+    `it.each` case and a unit of the sharing read. Break: a missing slug read as default. In a file of its own so
+    `deployment-shared.test.ts`'s accepted cases keep their digests (that file is unchanged).
+
+### Upgrade notes
+
+- None. No code, route, permission, table or setting changes: one test file changed (`plan-runtime.test.ts`), one
+  new, the registry, this entry, the version and the regenerated baseline.
+
+### Tenet check
+
+- **Held:** 4 (headless) and D8 (each workspace its own boundary): the plan refusal's fail-closed rules are now
+  pinned, so a change that lets a plan through on a missing read or a missing slug fails. 6 (least privilege): the
+  CDK case now fails at its assertion on a widened grant.
+- 1-3, 5, 7 and D1-D7 untouched.
+- **What it is not:** no behaviour change. The digests of `plan-runtime.test.ts`'s accepted cases (7.233.00's and
+  7.258.00's) move with the file and need re-acceptance.
+
 ## [7.262.00] - 2026-12-03
 
 Tooling only: a test of the eval harness now pins what it names. `account-breakdown.test.ts`'s third test ("leaves the

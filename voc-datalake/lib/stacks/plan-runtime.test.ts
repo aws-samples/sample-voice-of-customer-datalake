@@ -97,7 +97,9 @@ describe('voc-plan-step (VocProcessingStack)', () => {
       Statement: z.array(z.object({ Action: z.unknown(), Resource: z.unknown(), Condition: z.unknown().optional() })),
     }) }) }).parse(resource).Properties.PolicyDocument.Statement)
     .filter((statement) => JSON.stringify(statement.Resource).includes('Workspaces'))
-    .filter((statement) => JSON.stringify(statement.Condition).includes('"slug"') === slug);
+    // A statement with no Condition (a whole-table grant) reads as no slug read, so the role-and-status case fails at
+    // its own assertion on it, not here.
+    .filter((statement) => JSON.stringify(statement.Condition ?? {}).includes('"slug"') === slug);
   const heldTo = (attributes: string[]) => ({
     Action: 'dynamodb:GetItem',
     Resource: expect.anything(),
