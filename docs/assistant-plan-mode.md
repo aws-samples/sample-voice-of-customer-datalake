@@ -167,6 +167,28 @@ methodology's step between the PR/FAQ and the prototype, and the assistant says 
 shared fixture `valid-one-plan-three-imports.json` is that plan at the jobs and waits caps; `invalid-seven-jobs.json` (the same plan
 and a `merge_documents` job) is refused.
 
+When an agent fits, the same request goes to it instead (since 7.254.00): the imports as above, then `run_agent`
+after every import wait and an `agent_run` wait on its run (`timeout_minutes` 240), with no choosing step or jobs of
+the plan's own; the run step's title names the agent and what it does. An agent fits when all of these hold, which
+the assistant checks with `plan_lookup` (`list_agents`, `get_workflow`, `get_metrics` `sources` over 30 days) before it
+proposes:
+
+- the user is an administrator (`run_agent` is theirs);
+- its workflow is Reviews → Prototype (the default Autonomous Product's; a manual run starts it while it is
+  disabled), which reads the last 30 days of reviews by review date, picks the recurring problem, may reuse a project
+  that fits, makes personas and research, writes the PR/FAQ until the personas agree and builds and reviews the
+  prototype. Imported reviews older than that window are left out, which the assistant says;
+- no source of another product is in that window: the run's aggregate reads its scope's categories (it does not
+  honour `scope.sources`), so it would pick their problems, and the plan above (scoped by source) is the one to use;
+- its project will be the user's: its output is public, or the user says it is their agent (a private agent's run
+  and project are its owner's);
+- the chat is not in a workspace: no agent run starts in one, so `propose_plan` refuses a `run_agent` step or an
+  `agent_run` wait there before any card is shown (`stream/src/assistant/plan/agent-route-rules.ts`), and the
+  assistant proposes the plan above.
+
+The assistant says which path it took and why, and names the condition that failed. The shared fixture
+`valid-agent-route-after-imports.json` is that plan.
+
 ### Scoping a job
 
 `generate_personas.custom_instructions`, `generate_document.feature_idea` and `merge_documents.instructions` decide

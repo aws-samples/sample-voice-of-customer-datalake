@@ -11367,9 +11367,9 @@
           "file": "voc-datalake/lambda/stream/src/assistant/tools/guidance.mutation.test.ts",
           "name": "buildToolGuidance > adds the setup reads line when list_scrapers is offered without the scrapers pack, and only then",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/163",
-          "accepted_at": "5341ee683",
-          "digest": "a20192faaf815c8e97a3a2f5ef8515a19e6fe39ecbaee5944a3f4b1425887364",
+          "accepted_by": "voc-eval/166",
+          "accepted_at": "fef617845",
+          "digest": "47a9905b10f3b9f172df9e088657269b4a530d2204ce7900490879428caa4389",
           "verdict": "docs/test-verdicts/7.247.00/vitest-5942f06be6c3.md",
           "rejections": []
         },
@@ -11421,9 +11421,9 @@
           "file": "voc-datalake/lambda/stream/src/assistant/tools/guidance.mutation.test.ts",
           "name": "buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator)",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/163",
-          "accepted_at": "5341ee683",
-          "digest": "a20192faaf815c8e97a3a2f5ef8515a19e6fe39ecbaee5944a3f4b1425887364",
+          "accepted_by": "voc-eval/166",
+          "accepted_at": "fef617845",
+          "digest": "47a9905b10f3b9f172df9e088657269b4a530d2204ce7900490879428caa4389",
           "verdict": "docs/test-verdicts/7.247.00/vitest-b1a315cb3ad9.md",
           "rejections": []
         },
@@ -12630,6 +12630,126 @@
         "proposed_by": "voc-mp-c/author",
         "reviewed_by": "voc-eval/165",
         "reviewed_at": "ddfc6c064"
+      }
+    },
+    {
+      "id": "7.254.00",
+      "aliases": [
+        "7.254.0"
+      ],
+      "title": "The assistant routes a request to import reviews and build a project from the top issue to an agent when one fits: the plan imports the sources, then starts the Reviews → Prototype agent and waits fo…",
+      "source": {
+        "changelog": "7.254.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/guidance-agent-route.test.ts",
+          "name": "the route to an agent > comes right after the one-plan recipe and reads the agents and the sources first",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/166",
+          "accepted_at": "fef617845",
+          "digest": "cb35f34ec71a310af2c04b9bddbd18a2b3e17d6e463968336eacd64d928f52cf",
+          "verdict": "docs/test-verdicts/7.254.00/vitest-902a0cf8ee05.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/guidance-agent-route.test.ts",
+          "name": "the route to an agent > names every condition, each with its reason",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/166",
+          "accepted_at": "fef617845",
+          "digest": "cb35f34ec71a310af2c04b9bddbd18a2b3e17d6e463968336eacd64d928f52cf",
+          "verdict": "docs/test-verdicts/7.254.00/vitest-7caf3c73843a.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/guidance-agent-route.test.ts",
+          "name": "the route to an agent > ends the plan with run_agent after every import wait and an agent_run wait, with no jobs of its own",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/166",
+          "accepted_at": "fef617845",
+          "digest": "cb35f34ec71a310af2c04b9bddbd18a2b3e17d6e463968336eacd64d928f52cf",
+          "verdict": "docs/test-verdicts/7.254.00/vitest-e9b335f6d21b.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/guidance-agent-route.test.ts",
+          "name": "the route to an agent > says what the agent makes, no PRD included, and which path was taken and why",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/166",
+          "accepted_at": "fef617845",
+          "digest": "cb35f34ec71a310af2c04b9bddbd18a2b3e17d6e463968336eacd64d928f52cf",
+          "verdict": "docs/test-verdicts/7.254.00/vitest-276849a35ff1.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/plan/agent-route-rules.test.ts",
+          "name": "a plan that runs an agent, proposed in a workspace > is refused at its run_agent step and its agent_run wait, naming the plan to propose instead",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/166",
+          "accepted_at": "fef617845",
+          "digest": "2d5d12f60963ac85087c619b8353394fc0557a73aa2850f164dba62416a81ca6",
+          "verdict": "docs/test-verdicts/7.254.00/vitest-58ee875a0b0b.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/plan/agent-route-rules.test.ts",
+          "name": "a plan that runs an agent, proposed in a workspace > is taken outside a workspace (no header, or a blank one)",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/166",
+          "accepted_at": "fef617845",
+          "digest": "2d5d12f60963ac85087c619b8353394fc0557a73aa2850f164dba62416a81ca6",
+          "verdict": "docs/test-verdicts/7.254.00/vitest-7db6e13516c7.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/plan/agent-route-rules.test.ts",
+          "name": "a plan that runs an agent, proposed in a workspace > comes back from propose_plan as errors in a workspace, and as the plan to approve outside one",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/166",
+          "accepted_at": "fef617845",
+          "digest": "2d5d12f60963ac85087c619b8353394fc0557a73aa2850f164dba62416a81ca6",
+          "verdict": "docs/test-verdicts/7.254.00/vitest-fd118ffc65cc.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/guidance-agent-route.test.ts",
+          "name": "the route to an agent > titles the run step with what the agent does, and says its window and how its wait ends",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/166",
+          "accepted_at": "fef617845",
+          "digest": "cb35f34ec71a310af2c04b9bddbd18a2b3e17d6e463968336eacd64d928f52cf",
+          "verdict": "docs/test-verdicts/7.254.00/vitest-23adbbcc9fc6.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "No screen changes. The routing guidance reaches only the model. The workspace refusal reaches the model as propose_plan's errors in the stream, before any card is shown, and it proposes the plan without the agent; until now such a plan was approved and then failed (the agents API's 409, the conductor's refused wait). What a person may see, a plan card ending in run_agent and its wait, is a card of steps the plan card already shows (both kinds exist since 7.246.00); the model's choice of path is scored by the eval harness's live cases (autonomous_path) and the whole flow's mock e2e is slice 7. The unit layer pins the guidance's conditions and the plan's end, and the refusal through propose_plan on a shared fixture every validator accepts.",
+        "proposed_by": "voc-mp-e/author",
+        "reviewed_by": "voc-eval/166",
+        "reviewed_at": "fef617845"
       }
     }
   ]

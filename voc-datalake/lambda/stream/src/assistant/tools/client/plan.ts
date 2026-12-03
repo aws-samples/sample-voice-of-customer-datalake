@@ -6,13 +6,15 @@
  *     they may use, admin gating, every literal against the write tool's own
  *     schema): a valid plan ends the run with the ordinary approval interrupt and
  *     the SPA shows a plan card; an invalid one is answered with the error list
- *     so the model can fix it — no card. On approval the SPA calls
+ *     so the model can fix it — no card (in a workspace, so is a plan that runs an agent: none starts there yet).
+ *     On approval the SPA calls
  *     `POST /agents/plans` and resumes with `{status:'executed', data:{plan_id}}`.
  *     Never a plan step itself (`PLAN_CONTROL_TOOLS`) and never pre-approvable.
  *   - `cancel_plan {plan_id}`: the SPA calls `POST /agents/plans/{plan_id}/cancel`.
  */
 import { z } from 'zod';
 import type { ClientToolDefinition } from '../../types.js';
+import { workspaceAgentErrors } from '../../plan/agent-route-rules.js';
 import { catalogueArgsSchemaFor } from '../../plan/catalogue-args.js';
 import { PLAN_FIELD_LIMITS, PLAN_LIMITS, PLAN_SCHEMA } from '../../plan/schema.js';
 import { validatePlan } from '../../plan/validate.js';
@@ -59,7 +61,10 @@ function proposePlan(catalogue: CatalogueSource): ClientToolDefinition {
         packsAllowed: planPacksFor(ctx.isAdmin),
         argsSchemaFor: catalogueArgsSchemaFor(catalogue()),
       });
-      return result.ok ? { ok: true, args: result.plan } : { ok: false, error: errorText(result.errors) };
+      if (!result.ok) return { ok: false, error: errorText(result.errors) };
+      // In a workspace no agent run starts: refused before the card (plan/agent-route-rules.ts).
+      const refused = workspaceAgentErrors(result.plan, ctx.claims['voc:workspace']);
+      return refused.length === 0 ? { ok: true, args: result.plan } : { ok: false, error: errorText(refused) };
     },
     summarize(args) {
       const goal = typeof args.goal === 'string' ? args.goal : 'the plan';

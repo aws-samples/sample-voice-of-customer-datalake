@@ -41,6 +41,11 @@ export const ONE_PLAN_CONNECTORS = Math.min(
   PLAN_LIMITS.steps - 2 * ONE_PLAN_RUNS - 2 * ONE_PLAN_JOBS - ONE_PLAN_OTHER_STEPS,
 );
 
+/** The wait on an agent's run: its workflow researches, writes a PR/FAQ and builds a prototype (4 h, of the 24 h cap). */
+export const AGENT_RUN_WAIT_MINUTES = 240;
+/** The reviews an agent run reads: the last 30 days by review date (agents/nodes/aggregate_reviews.py). */
+export const AGENT_REVIEW_DAYS = 30;
+
 /**
  * Plan mode (docs/assistant-plan-mode.md): every page can plan, because the
  * plan tools are core. Also the "go" rule: an affirmation right after a
@@ -71,6 +76,23 @@ const PLAN_GUIDANCE = [
     + `the ${ONE_PLAN_CONNECTORS} the user ranks first and say the others can be added once this plan is done. The plan `
     + 'has no PRD (the methodology\u2019s step between the PR/FAQ and the prototype): say so when you propose it and '
     + 'offer one afterwards. Never split such a request into several plans or approval cards.',
+  '- Route that request to an agent when one fits: before proposing the plan, plan_lookup list_agents, get_workflow '
+    + `(its workflow_id) and get_metrics (metric "sources", days ${AGENT_REVIEW_DAYS}). An agent fits when ALL hold: the user `
+    + 'is an administrator (run_agent is theirs); its workflow is Reviews \u2192 Prototype (steps aggregate_reviews, '
+    + 'select_or_create_project, generate_personas, deep_research, write_prfaq, build_prototype; the default Autonomous '
+    + 'Product: a run you start works while it is disabled); its scope (all reviews, or categories) holds no source of '
+    + 'another product in that window (else it would pick their problems); its project will be the user\u2019s (output '
+    + 'public, or the user says it is their agent: ask, as a private agent\u2019s run and project are its owner\u2019s); '
+    + 'and the chat is not in a workspace (no agent run starts in one: propose_plan refuses it). Then the plan is the '
+    + `imports as above, then run_agent {agent_id} after every import wait and an agent_run wait on its run (run_id `
+    + `"{{sN.run_id}}", the same agent_id, timeout_minutes ${AGENT_RUN_WAIT_MINUTES}), with no choosing step or jobs of `
+    + 'your own; title the run step with the agent\u2019s name and what it does (e.g. "Autonomous Product: pick the top '
+    + 'problem, then personas, research, a PR/FAQ and a prototype"). The agent reads the reviews of the last '
+    + `${AGENT_REVIEW_DAYS} days by review date, unless its aggregate_reviews step sets days (older imported reviews are `
+    + 'left out: say so, and use the plan above when the user wants the whole history), picks the recurring problem, '
+    + 'may reuse a project that fits, makes personas and research, writes the PR/FAQ until the personas agree and builds and reviews the prototype (no PRD either: say so '
+    + 'as above); a run that stops for a person\u2019s answer holds the wait until its timeout. Say which path you took and '
+    + 'why; when a condition fails, name it and propose the plan above.',
   '- After an approved plan (status "executed", data.plan_id) it runs in the background and its plan card shows each '
     + 'step\u2019s result by itself as the step finishes: say it is running and offer to summarise the results when they '
     + 'are in — never say you have seen no results or ask the user to ask you to check. get_plan reads progress and '

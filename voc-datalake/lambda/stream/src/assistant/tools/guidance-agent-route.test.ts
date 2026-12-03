@@ -1,0 +1,55 @@
+/**
+ * The one-plan request goes to an agent when one fits ((B) slice 6): the guidance names every condition (an
+ * administrator, an agent running the Reviews → Prototype workflow, no other product's source in its window, a project
+ * that will be the user's, not in a workspace), how the plan ends then (run_agent after the imports and an agent_run
+ * wait, the run step titled with what the agent does), the agent's window and what it makes, and that the assistant
+ * says which path it took and why. The plan it describes is the shared fixture
+ * valid-agent-route-after-imports.json.
+ */
+import { describe, expect, it } from 'vitest';
+import { TOOL_PACKS } from '../contract.js';
+import { PLAN_FIELD_LIMITS } from '../plan/schema.js';
+import { buildCatalogue } from './catalogue.js';
+import { AGENT_REVIEW_DAYS, AGENT_RUN_WAIT_MINUTES, buildToolGuidance } from './guidance.js';
+import { toolsetOf } from './registry.js';
+import { fakeDeps } from './test-fixtures.js';
+
+const lines = buildToolGuidance(toolsetOf([...TOOL_PACKS], buildCatalogue(fakeDeps()))).split('\n');
+const route = lines.find((line) => line.startsWith('- Route that request to an agent when one fits'));
+
+describe('the route to an agent', () => {
+  it('comes right after the one-plan recipe and reads the agents and the sources first', () => {
+    const at = lines.findIndex((line) => line.startsWith('- Import, analyse and build in ONE plan'));
+    expect(lines[at + 1]).toBe(route);
+    expect(route).toContain(`plan_lookup list_agents, get_workflow (its workflow_id) and get_metrics (metric "sources", days ${AGENT_REVIEW_DAYS})`);
+  });
+
+  it('names every condition, each with its reason', () => {
+    for (const condition of ['the user is an administrator (run_agent is theirs)', 'its workflow is Reviews → Prototype (steps aggregate_reviews',
+      'holds no source of another product in that window (else it would pick their problems)',
+      'its project will be the user’s (output public, or the user says it is their agent: ask',
+      'the chat is not in a workspace (no agent run starts in one: propose_plan refuses it)']) {
+      expect(route).toContain(condition);
+    }
+    expect(route).toContain('a run you start works while it is disabled');
+  });
+
+  it('ends the plan with run_agent after every import wait and an agent_run wait, with no jobs of its own', () => {
+    expect(route).toContain('then run_agent {agent_id} after every import wait and an agent_run wait on its run');
+    expect(route).toContain(`timeout_minutes ${AGENT_RUN_WAIT_MINUTES}`);
+    expect(AGENT_RUN_WAIT_MINUTES).toBeLessThanOrEqual(PLAN_FIELD_LIMITS.waitTimeoutMinutesMax);
+    expect(route).toContain('with no choosing step or jobs of your own');
+  });
+
+  it('titles the run step with what the agent does, and says its window and how its wait ends', () => {
+    expect(route).toContain('title the run step with the agent’s name and what it does');
+    expect(route).toContain(`The agent reads the reviews of the last ${AGENT_REVIEW_DAYS} days by review date`);
+    expect(route).toContain('older imported reviews are left out: say so, and use the plan above when the user wants the whole history');
+    expect(route).toContain('a run that stops for a person’s answer holds the wait until its timeout');
+  });
+
+  it('says what the agent makes, no PRD included, and which path was taken and why', () => {
+    expect(route).toContain('builds and reviews the prototype (no PRD either: say so as above)');
+    expect(route).toContain('Say which path you took and why; when a condition fails, name it and propose the plan above.');
+  });
+});

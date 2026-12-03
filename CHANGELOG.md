@@ -18,6 +18,52 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.254.00] - 2026-12-03
+
+The assistant routes a request to import reviews and build a project from the top issue to an agent when one fits:
+the plan imports the sources, then starts the Reviews → Prototype agent and waits for its run, instead of its own
+choosing step and jobs; when an agent does not fit, it says which condition failed and proposes 7.251.00's plan. A
+plan that would start an agent run in a workspace is refused before its card ((B) slice 6).
+
+### Changed
+
+- **Routing to an agent** (`stream/src/assistant/tools/guidance.ts`, right after the one-plan recipe): before
+  proposing, the assistant reads `list_agents`, `get_workflow` and `get_metrics` `sources` (30 days) through
+  `plan_lookup`. An agent fits when the user is an administrator, its workflow is Reviews → Prototype (the default
+  Autonomous Product's; a manual run starts it while it is disabled), no other product's source is in its window, its
+  project will be the user's (public output, or the user says the agent is theirs), and the chat is not in a
+  workspace. Then the plan is the imports, `run_agent` after every import wait (titled with the agent's name and what
+  it does) and an `agent_run` wait (240 minutes): the agent reads the last 30 days of reviews by review date (older
+  imported ones are left out, which the assistant says), picks the recurring problem, may reuse a project that fits,
+  makes personas and research, writes the PR/FAQ until the personas agree and builds and reviews the prototype. It
+  writes no PRD either, which the assistant says. It always says which path it took and why.
+- **No agent run proposed in a workspace** (`stream/src/assistant/plan/agent-route-rules.ts`, `propose_plan`'s
+  check): a `run_agent` step or an `agent_run` wait in a plan proposed in a workspace comes back as errors naming the
+  plan to propose instead, before any card is shown. No agent run starts in a workspace yet, so such a plan could only
+  fail after its approval (the agents API's 409, the conductor's refused wait). The workspace is the request's, so the
+  check is the stream's; a plan created another way still fails at run time as before.
+- `docs/assistant-plan-mode.md` says when the request goes to an agent.
+
+### Tests
+
+- Red on 7.251.00 at their own assertions, then green: the routing guidance (`guidance-agent-route.test.ts`: after
+  the one-plan recipe, every condition with its reason, the plan's end, what the agent makes, the path said), and
+  propose_plan refusing the agent-route plan in a workspace and taking it outside one (`agent-route-rules.test.ts`,
+  on the new shared fixture `valid-agent-route-after-imports.json`, which every validator accepts); the pinned
+  guidance text updated (`guidance.mutation.test.ts`).
+
+### Follow-ups
+
+- The eval harness has no case where an agent fits (an administrator, one subject's reviews, the agent seeded) or
+  fails each condition; its `autonomous_path` rule takes either path.
+- An agent run's aggregate reads its scope's categories over 30 days and does not honour `scope.sources`, and
+  `run_agent` takes neither sources nor days: honouring them would let the route fit a deployment with several
+  products' reviews, and older imported reviews.
+- The default agent's description still says "PR/FAQ, PRD and prototype"; its workflow writes no PRD.
+- An agent's owner is not among the fields the assistant reads, so it asks the user whether a private agent is theirs.
+
+Tenets touched: 2, 4, 6 (TENETS.md).
+
 ## [7.253.00] - 2026-12-03
 
 Each app connector, review page and web scraper now says when a run last finished reading it, scheduled or by hand:
