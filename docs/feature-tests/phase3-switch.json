@@ -13617,6 +13617,35 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.257.00",
+      "aliases": [
+        "7.257.0"
+      ],
+      "title": "An eval case set in a workspace now runs as a member of it.",
+      "source": {
+        "changelog": "7.257.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/workspace-member.test.ts",
+          "name": "a case in a workspace > reads as a member of it: plan_lookup of list_source_runs answers, not \"not a member\"",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/170",
+          "accepted_at": "debe38119",
+          "digest": "fcbe8f073a4e0670a7b15e4a92b78235c20ff8de072d3988b11a91097b389702",
+          "verdict": "docs/test-verdicts/7.257.00/vitest-25371739d28d.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

@@ -18,6 +18,49 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.257.00] - 2026-12-03
+
+An eval case set in a workspace now runs as a member of it. The runner gave the assistant runtime no session store, so
+`resolveSessionOwner` had no membership and every read of a named workspace was refused ("You are not a member of this
+workspace, so its data cannot be read here"), though the case's person is in it: in `in-a-workspace`, a plan_lookup of
+`list_source_runs` answered that refusal instead of the sources. Found while looking for why the Mac's rerun after slice 5
+(7ee7d0a6f) met failed lookups that the live run on b- (19:28-19:33 UTC) did not.
+
+What this does not explain, said plainly. Run at the tip, through `runCase` on each real case with a stub model:
+plan_lookup of `list_agents` and `list_source_runs` with the live run's arguments (`{}`), and `get_entities {}`
+directly and through plan_lookup, all answer in the four build cases. At 7ee7d0a6f this is inferred, not run:
+nothing the four build cases reach changed since (7.255.00's `$error` branch in the runner's invoke fires only for a
+case route holding one, and none of them does). They fail only on arguments their strict schemas refuse (`limit`,
+`status`, `days`: "Invalid arguments — Unrecognized key"), as the real backend refuses them. Not reproduced: the
+live `get_entities {source: "web_reviews"}` (it answered 0 items live), and the live context itself, a workspace
+(jet) with three connectors, where the build cases have none. So the rerun's build-case failures most likely came
+from the arguments the model chose there; its transcript, or a rerun once the comparison keeps each run's answer,
+says which.
+
+### Fixed
+
+- `lambda/stream/src/evals/runner.ts` `sessionsFor`: a case whose `workspace` is set gets an in-memory session
+  persistence whose membership says its caller is a member (inside the harness the request names only the case's
+  own workspace and runs only as the eval's caller). The run's reads are then the workspace's. Nothing is saved, loaded or stopped. A case outside a workspace gets none, as
+  before: no session, the deployment's reads.
+
+### Tests
+
+- `lambda/stream/src/evals/workspace-member.test.ts` (new): in `in-a-workspace`, plan_lookup of `list_source_runs`
+  answers the sources, not the refusal (red before the fix).
+
+### Open
+
+- The rerun's build-case lookups: reproduce them with their real arguments once a transcript is at hand (the Mac's
+  stderr of the rerun, or a rerun once the comparison keeps each run's answer), and fix what the harness lacks, red first.
+
+### Tenet check
+
+- 1-7 and D1-D8 untouched: test tooling only, nothing deployed changes. The model comparison this serves weighs
+  each model's cost per use, but nothing here changes what a deployment runs or pays (tenet 7).
+- **What it is not:** no change to the assistant, its membership check or its read scope; the eval's caller is a member
+  of the case's workspace only inside the harness.
+
 ## [7.256.00] - 2026-12-03
 
 The assistant eval harness's rubric gains the two rules the Mac's four-turn live check of 7.233.00 showed were missing

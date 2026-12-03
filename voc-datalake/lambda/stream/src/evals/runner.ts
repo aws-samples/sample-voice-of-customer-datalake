@@ -21,6 +21,7 @@ import { bedrockEvents, lambdaEvent, recordingEmitter, runBody, streamOf } from 
 import { buildCatalogue } from '../assistant/tools/catalogue.js';
 import { selectToolset, toolGuidance } from '../assistant/tools/registry.js';
 import type { ToolDeps } from '../assistant/tools/deps.js';
+import type { SessionPersistence } from '../assistant/session/run-session.js';
 import { AssistantToolError } from '../assistant/tools/errors.js';
 import { fakeDeps } from '../assistant/tools/test-fixtures.js';
 import { ServiceError } from '../lib/errors.js';
@@ -278,7 +279,27 @@ export function evalToolDeps(evalCase: EvalCase, account: readonly AccountRoute[
   return { deps, harnessErrors };
 }
 
+/**
+ * The session persistence of a case set in a workspace: the caller is a member of it (the case's person is in it), so
+ * the run's reads are the workspace's, not refused. The membership answers yes: inside the harness the request names
+ * only the case's own workspace (eventFor) and runs only as the eval's caller (claimsOf). In memory: nothing is saved,
+ * loaded or stopped. A case outside a workspace gets none, as before (no session saved, the deployment's reads).
+ */
+function sessionsFor(evalCase: EvalCase): SessionPersistence | undefined {
+  if (evalCase.workspace === null) return undefined;
+  return {
+    store: {
+      load: () => Promise.resolve(null),
+      put: () => Promise.resolve('written'),
+      cancelRequested: () => Promise.resolve(false),
+    },
+    nowMs: () => NOW.getTime(),
+    membership: { isMember: () => Promise.resolve(true) },
+  };
+}
+
 function depsFor(evalCase: EvalCase, options: RunOptions, usage: ModelUsage[], tools: EvalToolDeps): RuntimeDeps {
+  const sessions = sessionsFor(evalCase);
   const catalogue = buildCatalogue(tools.deps);
   const converse = options.source.kind === 'recorded' ? recordedConverse(evalCase.recorded) : options.source.converse;
   return {
@@ -289,6 +310,7 @@ function depsFor(evalCase: EvalCase, options: RunOptions, usage: ModelUsage[], t
     webSearchConfigured: () => false,
     recallMemory: () => Promise.resolve([]),
     now: options.now ?? (() => NOW),
+    ...(sessions === undefined ? {} : { sessions }),
   };
 }
 
