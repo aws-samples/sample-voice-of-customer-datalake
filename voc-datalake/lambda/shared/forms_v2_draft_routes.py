@@ -42,7 +42,7 @@ from shared.onboarding import forms_partition
 from shared.request_body import json_object_body
 from shared.request_workspace import request_workspace
 from shared.tables import configured_table
-from shared.workspace import EDITING_ROLES
+from shared.workspace import can_edit
 from shared.ws_repo import optional_scope
 
 if TYPE_CHECKING:
@@ -83,7 +83,7 @@ def require_editor(context: WorkspaceContext | None) -> None:
     """403 for anyone in the request's workspace but an editor or an admin (``context`` None: the deployment's, any
     signed-in user). The routes resolve the workspace from the table first (``request_workspace(…, fresh=True)``: an AI
     draft or report is a write, so a member demoted a moment ago cannot start one)."""
-    if context is not None and context.role not in EDITING_ROLES:
+    if context is not None and not can_edit(context):
         raise AuthorizationError(DRAFTS_NEED_AN_EDITOR)
 
 

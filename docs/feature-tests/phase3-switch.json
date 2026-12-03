@@ -10226,9 +10226,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_workspaces_handler.py::test_the_current_workspace_says_whether_it_still_shows_the_deployments_data[other-before-the-flip]",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/148",
-          "accepted_at": "f1e2cd199",
-          "digest": "87428d6c358db6f47c6e06de11c6f121e284b439c64b46949feddc6b36bbf260",
+          "accepted_by": "voc-eval/149",
+          "accepted_at": "acd4c5135",
+          "digest": "13acd018ed5db02faa039750f383988aa0b01b09a59a87ac067c1c694f8078db",
           "verdict": "docs/test-verdicts/7.240.00/pytest-9ee0ffe45713.md",
           "rejections": []
         },
@@ -10266,6 +10266,83 @@
           "rejections": []
         }
       ],
+      "exemption": null
+    },
+    {
+      "id": "7.241.00",
+      "aliases": [
+        "7.241.0"
+      ],
+      "title": "A platform admin who is also a member of a workspace acts as that member: the platform_admin_entry audit row is written only when an access needs more than their own role.",
+      "source": {
+        "changelog": "7.241.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_elevation.py::test_a_member_platform_admins_requests_write_no_entry_row[viewer]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/149",
+          "accepted_at": "acd4c5135",
+          "digest": "9c14f89e26f45053e82559936717e38075d210fa3d92eeb5c1975c988b589046",
+          "verdict": "docs/test-verdicts/7.241.00/pytest-11e7ec4cbc0d.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_elevation.py::test_a_non_member_platform_admin_still_writes_one_row_at_entry",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/149",
+          "accepted_at": "acd4c5135",
+          "digest": "9c14f89e26f45053e82559936717e38075d210fa3d92eeb5c1975c988b589046",
+          "verdict": "docs/test-verdicts/7.241.00/pytest-605b2995f9ba.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_elevation.py::test_an_admin_action_by_a_member_platform_admin_writes_one_row[viewer]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/149",
+          "accepted_at": "acd4c5135",
+          "digest": "9c14f89e26f45053e82559936717e38075d210fa3d92eeb5c1975c988b589046",
+          "verdict": "docs/test-verdicts/7.241.00/pytest-e2fa37a15c27.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_elevation.py::test_managing_a_project_through_the_admin_bypass_writes_one_row[viewer]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/149",
+          "accepted_at": "acd4c5135",
+          "digest": "9c14f89e26f45053e82559936717e38075d210fa3d92eeb5c1975c988b589046",
+          "verdict": "docs/test-verdicts/7.241.00/pytest-6c364d734ed0.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_elevation.py::test_no_route_compares_a_workspace_role_but_through_the_helpers",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/149",
+          "accepted_at": "acd4c5135",
+          "digest": "9c14f89e26f45053e82559936717e38075d210fa3d92eeb5c1975c988b589046",
+          "verdict": "docs/test-verdicts/7.241.00/pytest-338f0b6e1ba8.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_elevation.py::test_an_elevation_whose_row_cannot_be_written_is_refused[viewer]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/149",
+          "accepted_at": "acd4c5135",
+          "digest": "9c14f89e26f45053e82559936717e38075d210fa3d92eeb5c1975c988b589046",
+          "verdict": "docs/test-verdicts/7.241.00/pytest-5919581c8e7d.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
       "exemption": null
     }
   ]

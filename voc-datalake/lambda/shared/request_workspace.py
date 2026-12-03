@@ -6,9 +6,11 @@ in a route. A request that names a workspace (``X-Workspace-Id``) is resolved by
 membership cache and the live platform-admin check (shared/platform_admin_gate.py ``confirm_live_platform_admin``, in
 the pool ``USER_POOL_ID`` names) for an entry that would elevate. So its answers are the workspaces API's: the one 404
 for a malformed id, a missing or deleting workspace, or a caller who is not a member; a platform admin enters as
-admin, audited (``AUDIT#WS#{ws}``). ``fresh`` (a route that writes): resolved from the table, never from the warm
+admin, audited (``AUDIT#WS#{ws}``: a non-member's entry when it is made, a member's only when a check uses the
+elevation, since 7.241.00). ``fresh`` (a route that writes): resolved from the table, never from the warm
 cache, so a member removed or demoted a moment ago in another container cannot write (the workspaces API's member
-writes do the same; a platform admin's write is then audited as an entry each time). A DynamoDB or Cognito fault
+writes do the same; each fresh resolve is a new cache fill, so a
+platform admin's write that needs the elevation is audited each time). A DynamoDB or Cognito fault
 answers ``public_error`` (500), the AWS text only in the log. The route then keys its rows with the context's
 workspace (shared/workspace_settings.py for settings).
 
@@ -50,10 +52,10 @@ from shared.platform_admin_gate import confirm_live_platform_admin
 from shared.project_gate import caller_from_event
 from shared.tables import cached_table
 from shared.workspace import (
-    EDITING_ROLES,
     WORKSPACE_HEADER,
     MembershipCache,
     WorkspaceContext,
+    can_edit,
     is_active,
     require_workspace_admin,
     resolve_workspace,
@@ -155,7 +157,7 @@ def _never(_event: dict) -> bool:
 
 def require_workspace_writer(context: WorkspaceContext) -> None:
     """403 unless the caller writes in the workspace: an editor or an admin (a viewer reads only)."""
-    if context.role not in EDITING_ROLES:
+    if not can_edit(context):
         raise AuthorizationError('Workspace editor access required')
 
 

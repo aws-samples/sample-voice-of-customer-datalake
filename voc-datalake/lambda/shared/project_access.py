@@ -56,8 +56,8 @@ nothing. No route passes a workspace yet.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Final
 
 # claim_text(claims, key): the trimmed string claim ``key``, or '' for an absent or non-string one.
@@ -206,7 +206,8 @@ class WorkspaceMembership:
     Built only by shared/workspace.py ``membership_of`` from ``resolve_workspace``'s context (a static check holds
     every other module to it): ``scope`` the resolved workspace, ``subject`` whose ``MEMBER#`` row decided it (the
     caller's ``Caller.subject``: the person a credential acts for), ``role`` that row's role (``admin``, ``editor`` or
-    ``viewer``; a platform admin who entered is ``admin``, live-checked and audited there; a delegated caller's is
+    ``viewer``; a platform admin who entered is ``admin``, live-checked there, and audited there for a non-member, else
+    when an access here needs more than ``member_role``; a delegated caller's is
     capped at ``editor`` there), or None for no membership. The role is the one the route resolved: from the 30 s
     membership cache, or from the table when the route resolves fresh, so a removed member loses the project within
     those 30 s, at once on a fresh resolve. The gate reads no workspace table of its own. Any other role is none.
@@ -215,6 +216,11 @@ class WorkspaceMembership:
     scope: WorkspaceScope
     subject: str
     role: object
+    #: A platform admin who is also a member: their own row's role, which decides the project access the elevation is
+    #: not needed for (``ProjectAccess.allows``); None otherwise.
+    member_role: object = None
+    #: That request's audit of the elevation (shared/workspace.py ``record_elevation``), run when an access needs it.
+    record_elevation: Callable[[], None] | None = field(default=None, compare=False, repr=False)
 
 
 #: The workspace roles (shared/workspace.py ``ROLES``), spelled like the project roles they share names with.
@@ -234,6 +240,48 @@ def admin_bypass(caller: Caller, membership: WorkspaceMembership | None) -> bool
     ``admins`` group (never a delegated credential's: ``caller_from_claims`` gives one no group), in a workspace only
     that workspace's admin role (a platform admin's audited entry included; a delegated caller's is capped at editor
     when it is resolved), never the deployment's ``admins``. The one predicate the policy and the owner transfer use."""
+    if not _holds_admin_bypass(caller, membership):
+        return False
+    if membership is None or not isinstance(membership.member_role, str) or membership.member_role == ROLE_ADMIN:
+        return True
+    # A platform admin who is a member below admin holds the bypass only through the elevation: audited first (its
+    # failure propagates), and refused when no request bound an audit.
+    if membership.record_elevation is None:
+        return False
+    membership.record_elevation()
+    return True
+
+
+#: The workspace roles that write (shared/workspace.py ``EDITING_ROLES``).
+_WORKSPACE_EDITING_ROLES: Final = frozenset({ROLE_EDITOR, ROLE_ADMIN})
+
+
+def membership_edits(membership: WorkspaceMembership) -> bool:
+    """Whether ``membership`` may write in its workspace (an editor or an admin role). A platform admin who is a viewer
+    member writes only through the elevation: audited first (its failure propagates), refused without an audit."""
+    if membership.role not in _WORKSPACE_EDITING_ROLES:
+        return False
+    if not isinstance(membership.member_role, str) or membership.member_role in _WORKSPACE_EDITING_ROLES:
+        return True
+    if membership.record_elevation is None:
+        return False
+    membership.record_elevation()
+    return True
+
+
+def is_elevated(membership: WorkspaceMembership | None) -> bool:
+    """Whether ``membership`` is a platform admin's elevation over their own lower member role."""
+    return membership is not None and isinstance(membership.member_role, str) and membership.member_role != membership.role
+
+
+def shows_admin_bypass(caller: Caller, membership: WorkspaceMembership | None) -> bool:
+    """Whether a view may show ``caller`` the admin bypass's controls (``admin_bypass`` without its audit). Showing is
+    not acting: the route that acts runs ``admin_bypass``, which audits. Never a decision."""
+    return _holds_admin_bypass(caller, membership)
+
+
+def _holds_admin_bypass(caller: Caller, membership: WorkspaceMembership | None) -> bool:
+    """``admin_bypass`` as the policy computes a role (no audit: computing an access is not using it)."""
     if membership is None:
         return caller.is_admin
     return workspace_admits(caller, membership) and membership.role == ROLE_ADMIN
@@ -269,17 +317,37 @@ def _require_meta_in_scope(meta: Mapping[str, Any], workspace: WorkspaceScope | 
 
 @dataclass(frozen=True)
 class ProjectAccess:
-    """The caller's effective permissions on one project."""
+    """The caller's effective permissions on one project.
+
+    For a platform admin who is also a member of the project's workspace, ``member_role`` is the role their own
+    membership gives (``elevated`` True): an access it allows is theirs, one only the elevation allows is audited
+    first (``record_elevation``, once a request; its failure propagates) and refused when there is none to run. What a
+    view shows (``to_dict``) is never an access, so it audits nothing."""
 
     role: str | None
+    member_role: str | None = None
+    elevated: bool = False
+    record_elevation: Callable[[], None] | None = field(default=None, compare=False, repr=False)
 
     @property
     def level(self) -> str | None:
         return _ROLE_LEVEL.get(self.role) if self.role else None
 
+    @staticmethod
+    def _reaches(role: str | None, level: str) -> bool:
+        mine = _ROLE_LEVEL.get(role) if role else None
+        return mine is not None and _LEVEL_RANK[mine] >= _LEVEL_RANK[level]
+
     def allows(self, level: str) -> bool:
         mine = self.level
-        return mine is not None and _LEVEL_RANK[mine] >= _LEVEL_RANK[level]
+        if mine is None or _LEVEL_RANK[mine] < _LEVEL_RANK[level]:
+            return False
+        if not self.elevated or self._reaches(self.member_role, level):
+            return True
+        if self.record_elevation is None:
+            return False
+        self.record_elevation()
+        return True
 
     @property
     def can_view(self) -> bool:
@@ -293,12 +361,19 @@ class ProjectAccess:
     def can_manage(self) -> bool:
         return self.allows(LEVEL_MANAGE)
 
+    def member_allows(self, level: str) -> bool:
+        """Whether the caller's OWN access reaches ``level`` (a member platform admin's membership, never the
+        elevation), with no audit: what a view decides to show them as a member (an email, a row), never an access
+        decision (that is ``allows``)."""
+        return self._reaches(self.member_role if self.elevated else self.role, level)
+
     def to_dict(self) -> dict[str, Any]:
+        """What a view shows: the effective role's permissions, without auditing (showing is not acting)."""
         return {
             'role': self.role,
-            'can_view': self.can_view,
-            'can_edit': self.can_edit,
-            'can_manage': self.can_manage,
+            'can_view': self._reaches(self.role, LEVEL_VIEW),
+            'can_edit': self._reaches(self.role, LEVEL_EDIT),
+            'can_manage': self._reaches(self.role, LEVEL_MANAGE),
         }
 
 
@@ -435,6 +510,11 @@ def resolve_access(meta: Mapping[str, Any] | None, caller: Caller, *,
     if caller.delegated and role in (ROLE_OWNER, ROLE_ADMIN):
         # A bearer credential acts for its minter but never administers.
         role = ROLE_EDITOR
+    if is_elevated(membership) and membership is not None and isinstance(membership.member_role, str):
+        # A platform admin who is also a member (never a delegated caller: it is never elevated): the access their own
+        # membership gives, beside the elevated one, so only an access that needs the elevation is audited.
+        own = _workspace_role(meta, caller, replace(membership, role=membership.member_role))
+        return ProjectAccess(role=role, member_role=own, elevated=True, record_elevation=membership.record_elevation)
     return ProjectAccess(role=role)
 
 
@@ -486,7 +566,7 @@ def _workspace_role(meta: Mapping[str, Any], caller: Caller, membership: Workspa
         return None
     workspace_role = membership.role
     role = _owner_role(meta, caller)
-    if role is None and admin_bypass(caller, membership):
+    if role is None and _holds_admin_bypass(caller, membership):
         role = ROLE_ADMIN
     if role is None and project_visibility(meta) == VISIBILITY_PUBLIC:
         role = ROLE_EDITOR

@@ -1,12 +1,12 @@
 ---
 item: 7.240.00
 test: voc-datalake/lambda/api/test/test_workspaces_handler.py::test_the_current_workspace_says_whether_it_still_shows_the_deployments_data[other-before-the-flip]
-digest: 87428d6c358db6f47c6e06de11c6f121e284b439c64b46949feddc6b36bbf260
+digest: 13acd018ed5db02faa039750f383988aa0b01b09a59a87ac067c1c694f8078db
 verdict: ACCEPT
-evaluator: voc-eval/148
+evaluator: voc-eval/149
 author: voc-mp-c/author
-sha: f1e2cd199
-tree: ba4b891cfeb66df324f077d60885c31a4793f425
+sha: acd4c5135
+tree: 3f04835e71f07cef9c103276f687ca5c643d6433
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: False != True
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_workspaces_handler.py::test_the_current_workspace_says_whether_it_still_shows_the_deployments_data[other-before-the-flip]
-========================= 1 failed, 1 warning in 0.73s =========================
+========================= 1 failed, 1 warning in 0.79s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `workspaces_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_workspaces_handler.py .                [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
+========================= 1 passed, 1 warning in 0.79s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_workspaces_handler.py .                [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_workspaces_handler.py .                [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/api/test/test_workspaces_handler.py .                [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/148 on voc-lead's carry of voc-mp-c's 1caeac024 and e50618172 as 7.240.00 (tree ba4b891c, at f1e2cd199), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/149 on voc-lead's carry of 7.241.00 (tree 3f04835e, at acd4c5135): the release adds its own tests to this file, which moved its digest; the test is unchanged. The Break, Red and Green above are this run's.

@@ -107,9 +107,32 @@ def test_a_platform_admin_enters_as_admin_and_the_entry_is_audited(table, lambda
     for _ in range(2):
         status, body = _get(table, lambda_context, '/me/workspaces/current', PAT, {'X-Workspace-Id': WS})
         assert (status, body['workspace']['role'], body['workspace']['platform_admin']) == (200, 'admin', True)
-    audit = table.query(KeyConditionExpression='pk = :pk',
-                        ExpressionAttributeValues={':pk': f'AUDIT#WS#{WS}'})['Items']
-    assert [(row['kind'], row['actor']) for row in audit] == [('platform_admin_entry', 'sub-pat')]
+    assert [(row['kind'], row['actor']) for row in _entry_rows(table)] == [('platform_admin_entry', 'sub-pat')]
+
+
+def _entry_rows(table) -> list[dict]:
+    return table.query(KeyConditionExpression='pk = :pk', ExpressionAttributeValues={':pk': f'AUDIT#WS#{WS}'})['Items']
+
+
+def test_a_viewer_member_platform_admins_own_reads_write_no_entry_row(table, lambda_context):
+    """Opening the workspace is the member's: no row, however often (7.241.00; before, one per cache fill)."""
+    table.put_item(Item={'pk': f'WS#{WS}', 'sk': 'MEMBER#sub-pat', 'role': 'viewer'})
+    for _ in range(3):
+        status, body = _get(table, lambda_context, '/me/workspaces/current', PAT, {'X-Workspace-Id': WS})
+        assert (status, body['workspace']['role'], body['workspace']['platform_admin']) == (200, 'admin', True)
+    assert _entry_rows(table) == []
+
+
+def test_a_viewer_member_platform_admins_admin_read_writes_one_entry_row(table, lambda_context):
+    """The workspace's export status is an admin's read: the elevation it needs is audited, once per cache fill."""
+    table.put_item(Item={'pk': f'WS#{WS}', 'sk': 'MEMBER#sub-pat', 'role': 'viewer'})
+    # The gate in front of the read is under test, not the export store (its own tests: test_workspace_export*).
+    with patch.object(workspaces_handler, '_export_jobs'), patch.object(workspaces_handler, 'export_status'):
+        statuses = [_get(table, lambda_context, '/me/workspaces/current/export', who, {'X-Workspace-Id': WS})[0]
+                    for who in (PAT, PAT, ANA)]
+    # ana, a plain viewer, is refused the same read: the route needs the elevation, so it is the one audited.
+    assert statuses == [200, 200, 403]
+    assert [(row['kind'], row['actor']) for row in _entry_rows(table)] == [('platform_admin_entry', 'sub-pat')]
 
 
 def test_an_entry_whose_audit_put_fails_is_a_generic_500(table, lambda_context):

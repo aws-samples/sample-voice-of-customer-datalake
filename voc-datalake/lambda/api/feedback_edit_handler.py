@@ -79,7 +79,7 @@ from shared.tables import get_aggregates_table, get_feedback_table
 from shared.timestamps import now_iso
 
 # The workspace roles that may edit a review (docs/multi-workspace.md, "Roles": an edit is a write).
-from shared.workspace import EDITING_ROLES
+from shared.workspace import can_edit
 from shared.workspace_request import RequestWorkspace
 from shared.ws_repo import WorkspaceScope, scope_of
 
@@ -98,7 +98,7 @@ def _edit_scope(event: dict) -> WorkspaceScope | None:
     if context is None:
         return None
     # The workspace roles that write (docs/multi-workspace.md, "Roles": an edit is a write).
-    if context.role not in EDITING_ROLES:
+    if not can_edit(context):
         raise AuthorizationError('Editing feedback needs the editor or admin role in this workspace')
     return scope_of(context)
 

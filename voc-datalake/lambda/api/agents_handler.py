@@ -173,7 +173,7 @@ from shared.route_answers import query_text
 from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.tables import get_aggregates_table, get_projects_table
 from shared.warm_init import warm_at_init
-from shared.workspace import WorkspaceContext
+from shared.workspace import WorkspaceContext, is_workspace_admin
 from shared.ws_repo import WorkspaceScope, optional_scope
 
 if TYPE_CHECKING:
@@ -252,7 +252,7 @@ def _scope(context: WorkspaceContext | None) -> WorkspaceScope | None:
 def _admin(caller: Caller, context: WorkspaceContext | None) -> bool:
     """An administrator of the request's scope acting for themselves: the workspace's admin in one (the deployment's
     ``admins`` group grants nothing there), the deployment's without one."""
-    return acts_as_admin(caller) if context is None else context.role == 'admin' and not caller.delegated
+    return acts_as_admin(caller) if context is None else not caller.delegated and is_workspace_admin(context)
 
 
 def _refuse_runs_in_workspace(context: WorkspaceContext | None) -> None:

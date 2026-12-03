@@ -648,11 +648,13 @@ def _viewable_project_ids(project_ids: Iterable[str], caller: Caller, scope: Pro
     viewable: set[str] = set()
     for start in range(0, len(distinct), _GATE_BATCH_SIZE):
         metas = _gate_meta_batch_chunk(table, distinct[start:start + _GATE_BATCH_SIZE], scope.workspace)
+        # The caller's OWN view (``member_allows``): a row only the admin bypass shows is hidden here, and the board
+        # read audits that elevation once, in ``_rows_hidden_from_caller``.
         viewable.update(
             project_id for project_id, meta in metas.items()
             if not is_project_tombstone(meta)
             and project_access.resolve_access(meta, caller, workspace=scope.workspace,
-                                              membership=scope.membership).can_view
+                                              membership=scope.membership).member_allows(project_access.LEVEL_VIEW)
         )
     return viewable
 
@@ -689,7 +691,10 @@ def is_board_admin() -> bool:
     """Whether ``_require_board_admin`` lets the caller through: the gate itself, run, never a second reading of the
     claims. The board's answer says it as ``board_admin``, so the page offers the board admin's controls (the scoring
     setup's editor, a row's delete) exactly to whom their routes accept (test_board_routes_workspace.py pins them
-    together, role by role)."""
+    together, role by role). In a workspace it shows what ``admin_bypass`` would allow without auditing it: a member
+    platform admin's elevation is audited when a board admin route acts on it, not on every board read."""
+    if _request_scope().workspace is not None:
+        return project_access.shows_admin_bypass(_request_caller(), _request_scope().membership)
     try:
         _require_board_admin()
     except AuthorizationError:
@@ -821,19 +826,25 @@ def _rows_hidden_from_caller(rows_by_id: dict[str, dict]) -> set[str]:
     tombstoned, is hidden from non-admins: fail closed.
     """
     caller = _request_caller()
-    if _board_admin(caller) or not rows_by_id:
+    scope = _request_scope()
+    if not rows_by_id:
+        return set()
+    # An admin in their own right sees every row (no META read); a member platform admin first as their membership
+    # does, and only rows that hides need the elevation, audited then (``_board_admin``: ``admin_bypass``).
+    if project_access.shows_admin_bypass(caller, scope.membership) and not project_access.is_elevated(scope.membership):
         return set()
     viewable = _viewable_project_ids(
         (
             project_id for row in rows_by_id.values()
             if isinstance(project_id := row.get('project_id'), str)
         ),
-        caller, _request_scope(),
+        caller, scope,
     )
-    return {
+    hidden = {
         row_id for row_id, row in rows_by_id.items()
         if row.get('project_id') not in viewable
     }
+    return set() if hidden and _board_admin(caller) else hidden
 
 # Environment - Job Lambda function names
 PERSONA_GENERATOR_FUNCTION = os.environ.get('PERSONA_GENERATOR_FUNCTION', '')

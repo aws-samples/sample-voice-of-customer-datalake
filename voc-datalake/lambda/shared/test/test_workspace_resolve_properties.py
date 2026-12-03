@@ -133,8 +133,9 @@ def _oracle(world: dict[str, Any]) -> tuple[str, str] | WorkspaceContext:
     if (role is None and not elevated) or not active:
         return ('404', NOT_FOUND)
     if elevated:
+        # A member platform admin keeps their own role beside the elevation (7.241.00): checks use it first.
         return WorkspaceContext(ws=world['ws'], role='admin', name='Acme', slug='acme', platform_admin=True,
-                                sub=PERSON)
+                                sub=PERSON, member_role=role or '')
     capped = DELEGATED_ROLE_CAP if delegated and role == 'admin' else role
     # Whose membership decided it (7.101.00): the person, whom every caller kind here acts as.
     return WorkspaceContext(ws=world['ws'], role=capped or '', name='Acme', slug='acme', platform_admin=False,
@@ -152,8 +153,9 @@ def _expected_reads(world: dict[str, Any], answer: tuple[str, str] | WorkspaceCo
 
 # Every request gets exactly the documented answer: a missing header 400; a malformed id, an unknown or deleting
 # workspace, a stranger and a credential acting for nobody the ONE 404 with the same words; a member their role; a
-# platform admin the live check confirms enters as admin (audited, logged); a delegated credential or agent acts as
-# its person, never above editor and never elevated. Each read is strongly consistent and of the row's own
+# platform admin the live check confirms enters as admin (a non-member audited and logged here; a member keeps their
+# own role and is audited only when a check uses the elevation, test_workspace_elevation.py); a delegated credential
+# or agent acts as its person, never above editor and never elevated. Each read is strongly consistent and of the row's own
 # attributes, and a refused caller costs no read at all.
 @PROPERTY
 @given(requests())
@@ -174,7 +176,9 @@ def test_a_request_gets_the_documented_answer(world):
         else:
             assert resolve_workspace(table, _event(world), MembershipCache(), confirm_platform_admin=live) == expected
     audits = [row for row in table.puts if row.get('kind') == PLATFORM_ADMIN_ENTRY]
-    entered = isinstance(expected, WorkspaceContext) and expected.platform_admin
+    # Only a non-member's entry is audited at resolve; a member's elevation is audited when a check uses it
+    # (test_workspace_elevation.py), never here.
+    entered = isinstance(expected, WorkspaceContext) and expected.platform_admin and not expected.member_role
     assert len(table.puts) == len(audits) == (1 if entered else 0)
     if entered:
         ws = world['ws']

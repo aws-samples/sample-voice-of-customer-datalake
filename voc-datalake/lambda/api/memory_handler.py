@@ -72,7 +72,7 @@ from shared.scope_names import HiddenNames, hidden_names_for
 from shared.snapstart import api_route_warmer, register_snapshot_hooks
 from shared.timestamps import now_iso
 from shared.warm_init import warm_at_init
-from shared.workspace import WorkspaceContext
+from shared.workspace import WorkspaceContext, is_workspace_admin
 from shared.ws_repo import WorkspaceScope
 
 AGGREGATES_TABLE = os.environ.get('AGGREGATES_TABLE', '')
@@ -192,7 +192,7 @@ def is_curator(caller: Caller) -> bool:
         return False
     context = _workspace_context()
     if context is not None:
-        return context.role == 'admin'
+        return is_workspace_admin(context)
     if caller.is_admin:
         return True
     aggregates = get_aggregates_table()

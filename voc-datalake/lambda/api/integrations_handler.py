@@ -74,7 +74,7 @@ from shared.warm_init import warm_at_init
 from shared.web_review_methods import clear_record, is_site_domain, methods_answer
 from shared.web_review_targets import PLUGIN_ID as WEB_REVIEWS_PLUGIN
 from shared.web_review_targets import TargetError, target_source_id, validated_target
-from shared.workspace import audit_key, audit_sort_key
+from shared.workspace import audit_key, audit_sort_key, is_workspace_admin
 from shared.workspace_plugin_store import CredentialsStore, StoreClients
 from shared.workspace_request import DEPLOYMENT_ONLY, ResolvedRoutes
 from shared.workspace_routing import workspace_payload
@@ -1351,7 +1351,7 @@ def clear_review_method(source: str, domain: str):
 def _caller_is_admin() -> bool:
     """An admin on the request's path: the deployment's ``admins`` group, or the workspace's admin role."""
     context = _request.context()
-    return is_admin(app.current_event.raw_event) if context is None else context.role == 'admin'
+    return is_admin(app.current_event.raw_event) if context is None else is_workspace_admin(context)
 
 
 def refuse_in_workspace() -> None:

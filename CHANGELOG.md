@@ -18,6 +18,124 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.241.00] - 2026-12-03
+
+A platform admin who is also a member of a workspace acts as that member: the `platform_admin_entry` audit row is
+written only when an access needs more than their own role. Before, a viewer member who is a platform admin entered
+as the elevation and was audited at each membership cache fill of every API that elevates (one per 30 s per warm container):
+a live check saw 15 rows in 5 minutes of reading.
+
+### Fixed
+
+- **A member platform admin's own access writes no elevation row** (`shared/workspace.py`). The entry is still decided
+  as before:
+  - live-checked;
+  - with full admin rights (decision 2);
+  - a non-member's entry, which is itself the elevation, still audited when it is made.
+
+  A member's entry (a viewer or an editor) is no longer audited when it is made. The context carries their own role
+  (`member_role`), and an access that needs more is audited at that moment. That happens at most once per 30 s cache
+  fill (`record_elevation`, bound per request; `elevation_audited`, shared by the requests a fill serves), the grain a
+  non-member's entry has, so it is never more often than before. A row that cannot be written refuses the access with
+  the resolver's own fixed 500, "Failed to open the workspace" (it fails closed, as an entry did), and the next check
+  tries again.
+- **Where an access needs the elevation**, each audits through one helper:
+  - an admin action: `is_workspace_admin`, `require_workspace_admin`;
+  - a viewer's write: the new `can_edit`;
+  - a project only the admin bypass opens: `shared/project_access.py` `ProjectAccess.allows`, `admin_bypass`, the new
+    `membership_edits`.
+
+  What a view shows is not an access and writes nothing: `ProjectAccess.to_dict`, and the board's `board_admin` flag
+  (`projects_handler.py` `is_board_admin`, through the new `shows_admin_bypass`). A read that shows more than the
+  member's role, such as a status read with its errors, is an elevated read and is audited. The projects, boards,
+  agents, chat and library APIs resolve the workspace without the elevation (`elevate=False`), so there a platform
+  admin has only their own role and writes no row, before and after; their routes ask the helpers too, so they stay
+  correct if one ever elevates. These routes now ask the helpers instead of reading the role:
+  - `agents_handler.py`, `memory_handler.py`, `integrations_handler.py`;
+  - `feedback_edit_handler.py`, `feedback_form_handler.py`;
+  - `library_routes.py` (an uploader's own item is checked first, so an editor's own delete needs no admin);
+  - `forms_v2_draft_routes.py`, `request_workspace.py` `require_workspace_writer`;
+  - `projects.py`'s create.
+
+  A context no request resolved never acts above the member's own role.
+- **No route reads a workspace role but through the helpers:** a source check
+  (`shared/test/test_workspace_elevation.py`) refuses a `context.role` / `ctx.role` / `membership.role` comparison
+  outside `shared/workspace.py` and `shared/project_access.py`; any name ending in context, ctx or membership. A route
+  that read the role itself would act on the elevation with no row. It reads comparisons only, so a role copied into a
+  variable first or read through `getattr` is not seen; there are none today. The engineering harness's agent roles
+  are out of its scope.
+
+### Rows a session writes
+
+- **A viewer or editor member who is a platform admin, on pages their own role allows:** before, one row per 30 s
+  cache fill per warm container (the live check's 15 in 5 minutes). After, none.
+- **The same person on an admin action, a viewer's write, or a read that shows more than their role** (a workspace's
+  export, its memory settings): at most one row per 30 s cache fill per container, as before.
+- **The projects and boards, agents, chat and library APIs:** none, before and after: they resolve the workspace without the elevation
+  (`elevate=False`). The project gate's elevated path is kept correct (audited, fail closed) for any caller that
+  elevates, and pinned by its tests.
+- **A non-member platform admin:** unchanged, one row per entry and per 30 s of continued use, per container.
+- **A member admin:** unchanged, none.
+
+### Upgrade notes
+
+- None. No route, permission, table or setting changes. Access is unchanged; only when the audit row is written.
+
+### Tests
+
+- `lambda/shared/test/test_workspace_elevation.py` (new; red before, every member request wrote a row):
+  - a member platform admin's 15 requests write no row (viewer and editor); an editor's own edit writes none; every
+    fresh resolve writes none;
+  - a non-member platform admin still writes one at entry, and nothing more on an admin check;
+  - an admin action, and a viewer's edit, write one row each; 20 elevated requests in one cache fill write one, and
+    the next fill another; a fill that needs no elevation writes none however long it lasts;
+  - an elevation whose row cannot be written is refused, and the next check tries again; a context no request resolved
+    never elevates;
+  - the project gate:
+    - a project shared with the member reads with no row;
+    - managing it through the admin bypass writes one;
+    - what a view shows writes none (`to_dict`, `shows_admin_bypass`);
+    - `admin_bypass` itself audits, and refuses without an audit;
+    - a viewer's project create is audited, an editor's is not;
+  - the source check: no route compares a workspace role but through the helpers.
+- `lambda/shared/test/test_workspace.py`: the lower-member case now asserts no row on entry and one on an admin action.
+- `lambda/api/test/test_workspaces_handler.py`, through the handler: a viewer member platform admin's three opens of
+  the workspace write no row (red before: one); two reads of the export status, an admin's read, write one, and a plain
+  viewer is refused the same read.
+- `lambda/api/test/test_project_routes_elevation.py` (new; moved at the landing out of
+  test_project_routes_workspace.py, which other test modules import, so their accepted digests hold): the same
+  person's project list and page write no row.
+
+### Open
+
+- **Pinned by no registered test** (the evaluator's note; a follow-up): `_holds_admin_bypass`'s own audit
+  (`membership.record_elevation()` in the bypass path); dropping it passes all six.
+- The source check sees only direct comparisons on names ending in `context`, `ctx` or `membership`; a role copied
+  into a variable first, or read through getattr, is missed (the review's note).
+
+### Tenet check
+
+Tenets touched: 6, D4 (TENETS.md).
+
+- D4, full audit: an elevation is still audited every time it is used, and only then. A row that cannot be written
+  still refuses the access. The audit trail now records what an elevation did, not every page a member read.
+- 6, built as a service: least privilege in what is recorded as elevated; the trust boundary is unchanged.
+
+- No access change: the same people reach the same things, live-checked as before; no new route, key or read. Fewer
+  writes on `AUDIT#WS#{ws}` (a reading member writes none).
+
+What it is not: not decision 25 (whether the platform admin's entry stands at all, still the maintainers'), and not a
+change to which roles can do what. Not an explicit "act as platform admin" step either: the elevation stays ambient, so
+a member platform admin still sees what the bypass shows (private projects in a list, admin controls) and that read
+is audited. Asking for the elevation explicitly would change the UI and decision 2, a question for the maintainers.
+
+Follow-ups:
+- a type-level split, with the elevated role reachable only through the helpers, so the source check cannot miss a
+  copied role;
+- the owner transfer runs `admin_bypass` before it reads the owner, so an owner who is also a member platform admin
+  writes a row they do not need (reordering changes its compare-and-swap condition);
+- a test that the board's `board_admin` flag writes no row through the handler itself (the helper is tested).
+
 ## [7.240.00] - 2026-12-02
 
 Before the flip, a workspace other than default says on every page that shows or writes the deployment's data that

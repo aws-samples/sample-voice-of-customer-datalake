@@ -555,7 +555,7 @@ def create_project(body: dict, caller: Caller, *, workspace: WorkspaceScope | No
     project_access.require_membership(caller, workspace=workspace, membership=membership)
     if membership is not None and not project_access.workspace_admits(caller, membership):
         raise AuthorizationError(AGENT_CREATE_REFUSED)
-    if membership is not None and membership.role not in EDITING_ROLES:
+    if membership is not None and not project_access.membership_edits(membership):
         raise AuthorizationError(CREATE_NEEDS_AN_EDITOR)
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
@@ -719,7 +719,10 @@ def _without_emails_unless_manager(payload: dict, meta: dict, caller: Caller, *,
     without it. Covers the raw `owner_email` a META copy carries, the computed
     `owner`, and each entry of a `members` list.
     """
-    if project_access.resolve_access(meta, caller, workspace=workspace, membership=membership).can_manage:
+    # Decided by the caller's OWN access (``member_allows``): showing an email is not an access, so a member platform
+    # admin sees them where their own role manages, and no elevation is audited for a list or a page.
+    access = project_access.resolve_access(meta, caller, workspace=workspace, membership=membership)
+    if access.member_allows(project_access.LEVEL_MANAGE):
         return payload
     redacted = {key: value for key, value in payload.items() if key != 'owner_email'}
     if 'owner' in redacted:

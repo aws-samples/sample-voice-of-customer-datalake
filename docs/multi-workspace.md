@@ -417,7 +417,17 @@ credentials name (each names its `workspace_id`).
 | Viewer | Read the workspace's feedback, dashboards, projects (the projects shared with them: private projects stay with their members) and documents, and comment on those documents (a thread, a reply, resolve and reopen, and the delete of their own thread, as a project viewer may since 7.37.00) |
 | Editor | Everything a viewer can, plus write: projects, documents, personas, agents, imports a non-admin may run today |
 | Admin | Everything an editor can, plus the Administration tabs, members and invites, export and delete of the workspace |
-| Platform admin | Create workspaces, see the platform console, enter any workspace as an admin (audited) |
+| Platform admin | Create workspaces, see the platform console, enter any workspace as an admin (audited: a non-member's entry when it is made; a member's, since 7.241.00, only on a request that needs more than their own role) |
+
+A platform admin who is also a member (a viewer or an editor) acts as that member until an access needs more: an admin
+action (`is_workspace_admin`), a viewer's write (`can_edit`), a project only the admin bypass opens
+(`lambda/shared/project_access.py` `ProjectAccess.allows`, `admin_bypass`, `membership_edits`), or a read that shows
+more than their role (a status read with its errors). The `platform_admin_entry` row is written then, at most once
+per 30 s cache fill, as a non-member's entry is; one that cannot be written refuses the access. The projects, boards,
+agents, chat and library APIs resolve the workspace without the elevation (`elevate=False`): there a platform admin
+has only their own role, and no row is written. What a view shows (`ProjectAccess.to_dict`, the board's `board_admin` flag through `shows_admin_bypass`) is not
+an access. No route reads a workspace role but through these helpers
+(`lambda/shared/test/test_workspace_elevation.py`).
 
 What an editor may write follows today's split between admin-only and open routes; the route-gate inventory pins it.
 Since 6.10.00 the members routes check the role (`require_workspace_admin`, `lambda/shared/workspace.py`: a member

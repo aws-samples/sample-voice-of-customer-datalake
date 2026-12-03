@@ -56,7 +56,7 @@ from shared.request_body import json_object_body, validated_text
 from shared.request_workspace import request_workspace
 from shared.tables import configured_table, get_projects_table, get_workspaces_table
 from shared.timestamps import now_iso
-from shared.workspace import EDITING_ROLES, audit_key, audit_sort_key
+from shared.workspace import audit_key, audit_sort_key, can_edit, is_workspace_admin
 from shared.workspace_routing import workspace_payload
 from shared.ws_repo import optional_scope
 
@@ -119,7 +119,7 @@ def _actor(caller: Caller) -> store.Actor:
 
 
 def _require_writer(context: WorkspaceContext | None) -> None:
-    if context is not None and context.role not in EDITING_ROLES:
+    if context is not None and not can_edit(context):
         raise AuthorizationError(NEEDS_AN_EDITOR)
 
 
@@ -373,7 +373,8 @@ def _may_delete(context: WorkspaceContext | None, caller: Caller, item: Mapping[
     uploader = (item.get('created_by') or {}).get('sub')
     if context is None:
         return acts_as_admin(caller) or uploader == caller.subject
-    return context.role == 'admin' or (uploader == caller.subject and context.role in EDITING_ROLES)
+    # (the uploader's own item first: an editor's own needs no admin, so no elevation is audited for it)
+    return (uploader == caller.subject and can_edit(context)) or is_workspace_admin(context)
 
 
 def _record_delete(scope: WorkspaceScope | None, item: Mapping[str, Any]) -> None:

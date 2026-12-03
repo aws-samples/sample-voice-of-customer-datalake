@@ -77,6 +77,12 @@ def table() -> Iterator:
         yield created
 
 
+def _platform_admin_member(table, role: str, live: LiveCheck | None = None) -> WorkspaceContext:
+    """The platform admin ``sub-pat`` as a ``role`` member of ``WS``, resolved once (a fresh cache)."""
+    table.put_item(Item={'pk': f'WS#{WS}', 'sk': 'MEMBER#sub-pat', 'role': role})
+    return _resolve(table, _ws_event(PLATFORM_ADMIN), MembershipCache(), live)
+
+
 def _audit_rows(table, ws=WS):
     return table.query(KeyConditionExpression='pk = :pk',
                        ExpressionAttributeValues={':pk': f'AUDIT#WS#{ws}'})['Items']
@@ -206,11 +212,14 @@ def test_a_platform_admin_who_is_not_a_member_enters_as_admin_and_is_audited(tab
 
 
 @pytest.mark.parametrize('role', ['viewer', 'editor'])
-def test_a_platform_admin_who_is_a_lower_member_still_enters_as_admin_and_is_audited(table, role):
-    # Decision 2: full admin rights in any workspace; a viewer or editor membership does not cap them.
-    table.put_item(Item={'pk': f'WS#{WS}', 'sk': 'MEMBER#sub-pat', 'role': role})
-    context = _resolve(table,_ws_event(PLATFORM_ADMIN), MembershipCache())
-    assert (context.role, context.platform_admin) == ('admin', True)
+def test_a_platform_admin_who_is_a_lower_member_still_enters_as_admin_audited_only_when_it_needs_it(table, role):
+    # Decision 2: full admin rights in any workspace; a viewer or editor membership does not cap them. The entry
+    # itself is the member's: its audit row is written by the first access that needs more than the member's role
+    # (test_workspace_elevation.py), never on entering.
+    context = _platform_admin_member(table, role)
+    assert (context.role, context.platform_admin, context.member_role) == ('admin', True, role)
+    assert _audit_rows(table) == []
+    require_workspace_admin(context)
     assert len(_audit_rows(table)) == 1
 
 
@@ -306,8 +315,7 @@ def test_a_revoked_or_disabled_platform_admin_who_is_not_a_member_gets_404_and_n
 
 @pytest.mark.parametrize('role', ['viewer', 'editor'])
 def test_a_revoked_platform_admin_who_is_a_member_enters_with_the_member_role(table, role):
-    table.put_item(Item={'pk': f'WS#{WS}', 'sk': 'MEMBER#sub-pat', 'role': role})
-    context = _resolve(table, _ws_event(PLATFORM_ADMIN), MembershipCache(), LiveCheck(confirmed=False))
+    context = _platform_admin_member(table, role, LiveCheck(confirmed=False))
     assert (context.role, context.platform_admin) == (role, False)
     assert _audit_rows(table) == []
 

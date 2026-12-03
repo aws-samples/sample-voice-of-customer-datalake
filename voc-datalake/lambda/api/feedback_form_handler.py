@@ -112,7 +112,7 @@ from shared.scoped_query import SortRange, iter_partition, query_partition
 from shared.source_profiles import PII_ALLOW
 from shared.tables import configured_table, get_workspaces_table
 from shared.trial_state import TRIAL_PAUSED, TRIAL_PAUSED_CODE
-from shared.workspace import EDITING_ROLES, WorkspaceContext, audit_key, audit_sort_key
+from shared.workspace import WorkspaceContext, audit_key, audit_sort_key, can_edit
 from shared.workspace_request import RequestWorkspace
 from shared.workspace_routing import (
     RoutedWorkspace,
@@ -208,7 +208,7 @@ def _request_scope(*, write: bool = False) -> WorkspaceScope | None:
     app.append_context(**{_CONTEXT_KEY: context})
     if context is None:
         return None
-    if write and context.role not in EDITING_ROLES:
+    if write and not can_edit(context):
         raise AuthorizationError('Managing feedback forms needs the editor or admin role in this workspace')
     return scope_of(context)
 
