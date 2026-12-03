@@ -18,6 +18,71 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.238.00] - 2026-12-02
+
+The Radar release extract runs on the model an administrator picked for the Utility surface. It asked for
+`'utilities'`, a surface the model settings do not know, so the pick never reached it. The call ran on the legacy
+global pick or the deployment's pinned default when one was set, else on `BEDROCK_MODEL_ID`. A source check now
+refuses a surface name the Lambdas write out that the model settings do not know, and one computed at runtime is
+logged.
+
+### Fixed
+
+- **The Radar release extract asks for the `utility` surface** (`jobs/radar_scan/extract.py` `extract_candidates`, and
+  its docstring; docs/radar.md). With a Utility pick stored, the extract's one model call now runs on it. Before, it
+  ran on the legacy global pick or the pinned deployment default if set, else on `BEDROCK_MODEL_ID`, whatever was
+  picked for Utility.
+
+### Changed
+
+- **Every surface name the Lambdas write out is one the model settings know** (`shared/test/test_model_surfaces_named.py`).
+  A test reads the Lambdas' Python source and refuses any surface not in `shared/model_config.py`
+  `SURFACE_DEFAULTS`. It reads:
+  - every `surface='…'` argument;
+  - a string given positionally where a `shared.model_config` or `shared.converse` function takes its `surface`
+    (`get_active_model_id('documents')`, `anthropic_model(model, 'utility')`); the position is read from each
+    function's own signature;
+  - a `{'surface': '…'}` dict entry and the default of `step.get('surface', '…')`;
+  - every module constant named `…SURFACE` or `…SURFACES`: its string, or each string in its tuple, list, set or dict
+    values;
+  - each branch of a conditional in any of these.
+
+  This check would have caught `'utilities'`.
+- **A surface name computed at runtime that the model settings do not know is logged** (`shared/model_config.py`
+  `warn_unknown_surface`, called by `get_active_model_id`): one warning per process and name, never raised. A label
+  must not fail a call, and the source check cannot read such a name.
+
+### Upgrade notes
+
+- None. No route, permission or setting changes. A deployment with a Utility pick sees the Radar scan's release
+  extract run on it from the next scan.
+
+### Tests
+
+- `lambda/jobs/radar_scan/test/test_radar_extract_surface.py` (new):
+  `test_the_release_extract_runs_on_the_admins_utility_pick`, red before (it ran on the deployment's default).
+- `lambda/shared/test/test_model_surfaces_named.py` (new):
+  - `test_every_surface_the_lambdas_name_is_one_model_config_knows`, red before (it named
+    `jobs/radar_scan/extract.py: 'utilities'`);
+  - `test_the_scan_finds_the_surfaces_it_is_meant_to` (every form above, and none of the look-alikes);
+  - `test_the_resolvers_surface_positions_come_from_their_signatures`;
+  - `test_a_name_model_config_does_not_know_is_reported` (4 cases);
+  - `test_a_surface_name_the_resolver_does_not_know_is_warned_about_once_and_still_resolves`.
+
+### Tenet check
+
+Tenets touched: 6, 7 (TENETS.md).
+
+- 6, built as a service: an administrator's model choice is honoured by every call that names its surface, and a
+  surface name the settings do not know is refused before it ships.
+- 7, cost-optimised by default: the Radar scan's extract runs on the model the administrator chose for utility work.
+  That may be a smaller one; before, it was the deployment default.
+
+- No access, data or workspace change: one model call's surface name and a source check. No new route, key or read.
+
+What it is not: no change to the resolver's fallback (an unknown name still runs as before, now caught by the check or
+logged), and no TypeScript surface check (the stream Lambda resolves its own models).
+
 ## [7.237.00] - 2026-12-02
 
 Persona generation and research take their workspace (the fifth part of slice 3h-S8 of docs/multi-workspace.md's

@@ -714,6 +714,21 @@ def _own_family_model(surface: str, allowlist: AbstractSet[str]) -> str:
     return picked or surface_default(surface)
 
 
+_WARNED_SURFACES: set[str] = set()
+
+
+def warn_unknown_surface(surface: str) -> None:
+    """Log once per process a surface name ``SURFACE_DEFAULTS`` does not know: no administrator's pick for a surface
+    can reach it, so it falls through to the legacy global pick, the pinned default, else ``BEDROCK_MODEL_ID``. Never
+    raises (a label must not fail a call). The source check (shared/test/test_model_surfaces_named.py) catches the
+    literal ones before they ship; this catches a computed one."""
+    if surface in SURFACE_DEFAULTS or surface in _WARNED_SURFACES:
+        return
+    _WARNED_SURFACES.add(surface)
+    logger.warning('Unknown AI surface: no surface pick reaches it; it falls through to the global pick, the pinned '
+                   'default, else BEDROCK_MODEL_ID', extra={'surface': str(surface)[:64]})
+
+
 def get_active_model_id(surface: str = DEFAULT_SURFACE) -> str:
     """Resolve the Bedrock model ID to use for a given AI surface.
 
@@ -722,7 +737,9 @@ def get_active_model_id(surface: str = DEFAULT_SURFACE) -> str:
     built-in surface default > BEDROCK_MODEL_ID. The web search surface reads
     only its own pick, then its default (the rest are Claude models); the product
     extract its own pick, then its default, under the active profile's model.
+    A surface name it does not know is warned about once per process (``warn_unknown_surface``).
     """
+    warn_unknown_surface(surface)
     family = _OWN_FAMILY_SURFACES.get(surface)
     if family is not None:
         return _own_family_model(surface, family[0])

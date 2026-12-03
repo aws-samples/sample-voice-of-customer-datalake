@@ -10106,6 +10106,73 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.238.00",
+      "aliases": [
+        "7.238.0"
+      ],
+      "title": "The Radar release extract runs on the model an administrator picked for the Utility surface.",
+      "source": {
+        "changelog": "7.238.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/radar_scan/test/test_radar_extract_surface.py::test_the_release_extract_runs_on_the_admins_utility_pick",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/146",
+          "accepted_at": "c59b16400",
+          "digest": "e7ba377b9863eded85c169ab6d484532cfaf888c6bb0eef3ebebd70d5054927e",
+          "verdict": "docs/test-verdicts/7.238.00/pytest-43278623dd71.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_model_surfaces_named.py::test_every_surface_the_lambdas_name_is_one_model_config_knows",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/146",
+          "accepted_at": "c59b16400",
+          "digest": "6a5b66570f49f511605dcbf9e11cc8f4666190ea02f42ea43a7112b6e9341460",
+          "verdict": "docs/test-verdicts/7.238.00/pytest-46302bdeacba.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_model_surfaces_named.py::test_the_scan_finds_the_surfaces_it_is_meant_to",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/146",
+          "accepted_at": "c59b16400",
+          "digest": "6a5b66570f49f511605dcbf9e11cc8f4666190ea02f42ea43a7112b6e9341460",
+          "verdict": "docs/test-verdicts/7.238.00/pytest-3879c8dc1992.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_model_surfaces_named.py::test_a_surface_name_the_resolver_does_not_know_is_warned_about_once_and_still_resolves",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/146",
+          "accepted_at": "c59b16400",
+          "digest": "6a5b66570f49f511605dcbf9e11cc8f4666190ea02f42ea43a7112b6e9341460",
+          "verdict": "docs/test-verdicts/7.238.00/pytest-e2615169008c.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_model_surfaces_named.py::test_a_name_model_config_does_not_know_is_reported[utilities]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/146",
+          "accepted_at": "c59b16400",
+          "digest": "6a5b66570f49f511605dcbf9e11cc8f4666190ea02f42ea43a7112b6e9341460",
+          "verdict": "docs/test-verdicts/7.238.00/pytest-fa4aedcbd007.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }
