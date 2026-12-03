@@ -16,11 +16,12 @@ here too, always with a scope.
 """
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from typing import Any, overload
 
+from shared.batch_get import BATCH_GET_ATTEMPTS, batch_get_all
 from shared.dynamo_paging import iter_query
-from shared.ws_repo import WorkspaceScope, WorkspaceTable, partition_query, ws_table
+from shared.ws_repo import UnprocessedKeysError, WorkspaceScope, WorkspaceTable, partition_query, ws_table
 
 __all__ = ['DeploymentTable', 'ingest_table', 'scoped_calls', 'table_view', 'update_with_key']
 
@@ -49,6 +50,13 @@ class DeploymentTable:
 
     def delete_item(self, key: Mapping[str, Any], **kwargs: Any) -> dict:
         return self._table.delete_item(Key=dict(key), **kwargs)
+
+    def batch_get_item(self, keys: Iterable[Mapping[str, Any]], **kwargs: Any) -> list[dict]:
+        """Every item found for ``keys``, as ``WorkspaceTable.batch_get_item`` reads them (shared/batch_get.py:
+        requests of up to 100 keys, the unprocessed ones asked again with a jittered backoff, then
+        ``UnprocessedKeysError``); ``kwargs`` are its read options."""
+        failure = UnprocessedKeysError(f'BatchGetItem left keys unprocessed after {BATCH_GET_ATTEMPTS} calls')
+        return batch_get_all(self._table, [dict(key) for key in keys], failure=failure, read_options=kwargs)
 
     def query(self, partition_attribute: str, partition: str, *, sort_condition: str | None = None,
               **kwargs: Any) -> dict:

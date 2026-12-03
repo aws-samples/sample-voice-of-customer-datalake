@@ -75,8 +75,10 @@ describe('the workspace tool set', () => {
         + 'feeds; for administrators also selectors, pagination and labels), and `connectors`: the app-review connectors '
         + 'and review pages (source app_reviews_ios | app_reviews_android | web_reviews, id, app_name, app_id / '
         + 'package_name / url, enabled, frequency_minutes, source_id, radar_brand = the Radar brand it feeds; none = our '
-        + 'own feedback). Read it before proposing create_scraper, update_scraper or create_app_connector, and to see '
-        + 'which sources feed a Radar brand.',
+        + 'own feedback; last_import_at = when a run, scheduled or by hand, last finished reading it, whatever it '
+        + 'found or even when it failed (its outcome: get_scraper_status, the run status), absent = never or not '
+        + 'known; a scraper\u2019s last_run the same). Read it before proposing create_scraper, update_scraper or '
+        + 'create_app_connector, to see which sources feed a Radar brand, and for when each last ran.',
       get_scraper_status: 'Status of a scraper\u2019s latest run (status, pages scraped, items found, errors).',
       list_review_site_methods: 'What THIS workspace has learned from its own review-page runs about each review site '
         + '(domain = the page host without www.): best_method (browser = the signed browser, bedrock_web_search = the '

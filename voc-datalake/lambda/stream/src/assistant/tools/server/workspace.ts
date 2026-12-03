@@ -91,6 +91,8 @@ const ADMIN_SCRAPER_FIELDS = [
 /** App-review connectors and review pages (GET /scrapers/connectors): what each is and the Radar brand it feeds. */
 const CONNECTOR_FIELDS = [
   'source', 'id', 'app_name', 'app_id', 'package_name', 'url', 'enabled', 'frequency_minutes', 'source_id', 'radar_brand',
+  // When a run last finished reading it, scheduled or by hand (its _last_run watermark, lambda/shared/connector_last_import.py).
+  'last_import_at',
 ] as const;
 /**
  * What the workspace learned of each review site (GET /scrapers/review-methods; lambda/shared/web_review_methods.py):
@@ -355,8 +357,10 @@ function scrapersTools(get: Invoke, deps: ToolDeps): ServerToolDefinition[] {
       + 'feeds; for administrators also selectors, pagination and labels), and `connectors`: the app-review connectors '
       + 'and review pages (source app_reviews_ios | app_reviews_android | web_reviews, id, app_name, app_id / '
       + 'package_name / url, enabled, frequency_minutes, source_id, radar_brand = the Radar brand it feeds; none = our '
-      + 'own feedback). Read it before proposing create_scraper, update_scraper or create_app_connector, and to see '
-      + 'which sources feed a Radar brand.',
+      + 'own feedback; last_import_at = when a run, scheduled or by hand, last finished reading it, whatever it '
+      + 'found or even when it failed (its outcome: get_scraper_status, the run status), absent = never or not '
+      + 'known; a scraper\u2019s last_run the same). Read it before proposing create_scraper, update_scraper or '
+      + 'create_app_connector, to see which sources feed a Radar brand, and for when each last ran.',
     {},
   ), async (input, ctx) => {
     parseToolInput(noInput, input);

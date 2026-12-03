@@ -12413,6 +12413,224 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.253.00",
+      "aliases": [
+        "7.253.0"
+      ],
+      "title": "Each app connector, review page and web scraper now says when it last imported, scheduled or by hand: last_import_at on GET /scrapers/connectors and last_run on GET /scrapers, read from the ingestor'…",
+      "source": {
+        "changelog": "7.253.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_connector_last_import.py::TestTheKeys::test_each_connector_and_scraper_names_the_key_its_ingestor_writes",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/162",
+          "accepted_at": "5341ee683",
+          "digest": "dc84bfb4ee644a24f711daf13555b13d1ee956fca28a0ab0ade616c7d3b056e2",
+          "verdict": "docs/test-verdicts/7.253.00/pytest-e3dc10a5e82d.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_connector_last_import.py::TestTheRead::test_reads_the_deployments_keys_and_answers_none_for_one_with_no_row",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/162",
+          "accepted_at": "5341ee683",
+          "digest": "dc84bfb4ee644a24f711daf13555b13d1ee956fca28a0ab0ade616c7d3b056e2",
+          "verdict": "docs/test-verdicts/7.253.00/pytest-1c16fcf87672.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_connector_last_import.py::TestTheRead::test_reads_a_workspaces_own_keys_never_the_deployments",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/162",
+          "accepted_at": "5341ee683",
+          "digest": "dc84bfb4ee644a24f711daf13555b13d1ee956fca28a0ab0ade616c7d3b056e2",
+          "verdict": "docs/test-verdicts/7.253.00/pytest-206568d6fc86.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_connector_last_import.py::TestTheRead::test_batches_by_one_hundred_and_asks_again_for_unprocessed_keys",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/162",
+          "accepted_at": "5341ee683",
+          "digest": "dc84bfb4ee644a24f711daf13555b13d1ee956fca28a0ab0ade616c7d3b056e2",
+          "verdict": "docs/test-verdicts/7.253.00/pytest-9bf3d14954bb.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_connector_last_import.py::TestTheRead::test_refuses_a_key_that_is_not_a_last_run_watermark",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/162",
+          "accepted_at": "5341ee683",
+          "digest": "dc84bfb4ee644a24f711daf13555b13d1ee956fca28a0ab0ade616c7d3b056e2",
+          "verdict": "docs/test-verdicts/7.253.00/pytest-df3fab3e1552.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_connector_last_import.py::TestTheListings::test_each_connector_says_when_it_last_imported_null_when_never",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/162",
+          "accepted_at": "5341ee683",
+          "digest": "dc84bfb4ee644a24f711daf13555b13d1ee956fca28a0ab0ade616c7d3b056e2",
+          "verdict": "docs/test-verdicts/7.253.00/pytest-e17a58176ba7.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_connector_last_import.py::TestTheListings::test_each_scraper_says_when_it_last_ran_outside_its_etag_and_a_non_object_is_listed_as_it_was",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/162",
+          "accepted_at": "5341ee683",
+          "digest": "dc84bfb4ee644a24f711daf13555b13d1ee956fca28a0ab0ade616c7d3b056e2",
+          "verdict": "docs/test-verdicts/7.253.00/pytest-d4ad85b4256b.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-c/author",
+          "replaces": "voc-datalake/lambda/api/test/test_connector_last_import.py::TestTheListings::test_each_scraper_says_when_it_last_ran"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_connector_last_import.py::TestTheListings::test_a_failed_read_leaves_the_field_out_and_the_list_whole",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/162",
+          "accepted_at": "5341ee683",
+          "digest": "dc84bfb4ee644a24f711daf13555b13d1ee956fca28a0ab0ade616c7d3b056e2",
+          "verdict": "docs/test-verdicts/7.253.00/pytest-4554673d3e1c.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/api-stack-scrapers-last-imports.test.ts",
+          "name": "the scrapers API reads the last-run watermarks > may BatchGetItem voc-watermarks by name, held to the _last_run keys",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/162",
+          "accepted_at": "5341ee683",
+          "digest": "7683926146328167c665f9a4e11a39dc2afa93b3aefae6b74375ee138900a9c4",
+          "verdict": "docs/test-verdicts/7.253.00/vitest-de24d8ac4809.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-c/author",
+          "replaces": "voc-datalake/lib/stacks/api-stack-scrapers-last-imports.test.ts::the scrapers API reads the last-run watermarks > may GetItem and BatchGetItem voc-watermarks by name, held to the _last_run keys"
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/api-stack-scrapers-last-imports.test.ts",
+          "name": "the scrapers API reads the last-run watermarks > is handed WATERMARKS_TABLE",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/162",
+          "accepted_at": "5341ee683",
+          "digest": "7683926146328167c665f9a4e11a39dc2afa93b3aefae6b74375ee138900a9c4",
+          "verdict": "docs/test-verdicts/7.253.00/vitest-d0a373ddc29a.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/server/list-scrapers-last-import.test.ts",
+          "name": "list_scrapers and the last imports > passes each connector's last_import_at and each scraper's last_run through, and leaves out a never",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/162",
+          "accepted_at": "5341ee683",
+          "digest": "28f93be6eadc130ee1ec93dc47fd9ec882de2bf0fe15d40898be63a749659cb3",
+          "verdict": "docs/test-verdicts/7.253.00/vitest-12d1f5e62f60.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_scrapers_handler_mutation.py::test_a_save_never_stores_the_listings_last_run",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/165",
+          "accepted_at": "ddfc6c064",
+          "digest": "7bd26e9c623e012da027bfa9dfd257180eeaa20e1dd5b768b85c8e87d1c777bd",
+          "verdict": "docs/test-verdicts/7.253.00/pytest-fd98489ea5f1.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-c/author",
+          "replaces": "voc-datalake/lambda/api/test/test_connector_last_import.py::test_a_save_never_stores_the_listings_last_run"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_connector_last_import.py::TestTheRead::test_keys_left_unprocessed_raise_never_a_none",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/162",
+          "accepted_at": "5341ee683",
+          "digest": "dc84bfb4ee644a24f711daf13555b13d1ee956fca28a0ab0ade616c7d3b056e2",
+          "verdict": "docs/test-verdicts/7.253.00/pytest-dca893d2f79f.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_connector_last_import.py::TestTheListings::test_keys_left_unprocessed_leave_the_field_out_never_null",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/162",
+          "accepted_at": "5341ee683",
+          "digest": "dc84bfb4ee644a24f711daf13555b13d1ee956fca28a0ab0ade616c7d3b056e2",
+          "verdict": "docs/test-verdicts/7.253.00/pytest-c54ef8bce2e4.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_connector_last_import.py::TestTheListings::test_no_watermarks_table_leaves_the_field_out",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/162",
+          "accepted_at": "5341ee683",
+          "digest": "dc84bfb4ee644a24f711daf13555b13d1ee956fca28a0ab0ade616c7d3b056e2",
+          "verdict": "docs/test-verdicts/7.253.00/pytest-f594d7954cd0.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_connector_last_import.py::TestTheKeys::test_a_config_the_ingestor_would_name_nothing_for_names_nothing",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/162",
+          "accepted_at": "5341ee683",
+          "digest": "dc84bfb4ee644a24f711daf13555b13d1ee956fca28a0ab0ade616c7d3b056e2",
+          "verdict": "docs/test-verdicts/7.253.00/pytest-f6b7b451e58e.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/api-stack-scrapers-last-imports.test.ts",
+          "name": "the scrapers API reads the last-run watermarks > touches voc-watermarks in no other statement",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/162",
+          "accepted_at": "5341ee683",
+          "digest": "7683926146328167c665f9a4e11a39dc2afa93b3aefae6b74375ee138900a9c4",
+          "verdict": "docs/test-verdicts/7.253.00/vitest-84dc5abc257b.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_connector_last_import.py::TestTheListings::test_a_workspaces_listing_reads_its_own_keys_through_the_real_wiring",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/162",
+          "accepted_at": "5341ee683",
+          "digest": "dc84bfb4ee644a24f711daf13555b13d1ee956fca28a0ab0ade616c7d3b056e2",
+          "verdict": "docs/test-verdicts/7.253.00/pytest-fe202c68c2be.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "live-only",
+        "reason": "No page shows the field yet (the scrapers page reads neither), and the assistant's use of it is a model's answer; the dev mock's /chat/stream runs no real tool. A live check closes it: on b-, GET /scrapers/connectors as a member answers each connector's last_import_at (a scheduled one too), and the chat asked when a connector last imported names that time.",
+        "proposed_by": "voc-mp-c/author",
+        "reviewed_by": "voc-eval/165",
+        "reviewed_at": "ddfc6c064"
+      }
     }
   ]
 }

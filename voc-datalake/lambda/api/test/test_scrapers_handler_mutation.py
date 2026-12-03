@@ -877,3 +877,10 @@ class TestAnalyzeUrl:
                 patch.object(h, '_fetch_html') as fetch, pytest.raises(ValidationError, match='Blocked'):
             h.analyze_url_work({'url': 'https://a.example/'})
         fetch.assert_not_called()
+
+
+def test_a_save_never_stores_the_listings_last_run(save, store):
+    """A scraper's ``last_run`` is the listing's (its _last_run watermark, 7.253.00), stripped as ``etag`` is."""
+    status, _ = save({'id': 's1', 'last_run': '2026-12-02T06:00:00+00:00'})
+    assert status == 200
+    assert _written_configs(store.put) == [{'id': 's1'}]

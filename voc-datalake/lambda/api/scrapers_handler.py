@@ -83,12 +83,13 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import assist_jobs, config_write_guard
 from shared.api import api_handler, create_api_resolver, get_caller_subject
-from shared.app_connector_listing import CONNECTOR_SOURCES, connectors_in_secret
-from shared.aws import get_secrets_client, get_ssm_client, put_secret_json
+from shared.app_connector_listing import CONNECTOR_SOURCES, connector_configs, connector_view
+from shared.aws import get_dynamodb_resource, get_secrets_client, get_ssm_client, put_secret_json
+from shared.connector_last_import import WATERMARK_PARTITION_KEY, last_imports, last_run_key
 from shared.exceptions import ApiError, ServiceError, ValidationError
 from shared.http_utils import MAX_PAGE_BYTES
 from shared.ids import timestamped_id
-from shared.ingest_tables import table_view
+from shared.ingest_tables import ingest_table, table_view
 from shared.logging import logger, tracer
 from shared.producer_labels import normalise_label_fields
 from shared.radar_brands import radar_brand_setting
@@ -115,7 +116,7 @@ from shared.web_review_methods import methods_answer
 from shared.workspace_plugin_store import CredentialsStore, StoreClients
 from shared.workspace_request import ResolvedRoutes
 from shared.workspace_routing import workspace_payload
-from shared.ws_repo import WorkspaceScope
+from shared.ws_repo import UnprocessedKeysError, WorkspaceScope
 
 secretsmanager = get_secrets_client()
 ssm = get_ssm_client()
@@ -281,8 +282,9 @@ def list_scrapers():
         # error's text names the resource, the account and the role.
         logger.warning('Could not read scraper configs', extra={'error_type': type(e).__name__})
         return {'scrapers': []}
-    # Each with its computed `etag`, the version a save's `base_etag` names.
-    return {'scrapers': [config_write_guard.with_etag(c) for c in configs]}
+    # Each with its computed `etag`, the version a save's `base_etag` names, then (outside it) its last run.
+    listed = [config_write_guard.with_etag(c) for c in configs]
+    return {'scrapers': _with_last_import(listed, [(WEBSCRAPER_PLUGIN, c) for c in listed], LAST_RUN_FIELD)}
 
 
 # --- Bounds on the save route ---------------------------------------------------
@@ -395,6 +397,8 @@ def _validated_scraper(body: object, scope: WorkspaceScope | None = None) -> dic
         raise ValidationError('Scraper config must be an object')
     # A record sent back as it was read carries its computed `etag`: never stored.
     scraper = config_write_guard.without_etag(scraper)
+    # Its last run is the listing's too (a watermark), never stored.
+    scraper.pop(LAST_RUN_FIELD, None)
     error = _scraper_shape_error(scraper) or scraper_url_error(scraper, validate_url)
     if error is not None:
         raise ValidationError(error)
@@ -553,7 +557,38 @@ def list_app_connectors():
     except (ClientError, BotoCoreError, ValueError, TypeError, AttributeError) as e:
         logger.warning('Could not read app connector configs', extra={'error_type': type(e).__name__})
         return {'connectors': []}
-    return {'connectors': connectors_in_secret(secrets)}
+    pairs = connector_configs(secrets)
+    return {'connectors': _with_last_import([connector_view(source, config) for source, config in pairs], pairs,
+                                            LAST_IMPORT_FIELD)}
+
+
+#: The listing-only fields of when each scraper and connector last imported (shared/connector_last_import.py).
+LAST_RUN_FIELD = 'last_run'
+LAST_IMPORT_FIELD = 'last_import_at'
+
+
+def _watermarks(scope: WorkspaceScope | None) -> Any:
+    """voc-watermarks in the request's scope, through the workspace layer (None when the Lambda has no
+    WATERMARKS_TABLE: the field is then left out)."""
+    name = os.environ.get('WATERMARKS_TABLE', '')
+    return ingest_table(scope, get_dynamodb_resource(), name, key=WATERMARK_PARTITION_KEY) if name else None
+
+
+def _with_last_import(views: list[Any], configs: list[tuple[str, Any]], field: str) -> list[Any]:
+    """``views`` each with ``field``: its config's ``_last_run`` watermark in the request's scope (an ISO time), null
+    with none; unchanged when the Lambda has no watermarks table or the read fails or leaves keys unprocessed (logged
+    by its type), and a view that is not an object unchanged, so the listing never fails on it."""
+    table = _watermarks(_request.scope())
+    if table is None:
+        return views
+    keys = [last_run_key(source, config) for source, config in configs]
+    try:
+        found = last_imports(table, [(source, key) for (source, _), key in zip(configs, keys, strict=True) if key is not None])
+    except (ClientError, BotoCoreError, UnprocessedKeysError) as e:
+        logger.warning('Could not read the last imports', extra={'error_type': type(e).__name__})
+        return views
+    return [{**view, field: None if key is None else found.get((source, key))} if isinstance(view, dict) else view
+            for view, (source, _), key in zip(views, configs, keys, strict=True)]
 
 
 def _aggregates() -> Any:

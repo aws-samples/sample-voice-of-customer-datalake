@@ -43,6 +43,17 @@ import { appVersion } from '../utils/connector-version';
 import { grantSilverHistoryPut, grantWorkspaceSilverHistoryPut } from '../utils/silver-history-grants';
 import { INBOUND_EMAIL_RULE_BASE_NAME, inboundEmailSettingsEnv } from '../utils/inbound-email';
 
+/**
+ * The `_last_run` watermark keys the scrapers API reads (lambda/shared/connector_last_import.py `last_run_key`), the
+ * deployment's and a workspace's (`WS#{ws}#…`): app reviews by app name, a review page by `target_{id}`, a web
+ * scraper by `scraper_{id}`. Nothing else of voc-watermarks.
+ */
+export const LAST_RUN_WATERMARK_KEYS = [
+  'app_reviews_ios#*_last_run', 'app_reviews_android#*_last_run', 'web_reviews#target_*_last_run', 'webscraper#scraper_*_last_run',
+  'WS#*#app_reviews_ios#*_last_run', 'WS#*#app_reviews_android#*_last_run', 'WS#*#web_reviews#target_*_last_run',
+  'WS#*#webscraper#scraper_*_last_run',
+] as const;
+
 export interface DataLambdas {
   /** Every plugin manifest on disk (enabled or not) — the webhooks read the enabled subset. */
   allPlugins: PluginManifest[];
@@ -283,6 +294,20 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
     resources: [functionArnByName(ctx, webscraperFunctionName)],
   }));
   grantClaudeModels(scrapersRole, 'invoke');
+  // When each connector and scraper last imported, scheduled or manual (GET /scrapers/connectors `last_import_at`,
+  // GET /scrapers `last_run`; lambda/shared/connector_last_import.py): their `_last_run` watermarks only, by name
+  // (voc-watermarks is VocCoreStack's), the deployment's and each workspace's keys (`WS#*`: which workspace is the
+  // route's, read through the workspace layer in the request's scope). Read-only; the table's key is the stack's own,
+  // which the role already uses.
+  const watermarksTableName = ctx.uniqueName('voc-watermarks');
+  scrapersRole.addToPolicy(new iam.PolicyStatement({
+    sid: 'ScrapersLastImports', actions: ['dynamodb:BatchGetItem'],
+    resources: [stack.formatArn({ service: 'dynamodb', resource: 'table', resourceName: watermarksTableName })],
+    conditions: {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...LAST_RUN_WATERMARK_KEYS] },
+      Null: { 'dynamodb:LeadingKeys': 'false' },
+    },
+  }));
   // No Marketplace grant: the scrapers API invokes only allowlisted TEXT models,
   // never the Marketplace-listed image model (lib/stacks/api-marketplace.ts).
 
@@ -306,7 +331,7 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
     timeout: cdk.Duration.seconds(120),
     memorySize: 1536, // CPU-bound: memory buys vCPU; keep CPU <= 60% of the share
     environment: { SECRETS_ARN: secretsArn, AGGREGATES_TABLE: aggregatesTable.tableName, WEBSCRAPER_FUNCTION_NAME: webscraperFunctionName, ALLOWED_ORIGIN: allowedOrigin, POWERTOOLS_SERVICE_NAME: 'voc-scrapers-api', LOG_LEVEL: 'INFO', JOBS_TABLE: jobsTable.tableName, [ASSIST_WORKER_ENV]: scrapersWorkerName,
-      ...scrapersWorkspaceEnv, ...scrapersWorkspaceSecretsEnv },
+      WATERMARKS_TABLE: watermarksTableName, ...scrapersWorkspaceEnv, ...scrapersWorkspaceSecretsEnv },
     layers: [apiLayer],
     logGroup: ctx.logGroup('ScrapersApiLogs', ctx.uniqueName('voc-scrapers-api')),
   };

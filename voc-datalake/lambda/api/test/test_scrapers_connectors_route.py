@@ -10,7 +10,7 @@ from unittest.mock import patch
 from botocore.exceptions import ClientError
 
 from scrapers_handler import lambda_handler
-from shared.app_connector_listing import CONNECTOR_FIELDS, connectors_in_secret
+from shared.app_connector_listing import CONNECTOR_FIELDS, connector_configs
 
 USER = {'sub': 'user-1', 'email': 'user@example.com', 'cognito:groups': 'users'}
 SECRET = {
@@ -66,6 +66,6 @@ def test_a_malformed_scraper_list_does_not_hide_the_connectors(api_gateway_event
 
 
 def test_a_source_whose_value_is_not_a_json_list_is_skipped():
-    assert connectors_in_secret({'app_reviews_ios_configs': '{"id": "x"}', 'web_reviews_configs': 'not json'}) == []
-    assert connectors_in_secret({}) == []
+    assert connector_configs({'app_reviews_ios_configs': '{"id": "x"}', 'web_reviews_configs': 'not json'}) == []
+    assert connector_configs({}) == []
     assert 'radar_brand' in CONNECTOR_FIELDS

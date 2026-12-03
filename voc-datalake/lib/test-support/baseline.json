@@ -2,7 +2,7 @@
   "description": "Fingerprint of the no-prefix synth. Regenerate with npx ts-node scripts/generate-baseline.ts ONLY for a change intended to alter the default templates — see the script header.",
   "stacks": {
     "VocApiStack": {
-      "templateSha256": "aa099f7d16cc27b29c26a6cd185c4a006db80c669a92f60597cc9a18f683145f",
+      "templateSha256": "7b215e26bb19001cc7f624b30997e8bb86d7a5d33f0910b0b88231f2939d5036",
       "names": {
         "physicalNames": [
           "AWS::ApiGateway::Authorizer Name = voc-board-authorizer",
@@ -82,6 +82,7 @@
         "exportNames": [],
         "policyResources": [
           "arn:aws:cloudwatch:us-east-1:111111111111:alarm:voc-alerts-<AWS::AccountId>-<AWS::Region>-*",
+          "arn:aws:dynamodb:us-east-1:111111111111:table/voc-watermarks-<AWS::AccountId>-<AWS::Region>",
           "arn:aws:events:us-east-1:111111111111:rule/voc-ingest-app_reviews_android-schedule-<AWS::AccountId>-<AWS::Region>",
           "arn:aws:events:us-east-1:111111111111:rule/voc-ingest-app_reviews_ios-schedule-<AWS::AccountId>-<AWS::Region>",
           "arn:aws:events:us-east-1:111111111111:rule/voc-ingest-github_issues-schedule-<AWS::AccountId>-<AWS::Region>",
@@ -182,13 +183,14 @@
           "SYSTEM_API_ACCESS_LOG_GROUP = /aws/apigateway/voc-analytics-api-<AWS::AccountId>-<AWS::Region>",
           "SYSTEM_LOG_GROUP_PATTERN = /aws/lambda/voc-*-<AWS::AccountId>-<AWS::Region>",
           "SYSTEM_WORKFLOW_LOG_GROUP_PATTERN = /aws/stepfunctions/voc-*-<AWS::AccountId>-<AWS::Region>",
+          "WATERMARKS_TABLE = voc-watermarks-<AWS::AccountId>-<AWS::Region>",
           "WEBSCRAPER_FUNCTION_NAME = voc-ingestor-webscraper-<AWS::AccountId>-<AWS::Region>",
           "WORKSPACE_PARAMETER_PREFIX = /voc/ws"
         ]
       }
     },
     "VocCoreStack": {
-      "templateSha256": "478b1854b28fafc4ed2ea65e47369deee5a4b620c68964832ee77bda9335cd70",
+      "templateSha256": "ec24b5529739107dc57a7c480074d6289c6db822bb51b12f0d6eff9afa2163bf",
       "names": {
         "physicalNames": [
           "AWS::AppSync::Api Name = voc-events-<AWS::AccountId>-<AWS::Region>",
@@ -290,7 +292,7 @@
       }
     },
     "VocIngestionStack": {
-      "templateSha256": "05369c7429c74f545f42768374667025909c463f73f57f9b935fe067f5c4ca76",
+      "templateSha256": "02de75cd3d3584df5280c9298f6c4f02d0639d2d766cdb733b3fefcde31a0b57",
       "names": {
         "physicalNames": [
           "AWS::BedrockAgentCore::BrowserCustom Name = voc_web_reviews",
@@ -361,7 +363,7 @@
       }
     },
     "VocProcessingStack": {
-      "templateSha256": "757806970c92e262f59859a26f1f65e8bdb495f3a2a97446dec1b4fe23d30fd4",
+      "templateSha256": "a484ac6cf2906b16e8c84ab12f4f6209212bafa3e69deef9d8e46a68bdf4964d",
       "names": {
         "physicalNames": [
           "AWS::Events::Rule Name = voc-adoption-rollup-schedule-<AWS::AccountId>-<AWS::Region>",

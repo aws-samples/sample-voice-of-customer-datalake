@@ -422,6 +422,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # BatchGetItem's one bounded helper (MCP tokens, projects); the layer's `batch_get_item` is the workspace's.
     'lambda/shared/batch_get.py': (0, {'batch': 1, 'meta.client': 1}),
     'lambda/shared/cloudfront_signing.py': (3, {'generate_presigned_url': 1}),
+    # 7.253.00: the connectors' and scrapers' last-run read, its deployment-wide batch read (a workspace's goes through
+    # its own view, uncounted).
+    'lambda/shared/connector_last_import.py': (2, {'batch': 1}),
     'lambda/shared/csv_dataset_plan.py': (2, {'batch': 1, 'meta.client': 1}),
     'lambda/shared/data_version.py': (2, {'batch': 1, 'meta.client': 1}),
     'lambda/shared/design_assets.py': (3, {'put_object': 1}),

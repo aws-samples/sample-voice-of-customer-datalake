@@ -18,6 +18,86 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.253.00] - 2026-12-03
+
+Each app connector, review page and web scraper now says when a run last finished reading it, scheduled or by hand:
+`last_import_at` on `GET /scrapers/connectors` and `last_run` on `GET /scrapers`, read from the ingestor's `_last_run`
+watermark in the request's scope (a workspace's own). Before, a scheduled run of these four plugins left no record any
+route answered: it writes no `SOURCE_RUN#` row (plugins/_shared/base_ingestor.py: only a run with an execution id
+does), so "when did X last import?" could not be answered for one that only imports on its schedule (the owner's
+question, found with the chat's setup reads). The assistant's `list_scrapers` passes both on.
+
+### What the watermark says
+
+When a run last finished reading that source, whatever it found: app reviews at the end of a collection, even with no
+new review, never after a failed one (plugins/_shared/app_reviews_utils.py); a web scraper after its pages, even when
+every page failed (plugins/webscraper/ingestor/handler.py); a review page after any read, a blocked or empty one too
+(plugins/web_reviews/ingestor/handler.py). Never when a run skips the source as not due, manual-only or disabled. The
+run's outcome is the scraper's status or the source's run row. The assistant's description says so.
+
+### Added
+
+- `lambda/shared/connector_last_import.py`: each config's `_last_run` key as its ingestor writes it (app reviews
+  `{app_name}_last_run`, the name stripped; a review page `target_{id}_last_run`, a whole-number id too, or the
+  stripped URL's hash; a web scraper `scraper_{id}_last_run`), read through the workspace layer
+  (`shared/ingest_tables.py` `ingest_table`: a workspace's view refuses a key outside it) in BatchGetItems of up to 100
+  keys with the layer's jittered backoff (`shared/batch_get.py`), each projected to its key and value, eventually
+  consistent; a key with no row answers None; keys left unprocessed raise `UnprocessedKeysError`, never a None; a key
+  not ending `_last_run` is refused.
+- `DeploymentTable.batch_get_item` (`shared/ingest_tables.py`), the deployment path's twin of
+  `WorkspaceTable.batch_get_item`.
+- `GET /scrapers/connectors` `last_import_at` (null: no watermark, so never read by a run) and `GET /scrapers` `last_run`,
+  for every member as the rest of each listing. The field is left out when the Lambda has no watermarks table, the read
+  fails or keys stay unprocessed (logged by its type), and a scraper entry that is not an object is listed as it was, so
+  the listing never fails on it; `last_run` stays outside a scraper's `etag`, and a save strips it, as it strips `etag`.
+- The scrapers role reads voc-watermarks by name (VocCoreStack's table, as the engineering readiness read does):
+  BatchGetItem, held by `dynamodb:LeadingKeys` to the `_last_run` keys of the four plugins, the deployment's and any
+  workspace's (`LAST_RUN_WATERMARK_KEYS`, `lib/stacks/api-data-lambdas.ts`; which workspace is the route's, through the
+  layer in the request's scope); `WATERMARKS_TABLE`.
+
+### Changed
+
+- The assistant's `list_scrapers` passes each connector's `last_import_at` (and each scraper's `last_run`, listed
+  before but never filled) and says what they mean: when a run last finished reading it, whatever it found; absent =
+  never, or not known.
+
+### Load (S1)
+
+- The Scrapers page reads `GET /scrapers`, so each page load now makes one BatchGetItem of its scrapers' keys;
+  `GET /scrapers/connectors` is read by the assistant's `list_scrapers` only, one BatchGetItem of its connectors' keys.
+  Up to 100 keys a request, with the layer's retries of unprocessed keys. No new route, table, key or index.
+
+### Tests
+
+- `lambda/api/test/test_connector_last_import.py` (new): each key as its ingestor writes it (a whole-number id, a
+  stripped URL), none for a config its ingestor names nothing for or one that is not an object; the deployment's keys
+  and a workspace's own through the layer, never the deployment's from a workspace; a key with no row null; batches of
+  100 and an unprocessed key asked again; keys left unprocessed raise; another key refused; the two listings' fields
+  (outside the etag, pinned; a non-object entry listed as it was), left out with no table, on a failed read and on keys
+  left unprocessed; a save never stores `last_run`.
+- `lib/stacks/api-stack-scrapers-last-imports.test.ts` (new): the grant (BatchGetItem, the `_last_run` keys), no other
+  statement on voc-watermarks, and `WATERMARKS_TABLE`.
+- `lambda/stream/src/assistant/tools/server/list-scrapers-last-import.test.ts` (new): both fields passed through, a
+  never left out (the connector half red before); `workspace.mutation.test.ts`: the tool's description.
+
+### Open
+
+- The chat's `list_source_runs` (7.247.00's working commits, not yet on origin) gets its note and guidance pointing at
+  these fields once both are on origin.
+- `github_issues`' scheduled imports are still unanswered: it writes no `_last_run` (its `repo#{repo}` rows carry an
+  `updated_at`, which could answer it); `s3_import` and `synthetic_reviews` have no schedule.
+- The Scrapers page shows neither field yet.
+- An eval case, a source with only scheduled imports answering when it last ran, comes with the eval harness.
+
+### Tenet check
+
+- **Advanced:** 3 (asked when something last ran, the assistant can say it for a scheduled source too, and what it
+  means); D8 (a workspace's watermarks are read only through its own view of the table, which refuses any other key).
+- **Held:** 6 (one read-only grant, held to the `_last_run` keys; one BatchGetItem per listing and 100 keys); 4 (writes
+  unchanged).
+- 1, 2, 5, 7, D1-D7 untouched.
+- **What it is not:** no change to when an ingestor runs, nor to what it writes.
+
 ## [7.252.00] - 2026-12-03
 
 Tests only, no behaviour change: two plan-conductor tests that could not fail the way they should now do (7.246.00's

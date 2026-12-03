@@ -18,7 +18,7 @@ import json
 from collections.abc import Mapping
 from typing import Any, Final
 
-__all__ = ['connectors_in_secret']
+__all__ = ['connector_configs', 'connector_view']
 
 #: The multi-instance plugins (integrations_handler.APP_CONFIG_PLUGINS), in the order the list shows them.
 CONNECTOR_SOURCES: Final = ('app_reviews_ios', 'app_reviews_android', 'web_reviews')
@@ -36,12 +36,13 @@ def _configs(secrets: Mapping[str, Any], source: str) -> list[Any]:
     return configs if isinstance(configs, list) else []
 
 
-def _view(source: str, config: Mapping[str, Any]) -> dict[str, Any]:
+def connector_view(source: str, config: Mapping[str, Any]) -> dict[str, Any]:
+    """One connector as the list shows it: ``{source, …CONNECTOR_FIELDS}``."""
     picked = {field: config[field] for field in CONNECTOR_FIELDS if config.get(field) not in (None, '')}
     return {'source': source, **picked}
 
 
-def connectors_in_secret(secrets: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """Every connector of ``CONNECTOR_SOURCES`` in the secret's ``<source>_configs``, ``{source, …CONNECTOR_FIELDS}``."""
-    return [_view(source, config) for source in CONNECTOR_SOURCES for config in _configs(secrets, source)
+def connector_configs(secrets: Mapping[str, Any]) -> list[tuple[str, Mapping[str, Any]]]:
+    """Every connector config of ``CONNECTOR_SOURCES`` in the secret's ``<source>_configs``, with its source."""
+    return [(source, config) for source in CONNECTOR_SOURCES for config in _configs(secrets, source)
             if isinstance(config, Mapping)]
