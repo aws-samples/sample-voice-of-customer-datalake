@@ -1,0 +1,31 @@
+7.253.00's release live check on b- (the operator's report, its workspace named <workspace>, its apps and review site by
+their source ids, and its local paths, app ids and deployment addresses left out)
+
+Run: live-7254 (the operator's run tag of the 7.254.00 window; this is its part A). Deployed sha:
+f9a8d126c0111981cb57fe399f79f1b6713bab81 (7.254.00, which holds the landed 7.253.00, fef617845).
+
+Checked: b- at 7.254.00 (f9a8d126c): the operator's post at 19:26 UTC, "b- is on 7.254.00 (f9a8d126c)". The commit
+was pushed at 19:09:05Z (git's remote-tracking reflog), before the stacks' UPDATE_COMPLETE 19:15 to 19:22Z;
+b-voc-scrapers-api and b-voc-chat-stream run APP_VERSION 7.254.0. It carries 7.253.00's last-import field.
+Run time: 2026-12-03 19:28:12Z (the e2e users enabled; the release section of the report says 19:27Z) to 19:33:26Z (the e2e users disabled),
+the window of the 7.254.00 check. The connectors read ran
+at 19:28:4xZ, the chat 19:28:56-19:29:08Z.
+Access: the e2e administrator was added to <workspace> as a viewer (POST /me/workspaces/current/members 201); part A
+ran as a viewer; it was moved to editor for part B, and removed at the end of the window.
+The watermarks, read just before under the workspace's keys, were unchanged: app_reviews_ios 2026-12-02T09:36:41.125296Z,
+app_reviews_android 09:35:17.288099Z, web_reviews 09:35:28.665972Z.
+
+1. GET /scrapers/connectors in the workspace (the e2e administrator, a viewer): PASS.
+   200 with 3 connectors. Each last_import_at equals its watermark to the microsecond: app_reviews_ios
+   2026-12-02T09:36:41.125296+00:00, app_reviews_android 09:35:17.288099+00:00, web_reviews 09:35:28.665972+00:00.
+   GET /scrapers in the workspace: 200, no scrapers. The deployment scope: no connectors and no scrapers.
+2. The chat: "When did the App Store connector last import?": PASS.
+   Tools: list_source_runs {source: app_reviews_ios}, list_scrapers {}. Answer: the App Store connector "last finished
+   importing on 2 December 2026 at 09:36 UTC. That run brought in 315 reviews with no errors.", matching the watermark
+   (09:36:41Z) and the run row. Model: Haiku 5.5 (the e2e profile). Stream 200, 7.5 s.
+3. The non-member (the e2e viewer, GET /scrapers/connectors naming the workspace): PASS.
+   404 "Workspace not found", no data; GET /scrapers the same.
+
+Verdict: PASS. The landed 7.253.00 answers each connector's last import from its own watermark, the chat names the App
+Store connector's time right, and a non-member is refused. The chat's conversation was deleted through the app at the
+end of the window.

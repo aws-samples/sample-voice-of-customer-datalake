@@ -13646,6 +13646,30 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.257.01",
+      "aliases": [
+        "7.257.1"
+      ],
+      "title": "Records only, no product change: 7.253.00's live verdict closes its end-to-end layer, and its owner-approved gap ends.",
+      "source": {
+        "changelog": "7.257.01",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Records only: 7.253.00's live verdict and its evidence, the removal of its owner-gap.md, the CHANGELOG, the version files and the CDK baseline's template hashes. No production code, test, route, stack or stored data changes, in any layer.",
+        "proposed_by": "voc-lead-3h/live-7253",
+        "reviewed_by": "voc-eval/171",
+        "reviewed_at": "34553b2ae"
+      },
+      "uncertain": "a patch release that names no fix"
     }
   ]
 }

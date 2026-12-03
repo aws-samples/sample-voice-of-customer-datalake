@@ -18,6 +18,39 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.257.01] - 2026-12-03
+
+Records only, no product change: 7.253.00's live verdict closes its end-to-end layer, and its owner-approved gap ends.
+
+### Changed
+
+- **7.253.00's e2e layer is closed by its live verdict** (`docs/test-verdicts/7.253.00/live-verdict.md`), in place of
+  the owner-approved gap it landed with. b- ran 7.254.00 (f9a8d126c, which holds the landed 7.253.00, fef617845: the
+  operator's post at 19:26 UTC; pushed at 19:09, before the stacks' UPDATE_COMPLETE 19:15-19:22Z; the scrapers API
+  and the chat stream at APP_VERSION 7.254.0), and the operator checked it, run live-7254, 2026-12-03 19:28-19:29 UTC:
+  - a member's `GET /scrapers/connectors` answered each connector's `last_import_at` equal to its watermark, to the
+    microsecond; `GET /scrapers` answered no scrapers;
+  - the chat, asked when the App Store connector last imported, named 2 December 2026 at 09:36 UTC, as the watermark and
+    the run row hold;
+  - a non-member got 404 "Workspace not found" on both listings, with no data.
+
+  The run's output is `docs/live-checks/7.253.00/b-live-7254-release.txt`, with the workspace's name, the apps' and the
+  review site's names, app ids, local paths and deployment addresses left out. Not exercised live (none exist): a
+  connector with no watermark and a scraper's `last_run`, each pinned by an accepted unit test; and a scheduled run,
+  which no accepted test or live run covers: it rests on the one `_last_run` watermark each ingestor writes at the end
+  of a run, whatever started it (`voc-datalake/plugins/_shared/app_reviews_utils.py` for the apps), which a suite test
+  registered under no item asserts for a scheduled app run.
+- **Open:** register the suite's scheduled-run test of that write (`voc-datalake/plugins/_shared/test/test_app_reviews_utils_mutation.py::TestScheduledRunWatermarks::test_new_reviews_advance_the_watermark_and_are_counted`, run in validate, registered under no item) under 7.253.00 or a follow-up, so the scheduled case rests on an accepted test (the evaluator's suggestion).
+- `docs/test-verdicts/7.253.00/owner-gap.md` is removed here, as the gate requires once the live verdict holds (git
+  keeps it at fef617845). The gap lasted from the landing to this record, the same day.
+
+### Tenet check
+
+- Advanced: D4 (the release's end-to-end proof is now a run of a deploy that holds it, named by its sha and output).
+  Held: D1 (the gap's record removed, kept in git's history), 4 (the gate's own rule decides it). 1-3, 5-7, D2, D3 and
+  D5-D8 untouched (no product change). What it is not: no change to the gate, the runtime or the records of any other
+  item.
+
 ## [7.257.00] - 2026-12-03
 
 An eval case set in a workspace now runs as a member of it. The runner gave the assistant runtime no session store, so
