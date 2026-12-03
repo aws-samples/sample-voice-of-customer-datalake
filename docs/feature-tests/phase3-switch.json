@@ -10492,9 +10492,9 @@
           "file": "voc-datalake/lambda/stream/src/evals/cases.test.ts",
           "name": "the eval cases on their recorded models > each eval case keeps every rule that applies to it",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/154",
-          "accepted_at": "f4fd28f5a",
-          "digest": "2be7756abacfb9ffadadde6966dcec990474ea30fa7b4b06aa985e087d76c7c2",
+          "accepted_by": "voc-eval/167",
+          "accepted_at": "f9a8d126c",
+          "digest": "bcbb6d72f4d074832024f2a97383a429a23d7332c94bab76449f5a98083b09af",
           "verdict": "docs/test-verdicts/7.242.00/vitest-df4328eef92e.md",
           "rejections": []
         }
@@ -12751,6 +12751,59 @@
         "reviewed_by": "voc-eval/166",
         "reviewed_at": "fef617845"
       }
+    },
+    {
+      "id": "7.255.00",
+      "aliases": [
+        "7.255.0"
+      ],
+      "title": "The eval harness can make a case's lookup fail as the backend fails it, and a new case pins what a build request should do then: propose the one plan on its first turn, the error quoted.",
+      "source": {
+        "changelog": "7.255.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/route-error.test.ts",
+          "name": "a case route that fails > rejects with the AssistantToolError its $error names, as the backend does, and is no harness error",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/167",
+          "accepted_at": "f9a8d126c",
+          "digest": "117096a4a86634dd40573c8199c7e87e03b322707d9cf1f5a0c4611ee6bb2967",
+          "verdict": "docs/test-verdicts/7.255.00/vitest-dc87202bf663.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/route-error.test.ts",
+          "name": "a case route that fails > refuses a case whose $error is malformed (an unknown code, no message), naming the case",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/167",
+          "accepted_at": "f9a8d126c",
+          "digest": "117096a4a86634dd40573c8199c7e87e03b322707d9cf1f5a0c4611ee6bb2967",
+          "verdict": "docs/test-verdicts/7.255.00/vitest-6443f17ceb35.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/route-error.test.ts",
+          "name": "the case whose lookup of the sources fails > fails its lookup of the existing sources for real, and still proposes the one plan on the first turn, the error quoted",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/167",
+          "accepted_at": "f9a8d126c",
+          "digest": "117096a4a86634dd40573c8199c7e87e03b322707d9cf1f5a0c4611ee6bb2967",
+          "verdict": "docs/test-verdicts/7.255.00/vitest-7595385794fe.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

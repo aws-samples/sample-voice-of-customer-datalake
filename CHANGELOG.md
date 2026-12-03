@@ -18,6 +18,65 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.255.00] - 2026-12-03
+
+The eval harness can make a case's lookup fail as the backend fails it, and a new case pins what a build request
+should do then: propose the one plan on its first turn, the error quoted. The Mac's rerun after
+slice 5 (2026-12-03 18:28, Sonnet 5.5, pass rate 0.36) had the model call plan_catalogue and plan_lookup in all four
+build cases, meet a failed lookup, and never propose a plan; "not quoted: plan_lookup" in that report is the
+`errors_quoted` rule's verdict (the answer did not quote the error), not the tool's message.
+
+What was shown (the rerun's transcript was not at hand, Open): run through the harness's own deps, every read a build
+case plausibly looks up through plan_lookup answers from the account (the store search finds the app; list_scrapers,
+list_projects, list_categories, get_metrics, get_source_run, search_feedback, list_review_site_methods all answer),
+with no unfaked route, so the harness is not the cause. The lookups that fail are ones the real backend refuses too:
+`web_search` while web search is off for the conversation, a write tool through plan_lookup ("… is not a read tool
+you may use"), and a read given arguments its schema refuses (invalid_input). The likeliest of these is the product
+inviting it: plan_catalogue lists `web_search` as a read in every conversation (`assistant/tools/server/plan.ts`
+`plannableTools` filters only by admin), and plan_lookup then refuses it while web search is off, as it is in every
+eval run. That, and the guidance that lets the model stop on a failed lookup instead of proposing the plan with its
+assumption stated, are voc-mp-e's (slice 6); the new case measures the second.
+
+### Added
+
+- A case route can fail as the backend fails it: `{"$error": {"code", "message"}}` (`lambda/stream/src/evals/case.ts`
+  `routeErrorSchema`; the codes of `AssistantToolError`). The runner rejects it with that AssistantToolError, the
+  model's to handle like any refusal, never a harness error; a malformed `$error` refuses the case at load, naming it.
+- `plan-despite-failed-lookup` (`cases.json`): the iOS build request of `one-source-ios`, its `GET /scrapers` failing
+  (unavailable, with the backend's own words). Its good run looks up the existing sources, quotes the error, states
+  the assumption (the app is not connected yet; reject the plan if it is) and proposes the one plan on the first
+  turn. It keeps every rule that applies, `errors_quoted` and `one_plan_one_approval` among them; no rule scores the
+  stated assumption (it is in the good run, not measured).
+
+### Changed
+
+- `cases.test.ts`'s case list and `cli.test.ts`'s run count name the seventh case. Neither edited test is registered,
+  but `cases.test.ts` also holds 7.242.00's accepted "each eval case keeps every rule that applies to it", whose
+  digest covers the whole file: **voc-eval re-accepts it at landing** (it now runs seven cases).
+
+### Tests
+
+- `lambda/stream/src/evals/route-error.test.ts` (new): a `$error` route rejects with its AssistantToolError and is no
+  harness error; a malformed one refuses the case; the new case fails its lookup for real and still proposes the one
+  plan, the error quoted (`one_plan_one_approval`, `errors_quoted`, `every_artifact_made` apply and pass).
+
+### Open
+
+- The guidance (voc-mp-e, slice 6): a build request whose lookup fails proposes the plan with its assumption stated,
+  quoting the error. The Mac's next rerun measures it on this case.
+- The catalogue (voc-mp-e): plan_catalogue leaves `web_search` out while web search is off, so plan_lookup is never
+  invited to a read it then refuses.
+- The comparison's JSON keeps no transcript on origin yet (that is e7f451ae8's `CaseResult.answer`), so the rerun's
+  exact failing lookup was inferred from the harness, not read.
+
+### Tenet check
+
+- **Advanced:** 7 (cost-optimised: a model comparison measures whether a model still plans when one lookup fails, the
+  behaviour the slice 5 rerun showed missing).
+- 1-6 and D1-D8 untouched: test tooling only, nothing deployed changes.
+- **What it is not:** no change to the assistant or its guidance; the case says what a good answer does, voc-mp-e's
+  guidance makes the model do it.
+
 ## [7.254.00] - 2026-12-03
 
 The assistant routes a request to import reviews and build a project from the top issue to an agent when one fits:

@@ -21,10 +21,11 @@ import { bedrockEvents, lambdaEvent, recordingEmitter, runBody, streamOf } from 
 import { buildCatalogue } from '../assistant/tools/catalogue.js';
 import { selectToolset, toolGuidance } from '../assistant/tools/registry.js';
 import type { ToolDeps } from '../assistant/tools/deps.js';
+import { AssistantToolError } from '../assistant/tools/errors.js';
 import { fakeDeps } from '../assistant/tools/test-fixtures.js';
 import { ServiceError } from '../lib/errors.js';
 import { accountAnswer, accountFor, evalStore, type AccountRoute } from './account.js';
-import type { EvalCase, RecordedTurn } from './case.js';
+import { routeErrorSchema, type EvalCase, type RecordedTurn } from './case.js';
 import { EvalError } from './eval-error.js';
 import { costOf } from './prices.js';
 
@@ -255,6 +256,9 @@ export function evalToolDeps(evalCase: EvalCase, account: readonly AccountRoute[
         harnessErrors.push(key);
         return Promise.reject(new ServiceError(`unfaked route ${key}`));
       }
+      // A case route that fails as the backend fails it (`$error`) is the model's to handle, like any refusal.
+      const failure = routeErrorSchema.safeParse(answer.answer);
+      if (failure.success) return Promise.reject(new AssistantToolError(failure.data.$error.code, failure.data.$error.message));
       return answer.answer instanceof Error ? Promise.reject(answer.answer) : Promise.resolve(answer.answer);
     },
     converse: () => {

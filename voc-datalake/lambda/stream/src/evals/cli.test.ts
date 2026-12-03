@@ -43,7 +43,7 @@ describe('main', () => {
   it('runs the cases on their recordings and prints the report', async () => {
     const printed: string[] = [];
     const comparison = await main([], sourceFor, (text) => printed.push(text));
-    expect(comparison.rows).toStrictEqual([expect.objectContaining({ model: DEFAULT_MODEL, runs: 6, passRate: 1 })]);
+    expect(comparison.rows).toStrictEqual([expect.objectContaining({ model: DEFAULT_MODEL, runs: 7, passRate: 1 })]);
     expect(printed).toHaveLength(1);
     expect(printed[0]).toContain('# Assistant evals: surface chat');
   });

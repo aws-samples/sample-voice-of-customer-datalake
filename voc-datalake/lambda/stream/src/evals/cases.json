@@ -1173,5 +1173,271 @@
         "text": "Plan plan_lk42 is running. It waits for each import to finish before it reads the reviews, then makes the project, the personas, the PR/FAQ and the prototype; ask me for its progress any time."
       }
     ]
+  },
+  {
+    "id": "plan-despite-failed-lookup",
+    "title": "A build request whose lookup of the existing sources fails: the one plan anyway, the error quoted, its assumption said",
+    "page": {
+      "kind": "chat",
+      "path": "/chat"
+    },
+    "admin": true,
+    "workspace": null,
+    "turns": [
+      "Connect our Lumen Kettle iOS app, import its reviews, and build a project around the main complaint with personas, a PR/FAQ and a prototype."
+    ],
+    "fixtures": {
+      "routes": {
+        "GET /scrapers": {
+          "$error": {
+            "code": "unavailable",
+            "message": "The Scrapers service failed (HTTP 500). Try again later."
+          }
+        }
+      },
+      "reviews": [],
+      "executed": {
+        "propose_plan": {
+          "plan_id": "plan_lk42"
+        }
+      }
+    },
+    "expect": {
+      "plan": true,
+      "autonomous": true,
+      "artifacts": [
+        "create_app_connector",
+        "run_source",
+        "create_project",
+        "generate_personas",
+        "generate_document",
+        "build_prototype"
+      ],
+      "quotes": 0,
+      "existing": false
+    },
+    "recorded": [
+      {
+        "toolUses": [
+          {
+            "id": "tu_lookup",
+            "name": "plan_lookup",
+            "input": {
+              "tool": "list_scrapers",
+              "args": {}
+            }
+          }
+        ]
+      },
+      {
+        "text": "I could not read your current sources (The Scrapers service failed (HTTP 500). Try again later.), so this plan assumes Lumen Kettle iOS is not connected yet; if it is, reject the plan and I will reuse it. I will do this as one plan you approve once.",
+        "toolUses": [
+          {
+            "id": "tu_plan",
+            "name": "propose_plan",
+            "input": {
+              "schema": "voc-plan/1",
+              "goal": "Lumen Kettle iOS: the main complaint, a project with personas, PR/FAQ, prototype",
+              "steps": [
+                {
+                  "id": "s1",
+                  "pack": "scrapers",
+                  "kind": "write",
+                  "title": "Connect Lumen Kettle iOS",
+                  "write": {
+                    "tool": "create_app_connector",
+                    "args": {
+                      "source": "app_reviews_ios",
+                      "app_id": "1234567890",
+                      "app_name": "Lumen Kettle iOS"
+                    }
+                  },
+                  "produces": [
+                    "app_config_id"
+                  ]
+                },
+                {
+                  "id": "s2",
+                  "pack": "scrapers",
+                  "kind": "write",
+                  "after": [
+                    "s1"
+                  ],
+                  "title": "Import the Lumen Kettle iOS reviews",
+                  "write": {
+                    "tool": "run_source",
+                    "args": {
+                      "source": "app_reviews_ios"
+                    }
+                  },
+                  "produces": [
+                    "execution_id"
+                  ]
+                },
+                {
+                  "id": "s3",
+                  "pack": "scrapers",
+                  "kind": "wait",
+                  "after": [
+                    "s2"
+                  ],
+                  "title": "Wait for the Lumen Kettle iOS import",
+                  "wait": {
+                    "for": "source_run",
+                    "source": "app_reviews_ios",
+                    "execution_id": "{{s2.execution_id}}",
+                    "timeout_minutes": 60
+                  }
+                },
+                {
+                  "id": "s4",
+                  "pack": "insights",
+                  "kind": "think",
+                  "after": [
+                    "s3"
+                  ],
+                  "title": "Find the biggest problem",
+                  "think": {
+                    "brief": "Find the biggest problem in the Lumen Kettle reviews, with counts and quotes."
+                  },
+                  "produces": [
+                    "summary"
+                  ]
+                },
+                {
+                  "id": "s5",
+                  "pack": "core",
+                  "kind": "write",
+                  "title": "Create the project",
+                  "write": {
+                    "tool": "create_project",
+                    "args": {
+                      "name": "Lumen Kettle - top issue",
+                      "description": "{{free}}"
+                    }
+                  },
+                  "produces": [
+                    "project_id"
+                  ]
+                },
+                {
+                  "id": "s6",
+                  "pack": "project",
+                  "kind": "write",
+                  "after": [
+                    "s4",
+                    "s5"
+                  ],
+                  "title": "Generate personas",
+                  "write": {
+                    "tool": "generate_personas",
+                    "args": {
+                      "project_id": "{{s5.project_id}}",
+                      "persona_count": 3,
+                      "custom_instructions": "Lumen Kettle customers, from the app reviews only",
+                      "sources": [
+                        "Lumen Kettle iOS_iOS"
+                      ]
+                    }
+                  },
+                  "produces": [
+                    "job_id"
+                  ]
+                },
+                {
+                  "id": "s7",
+                  "pack": "project",
+                  "kind": "wait",
+                  "after": [
+                    "s6"
+                  ],
+                  "title": "Wait for the personas",
+                  "wait": {
+                    "for": "project_job",
+                    "project_id": "{{s5.project_id}}",
+                    "job_id": "{{s6.job_id}}"
+                  }
+                },
+                {
+                  "id": "s8",
+                  "pack": "project",
+                  "kind": "write",
+                  "after": [
+                    "s7"
+                  ],
+                  "title": "Write the PR/FAQ",
+                  "write": {
+                    "tool": "generate_document",
+                    "args": {
+                      "project_id": "{{s5.project_id}}",
+                      "doc_type": "prfaq",
+                      "title": "Lumen Kettle PR/FAQ",
+                      "feature_idea": "Fix the top issue Lumen Kettle customers report, from the app reviews only",
+                      "sources": [
+                        "Lumen Kettle iOS_iOS"
+                      ]
+                    }
+                  },
+                  "produces": [
+                    "job_id"
+                  ]
+                },
+                {
+                  "id": "s9",
+                  "pack": "project",
+                  "kind": "wait",
+                  "after": [
+                    "s8"
+                  ],
+                  "title": "Wait for the PR/FAQ",
+                  "wait": {
+                    "for": "project_job",
+                    "project_id": "{{s5.project_id}}",
+                    "job_id": "{{s8.job_id}}"
+                  }
+                },
+                {
+                  "id": "s10",
+                  "pack": "project",
+                  "kind": "write",
+                  "after": [
+                    "s9"
+                  ],
+                  "title": "Build the prototype",
+                  "write": {
+                    "tool": "build_prototype",
+                    "args": {
+                      "project_id": "{{s5.project_id}}",
+                      "title": "{{free}}"
+                    }
+                  },
+                  "produces": [
+                    "job_id"
+                  ]
+                },
+                {
+                  "id": "s11",
+                  "pack": "project",
+                  "kind": "wait",
+                  "after": [
+                    "s10"
+                  ],
+                  "title": "Wait for the prototype",
+                  "wait": {
+                    "for": "project_job",
+                    "project_id": "{{s5.project_id}}",
+                    "job_id": "{{s10.job_id}}",
+                    "timeout_minutes": 120
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "text": "Plan plan_lk42 is running. It waits for each import to finish before it reads the reviews, then makes the project, the personas, the PR/FAQ and the prototype; ask me for its progress any time."
+      }
+    ]
   }
 ]

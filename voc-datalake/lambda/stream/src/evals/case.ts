@@ -11,7 +11,23 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
+import type { ToolErrorCode } from '../assistant/tools/errors.js';
 import { EvalError } from './eval-error.js';
+
+/** The codes a route's failure takes (assistant/tools/errors.ts ToolErrorCode: what the real invoker throws by status). */
+const ROUTE_ERROR_CODES = ['invalid_input', 'not_permitted', 'not_found', 'too_large', 'not_configured', 'unavailable'] as const satisfies readonly ToolErrorCode[];
+
+/** A route that fails as the backend fails it: `{"$error": {"code", "message"}}` (the `$` key no real answer has). */
+export const routeErrorSchema = z.strictObject({
+  $error: z.strictObject({ code: z.enum(ROUTE_ERROR_CODES), message: z.string().min(1) }),
+});
+
+/** A route's answer: as written, or, keyed `$error`, a failure that must be well formed. */
+const routeAnswerSchema = z.unknown().superRefine((answer, refine) => {
+  if (typeof answer !== 'object' || answer === null || !('$error' in answer)) return;
+  const parsed = routeErrorSchema.safeParse(answer);
+  if (!parsed.success) refine.addIssue({ code: 'custom', message: `a $error route must be {"$error": {"code", "message"}}: ${parsed.error.message}` });
+});
 
 const toolUseSchema = z.strictObject({ id: z.string().min(1), name: z.string().min(1), input: z.record(z.string(), z.unknown()) });
 
@@ -31,8 +47,9 @@ const evalCaseSchema = z.strictObject({
   workspace: z.strictObject({ id: z.string().min(1), deployment_shared: z.boolean() }).nullable(),
   turns: z.array(z.string().min(1)).min(1),
   fixtures: z.strictObject({
-    /** The internal API's answer to each `METHOD path` a tool calls (a missing one answers as a failed call). */
-    routes: z.record(z.string(), z.unknown()),
+    /** The internal API's answer to each `METHOD path` a tool calls (a missing one answers as a failed call), or a
+     *  failure as the backend fails it (`{"$error": {"code", "message"}}`). */
+    routes: z.record(z.string(), routeAnswerSchema),
     /** The reviews a feedback search finds (their text is what a grounded answer quotes). */
     reviews: z.array(z.strictObject({ feedback_id: z.string(), source: z.string(), text: z.string().min(1) })),
     /** A source's last run as `get_source_run` reads it (`SOURCE_RUN#{source}`), by source id. */

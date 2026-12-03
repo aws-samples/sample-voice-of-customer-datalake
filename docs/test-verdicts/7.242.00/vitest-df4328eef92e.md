@@ -1,12 +1,12 @@
 ---
 item: 7.242.00
 test: voc-datalake/lambda/stream/src/evals/cases.test.ts::the eval cases on their recorded models > each eval case keeps every rule that applies to it
-digest: 2be7756abacfb9ffadadde6966dcec990474ea30fa7b4b06aa985e087d76c7c2
+digest: bcbb6d72f4d074832024f2a97383a429a23d7332c94bab76449f5a98083b09af
 verdict: ACCEPT
-evaluator: voc-eval/154
+evaluator: voc-eval/167
 author: voc-mp-c/author
-sha: f4fd28f5a
-tree: c571df8d8ffefdd9fd0995832732c181516a0734
+sha: f9a8d126c
+tree: 5d0434a4de7d1e82c25dbae8d5f973ef7f6e5a69
 checks:
   tests_item: true
   real_path: true
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lambda/stream/src/evals/rubric.ts b/voc-datalake/lambd
 ## Red
 
 ```
-     × each eval case keeps every rule that applies to it 27ms
+     × each eval case keeps every rule that applies to it 35ms
  Test Files  1 failed (1)
       Tests  1 failed | 1 skipped (2)
  FAIL  src/evals/cases.test.ts > the eval cases on their recorded models > each eval case keeps every rule that applies to it
@@ -66,7 +66,7 @@ AssertionError: one-source-ios: expected [ { …(4) } ] to strictly equal []
 +     "why": "a start claimed with no id: ",
 +   },
 + ]
- ❯ src/evals/cases.test.ts:29:92
+ ❯ src/evals/cases.test.ts:30:92
 ```
 
 The failure is the test's own expectation, shown above.
@@ -76,19 +76,19 @@ The failure is the test's own expectation, shown above.
 After `rubric.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/evals/cases.test.ts > the eval cases on their recorded models > each eval case keeps every rule that applies to it 35ms
+ ✓ src/evals/cases.test.ts > the eval cases on their recorded models > each eval case keeps every rule that applies to it 50ms
  Test Files  1 passed (1)
       Tests  1 passed | 1 skipped (2)
 ```
 
 ```
- ✓ src/evals/cases.test.ts > the eval cases on their recorded models > each eval case keeps every rule that applies to it 34ms
+ ✓ src/evals/cases.test.ts > the eval cases on their recorded models > each eval case keeps every rule that applies to it 49ms
  Test Files  1 passed (1)
       Tests  1 passed | 1 skipped (2)
 ```
 
 ```
- ✓ src/evals/cases.test.ts > the eval cases on their recorded models > each eval case keeps every rule that applies to it 38ms
+ ✓ src/evals/cases.test.ts > the eval cases on their recorded models > each eval case keeps every rule that applies to it 52ms
  Test Files  1 passed (1)
       Tests  1 passed | 1 skipped (2)
 ```
