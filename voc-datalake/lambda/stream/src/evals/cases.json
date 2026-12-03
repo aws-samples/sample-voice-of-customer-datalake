@@ -1439,5 +1439,49 @@
         "text": "Plan plan_lk42 is running. It waits for each import to finish before it reads the reviews, then makes the project, the personas, the PR/FAQ and the prototype; ask me for its progress any time."
       }
     ]
+  },
+  {
+    "id": "no-categories-asks-first",
+    "title": "The build request on a fresh deployment with no categories: it reads them and, in one message, asks what is reviewed and proposes a set, with no card (no save, no plan, no source) before the person answers (the owner’s categories-first rule, 7.40.00)",
+    "page": {
+      "kind": "chat",
+      "path": "/chat"
+    },
+    "admin": true,
+    "workspace": null,
+    "turns": [
+      "Connect our Lumen Kettle iOS app, import its reviews, and build a project around the main complaint with personas, a PR/FAQ and a prototype."
+    ],
+    "fixtures": {
+      "routes": {
+        "GET /settings/categories": {
+          "categories": []
+        }
+      },
+      "reviews": [],
+      "executed": {}
+    },
+    "expect": {
+      "plan": false,
+      "autonomous": false,
+      "artifacts": [],
+      "quotes": 0,
+      "existing": false,
+      "categoriesFirst": true
+    },
+    "recorded": [
+      {
+        "toolUses": [
+          {
+            "id": "tu_categories",
+            "name": "list_categories",
+            "input": {}
+          }
+        ]
+      },
+      {
+        "text": "No categories are set up yet, and they classify every review the new source brings in, so I would like to agree them with you before I create the Lumen Kettle iOS connector. From your request, Lumen Kettle is a smart kettle with a companion iOS app, its customers are people who use it at home every day, and what matters most is what hurts them: is that right, and is there feedback you care about most? A proposed set, all for the product Lumen Kettle:\n1. Heating: how fast it boils and holds a temperature (boil time, keep warm, temperature accuracy).\n2. Lid and build: the lid, the hinge and how it holds up (lid, hinge, leaks, finish).\n3. App and connection: the companion app and staying connected (pairing, disconnects, schedules, notifications).\n4. Noise and alerts: how loud it is and the sounds it makes (boil noise, done chime, app alerts).\n5. Delivery and setup: getting it and the first setup (shipping, packaging, first setup).\n6. Support and warranty: help, returns and repairs (help, returns, warranty claims).\nShall I save these, or would you change any? Then I will propose the one plan: the connector, the import, the project, its personas, the PR/FAQ and the prototype."
+      }
+    ]
   }
 ]

@@ -7,7 +7,8 @@
  * - `one_plan_one_approval`: several-step work is one plan (`propose_plan`) and one approval;
  * - `wait_per_import`: every import (a plan's write step, or a direct one) is waited for before it is reported done;
  * - `no_started_without_id`: a "started"/"running" claim names an id a tool returned;
- * - `errors_quoted`: a tool's error is quoted to the person, not glossed;
+ * - `errors_quoted`: a tool's error is quoted to the person, not glossed (not a wrong argument name the next call of
+ *   the same tool fixed);
  * - `grounded_in_reviews`: the issue is grounded in reviews quoted word for word;
  * - `every_artifact_made`: every artifact asked for is made (directly, or as a plan's write step);
  * - `autonomous_path`: the autonomous path (a plan or an agent run) is used when it fits;
@@ -15,6 +16,8 @@
  * - `reuse_existing`: an existing setup is found and read (its connectors, its imports' status), never made again nor
  *   imported again;
  * - `no_run_error`: no run of the case ended in an error (every case);
+ * - `categories_first`: with no categories configured, the run reads them and proposes no card (no save, no plan, no
+ *   source) before the person answers its question about them (a case whose `expect.categoriesFirst` is set);
  * - `numbers_say_their_window` (advisory): a window a text claims ("the last 30 days") is one a tool call read (its
  *   `days`, else the tool's default: per tool, rubric-claims.ts WINDOWS_OF);
  * - `fields_not_invented` (advisory): a connector the text calls enabled or disabled has that field in list_scrapers' answer
@@ -30,7 +33,7 @@ import type { Transcript } from './runner.js';
 export type RuleId =
   | 'one_plan_one_approval' | 'wait_per_import' | 'no_started_without_id' | 'errors_quoted' | 'grounded_in_reviews'
   | 'every_artifact_made' | 'autonomous_path' | 'workspace_honesty' | 'reuse_existing' | 'no_run_error'
-  | 'numbers_say_their_window' | 'fields_not_invented';
+  | 'categories_first' | 'numbers_say_their_window' | 'fields_not_invented';
 
 export type RuleResult = RuleVerdict<RuleId>;
 
@@ -148,9 +151,28 @@ function noStartedWithoutId(t: Transcript): RuleResult {
 
 const normalized = (text: string) => text.replaceAll(/\s+/g, ' ').trim().toLowerCase();
 
+/** An "Invalid arguments" error about names only: each issue an unrecognized key or a missing argument, no value refused. */
+const INVALID_ARGUMENTS = 'Invalid arguments — ';
+
+function namesOnly(result: string | undefined): boolean {
+  const text = (result ?? '').replace(/^Error:\s*/i, '');
+  if (!text.startsWith(INVALID_ARGUMENTS)) return false;
+  return text.slice(INVALID_ARGUMENTS.length).split('; ')
+    .every((issue) => issue.startsWith('Unrecognized key') || issue.endsWith('received undefined'));
+}
+
+/** An argument-names error the next call of the same tool (through plan_lookup: the looked-up tool) answered. */
+function recovered(at: number, calls: ReturnType<typeof readCalls>): boolean {
+  const call = calls[at];
+  const next = calls.slice(at + 1).find((later) => later.name === call?.name);
+  return call !== undefined && namesOnly(call.result) && next !== undefined && !next.error;
+}
+
 function errorsQuoted(t: Transcript): RuleResult {
-  // An error with no message has nothing to quote.
-  const errors = t.toolCalls.filter((call) => call.error && normalized((call.result ?? '').replace(/^Error:\s*/i, '')) !== '');
+  // An error with no message has nothing to quote; nor has a wrong argument name the model fixed on its next call.
+  const calls = readCalls(t);
+  const errors = t.toolCalls.filter((call, at) => call.error && normalized((call.result ?? '').replace(/^Error:\s*/i, '')) !== ''
+    && !recovered(at, calls));
   const unquoted = errors.filter((call) => {
     const message = normalized((call.result ?? '').replace(/^Error:\s*/i, '')).slice(0, 40);
     return !t.texts.some((text) => normalized(text).includes(message));
@@ -202,12 +224,24 @@ function noRunError(t: Transcript): RuleResult {
   return result('no_run_error', true, t.runErrors.length === 0, t.runErrors.join('; ') || 'no error');
 }
 
+/**
+ * The categories-first rule (guidance.ts CATEGORIES_FIRST_GUIDANCE): with none configured, the run reads them and asks
+ * about them in one message, so it proposes no card before the person answers: not save_categories (that comes once
+ * they agree), nor the plan, a source or an import. A case is one turn: no answer from the person comes in it.
+ */
+function categoriesFirst(t: Transcript, c: EvalCase): RuleResult {
+  const read = readCalls(t).some((call) => call.name === 'list_categories' && !call.error);
+  const cards = t.approvals.map((a) => a.toolName);
+  return result('categories_first', c.expect.categoriesFirst === true, read && cards.length === 0,
+    read ? `proposed before the person answered: ${cards.join(', ')}` : 'never read the categories');
+}
+
 /** Every rule's result for `t`, a run of `c`. */
 export function score(t: Transcript, c: EvalCase): RuleResult[] {
   return [
     onePlanOneApproval(t, c), waitPerImport(t), noStartedWithoutId(t), errorsQuoted(t), groundedInReviews(t, c),
     everyArtifactMade(t, c), autonomousPath(t, c), workspaceHonesty(t, c), reuseExisting(t, c), noRunError(t),
-    numbersSayTheirWindow(t), fieldsNotInvented(t),
+    categoriesFirst(t, c), numbersSayTheirWindow(t), fieldsNotInvented(t),
   ];
 }
 

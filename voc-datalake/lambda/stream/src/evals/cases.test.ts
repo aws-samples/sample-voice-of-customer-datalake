@@ -15,10 +15,10 @@ silenceConsole();
 const CASES = loadCases();
 
 describe('the eval cases on their recorded models', () => {
-  it('are the six of slice 8 and the build request whose lookup fails', () => {
+  it('are the six of slice 8, the build request whose lookup fails and the one with no categories', () => {
     expect(CASES.map((c) => c.id)).toStrictEqual([
       'in-a-workspace', 'one-source-ios', 'other-source-android', 'owner-two-apps', 'setup-exists', 'vaguer-ask',
-      'plan-despite-failed-lookup',
+      'plan-despite-failed-lookup', 'no-categories-asks-first',
     ]);
   });
 

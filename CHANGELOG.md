@@ -18,6 +18,117 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.265.00] - 2026-12-03
+
+Tooling only: the eval's build cases now measure planning, and one new case pins the categories question. In the Mac's
+rerun at 4bd8925fe every build case stopped to ask about categories before it planned: the cases model a fresh
+deployment with no categories, and the assistant followed the owner's categories-first rule (7.40.00, guidance.ts:
+with no categories, ask in one message, then save them, then the source). The cases expected a plan on the first turn,
+so they disagreed with the rule. The Mac chose (22:12, option A): in the owner's own conversation the assistant asked
+about categories once and that was not the "had to tell it several times", and the owner's live workspace has
+categories. So the cases follow the rule (option B, categories as a plan step, is parked on the owner's list).
+
+### Changed
+
+- `lambda/stream/src/evals/account.ts`: the account every case runs in has its categories set up, six Lumen Kettle
+  categories and their subcategories, as a real setup has, so the six build cases (`in-a-workspace`,
+  `one-source-ios`, `other-source-android`, `owner-two-apps`, `vaguer-ask`, `plan-despite-failed-lookup`) see them.
+  Their requests, recordings and expectations are unchanged. A case with none answers `GET /settings/categories`
+  itself, as setup-exists already did. The account's `other` breakdown comes from each review, not from the
+  configuration, so it is unchanged.
+- `lambda/stream/src/evals/cases.json`, a new case, `no-categories-asks-first`: one-source-ios's request and fixtures
+  with no categories (its own `GET /settings/categories` answers none) and no approved results, expecting
+  `categoriesFirst`. Its recording does what the guidance asks: it reads the categories, then in one message says what
+  the request tells it (the product, its customers, what matters most) and asks them to confirm it, proposes six
+  categories, each with its product, a line on what it covers and 3-4 subcategories, and asks whether to save them,
+  with no card.
+- `lambda/stream/src/evals/case.ts`: `expect.categoriesFirst` (optional), refused on a case of more than one turn (a
+  later turn may be the person's yes, which allows the save the rule refuses).
+- `lambda/stream/src/evals/rubric.ts` `categories_first` (counted; it reads only what the run did, not its text): it
+  applies to a case with `categoriesFirst`, and keeps when the run read the categories (directly or through
+  plan_lookup) and proposed no card at all. A case is one turn, so the person never answers in it, and the guidance
+  allows nothing before they do: not save_categories (that comes once they agree), nor the plan, a source or an
+  import. It does not check the question's words, nor the save-then-plan path of a second turn.
+
+### Tests
+
+- `lambda/stream/src/evals/categories-first.test.ts` (new, red before the change): list_categories, called through
+  the real loop, answers six categories in each build case and none in the new case, which has one-source-ios's
+  request, `categoriesFirst` and no plan; the rule keeps a run that read the categories and proposed no card, also
+  through plan_lookup, and breaks on a save_categories card, a plan, a source write and a run that never read them; it
+  applies to none of the six build cases; a categoriesFirst case of two turns is refused at load.
+- `cases.test.ts` lists the eighth case, and its title says so; `cli.test.ts` counts 8 runs. The two tests edited
+  there are not registered. cases.test.ts also holds 7.242.00's accepted "each eval case keeps every rule that applies
+  to it", whose digest covers the file, so voc-eval re-records it (it now runs eight cases).
+- The recorded run: `npm run evals`, 8 runs at 100 %.
+- The roadmap registry: 7.264.00's nine unaccepted entries are registered again, as their test files changed after
+  some were registered (their digests now the files' own), and 7.265.00's six on the final file.
+
+### Open
+
+- An advisory rule for the question's words (that the answer asks about the categories and proposes a set), reported
+  apart until real-model runs measure it, as the text-reading rules are (voc-lead, 14:35): `categories_first` counts
+  only what the run did, so a run that reads the categories and stops without asking still keeps it.
+
+### Tenet check
+
+- 1-7 and D1-D8 untouched: test tooling only, nothing deployed changes. The eval now holds the assistant to the
+  owner's categories-first rule instead of scoring it as a failure.
+- **What it is not:** no change to the assistant, its guidance or save_categories; not option B.
+
+## [7.264.00] - 2026-12-03
+
+The assistant's plan catalogue now names each tool's arguments, so a lookup before a plan no longer guesses them. In
+the Mac's rerun at 4bd8925fe (Sonnet 5.5, 0.33 overall), every build case's first plan_lookup was
+`find_app_store_app {"query": "Lumen Kettle"}`, refused as "Invalid arguments — name: … expected string, received
+undefined; Unrecognized key: \"query\"": plan_catalogue gave a tool's first sentence only, and the right name was
+`name`. The model fixed it on its next call, but each case lost a round, and the eval's errors_quoted rule then failed the
+run for not quoting an error the person never needed to hear.
+
+### Fixed
+
+- `lambda/stream/src/assistant/tools/server/plan.ts`: each plan_catalogue line ends with the tool's own argument names
+  from its input schema, in its schema's order, an optional one marked `?` (`find_app_store_app … | args: name,
+  platforms?, country?`), or `args: none`. The catalogue's and plan_lookup's descriptions say so: plan_lookup's `args`
+  are the names the tool's line lists. Text only: what a run can call is unchanged.
+- `lambda/stream/src/evals/rubric.ts` `errors_quoted`: a wrong argument name (an "Invalid arguments" error whose every
+  issue is an unrecognized key or a missing argument) is not counted when the next call of the same tool (through
+  plan_lookup, the same looked-up tool; `readCalls`) answered. Still counted: a service error, retried or not; a refused
+  value, even when a retry with another value answered; a wrong name whose next call of that tool did not answer. What it
+  cannot tell apart: a wrong name for one thing and a next call that asks for another (it reads names, not intent).
+
+### Tests
+
+- `lambda/stream/src/assistant/tools/server/plan-args.test.ts` (new, red before the change): find_app_store_app's
+  line ends with `args: name, platforms?, country?`; list_scrapers' with `args: none`; plan_lookup's description says
+  its `args` take the listed names.
+- `lambda/stream/src/evals/errors-recovered.test.ts` (new): an argument error the same lookup answered on its next try
+  is left out (red before the change); still counted: a service error a retry answered, a wrong name after which only
+  another tool answered, a refused value a retry with another value answered (red on this release's first form, which
+  skipped any "Invalid arguments" error), a wrong name whose next call failed though a later one answered, and an error
+  after the answer.
+- Unchanged and green: plan.test.ts (16), and the assistant, plan-step and evals suites, with the 9 new tests.
+
+### Open
+
+- **The rerun's real stop, for a decision (voc-lead):** with no categories configured, every build case asks before it
+  plans: it proposes a category set and asks "Please confirm or correct", so no plan comes on the first turn (and
+  in-a-workspace's card never comes). That is the categories-first rule (owner request, 7.40.00, guidance.ts): with no
+  categories, ask in one message, then propose the set (save_categories), then the source. save_categories is
+  card-only (plan/schema.ts CARD_ONLY_WRITE_TOOLS: its card is edited and saved against the stored set), so it cannot
+  be a plan step as the rule stands. The build cases model a fresh deployment with no categories, while they expect a
+  plan on the first turn: the cases and the rule disagree.
+- **A drift test (from review):** the catalogue's names come from each tool's JSON schema, while its own zod schema
+  validates the call. Nothing yet ties the two for every tool (spot checks agree); a test over every plannable tool
+  would.
+
+### Tenet check
+
+- 1-7 and D1-D8 untouched. What it serves is the assistant's planning: a lookup names its arguments instead of
+  guessing them. The catalogue is text the model reads; what a run may call, who may call it and every tool's own
+  validation are unchanged (plan_lookup still refuses an unknown argument). The rubric change is test tooling.
+- **What it is not:** not the categories question (Open), no change to any tool's schema or the plan rules.
+
 ## [7.263.00] - 2026-12-03
 
 7.258.00's review follow-ups, tests only: the plan-step role's CDK case fails at its own assertion on a whole-table

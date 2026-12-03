@@ -1,7 +1,7 @@
 /**
  * @fileoverview The account every eval case runs in: each route a tool of the assistant can reach, answered as a
- * small, quiet deployment answers it (an admin who sees every category, nothing set up yet), so a real-model run
- * reaches no backend but the model. A case's own `fixtures.routes` win over it, and its reviews are the account's
+ * small, quiet deployment answers it (an admin who sees every category; its categories set up, nothing else yet), so
+ * a real-model run reaches no backend but the model. A case's own `fixtures.routes` win over it, and its reviews are the account's
  * feedback. A route neither answers is a harness error (runner.ts), never a lookup the model is scored on: the Mac's
  * 7.242.00 calibration (2026-12-03 10:44) saw every lookup fail because no case faked the category-access scope read.
  *
@@ -73,8 +73,24 @@ const NONE = Symbol('not found');
 const answers = (entries: Readonly<Record<string, unknown>>): AccountRoute[] =>
   Object.entries(entries).map(([route, answer]) => (answer === NONE ? { route, respond: notFound } : { route, answer }));
 
+/** A configured category of the product, with its subcategories (name, one line each). */
+function category(name: string, description: string, subcategories: readonly (readonly [string, string])[]) {
+  return { name, description, product: 'Lumen Kettle', subcategories: subcategories.map(([sub, line]) => ({ name: sub, description: line })) };
+}
+
+/** The categories a real setup has (the owner's live workspace has its own): a case with none answers its own. */
+const CATEGORIES = [
+  category('heating', 'How fast it boils and how well it keeps the temperature.', [['boil_time', 'Time to boil'], ['keep_warm', 'Holding a set temperature'], ['temperature_accuracy', 'The set temperature reached']]),
+  category('lid_and_build', 'The lid, the hinge, leaks and how the kettle holds up.', [['lid', 'Opening and closing the lid'], ['hinge', 'The hinge wearing or breaking'], ['leaks', 'Water where it should not be']]),
+  category('app_and_connection', 'The companion app: pairing, staying connected, schedules.', [['pairing', 'Pairing the kettle'], ['disconnects', 'The app losing the kettle'], ['schedules', 'Scheduled boils']]),
+  category('noise_and_alerts', 'How loud it is and the sounds it makes when done.', [['boil_noise', 'Noise while boiling'], ['alerts', 'The done chime and notifications']]),
+  category('delivery_and_setup', 'Getting it: shipping, the box and the first setup.', [['shipping', 'Delivery'], ['first_setup', 'Setting it up the first time']]),
+  category('support_and_warranty', 'Help, returns, repairs and the warranty.', [['returns', 'Returning it'], ['warranty', 'Warranty claims and repairs'], ['help', 'Getting help']]),
+];
+
 /**
- * A quiet deployment: the admin (the only user) sees every category and source; no category, dimension, project,
+ * A quiet deployment: the admin (the only user) sees every category and source; its categories are set up (a case
+ * with none answers `GET /settings/categories` itself, as a fresh deployment does); no dimension, project,
  * source, form, list, memory, agent, workflow or tracked brand is set up yet; no feedback has come in (but the case's
  * reviews, accountFor). Any one item asked for by id is not found, as the backend answers it (a source's status: never
  * run). The first match wins, so exact routes come before their `:id` and `**` siblings.
@@ -82,7 +98,7 @@ const answers = (entries: Readonly<Record<string, unknown>>): AccountRoute[] =>
 export const ACCOUNT: readonly AccountRoute[] = [
   ...answers({
     'GET /feedback/access': { all: true, categories: [], sources_all: true, sources: [], source_rule: 'all', sources_denied: [] },
-    'GET /settings/categories': { categories: [] },
+    'GET /settings/categories': { categories: CATEGORIES },
     'GET /settings/dimensions': { dimensions: [] },
     'GET /settings/sources': { sources: [] },
     'GET /settings/resolved-problems': { resolved: {} },

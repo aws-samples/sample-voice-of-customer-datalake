@@ -4,7 +4,7 @@
  *
  *   - `plan_catalogue`: one line per tool of every pack the caller may use
  *     (name, pack, read/write, purpose, admin-only, free-text fields, "asks
- *     again"), plus the plan rules. Text only: it widens what the model KNOWS,
+ *     again", its argument names), plus the plan rules. Text only: it widens what the model KNOWS,
  *     never what this run can call.
  *   - `plan_lookup {tool, args}`: runs ONE read-only server tool of any pack the
  *     caller may use, with that tool's own input validation and the caller's
@@ -56,6 +56,17 @@ function purposeOf(tool: AssistantToolDefinition): string {
   return sentence.replaceAll(/\s+/g, ' ').trim().slice(0, MAX_PURPOSE_CHARS);
 }
 
+/**
+ * A tool's argument names, in its schema's order, an optional one marked `?` ("none" when it takes none): what
+ * plan_lookup's `args` and a write step's `args` take, so the model need not guess them from the purpose.
+ */
+function argumentsOf(tool: AssistantToolDefinition): string {
+  const schema: unknown = tool.spec.toolSpec?.inputSchema?.json;
+  const properties = isRecord(schema) && isRecord(schema.properties) ? Object.keys(schema.properties) : [];
+  const required = new Set(isRecord(schema) && Array.isArray(schema.required) ? schema.required : []);
+  return properties.length === 0 ? 'none' : properties.map((name) => (required.has(name) ? name : `${name}?`)).join(', ');
+}
+
 function catalogueLine(tool: AssistantToolDefinition): string {
   const flags = [
     tool.kind === 'server' ? 'read' : 'write',
@@ -64,7 +75,7 @@ function catalogueLine(tool: AssistantToolDefinition): string {
   ];
   const free = FREE_TEXT_FIELDS[tool.name];
   const freeText = free === undefined ? '' : ` | free: ${free.join(', ')}`;
-  return `- ${tool.name} | ${tool.pack} | ${flags.join(', ')}${freeText} — ${purposeOf(tool)}`;
+  return `- ${tool.name} | ${tool.pack} | ${flags.join(', ')}${freeText} — ${purposeOf(tool)} | args: ${argumentsOf(tool)}`;
 }
 
 const PLAN_RULES = [
@@ -100,7 +111,7 @@ function catalogueTool(catalogue: CatalogueSource): ServerToolDefinition {
   return serverTool('plan_catalogue', 'core', toolSpec(
     'plan_catalogue',
     'Every tool of every page you may plan with, one line each (name | pack | read/write | flags | free-text fields '
-      + '— purpose), and the plan rules. Call it first for a request with several steps across pages; tools listed '
+      + '— purpose | args: its argument names, "?" an optional one), and the plan rules. Call it first for a request with several steps across pages; tools listed '
       + 'here exist even when this page does not load them.',
     {},
   ), (input, ctx) => {
@@ -128,7 +139,8 @@ function lookupTool(catalogue: CatalogueSource): ServerToolDefinition {
   return serverTool('plan_lookup', 'core', toolSpec(
     'plan_lookup',
     'Run one READ tool of any page (from plan_catalogue) to resolve a fact a plan needs before approval, e.g. '
-      + 'list_scrapers, get_project, find_app_store_app. `args` are that tool\u2019s own arguments. Never writes.',
+      + 'list_scrapers, get_project, find_app_store_app. `args` are that tool\u2019s own arguments: the names its '
+      + 'plan_catalogue line lists after "args:" ("?" marks an optional one). Never writes.',
     {
       tool: { type: 'string', maxLength: 64, description: 'A read tool name from plan_catalogue.' },
       args: { type: 'object', description: 'That tool\u2019s arguments.' },
