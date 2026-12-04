@@ -1,12 +1,12 @@
 ---
 item: 7.237.00
 test: voc-datalake/lambda/jobs/persona_generator/test/test_persona_save_workspace.py::test_a_workspaces_save_refuses_when_the_workspaces_project_is_gone_whatever_the_deployments_holds
-digest: 12f029d3d35c5cfcf8dcb56d56f07f606bd7cce857f8b8220c81efc5aa2c167c
+digest: 0d26df8d20467ec84d128641a0bef03f7dcd63497fcff253f06a47ccec3ea085
 verdict: ACCEPT
-evaluator: voc-eval/160
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: c234f26e2
-tree: 401c4335d309520ae78e953acc9a73908da9a932
+sha: bd21202f1
+tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ projects: `saved_personas = persona_save.save_persona_items(projects_table, proj
 diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/projects.py
 --- a/voc-datalake/lambda/api/projects.py
 +++ b/voc-datalake/lambda/api/projects.py
-@@ -2746,7 +2746,7 @@
+@@ -2744,7 +2744,7 @@
      """
      items = [item for _pid, _persona, item in persona_items]
      try:
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/proje
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/persona_generator/test/test_persona_save_workspace.py F [100%]
-voc-datalake/lambda/jobs/persona_generator/test/test_persona_save_workspace.py:24: in test_a_workspaces_save_refuses_when_the_workspaces_project_is_gone_whatever_the_deployments_holds
+_ test_a_workspaces_save_refuses_when_the_workspaces_project_is_gone_whatever_the_deployments_holds _
+<scratch>/voc-datalake/lambda/jobs/persona_generator/test/test_persona_save_workspace.py:24: in test_a_workspaces_save_refuses_when_the_workspaces_project_is_gone_whatever_the_deployments_holds
+    assert [name for name in NEW_NAMES if name in stores.personas(WS)] == []
 E   AssertionError: assert ['Ada Moreno', 'Grace Okafor'] == []
 E     
 E     Left contains 2 more items, first extra item: 'Ada Moreno'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/jobs/persona_generator/test/test_persona_save_workspace.py::test_a_workspaces_save_refuses_when_the_workspaces_project_is_gone_whatever_the_deployments_holds
-========================= 1 failed, 1 warning in 0.82s =========================
+FAILED <scratch>/voc-datalake/lambda/jobs/persona_generator/test/test_persona_save_workspace.py::test_a_workspaces_save_refuses_when_the_workspaces_project_is_gone_whatever_the_deployments_holds
+============================== 1 failed in 0.76s ===============================
 ```
 
 ## Green
 
-After `projects.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/persona_generator/test/test_persona_save_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/persona_generator/test/test_persona_save_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+PASSED <scratch>/voc-datalake/lambda/jobs/persona_generator/test/test_persona_save_workspace.py::test_a_workspaces_save_refuses_when_the_workspaces_project_is_gone_whatever_the_deployments_holds
+============================== 1 passed in 0.73s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/persona_generator/test/test_persona_save_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+============================== 1 passed in 0.69s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.71s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +87,4 @@ voc-datalake/lambda/jobs/persona_generator/test/test_persona_save_workspace.py .
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/160 on voc-lead's carry of voc-mp-e's 18dc6d8cb as 7.249.00 (tree 401c4335, at c234f26e2), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

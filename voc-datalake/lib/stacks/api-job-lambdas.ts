@@ -29,7 +29,7 @@ import type { ApiStackContext } from './api-context';
 import { createDocumentStateMachine } from './api-document-workflow';
 import { grantMarketplaceSubscription } from './api-marketplace';
 import type { ProjectsLambda } from './api-projects-lambda';
-import { WORKSPACE_DATA_PREFIX, WORKSPACE_ID_PATTERN } from './core-buckets';
+import { WORKSPACE_AVATAR_OBJECTS, WORKSPACE_DATA_PREFIX, WORKSPACE_ID_PATTERN } from './core-buckets';
 
 /** What the document generator reads of a project's product sources (7.104.00): every source's text, and an image upload. */
 export const PRODUCT_SOURCE_TEXT_READ = 'projects/*/product_docs/extracted/*';
@@ -173,8 +173,9 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
   }));
   grantMarketplaceSubscription(personaGeneratorRole);
   // Its avatars: read, write, and in replace mode delete every version of a replaced persona's avatar
-  // (lib/utils/workspace-object-deletes.ts).
-  grantWorkspaceObjects(rawDataBucket, personaGeneratorRole, ['avatars/*']);
+  // (lib/utils/workspace-object-deletes.ts); the deployment's avatars/* and one workspace id's ws/{id}/avatars/*
+  // (3h-S6: a job in a workspace writes its personas' avatars there).
+  grantWorkspaceObjects(rawDataBucket, personaGeneratorRole, ['avatars/*', WORKSPACE_AVATAR_OBJECTS]);
 
   const personaGeneratorLambda = createJobLambda('PersonaGeneratorJob', {
     baseName: 'voc-job-persona-generator',
@@ -294,9 +295,12 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
     resources: [avatarImageModelResource],
   }));
   grantMarketplaceSubscription(personaImporterRole);
-  // A new avatar per imported persona (put) and the owner check reads (get, list); it deletes none.
-  rawDataBucket.grantRead(personaImporterRole, 'avatars/*');
-  rawDataBucket.grantPut(personaImporterRole, 'avatars/*');
+  // A new avatar per imported persona (put) and the owner check reads (get, list); it deletes none. The deployment's
+  // avatars/* and one workspace id's ws/{id}/avatars/* (3h-S6: an import in a workspace writes its avatar there).
+  for (const avatars of ['avatars/*', WORKSPACE_AVATAR_OBJECTS]) {
+    rawDataBucket.grantRead(personaImporterRole, avatars);
+    rawDataBucket.grantPut(personaImporterRole, avatars);
+  }
 
   const personaImporterLambda = createJobLambda('PersonaImporterJob', {
     baseName: 'voc-job-persona-importer',

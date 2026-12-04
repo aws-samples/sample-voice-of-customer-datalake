@@ -1,12 +1,12 @@
 ---
 item: 7.294.00
 test: voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_the_switch_is_read_from_the_environment_at_start
-digest: 078cdc0a89e65a0543d9adb03e4390973f3e036574f9f38f6793a89d8839c3fb
+digest: 73a6dbcba252e757674e372faf7c01c8b703a4f8737567c090e70710dc498f33
 verdict: ACCEPT
-evaluator: voc-eval/221
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: 2c21dbb4c
-tree: 70fee7cb4fa23d12dc33750fe590d17aa5af61b4
+sha: bd21202f1
+tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
 checks:
   tests_item: true
   real_path: true
@@ -50,38 +50,31 @@ diff --git a/voc-datalake/lambda/shared/project_request_scope.py b/voc-datalake/
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_project_routes_workspace.py F          [100%]
-voc-datalake/lambda/api/test/test_project_routes_workspace.py:452: in test_the_switch_is_read_from_the_environment_at_start
+____________ test_the_switch_is_read_from_the_environment_at_start _____________
+<scratch>/voc-datalake/lambda/api/test/test_project_routes_workspace.py:476: in test_the_switch_is_read_from_the_environment_at_start
+    assert fresh.RESOLVE is True
 E   AssertionError: assert False is True
 E    +  where False = <module 'shared.project_request_scope' from '<scratch>/voc-datalake/lambda/shared/project_request_scope.py'>.RESOLVE
-FAILED voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_the_switch_is_read_from_the_environment_at_start
-========================= 1 failed, 1 warning in 0.68s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_the_switch_is_read_from_the_environment_at_start
+============================== 1 failed in 0.58s ===============================
 ```
 
 ## Green
 
-After `project_request_scope.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.64s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.59s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_the_switch_is_read_from_the_environment_at_start
+============================== 1 passed in 0.54s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
+============================== 1 passed in 0.53s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.53s ===============================
+```
 
 ## Reasons
 
@@ -92,3 +85,4 @@ voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.132.00
 test: voc-datalake/lambda/api/test/test_review_links_workspace.py::test_every_threaded_link_route_has_its_isolation_case
-digest: a186d72b604bb432c2ff8c1130ca381ff52291155c8cf633167f61253d9a0679
+digest: 1ac9bb870ea062c6e89eee6a0370a671a3fde3ca3174641eb587a13e6962b89a
 verdict: ACCEPT
-evaluator: voc-eval/221
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 2c21dbb4c
-tree: 70fee7cb4fa23d12dc33750fe590d17aa5af61b4
+sha: bd21202f1
+tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
 checks:
   tests_item: true
   real_path: true
@@ -32,60 +32,50 @@ on Python 3.15.2. Recorded at 6f8c7adfb as the author asked. The author's tree w
 
 ## Break
 
-The link routes are put back under NOT_YET (3h-S5), refused in a workspace again, with one code line after the dict.
+The link routes are put back under NOT_YET (3h-S5), refused in a workspace again, with one code line after the dict. (Restated by voc-eval2/1 at b2c95a0af: the comment after NOT_YET's brace grew in a later release, so the context lines are today's; the added line is the same.)
 
 ```diff
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -455,6 +455,7 @@
-     # part 3, the PRD / PR-FAQ, the product report and a decision's Pursue in its part 4, a job's delete, the live
+@@ -499,3 +499,4 @@
      # count, the persona import, a documents merge, persona generation and research in its part 5.)
  }
 +NOT_YET.update(dict.fromkeys(LINK_ROUTES, '3h-S8' if 'LINK_ROUTES' == 'PERSONA_RESEARCH_ROUTES' else '3h-S5'))
  #: The reads that resolve fresh anyway: the member picker answers addresses, so a member removed a moment ago in
- #: another container must not list them.
- _FRESH_READS: Final = frozenset({('GET', f'{_P}/members/candidates')})
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_review_links_workspace.py F            [100%]
-voc-datalake/lambda/api/test/test_review_links_workspace.py:90: in test_every_threaded_link_route_has_its_isolation_case
+____________ test_every_threaded_link_route_has_its_isolation_case _____________
+<scratch>/voc-datalake/lambda/api/test/test_review_links_workspace.py:90: in test_every_threaded_link_route_has_its_isolation_case
+    assert projects_handler.LINK_ROUTES.isdisjoint(projects_handler.NOT_YET)
 E   AssertionError: assert False
-E    +  where False = <built-in method isdisjoint of frozenset object at 0xf27527a1c2e0>({('GET', '/company-personas'): '3h-S3c', ('POST', '/company-personas/generate'): '3h-S3c', ('POST', '/company-personas/import'): '3h-S3c', ('GET', '/company-personas/jobs'): '3h-S3c', ...})
-E    +    where <built-in method isdisjoint of frozenset object at 0xf27527a1c2e0> = frozenset({('DELETE', '/projects/<project_id>/documents/<document_id>/share'), ('GET', '/projects/<project_id>/documents/<document_id>/share'), ('POST', '/projects/<project_id>/documents/<document_id>/share')}).isdisjoint
+E    +  where False = <built-in method isdisjoint of frozenset object at 0xf1ff6e2e3060>({('PUT', '/projects/<project_id>/validation/form'): '3h-S7', ('DELETE', '/projects/<project_id>'): '3h-S4', ('POST', '...ment_id>/drafts'): '3h-S7', ('GET', '/projects/<project_id>/prototypes/<document_id>/drafts/<draft_id>'): '3h-S7', ...})
+E    +    where <built-in method isdisjoint of frozenset object at 0xf1ff6e2e3060> = frozenset({('DELETE', '/projects/<project_id>/documents/<document_id>/share'), ('GET', '/projects/<project_id>/documents/<document_id>/share'), ('POST', '/projects/<project_id>/documents/<document_id>/share')}).isdisjoint
 E    +      where frozenset({('DELETE', '/projects/<project_id>/documents/<document_id>/share'), ('GET', '/projects/<project_id>/documents/<document_id>/share'), ('POST', '/projects/<project_id>/documents/<document_id>/share')}) = projects_handler.LINK_ROUTES
-E    +    and   {('GET', '/company-personas'): '3h-S3c', ('POST', '/company-personas/generate'): '3h-S3c', ('POST', '/company-personas/import'): '3h-S3c', ('GET', '/company-personas/jobs'): '3h-S3c', ...} = projects_handler.NOT_YET
-FAILED voc-datalake/lambda/api/test/test_review_links_workspace.py::test_every_threaded_link_route_has_its_isolation_case
-========================= 1 failed, 1 warning in 0.60s =========================
+E    +    and   {('PUT', '/projects/<project_id>/validation/form'): '3h-S7', ('DELETE', '/projects/<project_id>'): '3h-S4', ('POST', '...ment_id>/drafts'): '3h-S7', ('GET', '/projects/<project_id>/prototypes/<document_id>/drafts/<draft_id>'): '3h-S7', ...} = projects_handler.NOT_YET
+FAILED <scratch>/voc-datalake/lambda/api/test/test_review_links_workspace.py::test_every_threaded_link_route_has_its_isolation_case
+============================== 1 failed in 0.58s ===============================
 ```
 
 ## Green
 
-After `projects_handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_review_links_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_review_links_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.56s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_review_links_workspace.py::test_every_threaded_link_route_has_its_isolation_case
+============================== 1 passed in 0.54s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_review_links_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
+============================== 1 passed in 0.53s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.52s ===============================
+```
 
 ## Reasons
 
@@ -96,7 +86,7 @@ voc-datalake/lambda/api/test/test_review_links_workspace.py .            [100%]
 - **Stable.** Green 3/3 after the restore (and the seven suites of this change, 200 passed, before the breaks); no
   clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/220 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 8aeb3bca, at 2c21dbb4c): its file or one it imports changed (the projects' switch: the request scope and its fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c): its file or one it imports changed (the projects' switch and its landing fix: the request scope, its refusal's sentence and fixtures), which moved its digest. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

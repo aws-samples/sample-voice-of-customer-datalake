@@ -1,12 +1,12 @@
 ---
 item: 7.201.00
 test: voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py::TestStartProjectDeletion::test_a_finished_meta_is_answered_after_one_try
-digest: 997736ed826ddfc28b835a04efe6ae39d1512c0e716179b120cc12b55002e599
+digest: a453be67dccc0267e6c76ba9136613317df99f86955fef7c64990a234a7f0c82
 verdict: ACCEPT
-evaluator: voc-eval/135
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 29b53bc5b
-tree: fe1b71ecf7928d4223583c067d212d924cfc32a8
+sha: bd21202f1
+tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A finished META read after both writes were refused is answered as None (no dele
 diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/projects.py
 --- a/voc-datalake/lambda/api/projects.py
 +++ b/voc-datalake/lambda/api/projects.py
-@@ -1378,7 +1378,7 @@
+@@ -1386,7 +1386,7 @@
          # Both refused: a META is there now. A finished one is answered; any other raced into existence: try again.
          meta = projects_table.get_item(Key=meta_key, ConsistentRead=True).get('Item') or {}
          if meta.get('status') == PROJECT_DELETED_STATUS:
@@ -50,40 +50,26 @@ diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/proje
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py F          [100%]
-voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py:1142: in test_a_finished_meta_is_answered_after_one_try
-E   AssertionError: assert None == {'pk': 'PROJECT#proj_1', 'sk': 'META', 'status': 'deleted'}
-E    +  where None = <function _start_project_deletion at 0xe80215f98eb0>('proj_1', {'pk': 'PROJECT#proj_1', 'sk': 'META'}, 'NOW')
-E    +    where <function _start_project_deletion at 0xe80215f98eb0> = projects._start_project_deletion
-E    +    and   {'pk': 'PROJECT#proj_1', 'sk': 'META'} = <api.test.test_projects_mutation_1_1265.TestStartProjectDeletion object at 0xe80215f6ed50>.META_KEY
-FAILED voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py::TestStartProjectDeletion::test_a_finished_meta_is_answered_after_one_try
-========================= 1 failed, 1 warning in 0.64s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py::TestStartProjectDeletion::test_a_finished_meta_is_answered_after_one_try
+============================== 1 failed in 0.87s ===============================
 ```
 
 ## Green
 
-After `projects.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py .          [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py .          [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py::TestStartProjectDeletion::test_a_finished_meta_is_answered_after_one_try
+============================== 1 passed in 0.54s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py .          [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
+============================== 1 passed in 0.52s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.51s ===============================
+```
 
 ## Reasons
 
@@ -93,5 +79,5 @@ voc-datalake/lambda/api/test/test_projects_mutation_1_1265.py .          [100%]
 - **Fails on the break.** With the finished META answered as None, the comparison with it fails (line 1142).
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/104 on voc-lead's carry of 7.177.00 as 7.201.00 (tree 979fec2c, at a77548637; the release's test, recorded here on its carry): the same behaviour break; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/135 on voc-lead's carry of voc-mp-e's d7ba9cf58 as 7.227.00 (tree fe1b71ec, at 29b53bc5b): its file moved its helpers into the shared test modules (api/test/workspace_route_cases.py, jobs/test/workspace_stores.py) or the guard's ratchet moved, which moved its digest; this test's own body is unchanged (or calls the moved helper by its new name). The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

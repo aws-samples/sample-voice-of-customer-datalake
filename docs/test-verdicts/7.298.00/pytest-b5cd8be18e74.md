@@ -1,12 +1,12 @@
 ---
 item: 7.298.00
 test: voc-datalake/lambda/api/test/test_prototype_routes_workspace.py::test_every_threaded_prototype_route_has_its_isolation_case
-digest: e2653571f3e2cb38b19f2983fe836f86387df0cf33b11a63e4e21cd69ee5a357
+digest: f7825cd61ded35acf8df70d4df3ca9027411421d117714e63f23adfa4375b24a
 verdict: ACCEPT
-evaluator: voc-eval/225
+evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: dd26f0997
-tree: 65319a228d7b03d2917e76c9ae9bd02d8ce6e3ad
+sha: bd21202f1
+tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The prototype routes are left out of `THREADED_ROUTES` (their family no longer j
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -445,7 +445,7 @@
+@@ -470,7 +470,7 @@
      ('POST', f'{_P}/documents'), ('PUT', _DOC), ('GET', f'{_DOC}/versions'),
      ('POST', f'{_DOC}/versions/<version_id>/restore'), ('POST', f'{_DOC}/duplicate'),
      ('PUT', _PERSONA), ('PUT', f'{_PERSONA}/protection'), ('POST', f'{_PERSONA}/notes'),
@@ -50,42 +50,35 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_prototype_routes_workspace.py F        [100%]
-voc-datalake/lambda/api/test/test_prototype_routes_workspace.py:133: in test_every_threaded_prototype_route_has_its_isolation_case
-E   AssertionError: assert frozenset({('...alkthrough')}) <= frozenset({('...a_id>'), ...})
+__________ test_every_threaded_prototype_route_has_its_isolation_case __________
+<scratch>/voc-datalake/lambda/api/test/test_prototype_routes_workspace.py:133: in test_every_threaded_prototype_route_has_its_isolation_case
+    assert projects_handler.PROTOTYPE_ROUTES <= projects_handler.THREADED_ROUTES
+E   AssertionError: assert frozenset({('...alkthrough')}) <= frozenset({('..._sub>'), ...})
 E     
 E     Extra items in the left set:
-E     ('PUT', '/projects/<project_id>/prototypes/<document_id>/walkthrough')
 E     ('GET', '/projects/<project_id>/prototypes/<document_id>/outline')
 E     ('GET', '/projects/<project_id>/prototypes/<document_id>/walkthrough')
-FAILED voc-datalake/lambda/api/test/test_prototype_routes_workspace.py::test_every_threaded_prototype_route_has_its_isolation_case
-========================= 1 failed, 1 warning in 0.72s =========================
+E     ('PUT', '/projects/<project_id>/prototypes/<document_id>/walkthrough')
+FAILED <scratch>/voc-datalake/lambda/api/test/test_prototype_routes_workspace.py::test_every_threaded_prototype_route_has_its_isolation_case
+============================== 1 failed in 0.61s ===============================
 ```
 
 ## Green
 
-After `projects_handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_prototype_routes_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_prototype_routes_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_prototype_routes_workspace.py::test_every_threaded_prototype_route_has_its_isolation_case
+============================== 1 passed in 0.55s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_prototype_routes_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+============================== 1 passed in 0.54s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.54s ===============================
+```
 
 ## Reasons
 
@@ -97,3 +90,4 @@ voc-datalake/lambda/api/test/test_prototype_routes_workspace.py .        [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/224 on voc-lead's carry of voc-mp-g's 3h-S7 slices as 7.298.00 (tree 7074298d, at dd26f0997), the first record of this test: the Break, Red and Green above are this run's.
 - **Judged** by voc-eval/225 on voc-lead's carry of voc-mp-g's 3h-S7 slices as 7.298.00 (tree 65319a22, at dd26f0997), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

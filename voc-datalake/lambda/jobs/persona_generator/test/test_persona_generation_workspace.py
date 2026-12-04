@@ -3,8 +3,8 @@
 A workspace's generation (its event's ``workspace_id``, api/projects_handler.py ``_job_event``) reads that workspace's
 feedback and labels, the names to avoid and the personas to keep from that workspace's project, replaces (or adds to)
 that project's personas only, records each persona it removes as that workspace's delete, sets that project's persona
-count, and records the job's progress and outcome on that workspace's job row. Its personas get no avatar until 3h-S6
-serves workspace avatars (api/projects.py ``generate_persona_avatar``): the image generator is never called. It never
+count, and records the job's progress and outcome on that workspace's job row. Its personas' avatars are made in the
+workspace (3h-S6: the image generator is handed its scope, so each image is under ``ws/{ws}/avatars/``). It never
 reads the feedback boards' requests (the deployment's one table), even when its filters ask. Its grounding is the
 workspace's own company context with no memory recalled. Without a workspace every call names the deployment, as
 before.
@@ -143,15 +143,13 @@ def test_a_generation_replaces_its_own_scopes_personas_and_leaves_the_other_part
 
 @pytest.mark.parametrize('ws', [WS, None])
 def test_every_store_the_generation_calls_is_handed_the_jobs_scope(ws):
-    """The feedback read, the labels, the writable check, the replaced personas' avatar sweep and the job row are the
-    scope's; the image generator is called only for the deployment (a workspace's personas get no avatar until
-    3h-S6)."""
+    """The feedback read, the labels, the image generator, the writable check, the replaced personas' avatar sweep and
+    the job row are the scope's (a workspace's avatars too, 3h-S6)."""
     with _stores() as stores:
         _generate(ws)
     scope = {_scope(ws)}
-    expected = {'feedback': scope, 'labels': scope, 'writable': scope, 'sweep': scope, 'status': scope,
-                'notice': scope}
-    assert stores.scopes() == (expected if ws is not None else {**expected, 'avatar': scope})
+    assert stores.scopes() == {'feedback': scope, 'labels': scope, 'avatar': scope, 'writable': scope, 'sweep': scope,
+                               'status': scope, 'notice': scope}
 
 
 def test_the_names_to_avoid_are_the_workspaces_own_personas():
@@ -181,24 +179,28 @@ def test_a_replaced_persona_is_recorded_as_the_workspaces_delete():
         ('persona_replaced', {'project_id': PROJECT, 'persona_id': OLD[WS][0], 'workspace': WS})]
 
 
-def test_a_workspaces_personas_get_no_avatar_and_the_image_generator_is_never_called():
+def test_a_workspaces_personas_get_their_avatars_made_in_the_workspace():
+    """Each new persona's image is asked for with the workspace's scope (3h-S6), and each saved row names its own."""
     with _stores() as stores:
         _generate(WS, generate_avatars=True)
         saved = stores.personas(WS)
-    stores.avatar.assert_not_called()
-    assert {name: row.get('avatar_url') for name, row in saved.items()} == dict.fromkeys(NEW_NAMES)
+    assert [c.kwargs['workspace'] for c in stores.avatar.call_args_list] == [_scope(WS)] * len(NEW_NAMES)
+    assert {name: saved[name].get('avatar_url') for name in NEW_NAMES} == dict.fromkeys(NEW_NAMES,
+                                                                                      's3://b/avatars/x.jpeg')
 
 
-def test_a_workspaces_avatar_step_counts_no_failure_and_reports_no_avatar_progress():
-    """The avatar step stops before any avatar is asked for in a workspace: no avatar outcome is counted (the wrapper's
-    own skip would otherwise count one failure per persona) and the job never reports the avatar step."""
+def test_a_workspaces_avatar_step_asks_for_each_avatar_in_the_workspace_and_reports_it():
+    """The avatar step runs in a workspace as for the deployment (the skip before 3h-S6 is gone): each persona's
+    avatar is asked for in the workspace and the job reports the avatar step."""
     progress = MagicMock(name='progress')
     items = [('pe_1', {'name': 'Pat'}, {'persona_id': 'pe_1'}), ('pe_2', {'name': 'Sam'}, {'persona_id': 'pe_2'})]
-    with patch.object(P, '_avatar_for') as avatar_for, patch.object(P, 'metrics') as metrics:
+    made = {'avatar_url': f's3://b/ws/{WS}/avatars/pe/x.jpeg', 'avatar_prompt': 'p'}
+    with patch.object(P, '_avatar_for', return_value=made) as avatar_for:
         P._attach_avatars(PROJECT, items, progress, workspace=_scope(WS))
-    avatar_for.assert_not_called()
-    assert [c.kwargs.get('name') for c in metrics.add_metric.call_args_list if 'Avatar' in str(c)] == []
-    assert progress.call_args_list == []
+    assert sorted((c.args[1], c.kwargs['workspace']) for c in avatar_for.call_args_list) == [
+        ('pe_1', _scope(WS)), ('pe_2', _scope(WS))]
+    assert [item['avatar_url'] for _, _, item in items] == [made['avatar_url']] * 2
+    progress.assert_called_once_with(85, 'generating_avatars')
 
 
 # ── The workspace's project deleted while the model writes: not writable, though the deployment's twin is ─────────

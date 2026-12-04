@@ -92,7 +92,7 @@ def _regenerate(world: World, project_id: str = PROJECT) -> dict:
 
     with patch.object(projects, 'generate_persona_avatar', side_effect=world.generate), \
             patch('shared.cloudfront_signing.sign_url', side_effect=lambda url: f'{url}?Signature=s'):
-        return projects.regenerate_persona_avatar(project_id, PERSONA)
+        return projects.regenerate_persona_avatar(project_id, PERSONA, workspace=None)
 
 
 def _key(url: str) -> str:

@@ -1,12 +1,12 @@
 ---
 item: 7.196.00
 test: voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_a_workspaces_revise_pass_reads_its_own_threads_and_evidence
-digest: 5060bd4059aecf0b4094fd32c099cd18867e9a5ff58e0f2b299cf8518ef4cea2
+digest: 6acf3d3a98018f348da4143b48dd68cda5eef7fd6e5c078b26a6d31fa96fe9a5
 verdict: ACCEPT
-evaluator: voc-eval/221
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 2c21dbb4c
-tree: 70fee7cb4fa23d12dc33750fe590d17aa5af61b4
+sha: bd21202f1
+tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The revise pass reads the deployment's evidence (the cited feedback) whatever th
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -5864,7 +5864,7 @@
+@@ -5927,7 +5927,7 @@
      the threads' addressed marks written there."""
      table, project_id, document, series = _assist_document(config, workspace=workspace)
      evidence = document_revision.read_evidence(
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_document_assists_workspace.py F        [100%]
-voc-datalake/lambda/api/test/test_document_assists_workspace.py:209: in test_a_workspaces_revise_pass_reads_its_own_threads_and_evidence
+_______ test_a_workspaces_revise_pass_reads_its_own_threads_and_evidence _______
+<scratch>/voc-datalake/lambda/api/test/test_document_assists_workspace.py:209: in test_a_workspaces_revise_pass_reads_its_own_threads_and_evidence
+    assert [word in prompt for word in ('alderbrook launch draft', 'alderbrook thread', 'alderbrook evidence')] == \
 E   assert [True, True, False] == [True, True, True]
 E     
 E     At index 2 diff: False != True
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_a_workspaces_revise_pass_reads_its_own_threads_and_evidence
-========================= 1 failed, 1 warning in 0.92s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_a_workspaces_revise_pass_reads_its_own_threads_and_evidence
+============================== 1 failed in 1.09s ===============================
 ```
 
 ## Green
 
-After `projects_handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.86s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.88s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_a_workspaces_revise_pass_reads_its_own_threads_and_evidence
+============================== 1 passed in 0.90s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.89s =========================
+============================== 1 passed in 0.88s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.90s ===============================
+```
 
 ## Reasons
 
@@ -93,7 +86,7 @@ voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
 - **Fails on the break.** With the deployment's evidence read, the test's check of what the pass read fails on its third value, `[True, True, False]` (line 209).
 - **Stable.** Green 3/3 after the restore (and its file, 22 passed, before the breaks); no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/45 after the author reshaped this suite for pyright and jscpd (its own world dataclass, the fixture's patches in a loop, five cases reworded with the same checks), so the digest moved: the Break is the same, and the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/220 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 8aeb3bca, at 2c21dbb4c): its file or one it imports changed (the projects' switch: the request scope and its fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c): its file or one it imports changed (the projects' switch and its landing fix: the request scope, its refusal's sentence and fixtures), which moved its digest. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

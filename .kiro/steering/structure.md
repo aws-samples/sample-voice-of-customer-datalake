@@ -637,7 +637,10 @@ Owner and member `email` (and `owner_email`) appear in project list/get and
 Reads (`GET /company-personas` → `{personas, can_edit}`, `GET /company-personas/jobs`) for every signed-in user; admin writes:
 `POST …/generate` (always additive), `POST …/import`, `GET …/jobs/{job_id}`, `PUT/DELETE …/{persona_id}`, `POST …/{persona_id}/notes`,
 `POST …/{persona_id}/regenerate-avatar` (202). Stored in the reserved container `PROJECT#company_personas` (no `gsi1pk`);
-every `/projects/company_personas/...` route is 404, admins included. The assistant never sees company personas.
+behind the projects seam (`X-Workspace-Id`, 3h-S3c part 4) a workspace has its own, `WS#{ws}#PROJECT#company_personas`,
+read by its members and written by its admin role only (never the deployment's `admins`; `require_library_admin`), its
+avatars under `ws/{ws}/avatars/` (3h-S6). Every `/projects/company_personas/...` route is 404, admins included. The
+assistant never sees company personas.
 
 ### Documents Library (`shared/library_routes.py`, included by projects_handler.py) — docs/documents-library.md
 On `/projects/{proxy+}` (`library` is a reserved segment, `NON_PROJECT_SEGMENTS`); workspace-scoped (`X-Workspace-Id`, a

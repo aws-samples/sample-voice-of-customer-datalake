@@ -1,12 +1,12 @@
 ---
 item: 7.126.00
 test: voc-datalake/lambda/api/test/test_deletes_workspace.py::test_with_the_seam_off_a_persona_delete_is_the_deployments_whatever_the_header
-digest: 49d3f3284eac2d97922556d7ed8e2189806650e67cb2dfb9354280b2a66b53b6
+digest: 0895d96efff6989a789fa7068e6a8262c6cb937dae71e37ef4d158c49bee77e4
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: d1d9b550a
-tree: 5043985a66c47beb650a4f8e7efbb2b76cb0cada
+sha: bd21202f1
+tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
 checks:
   tests_item: true
   real_path: true
@@ -57,7 +57,7 @@ _ test_with_the_seam_off_a_persona_delete_is_the_deployments_whatever_the_header
     assert status == 200
 E   assert 404 == 200
 FAILED <scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py::test_with_the_seam_off_a_persona_delete_is_the_deployments_whatever_the_header
-============================== 1 failed in 1.02s ===============================
+============================== 1 failed in 0.88s ===============================
 ```
 
 ## Green
@@ -66,15 +66,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py::test_with_the_seam_off_a_persona_delete_is_the_deployments_whatever_the_header
-============================== 1 passed in 1.00s ===============================
+============================== 1 passed in 0.90s ===============================
 ```
 
 ```
-============================== 1 passed in 1.23s ===============================
+============================== 1 passed in 1.09s ===============================
 ```
 
 ```
-============================== 1 passed in 1.54s ===============================
+============================== 1 passed in 1.11s ===============================
 ```
 
 ## Reasons
@@ -92,4 +92,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py::test_wi
 - **Re-recorded** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c): its file or one it imports changed (the projects' switch and its landing fix: the request scope, its refusal's sentence and fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/224 on voc-lead's carry of voc-mp-g's 3h-S7 slices (7.297.00-7.299.00; tree 7074298d, at dd26f0997): its file changed (the prototypes' pins, store and delete take their workspace; the ratchets' counts), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/225 on voc-lead's carry of voc-mp-g's 3h-S7 slices (7.297.00-7.299.00; tree 65319a22, at dd26f0997): its file changed (the prototypes' pins, store and delete take their workspace; the ratchets' counts), which moved its digest. The Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 5043985a at d1d9b550a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

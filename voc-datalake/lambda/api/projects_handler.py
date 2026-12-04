@@ -411,8 +411,15 @@ PROTOTYPE_ROUTES: Final = frozenset({
     ('GET', f'{_PROTO}/outline'), ('GET', f'{_PROTO}/walkthrough'), ('PUT', f'{_PROTO}/walkthrough'),
 })
 
+#: The avatars (3h-S6): a project persona's and a library persona's regenerate check the persona in the request's
+#: scope and start its assist job there; the work regenerates in the job's workspace, the image under that scope's
+#: ``ws/{ws}/avatars/`` (shared/avatar.py ``avatar_prefix``), signed for the ``/ws/{one id}/avatars/*`` behaviour.
+AVATAR_ROUTES: Final = frozenset({
+    ('POST', f'{_PERSONA}/regenerate-avatar'), ('POST', '/company-personas/<persona_id>/regenerate-avatar'),
+})
+
 #: The company persona library (3h-S3c part 4, shared/company_personas_routes.py): a workspace's own, read by its
-#: members, written by its admin; its avatar regenerate is 3h-S6's.
+#: members, written by its admin; its avatar regenerate is AVATAR_ROUTES'.
 COMPANY_PERSONA_ROUTES: Final = frozenset({
     ('GET', '/company-personas'), ('POST', '/company-personas/generate'), ('POST', '/company-personas/import'),
     ('GET', '/company-personas/jobs'), ('GET', '/company-personas/jobs/<job_id>'),
@@ -448,6 +455,7 @@ THREADED_FAMILIES: Final[dict[str, frozenset[tuple[str, str]]]] = {
     'test_persona_copy_routes_workspace.py': PERSONA_COPY_ROUTES,
     'test_prototype_pins_workspace.py': PIN_ROUTES,
     'test_prototype_routes_workspace.py': PROTOTYPE_ROUTES,
+    'test_avatar_routes_workspace.py': AVATAR_ROUTES,
 }
 
 #: The routes that act in the request's workspace (3h-S3a; the product routes since 3h-S3b, the decisions, the
@@ -479,10 +487,7 @@ NOT_YET: Final[dict[tuple[str, str], str]] = {
     **_family('3h-S7', ('PUT', f'{_P}/validation/form')),
     # The project's delete (part 2: its review links, comments and jobs go with it).
     **_family('3h-S4', ('DELETE', _P)),
-    # The avatars.
-    **_family('3h-S6', ('POST', f'{_PERSONA}/regenerate-avatar'),
-              # The library's too (3h-S3c part 4 threads the rest of the library): its avatar work is 3h-S6's.
-              ('POST', '/company-personas/<persona_id>/regenerate-avatar')),
+    # (3h-S6, the avatars, has left whole: both regenerate routes are AVATAR_ROUTES.)
     # The prototypes' drafts and jobs (their pins left in 3h-S7's part 1, the outline and walkthrough in part 2).
     **_family('3h-S7', ('POST', f'{_PROTO}/drafts'),
               ('GET', f'{_PROTO}/drafts/<draft_id>'), ('POST', f'{_PROTO}/drafts/<draft_id>/apply'),
@@ -1119,8 +1124,8 @@ def api_add_persona_note(project_id: str, persona_id: str):
 @app.post("/projects/<project_id>/personas/<persona_id>/regenerate-avatar")
 @tracer.capture_method
 def api_regenerate_persona_avatar(project_id: str, persona_id: str):
-    """202 + an assist job; the 404 for a missing persona stays synchronous. (The deployment's only: the middleware
-    refuses it in a workspace, the avatars' slice, 3h-S6.)"""
+    """202 + an assist job; the 404 for a missing persona stays synchronous. In the request's scope (3h-S6): the
+    persona checked there, the job its workspace's, and its work regenerates there (``_avatar_assist_work``)."""
     require_persona(project_id, persona_id, workspace=_request_scope().workspace)
     return _start_avatar_assist(project_id, persona_id)
 
@@ -5818,8 +5823,9 @@ def _research_questions_work(config: dict, workspace: WorkspaceScope | None) -> 
                                                category_scope=_starter_scope(config), workspace=workspace)
 
 
-def _avatar_assist_work(config: dict) -> dict:
-    return projects.regenerate_persona_avatar(config['project_id'], config['persona_id'])
+def _avatar_assist_work(config: dict, workspace: WorkspaceScope | None) -> dict:
+    """A persona's avatar regenerate, in its job's own workspace (3h-S6; None the deployment's)."""
+    return projects.regenerate_persona_avatar(config['project_id'], config['persona_id'], workspace=workspace)
 
 
 # ---- Persona review of a PR/FAQ / PRD (shared/document_review.py, docs/document-review.md) ----
@@ -5938,8 +5944,9 @@ ASSIST_WORK = {
     ASSIST_RESEARCH_QUESTIONS: assist_jobs.Work(
         _research_questions_work, 'Could not suggest research questions. Please try again.',
         per_workspace=True, in_scope=True),
-    # The message the route already answered when the model call failed.
-    ASSIST_PERSONA_AVATAR: assist_jobs.Work(_avatar_assist_work, 'Avatar generation failed'),
+    # The message the route already answered when the model call failed; in its job's workspace (3h-S6).
+    ASSIST_PERSONA_AVATAR: assist_jobs.Work(_avatar_assist_work, 'Avatar generation failed',
+                                            per_workspace=True, in_scope=True),
     # A document's two assists run in their job's workspace too (3h-S8, part 3).
     ASSIST_PERSONA_REVIEW: assist_jobs.Work(_persona_review_work, 'The persona review failed. Please try again.',
                                             per_workspace=True, in_scope=True),
@@ -5962,7 +5969,7 @@ app.include_router(document_review_routes.app)
 # The company persona library (shared/company_personas_routes.py) and copying personas into / out of
 # a project (shared/persona_copy_routes.py), docs/project-workspace.md → Company personas. The library
 # runs these same persona functions on its reserved container, in the request's scope (3h-S3c part 4: a workspace's
-# own library; its avatar regenerate waits for 3h-S6, the copy for its own part).
+# own library, its avatar regenerate included, 3h-S6).
 company_personas_routes.configure(company_personas_routes.PersonaOps(
     start_generation=_start_persona_generation, start_import=_start_persona_import,
     start_avatar=_start_avatar_assist, job_list=_job_list, job_status=_job_status,

@@ -31,7 +31,11 @@ import { realtimeConnectSrc } from '../utils/realtime';
 import { voiceConnectSrc, voicePersonasEnabled } from '../utils/voice-personas';
 import type { DataProtection } from '../utils/data-protection';
 import type { Construct } from 'constructs';
+import { WORKSPACE_AVATAR_OBJECTS } from './core-buckets';
 import { engineeringAgentsEnabled } from './engineering-broker';
+
+/** The CloudFront path of one workspace id's avatars (3h-S6): `/ws/ws_{26 ?}/avatars/*`, the key pattern itself. */
+export const WORKSPACE_AVATARS_PATH = `/${WORKSPACE_AVATAR_OBJECTS}`;
 
 /**
  * Where the SPA's forms may post (`form-action`): the app itself and, with the engineering agents on (7.45.00), the one
@@ -347,11 +351,14 @@ export function createCoreCdn(ctx: CoreBuildContext, inputs: CdnInputs): CoreCdn
     cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
     trustedKeyGroups: [cdnSigningKeyGroup],
   };
-  frontendDistribution.addBehavior(
-    '/avatars/*',
-    origins.S3BucketOrigin.withOriginAccessControl(rawDataBucket),
-    signedPathBehavior,
-  );
+  const avatarsOrigin = origins.S3BucketOrigin.withOriginAccessControl(rawDataBucket);
+  frontendDistribution.addBehavior('/avatars/*', avatarsOrigin, signedPathBehavior);
+  // A workspace's avatars (3h-S6, docs/multi-workspace.md): `ws/{ws}/avatars/…` of the same bucket, the path mapping
+  // 1:1 to the key, signed exactly as /avatars/*. One workspace id per pattern (the maintainers' 3h decision 1:
+  // `ws_` and its 26 `?`, each one character, so no other segment matches), never `/ws/*`, which would put every
+  // workspace object behind one behaviour. The signature stays the fence: the API signs only an avatar key of the
+  // reader's own workspace (shared/avatar.py `get_avatar_cdn_url`).
+  frontendDistribution.addBehavior(WORKSPACE_AVATARS_PATH, avatarsOrigin, signedPathBehavior);
   const avatarsCdnUrl = `https://${frontendDomainName}/avatars`;
 
   // Prototypes served from the same distribution under /prototypes/* with their

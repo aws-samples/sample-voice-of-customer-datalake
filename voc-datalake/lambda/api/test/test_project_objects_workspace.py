@@ -110,15 +110,31 @@ def _signing(key: str, reader, **options) -> tuple[str | None, list[str]]:
     """The URL for ``key`` and the keys that reached the workspace serving seam (``_workspace_avatar_url``)."""
     reached: list[str] = []
     with patch('shared.cloudfront_signing.sign_url', side_effect=lambda url: url), \
-            patch.object(avatar, '_workspace_avatar_url', side_effect=reached.append):
+            patch.object(avatar, '_workspace_avatar_url', side_effect=lambda key, _cdn: reached.append(key)):
         return avatar.get_avatar_cdn_url(f"s3://{options.pop('uri_bucket', BUCKET)}/{key}", CDN, workspace=reader,
                                          **options), reached
 
 
-def test_a_workspace_avatar_gets_no_url_until_the_switch():
-    """3h adds the serving path; until then even the reader's own avatar gives None."""
-    with patch('shared.cloudfront_signing.sign_url', side_effect=lambda url: url):
-        assert avatar.get_avatar_cdn_url(f's3://{BUCKET}/{OWN_AVATAR}', CDN, workspace=A, bucket=BUCKET) is None
+def test_a_workspaces_own_avatar_is_signed_on_its_own_path():
+    """3h-S6's serving path: the reader's own avatar is signed as ``https://{cdn}/ws/{ws}/avatars/…`` (the
+    ``/ws/{one id}/avatars/*`` behaviour, beside ``/avatars/*`` at the distribution's root), the key itself as the
+    path."""
+    with patch('shared.cloudfront_signing.sign_url', side_effect=lambda url: f'{url}?Signature=s'):
+        assert avatar.get_avatar_cdn_url(f's3://{BUCKET}/{OWN_AVATAR}', CDN, workspace=A, bucket=BUCKET) == (
+            f'https://cdn.example.com/{OWN_AVATAR}?Signature=s')
+        assert avatar.get_avatar_cdn_url(f's3://{BUCKET}/{OWN_AVATAR}', f'{CDN}/', workspace=A, bucket=BUCKET) == (
+            f'https://cdn.example.com/{OWN_AVATAR}?Signature=s')
+
+
+@pytest.mark.parametrize('cdn', ['https://cdn.example.com', 'https://cdn.example.com/images',
+                                 'https://cdn.example.com/avatars-old', 'https://cdn.example.com/sub/avatars',
+                                 'https://cdn.example.com/avatars?v=1', '/avatars'])
+def test_a_workspace_avatar_is_not_signed_without_the_distributions_avatars_path(cdn):
+    """An ``AVATARS_CDN_URL`` that is not exactly a distribution's root and its ``/avatars`` path names no root the
+    workspace path sits under (a deeper path, a query, no host): None (logged), never a URL guessed from it."""
+    with patch('shared.cloudfront_signing.sign_url', side_effect=lambda url: url) as sign:
+        assert avatar.get_avatar_cdn_url(f's3://{BUCKET}/{OWN_AVATAR}', cdn, workspace=A, bucket=BUCKET) is None
+    sign.assert_not_called()
 
 
 @pytest.mark.parametrize(('key', 'reader', 'signed'), [

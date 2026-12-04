@@ -14,6 +14,7 @@ import { Match, Template } from 'aws-cdk-lib/assertions';
 import { z } from 'zod';
 import { ABORT_MULTIPART_DAYS, ACCESS_LOGS_EXPIRATION_DAYS, ACCESS_LOGS_NONCURRENT_VERSION_DAYS } from './core-buckets';
 import { SCRATCH_EXPIRATION_DAYS } from './core-buckets';
+import { WORKSPACE_AVATARS_PATH } from './core-cdn';
 import { buildCoreStack, CacheBehaviorSchema, synthCoreTemplate } from '../test-support/core-stack-fixture';
 import { itemAt, recordAt, valueAt } from '../test-support/guards';
 import { ALLOWED_MODEL_IDS, MAX_IMAGE_BYTES, MAX_IMAGE_DIMENSION_PX } from '../utils/model-allowlist';
@@ -562,7 +563,7 @@ describe('VocCoreStack S3 server access logging', () => {
  * covered without anyone remembering to extend them.
  */
 describe('VocCoreStack CloudFront private asset paths (issue #229)', () => {
-  const PRIVATE_PATHS = ['/avatars/*', '/prototypes/*/drafts/*', '/prototypes/*'];
+  const PRIVATE_PATHS = ['/avatars/*', WORKSPACE_AVATARS_PATH, '/prototypes/*/drafts/*', '/prototypes/*'];
   // Public by design (7.55.01): the feedback widget customers' pages load, build output read from the SPA bucket
   // (core-cdn-widget.test.ts has its headers). The one exception, and it may only read what the login page reads.
   const PUBLIC_PATHS = ['/widget/*'];
@@ -612,6 +613,18 @@ describe('VocCoreStack CloudFront private asset paths (issue #229)', () => {
       expect(behavior.TargetOriginId, `${behavior.PathPattern} must read the SPA bucket`)
         .toBe(config.DefaultCacheBehavior.TargetOriginId);
     }
+  });
+
+  it("serves a workspace's avatars from the deployment's avatars origin, signed the same way (3h-S6)", () => {
+    const behaviors = distributionConfig().CacheBehaviors;
+    const avatars = behaviors.find((b) => b.PathPattern === '/avatars/*');
+    const workspace = behaviors.find((b) => b.PathPattern === WORKSPACE_AVATARS_PATH);
+
+    expect(WORKSPACE_AVATARS_PATH).toBe(`/ws/ws_${'?'.repeat(26)}/avatars/*`);
+    expect(workspace?.TargetOriginId).toBe(avatars?.TargetOriginId);
+    expect(workspace?.TrustedKeyGroups).toStrictEqual(avatars?.TrustedKeyGroups);
+    // One workspace id per pattern (decision 1): no behaviour under /ws/ with a `*` in the id's segment.
+    expect(behaviors.map((b) => b.PathPattern).filter((p) => p.startsWith('/ws/*'))).toStrictEqual([]);
   });
 
   it('does not rewrite 403 into a 200, so denials stay observable', () => {

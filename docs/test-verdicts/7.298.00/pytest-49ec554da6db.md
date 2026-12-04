@@ -1,12 +1,12 @@
 ---
 item: 7.298.00
 test: voc-datalake/lambda/api/test/test_prototype_routes_workspace.py::test_a_saved_versions_feedback_reads_each_versions_own_form
-digest: e2653571f3e2cb38b19f2983fe836f86387df0cf33b11a63e4e21cd69ee5a357
+digest: f7825cd61ded35acf8df70d4df3ca9027411421d117714e63f23adfa4375b24a
 verdict: ACCEPT
-evaluator: voc-eval/225
+evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: dd26f0997
-tree: 65319a228d7b03d2917e76c9ae9bd02d8ce6e3ad
+sha: bd21202f1
+tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
 checks:
   tests_item: true
   real_path: true
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/shared/prototype_feedback.py b/voc-datalake/lam
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_prototype_routes_workspace.py F        [100%]
-voc-datalake/lambda/api/test/test_prototype_routes_workspace.py:303: in test_a_saved_versions_feedback_reads_each_versions_own_form
+_________ test_a_saved_versions_feedback_reads_each_versions_own_form __________
+<scratch>/voc-datalake/lambda/api/test/test_prototype_routes_workspace.py:303: in test_a_saved_versions_feedback_reads_each_versions_own_form
+    assert texts == ['own form']
 E   AssertionError: assert [] == ['own form']
 E     
 E     Right contains one more item: 'own form'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/api/test/test_prototype_routes_workspace.py::test_a_saved_versions_feedback_reads_each_versions_own_form
-========================= 1 failed, 1 warning in 1.06s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_prototype_routes_workspace.py::test_a_saved_versions_feedback_reads_each_versions_own_form
+============================== 1 failed in 0.92s ===============================
 ```
 
 ## Green
 
-After `prototype_feedback.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_prototype_routes_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 1.03s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_prototype_routes_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 1.04s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_prototype_routes_workspace.py::test_a_saved_versions_feedback_reads_each_versions_own_form
+============================== 1 passed in 0.89s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_prototype_routes_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 1.00s =========================
+============================== 1 passed in 0.88s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.89s ===============================
+```
 
 ## Reasons
 
@@ -95,3 +88,4 @@ voc-datalake/lambda/api/test/test_prototype_routes_workspace.py .        [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/224 on voc-lead's carry of voc-mp-g's 3h-S7 slices as 7.298.00 (tree 7074298d, at dd26f0997), the first record of this test: the Break, Red and Green above are this run's.
 - **Judged** by voc-eval/225 on voc-lead's carry of voc-mp-g's 3h-S7 slices as 7.298.00 (tree 65319a22, at dd26f0997), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

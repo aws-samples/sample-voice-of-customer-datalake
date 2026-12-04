@@ -17,11 +17,12 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+from test_company_personas_workspace import OUTSIDE_CALLERS, _library_meta, _persona, outside_answers
+from test_jobs_workspace import NO_WORKSPACE
 from test_project_routes_workspace import (
     ADA,
     BEA,
     ED,
-    NOW,
     P_A,
     P_B,
     P_DEP,
@@ -42,8 +43,6 @@ from shared import company_personas_routes, persona_copy, persona_copy_routes
 #: test_project_routes_workspace.py's fixture, under the name this file's own ``world`` builds on.
 seam_world = core_world
 
-WS_NONE = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7DA'
-OTTO = {'sub': 'sub-otto', 'cognito:username': 'otto', 'cognito:groups': 'users'}
 #: A's second project, owned by Ada, Ed an editor: a copy source for Ed in A.
 P_A2 = 'proj_20261127090000_aaaa2222'
 LIBRARY = 'company_personas'
@@ -51,11 +50,6 @@ LIB_A, LIB_B, LIB_DEP = f'WS#{WS_A}#PROJECT#{LIBRARY}', f'WS#{WS_B}#PROJECT#{LIB
 PK_A, PK_A2 = f'WS#{WS_A}#PROJECT#{P_A}', f'WS#{WS_A}#PROJECT#{P_A2}'
 #: A's admin promoting on the deployment's project (the deployment's library): no deployment admin, the gate's 403.
 ADA_ON_THE_DEPLOYMENTS = 403
-
-
-def _persona(pk: str, persona_id: str, name: str) -> dict:
-    return {'pk': pk, 'sk': f'PERSONA#{persona_id}', 'persona_id': persona_id, 'name': name, 'tagline': name,
-            'created_at': NOW}
 
 
 @pytest.fixture
@@ -67,15 +61,18 @@ def world(seam_world: World, monkeypatch) -> World:
     monkeypatch.setattr(persona_copy_routes, '_table', lambda: table)   # (bound at import from the library's)
     for pk, persona_id, name in ((LIB_A, 'ca', 'alder library persona'), (LIB_B, 'cb', 'bramble library persona'),
                                  (LIB_DEP, 'cd', 'deployment library persona')):
-        table.put_item(Item={'pk': pk, 'sk': 'META', 'project_id': LIBRARY, 'kind': 'company_personas',
-                             'name': 'Company personas', 'visibility': 'private', 'owner_sub': 'system:company',
-                             'persona_count': 1, 'created_at': NOW, 'updated_at': NOW})
+        table.put_item(Item=_library_meta(pk))
         table.put_item(Item=_persona(pk, persona_id, name))
     table.put_item(Item={**_meta(PK_A2, P_A2, f'WS#{WS_A}#TYPE#PROJECT', 'alderbrook second', 'sub-ada',
                                  {'sub-ed': 'editor'}), 'persona_count': 1})
     table.put_item(Item=_persona(PK_A2, 'pa2', 'alder second persona'))
     table.put_item(Item=_persona(f'PROJECT#{P_DEP}', 'pd1', 'deployment project persona'))
     return seam_world
+
+
+def other_workspace_answers(world: Any, method: str, rest: str, body: Any = None) -> list:
+    """B's admin, in B, on A's project and on a project id that exists nowhere (the two must be the same 404)."""
+    return [world(method, f'/projects/{project_id}{rest}', BEA, ws=WS_B, body=body) for project_id in (P_A, UNKNOWN)]
 
 
 def _personas_in(table: Any, pk: str) -> dict[str, dict]:
@@ -114,16 +111,13 @@ def _no_reads() -> ExitStack:
 # ── Isolation ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 @pytest.mark.parametrize('name', sorted(ROUTES))
-@pytest.mark.parametrize(('claims', 'ws'), [(ED, WS_B), (OTTO, WS_A), (DAN, WS_A)],
-                         ids=['another-workspaces-header', 'a-non-member', 'the-deployments-admin'])
+@OUTSIDE_CALLERS
 def test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_before_any_read(world, name, claims, ws):
     method, rest, body = ROUTES[name]
     before = _rows(world.table)
     with _no_reads():
-        refused = world(method, f'/projects/{P_A}{rest}', claims, ws=ws, body=body)
-        nowhere = world(method, f'/projects/{P_A}{rest}', claims, ws=WS_NONE, body=body)
-    assert refused == nowhere
-    assert (refused[0], refused[1].get('error')) == (404, 'Workspace not found')
+        answers = outside_answers(world, method, f'/projects/{P_A}{rest}', claims, ws, body)
+    assert answers == [NO_WORKSPACE, NO_WORKSPACE]
     assert _rows(world.table) == before
 
 
@@ -132,10 +126,8 @@ def test_another_workspaces_member_gets_a_missing_projects_404(world, name):
     """B's admin, in B, addressing A's project: the 404 of a project id that exists nowhere, nothing written."""
     method, rest, body = ROUTES[name]
     before = _rows(world.table)
-    refused = world(method, f'/projects/{P_A}{rest}', BEA, ws=WS_B, body=body)
-    unknown = world(method, f'/projects/{UNKNOWN}{rest}', BEA, ws=WS_B, body=body)
-    assert refused == unknown
-    assert refused[0] == 404
+    refused, unknown = other_workspace_answers(world, method, rest, body)
+    assert (refused[0], refused) == (404, unknown)
     assert _rows(world.table) == before
 
 

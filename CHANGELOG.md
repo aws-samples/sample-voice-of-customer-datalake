@@ -18,6 +18,128 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.304.00] - 2026-12-04
+
+A workspace's persona avatars are made, served and regenerated in that workspace (slice 3h-S6 of
+docs/multi-workspace.md's project plan, its avatars; no behaviour change with the projects' switch off): with the
+seam's `RESOLVE` off, as in every deployment not built with `-c workspacesNative=true` (7.294.00), no workspace reaches
+these paths and every avatar is the deployment's exactly as before; with it on, a workspace's personas get avatars of
+their own, under `ws/{ws}/avatars/`, which only that workspace's readers are given signed URLs for.
+
+### Added
+
+- **A CloudFront behaviour for one workspace id's avatars** (`lib/stacks/core-cdn.ts` `WORKSPACE_AVATARS_PATH`,
+  `/ws/ws_` + 26 `?` + `/avatars/*`): the same raw-bucket origin and signed-path options as `/avatars/*` (its trusted
+  key group, GET and HEAD, no query string), the path mapping 1:1 to the key. One workspace id per pattern (the
+  maintainers' 3h decision 1: each `?` is one character, so no other segment matches), never `/ws/*`. The signature is
+  the fence: no URL is served unsigned, and the API signs only an avatar key of the reader's own workspace.
+- **IAM on one workspace id's avatars** (`lib/stacks/core-buckets.ts` `WORKSPACE_AVATAR_OBJECTS`,
+  `ws/ws_{26 ?}/avatars/*`, a tenant prefix of `lib/utils/workspace-object-deletes.ts`): the projects API's role and its
+  assist twin (read, write and version delete: the regenerate and its sweep, a persona copy's avatar, the persona
+  deletes) and the persona generator (the same, its replace sweep included) beside their `avatars/*`; the persona
+  importer reads and writes there (no delete), beside its `avatars/*`.
+
+### Changed
+
+- **A workspace avatar is signed** (`shared/avatar.py` `_workspace_avatar_url`, the one place that gave None):
+  `https://{cdn}/ws/{ws}/avatars/…`, the distribution's root taken from `AVATARS_CDN_URL` (which ends in `/avatars`;
+  any other gives None, logged). `get_avatar_cdn_url`'s checks are unchanged (7.37.00): only a plain key under the
+  reader's own `ws/{ws}/avatars/`, in the avatars bucket, reaches it.
+- **A workspace's personas get avatars**: `api/projects.py` `generate_persona_avatar` no longer skips a workspace
+  (7.227.00's skip), and the persona generation's avatar step no longer stops in one: generation, import and a
+  regenerate store the image under the workspace's own `ws/{ws}/avatars/` (`shared/avatar.py` `avatar_prefix`).
+- **The two regenerate routes act in the request's scope** (`api/projects_handler.py` `AVATAR_ROUTES`, in
+  `THREADED_ROUTES` through `THREADED_FAMILIES`, out of `NOT_YET`): a project persona's and a library persona's
+  `POST …/regenerate-avatar` check the persona in the request's scope and start its assist job there; the library's
+  stays its admin's (`require_library_admin`). The work (`ASSIST_PERSONA_AVATAR`) runs in its job's workspace
+  (`per_workspace`, `in_scope`): `regenerate_persona_avatar` takes a required `workspace` for its persona read, the
+  image, the row's update, the superseded images' sweep (only keys under that scope's prefix) and the signed URL.
+- **The chat context signs a workspace's avatars** (`api/projects.py` `get_project_chat_context`, the assistant's
+  project personas): in a workspace each persona's `avatar_url` is signed for the request's own workspace (another
+  scope's key, or a CDN URL typed into the editable field, is None, so the stream never signs one as the
+  deployment's); the deployment's stays the stored `s3://` key, signed by the assistant as before.
+- **The assistant keeps a workspace's avatar** (`lambda/stream/src/context/avatar-url.ts`, consult_personas' cards): a
+  `/ws/{one id}/avatars/…` URL on the configured CDN's origin with a current signature (the projects API's, made for
+  the reader's own workspace) is kept as it is; an unsigned or expired one, or a workspace's `s3://` key, gives no URL
+  and is never signed there (the assistant does not know the caller's workspace). Before, every workspace avatar was
+  dropped, and a workspace's `s3://` key was signed as a wrong `/avatars/` path.
+- **3h-S6's routes are done**: `NOT_YET` names 3h-S4 and 3h-S7 only. The prototypes' serving (`prototype_signed_url`,
+  `/ws/{one id}/prototypes/*` and its grants) goes with 3h-S7, the prototype builder's slice; no `NOT_YET` entry names
+  it, so a strict xfail holds the flip until it lands (`test_project_routes_workspace.py`
+  `test_the_flip_finds_a_workspaces_prototypes_served`; the plan's S6 and S7 rows say so).
+- `_workspace_avatar_url` signs only when `AVATARS_CDN_URL` is exactly a distribution's root and `/avatars` (no deeper
+  path, query or fragment).
+- `LITERAL_NONE` 6 lower (`api/projects.py` 15 to 9), and the raw-access allowlist's `api/projects.py` entry 5 lower.
+
+### Upgrade notes
+
+- The deploy changes two stacks in every deployment, whatever the switch: VocCoreStack's distribution gains the
+  `/ws/ws_{id}/avatars/*` behaviour (a CloudFront update, a few minutes; no existing behaviour, origin or URL changes),
+  and VocApiStack's projects, persona generator and persona importer roles gain the grants above. With the projects'
+  switch off (the default) nothing writes or signs under `ws/{ws}/avatars/`: no workspace reaches those paths, so the
+  behaviour serves nothing and every avatar is the deployment's. With it on (`-c workspacesNative=true`, 7.294.00), the
+  two regenerate routes asked in a workspace act there, where 7.294.00 answered its 409 `not_per_workspace_yet`, and a
+  workspace's generated, imported, copied and regenerated personas show their avatars. No route, permission or stored
+  data changes otherwise.
+
+### Tests
+
+- `lambda/api/test/test_avatar_routes_workspace.py` (new, 24; on 7.303.00's code 16 red, the routes refused there as not
+  per workspace yet and the work the deployment's, the outsider and switch-off cases green as guards): a caller outside
+  the workspace gets the one 404 of a workspace that does not exist on both routes, no job; another workspace's admin
+  the 404 of a missing project; a persona of another scope is not found; only the workspace's admin regenerates a
+  library avatar, its editor and a viewer in the deployment's `admins` get a 403; the job starts in the workspace and,
+  run by the worker, completes there with the new image under `ws/{A}/avatars/` and no other scope's row touched; the
+  answer is signed on the workspace's own path; the chat context signs the workspace's own avatar for the assistant
+  (another scope's key None, the deployment's its `s3://` key); the sweep removes only the workspace's own superseded
+  images; the
+  workspace's library lists its own avatar signed and another scope's key as None; with the switch off both routes are
+  the deployment's whatever the header.
+- `lambda/stream/src/context/avatar-url.test.ts`: a workspace avatar's current signature is kept unsigned again; an
+  unsigned, expired or `s3://` one gives none; no other path under `/ws/` nor another origin is trusted (2 red on
+  7.303.00's code).
+- `test_project_routes_workspace.py`: a strict xfail, the flip needs a workspace's prototypes served (3h-S7).
+- jscpd: the workspace suites share their outsider and other-workspace answers (`test_persona_copy_routes_workspace.py`
+  `outside_answers`, `other_workspace_answers`; the library rows from `test_company_personas_workspace.py`), the
+  promote's two refusals one helper (`test_persona_copy_workspace.py`), and the avatar suite builds on
+  `test_jobs_workspace.py`'s `JobWorld`: the five clones 7.302.00 and 7.303.00 left are gone with this suite's own.
+- `lib/stacks/core-stack.test.ts`: the behaviour is one workspace id's, on the avatars origin with its trusted key
+  groups, and no behaviour under `/ws/` has a `*` in the id's segment. `lib/app-exact-grants.test.ts`,
+  `lib/customer-data-deletes.test.ts` and `lib/nag-suppressions.test.ts` (156 to 157 acknowledgements) pin the grants.
+- `test_project_objects_workspace.py`: a workspace's own avatar is signed on its own path, and not at all when
+  `AVATARS_CDN_URL` does not end in `/avatars`. `test_workspace_avatar_skip.py`, the generation's and the import's
+  workspace suites: a workspace's persona gets its avatar in that workspace. `test_company_personas_workspace.py`,
+  `test_project_routes_workspace.py`: the library's regenerate is threaded; `NOT_YET` names 3h-S4 and 3h-S7. The
+  regenerate's unit tests (`test_projects_mutation_2672_3893.py`, `test_avatar_versioned_keys.py`) name its scope.
+  Their accepted tests move digest: voc-eval2 re-records them. Five registry entries name tests renamed here, not only
+  re-digested: 7.302.00's (mine, unaccepted) is replaced by its new name (`feature_gate.py register --replace`); the
+  four accepted ones of 7.227.00 and 7.237.00 pinned the skip this release reverses, so they are left for voc-eval2
+  to retire as superseded by 7.304.00 (their new tests are 7.304.00's own or re-recordable). The five: 7.227.00's
+  `test_a_workspaces_persona_asks_for_no_image_and_writes_nothing` (now `…_is_generated_in_its_workspace`) and
+  `test_a_workspaces_import_makes_no_avatar_through_the_real_wrapper` (now
+  `…_makes_its_avatar_in_the_workspace_through_the_real_wrapper`); 7.237.00's
+  `test_a_workspaces_personas_get_no_avatar_and_the_image_generator_is_never_called` (now
+  `…_get_their_avatars_made_in_the_workspace`) and
+  `test_a_workspaces_avatar_step_counts_no_failure_and_reports_no_avatar_progress` (now
+  `…_asks_for_each_avatar_in_the_workspace_and_reports_it`); 7.302.00's
+  `test_the_librarys_avatar_regenerate_waits_for_the_avatars_slice` (now `…_is_threaded_with_the_avatars`).
+
+### Tenet check
+
+- D8 and 6 advanced (a workspace's avatars are its own: written under its prefix, signed only for its readers, swept
+  only there); 1-5, 7 and D1-D7 untouched. Tenet 6's soft isolation, as every workspace grant since 7.62.00 (the
+  maintainers' 3h decision 1): the projects role, the persona generator and the importer may reach any one
+  workspace id's `ws/{id}/avatars/*` in IAM, and the code keeps each request and job to its own (keys built only
+  from the resolved workspace, signed only for the reader's). Load: the same work as the deployment's (one image call and one S3 put per
+  persona, a regenerate's one row update and its prefix listing), on the workspace's own prefix; one cache behaviour
+  more. Owed before the flip (Scale): those image calls are counted to no workspace and share the account's image
+  quota (docs/multi-workspace.md "Not counted yet"). **What it is not:** no prototype serving in a workspace (3h-S7),
+  no move of the deployment's avatars (the migration), no change to the export (a workspace's avatar images go into
+  its zip with every object under `ws/{ws}/`, as `objects/avatars/…`, while the persona rows' `avatar_url` stays the
+  `s3://` key, not the zip's path: a follow-up), and no change to the superseded sweep's reading of an
+  owner it cannot HEAD (kept as the row's evidence, within the reader's own scope: a follow-up to keep the object on
+  an error other than a 404).
+
 ## [7.303.00] - 2026-12-04
 
 The persona copy and promote take their workspace through 7.103.00's seam (the fifth and last part of slice 3h-S3c of

@@ -13,7 +13,7 @@ from shared.persona_knowledge import persona_grounding
 
 
 # All of the generation's work is per workspace (3h-S8, part 5): the feedback, the project's personas (read, replaced,
-# saved and counted) and its grounding are the job's scope's; a workspace's personas get no avatar until 3h-S6 and its
+# saved and counted), its grounding and its personas' avatars (3h-S6) are the job's scope's, and a workspace's
 # generation never reads the feedback boards (api/projects.py ``generate_personas``).
 @job_handler(error_message='Persona generation failed', per_workspace=every_work)
 def handle_job(ctx: JobContext, project_id: str, _job_id: str, filters: dict) -> dict:

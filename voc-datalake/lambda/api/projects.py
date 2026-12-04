@@ -349,17 +349,12 @@ def generate_persona_avatar(
             delete can tell its own avatars from a neighbour's (the key space is
             flat and persona ids are not globally unique)
         workspace: The persona's project's scope (required). The deployment's (None) is generated and stored under
-            ``avatars/`` as before. A workspace's is skipped until 3h-S6 serves workspace avatars: no image is asked
-            for and nothing is written (an object under ``ws/{ws}/avatars/`` would be billed and never shown), and
-            the persona shows the no-avatar fallback (voc-lead, 2026-12-02). 3h-S6 lifts the skip.
+            ``avatars/`` as before; a workspace's under its own ``ws/{ws}/avatars/`` (shared/avatar.py
+            ``avatar_prefix``), served signed by the ``/ws/{one id}/avatars/*`` behaviour (3h-S6).
 
     Returns:
-        dict with 'avatar_url' and 'avatar_prompt'; empty when skipped
+        dict with 'avatar_url' and 'avatar_prompt'
     """
-    if workspace is not None:
-        logger.info('avatar skipped: workspace avatars are served from 3h-S6',
-                    extra={'workspace_id': workspace.ws, 'persona_id': persona_data.get('persona_id')})
-        return {}
     return _generate_persona_avatar(persona_data, s3_bucket, project_id, workspace=workspace)
 
 
@@ -1045,7 +1040,7 @@ def get_project(project_id: str, caller: Caller | None = None, *, workspace: Wor
 
 def with_signed_avatars(personas: list[dict], *, workspace: WorkspaceScope | None) -> list[dict]:
     """Each persona's S3 avatar URI swapped for a signed CloudFront CDN URL (in place), for a reader in ``workspace``
-    (a workspace's avatar is not signed until its slice, 3h-S6: ``get_avatar_cdn_url`` gives None there)."""
+    (a workspace's own avatar signed for the ``/ws/{one id}/avatars/*`` behaviour, 3h-S6; any other key gives None)."""
     for persona in personas:
         if persona.get('avatar_url') and persona['avatar_url'].startswith('s3://'):
             persona['avatar_url'] = get_avatar_cdn_url(persona['avatar_url'], workspace=workspace)
@@ -1223,6 +1218,15 @@ def get_project_chat_context(
         }
         for persona in personas
     ]
+    if workspace is not None:
+        # A workspace's avatars are signed here, for the request's own workspace (3h-S6): the assistant keeps such a
+        # signature and never signs one itself (lambda/stream/src/context/avatar-url.ts). An `avatar_url` that is not
+        # an `s3://` key (editable: a CDN URL typed in) is answered as None, never passed on for the stream to sign as
+        # the deployment's. The deployment's stay the stored `s3://` keys, which the assistant signs as before.
+        for persona in persona_summaries:
+            if persona.get('avatar_url') and not str(persona['avatar_url']).startswith('s3://'):
+                persona['avatar_url'] = None
+        with_signed_avatars(persona_summaries, workspace=workspace)
 
     document_summaries = []
     for document in documents:
@@ -2622,7 +2626,7 @@ def _build_persona_items(
 
 
 def _avatar_for(project_id: str, persona_id: str, persona: dict, *, workspace: WorkspaceScope | None) -> dict:
-    """One persona's avatar in ``workspace`` (the wrapper skips it in a workspace until 3h-S6)."""
+    """One persona's avatar in ``workspace`` (stored under that scope's avatar prefix, 3h-S6)."""
     return generate_persona_avatar({'persona_id': persona_id, **persona}, project_id=project_id, workspace=workspace)
 
 
@@ -2675,11 +2679,8 @@ def _attach_avatars(
     project_id: str, persona_items: list[tuple[str, dict, dict]], update_progress: PersonaProgress, *,
     workspace: WorkspaceScope | None,
 ) -> None:
-    """Generate every persona's avatar concurrently, attaching each to its item.
-
-    In a workspace none is made until 3h-S6 serves workspace avatars (``generate_persona_avatar`` asks for no image
-    there either): the personas keep ``avatar_url`` None, the no-avatar fallback, and no failure is counted for them
-    (a skip is no outage).
+    """Generate every persona's avatar concurrently, attaching each to its item (in ``workspace``: its own
+    ``ws/{ws}/avatars/``, 3h-S6).
 
     One unit of work per persona. Each call is ~5s of waiting on Bedrock (prompt
     writer + image model) and they don't touch each other, so a sequential loop
@@ -2699,10 +2700,6 @@ def _attach_avatars(
     is true of some X-Ray setups and has been raised against this block
     repeatedly.
     """
-    if workspace is not None:
-        logger.info('[PERSONA] No avatars in a workspace: workspace avatars are served from 3h-S6',
-                    extra={'workspace_id': workspace.ws, 'persona_count': len(persona_items)})
-        return
     logger.info(f"[PERSONA] Generating {len(persona_items)} avatar(s) concurrently...")
     # One step for the whole batch, replacing the per-persona
     # 'generating_avatar_{i}' steps — they were sequential progress and the work
@@ -2820,7 +2817,7 @@ def generate_personas(
 
     ``workspace``: the job's (None: the deployment's; 3h-S8 part 5). Every read and write is its: the feedback and the
     labels, the names to avoid and the kept personas, the replace (its avatar sweep and its delete records), the
-    persona rows and the project's count. In a workspace the personas get no avatar until 3h-S6 and the feedback
+    persona rows and the project's count. In a workspace the personas' avatars are its own (3h-S6) and the feedback
     boards' requests are never read (their one table is the deployment's; ``config_context``).
     """
     import time
@@ -3419,7 +3416,7 @@ def prototype_document(project_id: str, document_id: str, *, workspace: Workspac
 
 def signed_prototype_document(item: dict, project_id: str, *, workspace: WorkspaceScope | None) -> dict:
     """A prototype row as a route answers it: with the fresh signed URL the project read would mint (none in a
-    workspace until its prototypes are served, 3h-S6)."""
+    workspace until its prototypes are served, 3h-S7)."""
     return _with_signed_prototype_url(dict(item), project_id, workspace=workspace)
 
 
@@ -3883,17 +3880,18 @@ def require_persona(project_id: str, persona_id: str, *, workspace: WorkspaceSco
 
 
 @tracer.capture_method
-def regenerate_persona_avatar(project_id: str, persona_id: str) -> dict:
-    """Regenerate the avatar for a persona (the assist worker's work; the route only checks and starts)."""
+def regenerate_persona_avatar(project_id: str, persona_id: str, *, workspace: WorkspaceScope | None) -> dict:
+    """Regenerate the avatar for a persona (the assist worker's work; the route only checks and starts), in its job's
+    ``workspace`` (3h-S6; None the deployment's): the persona read, the new image under that scope's avatar prefix,
+    the row's update, the superseded images' sweep and the signed URL are all that scope's."""
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
 
-    item = _stored_persona(project_id, persona_id, workspace=None)  # the avatars' assist: the deployment's (3h-S6)
+    item = _stored_persona(project_id, persona_id, workspace)
 
     # Generate new avatar, stamping the owner: a regeneration also re-stamps an
     # object written before ownership was recorded.
-    # deployment: the avatars' assist, refused in a workspace until 3h-S6 (NOT_YET), as its read above.
-    avatar_result = generate_persona_avatar(item, project_id=project_id, workspace=None)
+    avatar_result = generate_persona_avatar(item, project_id=project_id, workspace=workspace)
 
     if not avatar_result.get('avatar_url'):
         raise _avatar_job_error(avatar_result.get('failure'))
@@ -3902,7 +3900,7 @@ def regenerate_persona_avatar(project_id: str, persona_id: str) -> dict:
     # serve the previous one), then sweep the images it no longer names.
     now = now_iso()
     projects_table.update_item(
-        Key={'pk': project_pk(project_id, workspace=None), 'sk': f'PERSONA#{persona_id}'},
+        Key={'pk': project_pk(project_id, workspace=workspace), 'sk': f'PERSONA#{persona_id}'},
         UpdateExpression='SET avatar_url = :url, avatar_prompt = :prompt, updated_at = :now',
         ConditionExpression='attribute_exists(pk) AND attribute_exists(sk)',
         ExpressionAttributeValues={
@@ -3911,13 +3909,14 @@ def regenerate_persona_avatar(project_id: str, persona_id: str) -> dict:
             ':now': now
         }
     )
-    _sweep_superseded_avatar(project_id, persona_id, item.get('avatar_url'), avatar_result['avatar_url'])
+    _sweep_superseded_avatar(project_id, persona_id, item.get('avatar_url'), avatar_result['avatar_url'],
+                             workspace=workspace)
 
     # Signed for the browser, like every persona read: the stored `s3://` URI is
     # not loadable, and the SPA shows the new image straight from this answer.
     return {
         'success': True,
-        'avatar_url': get_avatar_cdn_url(avatar_result['avatar_url'], workspace=None),
+        'avatar_url': get_avatar_cdn_url(avatar_result['avatar_url'], workspace=workspace),
         'avatar_prompt': avatar_result['avatar_prompt']
     }
 
@@ -3936,15 +3935,17 @@ def _avatar_job_error(failure: object) -> ApiError:
     return ServiceError('Avatar generation failed')
 
 
-def _sweep_superseded_avatar(project_id: str, persona_id: str, previous_url: object, current_url: str) -> None:
-    """Best effort: remove the persona's earlier images now that ``current_url`` is saved."""
+def _sweep_superseded_avatar(project_id: str, persona_id: str, previous_url: object, current_url: str, *,
+                             workspace: WorkspaceScope | None) -> None:
+    """Best effort: remove the persona's earlier images now that ``current_url`` is saved, only keys under
+    ``workspace``'s avatar prefix (``avatar_key_from_uri`` refuses any other)."""
     bucket = os.environ.get('RAW_DATA_BUCKET', '')
-    keep = avatar_key_from_uri(current_url, bucket, workspace=None) if bucket else None
+    keep = avatar_key_from_uri(current_url, bucket, workspace=workspace) if bucket else None
     if keep is None:
         return
     delete_superseded_avatars(
         get_s3_client(), bucket, persona_id, keep=keep, project_id=project_id,
-        previous_key=avatar_key_from_uri(previous_url, bucket, workspace=None), workspace=None,
+        previous_key=avatar_key_from_uri(previous_url, bucket, workspace=workspace), workspace=workspace,
     )
 
 

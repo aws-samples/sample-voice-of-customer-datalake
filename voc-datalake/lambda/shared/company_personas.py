@@ -1,14 +1,19 @@
 """The company persona library: a reserved persona container (docs/project-workspace.md → Company personas).
 
 Company personas reuse the project persona machinery (generation, import, avatars, job rows,
-counts) under ONE reserved container id, ``COMPANY_PERSONAS_CONTAINER``: personas are
-``PROJECT#company_personas`` / ``PERSONA#{id}`` rows, jobs live in voc-jobs under the same
-partition, and avatar objects are stamped with the container as their owner.
+counts) under ONE reserved container id, ``COMPANY_PERSONAS_CONTAINER``, in each scope: the
+deployment's personas are ``PROJECT#company_personas`` / ``PERSONA#{id}`` rows, a workspace's
+``WS#{ws}#PROJECT#company_personas`` (behind the projects seam since 3h-S3c part 4,
+shared/project_keys.py); jobs live in voc-jobs under the same partition, and avatar objects (under
+``avatars/``, a workspace's under ``ws/{ws}/avatars/``) are stamped with the container as their
+owner.
 
 The container is NOT a project. Its META row has no ``gsi1pk``, so no project list ever shows
 it, and the projects API refuses the id on every ``/projects/{id}/...`` route, for admins too
 (``projects_handler._project_access_for``). It is reached only through ``/company-personas``
-(``shared.company_personas_routes``), where every write is an admin's.
+(``shared.company_personas_routes``), where every write is the library's admin's: the
+deployment's ``admins`` on its library, only the workspace's admin role on a workspace's
+(``require_library_admin``).
 """
 from __future__ import annotations
 

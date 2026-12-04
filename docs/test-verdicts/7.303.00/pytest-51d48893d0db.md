@@ -1,0 +1,99 @@
+---
+item: 7.303.00
+test: voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_no_one_but_the_workspaces_admin_promotes[viewer-in-the-deployments-admins]
+digest: 30cc4db22f815ecdebad8b0e4f513784bfc60952e9e8583816f3427f910998da
+verdict: ACCEPT
+evaluator: voc-eval2/1
+author: voc-mp-c/author
+sha: bd21202f1
+tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+The persona copy and promote take their workspace (3h-S3c part 5, its last), behind the projects seam.
+- The 3 routes (`PERSONA_COPY_ROUTES`: a project persona's promote, a project's copy sources and its copy) act in the
+  request's scope, as the projects API's middleware resolves it.
+- The promote copies a project persona into the workspace's own company persona library through the library's own
+  gate (`require_library_admin`: only that workspace's admin, never the deployment's `admins` group), reading the
+  request's scope once for its gate and its keys.
+- The copy sources are the workspace's library and the caller's projects there, and a copy never leaves the scope.
+- `NOT_YET` no longer names 3h-S3c.
+- With the projects' switch off (`RESOLVE` off, as in production until the flip) all three are the deployment's
+  whatever the request's `X-Workspace-Id`, exactly as before.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q 'voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_no_one_but_the_workspaces_admin_promotes[viewer-in-the-deployments-admins]'
+```
+
+Every run below is this command, run from the root of a scratch tree checked out at bd21202f1 (the carry's base) whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carried staged tree (`diff -rq` empty). `-c`, `--rootdir` and the node id point into that tree (`<scratch>`), and `-rA` was added to
+show the passing line. Interpreter: CPython 3.15.2. The author's tree was not edited.
+
+## Break
+
+Two walls taken down together: the workspace's viewer role no longer caps a project role at viewer (Vi is an editor on A's project's own member map), and the promote's library gate is skipped. In the scratch tree:
+
+```diff
+--- a/voc-datalake/lambda/shared/project_access.py
++++ b/voc-datalake/lambda/shared/project_access.py
+@@ -574,3 +574,3 @@
+         role = _member_role(meta, caller)
+-    return ROLE_VIEWER if role and workspace_role == ROLE_VIEWER else role
++    return role
+
+--- a/voc-datalake/lambda/shared/persona_copy_routes.py
++++ b/voc-datalake/lambda/shared/persona_copy_routes.py
+@@ -114,4 +114,4 @@
+     read the one scope, the request's."""
+-    company_personas_routes.require_library_admin()
++    pass  # (the library gate skipped)
+     workspace = _workspace()
+     meta = _live_meta(project_id, workspace=workspace)
+```
+
+## Red
+
+```
+_ test_no_one_but_the_workspaces_admin_promotes[viewer-in-the-deployments-admins] _
+<scratch>/voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py:151: in test_no_one_but_the_workspaces_admin_promotes
+    assert world('POST', f'/projects/{P_A}/personas/pe1/promote', claims, ws=WS_A)[0] == 403
+E   assert 201 == 403
+FAILED <scratch>/voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_no_one_but_the_workspaces_admin_promotes[viewer-in-the-deployments-admins]
+============================== 1 failed in 0.99s ===============================
+```
+
+## Green
+
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+
+```
+PASSED <scratch>/voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_no_one_but_the_workspaces_admin_promotes[viewer-in-the-deployments-admins]
+============================== 1 passed in 0.92s ===============================
+```
+
+```
+============================== 1 passed in 0.91s ===============================
+```
+
+```
+============================== 1 passed in 0.91s ===============================
+```
+
+## Reasons
+
+- **tests_item**: A's viewer who is in the deployment's `admins` group is refused (403) promoting in A, and nothing changes.
+- **real_path**: the projects API's own routes run through its Powertools app and middleware (`world(...)`, test_project_routes_workspace.py's two workspaces and the deployment in moto), with the real scope, project gate, library gate (`require_library_admin`) and copy (`shared/persona_copy.py`). The seam's `RESOLVE` is set on by the test, as the flip will set it.
+- **fails_on_break**: with the break above, the test is red at its own assertion (Red). Note: three walls refuse this caller, each alone. (1) The deployment's `admins` group never reaches a workspace caller's `is_admin`, so swapping the promote's gate back to the deployment's (`require_admin_caller`), or counting `is_admin` in the admin bypass, leaves the test green. (2) The workspace's viewer role caps Vi's project role at viewer, so the projects API's edit gate refuses the promote. (3) The library gate refuses anyone but A's admin. The break above takes down (2) and (3); a probe showed the 403 came from (2) with only (3) down.
+- **not_tautology**: the expected statuses, names, ids and rows are the test's literals (each scope's persona names
+  it) or rows read back from the tables, not values the API computed.
+- **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
+- **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.

@@ -12,8 +12,8 @@ Generation is always ADDITIVE here: replace mode would wipe the library.
 In a workspace (3h-S3c, behind the projects seam) the library is that workspace's own
 (``WS#{ws}#PROJECT#company_personas``): every member reads it, and every write is that workspace's admin's
 (``project_access.admin_bypass``, never the deployment's ``admins`` group, never a delegated credential), as the board's
-admin is; on the deployment's library the deployment's ``admins`` as before. Its avatars wait for 3h-S6 (the
-regenerate route stays refused in a workspace; a workspace persona's ``avatar_url`` is None until then).
+admin is; on the deployment's library the deployment's ``admins`` as before. Its avatars are the workspace's own
+(3h-S6: the regenerate runs in the request's scope, its image under ``ws/{ws}/avatars/``).
 """
 from __future__ import annotations
 

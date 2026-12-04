@@ -1,12 +1,12 @@
 ---
 item: 7.196.00
 test: voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_a_members_document_assist_starts_its_job_in_their_workspace[revise]
-digest: 5060bd4059aecf0b4094fd32c099cd18867e9a5ff58e0f2b299cf8518ef4cea2
+digest: 6acf3d3a98018f348da4143b48dd68cda5eef7fd6e5c078b26a6d31fa96fe9a5
 verdict: ACCEPT
-evaluator: voc-eval/221
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 2c21dbb4c
-tree: 70fee7cb4fa23d12dc33750fe590d17aa5af61b4
+sha: bd21202f1
+tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The assist's worker event names no workspace (`workspace=None` where the start h
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -824,7 +824,7 @@
+@@ -870,7 +870,7 @@
      started = assist_jobs.start(
          project_pk(project_id, workspace=scope.workspace), job_type, config,
          worker_function=assist_jobs.worker_function(),
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_document_assists_workspace.py F        [100%]
-voc-datalake/lambda/api/test/test_document_assists_workspace.py:186: in test_a_members_document_assist_starts_its_job_in_their_workspace
-E   AssertionError: assert (202, [('WS#w...00')], [None]) == (202, [('WS#w...2Y4A5B6C7D8'])
+___ test_a_members_document_assist_starts_its_job_in_their_workspace[revise] ___
+<scratch>/voc-datalake/lambda/api/test/test_document_assists_workspace.py:186: in test_a_members_document_assist_starts_its_job_in_their_workspace
+    assert (status, keys, named) == (202, [(f'WS#{WS_A}#PROJECT#{P_A}', f'JOB#{answer["job_id"]}')], [WS_A])
+E   AssertionError: assert (202, [('WS#w...d2')], [None]) == (202, [('WS#w...2Y4A5B6C7D8'])
 E     
 E     At index 2 diff: [None] != ['ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8']
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_a_members_document_assist_starts_its_job_in_their_workspace[revise]
-========================= 1 failed, 1 warning in 0.88s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_a_members_document_assist_starts_its_job_in_their_workspace[revise]
+============================== 1 failed in 0.95s ===============================
 ```
 
 ## Green
 
-After `projects_handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.90s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.87s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_a_members_document_assist_starts_its_job_in_their_workspace[revise]
+============================== 1 passed in 0.98s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.92s =========================
+============================== 1 passed in 1.13s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.84s ===============================
+```
 
 ## Reasons
 
@@ -93,8 +86,7 @@ voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
 - **Fails on the break.** With the event naming no workspace, the job row is A's but the event is not (line 186).
 - **Stable.** Green 3/3 after the restore (and its file, 22 passed, before the breaks); no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval/45 after the author reshaped this suite for pyright and jscpd (its own world dataclass, the fixture's patches in a loop, five cases reworded with the same checks), so the digest moved: the Break is the same, and the Red and Green above are this run's.
-- **Judged again** by voc-eval/45 after the author reshaped this suite (pyright, jscpd). The reworded test reads `answer["job_id"]` inside its expected tuple, so the first break (the job row written in the deployment's partition) is now red only as a KeyError when the start fails, before the comparison. This break lets the start succeed and is red at the test's own assertion; the Break, Red and Green above are this run's. A nit for the author: `answer.get("job_id")` would let a failing start count too.
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/220 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 8aeb3bca, at 2c21dbb4c): its file or one it imports changed (the projects' switch: the request scope and its fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c): its file or one it imports changed (the projects' switch and its landing fix: the request scope, its refusal's sentence and fixtures), which moved its digest. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

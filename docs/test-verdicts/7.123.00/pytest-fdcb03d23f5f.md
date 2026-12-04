@@ -1,12 +1,12 @@
 ---
 item: 7.123.00
 test: voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_with_the_seam_off_a_row_is_the_deployments_whatever_the_header
-digest: edfb019163ddb2c7a5472796fe423f7bf61152d4a53bc55c2594bcbc316fc578
+digest: 8244f234bdb7758700458456325ac99b8b1d689867ac8205ae138cdf57b98db6
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: d1d9b550a
-tree: 5043985a66c47beb650a4f8e7efbb2b76cb0cada
+sha: bd21202f1
+tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
 checks:
   tests_item: true
   real_path: true
@@ -61,7 +61,7 @@ _____ test_with_the_seam_off_a_row_is_the_deployments_whatever_the_header ______
 E   AssertionError: {'success': False, 'error': 'Workspace not found'}
 E   assert 404 == 200
 FAILED <scratch>/voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_with_the_seam_off_a_row_is_the_deployments_whatever_the_header
-============================== 1 failed in 0.83s ===============================
+============================== 1 failed in 1.13s ===============================
 ```
 
 ## Green
@@ -70,15 +70,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_with_the_seam_off_a_row_is_the_deployments_whatever_the_header
-============================== 1 passed in 0.84s ===============================
+============================== 1 passed in 1.04s ===============================
 ```
 
 ```
-============================== 1 passed in 0.85s ===============================
+============================== 1 passed in 1.09s ===============================
 ```
 
 ```
-============================== 1 passed in 0.83s ===============================
+============================== 1 passed in 1.29s ===============================
 ```
 
 ## Reasons
@@ -94,4 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_board_routes_workspace.py::te
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/220 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 8aeb3bca, at 2c21dbb4c): its file or one it imports changed (the projects' switch: the request scope and its fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c): its file or one it imports changed (the projects' switch and its landing fix: the request scope, its refusal's sentence and fixtures), which moved its digest. The Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 5043985a at d1d9b550a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

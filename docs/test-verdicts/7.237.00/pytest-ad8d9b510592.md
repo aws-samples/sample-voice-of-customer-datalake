@@ -1,12 +1,12 @@
 ---
 item: 7.237.00
 test: voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py::test_a_workspaces_generation_never_reads_the_boards_even_when_asked
-digest: 37ef410e1674fbb838b800be2fd0d0525792dab5a80395ecff578134ad705cf6
+digest: 27ab728ff7d02a7537eaa45387b26f82043c921ac90dad608eebea85bb16cdb7
 verdict: ACCEPT
-evaluator: voc-eval/145
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: cf863f02f
-tree: 99c5271fa3fdbd5791e1811bb8f0ced53d41af2d
+sha: bd21202f1
+tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ projects: `feature_requests = config_context(filters, workspace=workspace)` hand
 diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/projects.py
 --- a/voc-datalake/lambda/api/projects.py
 +++ b/voc-datalake/lambda/api/projects.py
-@@ -2849,7 +2849,7 @@
+@@ -2850,7 +2850,7 @@
          )
          # Board requests (opt-in, a separate source): the analysis and every persona call read them (never in a
          # workspace: the boards' one table is the deployment's).
@@ -50,43 +50,67 @@ diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/proje
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py F [100%]
-voc-datalake/lambda/api/projects.py:2852: in generate_personas
-voc-datalake/lambda/shared/feature_request_context.py:216: in config_context
-voc-datalake/lambda/shared/feature_request_context.py:199: in feature_request_context
-<python>/lib/python3.15/unittest/mock.py:1176: in __call__
-<python>/lib/python3.15/unittest/mock.py:1180: in _mock_call
-<python>/lib/python3.15/unittest/mock.py:1241: in _execute_mock_call
+_____ test_a_workspaces_generation_never_reads_the_boards_even_when_asked ______
+<scratch>/voc-datalake/lambda/api/projects.py:2853: in generate_personas
+    feature_requests = config_context(filters, workspace=None)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<scratch>/voc-datalake/lambda/shared/feature_request_context.py:216: in config_context
+    return feature_request_context(asked=wants_feature_requests(config), board_ids=config.get(BOARD_IDS_FIELD),
+<scratch>/voc-datalake/lambda/shared/feature_request_context.py:199: in feature_request_context
+    evidence = load_feature_request_evidence(board_ids=received_board_ids(board_ids), days=_window(days),
+<home>/<python>/lib/python3.15/unittest/mock.py:1176: in __call__
+    return self._mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<home>/<python>/lib/python3.15/unittest/mock.py:1180: in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<home>/<python>/lib/python3.15/unittest/mock.py:1241: in _execute_mock_call
+    raise effect
 E   AssertionError: board requests read
-voc-datalake/lambda/shared/jobs.py:479: in wrapper
-voc-datalake/lambda/jobs/persona_generator/handler.py:38: in handle_job
-FAILED voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py::test_a_workspaces_generation_never_reads_the_boards_even_when_asked
+
+The above exception was the direct cause of the following exception:
+<scratch>/voc-datalake/lambda/shared/jobs.py:479: in wrapper
+    result = func(ctx, project_id, job_id, config)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<scratch>/voc-datalake/lambda/jobs/persona_generator/handler.py:38: in handle_job
+    return generate_personas(project_id, filters, progress_callback=progress_callback,
+<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/aws_lambda_powertools/tracing/tracer.py:712: in decorate
+    response = method(*args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^
+<scratch>/voc-datalake/lambda/api/projects.py:2910: in generate_personas
+    raise _persona_generation_failure(e, corpus, time.time() - overall_start) from e
+E   shared.exceptions.ServiceError: Failed to generate personas. Please try again.
+
+The above exception was the direct cause of the following exception:
+<scratch>/voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py:239: in test_a_workspaces_generation_never_reads_the_boards_even_when_asked
+    result = _generate(WS, include_feature_requests=True)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<scratch>/voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py:123: in _generate
+    return H.handle_job(event)
+           ^^^^^^^^^^^^^^^^^^^
+<scratch>/voc-datalake/lambda/shared/jobs.py:502: in wrapper
+    raise ServiceError(error_message) from e
+E   shared.exceptions.ServiceError: Persona generation failed
+FAILED <scratch>/voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py::test_a_workspaces_generation_never_reads_the_boards_even_when_asked
+============================== 1 failed in 0.77s ===============================
 ```
 
 ## Green
 
-After `projects.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py . [100%]
-========================= 1 passed, 1 warning in 1.11s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py . [100%]
-========================= 1 passed, 1 warning in 1.19s =========================
+PASSED <scratch>/voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py::test_a_workspaces_generation_never_reads_the_boards_even_when_asked
+============================== 1 passed in 0.71s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.99s =========================
+============================== 1 passed in 0.70s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.71s ===============================
+```
 
 ## Reasons
 
@@ -97,3 +121,4 @@ voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspac
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

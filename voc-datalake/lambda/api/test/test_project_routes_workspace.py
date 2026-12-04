@@ -387,13 +387,28 @@ def test_every_route_is_threaded_or_waits_for_a_named_slice():
     assert library.isdisjoint(threaded | not_yet)
     # 3h-S3b's routes are threaded since 7.106.00 (its extract waits for its job, 3h-S8), 3h-S5's since its part 2,
     # 3h-S8's since its part 5 (persona generation and research the last).
-    assert set(projects_handler.NOT_YET.values()) == {'3h-S4', '3h-S6', '3h-S7'}   # (3h-S3c left whole, part 5)
+    # (3h-S3c left whole in its part 5, 3h-S6 whole.)
+    assert set(projects_handler.NOT_YET.values()) == {'3h-S4', '3h-S7'}
 
 
 @pytest.mark.xfail(strict=True, reason='3h-S12, the flip, needs every project route threaded: it empties NOT_YET and '
                                        'removes this mark (xfail_strict fails the run the day it passes)')
 def test_the_flip_finds_no_route_waiting_for_a_slice():
     assert projects_handler.NOT_YET == {}
+
+
+@pytest.mark.xfail(
+    strict=True, raises=AssertionError,
+    reason="3h-S7 serves a workspace's prototypes (its /ws/{one id}/prototypes/* behaviours and grants, the half of "
+           "3h-S6 it took): owed before the flip, 3h-S12, though no NOT_YET entry names it; 3h-S7 removes this mark")
+def test_the_flip_finds_a_workspaces_prototypes_served():
+    """``NOT_YET`` empty is not enough for the flip: a workspace's prototype must have a URL too (shared/prototypes.py
+    ``prototype_signed_url`` gives None in a workspace until 3h-S7)."""
+    from shared.prototypes import prototype_signed_url
+    from shared.ws_repo import WorkspaceScope
+
+    with patch('shared.cloudfront_signing.sign_url', side_effect=lambda url: url):
+        assert prototype_signed_url(P_A, 'd1', 'https://cdn.example.com/prototypes', workspace=WorkspaceScope(WS_A))
 
 
 def _filled(template: str) -> str:

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterator
+from contextlib import ExitStack
 from datetime import UTC, datetime
 from typing import Any, cast
 from unittest.mock import patch
@@ -104,14 +105,26 @@ def test_a_workspace_source_whose_avatar_is_elsewhere_is_copied_without_one(worl
 @pytest.mark.parametrize('caller', [Caller(subject='user-sub'), Caller(subject='admin-sub', is_admin=True,
                                                                        delegated=True)])
 def test_the_promote_refuses_anyone_but_an_admin_acting_for_themselves_before_any_read(world, caller):
+    _assert_the_promote_is_refused_before_any_read(world, caller, DEPLOYMENT)
+
+
+def _assert_the_promote_is_refused_before_any_read(world, caller: Caller, scope: ProjectScope, *,
+                                                   bypass: bool | None = None) -> None:
+    """``caller``'s promote in the request's ``scope`` is the gate's 403, with no library read and nothing written;
+    ``bypass``: what ``project_access.admin_bypass`` answers (a workspace's admin check), unpatched when None."""
+    from shared import project_access
+
     table, s3 = world
     before = _snapshot(table, s3)
-    with patch.object(persona_copy_routes, '_caller', return_value=caller), \
-            patch.object(company_personas_routes, 'request_caller', return_value=caller), \
-            patch.object(company_personas_routes, 'request_scope', return_value=DEPLOYMENT), \
-            patch.object(company_personas_routes, 'get_projects_table') as projects, \
-            pytest.raises(AuthorizationError, match='Admin access required'):
-        persona_copy_routes.promote('p1', 'persona_src')
+    with ExitStack() as stack:
+        for owner, name in ((persona_copy_routes, '_caller'), (company_personas_routes, 'request_caller')):
+            stack.enter_context(patch.object(owner, name, return_value=caller))
+        stack.enter_context(patch.object(company_personas_routes, 'request_scope', return_value=scope))
+        if bypass is not None:
+            stack.enter_context(patch.object(project_access, 'admin_bypass', return_value=bypass))
+        projects = stack.enter_context(patch.object(company_personas_routes, 'get_projects_table'))
+        with pytest.raises(AuthorizationError, match='Admin access required'):
+            persona_copy_routes.promote('p1', 'persona_src')
     assert (projects.mock_calls, _snapshot(table, s3)) == ([], before)
 
 
@@ -124,19 +137,8 @@ def _in(scope: WorkspaceScope) -> ProjectScope:
 def test_the_promote_in_a_workspace_refuses_anyone_but_its_admin_before_any_read(world, scope):
     """The workspace's admin decides its library's promote (3h-S3c part 5): the deployment's ``admins`` group grants
     nothing there; whoever ``admin_bypass`` refuses in that workspace gets the 403 before any read."""
-    from shared import project_access
-
-    table, s3 = world
-    before = _snapshot(table, s3)
-    deployment_admin = Caller(subject='admin-sub', is_admin=True)
-    with patch.object(persona_copy_routes, '_caller', return_value=deployment_admin), \
-            patch.object(company_personas_routes, 'request_caller', return_value=deployment_admin), \
-            patch.object(company_personas_routes, 'request_scope', return_value=_in(scope)), \
-            patch.object(project_access, 'admin_bypass', return_value=False), \
-            patch.object(company_personas_routes, 'get_projects_table') as projects, \
-            pytest.raises(AuthorizationError, match='Admin access required'):
-        persona_copy_routes.promote('p1', 'persona_src')
-    assert (projects.mock_calls, _snapshot(table, s3)) == ([], before)
+    _assert_the_promote_is_refused_before_any_read(world, Caller(subject='admin-sub', is_admin=True), _in(scope),
+                                                   bypass=False)
 
 
 @pytest.mark.parametrize('scope', [A, B])

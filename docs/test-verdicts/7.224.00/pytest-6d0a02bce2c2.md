@@ -1,12 +1,12 @@
 ---
 item: 7.224.00
 test: voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_workspace_is_a_required_keyword[shared.memory_store]
-digest: 85dc62b6b3880daa1e87d3c0ab6b33257f79e67d5e4b3cfbdeb0a58f4cffb77a
+digest: 34797fdd5d266bb42cb92fcfb8dc4cd8a791cdc030572caaf57365b9920d0b33
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: d1d9b550a
-tree: 5043985a66c47beb650a4f8e7efbb2b76cb0cada
+sha: bd21202f1
+tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
 checks:
   tests_item: true
   real_path: true
@@ -51,12 +51,12 @@ diff --git a/voc-datalake/lambda/shared/memory_store.py b/voc-datalake/lambda/sh
 
 ```
 __________ test_workspace_is_a_required_keyword[shared.memory_store] ___________
-<scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:743: in test_workspace_is_a_required_keyword
+<scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:751: in test_workspace_is_a_required_keyword
     assert not wrong, f'{dotted}: `workspace` must have no default (`*, workspace: …`): {wrong}'
 E   AssertionError: shared.memory_store: `workspace` must have no default (`*, workspace: …`): {'company_pk': 'a default (None)'}
 E   assert not {'company_pk': 'a default (None)'}
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_workspace_is_a_required_keyword[shared.memory_store]
-============================== 1 failed in 0.42s ===============================
+============================== 1 failed in 0.39s ===============================
 ```
 
 ## Green
@@ -65,15 +65,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_workspace_is_a_required_keyword[shared.memory_store]
-============================== 1 passed in 0.54s ===============================
+============================== 1 passed in 0.36s ===============================
 ```
 
 ```
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.36s ===============================
 ```
 
 ```
-============================== 1 passed in 0.78s ===============================
+============================== 1 passed in 0.36s ===============================
 ```
 
 ## Reasons
@@ -96,4 +96,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.
 - **Re-recorded** by voc-eval/222 on voc-lead's carry of voc-mp-h's voice and Validate slices (7.295.00, 7.296.00; tree 1b1d6f80, at 5ab4a9878): its file changed (the ratchet's counts for the voice and Validate modules), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/224 on voc-lead's carry of voc-mp-g's 3h-S7 slices (7.297.00-7.299.00; tree 7074298d, at dd26f0997): its file changed (the prototypes' pins, store and delete take their workspace; the ratchets' counts), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/225 on voc-lead's carry of voc-mp-g's 3h-S7 slices (7.297.00-7.299.00; tree 65319a22, at dd26f0997): its file changed (the prototypes' pins, store and delete take their workspace; the ratchets' counts), which moved its digest. The Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 5043985a at d1d9b550a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

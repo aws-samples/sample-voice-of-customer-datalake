@@ -258,7 +258,11 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # -2 net (3h-S7, part 2): the prototype store, the prototype row's read and the signed row take their caller's scope
     # (`prototype_store`, `prototype_document`, `signed_prototype_document`).
     # -1 (3h-S7, part 2b): a prototype's delete removes its own scope's HTML object (`_delete_prototype_html`).
-    'lambda/api/projects.py': 15,
+    # -6 (3h-S6, the avatars): the avatars' assist (`regenerate_persona_avatar`) takes its job's scope: the avatar
+    # wrapper, the row's key (`project_pk`), the signed URL (`get_avatar_cdn_url`) and the superseded-avatar sweep's
+    # kept and previous keys (`avatar_key_from_uri`, twice) and its delete (`delete_superseded_avatars`); its persona
+    # read (`_stored_persona`) is not a guarded call, so the ratchet never counted it.
+    'lambda/api/projects.py': 9,
     # +6 -4 (3h-S1b): the job row (`create_job` in `_started_job`), the project assist (`assist_jobs.start`) and the
     # four decision routes name the deployment; the four `version_html` calls pass their PrototypeStore's
     # `store.workspace` (the S1 follow-up).

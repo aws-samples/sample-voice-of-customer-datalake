@@ -85,7 +85,7 @@ def _seed(table: Any, s3: Any, scope: str) -> None:
 
 
 def _signed(project_id: str, doc_id: str, *, workspace: WorkspaceScope | None) -> str | None:
-    """The deployment's signed URL; a workspace's prototype is not served yet (3h-S6)."""
+    """The deployment's signed URL; a workspace's prototype is not served yet (3h-S7)."""
     return None if workspace is not None else f'https://cdn.example/prototypes/{project_id}/{doc_id}.html?Signature=s'
 
 

@@ -5,9 +5,9 @@ The library's routes (``/company-personas``, shared/company_personas_routes.py) 
 projects API's middleware (``held_scope``): in a workspace the library is that workspace's own container,
 ``WS#{ws}#PROJECT#company_personas``; every member reads it, and every write is that workspace's admin's
 (``require_library_admin``: ``admin_bypass``, never the deployment's ``admins``, never a delegated credential). Its
-avatar regenerate stays refused there (3h-S6). With the projects' switch off (the default; on with
-``-c workspacesNative=true``, 7.294.00) ``RESOLVE`` is off, so ``X-Workspace-Id`` is ignored and the library is the
-deployment's, exactly as before (pinned below). These cases turn ``RESOLVE`` on, in
+avatar regenerate is threaded with the avatars (3h-S6, test_avatar_routes_workspace.py). With the projects' switch
+off (the default; on with ``-c workspacesNative=true``, 7.294.00) ``RESOLVE`` is off, so ``X-Workspace-Id`` is
+ignored and the library is the deployment's, exactly as before (pinned below). These cases turn ``RESOLVE`` on, in
 moto, with test_project_routes_workspace.py's two workspaces, A and B, and the deployment beside them, each with a
 library of its own.
 """
@@ -15,10 +15,11 @@ from __future__ import annotations
 
 import dataclasses
 from contextlib import ExitStack
-from typing import Any
+from typing import Any, Final
 from unittest.mock import patch
 
 import pytest
+from test_jobs_workspace import NO_WORKSPACE
 from test_project_routes_workspace import ADA, BEA, ED, NOW, VI, WS_A, WS_B, World, _rows
 from test_project_routes_workspace import DEPLOYMENT_ADMIN as DAN
 from test_project_routes_workspace import world as core_world
@@ -115,8 +116,9 @@ def test_every_threaded_library_route_has_its_isolation_case():
     assert projects_handler.COMPANY_PERSONA_ROUTES.isdisjoint(projects_handler.NOT_YET)
 
 
-def test_the_librarys_avatar_regenerate_waits_for_the_avatars_slice():
-    assert projects_handler.NOT_YET[('POST', '/company-personas/<persona_id>/regenerate-avatar')] == '3h-S6'
+def test_the_librarys_avatar_regenerate_is_threaded_with_the_avatars():
+    route = ('POST', '/company-personas/<persona_id>/regenerate-avatar')
+    assert (route in projects_handler.AVATAR_ROUTES, route in projects_handler.NOT_YET) == (True, False)
 
 
 def _no_reads() -> ExitStack:
@@ -131,19 +133,29 @@ def _no_reads() -> ExitStack:
 
 # ── Isolation: the one 404, before any read ──────────────────────────────────────────────────────────────────────
 
+#: The callers outside A (the copy suite's too): A's editor naming B, an account in no workspace naming A, and the
+#: deployment's ``admins`` (in no workspace) naming A.
+OUTSIDE_CALLERS: Final = pytest.mark.parametrize(
+    ('claims', 'ws'), [(ED, WS_B), (OTTO, WS_A), (DAN, WS_A)],
+    ids=['another-workspaces-header', 'a-non-member', 'the-deployments-admin'])
+
+
+def outside_answers(world: Any, method: str, path: str, claims: dict, ws: str, body: Any = None) -> list:
+    """The answers to ``claims`` naming ``ws``, then naming a workspace id that names no workspace (both must be the
+    one 404, test_jobs_workspace.py's NO_WORKSPACE)."""
+    return [world(method, path, claims, ws=each, body=body) for each in (ws, WS_NONE)]
+
+
 @pytest.mark.parametrize('name', sorted(ROUTES))
-@pytest.mark.parametrize(('claims', 'ws'), [(ED, WS_B), (OTTO, WS_A), (DAN, WS_A)],
-                         ids=['another-workspaces-header', 'a-non-member', 'the-deployments-admin'])
+@OUTSIDE_CALLERS
 def test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_before_any_read(world, name, claims, ws):
-    """A's editor naming B, an account in no workspace naming A, and the deployment's ``admins`` (in no workspace)
-    naming A: exactly the answer of a workspace id that names no workspace, nothing read, nothing written."""
+    """Each outside caller gets exactly the answer of a workspace id that names no workspace, nothing read, nothing
+    written."""
     method, path, body = ROUTES[name]
     before = _rows(world.table)
     with _no_reads():
-        refused = world(method, path, claims, ws=ws, body=body)
-        nowhere = world(method, path, claims, ws=WS_NONE, body=body)
-    assert refused == nowhere
-    assert (refused[0], refused[1].get('error')) == (404, 'Workspace not found')
+        answers = outside_answers(world, method, path, claims, ws, body)
+    assert answers == [NO_WORKSPACE, NO_WORKSPACE]
     assert _rows(world.table) == before
 
 
@@ -221,8 +233,8 @@ def test_a_reader_of_the_jobs_list_gets_no_admin_fields(world, jobs, claims, adm
 
 
 def test_the_librarys_avatars_are_signed_in_the_requests_scope(world, monkeypatch):
-    """The bound ``sign_avatars`` reads the request's scope at call time: A's reader signs with A's workspace (no
-    workspace avatar is signed until 3h-S6), the deployment's with none."""
+    """The bound ``sign_avatars`` reads the request's scope at call time: A's reader signs with A's workspace (the
+    deployment's key it names is not A's, so None), the deployment's with none."""
     import projects
 
     signed: list[Any] = []

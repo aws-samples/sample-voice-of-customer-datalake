@@ -261,6 +261,8 @@ const RAW_BUCKET_PREFIXES: Readonly<Record<string, readonly string[]>> = {
   'ws/*/exports/': ['ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/exports/ex_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/workspace-export.zip',
     'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/exports/ex_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/work/cd-0'],
   'avatars/': ['avatars/persona_1_abc.png'],
+  // A workspace's persona avatars (3h-S6).
+  'ws/*/avatars/': ['ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/avatars/persona_1/abc.png'],
   'prototypes/': ['prototypes/proj_1/doc_1.html'],
   'projects/*/product_docs/': ['projects/proj_1/product_docs/raw/doc.pdf', 'projects/proj_1/product_docs/extracted/doc.txt'],
   'company-context/': [
@@ -297,6 +299,11 @@ const RAW_BUCKET_DELETERS: Readonly<Record<string, Readonly<Record<string, strin
   'avatars/': {
     [PROJECTS_API]: 'project / persona deletes and superseded avatars',
     [PERSONA_GENERATOR]: 'the avatars of the personas a replace removes',
+  },
+  'ws/*/avatars/': {
+    [PROJECTS_API]: 'a workspace\'s project / persona deletes and superseded avatars (3h-S6)',
+    [PERSONA_GENERATOR]: 'the avatars of the personas a replace in a workspace removes (3h-S6)',
+    [DELETE_ROLE]: 'a workspace\'s hard delete (decision 17): every version under ws/{one id}/',
   },
   'prototypes/': { [PROJECTS_API]: 'document and project deletes' },
   'projects/*/product_docs/': {

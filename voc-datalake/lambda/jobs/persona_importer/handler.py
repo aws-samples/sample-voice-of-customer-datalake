@@ -35,7 +35,7 @@ RAW_DATA_BUCKET = os.environ.get('RAW_DATA_BUCKET', '')
 
 
 # All of the import's work is per workspace (3h-S8, part 5): the persona row, its listing and the persona count are
-# the job's scope's; a workspace's persona gets no avatar until 3h-S6 (api/projects.py ``generate_persona_avatar``).
+# the job's scope's, its avatar too (3h-S6: under ``ws/{ws}/avatars/``, api/projects.py ``generate_persona_avatar``).
 @job_handler(error_message='Persona import failed', per_workspace=every_work)
 def handle_job(ctx: JobContext, project_id: str, _job_id: str, import_config: dict) -> dict:
     """Handle async persona import job.
@@ -197,9 +197,8 @@ def handle_job(ctx: JobContext, project_id: str, _job_id: str, import_config: di
 
     # Generate avatar. A copy, so what the generator was shown stays distinct from
     # the row the avatar fields are added to below. The project is stamped on the
-    # object so a project delete removes only avatars it owns (flat key space). In a workspace none is made until
-    # 3h-S6 serves workspace avatars (api/projects.py `generate_persona_avatar` answers no avatar): the persona shows
-    # the no-avatar fallback.
+    # object so a project delete removes only avatars it owns (flat key space). In a workspace it is stored under that
+    # workspace's own avatar prefix (3h-S6).
     avatar_result = generate_persona_avatar(dict(item), RAW_DATA_BUCKET, project_id=project_id, workspace=workspace)
     if avatar_result.get('avatar_url'):
         item['avatar_url'] = avatar_result['avatar_url']

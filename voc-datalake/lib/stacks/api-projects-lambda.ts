@@ -14,7 +14,7 @@ import { TABLE_READS, grantKeyScopedWrites, grantReadAndWrites } from '../utils/
 import { embeddingModelArn } from '../utils/model-allowlist';
 import { grantWorkspaceObjects } from '../utils/workspace-object-deletes';
 import { grantWorkspaceResolution } from '../utils/workspace-resolution-grants';
-import { WORKSPACE_LIBRARY_PREFIX, WORKSPACE_PRODUCT_DOCS_OBJECTS } from './core-buckets';
+import { WORKSPACE_AVATAR_OBJECTS, WORKSPACE_LIBRARY_PREFIX, WORKSPACE_PRODUCT_DOCS_OBJECTS } from './core-buckets';
 import { grantVoiceSessions } from './api-voice-sessions';
 import {
   ASSIST_WORKER_ENV, PROJECTS_ASSIST_FUNCTION_BASE_NAME, assistWorkerName, createAssistWorker, grantAssistWorkerInvoke,
@@ -79,9 +79,12 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   // A workspace's projects' product documents (7.106.00, 3h-S3b): one workspace id's ws/{id}/projects/*/product_docs/*,
   // as the deployment's projects/*/product_docs/* (the upload's presigned PUT, the twin's reading and text, the
   // delete; the twin shares this role).
+  // A workspace's persona avatars (3h-S6): one workspace id's ws/{id}/avatars/*, as the deployment's avatars/* (the
+  // regenerate's new image and its superseded-avatar sweep, a persona copy's avatar copy, the persona deletes).
   const voice = grantVoiceSessions(ctx, projectsRole);
   grantWorkspaceObjects(rawDataBucket, projectsRole, ['avatars/*', 'projects/*/product_docs/*', 'prototypes/*',
-    'library/*', `${WORKSPACE_LIBRARY_PREFIX}*`, WORKSPACE_PRODUCT_DOCS_OBJECTS, ...voice.objectGlobs]);
+    'library/*', `${WORKSPACE_LIBRARY_PREFIX}*`, WORKSPACE_PRODUCT_DOCS_OBJECTS, WORKSPACE_AVATAR_OBJECTS,
+    ...voice.objectGlobs]);
   // Signs the avatar and prototype URLs returned by GET /projects/{id}.
   // Explicit statement rather than secret.grantRead(): that adds a KMS
   // key-policy entry naming this role, and the key lives in CoreStack, so it

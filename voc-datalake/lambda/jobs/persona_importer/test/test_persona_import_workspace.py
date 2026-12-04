@@ -2,12 +2,13 @@
 
 A workspace's import (its event's ``workspace_id``, api/projects_handler.py ``_job_event``) writes the persona in that
 workspace's project (its keys and its listing, the project's persona count), and records the job's progress and
-outcome on that workspace's job row. Its persona gets no avatar until 3h-S6 serves workspace avatars: api/projects.py
-``generate_persona_avatar`` asks for no image and writes nothing in a workspace (api/test/test_workspace_avatar_skip.py),
-so the persona row carries no avatar fields. Without a workspace every call names the deployment, as before.
+outcome on that workspace's job row. Its persona's avatar is made in the workspace (3h-S6: api/projects.py
+``generate_persona_avatar`` hands the image generator its scope, so the image is under ``ws/{ws}/avatars/``,
+api/test/test_workspace_avatar_skip.py) and the persona row names it. Without a workspace every call names the
+deployment, as before.
 
 The stores are patched on the handler module and in shared/jobs.py (each call's ``workspace`` is what is pinned); the
-last case patches only the inner generator, so the skip is checked through the importer's real wrapper.
+last case patches only the inner generator, so the scope is checked through the importer's real wrapper.
 """
 from __future__ import annotations
 
@@ -101,12 +102,13 @@ def test_the_avatar_is_asked_for_in_the_workspace_with_its_project():
         PROJECT, WorkspaceScope(WS), _pk(WS))
 
 
-def test_a_workspaces_import_makes_no_avatar_through_the_real_wrapper():
-    """Only the generator behind api/projects.py's wrapper is patched: in a workspace it is never called, and the
-    persona row written has no avatar fields (the no-avatar fallback until 3h-S6)."""
+def test_a_workspaces_import_makes_its_avatar_in_the_workspace_through_the_real_wrapper():
+    """Only the generator behind api/projects.py's wrapper is patched: in a workspace it is called once with the
+    workspace's scope (3h-S6), and the persona row written names the avatar it made."""
     with _stores(inner_avatar=True) as stores:
         result = _import(WS)
     assert result['success'] is True
-    stores.avatar.assert_not_called()
+    [call] = stores.avatar.call_args_list
+    assert call.kwargs['workspace'] == WorkspaceScope(WS)
     _table, _project_id, item, _counter = stores.write.call_args.args
-    assert (item['pk'], 'avatar_url' in item, 'avatar_prompt' in item) == (_pk(WS), False, False)
+    assert (item['pk'], item.get('avatar_url'), item.get('avatar_prompt')) == (_pk(WS), 's3://b/k.jpeg', 'p')

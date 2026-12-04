@@ -494,7 +494,7 @@ class TestRegeneratePersonaAvatar:
     @pytest.mark.usefixtures('no_table')
     def test_without_a_table_the_refusal_names_it(self):
         with pytest.raises(ConfigurationError) as exc:
-            projects.regenerate_persona_avatar('p1', 'per_1')
+            projects.regenerate_persona_avatar('p1', 'per_1', workspace=None)
         assert str(exc.value) == TABLE_NOT_CONFIGURED
 
     def test_the_stored_persona_is_handed_to_the_generator_with_its_project(self, table):
@@ -504,8 +504,8 @@ class TestRegeneratePersonaAvatar:
         with patch.object(projects, 'generate_persona_avatar', return_value=generated) as generate, \
                 patch.object(projects, 'get_avatar_cdn_url', return_value='https://cdn/signed') as sign, \
                 patch.object(projects, '_sweep_superseded_avatar') as sweep:
-            result = projects.regenerate_persona_avatar('p1', 'per_1')
-        generate.assert_called_once_with(persona, project_id='p1', workspace=None)  # the avatars' assist (3h-S6)
+            result = projects.regenerate_persona_avatar('p1', 'per_1', workspace=None)
+        generate.assert_called_once_with(persona, project_id='p1', workspace=None)
         assert _only_kwargs(table.update_item) == {
             'Key': PERSONA_KEY,
             'UpdateExpression': 'SET avatar_url = :url, avatar_prompt = :prompt, updated_at = :now',
@@ -514,7 +514,7 @@ class TestRegeneratePersonaAvatar:
                 ':url': 's3://b/avatars/per_1/abc.png', ':prompt': 'portrait', ':now': NOW,
             },
         }
-        sweep.assert_called_once_with('p1', 'per_1', None, 's3://b/avatars/per_1/abc.png')
+        sweep.assert_called_once_with('p1', 'per_1', None, 's3://b/avatars/per_1/abc.png', workspace=None)
         sign.assert_called_once_with('s3://b/avatars/per_1/abc.png', workspace=None)
         assert result == {
             'success': True, 'avatar_url': 'https://cdn/signed', 'avatar_prompt': 'portrait',
@@ -525,7 +525,7 @@ class TestRegeneratePersonaAvatar:
         table.get_item.return_value = {'Item': dict(PERSONA_KEY)}
         with patch.object(projects, 'generate_persona_avatar', return_value=generated), \
                 pytest.raises(ServiceError) as exc:
-            projects.regenerate_persona_avatar('p1', 'per_1')
+            projects.regenerate_persona_avatar('p1', 'per_1', workspace=None)
         assert str(exc.value) == 'Avatar generation failed'
         table.update_item.assert_not_called()
 
@@ -535,7 +535,7 @@ class TestRegeneratePersonaAvatar:
         with patch.object(projects, 'generate_persona_avatar',
                           return_value={'avatar_url': None, 'failure': failure}), \
                 pytest.raises(AvatarGenerationFailed) as exc:
-            projects.regenerate_persona_avatar('p1', 'per_1')
+            projects.regenerate_persona_avatar('p1', 'per_1', workspace=None)
         assert str(exc.value) == ('Avatar generation failed: the image model m is not enabled in r '
                                   'for this account (X)')
         # 4xx, so the assist worker shows this text instead of its generic label.

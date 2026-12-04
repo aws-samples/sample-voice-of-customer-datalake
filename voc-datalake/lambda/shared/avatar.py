@@ -11,6 +11,7 @@ import json
 import os
 import threading
 from typing import TYPE_CHECKING, Final
+from urllib.parse import urlsplit
 
 import boto3
 
@@ -442,8 +443,8 @@ def generate_persona_avatar(
         project_id: The owning project, stamped on the object as
             AVATAR_OWNER_METADATA_KEY. Without it the object carries no owner and
             a project delete declines to remove it (the safe direction).
-        workspace: The project's workspace: the image is stored under ``ws/{ws}/avatars/`` (``avatar_object_key``);
-            None (every caller today) keeps the deployment's ``avatars/``.
+        workspace: The project's workspace: the image is stored under ``ws/{ws}/avatars/`` (``avatar_object_key``;
+            a workspace's generation, import and regenerate since 3h-S6); None keeps the deployment's ``avatars/``.
 
     Returns:
         dict with 'avatar_url' (S3 URI or None) and 'avatar_prompt' (the prompt used);
@@ -596,11 +597,26 @@ def _store_avatar_image(
     return f"s3://{s3_bucket}/{s3_key}"
 
 
-def _workspace_avatar_url(_key: str) -> str | None:
-    """A workspace avatar's URL, its key already checked to be the reader's own: None until the switch (3h) decides
-    how a workspace's objects are served (a CloudFront behaviour for ``ws/{ws}/`` paths, or presigned S3), as for a
-    workspace's prototype (shared/prototypes.py ``prototype_signed_url``); no served path exists yet."""
-    return None
+#: The deployment's avatars path on the CDN (``AVATARS_CDN_URL`` ends in it): a workspace's avatars are served beside
+#: it, from the distribution's root, by the ``/ws/{one id}/avatars/*`` behaviour (lib/stacks/core-cdn.ts
+#: ``WORKSPACE_AVATARS_PATH``, 3h-S6).
+_AVATARS_PATH: Final = '/avatars'
+
+
+def _workspace_avatar_url(key: str, avatars_cdn_url: str) -> str | None:
+    """A workspace avatar's signed URL, ``key`` already checked to be the reader's own (``ws/{ws}/avatars/…`` of the
+    avatars bucket, a plain path): ``https://{cdn}/{key}``, which the ``/ws/{one id}/avatars/*`` behaviour maps 1:1 to
+    the key and serves only signed (its trusted key group, as ``/avatars/*``), so the URL names that one object and no
+    other (3h-S6). None when the CDN's avatars URL is not exactly the distribution's root and its ``/avatars`` path (no
+    root the workspace path sits under), logged."""
+    base = urlsplit(avatars_cdn_url.rstrip('/'))
+    if base.path != _AVATARS_PATH or not base.scheme or not base.netloc or base.query or base.fragment:
+        logger.warning('AVATARS_CDN_URL is not the distribution root and /avatars: a workspace avatar is not signed')
+        return None
+    # Lazy on purpose — see the note beside the imports at the top.
+    from shared.cloudfront_signing import sign_url
+
+    return sign_url(f'{base.scheme}://{base.netloc}/{key}')
 
 
 #: How every workspace's object key starts (shared/ws_repo.py ``s3_prefix``): the deployment's reader signs none.
@@ -631,9 +647,9 @@ def get_avatar_cdn_url(s3_uri: str | None, cdn_url: str | None = None, *,
     Args:
         s3_uri: S3 URI of the avatar image
         cdn_url: Optional CDN URL override, defaults to AVATARS_CDN_URL env var
-        workspace: The reader's workspace (3e; no caller passes one yet). A persona's ``avatar_url`` is
-            editable, so only a key of the reader's own scope is accepted (and a workspace's is not signed until 3h,
-            which adds its serving path): in a workspace a key under its own
+        workspace: The reader's workspace (3e). A persona's ``avatar_url`` is editable, so only a key of the reader's
+            own scope is accepted (a workspace's signed for the ``/ws/{one id}/avatars/*`` behaviour, 3h-S6): in a
+            workspace a key under its own
             ``ws/{ws}/avatars/`` of the avatars bucket (``avatar_key_from_uri``: a URI naming another bucket is
             refused), for the deployment never a workspace's ``ws/…`` key; anything else is None.
         bucket: The avatars bucket a workspace's URI must name (default: RAW_DATA_BUCKET, where avatars are
@@ -658,12 +674,12 @@ def get_avatar_cdn_url(s3_uri: str | None, cdn_url: str | None = None, *,
         key = s3_uri.removeprefix('s3://').partition('/')[2]
         if workspace is not None:
             # A workspace's avatar (3e): only a key under its own `ws/{ws}/avatars/` of the avatars bucket reaches
-            # `_workspace_avatar_url`, which gives None until the switch (3h) adds the serving path (the `/avatars/*`
-            # behaviour serves the deployment's prefix only). Another bucket, another workspace's key or the
-            # deployment's is refused before it.
+            # `_workspace_avatar_url`, which signs it for the `/ws/{one id}/avatars/*` behaviour (3h-S6). Another
+            # bucket, another workspace's key, the deployment's, or a key that is not a plain path
+            # (`avatar_key_from_uri`) is refused before it.
             avatars_bucket = bucket or os.environ.get('RAW_DATA_BUCKET', '')
             own = avatar_key_from_uri(s3_uri, avatars_bucket, workspace=workspace) if avatars_bucket else None
-            return _workspace_avatar_url(own) if own else None
+            return _workspace_avatar_url(own, avatars_cdn_url) if own else None
         # The deployment's reader: never a workspace's key, and never a key that is not a plain path (one could climb
         # out of `avatars/`, `avatars/../ws/A/…`, or hide a `ws/` behind an empty segment, `//ws/…`).
         if key.startswith(_WORKSPACE_OBJECTS) or not is_plain_key(key):

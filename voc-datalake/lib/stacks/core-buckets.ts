@@ -62,7 +62,11 @@ export const WORKSPACE_DATA_PREFIX = 'ws/';
 /**
  * Exactly one workspace id in an IAM pattern (S3 resources, DynamoDB `LeadingKeys`): `ws_` and the ULID's 26
  * characters (lambda/shared/workspace_ids.py), one `?` each. Never `*`: IAM's `*` also matches `/` and `#`, so
- * `ws/*\/raw/*` would reach `ws/{ws}/silver/raw/…` and `WS#*#CIRCUIT#*` a source named `x#CIRCUIT#y`.
+ * `ws/*\/raw/*` would reach `ws/{ws}/silver/raw/…` and `WS#*#CIRCUIT#*` a source named `x#CIRCUIT#y`. A `?` matches
+ * one character, `/` included, so the fence (on S3 ARNs, and on CloudFront paths since 3h-S6: core-cdn.ts
+ * `WORKSPACE_AVATARS_PATH`) is the id's fixed length, together with the code that builds keys only from a resolved
+ * workspace and, on the CDN, the signature, made only for the reader's own workspace's key (a canned policy: one exact
+ * URL). Never relax the id's shape, nor sign with a wildcard policy, without revisiting both.
  */
 export const WORKSPACE_ID_PATTERN = `ws_${'?'.repeat(26)}`;
 /** A tenant workspace's bronze layer, `ws/{ws}/raw/` (the plugin ingestors since the ingestion slice): as `raw/`. */
@@ -86,6 +90,13 @@ export const WORKSPACE_LIBRARY_PREFIX = `${WORKSPACE_DATA_PREFIX}${WORKSPACE_ID_
  * (`product_doc_raw_key`, `product_doc_source_key`, `product_doc_extracted_key`), never a key a caller names.
  */
 export const WORKSPACE_PRODUCT_DOCS_OBJECTS = `${WORKSPACE_DATA_PREFIX}${WORKSPACE_ID_PATTERN}/projects/*/product_docs/*`;
+/**
+ * A tenant workspace's persona avatars, `ws/{ws}/avatars/` (3h-S6: the persona generator's and importer's new images,
+ * the projects API's regenerate, persona copy and superseded-avatar sweep; lambda/shared/avatar.py `avatar_prefix`), as
+ * `avatars/*`, one workspace id per pattern. Served signed by its own CloudFront behaviour (core-cdn.ts
+ * `WORKSPACE_AVATARS_PATH`).
+ */
+export const WORKSPACE_AVATAR_OBJECTS = `${WORKSPACE_DATA_PREFIX}${WORKSPACE_ID_PATTERN}/avatars/*`;
 /** A tenant workspace's Silver history, `ws/{ws}/silver/`: as `silver/` (the processor writes it for a workspace's messages, 7.00.00). */
 export const WORKSPACE_SILVER_HISTORY_PREFIX = `${WORKSPACE_DATA_PREFIX}${WORKSPACE_ID_PATTERN}/${SILVER_HISTORY_PREFIX}`;
 /**

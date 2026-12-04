@@ -361,7 +361,10 @@ describe('cdk-nag acknowledgements', () => {
       // 155 -> 156 (7.291.00, Node 24 pinned): AwsSolutions-L1 (the latest runtime) on the three Node Lambdas, the chat
       // stream, the plan step and the CDN signing keys (nag-suppressions.ts nodeRuntimePinSuppressions), which run the
       // pinned nodejs24.x, one acknowledgement for the three.
-      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 156, used: 156 });
+      // 156 -> 157 (3h-S6): the read, write and version delete of one workspace id's `ws/{one id}/avatars/*` (its
+      // persona avatars) by the projects API and the persona generator, and the importer's read and write, a finding of
+      // VocApiStack's objects' acknowledgement.
+      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 157, used: 157 });
       expect(unusedOf({ declared, used })).toStrictEqual([]);
     });
   });

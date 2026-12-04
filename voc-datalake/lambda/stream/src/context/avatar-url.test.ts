@@ -104,6 +104,44 @@ describe('resolveAvatarUrl', () => {
   });
 });
 
+describe("a workspace's avatar (3h-S6)", () => {
+  const WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
+  const path = `https://cdn.example.com/ws/${WS}/avatars/persona_1/0123abcd.jpeg`;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSignCloudFrontUrl.mockResolvedValue('signed-here');
+  });
+
+  it('keeps the projects API\'s current signature, on the workspace path, without signing', async () => {
+    const expires = Math.floor(Date.now() / 1000) + 3600;
+    const signed = `${path}?Expires=${expires}&Signature=python&Key-Pair-Id=KPYTHON`;
+
+    expect(await resolveAvatarUrl(signed)).toBe(signed);
+    expect(mockSignCloudFrontUrl).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['unsigned', path],
+    ['expired', `${path}?Expires=${Math.floor(Date.now() / 1000) - 1}&Signature=s&Key-Pair-Id=K`],
+    ['as its S3 key', `s3://bucket/ws/${WS}/avatars/persona_1/0123abcd.jpeg`],
+  ])('never signs one itself: %s gives no URL', async (_label, ref) => {
+    expect(await resolveAvatarUrl(ref)).toBeUndefined();
+    expect(mockSignCloudFrontUrl).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    `https://cdn.example.com/ws/ws_short/avatars/p/x.jpeg`,
+    `https://cdn.example.com/ws/${WS}/prototypes/p/x.html`,
+    `https://cdn.example.com/ws/${WS}/avatars/`,
+    `https://tracker.example.net/ws/${WS}/avatars/p/x.jpeg`,
+  ])('trusts no other path under /ws/, nor another origin: %s', async (untrusted) => {
+    const expires = Math.floor(Date.now() / 1000) + 3600;
+    expect(await resolveAvatarUrl(`${untrusted}?Expires=${expires}&Signature=s&Key-Pair-Id=K`)).toBeUndefined();
+    expect(mockSignCloudFrontUrl).not.toHaveBeenCalled();
+  });
+});
+
 describe('which existing signature counts as current', () => {
   const NOW_S = 1_700_000_000;
   const base = 'https://cdn.example.com/avatars/avatar.jpeg';

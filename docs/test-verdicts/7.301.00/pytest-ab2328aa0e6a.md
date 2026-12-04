@@ -1,12 +1,12 @@
 ---
 item: 7.301.00
 test: voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_workspace_rows_delete_closes_its_own_room_vote
-digest: edfb019163ddb2c7a5472796fe423f7bf61152d4a53bc55c2594bcbc316fc578
+digest: 8244f234bdb7758700458456325ac99b8b1d689867ac8205ae138cdf57b98db6
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-j/author
-sha: d1d9b550a
-tree: 5043985a66c47beb650a4f8e7efbb2b76cb0cada
+sha: bd21202f1
+tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
 checks:
   tests_item: true
   real_path: true
@@ -49,7 +49,7 @@ A row's delete closes the deployment's vote of that row id, whatever the request
 ```diff
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -4094,2 +4094,2 @@
+@@ -4112,2 +4112,2 @@
      # workspace's row id never closes the deployment's vote of the same id, nor the other way round.
 -    close_row_sessions(table, [path_row_id], workspace=_request_scope().workspace)
 +    close_row_sessions(table, [path_row_id], workspace=None)
@@ -66,24 +66,24 @@ E
 E     - closed
 E     + open
 FAILED <scratch>/voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_workspace_rows_delete_closes_its_own_room_vote
-============================== 1 failed in 1.44s ===============================
+============================== 1 failed in 0.86s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_workspace_rows_delete_closes_its_own_room_vote
-============================== 1 passed in 1.29s ===============================
+============================== 1 passed in 0.83s ===============================
 ```
 
 ```
-============================== 1 passed in 1.29s ===============================
+============================== 1 passed in 0.83s ===============================
 ```
 
 ```
-============================== 1 passed in 0.97s ===============================
+============================== 1 passed in 0.82s ===============================
 ```
 
 ## Reasons
@@ -95,3 +95,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_board_routes_workspace.py::te
   its scope) or rows read back from the tables, not values the handler computed.
 - **stable_3x**: three green runs, each alone. No sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

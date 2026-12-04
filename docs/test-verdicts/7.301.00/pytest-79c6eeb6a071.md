@@ -1,12 +1,12 @@
 ---
 item: 7.301.00
 test: voc-datalake/lambda/api/test/test_ballots_routes_workspace.py::test_bs_session_under_as_header_is_refused_as_a_session_that_exists_nowhere[close]
-digest: 3a9f5b7441953949929bbdb198c4c47f6513078e06599e5ad3d7c0f30677e032
+digest: 06af5e4a3ba0254c786c1145416d53f60402e92c64fc4e2178c4299240226c5a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-j/author
-sha: d1d9b550a
-tree: 5043985a66c47beb650a4f8e7efbb2b76cb0cada
+sha: bd21202f1
+tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
 checks:
   tests_item: true
   real_path: true
@@ -77,24 +77,24 @@ E
 E     At index 0 diff: 200 != 404
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_ballots_routes_workspace.py::test_bs_session_under_as_header_is_refused_as_a_session_that_exists_nowhere[close]
-============================== 1 failed in 1.23s ===============================
+============================== 1 failed in 0.81s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_ballots_routes_workspace.py::test_bs_session_under_as_header_is_refused_as_a_session_that_exists_nowhere[close]
-============================== 1 passed in 1.42s ===============================
+============================== 1 passed in 0.81s ===============================
 ```
 
 ```
-============================== 1 passed in 1.14s ===============================
+============================== 1 passed in 0.80s ===============================
 ```
 
 ```
-============================== 1 passed in 1.28s ===============================
+============================== 1 passed in 0.78s ===============================
 ```
 
 ## Reasons
@@ -106,3 +106,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_ballots_routes_workspace.py::
   its scope) or rows read back from the tables, not values the handler computed.
 - **stable_3x**: three green runs, each alone. No sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

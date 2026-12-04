@@ -1,12 +1,12 @@
 ---
 item: 7.116.00
 test: voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_a_non_member_gets_the_404_of_no_workspace_before_any_read[create]
-digest: 9928fbad143e7807434f4efffee6f7caefc323a6788b232b15e59c12a2a5d885
+digest: 14a556760daeee293b144cf495c7521318e7a986f51b342e151c696ac3fb8d75
 verdict: ACCEPT
-evaluator: voc-eval/221
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 2c21dbb4c
-tree: 70fee7cb4fa23d12dc33750fe590d17aa5af61b4
+sha: bd21202f1
+tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
 checks:
   tests_item: true
   real_path: true
@@ -53,41 +53,35 @@ diff --git a/voc-datalake/lambda/shared/workspace.py b/voc-datalake/lambda/share
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_decision_routes_workspace.py F         [100%]
-voc-datalake/lambda/api/test/test_decision_routes_workspace.py:126: in test_a_non_member_gets_the_404_of_no_workspace_before_any_read
-voc-datalake/lambda/api/test/test_decision_routes_workspace.py:112: in _assert_the_404_of_no_workspace_before_any_read
+____ test_a_non_member_gets_the_404_of_no_workspace_before_any_read[create] ____
+<scratch>/voc-datalake/lambda/api/test/test_decision_routes_workspace.py:126: in test_a_non_member_gets_the_404_of_no_workspace_before_any_read
+    _assert_the_404_of_no_workspace_before_any_read(world, name, OTTO, WS_A)
+<scratch>/voc-datalake/lambda/api/test/test_decision_routes_workspace.py:112: in _assert_the_404_of_no_workspace_before_any_read
+    assert refused == nowhere
 E   AssertionError: assert (404, {'succe...t not found'}) == (404, {'succe...e not found'})
 E     
 E     At index 1 diff: {'success': False, 'error': 'Project not found'} != {'success': False, 'error': 'Workspace not found'}
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_a_non_member_gets_the_404_of_no_workspace_before_any_read[create]
-========================= 1 failed, 1 warning in 1.02s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_a_non_member_gets_the_404_of_no_workspace_before_any_read[create]
+============================== 1 failed in 1.19s ===============================
 ```
 
 ## Green
 
-After `workspace.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_decision_routes_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.97s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_decision_routes_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.85s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_decision_routes_workspace.py::test_a_non_member_gets_the_404_of_no_workspace_before_any_read[create]
+============================== 1 passed in 0.98s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_decision_routes_workspace.py .         [100%]
-========================= 1 passed, 1 warning in 0.82s =========================
+============================== 1 passed in 1.07s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.24s ===============================
+```
 
 ## Reasons
 
@@ -105,8 +99,8 @@ voc-datalake/lambda/api/test/test_decision_routes_workspace.py .         [100%]
   sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Re-recorded.** Moved to 328e8c631 (tree ab7912ea) when this release was carried onto origin: its test file, the suite it imports and every product file of the break are byte-identical to the tree judged (0c65aa10), so the break, the red and the greens above stand.
-- **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/127 on voc-lead's carry of voc-mp-e's c81839e23 as 7.220.00 (tree 88ca6bd6, at 24f3a1e74): its file or one it imports changed (S8-4's suites and fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/220 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 8aeb3bca, at 2c21dbb4c): its file or one it imports changed (the projects' switch: the request scope and its fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c): its file or one it imports changed (the projects' switch and its landing fix: the request scope, its refusal's sentence and fixtures), which moved its digest. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

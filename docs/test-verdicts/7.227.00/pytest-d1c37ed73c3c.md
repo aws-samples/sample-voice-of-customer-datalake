@@ -1,12 +1,12 @@
 ---
 item: 7.227.00
 test: voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py::test_a_workspaces_import_is_never_refused_before_it_runs
-digest: 381591532e437ad4a33cf13fecf2430272afda54a600b1c05531d145e85ae6be
+digest: dc2558ec3b814290c38df80f29af1b479fd7b3ae187fd90a1294cac2ece71b70
 verdict: ACCEPT
-evaluator: voc-eval/145
+evaluator: voc-eval2/1
 author: voc-mp-e/author
-sha: cf863f02f
-tree: 9f0816e9a3b3ec1f07bdce707763b8e956897b28
+sha: bd21202f1
+tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
 checks:
   tests_item: true
   real_path: true
@@ -50,37 +50,30 @@ diff --git a/voc-datalake/lambda/jobs/persona_importer/handler.py b/voc-datalake
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py F [100%]
-voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py:92: in test_a_workspaces_import_is_never_refused_before_it_runs
+___________ test_a_workspaces_import_is_never_refused_before_it_runs ___________
+<scratch>/voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py:93: in test_a_workspaces_import_is_never_refused_before_it_runs
+    stores.model.assert_called_once()
 E   AssertionError: Expected 'mock' to have been called once. Called 0 times.
-FAILED voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py::test_a_workspaces_import_is_never_refused_before_it_runs
-========================= 1 failed, 1 warning in 0.44s =========================
+FAILED <scratch>/voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py::test_a_workspaces_import_is_never_refused_before_it_runs
+============================== 1 failed in 0.45s ===============================
 ```
 
 ## Green
 
-After `handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.45s =========================
+PASSED <scratch>/voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py::test_a_workspaces_import_is_never_refused_before_it_runs
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py . [100%]
-========================= 1 passed, 1 warning in 0.44s =========================
+============================== 1 passed in 0.45s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.45s ===============================
+```
 
 ## Reasons
 
@@ -92,3 +85,4 @@ voc-datalake/lambda/jobs/persona_importer/test/test_persona_import_workspace.py 
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/135 on voc-lead's carry of voc-mp-e's d7ba9cf58 as 7.227.00 (tree fe1b71ec, at 29b53bc5b), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
