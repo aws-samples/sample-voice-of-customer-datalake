@@ -109,6 +109,7 @@ and files named here are the planned ones unless the table lists them.
 | 7.267.00 | Phase 3's switch, the guard part of slice S1c-c of [the project plan](#the-project-plan-phase-3) (plumbing, no behaviour change): **Radar's stores, its scan job and the category gate's reads join the keyword guard**, a prerequisite of the migration (M2 copies Radar's rows and a workspace's categories and restricted sources). The five Radar stores (`shared/radar_store.py`, `radar_releases.py`, `radar_reviews.py`, `radar_views.py`, `radar_counts.py`), the scan job (`jobs/radar_scan/handler.py` and `scan.py`) and `shared/category_gate.py` lose their `workspace` default and are in `GUARDED`; the gate's two configuration reads take `workspace` (it was `scope`, by position) keyword-only. Every caller names its scope: the Radar API and the scan pass the request's or the run's workspace, the deployment's calls `workspace=None`, so no route's answer and no stored key changes. **The ratchet** (`LITERAL_NONE`) rises once, by 12 in 8 modules, each module's calls in its note. Who may see what is unchanged: in a workspace the caller's access row and the admin shortcut are still the deployment's (the open item below), the maintainers' decision (S1c-c's access part). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.267.00. |
 | 7.272.00 | Before the flip, **the assistant refuses before its card what such a workspace refuses.** A chat run in a workspace reads, once at its start, whether that workspace still shares the deployment's data, by the server's rule over its own `META` slug (`lambda/stream/src/assistant/session/workspace-sharing.ts`, the read 7.258.00's plan step makes; the chat stream gains the same slug grant, a statement of its own beside its role-and-status read). It reads the workspace the request names (a member's, or one an entered platform admin is not a member of: its own slug, as a boolean); a failed read, no reader or a malformed id counts as shared (fail closed). In such a workspace a plan with a project's create, an automation's or a flow's create (`create_agent`, `create_workflow`, `duplicate_workflow`), and the direct writes of those and of a participant list or its people, come back to the model as errors in the server's sentence instead of a card (`stream/src/assistant/plan/workspace-plan-rules.ts`); an agent's run, enable or a run's cancel is refused in any workspace, the default one included, with its own reason (agents run outside workspaces only). The server's own refusals stand behind it. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.272.00. |
 | 7.286.00 | Slice 3h-M1a of [the migration into `default`](#the-migration-into-default-3h-m0-to-m4): **the dry run's first part**, `scripts/workspaces/migrate_default.py`, an operator script that reads only, run from a clean checkout of the deployed release (`--prefix` names the deployment's stacks). It first requires every deployed function that carries `APP_VERSION` to carry the checkout's (the code's preconditions are judged from the checkout), then checks preconditions 1 (S0's check as a dry run, its gap check walked again on a deployment that switched already), 3 (`NOT_YET`), 4 (the slug `default` reserved and its guard row absent), 5 (no `PROJECT_ID#` claim), 6's queues (every SQS queue of the stacks empty, the five failure queues every deployment has found) and 9 (the retention row `stripped`); it declares 2 (S1c's remaining readers), 3's S12a, 7 (the lock) and 8 (the erasure reaching a `migrating` workspace), and refuses on the rest of M1 as "not checked yet: M1b". Exit 0 ready, 1 refused, 2 an AWS error or a setup it cannot read; a JSON report of counts and ids, written on every outcome. Today it refuses. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.286.00. |
+| 7.290.00 | Slice 3h-M1b-1 of [the migration into `default`](#the-migration-into-default-3h-m0-to-m4): **the dry run counts the row families.** `scripts/workspaces/migration_families.py` places every deployment-scope row of the fourteen tables in its family by its keys' form (its partition key and, where the design splits a partition, its sort key: an agent's runs, Radar's settings, a form's sessions; a well-formed workspace's row, or one its owner attribute gives a workspace, is never counted) and the dry run reports each family's rows, its rows that may hold a person's data and its tables, from a key-only Scan per table bounded by `--max-pages`. Two checks join: `families_placed` refuses on a row no form claims, named by its table and form, never its key; `families_have_workspace_forms` (precondition 2) refuses while a blocker family holds rows, each named. The forms the code writes that the design's table does not place are unplaced, so they refuse ([how M1 places a row](#what-moves-the-row-families)). Still reads only; still refuses on the rest of M1b. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.290.00. |
 
 **"Nothing is migrated" in the rows above (a 7.107.00 note; the rows stay as they shipped).** The 6.15.00 row's
 browser-saved state stays as it says: the migration moves no browser state, and a person's first visit to default
@@ -1706,7 +1707,9 @@ unchanged whichever way the migration lands.
 **Status: design (3h-M0, 7.107.00); built: M0b (7.110.00), the slug `default` reserved, M0c (7.133.00), the
 retention windows' platform home (its upgrade step not yet run on a real deployment), and M1a (7.286.00), the dry
 run's first part (`scripts/workspaces/migrate_default.py`: preconditions 1, 3, 4, 5, 6's queues and 9 checked; 2, 3's
-S12a, 7 and 8 declared; the rest of M1 refusing as not checked until M1b).** The rest describes a
+S12a, 7 and 8 declared; the rest of M1 refusing as not checked until M1b), and M1b-1 (7.290.00), the families'
+counts (every row placed in its family, a row no form claims refused; precondition 2's blockers named).** The rest
+describes a
 plan: the names of rows, flags and messages below are the planned ones and may change in the slice that builds them,
 which says so.
 
@@ -2006,6 +2009,36 @@ not default's keys. A filter on `WS#` alone would hide those rows as a workspace
 only the well-formed workspace ids (`WS#ws_` and 26 characters), and reads `WS#default#…` as this family. M1 counts
 its rows and its personal data (the `AMEM#PERSON#` partitions) and names it; M2 refuses while it holds rows, until
 3g3-c gives it a workspace form.
+
+**How M1 places a row (built, M1b-1, 7.290.00).** `scripts/workspaces/migration_families.py` holds every
+deployment-scope key form of each table the code writes, each with its family, its kind (moves, rebuilt, not copied
+and counted, kept, a blocker) and whether its rows may hold a person's data. A form names a partition key and, where
+this design splits a partition, a sort key (an agent's runs under `AGENT#{id}` / `RUN#…`, Radar's settings beyond
+`config`, `brands` and `version`, a form's `FORMSESSION#` and `FORMDRAFT#` rows); the longest partition form wins,
+then one naming its sort key. A row whose partition key is a well-formed workspace's (`WS#{ws}…`) is never counted,
+nor a review link's routing row, an
+MCP token or a manual import's job naming a workspace id. The dry run reads each table's keys only (and the owner
+attributes those forms name; bounded by `--max-pages`, a cap reached refusing, never a partial count) and reports
+each family's rows, its personal rows and its tables. A row no form claims is **unplaced**: refused, named by its
+table and its form (the key's head when it is a form's name, never the key). The families are held both ways to the
+workspace delete's. **Found so far in the code and not in the table above, so unplaced today (each refuses until
+this design places it):** the home brief's rows (`BRIEF#…`, `BRIEFORG#…`, `BRIEFSUB`), a person's flags
+(`USERFLAGS#…`), the participants' settings, the assistant's plans (`PLAN#…`, `PLANCAP#…`), the
+engineering agents' setup settings (`SETTINGS#engineering_setup`) and the seeded agents (`AGENTSEED`, `AGENTSEED#…`).
+**Placed by M1b-1 where the table is silent, from the code:** voc-jobs' assist rows (`ASSIST#…`, with the jobs, not
+copied, counted), an issue's run and triage claims (`ISSUE_RUN#default`, `ISSUE_TRIAGE#default`, with the agents'
+runs, a blocker), a manual import's job (`MANUAL_IMPORT#…`, not copied, counted: it has a `ttl`) and the adoption
+roll-up (`ADOPTION#ROLLUP`, rebuilt by its job), the engineering agents' rows in voc-agents (`CONNECTIONS#default…`,
+`SETTINGS#engineering`, with 3g3-c's blocker), a person's MCP token index (`MCPGTOKEN` / `CREATOR#…`, kept as the
+tokens keep their rows) and the retired per-project tokens (`MCPTOKEN`, kept, never read). **Known gaps in the
+counts, for M2's slice** (none turns a refusal into a pass): a workspace's row stored under a deployment-looking key
+with the workspace in its sort key (voc-workspaces' memberships and routes, `AUDIT#WS#{ws}`, a tombstone `{ws}#…`, a
+`PROJECT_ID#` claim) counts with the kept family it sits in; voc-watermarks' and voc-idempotency's other rows all
+count as the deployment's; `VOTE#…` rows above, which no code writes today, would refuse as unplaced, not as
+`voting_sessions`; the participants' asks (with an ask's mirror under its person) refuse as a blocker this table does
+not name yet; voice sessions (`VOICE#…`) refuse as a blocker this table does not name yet, their pointer in a
+project's partition counting with the projects; and a few short-lived rows count as moving with their partition (a
+form's `FORMREPORTRATE#…`, a chat's `RUNCANCEL#…`, the scan and extraction locks).
 
 ##### What moves: the S3 prefixes
 

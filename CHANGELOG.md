@@ -18,6 +18,87 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.293.00] - 2026-12-04
+
+Slice 3h-M1b-1 of the migration into `default` (docs/multi-workspace.md): **the migration's dry run counts the row
+families.** It still changes nothing and still refuses: the families' counts leave its "not checked yet: M1b" list,
+the rest of M1b stays on it.
+
+### Added
+
+- **The row families** (`voc-datalake/scripts/workspaces/migration_families.py`): the deployment-scope key forms
+  the design places (the forms it does not place yet stay unplaced on purpose, so a deployment holding one refuses:
+  "Found", below), in each table the code writes (voc-feedback, voc-aggregates, voc-projects, voc-jobs, voc-memory, voc-conversations,
+  voc-participants, voc-agents, voc-radar, voc-watermarks, voc-workspaces, voc-idempotency, voc-feature-requests
+  and, where deployed, voc-engineering), each with its family, its kind (moves, rebuilt, not copied and counted,
+  kept, a blocker) and whether its rows may hold a person's data (addition 1). A form names a partition key and,
+  where the design splits a partition, a sort key: an agent's runs (`AGENT#{id}` / `RUN#{run}`, a blocker, even with
+  no event written), Radar's settings (`config`, `brands` and `version` move; any other sort key is a blocker) and a
+  form's sessions and drafts (`FORMSESSION#`, `FORMDRAFT#`: not copied, counted). A form ending in `#` matches as a
+  prefix, any other exactly; the longest partition form wins, then one naming its sort key. A row whose partition
+  key is a well-formed workspace's (`WS#ws_` and 26 characters) is a workspace's and is not counted, and so is a
+  review link's routing row or a manual import's job (`workspace_id`) or an MCP token (`workspace`) naming a
+  workspace id; absent or NULL, the row is the deployment's; anything else is unplaced. The engineering agents'
+  literal `WS#default#…` is the deployment's, a blocker. voc-watermarks' and voc-idempotency's other rows are their
+  table's family (watermarks; the idempotency claims, not copied).
+- **The dry run's families** (`migrate_default.py`): a Scan of each table projecting only its keys and, in
+  voc-projects and voc-aggregates, the owner attributes, bounded by `--max-pages` per table: past it both family
+  checks refuse, never a partial count. The report's `families` holds each family's kind, rows, personal rows and
+  rows per table: counts only, never a key. **Its cost:** a projection does not lower a Scan's read units, so a run
+  reads each table whole once (pages of 1,000, in turn); on a large voc-feedback that is its size in eventually
+  consistent reads and minutes of wall time; on a table with provisioned capacity its reads compete with live
+  traffic, so run it off-peak there (the tables as built are on demand). Two checks:
+  - `families_placed` (precondition 0): a row no form claims refuses, named `unplaced:<table>:<form>`, its form the
+    key up to its first `#` when that is a form's name (capitals, digits and `_`), else `<not a form name>` (a key
+    may hold a person's sub, an address or a review link's id, so neither it nor a head that may be one is shown);
+  - `families_have_workspace_forms` (precondition 2): each blocker family that holds rows is named, and refuses.
+  A stack missing one of the tables is a setup error, named; only voc-engineering may be absent (its feature off).
+  The family reader is required: a dry run is never built with nothing to read.
+- **The report** is written readable by its operator alone (mode 0600), and the path stdout names is resolved first:
+  under the home folder as `~/…`, else the file's name alone (7.286.00's prefix test printed part of a sibling
+  folder's name, `~ice/…` for a report under `/home/alice` run from `/home/al`).
+- **Held both ways** to the workspace delete's families (`jobs/workspace_delete/test/families.py`): every family the
+  migration moves is one the delete registers, but for the MCP tokens (they keep their row, pinned at M3); every
+  registered family is moved or named in the test's `WORKSPACE_ONLY` with why, but for the counters (rebuilt) and
+  the breakers' failures and the logs (not copied). The families module is out of `test_settings_scopes.py`'s map of
+  the files that spell a settings key (it names every kind's key to classify a row, never to read or write one), and
+  a test holds it to that map instead: every settings kind has its form there or is named unplaced.
+
+### Found: forms the design does not place yet
+
+Forms found so far that the code writes in the deployment's scope and the design's row-family table does not list
+(the list is not exhaustive: any other is unplaced too, and named on the run). They are unplaced, so a deployment
+holding any refuses, until the design places each (a question for the design's owner, not decided here): the home
+brief's rows (`BRIEF#…`, `BRIEFORG#…`, `BRIEFSUB`), a person's flags (`USERFLAGS#…`), the participants' settings,
+the assistant's plans (`PLAN#…`, `PLANCAP#…`), the engineering agents' setup settings
+(`SETTINGS#engineering_setup`) and the seeded agents (`AGENTSEED`, `AGENTSEED#…`).
+
+Placed here where the design's table is silent, each from its code: voc-jobs' assist rows (`ASSIST#…`) with the
+jobs, not copied, counted; an issue's run and triage claims (`ISSUE_RUN#default`, `ISSUE_TRIAGE#default`) with the
+agents' runs, a blocker; a manual import's job (`MANUAL_IMPORT#…`) not copied, counted (it has a `ttl`; a
+workspace's keeps the partition and names itself in `workspace_id`, so it is not counted); the adoption roll-up
+(`ADOPTION#ROLLUP`) rebuilt (gold: its job builds a workspace's own, `WS#{ws}#ADOPTION#ROLLUP`); the engineering
+agents' rows that live in voc-agents (`CONNECTIONS#default…`: connections, CI attestations, setup states;
+`SETTINGS#engineering`, the hard cap) with the engineering agents, a blocker; a person's index of the MCP tokens they
+made and its marker (`MCPGTOKEN` / `CREATOR#…`, `MIGRATION#…`) kept, as the tokens keep their rows; and the
+per-project tokens 3.00.00 retired (`MCPTOKEN`, never read) kept. Personal data counted in kept rows too: the
+memberships (voc-workspaces `USER#…`), the erasure jobs' records (`JOB#erasure`) and every audit row (it names its
+actor). The participants' asks (`ASK#…`, `TOKEN#…`, `SENDCOUNT#…`, and an ask's mirror in its person's partition,
+`PERSON#…` / `ASK#…`) are placed as a blocker, which the design's blocker list does not name yet (no workspace delete
+family holds them).
+
+**Known gaps in the counts, for M2's slice to settle** (none turns a refusal into a pass): a row is a workspace's,
+and not counted, by its partition key (`WS#{ws}…`) or its form's owner attribute only, so a workspace's row stored
+under a deployment-looking key with the workspace in its sort key counts with the kept family it sits in
+(voc-workspaces' memberships, form routes, plugin and delete rows, a workspace's audit trail `AUDIT#WS#{ws}`, the
+tombstones `{ws}#…`, the `PROJECT_ID#` claims; all kept, never moved); voc-watermarks' and voc-idempotency's other
+rows all count as the deployment's watermarks and claims (a workspace's hashed idempotency claim cannot be told
+apart); the design's `VOTE#…` voting rows, which no code writes today, would refuse as unplaced rather than under
+`voting_sessions`; voice sessions are a blocker (`VOICE#…`, which the design's blocker list does not name yet) while
+their pointer in a project's partition (`PROJECT#{id}` / `VOICE#…`) counts with the projects; and a few short-lived
+rows count as moving with their partition (a form's report rate counter `FORMREPORTRATE#…`, a chat's
+`RUNCANCEL#…`, the locks `RADARSCAN` / `LOCK` and `PROJECT#{id}` / `PRODUCT_EXTRACT`).
+
 ## [7.292.00] - 2026-12-04
 
 A participant list anyone but an administrator names or changes must be their own: another's is answered as an unknown

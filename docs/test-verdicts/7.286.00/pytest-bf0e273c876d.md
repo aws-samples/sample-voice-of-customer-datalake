@@ -1,12 +1,12 @@
 ---
 item: 7.286.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_it_is_ready_only_when_every_check_passed_and_none_is_left_unbuilt
-digest: a8adb553d86e7157f9650ac728d6f5d55ef57f100a8b56e46b7e45747c3cc145
+digest: d12237cec430edee8b79093cd2283b5bd3fd8e2c745df3086492cbd797605570
 verdict: ACCEPT
-evaluator: voc-eval/207
+evaluator: voc-eval/219
 author: voc-mp-d/author
-sha: 44ba4ee03
-tree: 1b965fca2cbe91ef7b3ca094ae5a834cdb12c5ba
+sha: 3682cac03
+tree: 58847d324ffd986b886aa133580ef8623e742835
 checks:
   tests_item: true
   real_path: true
@@ -30,18 +30,18 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-The dry run is never ready, even with every check passed.
+The dry run is never ready, whatever its checks say.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -293,7 +293,7 @@
-                   *declared_checks(), *not_built_checks()]
+@@ -344,7 +344,7 @@
+         checks += [*family_checks(counts, why), *declared_checks(), *not_built_checks()]
      except (ClientError, BotoCoreError, RuntimeError, ValueError) as error:  # S0's own errors, as run_check maps them
          return report(ERROR, [], error_code=s0.error_code(error))
--    return report(READY if all(check.passed for check in checks) else REFUSED, checks)
-+    return report(REFUSED, checks)
+-    return report(READY if all(check.passed for check in checks) else REFUSED, checks, families=families_block(counts))
++    return report(REFUSED, checks, families=families_block(counts))
  
  
  def summary(report: Mapping[str, Any]) -> str:
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:98: in test_it_is_ready_only_when_every_check_passed_and_none_is_left_unbuilt
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:99: in test_it_is_ready_only_when_every_check_passed_and_none_is_left_unbuilt
 E   AssertionError: assert ('refused', 1) == ('ready', 0)
 E     
 E     At index 0 diff: 'refused' != 'ready'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_it_is_ready_only_when_every_check_passed_and_none_is_left_unbuilt
-========================= 1 failed, 1 warning in 0.37s =========================
+========================= 1 failed, 1 warning in 0.96s =========================
 ```
 
 ## Green
@@ -68,22 +68,19 @@ After `migrate_default.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
-========================= 1 passed, 1 warning in 0.34s =========================
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
-========================= 1 passed, 1 warning in 0.33s =========================
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
-========================= 1 passed, 1 warning in 0.33s =========================
+========================= 1 passed, 1 warning in 0.38s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +94,5 @@ voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/207 on voc-lead's carry of voc-mp-d's e557e2650 as 7.286.00 (tree 1b965fca, at 44ba4ee03), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/218 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 4a9f68d6, at 3682cac03): its file changed (the families' tests and the readers' new family reader), which moved its digest. Its earlier break's line now also passes the families' block, so the break is on the same rule there. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/219 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 58847d32, at 3682cac03): its file changed (the families' tests and the readers' new family reader), which moved its digest; recorded on the tree with voc-lead's landing fix to migration_families.py. Its earlier break's line now also passes the families' block, so the break is on the same rule there. The Break, Red and Green above are this run's.

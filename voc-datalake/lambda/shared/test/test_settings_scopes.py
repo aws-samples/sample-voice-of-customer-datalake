@@ -38,6 +38,10 @@ DOCS = ROOT.parent / 'docs' / 'multi-workspace.md'
 #: The one module that builds the keys inside a workspace, `WS#{ws}#SETTINGS#{kind}`, from a kind it is given (so its
 #: `f'SETTINGS#{kind}'` is not a deployment-wide key): out of this map by design (the module docstring).
 WORKSPACE_KEY_BUILDER = 'lambda/shared/workspace_settings.py'
+#: The migration's registry of every deployment-scope key form (3h-M1b): it names each kind's deployment-wide key to
+#: sort a row the dry run reads into its family, and never reads or writes a key, so it is out of this map by design;
+#: test_migrate_default_script.py holds it to these maps (every kind has its form there or is named unplaced).
+MIGRATION_FORMS = 'scripts/workspaces/migration_families.py'
 TYPESCRIPT_TREES = ('lib', 'lambda/stream/src', 'bin')
 #: A settings key as a whole string: ``SETTINGS`` (the participants' partition) or ``SETTINGS#<anything>``.
 _PYTHON_KEY = re.compile(r'SETTINGS(?:#(.*))?', re.DOTALL)
@@ -164,7 +168,7 @@ def spelled() -> dict[str, frozenset[str]]:
     """kind -> the production files that spell its key."""
     scripts = [path for path in (ROOT / 'scripts').rglob('*.py') if is_production(path.relative_to(ROOT))]
     sources = [(path, python_keys) for path in [*production_files(), *scripts]
-               if str(path.relative_to(ROOT)) != WORKSPACE_KEY_BUILDER]
+               if str(path.relative_to(ROOT)) not in {WORKSPACE_KEY_BUILDER, MIGRATION_FORMS}]
     sources += [(path, typescript_keys) for path in _script_files()]
     files: dict[str, set[str]] = {}
     for path, keys in sources:

@@ -1,12 +1,12 @@
 ---
 item: 7.286.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_main_reaches_s0s_write_path_as_a_dry_run_and_s0_passes_without_writing
-digest: a8adb553d86e7157f9650ac728d6f5d55ef57f100a8b56e46b7e45747c3cc145
+digest: d12237cec430edee8b79093cd2283b5bd3fd8e2c745df3086492cbd797605570
 verdict: ACCEPT
-evaluator: voc-eval/207
+evaluator: voc-eval/219
 author: voc-mp-d/author
-sha: 44ba4ee03
-tree: 1b965fca2cbe91ef7b3ca094ae5a834cdb12c5ba
+sha: 3682cac03
+tree: 58847d324ffd986b886aa133580ef8623e742835
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The dry run runs S0's check with apply=True (its write path for real).
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -413,7 +413,7 @@
+@@ -508,7 +508,7 @@
      projects = dynamodb.Table(tables['projects'])
      return Readers(
          s0_outcome=lambda: s0.run_check(
@@ -52,12 +52,12 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:536: in test_main_reaches_s0s_write_path_as_a_dry_run_and_s0_passes_without_writing
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:546: in test_main_reaches_s0s_write_path_as_a_dry_run_and_s0_passes_without_writing
 E   AssertionError: assert 2 == 1
-E    +  where 2 = <function main at 0xf9c2fe793c10>(['--prefix', 'b', '--report', '<tmp_path>/m1.json'])
-E    +    where <function main at 0xf9c2fe793c10> = <module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>.main
+E    +  where 2 = <function main at 0xe62f792a3ab0>(['--prefix', 'b', '--report', '<tmp_path>/m1.json'])
+E    +    where <function main at 0xe62f792a3ab0> = <module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>.main
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_main_reaches_s0s_write_path_as_a_dry_run_and_s0_passes_without_writing
-========================= 1 failed, 1 warning in 0.61s =========================
+========================= 1 failed, 1 warning in 0.80s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `migrate_default.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.54s =========================
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
+========================= 1 passed, 1 warning in 0.68s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +93,5 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/207 on voc-lead's carry of voc-mp-d's e557e2650 as 7.286.00 (tree 1b965fca, at 44ba4ee03), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/218 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 4a9f68d6, at 3682cac03): its file changed (the families' tests and the readers' new family reader), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/219 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 58847d32, at 3682cac03): its file changed (the families' tests and the readers' new family reader), which moved its digest; recorded on the tree with voc-lead's landing fix to migration_families.py. The Break, Red and Green above are this run's.

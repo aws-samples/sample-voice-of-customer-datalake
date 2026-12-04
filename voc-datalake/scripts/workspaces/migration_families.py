@@ -1,0 +1,279 @@
+"""The deployment's row families, by key (3h-M1b, docs/multi-workspace.md "What moves: the row families"): every
+DynamoDB row of the deployment's scope sorted into the family the migration into ``default`` treats it as, so the dry
+run can count each family, its rows that may hold a person's data (addition 1), and refuse on what it cannot place.
+A report names an unplaced form by its head only when that head is a form's name (``FORM_NAME``), never a key.
+
+A form is a key form of one table, matched against the row's partition key (``pk``; ``source`` in voc-watermarks,
+``id`` in voc-idempotency) and, where the design splits a partition (an agent's runs in its partition, Radar's
+settings, a form's sessions and drafts), its sort key. A form ending in ``#`` matches as a prefix, any other only
+exactly; the longest partition form wins, then one naming its sort key. A row whose partition key is a well-formed
+workspace id's (``WS#ws_`` and 26 characters) is a workspace's, never the deployment's, and is not counted; so is a
+row whose form names an owner attribute (``Form.owner``: a review link's routing row, a workspace's MCP token, a
+workspace's manual import) holding a workspace id. A row no form claims is unplaced: the design refuses it, so the dry
+run names its form (``shown_form``) and refuses.
+
+What each kind means for M2 (the design's words):
+
+- ``moves``: copied into default;
+- ``rebuilt``: not copied: built again in default from default's own rows (the counters, by
+  scripts/retention/rebuild_aggregates.py during the hold; the adoption roll-up, by its job);
+- ``ttl``: not copied, counted: it expires where it is;
+- ``kept``: never moved and never cleaned up (the audit trails, the jobs' records, the platform's rows, the control
+  rows);
+- ``blocker``: no workspace form yet: M2 refuses while the deployment holds a row of it.
+
+The forms come from the code's deployment-scope writes (table keys only: an index's partition value, which a Scan of
+the table never meets, is not a form). A row is a workspace's, and not counted, by its partition key (``WS#{ws}``)
+or its form's owner attribute only: a workspace's row stored under a deployment-looking key with the workspace in its
+sort key (voc-workspaces' memberships and routes, ``AUDIT#WS#{ws}``, a tombstone ``{ws}#…``) counts with the kept
+family it sits in (a known gap: kept, never moved, so no refusal changes). ``personal`` marks a form whose rows may
+hold a person's data (a review's author, an address, a conversation, a personal memory, a member, a comment, a pin's
+reply, a form response, a token's owner, an audit row's actor). A test holds the families to the workspace delete's
+(jobs/workspace_delete/test/families.py) both ways.
+"""
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from typing import Final
+
+from shared.workspace_ids import WORKSPACE_ID_TEXT, is_workspace_id
+
+MOVES: Final = 'moves'
+REBUILT: Final = 'rebuilt'
+TTL: Final = 'ttl'
+KEPT: Final = 'kept'
+BLOCKER: Final = 'blocker'
+UNPLACED: Final = 'unplaced'
+
+#: A workspace's row: never the deployment's (the engineering agents' literal ``WS#default#`` is not one).
+WORKSPACE_KEY: Final = re.compile(rf'^WS#{WORKSPACE_ID_TEXT}(#|$)')
+
+#: Each table's key attributes, partition then sort (``pk``, ``sk`` when not named; the CDK's, core-stack.ts).
+KEY_ATTRIBUTES: Final[Mapping[str, tuple[str, ...]]] = {'voc-watermarks': ('source',), 'voc-idempotency': ('id',)}
+DEFAULT_KEYS: Final = ('pk', 'sk')
+
+
+def _matches(form: str, value: str) -> bool:
+    """A form ending in ``#`` matches as a prefix, any other only exactly."""
+    return value.startswith(form) if form.endswith('#') else value == form
+
+
+@dataclass(frozen=True)
+class Form:
+    """One key form: its partition key's (``key``) and, where the design splits a partition, its sort key's (``sk``).
+    ``owner`` names the attribute by which a row of this form in the deployment's partition belongs to a workspace
+    instead (a review link's routing row, a workspace's MCP token, a workspace's manual import)."""
+
+    table: str
+    key: str
+    family: str
+    kind: str
+    personal: bool = False
+    sk: str | None = None
+    owner: str | None = None
+
+    def matches(self, pk: str, sk: str = '') -> bool:
+        return _matches(self.key, pk) and (self.sk is None or _matches(self.sk, sk))
+
+    def specificity(self) -> tuple[int, bool]:
+        """The longest partition form first, then one that names its sort key (two sort key forms of one partition
+        form never overlap: a test holds every form's ``(table, key, sk)`` unique and no sort key a prefix of
+        another's)."""
+        return len(self.key), self.sk is not None
+
+
+def _forms(table: str, kind: str, family: str, *keys: str, personal: bool = False, sk: str | None = None,
+           owner: str | None = None) -> tuple[Form, ...]:
+    return tuple(Form(table, key, family, kind, personal, sk, owner) for key in keys)
+
+
+_AGG, _PRJ = 'voc-aggregates', 'voc-projects'
+_WORKSPACE_SETTINGS: Final = ('brand', 'categories', 'dimensions', 'sources', 'resolved_problems', 'company_context',
+                              'app_feedback', 'adoption')
+_DEPLOYMENT_SETTINGS: Final = ('model', 'model_default', 'model_quotas', 'image_model_quota', 'alerts', 'appearance',
+                               'design_system')
+
+#: The deployment-scope key forms the design places, per table (the code's writes, 7.286.00). A form the code writes
+#: that the design does not place yet (the CHANGELOG's "Found" list: AGENTSEED, PLAN#, SETTINGS#engineering_setup, the
+#: participants' settings, ...) is left out on purpose: a deployment holding one refuses, named, until it is placed.
+FORMS: Final[tuple[Form, ...]] = (
+    *_forms('voc-feedback', MOVES, 'feedback', 'SOURCE#', personal=True),
+    *_forms('voc-feedback', KEPT, 'audit', 'AUDIT#', personal=True),  # an audit row names its actor
+    # voc-aggregates
+    *_forms(_AGG, REBUILT, 'counters', 'METRIC#'),
+    *_forms(_AGG, MOVES, 'settings', *(f'SETTINGS#{kind}' for kind in _WORKSPACE_SETTINGS)),
+    *_forms(_AGG, KEPT, 'deployment_settings', *(f'SETTINGS#{kind}' for kind in _DEPLOYMENT_SETTINGS)),
+    *_forms(_AGG, KEPT, 'deployment_settings', 'SETTINGS#fallback_owner', personal=True),
+    *_forms(_AGG, BLOCKER, 'email_intake', 'SETTINGS#email_intake', 'EMAIL_INTAKE#stats'),
+    *_forms(_AGG, MOVES, 'source_runs', 'SOURCE_RUN#'),
+    *_forms(_AGG, MOVES, 'scraper_runs', 'SCRAPER_RUN#'),
+    *_forms(_AGG, MOVES, 'import_runs', 'IMPORT_RUN', 'IMPORT_RUN#'),
+    *_forms(_AGG, MOVES, 'circuits', 'CIRCUIT#'),
+    *_forms(_AGG, MOVES, 'web_review_methods', 'WEB_REVIEWS#METHODS'),
+    *_forms(_AGG, TTL, 'failures', 'FAILURES#'),
+    *_forms(_AGG, TTL, 'logs', 'LOGS#'),
+    *_forms(_AGG, TTL, 'product_counters', 'PRODUCTURL#', 'PRODUCTFILE#', 'PRODUCTX#'),
+    *_forms(_AGG, TTL, 'voice_usage', 'VOICEUSE#', 'VOICERATE#', 'VOICEDAY#'),
+    *_forms(_AGG, MOVES, 'feedback_forms', 'FEEDBACK_FORM', 'FEEDBACK_FORM_TEST', personal=True),
+    # a visit's dedupe and a person's draft counter: short-lived, left to their ttl (the design's "not copied")
+    *_forms(_AGG, TTL, 'form_sessions', 'FEEDBACK_FORM', 'FEEDBACK_FORM_TEST', sk='FORMSESSION#'),
+    *_forms(_AGG, TTL, 'form_sessions', 'FEEDBACK_FORM', 'FEEDBACK_FORM_TEST', sk='FORMDRAFT#', personal=True),
+    *_forms(_AGG, MOVES, 'prototype_pins', 'PINS#', personal=True),
+    *_forms(_AGG, MOVES, 'user_contexts', 'USERCTX#', personal=True),
+    *_forms(_AGG, MOVES, 'board', 'PRIORITIZATION', personal=True),
+    *_forms(_AGG, BLOCKER, 'voting_sessions', 'VOTING_SESSION', 'VOTING_SESSION_ROW', personal=True),
+    *_forms(_AGG, BLOCKER, 'category_access', 'CATEGORY_ACCESS', personal=True),
+    # a manual import's job: short-lived (its ttl); a workspace's keeps this partition and names itself
+    *_forms(_AGG, TTL, 'manual_imports', 'MANUAL_IMPORT#', personal=True, owner='workspace_id'),
+    *_forms(_AGG, REBUILT, 'adoption_rollup', 'ADOPTION#ROLLUP'),  # gold: its job rebuilds it (adoption.py)
+    *_forms(_AGG, KEPT, 'jobs_records', 'JOB#'),
+    *_forms(_AGG, KEPT, 'jobs_records', 'JOB#erasure', personal=True),
+    *_forms(_AGG, KEPT, 'platform', 'PLATFORM#retention', 'DEPLOYMENT#COST', 'UNATTRIBUTED#COST'),
+    *_forms(_AGG, KEPT, 'audit', 'AUDIT#', personal=True),
+    # voc-projects
+    *_forms(_PRJ, MOVES, 'projects', 'PROJECT#', 'DOCUMENT_VERSIONS#PROJECT#', 'DCOMMENTS#', personal=True),
+    *_forms(_PRJ, MOVES, 'projects', 'PROJECT_IDS', 'COMMENT_SERIES_IDS'),
+    *_forms(_PRJ, BLOCKER, 'company_personas', 'PROJECT#company_personas'),
+    *_forms(_PRJ, MOVES, 'docshares', 'DOCSHARE#', personal=True, owner='workspace_id'),
+    *_forms(_PRJ, MOVES, 'docshares', 'DOCSHARE_IDS'),
+    *_forms(_PRJ, TTL, 'reviewer_rates', 'DCRATE#'),
+    *_forms(_PRJ, MOVES, 'library', 'LIBRARY', 'LIBRARY_CHUNKS#'),
+    *_forms(_PRJ, MOVES, 'mcp_tokens', 'MCPGTOKEN', personal=True, owner='workspace'),
+    # a person's own index of the tokens they made, and its backfill's marker: no workspace attribute, so never a
+    # workspace's either way; kept where they are, as the tokens keep their rows (mcp_global_tokens.py)
+    *_forms(_PRJ, KEPT, 'mcp_token_index', 'MCPGTOKEN', sk='CREATOR#', personal=True),
+    *_forms(_PRJ, KEPT, 'mcp_token_index', 'MCPGTOKEN', sk='MIGRATION#'),
+    # the per-project tokens 3.00.00 retired: left in place and never read
+    *_forms(_PRJ, KEPT, 'retired_mcp_tokens', 'MCPTOKEN', 'MCPTOKEN#', personal=True),
+    *_forms(_PRJ, BLOCKER, 'voice_sessions', 'VOICE#', personal=True),
+    *_forms(_PRJ, KEPT, 'control', 'PROJECTS_SWITCH', 'PROJECT_ID#'),
+    *_forms(_PRJ, KEPT, 'audit', 'AUDIT#', personal=True),
+    # voc-jobs: not copied, counted (none runs: quiescence)
+    *_forms('voc-jobs', TTL, 'jobs', 'PROJECT#', 'ASSIST#', 'MCPOAUTH#', personal=True),
+    *_forms('voc-jobs', KEPT, 'audit', 'MCPAUDIT#', personal=True),
+    # the rest
+    *_forms('voc-memory', MOVES, 'memory', 'MEM#', 'MEMCURSOR', 'MEMIMPORT', 'MEMEVT#', personal=True),
+    *_forms('voc-conversations', MOVES, 'conversations', 'USER#', personal=True),
+    *_forms('voc-conversations', KEPT, 'audit', 'AUDIT#', personal=True),
+    *_forms('voc-participants', MOVES, 'participants', 'PERSON#', 'EMAIL#', 'LIST#', 'PEOPLE', 'LISTS', 'PROJECT#',
+            personal=True),
+    # an ask's mirror in its person's partition (participants_asks.py): the ask's, not the person's
+    *_forms('voc-participants', BLOCKER, 'participant_asks', 'PERSON#', sk='ASK#', personal=True),
+    *_forms('voc-participants', BLOCKER, 'participant_asks', 'ASK#', 'TOKEN#', 'SENDCOUNT#', personal=True),
+    *_forms('voc-participants', KEPT, 'audit', 'AUDIT#', personal=True),
+    *_forms('voc-agents', MOVES, 'agents', 'AGENT#', 'WORKFLOW#', personal=True),
+    *_forms('voc-agents', BLOCKER, 'agent_runs', 'RUN#', 'ISSUE_RUN#', 'ISSUE_TRIAGE#',
+            personal=True),
+    # a run's own row sits in its agent's partition (agents_store.py run_key: AGENT#{id} / RUN#{run})
+    *_forms('voc-agents', BLOCKER, 'agent_runs', 'AGENT#', sk='RUN#', personal=True),
+    # the engineering agents' connections, their CI attestations and setup states, and the hard cap live in
+    # voc-agents (core-stack.ts, engineering/settings.py, engineering/connectors/): 3g3-c's, a blocker
+    *_forms('voc-agents', BLOCKER, 'engineering_agents', 'CONNECTIONS#default', 'CONNECTIONS#default#',
+            'SETTINGS#engineering', personal=True),
+    *_forms('voc-radar', MOVES, 'radar', 'RADARSCAN', 'RADARSCAN#', 'RELEASE#'),
+    # Radar's settings partition: its config, brands and version rows move; any other sort key is a blocker,
+    # one a workspace refuses (radar_keys.py)
+    *(form for sk in ('config', 'brands', 'version') for form in _forms('voc-radar', MOVES, 'radar', 'SETTINGS#radar',
+                                                                        sk=sk)),
+    *_forms('voc-radar', BLOCKER, 'radar_settings_other', 'SETTINGS#radar'),
+    *_forms('voc-radar', BLOCKER, 'radar_reviews', 'RADAR#', 'RADARID#', personal=True),
+    *_forms('voc-watermarks', BLOCKER, 'email_intake', 'email_intake#', personal=True),
+    *_forms('voc-workspaces', KEPT, 'control', 'WORKSPACES', 'SLUG#', 'FORM#', 'PLUGIN#', 'WSDELETE'),
+    *_forms('voc-workspaces', KEPT, 'audit', 'AUDIT#', personal=True),
+    *_forms('voc-workspaces', KEPT, 'control', 'USER#', personal=True),
+    *_forms('voc-feature-requests', BLOCKER, 'feedback_boards', 'BOARD#', 'SLUG#', 'BOARDS#SEEDED', 'FR#',
+            'FRS', 'RATE#', personal=True),
+    *_forms('voc-engineering', BLOCKER, 'engineering_agents', 'WS#default#', 'CONNECTIONS#default',
+            'CONNECTIONS#default#', 'SETTINGS#engineering', 'AUDIT#', personal=True),
+)
+#: A table whose every row not claimed above is this family (any key form).
+FALLBACK: Final[Mapping[str, Form]] = {
+    'voc-watermarks': Form('voc-watermarks', '', 'watermarks', MOVES),
+    'voc-idempotency': Form('voc-idempotency', '', 'idempotency_claims', TTL),
+}
+TABLES: Final = (*dict.fromkeys(form.table for form in FORMS), 'voc-idempotency')
+
+
+@dataclass(frozen=True)
+class Row:
+    """One row as the dry run reads it: its table, its keys and the owner attributes its table's forms name."""
+
+    table: str
+    pk: str
+    sk: str = ''
+    owners: Mapping[str, object] = field(default_factory=dict)
+
+
+#: Each table's owner attributes (``Form.owner``), which the Scan projects beside the keys.
+OWNER_ATTRIBUTES: Final[Mapping[str, tuple[str, ...]]] = {
+    table: tuple(sorted({form.owner for form in FORMS if form.table == table and form.owner}))
+    for table in dict.fromkeys(form.table for form in FORMS)}
+
+
+def projected(table: str) -> tuple[str, ...]:
+    """The attributes the Scan of ``table`` reads: its keys and its owner attributes, nothing else."""
+    return (*KEY_ATTRIBUTES.get(table, DEFAULT_KEYS), *OWNER_ATTRIBUTES.get(table, ()))
+
+
+def classify(table: str, pk: str, sk: str = '', owners: Mapping[str, object] | None = None) -> Form | None:
+    """The form a row of ``table`` is, the most specific match; None for a workspace's row (its key, or the owner
+    attribute its form names holding a workspace id); an unplaced Form else (an owner attribute holding anything but
+    a workspace id too: a row its readers refuse, never the deployment's)."""
+    if WORKSPACE_KEY.match(pk):
+        return None
+    matches = [form for form in FORMS if form.table == table and form.matches(pk, sk)]
+    if not matches:
+        return FALLBACK.get(table) or Form(table, shown_form(pk), UNPLACED, UNPLACED)
+    form = max(matches, key=Form.specificity)
+    owner = (owners or {}).get(form.owner or '')
+    if owner is not None:  # absent or NULL: the deployment's, as its readers read it (mcp_global_tokens.py)
+        if is_workspace_id(owner):
+            return None
+        return Form(table, f'{shown_form(pk)} {form.owner}', UNPLACED, UNPLACED)
+    return form
+
+
+#: A key's head a report may show: a form's name (capitals, digits, ``_``), never an id, a sub or an address.
+FORM_NAME: Final = re.compile(r'[A-Z][A-Z0-9_]{0,39}')
+HIDDEN_FORM: Final = '<not a form name>'
+
+
+def shown_form(pk: str) -> str:
+    """A key's form as a report may name it: its head up to the first ``#`` when that is a form's name, else
+    ``HIDDEN_FORM`` (never the key itself, nor a head that may be one: a bare sub, an id, an address). A limit: a
+    pattern, not a list, so a head in capitals is shown as written; no writer keys a row by a person's words in
+    capitals, and an unplaced form's name is what the operator needs to place it."""
+    head, sep, _rest = pk.partition('#')
+    if not FORM_NAME.fullmatch(head):
+        return HIDDEN_FORM
+    return f'{head}#…' if sep else head
+
+
+@dataclass
+class FamilyCount:
+    """One family's counts: its rows and those that may hold a person's data, per table."""
+
+    kind: str
+    rows: int = 0
+    personal: int = 0
+    tables: dict[str, int] = field(default_factory=dict)
+
+    def add(self, form: Form) -> None:
+        self.rows += 1
+        self.personal += 1 if form.personal else 0
+        self.tables[form.table] = self.tables.get(form.table, 0) + 1
+
+
+def count(rows: Iterable[Row]) -> dict[str, FamilyCount]:
+    """Each family's counts over ``rows``; an unplaced form is its own entry, ``unplaced:<table>:<form>``."""
+    counts: dict[str, FamilyCount] = {}
+    for row in rows:
+        table = row.table
+        form = classify(table, row.pk, row.sk, row.owners)
+        if form is None:
+            continue
+        name = f'{UNPLACED}:{table}:{form.key}' if form.kind == UNPLACED else form.family
+        counts.setdefault(name, FamilyCount(form.kind)).add(form)
+    return counts

@@ -1,5 +1,6 @@
-"""3h-M1, the migration's dry run, part one (M1a): does the deployment meet the preconditions of the migration into
-``default`` (docs/multi-workspace.md, "The migration into `default` (3h-M0 to M4)")? It changes nothing.
+"""3h-M1, the migration's dry run (M1a, and M1b-1's families): does the deployment meet the preconditions of the
+migration into ``default`` (docs/multi-workspace.md, "The migration into `default` (3h-M0 to M4)")? It changes
+nothing.
 
 Run with the operator's own credentials, as scripts/projects/switch_projects.py (S0) is, from a clean checkout of the
 release the deployment runs: the preconditions that are properties of the code (``NOT_YET`` empty, and later the
@@ -9,8 +10,11 @@ judged: only those that name voc-aggregates carry it, lib/utils/app-version-env.
 
 What it checks (the design's preconditions, by number):
 
+0. every row of the deployment's scope is placed in a family (``families_placed``: migration_families.py, a Scan of
+   each family table's keys, bounded by ``--max-pages`` per table); a row no form claims refuses, named by its form;
 1. S0's check passes (switch_projects.py ``run_check``, a dry run: nothing is written); on a deployment that switched
    already, whose check stops before its walk, S0's gap check is walked again (``gap_check``);
+2. (part) no family with no workspace form yet holds rows (``families_have_workspace_forms``: each named);
 3. ``NOT_YET`` (api/projects_handler.py, imported from this checkout: it is built from calls) is empty;
 4. ``default`` is reserved (shared/workspace_ids.py) and no workspace holds the slug: its guard row ``SLUG#default`` /
    ``META`` in voc-workspaces is absent;
@@ -21,8 +25,8 @@ What it checks (the design's preconditions, by number):
 9. the retention windows' platform home is ``stripped`` (shared/retention_defaults.py, voc-aggregates).
 
 What it cannot check yet, each named and refusing until the slice that builds it (``DECLARED``, each held to the code
-or the design by a test), and the parts of M1 its second release (M1b) adds (``NOT_BUILT``): so it never reports
-ready on a check it does not make.
+or the design by a test), and the parts of M1 still to build (``NOT_BUILT``, M1b-2's): so it never reports ready on
+a check it does not make.
 
 The report (``--report``, JSON, written on every outcome; by default under ``~/voc-migrate-reports/``, outside the
 checkout, so it never dirties the tree the next run checks) holds counts, project and workspace ids, the region, the
@@ -47,7 +51,10 @@ from typing import Any, Final
 
 # S0's script, and through it the backfill's, which puts lambda/ on the path (their keys and rules, never a copy).
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'projects'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))  # shared.*, before S0 puts it there too
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # migration_families, beside this script
 
+import migration_families as families  # this folder, on the path just above
 import switch_projects as s0  # pyright: ignore[reportMissingImports]  # found through the path set just above, at run time
 from botocore.exceptions import BotoCoreError, ClientError
 
@@ -73,6 +80,16 @@ API_STACK: Final = 'VocApiStack'
 #: The tables, by their logical id's start in the core stack (voc-workspaces has no stack output to read).
 TABLE_LOGICAL_IDS: Final = {'projects': 'ProjectsTable', 'workspaces': 'WorkspacesTable',
                             'aggregates': 'AggregatesTable'}
+#: Every table the families are counted in (migration_families.TABLES), by its logical id's start in the core stack.
+FAMILY_TABLE_LOGICAL_IDS: Final = {
+    'voc-feedback': 'FeedbackTable', 'voc-aggregates': 'AggregatesTable', 'voc-projects': 'ProjectsTable',
+    'voc-jobs': 'JobsTable', 'voc-memory': 'MemoryTable', 'voc-conversations': 'ConversationsTable',
+    'voc-participants': 'ParticipantsTable', 'voc-agents': 'AgentsTable', 'voc-radar': 'RadarTable',
+    'voc-watermarks': 'WatermarksTable', 'voc-workspaces': 'WorkspacesTable',
+    'voc-feature-requests': 'FeatureRequestsTable', 'voc-engineering': 'EngineeringTable',
+    'voc-idempotency': 'IdempotencyTable'}
+#: A family table a deployment may not have (its feature off, core-stack.ts): counted when present.
+OPTIONAL_FAMILY_TABLES: Final = frozenset({'voc-engineering'})
 #: The failure queues every deployment has (lib/stacks/dlq-alarms.ts's base names; its conditional ones, the ingestion
 #: schedule's, the email intake's and the engineering agents', are counted when present): each must be found.
 FAILURE_QUEUES: Final = ('voc-processing-dlq', 'voc-aggregator-stream-failures', 'voc-memory-extract-dlq',
@@ -95,7 +112,7 @@ DECLARED: Final = (
     (8, 'erasure_migrating', "the erasure does not treat a 'migrating' workspace as active yet (addition 1)"),
 )
 #: What M1's second part (M1b) adds, by precondition (0: M1's own counts); until then each refuses as not checked.
-NOT_BUILT: Final = ((0, 'family_counts'), (0, 's3_prefixes'), (0, 'members'), (0, 'tokens_and_grants'),
+NOT_BUILT: Final = ((0, 's3_prefixes'), (0, 'members'), (0, 'tokens_and_grants'),
                     (0, 'review_links_and_forms'), (0, 'webhook_senders'), (0, 'public_senders_retry'),
                     (6, 'quiescence_jobs_and_runs'), (6, 'queues_resampled'), (6, 'schedules'),
                     (0, 'freeze_estimate'))
@@ -132,6 +149,7 @@ class Readers:
     claims: Callable[[int, int], tuple[int, list[str]]]
     retention_state: Callable[[], str | None]
     queue_depths: Callable[[], Mapping[str, int | None]]
+    family_rows: Callable[[int], Iterable[families.Row]]
 
 
 def checkout_version(package_json: Path = PACKAGE_JSON) -> str:
@@ -259,6 +277,38 @@ def retention_check(state: str | None) -> Check:
                  f'state {state!r}' if state is not None else 'the platform row is absent (M0c not run)')
 
 
+def family_counts(rows: Callable[[int], Iterable[families.Row]], max_pages: int
+                  ) -> tuple[dict[str, families.FamilyCount] | None, str]:
+    """Every family's counts (migration_families.count over each table's rows), or None and why when a bound was
+    reached (never a partial count)."""
+    try:
+        return families.count(rows(max_pages)), ''
+    except PageCapReached as bound:
+        return None, f'not counted: {bound}'
+
+
+def family_checks(counts: Mapping[str, families.FamilyCount] | None, why: str) -> list[Check]:
+    """Every deployment row placed in a family (M1 names and refuses one no family claims: its form, never its key),
+    and no row of a family with no workspace form yet (precondition 2: M2 refuses while one holds rows)."""
+    if counts is None:
+        return [Check(0, 'families_placed', False, why), Check(2, 'families_have_workspace_forms', False, why)]
+    unplaced = {name: entry for name, entry in sorted(counts.items()) if entry.kind == families.UNPLACED}
+    blocked = {name: entry for name, entry in sorted(counts.items()) if entry.kind == families.BLOCKER}
+    placed = ('every row placed' if not unplaced else 'forms no family claims: ' + ', '.join(
+        f"{name.split(':', 2)[1]} {name.split(':', 2)[2]} ({entry.rows} rows)" for name, entry in unplaced.items()))
+    forms = ('none' if not blocked else 'rows of families with no workspace form yet: ' + ', '.join(
+        f'{name} ({entry.rows} rows, {entry.personal} may hold a person\'s data)' for name, entry in blocked.items()))
+    return [Check(0, 'families_placed', not unplaced, placed),
+            Check(2, 'families_have_workspace_forms', not blocked, forms)]
+
+
+def families_block(counts: Mapping[str, families.FamilyCount] | None) -> dict[str, Any]:
+    """The report's per-family counts: each family's kind, rows, rows that may hold a person's data, and by table."""
+    return {name: {'kind': entry.kind, 'rows': entry.rows, 'personal': entry.personal,
+                   'tables': dict(sorted(entry.tables.items()))}
+            for name, entry in sorted((counts or {}).items())}
+
+
 def as_row(check: Check) -> dict[str, Any]:
     """A check as the report writes it (its fields by name: the report's shape is this, never the class's)."""
     return {'precondition': check.precondition, 'name': check.name, 'passed': check.passed, 'detail': check.detail}
@@ -289,11 +339,12 @@ def run_dry_run(readers: Readers, *, version: str, clean: bool, not_yet: list[st
         checks = [release, s0_check(outcome, readers.s0_gap), not_yet_check(not_yet if release.passed else None),
                   slug_check(readers.slug_holder(DEFAULT_WORKSPACE_SLUG), release.passed),
                   claims_check(readers.claims, max_pages),
-                  queues_check(readers.queue_depths(), prefix), retention_check(readers.retention_state()),
-                  *declared_checks(), *not_built_checks()]
+                  queues_check(readers.queue_depths(), prefix), retention_check(readers.retention_state())]
+        counts, why = family_counts(readers.family_rows, max_pages)
+        checks += [*family_checks(counts, why), *declared_checks(), *not_built_checks()]
     except (ClientError, BotoCoreError, RuntimeError, ValueError) as error:  # S0's own errors, as run_check maps them
         return report(ERROR, [], error_code=s0.error_code(error))
-    return report(READY if all(check.passed for check in checks) else REFUSED, checks)
+    return report(READY if all(check.passed for check in checks) else REFUSED, checks, families=families_block(counts))
 
 
 def summary(report: Mapping[str, Any]) -> str:
@@ -339,6 +390,49 @@ def table_names(resources: Iterable[Mapping[str, Any]]) -> dict[str, str]:
             raise SetupError(f'no {logical} in the core stack')
         names[role] = str(match)
     return names
+
+
+def family_table_names(resources: Iterable[Mapping[str, Any]]) -> dict[str, str]:
+    """Each table the families are counted in, by its name in migration_families (``voc-feedback``…) to its physical
+    one; an optional table the deployment does not have is left out; any other missing raises SetupError."""
+    tables = [r for r in resources if r.get('ResourceType') == 'AWS::DynamoDB::Table']
+    names: dict[str, str] = {}
+    for base in families.TABLES:  # every table the classifier knows: one it knows but no id maps is a KeyError
+        logical = FAMILY_TABLE_LOGICAL_IDS[base]
+        match = next((r['PhysicalResourceId'] for r in tables if str(r.get('LogicalResourceId', '')).startswith(logical)),
+                     None)
+        if match is not None:
+            names[base] = str(match)
+        elif base not in OPTIONAL_FAMILY_TABLES:
+            raise SetupError(f'no {logical} in the core stack')
+    return names
+
+
+def table_keys(dynamodb: Any, names: Mapping[str, str], page: int, max_pages: int) -> Iterable[families.Row]:
+    """Every row of each table as its keys and its forms' owner attributes (migration_families.projected), by a
+    Scan projecting those alone, in pages; raises PageCapReached past ``max_pages`` of one table (never a partial
+    count)."""
+    for base, physical in names.items():
+        attributes = families.projected(base)
+        keys = families.KEY_ATTRIBUTES.get(base, families.DEFAULT_KEYS)
+        key, sort_key = keys[0], keys[1] if len(keys) > 1 else None
+        aliases = {f'#a{index}': name for index, name in enumerate(attributes)}
+        table, start = dynamodb.Table(physical), None
+        for _ in range(max_pages):
+            kwargs: dict[str, Any] = {'ProjectionExpression': ', '.join(aliases), 'ExpressionAttributeNames': aliases,
+                                      'Limit': page}
+            if start is not None:
+                kwargs['ExclusiveStartKey'] = start
+            response = table.scan(**kwargs)
+            for item in response.get('Items', []):
+                yield families.Row(base, str(item.get(key, '')), str(item.get(sort_key, '')) if sort_key else '',
+                                   {name: item[name] for name in families.OWNER_ATTRIBUTES.get(base, ())
+                                    if name in item})
+            start = response.get('LastEvaluatedKey')
+            if start is None:
+                break
+        else:
+            raise PageCapReached(f'more than {max_pages} pages of {base}: raise --max-pages')
 
 
 def slug_holder(workspaces: Any, slug: str) -> str | None:
@@ -407,7 +501,8 @@ def stack_name(prefix: str, name: str) -> str:
     return f'{prefix}-{name}' if prefix else name
 
 
-def readers_for(aws: Any, resources: list[dict[str, Any]], tables: Mapping[str, str], prefix: str) -> Readers:
+def readers_for(aws: Any, resources: list[dict[str, Any]], tables: Mapping[str, str], prefix: str,
+                family_tables: Mapping[str, str]) -> Readers:
     """The boto3 readers. S0's check runs with ``apply=False``: the dry run writes nothing (a test pins it)."""
     cloudformation, dynamodb = aws.client('cloudformation'), aws.resource('dynamodb')
     projects = dynamodb.Table(tables['projects'])
@@ -421,7 +516,8 @@ def readers_for(aws: Any, resources: list[dict[str, Any]], tables: Mapping[str, 
         slug_holder=lambda slug: slug_holder(dynamodb.Table(tables['workspaces']), slug),
         claims=lambda page, pages: project_claims(projects, page, pages),
         retention_state=lambda: retention_state(dynamodb.Table(tables['aggregates'])),
-        queue_depths=lambda: queue_depths(aws.client('sqs'), resources))
+        queue_depths=lambda: queue_depths(aws.client('sqs'), resources),
+        family_rows=lambda pages: table_keys(dynamodb, family_tables, CLAIM_PAGE, pages))
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
@@ -447,7 +543,10 @@ def report_path(report: Mapping[str, Any], path: str | None, reports_dir: Path =
 
 
 def _write(report: Mapping[str, Any], target: Path) -> Path:
+    """The report, readable by its operator alone (0600: an operator's record, not for the machine's other users)."""
     target.parent.mkdir(parents=True, exist_ok=True)
+    target.touch(mode=0o600, exist_ok=True)
+    target.chmod(0o600)
     target.write_text(json.dumps(report, indent=2) + '\n', 'utf-8')
     return target
 
@@ -470,7 +569,8 @@ def main(argv: list[str] | None = None) -> int:
         resources = core + stack_resources(cloudformation, [name for name in stacks
                                                             if name != stack_name(options.prefix, CORE_STACK)])
         tables = table_names(core)
-        report = run_dry_run(readers_for(aws, resources, tables, options.prefix), version=checkout_version(),
+        report = run_dry_run(readers_for(aws, resources, tables, options.prefix, family_table_names(core)),
+                             version=checkout_version(),
                              clean=clean, not_yet=not_yet, now=_utc_now, max_pages=options.max_pages,
                              prefix=options.prefix, context=context)
     except SetupError as error:  # its message is the dry run's own, safe to report
@@ -482,12 +582,17 @@ def main(argv: list[str] | None = None) -> int:
     print(summary(report))
     try:
         written = _write(report, report_path(report, options.report))
-        home = str(Path.home())
-        print('report: ' + (('~' + str(written)[len(home):]) if str(written).startswith(home) else written.name))
+        print('report: ' + shown_path(written))
     except OSError as error:
         print(f'the report could not be written: {type(error).__name__}', file=sys.stderr)
         return 2
     return exit_code(report)
+
+
+def shown_path(written: Path, home: Path | None = None) -> str:
+    """Where the report went, as stdout may say it: under the home folder as ``~/…``, else its file name alone."""
+    written, home = written.resolve(), (Path.home() if home is None else home).resolve()
+    return f'~/{written.relative_to(home)}' if written.is_relative_to(home) else written.name
 
 
 def _error_report(context: Mapping[str, Any], code: str) -> dict[str, Any]:

@@ -1,12 +1,12 @@
 ---
 item: 7.286.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_today_it_refuses_on_every_precondition_it_cannot_check_yet_each_named
-digest: a8adb553d86e7157f9650ac728d6f5d55ef57f100a8b56e46b7e45747c3cc145
+digest: d12237cec430edee8b79093cd2283b5bd3fd8e2c745df3086492cbd797605570
 verdict: ACCEPT
-evaluator: voc-eval/207
+evaluator: voc-eval/219
 author: voc-mp-d/author
-sha: 44ba4ee03
-tree: 1b965fca2cbe91ef7b3ca094ae5a834cdb12c5ba
+sha: 3682cac03
+tree: 58847d324ffd986b886aa133580ef8623e742835
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The declared blockers pass (as if built).
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -265,7 +265,7 @@
+@@ -315,7 +315,7 @@
  
  
  def declared_checks() -> list[Check]:
@@ -52,14 +52,14 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:108: in test_today_it_refuses_on_every_precondition_it_cannot_check_yet_each_named
-E   AssertionError: assert ['family_coun...senders', ...] == ['s1c_remaini...refixes', ...]
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:109: in test_today_it_refuses_on_every_precondition_it_cannot_check_yet_each_named
+E   AssertionError: assert ['s3_prefixes...s_retry', ...] == ['s1c_remaini...members', ...]
 E     
-E     At index 0 diff: 'family_counts' != 's1c_remaining'
+E     At index 0 diff: 's3_prefixes' != 's1c_remaining'
 E     Right contains 4 more items, first extra item: 'quiescence_jobs_and_runs'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_today_it_refuses_on_every_precondition_it_cannot_check_yet_each_named
-========================= 1 failed, 1 warning in 0.36s =========================
+========================= 1 failed, 1 warning in 0.41s =========================
 ```
 
 ## Green
@@ -69,22 +69,19 @@ After `migrate_default.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
-========================= 1 passed, 1 warning in 0.34s =========================
+========================= 1 passed, 1 warning in 0.37s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
-========================= 1 passed, 1 warning in 0.33s =========================
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
-========================= 1 passed, 1 warning in 0.33s =========================
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -98,3 +95,5 @@ voc-datalake/.venv/lib/python3.15/site-packages/_hypothesis_pytestplugin.py:458
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/207 on voc-lead's carry of voc-mp-d's e557e2650 as 7.286.00 (tree 1b965fca, at 44ba4ee03), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/218 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 4a9f68d6, at 3682cac03): its file changed (the families' tests and the readers' new family reader), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/219 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 58847d32, at 3682cac03): its file changed (the families' tests and the readers' new family reader), which moved its digest; recorded on the tree with voc-lead's landing fix to migration_families.py. The Break, Red and Green above are this run's.

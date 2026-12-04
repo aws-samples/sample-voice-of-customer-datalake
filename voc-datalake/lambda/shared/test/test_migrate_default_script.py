@@ -1,5 +1,5 @@
-"""``scripts/workspaces/migrate_default.py``: 3h-M1's dry run, part one (docs/multi-workspace.md, "The migration into
-`default`"). It changes nothing; it reports each precondition it checks, refuses on each it cannot check yet, and is
+"""``scripts/workspaces/migrate_default.py``: 3h-M1's dry run, M1a and M1b-1 (docs/multi-workspace.md, "The
+migration into `default`"). It changes nothing; it reports each precondition it checks, refuses on each it cannot check yet, and is
 ready only when every one passed.
 
 The decision over injected readers (no AWS), and the readers against moto (DynamoDB) or stubs (CloudFormation, SQS,
@@ -75,6 +75,7 @@ def _readers(script, **override: Any):
         'claims': lambda _page, _pages: (0, []),
         'retention_state': lambda: 'stripped',
         'queue_depths': lambda: {**{_queue(name): 0 for name in script.FAILURE_QUEUES}, _queue('voc-processing'): 0},
+        'family_rows': lambda _pages: [script.families.Row('voc-projects', 'PROJECT_IDS', 'REGISTRY')],
     }
     answers.update(override)
     return script.Readers(**answers)
@@ -98,7 +99,7 @@ def test_it_is_ready_only_when_every_check_passed_and_none_is_left_unbuilt(scrip
     assert (report['status'], script.exit_code(report)) == ('ready', 0)
     assert [check['name'] for check in report['checks']] == [
         'release', 's0_switch_check', 'not_yet_empty', 'default_slug', 'no_project_claims', 'queues_empty',
-        'retention_home_stripped']
+        'retention_home_stripped', 'families_placed', 'families_have_workspace_forms']
 
 
 def test_today_it_refuses_on_every_precondition_it_cannot_check_yet_each_named(script):
@@ -196,7 +197,7 @@ def test_a_bound_reached_refuses_that_check_and_keeps_every_other(script):
     assert _check(report, 'no_project_claims') == {
         'precondition': 5, 'name': 'no_project_claims', 'passed': False,
         'detail': 'not counted: more than 3 pages of voc-projects: raise --max-pages'}
-    assert len(report['checks']) == 7 + len(script.DECLARED) + len(script.NOT_BUILT)
+    assert len(report['checks']) == 9 + len(script.DECLARED) + len(script.NOT_BUILT)
 
 
 def test_a_failure_queue_not_found_refuses_even_with_every_queue_empty(script, monkeypatch):
@@ -444,14 +445,14 @@ class _Session:
         sts.get_caller_identity.return_value = {'Arn': 'arn:aws:iam::111122223333:role/Operator'}
         self._clients = {'cloudformation': cloudformation, 'sqs': sqs, 'lambda': lambda_client, 'sts': sts}
         self._queues = [_queue(name, 'b') for name in script.FAILURE_QUEUES]
+        self._tables = script.FAMILY_TABLE_LOGICAL_IDS  # the script's own map: a new table is wired once
 
     def _pages(self, StackName: str):  # boto3's own keyword
         self.calls.append(('list_stack_resources', StackName))
-        if StackName.endswith('VocCoreStack'):
+        if StackName.endswith('VocCoreStack'):  # every family table, each named as its base (moto's tables below)
             return [{'StackResourceSummaries': [
-                {'ResourceType': 'AWS::DynamoDB::Table', 'LogicalResourceId': f'{logical}A1B2', 'PhysicalResourceId':
-                 f'voc-{role}'} for role, logical in (('projects', 'ProjectsTable'), ('workspaces', 'WorkspacesTable'),
-                                                      ('aggregates', 'AggregatesTable'))]}]
+                {'ResourceType': 'AWS::DynamoDB::Table', 'LogicalResourceId': f'{logical}A1B2', 'PhysicalResourceId': base}
+                for base, logical in self._tables.items()]}]
         return [{'StackResourceSummaries': [
             {'ResourceType': 'AWS::SQS::Queue',
              'PhysicalResourceId': f'https://sqs.eu-west-1.amazonaws.com/111122223333/{name}'} for name in self._queues
@@ -484,6 +485,9 @@ def deployment(script, monkeypatch):
         create_pk_sk_table('voc-workspaces').put_item(Item={'pk': 'SLUG#default', 'sk': 'META', 'workspace_id': WS})
         create_pk_sk_table('voc-aggregates').put_item(Item={**RETENTION_DEFAULTS_KEY, 'state': 'stripped',
                                                             'windows': []})
+        for base in script.FAMILY_TABLE_LOGICAL_IDS:  # the other family tables, empty
+            if base not in ('voc-projects', 'voc-workspaces', 'voc-aggregates'):
+                create_pk_sk_table(base)
 
         def refuse(model, **_kwargs):
             if model.name in _WRITES:
@@ -521,6 +525,12 @@ def test_main_runs_s0s_real_dry_run_wires_each_reader_to_its_table_and_writes_no
     assert WS in _check(report, 'default_slug')['detail']
     assert 'proj_1' in _check(report, 'no_project_claims')['detail']
     assert _check(report, 's0_switch_check')['detail'].startswith('refused')  # S0's writers: none deployed here
+    # The families, read from every table: each seeded row placed (the claim and the slug guard are control rows,
+    # the retention row the platform's, the backfill's registry rows the review links').
+    assert _check(report, 'families_placed') == {'precondition': 0, 'name': 'families_placed', 'passed': True,
+                                                'detail': 'every row placed'}
+    assert report['families']['control']['tables'] == {'voc-projects': 1, 'voc-workspaces': 1}
+    assert report['families']['platform']['tables'] == {'voc-aggregates': 1}
 
 
 def test_main_reaches_s0s_write_path_as_a_dry_run_and_s0_passes_without_writing(script, deployment, monkeypatch,
@@ -589,3 +599,348 @@ def test_main_leaves_a_report_on_a_setup_it_cannot_read_and_exits_2(script, monk
     assert script.main(['--prefix', 'b', '--report', str(report_path)]) == 2
     report = json.loads(report_path.read_text('utf-8'))
     assert (report['status'], report['error_code']) == ('error', code)
+
+
+# ── M1b-1: the families, by key ──────────────────────────────────────────────
+
+def _rows(script, *rows: tuple[Any, ...]) -> list[Any]:
+    """Rows as the Scan yields them, from ``(table, pk[, sk[, owners]])``."""
+    return [script.families.Row(*row) for row in rows]
+
+
+@pytest.mark.parametrize(('table', 'pk', 'family', 'kind'), [
+    ('voc-feedback', 'SOURCE#app_store#123', 'feedback', 'moves'),
+    ('voc-aggregates', 'SETTINGS#brand', 'settings', 'moves'),
+    ('voc-aggregates', 'SETTINGS#model', 'deployment_settings', 'kept'),
+    ('voc-aggregates', 'METRIC#daily_total', 'counters', 'rebuilt'),
+    ('voc-aggregates', 'IMPORT_RUN', 'import_runs', 'moves'),
+    ('voc-aggregates', 'FEEDBACK_FORM_TEST', 'feedback_forms', 'moves'),
+    ('voc-aggregates', 'LOGS#processing#app_store', 'logs', 'ttl'),
+    ('voc-aggregates', 'JOB#erasure', 'jobs_records', 'kept'),
+    ('voc-aggregates', 'VOTING_SESSION', 'voting_sessions', 'blocker'),
+    ('voc-projects', 'PROJECT#proj_1', 'projects', 'moves'),
+    ('voc-projects', 'PROJECT#company_personas', 'company_personas', 'blocker'),  # the longer form wins
+    ('voc-projects', 'DOCSHARE#share_1', 'docshares', 'moves'),
+    ('voc-watermarks', 'app_store#123_last_run', 'watermarks', 'moves'),  # the table's fallback
+    ('voc-watermarks', 'email_intake#thread#x', 'email_intake', 'blocker'),
+    ('voc-engineering', 'WS#default#RUN#r1', 'engineering_agents', 'blocker'),  # never a workspace's row
+    ('voc-idempotency', 'any-claim', 'idempotency_claims', 'ttl'),
+])
+def test_each_deployment_form_is_its_family(script, table, pk, family, kind):
+    form = script.families.classify(table, pk)
+    assert (form.family, form.kind) == (family, kind)
+
+
+def test_a_workspaces_row_is_never_the_deployments_and_a_form_ends_where_it_says(script):
+    assert script.families.classify('voc-aggregates', f'WS#{WS}#SETTINGS#brand') is None
+    assert script.families.classify('voc-workspaces', f'WS#{WS}', 'META') is None  # a workspace's own control row
+    assert script.families.classify('voc-workspaces', f'WS#{WS}X', 'META').kind == 'unplaced'  # not a workspace id
+    # 'FEEDBACK_FORM' is an exact form: a key that only starts the same is no family's.
+    assert script.families.classify('voc-aggregates', 'FEEDBACK_FORMX').kind == 'unplaced'
+
+
+def test_an_unplaced_row_is_named_by_its_form_never_its_key(script):
+    form = script.families.classify('voc-aggregates', 'USERFLAGS#sub-123')
+    assert (form.kind, form.key) == ('unplaced', 'USERFLAGS#…')
+    counts = script.families.count(_rows(script, ('voc-aggregates', 'USERFLAGS#sub-123'),
+                                         ('voc-aggregates', 'USERFLAGS#sub-456')))
+    assert list(counts) == ['unplaced:voc-aggregates:USERFLAGS#…']
+    placed = script.family_checks(counts, '')[0]
+    assert placed == script.Check(0, 'families_placed', False,
+                                  'forms no family claims: voc-aggregates USERFLAGS#… (2 rows)')
+    assert 'sub-123' not in placed.detail
+
+
+def test_a_form_name_is_at_most_forty_characters(script):
+    assert script.families.shown_form('A' * 40 + '#x') == 'A' * 40 + '#…'
+    assert script.families.shown_form('A' * 41 + '#x') == '<not a form name>'
+
+
+@pytest.mark.parametrize('pk', ['8f14e45f-ceea-467f-a0f6-6f1f2b3c4d5e', 'someone@example.com',
+                                'someone@example.com#PROFILE', 'sub-123#x', 'lower_form', 'BAD-HEAD#1', ''])
+def test_a_key_whose_head_is_not_a_form_name_is_never_shown(script, pk):
+    """A bare id, a sub or an address (alone or before a ``#``) is shown as no form, never itself."""
+    form = script.families.classify('voc-memory', pk)
+    assert (form.kind, form.key) == ('unplaced', '<not a form name>')
+    counts = script.families.count(_rows(script, ('voc-memory', pk)))
+    report = json.dumps(script.families_block(counts)) + script.family_checks(counts, '')[0].detail
+    assert list(counts) == ['unplaced:voc-memory:<not a form name>']
+    assert not pk or pk.partition('#')[0] not in report
+
+
+def test_the_counts_are_per_family_with_their_personal_rows_and_tables(script):
+    counts = script.families.count(_rows(script, ('voc-feedback', 'SOURCE#a'), ('voc-feedback', 'SOURCE#b'),
+                                         ('voc-aggregates', 'METRIC#x'), ('voc-aggregates', f'WS#{WS}#METRIC#x')))
+    assert script.families_block(counts) == {
+        'counters': {'kind': 'rebuilt', 'rows': 1, 'personal': 0, 'tables': {'voc-aggregates': 1}},
+        'feedback': {'kind': 'moves', 'rows': 2, 'personal': 2, 'tables': {'voc-feedback': 2}}}
+
+
+def test_a_family_with_no_workspace_form_holding_rows_refuses_precondition_2(script):
+    counts = script.families.count(_rows(script, ('voc-engineering', 'WS#default#AMEM#PERSON#p1'),
+                                         ('voc-feedback', 'SOURCE#a')))
+    placed, forms = script.family_checks(counts, '')
+    assert placed.passed
+    assert forms == script.Check(2, 'families_have_workspace_forms', False,
+                                 "rows of families with no workspace form yet: engineering_agents (1 rows, 1 may hold "
+                                 "a person's data)")
+
+
+def test_the_family_counts_past_a_page_cap_refuse_both_checks_never_count_part(script):
+    def past_the_cap(_row):
+        raise script.PageCapReached('more than 2 pages of voc-feedback: raise --max-pages')
+
+    def capped(_pages):
+        return map(past_the_cap, [None])  # lazy, as the reader is: it raises while the rows are counted
+
+    counts, why = script.family_counts(capped, 2)
+    assert counts is None
+    assert [(check.name, check.passed, check.detail) for check in script.family_checks(counts, why)] == [
+        ('families_placed', False, 'not counted: more than 2 pages of voc-feedback: raise --max-pages'),
+        ('families_have_workspace_forms', False, 'not counted: more than 2 pages of voc-feedback: raise --max-pages')]
+
+
+#: The workspace delete's families with no deployment row to classify, each with why.
+WORKSPACE_ONLY: Mapping[str, str] = {
+    'control_rows': "a workspace's own control rows (voc-workspaces' WS#{ws}): the deployment has none",
+    'objects': "S3 objects, not rows: M1b-2's prefixes",
+    'work_partition': "the workspace delete's own work partition",
+    'exports': "a workspace's export jobs: the deployment's export is the operator's",
+    'erasure_jobs': "the deployment's are kept records (JOB#erasure): jobs_records",
+    'reprocess_jobs': "the deployment's are kept records (JOB#category_reprocess): jobs_records",
+    'plugin_configs': "the deployment's plugin configuration lives in its shared secret, not a table: M1b-2",
+}
+
+
+def test_the_families_are_the_workspace_deletes_both_ways(script):
+    """Every family the workspace delete registers (jobs/workspace_delete/test/families.py) is one the deployment's
+    forms move, or named with why it has no deployment row here; and every family that moves is one it registers, but
+    the tokens (a token's own row gains its workspace at M3: no WS# form)."""
+    from jobs.workspace_delete.test import families as registry
+
+    registered = {value for value in registry.FAMILIES.values()
+                  if not str(value).startswith(('KEPT', 'TTL', 'RESERVED', 'GAP'))}
+    moved = {form.family for form in script.families.FORMS if form.kind == 'moves'} | {'watermarks'}
+    assert registered - moved - set(WORKSPACE_ONLY) == {'counters', 'failures', 'logs'}  # not moved
+    assert moved - registered == {'mcp_tokens'}
+
+
+def test_each_table_is_read_by_key_only_in_pages_with_its_cap(script):
+    with mock_aws():
+        feedback = create_pk_sk_table('voc-feedback')
+        for index in range(5):
+            feedback.put_item(Item={'pk': f'SOURCE#s{index}', 'sk': 'FEEDBACK#1', 'author': 'someone'})
+        import boto3
+        dynamodb = boto3.resource('dynamodb', region_name='us-east-1')
+        rows = list(script.table_keys(dynamodb, {'voc-feedback': 'voc-feedback'}, 2, 10))
+        assert sorted(rows, key=lambda row: row.pk) == _rows(
+            script, *(('voc-feedback', f'SOURCE#s{index}', 'FEEDBACK#1') for index in range(5)))
+        with pytest.raises(script.PageCapReached, match='more than 2 pages of voc-feedback'):
+            list(script.table_keys(dynamodb, {'voc-feedback': 'voc-feedback'}, 1, 2))
+
+
+def _paged_table(pages: list[list[dict[str, Any]]], key: str = 'pk') -> MagicMock:
+    """A table whose Scan answers ``pages`` of items in turn, each but the last with a LastEvaluatedKey."""
+    answers = [{'Items': items, **({'LastEvaluatedKey': {key: items[-1][key]}} if index < len(pages) - 1 else {})}
+               for index, items in enumerate(pages)]
+    table = MagicMock()
+    table.scan.side_effect = answers
+    return table
+
+
+def test_a_table_read_in_exactly_its_cap_of_pages_is_counted_and_one_more_refuses(script):
+    pages = [[{'pk': 'MEM#company', 'sk': 'a'}], [{'pk': 'MEMCURSOR', 'sk': 'b'}], [{'pk': 'MEMIMPORT', 'sk': 'c'}]]
+    dynamodb = MagicMock()
+    dynamodb.Table.return_value = _paged_table(pages)
+    assert list(script.table_keys(dynamodb, {'voc-memory': 'x-voc-memory'}, 1, 3)) == _rows(
+        script, ('voc-memory', 'MEM#company', 'a'), ('voc-memory', 'MEMCURSOR', 'b'), ('voc-memory', 'MEMIMPORT', 'c'))
+    dynamodb.Table.return_value = _paged_table(pages)
+    with pytest.raises(script.PageCapReached, match='more than 2 pages of voc-memory'):
+        list(script.table_keys(dynamodb, {'voc-memory': 'x-voc-memory'}, 1, 2))
+
+
+@pytest.mark.parametrize(('base', 'item', 'projection', 'row'), [
+    ('voc-feedback', {'pk': 'k', 'sk': 's'}, ['pk', 'sk'], ('k', 's', {})),
+    ('voc-watermarks', {'source': 'k'}, ['source'], ('k', '', {})),
+    ('voc-idempotency', {'id': 'k'}, ['id'], ('k', '', {})),
+    ('voc-projects', {'pk': 'k', 'sk': 's', 'workspace': WS}, ['pk', 'sk', 'workspace', 'workspace_id'],
+     ('k', 's', {'workspace': WS})),
+])
+def test_each_scan_asks_for_the_tables_keys_and_owner_attributes_only(script, base, item, projection, row):
+    key = projection[0]
+    table = _paged_table([[item], [{**item, key: 'k2'}]], key)
+    dynamodb = MagicMock()
+    dynamodb.Table.return_value = table
+    rows = list(script.table_keys(dynamodb, {base: 'physical'}, 7, 5))
+    assert rows[0] == script.families.Row(base, *row)
+    assert rows[1].pk == 'k2'
+    first, second = (call.kwargs for call in table.scan.call_args_list)
+    aliases = {f'#a{index}': name for index, name in enumerate(projection)}
+    assert first == {'ProjectionExpression': ', '.join(aliases), 'ExpressionAttributeNames': aliases, 'Limit': 7}
+    assert second == {**first, 'ExclusiveStartKey': {key: item[key]}}
+
+
+@pytest.mark.parametrize(('table', 'pk', 'sk', 'family', 'kind'), [
+    ('voc-agents', 'AGENT#a1', 'META', 'agents', 'moves'),
+    ('voc-agents', 'AGENT#a1', 'RUN#r1', 'agent_runs', 'blocker'),  # a run's own row, in its agent's partition
+    ('voc-agents', 'ISSUE_RUN#default', 'owner/name#1', 'agent_runs', 'blocker'),
+    ('voc-agents', 'ISSUE_TRIAGE#default', 'owner/name#1', 'agent_runs', 'blocker'),
+    ('voc-aggregates', 'ADOPTION#ROLLUP', 'latest', 'adoption_rollup', 'rebuilt'),
+    ('voc-participants', 'PERSON#p1', 'ASK#a1', 'participant_asks', 'blocker'),  # an ask's mirror
+    ('voc-participants', 'PERSON#p1', 'META', 'participants', 'moves'),
+    ('voc-agents', 'CONNECTIONS#default', 'CONNECTION#c1', 'engineering_agents', 'blocker'),
+    ('voc-agents', 'CONNECTIONS#default#CI#c1', 'ATTEST#1', 'engineering_agents', 'blocker'),
+    ('voc-agents', 'CONNECTIONS#default#SETUP', 'STATE#x', 'engineering_agents', 'blocker'),
+    ('voc-agents', 'SETTINGS#engineering', 'HARD_CAP', 'engineering_agents', 'blocker'),
+    ('voc-projects', 'MCPTOKEN', 'TOKEN#t1', 'retired_mcp_tokens', 'kept'),
+    ('voc-projects', 'MCPGTOKEN', 'CREATOR#sub#TOKEN#t1', 'mcp_token_index', 'kept'),
+    ('voc-projects', 'MCPGTOKEN', 'MIGRATION#creator-index', 'mcp_token_index', 'kept'),
+    ('voc-projects', 'MCPGTOKEN', 'TOKEN#t1', 'mcp_tokens', 'moves'),
+    ('voc-radar', 'SETTINGS#radar', 'config', 'radar', 'moves'),
+    ('voc-radar', 'SETTINGS#radar', 'brands', 'radar', 'moves'),
+    ('voc-radar', 'SETTINGS#radar', 'version', 'radar', 'moves'),
+    ('voc-radar', 'SETTINGS#radar', 'legacy', 'radar_settings_other', 'blocker'),
+    ('voc-radar', 'SETTINGS#radar', 'configx', 'radar_settings_other', 'blocker'),  # an exact sort key form
+    ('voc-aggregates', 'FEEDBACK_FORM', 'FORM#f1', 'feedback_forms', 'moves'),
+    ('voc-aggregates', 'FEEDBACK_FORM', 'FORMSESSION#f1#s', 'form_sessions', 'ttl'),
+    ('voc-aggregates', 'FEEDBACK_FORM_TEST', 'FORMDRAFT#sub#f1', 'form_sessions', 'ttl'),
+])
+def test_a_partition_the_design_splits_is_placed_by_its_sort_key(script, table, pk, sk, family, kind):
+    form = script.families.classify(table, pk, sk)
+    assert (form.family, form.kind) == (family, kind)
+
+
+def test_a_longer_partition_form_wins_over_a_shorter_one_naming_its_sort_key(script, monkeypatch):
+    shorter = script.families.Form('voc-x', 'A#', 'by_sort_key', 'blocker', sk='S#')
+    longer = script.families.Form('voc-x', 'A#B#', 'by_partition', 'moves')
+    monkeypatch.setattr(script.families, 'FORMS', (shorter, longer))
+    assert script.families.classify('voc-x', 'A#B#1', 'S#1') == longer
+    assert script.families.classify('voc-x', 'A#C#1', 'S#1') == shorter
+    monkeypatch.setattr(script.families, 'FORMS', (longer, shorter))
+    assert script.families.classify('voc-x', 'A#B#1', 'S#1') == longer
+
+
+def test_no_two_forms_can_claim_one_row_alike(script):
+    """Each form's ``(table, key, sk)`` is unique, and no two sort key forms of one partition form overlap, so the
+    most specific match is one form, whatever FORMS' order."""
+    forms = script.families.FORMS
+    assert len({(form.table, form.key, form.sk) for form in forms}) == len(forms)
+    for form in forms:
+        for other in forms:
+            if form is not other and (form.table, form.key) == (other.table, other.key) and form.sk and other.sk:
+                assert not script.families.Form('t', form.key, '', '', sk=form.sk).matches(form.key, other.sk)
+
+
+def test_the_report_and_stdout_say_where_the_report_went_never_another_folder(script, tmp_path):
+    home = tmp_path / 'al'
+    assert script.shown_path(home / 'r' / 'm1.json', home) == '~/r/m1.json'
+    assert script.shown_path(tmp_path / 'alice' / 'm1.json', home) == 'm1.json'  # a sibling folder is not home
+    assert script.shown_path(home / '..' / 'bob' / 'm1.json', home) == 'm1.json'  # nor one reached through it
+
+
+def test_the_report_is_its_operators_alone(script, tmp_path):
+    written = script._write({'status': 'refused'}, tmp_path / 'r' / 'm1.json')
+    assert written.stat().st_mode & 0o777 == 0o600
+    existing = tmp_path / 'old.json'  # a --report naming a file another tool left readable
+    existing.write_text('{}', 'utf-8')
+    existing.chmod(0o644)
+    assert script._write({'status': 'refused'}, existing).stat().st_mode & 0o777 == 0o600
+
+
+#: The table each settings kind's deployment row lives in, kept by hand from the owning modules named in
+#: test_settings_scopes.py's maps (voc-aggregates else): a new kind in another table is added here.
+SETTINGS_TABLES = {'radar': 'voc-radar', 'engineering': 'voc-agents', 'engineering_setup': 'voc-agents'}
+#: Settings kinds the design does not place yet (the CHANGELOG's "Found"): their rows refuse as unplaced.
+SETTINGS_UNPLACED = {'engineering_setup', 'participants'}
+
+
+def test_every_settings_kind_has_its_form_or_is_named_unplaced(script):
+    """The families module is out of test_settings_scopes.py's map by design (MIGRATION_FORMS); this holds it to the
+    map instead: a new settings kind fails here until the migration places its row or names it unplaced."""
+    from shared.test.test_settings_scopes import PARTICIPANTS, SETTINGS_KINDS
+
+    placed, unplaced = set(), set()
+    for kind in SETTINGS_KINDS:
+        if kind == PARTICIPANTS:  # the participants' partition: pk SETTINGS, the kind its sort key
+            form = script.families.classify('voc-participants', 'SETTINGS', 'config')
+        else:
+            form = script.families.classify(SETTINGS_TABLES.get(kind, 'voc-aggregates'), f'SETTINGS#{kind}', 'config')
+        (unplaced if form.kind == 'unplaced' else placed).add(kind)
+    assert unplaced == SETTINGS_UNPLACED
+    assert placed == set(SETTINGS_KINDS) - SETTINGS_UNPLACED
+    # and the other way: no form names a settings kind the map does not know (a typo, a kind that left)
+    formed = {form.key.removeprefix('SETTINGS#') for form in script.families.FORMS if form.key.startswith('SETTINGS#')}
+    assert formed - set(SETTINGS_KINDS) == set()
+
+
+def test_each_family_has_one_kind_whatever_the_scans_order(script):
+    kinds: dict[str, set[str]] = {}
+    for form in (*script.families.FORMS, *script.families.FALLBACK.values()):
+        kinds.setdefault(form.family, set()).add(form.kind)
+    assert {family: kind for family, kind in kinds.items() if len(kind) > 1} == {}
+
+
+def test_a_familys_tables_are_reported_in_one_order_whatever_the_scans(script):
+    one = script.families.count(_rows(script, ('voc-projects', 'AUDIT#a'), ('voc-feedback', 'AUDIT#a')))
+    other = script.families.count(_rows(script, ('voc-feedback', 'AUDIT#a'), ('voc-projects', 'AUDIT#a')))
+    assert json.dumps(script.families_block(one)) == json.dumps(script.families_block(other))
+
+
+@pytest.mark.parametrize(('table', 'pk', 'personal'), [
+    ('voc-workspaces', 'USER#sub-1', True),  # a person's memberships
+    ('voc-aggregates', 'JOB#erasure', True),  # an erasure's records name whom it erased
+    ('voc-aggregates', 'JOB#category_reprocess', False),
+    ('voc-workspaces', 'SLUG#acme', False),
+])
+def test_a_kept_row_that_may_name_a_person_counts_as_personal(script, table, pk, personal):
+    assert script.families.classify(table, pk).personal is personal
+
+
+def test_a_run_alone_refuses_precondition_2_with_no_event_written(script):
+    """A run queued and never started has its row in its agent's partition and no RUN# partition at all."""
+    counts = script.families.count(_rows(script, ('voc-agents', 'AGENT#a1', 'META'),
+                                         ('voc-agents', 'AGENT#a1', 'RUN#r1')))
+    forms = script.family_checks(counts, '')[1]
+    assert not forms.passed
+    assert forms.detail == "rows of families with no workspace form yet: agent_runs (1 rows, 1 may hold a person's data)"
+
+
+@pytest.mark.parametrize(('pk', 'sk', 'owners', 'shown'), [
+    ('DOCSHARE#s1', 'META', {'workspace_id': WS}, None),  # a workspace's link's routing row
+    ('MCPGTOKEN', 'TOKEN#t1', {'workspace': WS}, None),  # a workspace's token
+    ('DOCSHARE#s1', 'META', {}, 'docshares'),  # the deployment's own link
+    ('MCPGTOKEN', 'TOKEN#t1', {}, 'mcp_tokens'),
+    ('DOCSHARE#s1', 'META', {'workspace_id': 'default'}, 'unplaced:voc-projects:DOCSHARE#… workspace_id'),
+    ('MCPGTOKEN', 'TOKEN#t1', {'workspace': 7}, 'unplaced:voc-projects:MCPGTOKEN workspace'),
+    ('MCPGTOKEN', 'TOKEN#t1', {'workspace': WS + 'X'}, 'unplaced:voc-projects:MCPGTOKEN workspace'),  # whole id only
+    ('PROJECT#p1', 'META', {'workspace': WS}, 'projects'),  # a form naming no owner attribute ignores it
+    ('MCPGTOKEN', 'TOKEN#t1', {'workspace': None}, 'mcp_tokens'),  # NULL: the deployment's, as its reader reads it
+    ('MCPGTOKEN', 'TOKEN#t1', {'workspace': ''}, 'unplaced:voc-projects:MCPGTOKEN workspace'),  # blank: damaged
+])
+def test_a_row_owned_by_a_workspace_is_never_the_deployments(script, pk, sk, owners, shown):
+    counts = script.families.count(_rows(script, ('voc-projects', pk, sk, owners)))
+    assert list(counts) == ([] if shown is None else [shown])
+
+
+def test_a_workspaces_manual_import_is_its_own_and_the_deployments_is_counted(script):
+    """A manual import's job keeps its MANUAL_IMPORT#{job} partition in a workspace, naming it in workspace_id."""
+    assert 'workspace_id' in script.families.projected('voc-aggregates')
+    counts = script.families.count(_rows(script, ('voc-aggregates', 'MANUAL_IMPORT#j1', 'JOB', {'workspace_id': WS}),
+                                         ('voc-aggregates', 'MANUAL_IMPORT#j2', 'JOB')))
+    assert script.families_block(counts) == {
+        'manual_imports': {'kind': 'ttl', 'rows': 1, 'personal': 1, 'tables': {'voc-aggregates': 1}}}
+
+
+def test_every_table_the_classifier_knows_has_its_logical_id_and_no_other(script):
+    assert set(script.families.TABLES) == set(script.FAMILY_TABLE_LOGICAL_IDS)
+
+
+def test_the_family_tables_are_found_by_logical_id_and_an_optional_one_may_be_absent(script):
+    every = [{'ResourceType': 'AWS::DynamoDB::Table', 'LogicalResourceId': f'{logical}A1', 'PhysicalResourceId': base}
+             for base, logical in script.FAMILY_TABLE_LOGICAL_IDS.items()]
+    without_optional = [r for r in every if not r['LogicalResourceId'].startswith('EngineeringTable')]
+    assert set(script.family_table_names(without_optional)) == set(script.FAMILY_TABLE_LOGICAL_IDS) - {
+        'voc-engineering'}
+    for required in ('FeedbackTable', 'FeatureRequestsTable'):  # the boards' table is always deployed
+        with pytest.raises(script.SetupError, match=f'no {required}'):
+            script.family_table_names([r for r in every if not r['LogicalResourceId'].startswith(required)])
