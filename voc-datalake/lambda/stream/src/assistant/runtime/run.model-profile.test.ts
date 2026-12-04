@@ -1,7 +1,9 @@
 /**
  * The e2e model profile in the streaming assistant (bedrock/model-profile.ts): a caller whose
  * VERIFIED `cognito:groups` holds `e2e` runs on Haiku 5.5 whatever the admin picked, the capacity
- * fallback stays on Haiku, and nothing in the request body can switch it on.
+ * fallback stays on Haiku, and nothing in the request body can switch it on. The chat is the one
+ * surface it leaves alone (the owner, 2026-12-04): an e2e user's chat runs, and falls back, on the
+ * deployment's chat model as anyone's does; the plan step (`agent_worker`) keeps Haiku 5.5.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cooldownUntil, fallbackChain } from '../../bedrock/model-fallback.js';
@@ -47,20 +49,27 @@ describe('the profile model', () => {
     expect(fallbackChain(OPUS55)).toContain(SONNET55);
   });
 
+  it('leaves the chat on the deployment\'s model, and keeps every other surface on Haiku 5.5', () => {
+    // (the surfaces by their literal names: run.ts's 'chat', the plan step's 'agent_worker')
+    expect(profiledModelId(OPUS55, 'e2e', 'chat')).toBe(OPUS55);
+    expect(profiledModelId(OPUS55, 'e2e', 'agent_worker')).toBe(HAIKU55);
+  });
+
   it('logs one structured line only when a profile applies', () => {
     vi.mocked(console.log).mockClear();
-    expect(profiledModelId(OPUS55, 'users', 'chat')).toBe(OPUS55);
+    expect([profiledModelId(OPUS55, 'users', 'agent_worker'), profiledModelId(OPUS55, 'e2e', 'chat')])
+      .toStrictEqual([OPUS55, OPUS55]);
     expect(console.log).not.toHaveBeenCalled();
-    expect(profiledModelId(OPUS55, 'e2e', 'chat')).toBe(HAIKU55);
+    expect(profiledModelId(OPUS55, 'e2e', 'agent_worker')).toBe(HAIKU55);
     expect(console.log).toHaveBeenCalledWith(expect.stringContaining('"model_profile":"e2e"'));
   });
 });
 
 describe('a run', () => {
-  it('of an e2e test user sends every turn to Haiku 5.5, not the admin\'s model', async () => {
+  it('of an e2e test user runs on the deployment\'s chat model, not Haiku 5.5', async () => {
     const h = adminPinnedOpus();
     await run(runBody(), h, claimsWith('users,e2e'));
-    expect(firstCall(h).modelId).toBe(HAIKU55);
+    expect(firstCall(h).modelId).toBe(OPUS55);
   });
 
   it('of any other user keeps the admin\'s model', async () => {
@@ -80,7 +89,7 @@ describe('a run', () => {
     expect(firstCall(h).modelId).toBe(OPUS55);
   });
 
-  it('of an e2e test user falls back to Haiku 4.5, never to a Sonnet or Opus', async () => {
+  it('of an e2e test user falls back along the deployment\'s chain, as anyone\'s does', async () => {
     const h = adminPinnedOpus();
     const tried: string[] = [];
     h.deps.converse = (params) => {
@@ -88,6 +97,7 @@ describe('a run', () => {
       return failingStream(Object.assign(new Error('Too many tokens'), { name: 'ThrottlingException' }));
     };
     await run(runBody(), h, claimsWith('e2e'));
-    expect(tried).toStrictEqual([HAIKU55, HAIKU45]);
+    expect(tried).toStrictEqual(fallbackChain(OPUS55));
+    expect(tried.slice(0, 2)).toStrictEqual([OPUS55, SONNET55]);
   });
 });

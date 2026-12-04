@@ -1746,16 +1746,25 @@ aws bedrock-runtime converse --region us-east-1 \
 
 VocCoreStack creates a Cognito group `e2e` next to `admins` and `users`. For a member, every model
 call the app makes on that user's behalf resolves to Claude Haiku 5.5 (`global.anthropic.claude-haiku-5-5`,
-mapped to `eu.` under `-c inferenceScope=eu`) on every surface, whatever is picked in Administration →
-AI models, and the capacity fallback stays on Haiku (then Haiku 4.5). It keeps an end-to-end test suite
-that runs against a deployment from spending on the larger models; real users and the admin picker are
+mapped to `eu.` under `-c inferenceScope=eu`) on every surface but the chat (below), whatever is picked in
+Administration → AI models, and the capacity fallback stays on Haiku (then Haiku 4.5). It keeps an end-to-end test suite
+that runs against a deployment from spending on the larger models outside the chat; real users and the admin picker are
 unaffected, and the image model (persona avatars) is not part of it. The group grants no permission.
+
+**The chat is the exception** (the owner, 2026-12-04): a member's chat (`voc-chat-stream`) runs, and falls
+back, on the deployment's chat model as anyone's does, so a live check of the assistant judges the model
+users get. That includes the answers the chat asks of personas (`consult_personas`, an @mention, a focus
+group), which take the chat's model. Everything else keeps Haiku 5.5: the assistant's plan steps
+(`voc-plan-step`) and every API route the chat's tools call (they forward the caller's groups). Sonnet 5.5
+costs 20 times Haiku 5.5 per input, output and cache-write token, and 10 times per cache read
+(`lambda/stream/src/evals/prices.ts`), so the chat turns of a live run cost about 10 to 20 times what they did.
 
 The profile is read only from verified data: the Cognito authorizer's `cognito:groups`, the claims the
 assistant stream forwards, the approver's groups the plan conductor re-reads in Cognito, and a
 `model_profile` field that a verified request stamped on a job (project jobs, assist jobs, agent runs,
 manual-import queue messages). A request body cannot set it. Logs: `[BEDROCK] Starting converse call
-… model_profile=e2e` in the Python Lambdas, `model profile applied` in `voc-chat-stream` / `voc-plan-step`.
+… model_profile=e2e` in the Python Lambdas, `model profile applied` in `voc-plan-step` (the chat, unprofiled,
+writes none).
 Not covered: background memory extraction, product-document extraction on upload, scheduled agent runs
 and global MCP token calls (no verified caller groups there).
 

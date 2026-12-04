@@ -202,7 +202,9 @@ export function createCoreAuth(ctx: CoreBuildContext, aggregatesTable: dynamodb.
   });
 
   // The production e2e test users (since 5.63.00): every model call the app makes for a
-  // member resolves to Haiku 5.5 (lambda/shared/model_profile.py, lambda/stream/src/bedrock/model-profile.ts).
+  // member resolves to Haiku 5.5 (lambda/shared/model_profile.py, lambda/stream/src/bedrock/model-profile.ts),
+  // but the chat, which runs on the deployment's chat model (the owner, 2026-12-04). The description below is the
+  // deployed group's: it changes with the next change to this stack, not on its own.
   // Grants no access by itself; membership is admin-only (`aws cognito-idp admin-add-user-to-group`).
   new cognito.CfnUserPoolGroup(stack, 'E2eGroup', {
     userPoolId: userPool.userPoolId,

@@ -16275,6 +16275,78 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.282.00",
+      "aliases": [
+        "7.282.0"
+      ],
+      "title": "The e2e test users' chat runs on the deployment's chat model (Sonnet 5.5 by default), not the forced Haiku 5.5, so a live check of the assistant judges the model users get (the owner, 2026-12-04).",
+      "source": {
+        "changelog": "7.282.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/runtime/run.model-profile.test.ts",
+          "name": "the profile model > leaves the chat on the deployment's model, and keeps every other surface on Haiku 5.5",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/202",
+          "accepted_at": "87d34be8c",
+          "digest": "1a2020b3fba6def3ddc4eb73c02bec1b5dc4c424a0fe396dc9914973dec9ea0d",
+          "verdict": "docs/test-verdicts/7.282.00/vitest-b74edd67a386.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/runtime/run.model-profile.test.ts",
+          "name": "the profile model > logs one structured line only when a profile applies",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/202",
+          "accepted_at": "87d34be8c",
+          "digest": "1a2020b3fba6def3ddc4eb73c02bec1b5dc4c424a0fe396dc9914973dec9ea0d",
+          "verdict": "docs/test-verdicts/7.282.00/vitest-be948fd422e0.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/runtime/run.model-profile.test.ts",
+          "name": "a run > of an e2e test user runs on the deployment's chat model, not Haiku 5.5",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/202",
+          "accepted_at": "87d34be8c",
+          "digest": "1a2020b3fba6def3ddc4eb73c02bec1b5dc4c424a0fe396dc9914973dec9ea0d",
+          "verdict": "docs/test-verdicts/7.282.00/vitest-3e5bc25bdb45.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/runtime/run.model-profile.test.ts",
+          "name": "a run > of an e2e test user falls back along the deployment's chain, as anyone's does",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/202",
+          "accepted_at": "87d34be8c",
+          "digest": "1a2020b3fba6def3ddc4eb73c02bec1b5dc4c424a0fe396dc9914973dec9ea0d",
+          "verdict": "docs/test-verdicts/7.282.00/vitest-6e74fed8fc54.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "live-only",
+        "reason": "What this item changes is which Bedrock model the deployed chat stream calls for a caller in the Cognito e2e group; no page shows a model id, and the dev mock does not model the profile, so no mock e2e can tell. The rule is pinned at unit level (run.model-profile.test.ts drives runAssistant: an e2e user's chat on the deployment's chat model and its fallback chain, agent_worker still on Haiku 5.5). A live check closes it: on b- after a deploy that holds it, an e2e user's chat run logs the deployment's chat model (Sonnet 5.5 by default) with no 'model profile applied' line for surface chat, and a plan step still logs the profile's Haiku 5.5.",
+        "proposed_by": "voc-lead-3h/b4wland",
+        "reviewed_by": "voc-eval/202",
+        "reviewed_at": "87d34be8c"
+      }
     }
   ]
 }

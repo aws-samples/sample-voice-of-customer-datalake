@@ -18,6 +18,50 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.282.00] - 2026-12-04
+
+The e2e test users' chat runs on the deployment's chat model (Sonnet 5.5 by default), not the forced Haiku 5.5, so a
+live check of the assistant judges the model users get (the owner, 2026-12-04).
+
+### Changed
+
+- **The e2e model profile leaves the chat alone** (`lambda/stream/src/bedrock/model-profile.ts`
+  `UNPROFILED_SURFACES`, `profileForSurface`): a member of the Cognito group `e2e` gets the deployment's chat model
+  in `voc-chat-stream` (`runtime/run.ts`), and its capacity fallback is the deployment's chain (`runtime/loop.ts`),
+  as anyone's. The answers the chat asks of personas (`consult_personas`, an @mention, a focus group) take the chat's
+  model, so they move with it. Real users and the admin picker are unchanged.
+- **Kept on Haiku 5.5, by name:** the assistant's plan steps (`voc-plan-step`, surface `agent_worker`), every API
+  route the chat's tools call (they forward the caller's groups), and every Python surface
+  `lambda/shared/model_profile.py` serves (the research, persona, document, prototype, merge and manual-import jobs;
+  the agent runs a member starts). None of them is the chat, and no test needs them on a larger model.
+- **Cost per live run:** Sonnet 5.5 costs 20 times Haiku 5.5 per input, output and cache-write token and 10 times
+  per cache read (`lambda/stream/src/evals/prices.ts`), so a live run's chat turns, persona answers included, cost
+  10 to 20 times per token what they did (a larger model may also write more); nothing else in the run changes.
+  Observed outside the repo: the Mac's eval at 7.273.00 spent $0.11 a case on Sonnet against $0.008 on Haiku (14
+  times). The next live run's Bedrock usage gives the full run's figure.
+- `docs/deployment.md`, `frontend/e2e/README.md` and the profile's comments say so; the `model profile applied` log
+  line now comes from `voc-plan-step` only. The Cognito group's own description (`lib/stacks/core-auth.ts`, "every
+  AI surface runs on Claude Haiku 5.5") is the deployed group's: changing it moves the template's baseline, so it
+  waits for the next change to that stack (a follow-up).
+
+### Tests
+
+- Red on 33fa45225 at their own assertions (for the evaluator to run), `run.model-profile.test.ts`: an e2e user's
+  chat run on the deployment's model, its fallback along the deployment's chain, the surface rule (the chat on the
+  deployment's model, `agent_worker` on Haiku 5.5), and the log line only for a profiled surface.
+- No mock e2e: the dev mock does not model the profile.
+
+### Follow-ups
+
+- The `e2e` Cognito group's description, at the next change to `lib/stacks/core-auth.ts`.
+- The full live run's cost in dollars, from the next live run's Bedrock usage on Sonnet (this entry gives the ratio).
+
+**What it is not:** no change to any other e2e surface, to real users' models or the admin picker, or to who is in
+the group. Tenet 6 (cost visibility per workload) is why the cost is stated; tenet 7 holds (test spend, no fixed
+cost).
+
+Tenets touched: 6 (TENETS.md).
+
 ## [7.281.00] - 2026-12-04
 
 7.276.00's follow-ups (the email probes): three more ways a non-administrator could tell a known address from a new

@@ -1,7 +1,7 @@
 /**
  * The Cognito `e2e` group (lib/stacks/core-auth.ts, 5.63.00): the production e2e test users, whose
- * model calls resolve to Haiku 5.5 on every surface. Pinned here, together with the two runtime
- * copies of its name and model (lambda/shared/model_profile.py + model_config.py, and
+ * model calls resolve to Haiku 5.5 on every surface but the chat (the owner, 2026-12-04). Pinned here,
+ * together with the two runtime copies of its name and model (lambda/shared/model_profile.py + model_config.py, and
  * lambda/stream/src/bedrock/model-profile.ts), so a rename in one place fails the CDK suite.
  */
 import { readFileSync } from 'node:fs';
