@@ -63,7 +63,6 @@
     "addMember": "Zur Liste hinzufügen",
     "removeMember": "{{name}} von dieser Liste entfernen",
     "addResult": "Hinzugefügt: {{added, number}} · bereits auf der Liste: {{already, number}} · neue Personen: {{created, number}}",
-    "addAccepted": "Jetzt auf der Liste: {{accepted, number}}",
     "addManyAssistant": "Mehrere mit dem KI-Assistenten hinzufügen",
     "addManyHint": "Fügen Sie eine Liste mit Namen und E-Mail-Adressen ein; der Assistent zeigt sie auf einer Karte zur Freigabe an.",
     "assistantDraft": "Füge diese Personen zur Liste {{name}} hinzu:",

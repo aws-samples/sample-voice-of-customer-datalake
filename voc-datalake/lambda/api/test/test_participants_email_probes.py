@@ -9,7 +9,10 @@ For anyone but a deployment administrator, a known address and a new one get the
 - an external address is refused whether it is known or not (an administrator's rule stays: a known person is
   always taken);
 - a new ask that names lists answers no recipients' count, and is refused or capped on the people it names, not on
-  which of them are still active (an unsubscribed known address answers as a new one).
+  which of them are still active (an unsubscribed known address answers as a new one); it may name only the lists
+  the caller made (another's is answered as an unknown one), and a skipped recipient counts on the sender's own cap
+  as an emailed one does;
+- ``accepted`` counts the person ids and the addresses taken, each distinct, never merged with each other.
 An administrator's answers are unchanged: the 409, ``added``/``already``/``created``, the counts.
 """
 from __future__ import annotations
@@ -17,10 +20,12 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from engagement_fixtures import USER, call, engagement_world, ok
+from engagement_fixtures import USER, call, engagement_world, ok, run_send_job
 
 PROJECT = 'proj-public'
 KNOWN, NEW = 'pat@example.com', 'sam@example.com'
+#: An ask's body but for its recipients.
+ASK = {'subject': 'Your opinion', 'message': 'Tell us more.', 'link': {'kind': 'form', 'form_id': 'form-1'}}
 
 
 @pytest.fixture
@@ -97,13 +102,26 @@ def test_an_external_address_is_refused_alike_known_or_not(lambda_context: Any) 
     assert known_person[0] == 400
 
 
+def _unsubscribed_pat(world: Any, ctx: Any) -> None:
+    """``_known``, then Pat unsubscribed (as the unsubscribe link would)."""
+    _known(ctx)
+    person_id = ok(ctx, 'GET', '/participants/people')['people'][0]['person_id']
+    row = world.participants.get_item(Key={'pk': f'PERSON#{person_id}', 'sk': 'META'})['Item']
+    world.participants.put_item(Item={**row, 'status': 'unsubscribed'})
+
+
+def _own_list(ctx: Any, email: str) -> str:
+    """The user's own list holding ``email``."""
+    mine = ok(ctx, 'POST', '/participants/lists', 201, claims=USER,
+              body={'name': f'Mine {email}', 'kind': 'custom'})['list']['list_id']
+    ok(ctx, 'POST', f'/participants/lists/{mine}/members', claims=USER, body={'people': [{'email': email}]})
+    return mine
+
+
 @pytest.mark.usefixtures('world')
 def test_a_new_ask_naming_a_list_answers_no_count_to_a_non_administrator(lambda_context: Any) -> None:
-    list_id = _known(lambda_context)
-    person_id = ok(lambda_context, 'GET', '/participants/people')['people'][0]['person_id']
-    ok(lambda_context, 'POST', f'/participants/lists/{list_id}/members', body={'person_ids': [person_id]})
-    body = {'subject': 'Your opinion', 'message': 'Tell us more.', 'link': {'kind': 'form', 'form_id': 'form-1'},
-            'list_ids': [list_id]}
+    _known(lambda_context)
+    body = {**ASK, 'list_ids': [_own_list(lambda_context, KNOWN)]}
     status, answer = call(lambda_context, 'POST', '/participants/asks', claims=USER, body=body)
     assert status == 202
     assert 'counts' not in answer['ask']
@@ -111,21 +129,10 @@ def test_a_new_ask_naming_a_list_answers_no_count_to_a_non_administrator(lambda_
 
 def test_an_ask_to_a_known_unsubscribed_address_answers_as_one_to_a_new_address(
         world: Any, lambda_context: Any) -> None:
-    _known(lambda_context)
-    person_id = ok(lambda_context, 'GET', '/participants/people')['people'][0]['person_id']
-    world.participants.update_item(Key={'pk': f'PERSON#{person_id}', 'sk': 'META'}, UpdateExpression='SET #s = :u',
-                                   ExpressionAttributeNames={'#s': 'status'},
-                                   ExpressionAttributeValues={':u': 'unsubscribed'})
-    answers = []
-    for email in (KNOWN, NEW):
-        # (the user's own list of one address, then an ask to it: who on it is unsubscribed is not theirs to learn)
-        mine = ok(lambda_context, 'POST', '/participants/lists', 201, claims=USER,
-                  body={'name': f'Mine {email}', 'kind': 'custom'})['list']['list_id']
-        ok(lambda_context, 'POST', f'/participants/lists/{mine}/members', claims=USER,
-           body={'people': [{'email': email}]})
-        answers.append(call(lambda_context, 'POST', '/participants/asks', claims=USER, body={
-            'subject': 'Your opinion', 'message': 'Tell us more.', 'link': {'kind': 'form', 'form_id': 'form-1'},
-            'list_ids': [mine]}))
+    _unsubscribed_pat(world, lambda_context)
+    # (the user's own list of one address, then an ask to it: who on it is unsubscribed is not theirs to learn)
+    answers = [call(lambda_context, 'POST', '/participants/asks', claims=USER,
+                    body={**ASK, 'list_ids': [_own_list(lambda_context, email)]}) for email in (KNOWN, NEW)]
     assert [status for status, _ in answers] == [202, 202]
     # (and neither answer counts who on the list is active: the landing review's q3)
     assert ['counts' in body['ask'] for _, body in answers] == [False, False]
@@ -143,6 +150,40 @@ def test_an_invalid_field_is_refused_alike_known_or_not(lambda_context: Any) -> 
         assert known[0] == 400
     members = ok(lambda_context, 'GET', f'/participants/lists/{list_id}')['members']
     assert [m['email'] for m in members] == []
+    assert ok(lambda_context, 'GET', f'/participants/projects/{PROJECT}')['people'] == []
+
+
+@pytest.mark.usefixtures('world')
+def test_an_ask_naming_another_users_list_is_answered_as_an_unknown_list(lambda_context: Any) -> None:
+    # (the landing review's s4: a known list id let a sender measure its size through too_many_recipients)
+    theirs = _known(lambda_context)
+    answers = [call(lambda_context, 'POST', '/participants/asks', claims=USER, body={**ASK, 'list_ids': [list_id]})
+               for list_id in (theirs, 'lst_0000000000000000')]
+    assert answers[0] == answers[1]
+    assert answers[0][0] == 404
+
+
+@pytest.mark.usefixtures('world')
+def test_a_person_id_beside_its_own_address_counts_as_beside_another(lambda_context: Any) -> None:
+    # (s5: `accepted` merged an id sent with its own address, so one id and one address told whether they matched)
+    list_id = _known(lambda_context)
+    person_id = ok(lambda_context, 'GET', '/participants/people')['people'][0]['person_id']
+    path = f'/participants/lists/{list_id}/members'
+    own, other = (call(lambda_context, 'POST', path, claims=USER,
+                       body={'person_ids': [person_id], 'people': [{'email': email}]}) for email in (KNOWN, NEW))
+    assert own == other == (200, {'accepted': 2, 'rejected': []})
+
+
+def test_a_skipped_recipient_counts_on_the_senders_cap_as_an_emailed_one(world: Any, lambda_context: Any) -> None:
+    # (s2: only the emailed counted, so the sender's next cap told whether their list's one address was unsubscribed)
+    _unsubscribed_pat(world, lambda_context)
+    for email in (KNOWN, NEW):
+        ok(lambda_context, 'POST', '/participants/asks', 202, claims=USER,
+           body={**ASK, 'list_ids': [_own_list(lambda_context, email)]})
+    run_send_job(lambda_context, world)
+    counts = {row['sk']: int(row['count']) for row in world.participants.scan()['Items']
+              if row['pk'].startswith('SENDCOUNT#')}
+    assert counts == {'COUNT': 1, f'SENDER#{USER["sub"]}': 2}
 
 
 @pytest.mark.usefixtures('world')

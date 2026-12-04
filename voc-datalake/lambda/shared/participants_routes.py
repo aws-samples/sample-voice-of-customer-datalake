@@ -198,7 +198,7 @@ def post_members(list_id: str):
                                              'rejected': len(intake.rejected)})
     if not admin:
         # (the email probes: who was already a person, or already on the list, is an administrator's to know)
-        return {'accepted': len(intake.person_ids), 'rejected': intake.rejected}
+        return {'accepted': intake.accepted, 'rejected': intake.rejected}
     return {'added': added, 'already': len(intake.person_ids) - added, 'created': intake.created,
             'rejected': intake.rejected}
 
@@ -258,9 +258,10 @@ def post_person():
                              created_by=sub, workspace=None)
     else:
         # (the email probes, voc-lead 20:28) Anyone else's add: a known address is the person it names, its stored
-        # fields untouched; a new one is made (the intake's own find-or-create, a concurrent create included).
+        # fields untouched; a new one is made (the intake's own find-or-create, a concurrent create included). The
+        # address, the settings and the fields were all checked above, before any lookup, for every caller.
         item = {'person_id': upsert_person(table, settings, body, origin='manual', created_by=sub,
-                                           workspace=None, known_first=False)[0]}
+                                           workspace=None)[0]}
     joined = {list_id for list_id in list_ids if add_member(table, list_id, item['person_id'], sub, workspace=None)}
     if not admin:
         # What they sent, never a stored row or its id: the same answer whether the address was known or not (an

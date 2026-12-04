@@ -63,7 +63,6 @@
     "addMember": "목록에 추가",
     "removeMember": "이 목록에서 {{name}} 제거",
     "addResult": "추가됨: {{added, number}} · 이미 목록에 있음: {{already, number}} · 새로 등록된 사람: {{created, number}}",
-    "addAccepted": "현재 목록에 있음: {{accepted, number}}",
     "addManyAssistant": "AI 어시스턴트로 여러 명 추가",
     "addManyHint": "이름과 이메일 목록을 붙여 넣으세요. 어시스턴트가 카드에 표시하면 확인 후 승인하면 됩니다.",
     "assistantDraft": "다음 사람들을 {{name}} 목록에 추가해 줘:",

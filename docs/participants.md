@@ -55,7 +55,7 @@ the project read is an administrator's.
 | GET | `/participants/projects/{project_id}` | **admin** (read) | `{lists, people, reach}`. `reach` = distinct active people across the linked lists and people. |
 | POST | `/participants/projects/{project_id}` | edit | `{list_ids?, person_ids?, people?}` → an administrator's: the GET shape + `created`, `rejected`; anyone else's `{accepted, rejected}` (the email probes, below) |
 | DELETE | `/participants/projects/{project_id}/lists/{list_id}`, `/people/{person_id}` | edit | `{success: true}` |
-| POST | `/participants/asks` | any (edit when `project_id`) | `{project_id?, list_ids?, person_ids?, subject (≤ 160), message (≤ 4000), link: {kind: 'form', form_id} \| {kind: 'url', url}}` → 202 `{ask}` (without its `counts` to anyone but an administrator when it names lists: the email probes) |
+| POST | `/participants/asks` | any (edit when `project_id`) | `{project_id?, list_ids?, person_ids?, subject (≤ 160), message (≤ 4000), link: {kind: 'form', form_id} \| {kind: 'url', url}}` → 202 `{ask}` (without its `counts` to anyone but an administrator when it names lists, which must be their own: the email probes) |
 | GET | `/participants/asks?project_id=` | **admin** (read) | `{asks}` (newest first, ≤ 200) |
 | GET | `/participants/asks/{ask_id}` | **admin** (read) | `{ask, recipients: [{person_id, email, name, status, sent_at, responded_at, error}]}` |
 | POST | `/unsubscribe` | **public** | `{token}` or `?t=` → always 200 `{success: true}` |
@@ -67,22 +67,33 @@ resolves to that person, unsubscribed or not; they stay a member and are skipped
 of the deployment's people. A known address and a new one get the same status and the same body:
 - the people POST answers what was sent (no stored row, no id, never the 409); a known address joins the lists named,
   and the fields sent for it are not stored (its stored ones stay: the person is the deployment's);
-- an add or a project link answers only how many distinct people went ahead (`accepted`) and what was refused;
+- an add or a project link answers only how many went ahead (`accepted`: the distinct person ids plus the distinct
+  addresses taken, never merged with each other, so an id beside its own address counts two) and what was refused;
 - an external address is refused whether it is known or not, so anyone else can no longer add a known external person
   (an administrator's add still takes a known external person whatever the settings; a new external address is
   refused for an administrator too while outside people are off);
 - an ask naming lists answers no recipients' count, and anyone else's ask is refused (`no_recipients`) and capped
   (`sender_daily_cap`, `daily_cap`) on the people it names, active or not, so a list holding one known, unsubscribed
-  address answers as one holding a new address (the send still skips the unsubscribed).
+  address answers as one holding a new address (the send still skips the unsubscribed, and charges the sender's own
+  daily count for the skip as for a send, so that count never tells who was skipped);
+- an ask may name only the lists its sender made: another's list is answered as an unknown one (`404`), so its size
+  cannot be measured through `too_many_recipients` (a project's editor who is not an administrator asks a linked
+  list they did not make the same way).
 
 An administrator's answers are unchanged. Left as they are, written down: an ask naming only empty lists is refused
 (`no_recipients`), which tells a sender that the lists they named are empty, not whether an email is known; and a
-request that races an erasure or a concurrent create, or the time a write takes, can still differ; and the sender's
-own daily count (`SENDER#{sub}`) advances only for the recipients actually emailed, so a sender who asks their own
-list of one address and then fills their cap can learn, at most once a day and by sending real emails, whether
-it was skipped as unsubscribed (a follow-up: charge a capped sender for a skipped recipient too).
+request that races an erasure or a concurrent create, or the time a write takes, can still differ; and the
+deployment's own daily count (`SENDCOUNT#{day}`) counts only what was sent. Decided, for the next releases: on a
+quiet day near the deployment's cap, that count can still tell a skip from a send through `daily_cap` (charging the
+deployment's count for a non-administrator's skip too would close it); and a list's members and an ask's recipients
+still merge a `person_id` with that person's own address, so a caller who holds a person id (the people POST
+answered a new person's id to anyone until 7.276.00) can test an address against it through an ask's recipient
+limits: `person_ids` from anyone but an administrator are refused in the next release (voc-lead, 2026-12-04).
+And a skip is charged to its sender even when the deployment's cap then refuses the send, where a refused send gives
+the sender's claim back (only when the deployment's cap fills between the ask and its send).
 
-Ask refusals: `409 email_not_configured`, `400 no_recipients` (nobody active; for anyone but an
+Ask refusals: `404 List not found` (an unknown list, or for anyone but an administrator, another's),
+`409 email_not_configured`, `400 no_recipients` (nobody active; for anyone but an
 administrator, nobody named: the email probes), `400 too_many_recipients`
 (more than 500 after de-duplication), `400 form_not_found`, `429 daily_cap` (today's sends plus the active
 recipients, for anyone but an administrator every named one, would pass the cap; logged at info level, it is not a fault).

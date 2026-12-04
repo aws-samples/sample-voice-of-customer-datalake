@@ -153,7 +153,7 @@ def create_person(table: Any, *, email: str, email_lc: str, fields: Mapping[str,
 
 
 def upsert_person(table: Any, settings: Mapping[str, Any], raw: Mapping[str, Any], *, origin: str,
-                  created_by: str, workspace: WorkspaceScope | None, known_first: bool = True) -> tuple[str, bool]:
+                  created_by: str, workspace: WorkspaceScope | None) -> tuple[str, bool]:
     """``(person_id, created)`` for the email in ``raw``: the known person, else a new one.
 
     ValueError(reason) when the address is invalid or a NEW external person is not allowed
@@ -163,16 +163,8 @@ def upsert_person(table: Any, settings: Mapping[str, Any], raw: Mapping[str, Any
     person in a workspace is refused (``NotPerWorkspaceError``, ``PARTICIPANT_SETTINGS_STORE``) until the settings move
     into their workspace (an erasure by email reaches a workspace's people since 7.72.00, the project plan's 3g2, so
     only that move is left); an existing person of the workspace is still returned.
-
-    ``known_first`` False (a caller who may not read the deployment's people, the email probes): the fields are
-    validated and the settings asked before the address is looked up, so an invalid field or an external address is
-    refused whether the address is known or not, and the answer never tells which.
     """
     email, email_lc = normalize_email(raw.get('email'))
-    if not known_first:
-        person_fields(raw)
-        if not may_add_person(settings, email_lc):
-            raise ValueError(REASON_EXTERNAL)
     existing = find_person_id(table, email_lc, workspace=workspace)
     if existing:
         return existing, False

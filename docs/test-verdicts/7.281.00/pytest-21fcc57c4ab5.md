@@ -1,0 +1,98 @@
+---
+item: 7.281.00
+test: voc-datalake/lambda/api/test/test_participants_email_probes.py::test_an_ask_naming_another_users_list_is_answered_as_an_unknown_list
+digest: 980ec1f564c507f46d57e637b34179d384620fe5c91da9f0c3bf80101b8e4a42
+verdict: ACCEPT
+evaluator: voc-eval/201
+author: voc-mp-e/author
+sha: 1f718b081
+tree: a27be7a5056859585c40ea0d4aa7422a49078ded
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+7.276.00's email-probe follow-ups: an ask naming a list another user made is answered as an unknown list; `accepted` counts a person id and its own address apart, as any two; a capped sender's skipped (unsubscribed) recipient is charged on their own count, as an emailed one is.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/api/test/test_participants_email_probes.py::test_an_ask_naming_another_users_list_is_answered_as_an_unknown_list
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake` was made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 1f718b081, the carry's base.
+
+## Break
+
+An ask naming another user's list is taken (its size measurable against the sender's cap).
+
+```diff
+diff --git a/voc-datalake/lambda/shared/participants_ask_routes.py b/voc-datalake/lambda/shared/participants_ask_routes.py
+--- a/voc-datalake/lambda/shared/participants_ask_routes.py
++++ b/voc-datalake/lambda/shared/participants_ask_routes.py
+@@ -199,8 +199,7 @@
+     list_ids = id_list(body.get('list_ids'), 'list_ids', LIST_PREFIX, MAX_LIST_IDS)
+     person_ids = id_list(body.get('person_ids'), 'person_ids', PERSON_PREFIX, MAX_RECIPIENTS)
+     lists = get_lists(table, list_ids, workspace=None)
+-    if len(lists) != len(list_ids) or (owner is not None and any(item.get('created_by') != owner
+-                                                                 for item in lists.values())):
++    if len(lists) != len(list_ids):
+         raise NotFoundError(LIST_NOT_FOUND)
+     ordered: dict[str, None] = {}
+     for list_id in list_ids:
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_participants_email_probes.py F         [100%]
+voc-datalake/lambda/api/test/test_participants_email_probes.py:162: in test_an_ask_naming_another_users_list_is_answered_as_an_unknown_list
+E   AssertionError: assert (400, {'succe..._recipients'}) == (404, {'succe...t not found'})
+E     
+E     At index 0 diff: 400 != 404
+E     Use -v to get more diff
+FAILED voc-datalake/lambda/api/test/test_participants_email_probes.py::test_an_ask_naming_another_users_list_is_answered_as_an_unknown_list
+========================= 1 failed, 1 warning in 0.68s =========================
+```
+
+## Green
+
+After `participants_ask_routes.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
+========================= 1 passed, 1 warning in 0.65s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
+========================= 1 passed, 1 warning in 0.63s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
+========================= 1 passed, 1 warning in 0.63s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** An ask naming another users list is answered as an unknown list.
+- **Real path.** The real participants routes (`shared/participants_routes.py`, `participants_ask_routes.py`), the intake, the store and the send's charge through the API handler, over the suite's in-memory tables; nothing of the rule under test mocked.
+- **Not a tautology.** The expected statuses and bodies are the test's literals over its own fixtures (a known and a new address), not values computed.
+- **Fails on the break.** With the break (an ask naming another user's list is taken (its size measurable against the sender's cap)), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/201 on voc-lead's carry of voc-mp-e's 7.276.00 follow-ups as 7.281.00 (tree 02093e81, at 1f718b081): the first record of this test. The Break, Red and Green above are this run's.
+- **Judged** by voc-eval/201 on voc-lead's carry of voc-mp-e's 7.276.00 follow-ups as 7.281.00 (tree a27be7a5, at 1f718b081): the first record of this test. The Break, Red and Green above are this run's. Recorded again on a27be7a5 after the landing lint fixes in its file (the same breaks).

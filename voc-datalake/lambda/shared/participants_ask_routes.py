@@ -137,7 +137,7 @@ def post_project_participants(project_id: str):
     # already a person: the email probes)
     if admin:
         return {**_project_view(table, project_id), 'created': intake.created, 'rejected': intake.rejected}
-    return {'accepted': len(intake.person_ids), 'rejected': intake.rejected}
+    return {'accepted': intake.accepted, 'rejected': intake.rejected}
 
 
 @app.delete('/participants/projects/<project_id>/lists/<list_id>')
@@ -192,11 +192,15 @@ def _ask_link(raw: object, api_base: str) -> dict[str, str]:
     return {'kind': 'url', 'url': url}
 
 
-def _recipients(table: Any, body: Mapping[str, Any]) -> list[str]:
-    """Every person of the named lists plus the named people, de-duplicated (lists first)."""
+def _recipients(table: Any, body: Mapping[str, Any], owner: str | None) -> list[str]:
+    """Every person of the named lists plus the named people, de-duplicated (lists first). ``owner`` (anyone but an
+    administrator, the email probes): only the lists that caller created count, another's is answered as an unknown
+    one, so its size cannot be measured through ``too_many_recipients`` against the sender's cap."""
     list_ids = id_list(body.get('list_ids'), 'list_ids', LIST_PREFIX, MAX_LIST_IDS)
     person_ids = id_list(body.get('person_ids'), 'person_ids', PERSON_PREFIX, MAX_RECIPIENTS)
-    if len(get_lists(table, list_ids, workspace=None)) != len(list_ids):
+    lists = get_lists(table, list_ids, workspace=None)
+    if len(lists) != len(list_ids) or (owner is not None and any(item.get('created_by') != owner
+                                                                 for item in lists.values())):
         raise NotFoundError(LIST_NOT_FOUND)
     ordered: dict[str, None] = {}
     for list_id in list_ids:
@@ -242,14 +246,14 @@ def post_ask():
     event = _event()
     fields = _ask_fields(body, event)
     table = _table()
-    recipients = _recipients(table, body)
+    sender = get_caller_subject(event)  # never empty: it raises AuthorizationError without a sub
+    admin = may_read_participants(event)
+    recipients = _recipients(table, body, None if admin else sender)
     people = get_people(table, recipients, workspace=None)
     if any(pid not in people for pid in body.get('person_ids') or ()):
         raise NotFoundError(PERSON_NOT_FOUND)
     recipients = [pid for pid in recipients if pid in people]
     active = sum(1 for pid in recipients if is_active(people[pid]))
-    sender = get_caller_subject(event)  # never empty: it raises AuthorizationError without a sub
-    admin = may_read_participants(event)
     # The per-sender cap holds any signed-in user's asks to 50 emails a day; an administrator, who
     # already sets the deployment's own daily cap, is bounded by that cap only.
     capped_sender = '' if admin else sender

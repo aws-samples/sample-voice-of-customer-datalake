@@ -1,12 +1,12 @@
 ---
 item: 7.276.00
 test: voc-datalake/frontend/src/pages/Participants/AddResultNotice.test.tsx::AddResultNotice > says an administrator’s added, already and new counts
-digest: 8f4722d85a5a1752f79f7bbb71bc637fe2c6b5fd0e3bdbd28ca1bb23759eddb2
+digest: ada5ffdece573bd3935113da763ef4828fbb14e8df8d0a4a580242ef442b530c
 verdict: ACCEPT
-evaluator: voc-eval/194
+evaluator: voc-eval/201
 author: voc-mp-e/author
-sha: 33fa45225
-tree: 74215924c91b5914d12e400c0c39b8ec2464a23f
+sha: 1f718b081
+tree: 02093e812b8e8fe83dd9f6a400ba2cfea0885094
 checks:
   tests_item: true
   real_path: true
@@ -30,34 +30,34 @@ Every run below is this command (the three green runs with `--reporter=verbose` 
 
 ## Break
 
-The notice shows only the on-the-list count, an administrator's too.
+The administrator's notice says the added count as already there, and the already count as added.
 
 ```diff
 diff --git a/voc-datalake/frontend/src/pages/Participants/AddResultNotice.tsx b/voc-datalake/frontend/src/pages/Participants/AddResultNotice.tsx
 --- a/voc-datalake/frontend/src/pages/Participants/AddResultNotice.tsx
 +++ b/voc-datalake/frontend/src/pages/Participants/AddResultNotice.tsx
-@@ -10,7 +10,7 @@
- 
- export default function AddResultNotice({ result }: Readonly<{ result: AddMembersResult }>) {
+@@ -12,7 +12,7 @@
    const { t } = useTranslation('participants')
--  const outcome = 'accepted' in result
-+  const outcome = true
-     ? t('lists.addAccepted', { accepted: result.accepted })
-     : t('lists.addResult', { added: result.added, already: result.already, created: result.created })
    return (
+     <div role="status" className="rounded-md border border-border bg-bg-accent p-2 text-xs text-text space-y-1">
+-      <p>{t('lists.addResult', { added: result.added, already: result.already, created: result.created })}</p>
++      <p>{t('lists.addResult', { added: result.already, already: result.added, created: result.created })}</p>
+       {result.rejected.length === 0 ? null : (
+         <ul className="space-y-0.5 text-danger">
+           {result.rejected.map((entry) => (
 ```
 
 ## Red
 
 ```
-     × says an administrator’s added, already and new counts 71ms
+     × says an administrator’s added, already and new counts 86ms
  Test Files  1 failed (1)
-      Tests  1 failed | 1 skipped (2)
+      Tests  1 failed (1)
  FAIL  src/pages/Participants/AddResultNotice.test.tsx > AddResultNotice > says an administrator’s added, already and new counts
 Error: expect(element).toHaveTextContent()
 Expected element to have text content:
 Received:
- ❯ src/pages/Participants/AddResultNotice.test.tsx:13:40
+ ❯ src/pages/Participants/AddResultNotice.test.tsx:11:40
 ```
 
 The failure is the test's own expectation, shown above.
@@ -67,21 +67,21 @@ The failure is the test's own expectation, shown above.
 After `AddResultNotice.tsx` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/pages/Participants/AddResultNotice.test.tsx > AddResultNotice > says an administrator’s added, already and new counts 83ms
+ ✓ src/pages/Participants/AddResultNotice.test.tsx > AddResultNotice > says an administrator’s added, already and new counts 85ms
  Test Files  1 passed (1)
-      Tests  1 passed | 1 skipped (2)
+      Tests  1 passed | 0 skipped (1)
 ```
 
 ```
- ✓ src/pages/Participants/AddResultNotice.test.tsx > AddResultNotice > says an administrator’s added, already and new counts 78ms
+ ✓ src/pages/Participants/AddResultNotice.test.tsx > AddResultNotice > says an administrator’s added, already and new counts 82ms
  Test Files  1 passed (1)
-      Tests  1 passed | 1 skipped (2)
+      Tests  1 passed | 0 skipped (1)
 ```
 
 ```
- ✓ src/pages/Participants/AddResultNotice.test.tsx > AddResultNotice > says an administrator’s added, already and new counts 78ms
+ ✓ src/pages/Participants/AddResultNotice.test.tsx > AddResultNotice > says an administrator’s added, already and new counts 85ms
  Test Files  1 passed (1)
-      Tests  1 passed | 1 skipped (2)
+      Tests  1 passed | 0 skipped (1)
 ```
 
 ## Reasons
@@ -90,6 +90,6 @@ After `AddResultNotice.tsx` was copied back and compared byte-identical to the s
 - **Real path.** The real wire normalizer (`api/participantsSchema.ts`), the assistant's add executor and the page's AddResultNotice, rendered with the suite's test providers, the server's answer given as the test says; nothing of the rule under test mocked.
 - **Not a tautology.** The expected texts and states are literals of the test, read from the DOM or the rules'
   answer, not values the code under test computed.
-- **Fails on the break.** With the break (the notice shows only the on-the-list count, an administrator's too), the test fails at its own assertion.
+- **Fails on the break.** With the break (the administrator's notice says the added count as already there, and the already count as added), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.

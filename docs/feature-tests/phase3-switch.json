@@ -9526,9 +9526,9 @@
           "file": "voc-datalake/frontend/src/pages/Participants/ParticipantsReadFailed.test.tsx",
           "name": "ParticipantsReadFailed > says a refused read is the administrators, with no retry",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/194",
-          "accepted_at": "33fa45225",
-          "digest": "35c97886964de6aa9b7ec53e38ae55dc984304bdd36e3ee64fbb64ca490a297b",
+          "accepted_by": "voc-eval/201",
+          "accepted_at": "1f718b081",
+          "digest": "11e072f9662493ac6b3b55c3f05e6c0a052c0247ebf191740fed567c9a023dab",
           "verdict": "docs/test-verdicts/7.235.00/vitest-9f2d839281eb.md",
           "rejections": []
         },
@@ -9538,9 +9538,9 @@
           "file": "voc-datalake/frontend/src/pages/Participants/ParticipantsReadFailed.test.tsx",
           "name": "ParticipantsReadFailed > offers a retry for any other failure",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/194",
-          "accepted_at": "33fa45225",
-          "digest": "35c97886964de6aa9b7ec53e38ae55dc984304bdd36e3ee64fbb64ca490a297b",
+          "accepted_by": "voc-eval/201",
+          "accepted_at": "1f718b081",
+          "digest": "11e072f9662493ac6b3b55c3f05e6c0a052c0247ebf191740fed567c9a023dab",
           "verdict": "docs/test-verdicts/7.235.00/vitest-196b06cd7bc7.md",
           "rejections": []
         },
@@ -15857,9 +15857,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_adding_a_known_person_answers_as_adding_a_new_one",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/195",
-          "accepted_at": "33fa45225",
-          "digest": "279a27b07c7ba4c7eea79e6f2cc3cf56f6c2ece21958de5d43a74dbf066b9c6f",
+          "accepted_by": "voc-eval/201",
+          "accepted_at": "1f718b081",
+          "digest": "980ec1f564c507f46d57e637b34179d384620fe5c91da9f0c3bf80101b8e4a42",
           "verdict": "docs/test-verdicts/7.276.00/pytest-c8421c8396a2.md",
           "rejections": []
         },
@@ -15867,9 +15867,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_adding_members_answers_alike_for_known_and_new_people",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/195",
-          "accepted_at": "33fa45225",
-          "digest": "279a27b07c7ba4c7eea79e6f2cc3cf56f6c2ece21958de5d43a74dbf066b9c6f",
+          "accepted_by": "voc-eval/201",
+          "accepted_at": "1f718b081",
+          "digest": "980ec1f564c507f46d57e637b34179d384620fe5c91da9f0c3bf80101b8e4a42",
           "verdict": "docs/test-verdicts/7.276.00/pytest-56b7ab24756b.md",
           "rejections": []
         },
@@ -15877,9 +15877,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_repeated_address_counts_once_known_or_new",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/195",
-          "accepted_at": "33fa45225",
-          "digest": "279a27b07c7ba4c7eea79e6f2cc3cf56f6c2ece21958de5d43a74dbf066b9c6f",
+          "accepted_by": "voc-eval/201",
+          "accepted_at": "1f718b081",
+          "digest": "980ec1f564c507f46d57e637b34179d384620fe5c91da9f0c3bf80101b8e4a42",
           "verdict": "docs/test-verdicts/7.276.00/pytest-3469cb9dbfdb.md",
           "rejections": []
         },
@@ -15887,9 +15887,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_linking_people_to_a_project_answers_alike_for_known_and_new_people",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/195",
-          "accepted_at": "33fa45225",
-          "digest": "279a27b07c7ba4c7eea79e6f2cc3cf56f6c2ece21958de5d43a74dbf066b9c6f",
+          "accepted_by": "voc-eval/201",
+          "accepted_at": "1f718b081",
+          "digest": "980ec1f564c507f46d57e637b34179d384620fe5c91da9f0c3bf80101b8e4a42",
           "verdict": "docs/test-verdicts/7.276.00/pytest-f70fd07f8729.md",
           "rejections": []
         },
@@ -15897,9 +15897,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_an_external_address_is_refused_alike_known_or_not",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/195",
-          "accepted_at": "33fa45225",
-          "digest": "279a27b07c7ba4c7eea79e6f2cc3cf56f6c2ece21958de5d43a74dbf066b9c6f",
+          "accepted_by": "voc-eval/201",
+          "accepted_at": "1f718b081",
+          "digest": "980ec1f564c507f46d57e637b34179d384620fe5c91da9f0c3bf80101b8e4a42",
           "verdict": "docs/test-verdicts/7.276.00/pytest-503e6c0b9c5a.md",
           "rejections": []
         },
@@ -15907,9 +15907,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_new_ask_naming_a_list_answers_no_count_to_a_non_administrator",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/195",
-          "accepted_at": "33fa45225",
-          "digest": "279a27b07c7ba4c7eea79e6f2cc3cf56f6c2ece21958de5d43a74dbf066b9c6f",
+          "accepted_by": "voc-eval/201",
+          "accepted_at": "1f718b081",
+          "digest": "980ec1f564c507f46d57e637b34179d384620fe5c91da9f0c3bf80101b8e4a42",
           "verdict": "docs/test-verdicts/7.276.00/pytest-1d4704fe06ff.md",
           "rejections": []
         },
@@ -15917,9 +15917,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_an_ask_to_a_known_unsubscribed_address_answers_as_one_to_a_new_address",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/195",
-          "accepted_at": "33fa45225",
-          "digest": "279a27b07c7ba4c7eea79e6f2cc3cf56f6c2ece21958de5d43a74dbf066b9c6f",
+          "accepted_by": "voc-eval/201",
+          "accepted_at": "1f718b081",
+          "digest": "980ec1f564c507f46d57e637b34179d384620fe5c91da9f0c3bf80101b8e4a42",
           "verdict": "docs/test-verdicts/7.276.00/pytest-da1375faf4cb.md",
           "rejections": []
         },
@@ -15927,9 +15927,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_an_administrator_still_sees_what_is_known",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/195",
-          "accepted_at": "33fa45225",
-          "digest": "279a27b07c7ba4c7eea79e6f2cc3cf56f6c2ece21958de5d43a74dbf066b9c6f",
+          "accepted_by": "voc-eval/201",
+          "accepted_at": "1f718b081",
+          "digest": "980ec1f564c507f46d57e637b34179d384620fe5c91da9f0c3bf80101b8e4a42",
           "verdict": "docs/test-verdicts/7.276.00/pytest-5fb3a377a1eb.md",
           "rejections": []
         },
@@ -15963,31 +15963,19 @@
           "file": "voc-datalake/frontend/src/pages/Participants/AddResultNotice.test.tsx",
           "name": "AddResultNotice > says an administrator’s added, already and new counts",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/194",
-          "accepted_at": "33fa45225",
-          "digest": "8f4722d85a5a1752f79f7bbb71bc637fe2c6b5fd0e3bdbd28ca1bb23759eddb2",
+          "accepted_by": "voc-eval/201",
+          "accepted_at": "1f718b081",
+          "digest": "ada5ffdece573bd3935113da763ef4828fbb14e8df8d0a4a580242ef442b530c",
           "verdict": "docs/test-verdicts/7.276.00/vitest-28b296c2bc86.md",
-          "rejections": []
-        },
-        {
-          "runner": "vitest",
-          "suite": "frontend",
-          "file": "voc-datalake/frontend/src/pages/Participants/AddResultNotice.test.tsx",
-          "name": "AddResultNotice > says only how many are on the list now for anyone else, with each refused address",
-          "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/194",
-          "accepted_at": "33fa45225",
-          "digest": "8f4722d85a5a1752f79f7bbb71bc637fe2c6b5fd0e3bdbd28ca1bb23759eddb2",
-          "verdict": "docs/test-verdicts/7.276.00/vitest-737a431db67e.md",
           "rejections": []
         },
         {
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_an_invalid_field_is_refused_alike_known_or_not",
           "written_by": "voc-lead-3h/b4wland",
-          "accepted_by": "voc-eval/195",
-          "accepted_at": "33fa45225",
-          "digest": "279a27b07c7ba4c7eea79e6f2cc3cf56f6c2ece21958de5d43a74dbf066b9c6f",
+          "accepted_by": "voc-eval/201",
+          "accepted_at": "1f718b081",
+          "digest": "980ec1f564c507f46d57e637b34179d384620fe5c91da9f0c3bf80101b8e4a42",
           "verdict": "docs/test-verdicts/7.276.00/pytest-905201837459.md",
           "rejections": []
         }
@@ -15996,10 +15984,10 @@
       "exemption": {
         "layer": "e2e",
         "kind": "live-only",
-        "reason": "What this item changes is the answer a non-administrator's write gets (POST /participants/people, a list's members, a project's link, a new ask), and the web pages that read those answers today are an administrator's (the Participants page; the ask composer and the project's participants panel read only the administrator's answer), so no page flow shows a non-administrator's answer; the dev mock's copy is pinned by its node test (mock-participants-probes.test.mjs), the shapes and the assistant card at unit level, and the routes by test_participants_email_probes.py through the real handler. A live check closes it: on b- after a deploy that holds it, a non-administrator (a test user) adds a known and a new address to a list, a person and a project link, and sends an ask naming a list, and each pair answers alike (status and body but the address), no counts; an administrator still gets the 409 and added/already/created; nothing kept from the run.",
+        "reason": "What this item changes is the answer a non-administrator's write gets (POST /participants/people, a list's members, a project's link, a new ask), and the web pages that read those answers today are an administrator's (the Participants page; the ask composer and the project's participants panel read only the administrator's answer), so no page flow shows a non-administrator's answer; the shapes and the assistant card are pinned at unit level, and the routes by test_participants_email_probes.py through the real handler. A live check closes it: on b- after a deploy that holds it, a non-administrator (a test user) adds a known and a new address to a list, a person and a project link, and sends an ask naming a list, and each pair answers alike (status and body but the address), no counts; an administrator still gets the 409 and added/already/created; nothing kept from the run.",
         "proposed_by": "voc-lead-3h/b4wland",
-        "reviewed_by": "voc-eval/194",
-        "reviewed_at": "33fa45225"
+        "reviewed_by": "voc-eval/201",
+        "reviewed_at": "1f718b081"
       }
     },
     {
@@ -16235,6 +16223,53 @@
           "accepted_at": "231762b3c",
           "digest": "738f8b96faf8f500352b6fb4c1d5e1d8d0fdbff3c676ccb1980e49545adc2d00",
           "verdict": "docs/test-verdicts/7.280.00/vitest-35fe4dc0adfa.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.281.00",
+      "aliases": [
+        "7.281.0"
+      ],
+      "title": "7.276.00's follow-ups (the email probes): three more ways a non-administrator could tell a known address from a new one are closed (in accepted, an ask's lists and the sender's own count), one more i…",
+      "source": {
+        "changelog": "7.281.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_an_ask_naming_another_users_list_is_answered_as_an_unknown_list",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/201",
+          "accepted_at": "1f718b081",
+          "digest": "980ec1f564c507f46d57e637b34179d384620fe5c91da9f0c3bf80101b8e4a42",
+          "verdict": "docs/test-verdicts/7.281.00/pytest-21fcc57c4ab5.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_person_id_beside_its_own_address_counts_as_beside_another",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/201",
+          "accepted_at": "1f718b081",
+          "digest": "980ec1f564c507f46d57e637b34179d384620fe5c91da9f0c3bf80101b8e4a42",
+          "verdict": "docs/test-verdicts/7.281.00/pytest-06497d97d42c.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_skipped_recipient_counts_on_the_senders_cap_as_an_emailed_one",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/201",
+          "accepted_at": "1f718b081",
+          "digest": "980ec1f564c507f46d57e637b34179d384620fe5c91da9f0c3bf80101b8e4a42",
+          "verdict": "docs/test-verdicts/7.281.00/pytest-7076e60b0a54.md",
           "rejections": []
         }
       ],

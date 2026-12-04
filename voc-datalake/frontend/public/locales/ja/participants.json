@@ -63,7 +63,6 @@
     "addMember": "リストに追加",
     "removeMember": "{{name}} をこのリストから外す",
     "addResult": "追加: {{added, number}} · すでにリストに登録済み: {{already, number}} · 新しく登録した人: {{created, number}}",
-    "addAccepted": "現在リストに含まれる人数: {{accepted, number}}",
     "addManyAssistant": "AI アシスタントでまとめて追加",
     "addManyHint": "名前とメールアドレスの一覧を貼り付けてください。アシスタントがカードに表示するので、内容を確認して承認します。",
     "assistantDraft": "次の人たちをリスト {{name}} に追加してください:",

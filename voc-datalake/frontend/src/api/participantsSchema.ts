@@ -173,8 +173,10 @@ export type ProjectParticipants = z.infer<typeof projectResponse>
 export type ProjectLinkResult = z.infer<typeof projectLinkResponse>
 export type AskDetail = z.infer<typeof askDetailResponse>
 export type SettingsView = z.infer<typeof settingsResponse>
+/** An administrator's answer: who was added, already there or newly created (the page's notice reads it). */
+export type AdminAddMembersResult = z.infer<typeof addMembersResponse>
 /** An administrator's `{added, already, created}`, or anyone else's `{accepted}`; both with `rejected`. */
-export type AddMembersResult = z.infer<typeof addMembersResponse> | z.infer<typeof acceptedMembersResponse>
+export type AddMembersResult = AdminAddMembersResult | z.infer<typeof acceptedMembersResponse>
 export type FormOption = z.infer<typeof formsResponse>['forms'][number]
 
 /** A response that must carry its record: a missing or id-less one is an error, not a blank record. */

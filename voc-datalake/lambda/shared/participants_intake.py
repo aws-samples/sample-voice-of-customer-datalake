@@ -16,9 +16,18 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final
 
-from shared.engagement_common import id_list
+from shared.engagement_common import id_list, normalize_email
 from shared.exceptions import NotFoundError, ValidationError
-from shared.participants_store import PERSON_NOT_FOUND, PERSON_PREFIX, REASON_INVALID_EMAIL, get_people, upsert_person
+from shared.participants_settings import may_add_person
+from shared.participants_store import (
+    PERSON_NOT_FOUND,
+    PERSON_PREFIX,
+    REASON_EXTERNAL,
+    REASON_INVALID_EMAIL,
+    get_people,
+    person_fields,
+    upsert_person,
+)
 from shared.ws_repo import WorkspaceScope
 
 MAX_PEOPLE_PER_REQUEST: Final = 200
@@ -32,6 +41,10 @@ class Intake:
     person_ids: list[str] = field(default_factory=list)
     created: int = 0
     rejected: list[dict[str, str]] = field(default_factory=list)
+    #: What went ahead as the caller sent it (the email probes, for anyone but an administrator): the distinct
+    #: ``person_ids`` plus the distinct addresses taken, never merged with each other, so a person id sent beside its
+    #: own address counts two, as it does beside any other (``person_ids`` merges them: who the address is).
+    accepted: int = 0
 
 
 def _new_people(body: Mapping[str, Any]) -> list[Mapping[str, Any]]:
@@ -48,6 +61,16 @@ def _rejected(entry: Mapping[str, Any], reason: str) -> dict[str, str]:
     return {'email': email.strip()[:MAX_REJECTED_EMAIL_CHARS] if isinstance(email, str) else '', 'reason': reason}
 
 
+def _checked_before_lookup(settings: Mapping[str, Any], entry: Mapping[str, Any]) -> None:
+    """(the email probes) What a caller who may not read the deployment's people is refused before the address is
+    looked up, so the answer never tells whether it is known: an invalid address or external one (ValueError, the
+    entry rejected), an invalid field (ValidationError, the request's 400)."""
+    _, email_lc = normalize_email(entry.get('email'))
+    person_fields(entry)
+    if not may_add_person(settings, email_lc):
+        raise ValueError(REASON_EXTERNAL)
+
+
 def client_origin(body: Mapping[str, Any]) -> str:
     """The body's ``origin`` (default ``manual``); 400 for anything outside CLIENT_ORIGINS."""
     origin = body.get('origin', 'manual')
@@ -59,7 +82,9 @@ def client_origin(body: Mapping[str, Any]) -> str:
 def collect_people(table: Any, settings: Mapping[str, Any], body: Mapping[str, Any], *, created_by: str,
                    workspace: WorkspaceScope | None, known_first: bool = True) -> Intake:
     """Resolve ``person_ids`` (404 for an unknown one) and ``people`` (created as needed, with the body's
-    ``origin``), de-duplicated; in ``workspace`` when given (the people of that workspace only)."""
+    ``origin``), de-duplicated; in ``workspace`` when given (the people of that workspace only). ``known_first`` False
+    (anyone but an administrator, the email probes): each new entry is checked before its address is looked up
+    (``_checked_before_lookup``)."""
     origin = client_origin(body)
     person_ids = id_list(body.get('person_ids'), 'person_ids', PERSON_PREFIX, MAX_PEOPLE_PER_REQUEST)
     new_people = _new_people(body)
@@ -68,14 +93,19 @@ def collect_people(table: Any, settings: Mapping[str, Any], body: Mapping[str, A
     if person_ids and len(get_people(table, person_ids, workspace=workspace)) != len(person_ids):
         raise NotFoundError(PERSON_NOT_FOUND)
     intake = Intake(person_ids=list(person_ids))
+    taken: set[str] = set()
     for entry in new_people:
         try:
+            if not known_first:
+                _checked_before_lookup(settings, entry)
             person_id, created = upsert_person(table, settings, entry, origin=origin, created_by=created_by,
-                                               workspace=workspace, known_first=known_first)
+                                               workspace=workspace)
         except ValueError as exc:
             intake.rejected.append(_rejected(entry, str(exc) or REASON_INVALID_EMAIL))
             continue
         intake.created += int(created)
+        taken.add(normalize_email(entry.get('email'))[1])
         if person_id not in intake.person_ids:
             intake.person_ids.append(person_id)
+    intake.accepted = len(set(person_ids)) + len(taken)
     return intake

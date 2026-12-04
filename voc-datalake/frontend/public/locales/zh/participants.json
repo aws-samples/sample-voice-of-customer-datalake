@@ -63,7 +63,6 @@
     "addMember": "添加到列表",
     "removeMember": "将 {{name}} 从此列表中移除",
     "addResult": "已添加：{{added, number}} · 已在列表中：{{already, number}} · 新建人员：{{created, number}}",
-    "addAccepted": "现已在列表中：{{accepted, number}}",
     "addManyAssistant": "使用 AI 助手批量添加",
     "addManyHint": "粘贴姓名和邮箱列表，助手会将其显示在卡片上，供您确认批准。",
     "assistantDraft": "将以下人员添加到列表 {{name}}：",

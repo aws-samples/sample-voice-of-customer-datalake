@@ -301,6 +301,16 @@ def claim_send(table: Any, cap: int, sender: str) -> str | None:
     return DAILY_CAP_REFUSAL
 
 
+def charge_sender(table: Any, sender: str) -> None:
+    """Count one recipient against ``sender``'s own cap without sending (the email probes): a capped sender's skipped
+    recipient (an unsubscribed person) is charged as an emailed one is, so the sender's own count, which their next
+    ask meets as ``sender_daily_cap``, never tells who on their list is unsubscribed. The deployment's count is left
+    alone (nothing was sent). At the cap it counts nothing more, as a refused send does."""
+    if sender:
+        now = _today()
+        _claim(table, _sender_count_key(now.date().isoformat(), sender), PER_SENDER_DAILY_CAP, now)
+
+
 def _give_back(table: Any, sender_key: Mapping[str, str]) -> None:
     """Undo one sender claim; a failure only leaves that sender one email short today (logged)."""
     try:

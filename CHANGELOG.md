@@ -18,6 +18,66 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.281.00] - 2026-12-04
+
+7.276.00's follow-ups (the email probes): three more ways a non-administrator could tell a known address from a new
+one are closed (in `accepted`, an ask's lists and the sender's own count), the refusal of `person_ids` from anyone
+but an administrator is decided for the next release, and what 7.276.00 added that nothing reads is taken out
+again.
+
+### Fixed
+
+- **An ask may name only its sender's own lists** (`lambda/shared/participants_ask_routes.py` `_recipients`): for anyone
+  but an administrator, another's list is answered as an unknown one (404 `List not found`). With a list id, its size
+  could be measured through `too_many_recipients` against the sender's cap, and so whether an address was on it. A
+  project's editor who is not an administrator asks a linked list they did not make the same way.
+- **`accepted` counts what was sent** (`participants_intake.py` `Intake.accepted`): the distinct person ids plus the
+  distinct addresses taken, never merged with each other. It merged a person id with that person's own address, so an
+  id and an address told whether they were the same person. The merge itself stays where it belongs (a list's
+  members, an ask's recipients), and an ask's recipient limits can still show it: see the follow-ups.
+- **A skipped recipient counts on its sender's own cap** (`participants_asks.py` `charge_sender`,
+  `participants_send.py`): a capped sender's unsubscribed recipient is charged as an emailed one is, so the sender's
+  next `sender_daily_cap` no longer tells who on their own list was unsubscribed (a probe that cost real email, at
+  most once a day). The deployment's count still counts only what was sent; every sender's asks blur it. A skip is
+  charged even when the deployment's cap then refuses the send, where a refused send gives the sender's claim back
+  (only when that cap fills between the ask and its send); written down in the docs.
+
+### Changed
+
+- **The before-lookup rule lives in the intake** (`participants_intake.py` `_checked_before_lookup`): for anyone but an
+  administrator, each new entry's address, fields and the external rule are checked before the lookup, there and only
+  there. `upsert_person` is back to one path, without `known_first`, and the people POST no longer validates twice
+  (its own checks already run before any lookup, for every caller). An administrator's answers are unchanged.
+- **Taken out, as nothing reads them:**
+  - the list notice's non-administrator wording (`AddResultNotice.tsx`, `lists.addAccepted` in nine languages): the
+    page is an administrator's, so the notice reads the administrator's answer (`AdminAddMembersResult`);
+  - the dev mock's copy of the rule (`mock-participants.js`) and its test (`scripts/mock-participants-probes.test.mjs`,
+    out of validate.sh's mock step): the mock's caller is its administrator.
+  The schema's `{accepted}` reading and the assistant card's summary stay (the card is the shape's one reader).
+- `docs/participants.md` says so.
+
+### Tests
+
+- Red on b36240827 at their own assertions (for the evaluator to run), `api/test/test_participants_email_probes.py`:
+  another's list in an ask answered as an unknown list; a person id beside its own address counted as beside another;
+  a skipped recipient on the sender's count. The invalid-field case now reads the project back too.
+- Changed to follow: the ask-counts case uses the user's own list; `test_engagement_participants.py`'s list add counts
+  Pat's id and Pat's address as two (`accepted: 3`). The notice's non-administrator case leaves
+  `AddResultNotice.test.tsx`, and its entry (accepted, never rejected) leaves the registry with it.
+
+### Follow-ups
+
+- Decided (voc-lead, 2026-12-04), its own release next: refuse `person_ids` from anyone but an administrator
+  (members, project link, ask), with a 403 that names why. A caller who
+  holds a person id (the people POST answered a new person's id to anyone until 7.276.00, so every non-admin who
+  added people before it holds some) can test an address against it through an ask's
+  recipient limits, since a list's members and an ask's recipients merge an id with its own address. No first-party
+  client of theirs sends ids (the assistant's card sends addresses), but several tests do.
+
+**What it is not:** no change to an administrator's answers, to who may read participants, or to what an ask sends.
+
+Tenets touched: 4, 6 (TENETS.md).
+
 ## [7.280.00] - 2026-12-04
 
 The plan catalogue says what it leaves out, and the read-error rule says what the user can stop (7.273.00's

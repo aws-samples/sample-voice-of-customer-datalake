@@ -37,6 +37,7 @@ from shared.participants_asks import (
     RCPT_SENT,
     RCPT_SKIPPED,
     bump_count,
+    charge_sender,
     claim_send,
     get_ask,
     mint_response_token,
@@ -131,7 +132,12 @@ def _send_one(table: Any, ask: Mapping[str, Any], row: Mapping[str, Any], person
     if person is None:
         _settle(table, ask_id, person_id, RCPT_FAILED, 'failed', error=ERROR_ERASED)
     elif not is_active(person):
-        _settle(table, ask_id, person_id, RCPT_SKIPPED, 'skipped')
+        # (the email probes) A capped sender is charged for the skip as for a send: their own count never tells
+        # who on their list is unsubscribed. Charged only once the row is settled here, so an invocation that runs
+        # again over the same recipient never charges it twice.
+        if settle_recipient(table, ask_id, person_id, RCPT_SKIPPED):
+            bump_count(table, ask_id, 'skipped')
+            charge_sender(table, str(ask.get(CAP_SENDER_FIELD) or ''))
     elif (refusal := claim_send(table, int(settings['daily_send_cap']), str(ask.get(CAP_SENDER_FIELD) or ''))) is not None:
         _settle(table, ask_id, person_id, RCPT_FAILED, 'failed', error=refusal)
     else:

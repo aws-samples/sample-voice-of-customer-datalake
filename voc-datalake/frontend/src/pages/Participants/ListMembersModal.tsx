@@ -109,7 +109,8 @@ export default function ListMembersModal({ list, onClose }: Readonly<{ list: Par
           <h3 className="text-sm font-medium text-text">{t('lists.addOne')}</h3>
           <AddPersonForm onAdd={addOne} isPending={add.isPending} submitLabel={t('lists.addMember')} />
           {add.isError ? <p role="alert" className="text-sm text-danger">{participantErrorMessage(add.error, t)}</p> : null}
-          {result === null ? null : <AddResultNotice result={result} />}
+          {/* (the page is an administrator's, whose answer always carries `added`: anyone else's is never shown here) */}
+          {result === null || 'accepted' in result ? null : <AddResultNotice result={result} />}
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <button type="button" onClick={askAssistant} className="btn btn-secondary btn-sm">
               <Sparkles size={14} aria-hidden /> {t('lists.addManyAssistant')}
