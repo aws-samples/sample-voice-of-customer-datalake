@@ -150,7 +150,7 @@ def _category_scope(caller: Caller) -> CategoryScope:
     other category are hidden, like the reviews they were learned from. Inside a workspace, against that
     workspace's categories and restricted sources (never the deployment's: D8).
     Fails closed (ServiceError) when access cannot be verified."""
-    return scope_for_caller(caller, get_aggregates_table(), _workspace())
+    return scope_for_caller(caller, get_aggregates_table(), workspace=_workspace())
 
 
 def _reader(caller: Caller) -> tuple[CategoryScope, HiddenNames | None]:
@@ -262,7 +262,7 @@ def _categories_config() -> list[dict]:
     if aggregates is None:
         return []
     try:
-        return read_categories_config(aggregates, _workspace())
+        return read_categories_config(aggregates, workspace=_workspace())
     except ServiceError:
         return []
 

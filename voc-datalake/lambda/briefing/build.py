@@ -220,7 +220,7 @@ def build_for_user(tables: Tables, request: BuildRequest, now: datetime) -> dict
         notify_brief(request.sub, day, store.STATUS_FAILED)
         return {'outcome': 'reader_gone', 'model_calls': 0, 'cards': 0}
     scope = scope_for_caller(Caller(subject=reader.sub, is_admin=reader.is_admin, username=reader.username),
-                             tables.aggregates)
+                             tables.aggregates, workspace=None)  # deployment: the brief is the deployment's
     marker = store.feedback_marker(tables.aggregates, now)
     org = org_layer(tables, scope, now, marker)
     words = _write_for_reader(tables, reader, scope, org.cards + _personal_cards(tables, reader, scope, now),

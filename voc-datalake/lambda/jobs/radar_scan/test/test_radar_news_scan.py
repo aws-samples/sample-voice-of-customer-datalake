@@ -180,9 +180,11 @@ class TestStore:
         return ReleaseCandidate('acme', 'Acme', 'Dark mode', 's', '2026-10-20', (url,), ('t',), kind=kind, found_via=(via,))
 
     def test_a_merge_keeps_the_first_kind_and_unions_found_via(self, table):
-        store_candidate(table, self._candidate('announcement', 'feed', 'https://acme.pl/a'), UNIT, TODAY, 'now')
-        store_candidate(table, self._candidate('release', 'exa', 'https://news.example/b'), UNIT, TODAY, 'later')
-        [view] = list_releases(table, 'acme', date(2026, 1, 1), 10)
+        store_candidate(table, self._candidate('announcement', 'feed', 'https://acme.pl/a'), UNIT, TODAY, 'now',
+                        workspace=None)
+        store_candidate(table, self._candidate('release', 'exa', 'https://news.example/b'), UNIT, TODAY, 'later',
+                        workspace=None)
+        [view] = list_releases(table, 'acme', date(2026, 1, 1), 10, workspace=None)
         assert (view['kind'], view['found_via'], view['mentions']) == ('announcement', ['exa', 'feed'], 2)
 
     def test_a_record_from_before_5_42_views_as_a_release_found_on_the_web(self):
@@ -194,8 +196,8 @@ class TestStore:
                              'feature': 'Dark mode', 'release_date': '2026-10-20', 'urls': [], 'titles': [],
                              'mentions': 1, 'embedding': Binary(encode_embedding(UNIT))})
         assert store_candidate(table, self._candidate('promotion', 'feed', 'https://acme.pl/a'), UNIT, TODAY,
-                               'now') == 'merged'
-        [view] = list_releases(table, 'acme', date(2026, 1, 1), 10)
+                               'now', workspace=None) == 'merged'
+        [view] = list_releases(table, 'acme', date(2026, 1, 1), 10, workspace=None)
         assert (view['kind'], view['found_via']) == ('promotion', ['web', 'feed'])
 
 

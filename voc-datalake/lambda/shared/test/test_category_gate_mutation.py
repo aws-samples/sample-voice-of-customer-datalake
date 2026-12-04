@@ -48,7 +48,7 @@ def _table(*responses: object) -> MagicMock:
 class TestCategoriesConfigRead:
     def test_reads_the_config_key_strongly(self) -> None:
         table = _table({'Item': {**CONFIG_KEY, 'categories': [{'name': 'a'}]}})
-        assert category_gate.read_categories_config(table) == [{'name': 'a'}]
+        assert category_gate.read_categories_config(table, workspace=None) == [{'name': 'a'}]
         table.get_item.assert_called_once_with(Key=CONFIG_KEY, ConsistentRead=True)
 
     @pytest.mark.parametrize('response', [
@@ -62,19 +62,19 @@ class TestCategoriesConfigRead:
         {'Item': {'categories': 'a'}},
     ])
     def test_malformed_response_reads_as_unset(self, response: object) -> None:
-        assert category_gate.read_categories_config(_table(response)) == []
+        assert category_gate.read_categories_config(_table(response), workspace=None) == []
 
     def test_keeps_only_named_dict_entries_in_order(self) -> None:
         stored = [{'name': 'b'}, {'name': ''}, {'description': 'x'}, 'junk', {'name': 'a'}]
         table = _table({'Item': {'categories': stored}})
-        assert category_gate.read_categories_config(table) == [{'name': 'b'}, {'name': 'a'}]
+        assert category_gate.read_categories_config(table, workspace=None) == [{'name': 'b'}, {'name': 'a'}]
 
 
 
 class TestEveryFailedReadIsA500NamingItsCause:
     @pytest.mark.parametrize('failure', READ_FAILURES)
     @pytest.mark.parametrize(('read', 'message', 'log_line'), [
-        (category_gate.read_categories_config,
+        (lambda table: category_gate.read_categories_config(table, workspace=None),
          'Could not read categories. Please retry.', 'Categories config read failed'),
         (lambda table: category_gate.read_access_row(table, 'u1'),
          'Could not verify category access. Please retry.', 'Category access read failed'),
@@ -108,29 +108,29 @@ class TestScopeForCaller:
     def test_delegated_caller_resolves_from_its_row(self, is_admin: bool) -> None:
         table = _table({'Item': {'categories': ['app']}}, {'Item': {'categories': []}}, {})
         scope = category_gate.scope_for_caller(
-            Caller(subject='u1', is_admin=is_admin, delegated=True), table)
+            Caller(subject='u1', is_admin=is_admin, delegated=True), table, workspace=None)
         assert scope == ca.CategoryScope(all=False, categories=frozenset({'app'}))
 
     def test_subjectless_caller_sees_nothing_without_a_read(self) -> None:
         table = MagicMock()
-        assert category_gate.scope_for_caller(Caller(subject=''), table) == ca.NOTHING
+        assert category_gate.scope_for_caller(Caller(subject=''), table, workspace=None) == ca.NOTHING
         table.get_item.assert_not_called()
 
     def test_unconfigured_table_names_the_failure(self) -> None:
         with pytest.raises(ServiceError) as raised:
-            category_gate.scope_for_caller(Caller(subject='u1'), None)
+            category_gate.scope_for_caller(Caller(subject='u1'), None, workspace=None)
         assert str(raised.value) == 'Could not verify category access. Please retry.'
 
     def test_no_row_skips_the_config_read_but_reads_the_restricted_sources(self) -> None:
         table = _table({}, {})
-        assert category_gate.scope_for_caller(Caller(subject='u1'), table) == ca.UNRESTRICTED
+        assert category_gate.scope_for_caller(Caller(subject='u1'), table, workspace=None) == ca.UNRESTRICTED
         assert table.get_item.call_args_list == [
             call(Key=ca.access_key('u1')), call(Key=SOURCES_SETTINGS_KEY, ConsistentRead=True)]
 
     def test_restricted_row_adds_owned_categories_from_the_config(self) -> None:
         config = [{'name': 'delivery', 'owners': [{'sub': 'u1'}]}]
         table = _table({'Item': {'categories': ['app']}}, {'Item': {'categories': config}}, {})
-        scope = category_gate.scope_for_caller(Caller(subject='u1'), table)
+        scope = category_gate.scope_for_caller(Caller(subject='u1'), table, workspace=None)
         assert scope == ca.CategoryScope(all=False, categories=frozenset({'app', 'delivery'}))
         assert table.get_item.call_count == 3
 
@@ -138,22 +138,22 @@ class TestScopeForCaller:
         sources = [{'id': 'support_tickets', 'restricted': True}, {'id': 'sales', 'restricted': False},
                    {'restricted': True}, 'junk']
         table = _table({}, {'Item': {'sources': sources}})
-        scope = category_gate.scope_for_caller(Caller(subject='u1'), table)
+        scope = category_gate.scope_for_caller(Caller(subject='u1'), table, workspace=None)
         assert scope == ca.CategoryScope(all=True, source_deny=frozenset({'support_tickets'}))
         assert scope.all is False
 
     def test_an_explicit_grant_skips_the_sources_read(self) -> None:
         table = _table({'Item': {'sources': ['support_tickets']}})
-        scope = category_gate.scope_for_caller(Caller(subject='u1'), table)
+        scope = category_gate.scope_for_caller(Caller(subject='u1'), table, workspace=None)
         assert scope.source_allow == frozenset({'support_tickets'})
         assert table.get_item.call_count == 1
 
     @pytest.mark.parametrize('response', [None, {'Item': 'x'}, {'Item': {'sources': 'x'}}])
     def test_an_unset_or_odd_sources_row_restricts_nothing(self, response: object) -> None:
-        assert category_gate.read_restricted_sources(_table(response)) == frozenset()
+        assert category_gate.read_restricted_sources(_table(response), workspace=None) == frozenset()
 
     def test_a_failed_sources_read_is_a_500(self) -> None:
         table = MagicMock()
         table.get_item.side_effect = ClientError({'Error': {'Code': 'X'}}, 'GetItem')
         with pytest.raises(ServiceError, match='Could not verify source access'):
-            category_gate.read_restricted_sources(table)
+            category_gate.read_restricted_sources(table, workspace=None)

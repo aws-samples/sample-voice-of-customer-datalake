@@ -93,7 +93,7 @@ def _offer(project_id: str, subject: VoiceSubject) -> dict[str, Any]:
 def _start(project_id: str, subject: VoiceSubject) -> Response:
     config = voice_sessions.require_config()
     caller = company_personas_routes.caller_of(app)
-    category_scope = category_gate.scope_for_event(app.current_event.raw_event, get_aggregates_table())
+    category_scope = category_gate.scope_for_event(app.current_event.raw_event, get_aggregates_table(), workspace=None)
     started = voice_sessions.mint(_stores(), config, project_id, subject, caller, json_object_body(app),
                                   category_scope, workspace=None)
     return Response(status_code=201, content_type=content_types.APPLICATION_JSON, body=json.dumps(started))

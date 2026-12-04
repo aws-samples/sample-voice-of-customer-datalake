@@ -667,7 +667,7 @@ def radar_world(lambda_context: Any) -> Generator[World]:
             review = {'feedback_id': ids['feedback_id'], 'date': today, 'source_created_at': today,
                       'category': 'delivery', 'sentiment_label': 'negative', 'original_text': f'{mark} parcel late'}
             _seed_radar_review(radar, radar_store, brand, label, review, workspace)
-            radar.put_item(Item={'pk': radar_releases.release_pk(brand, workspace), 'sk': f'{today}#r1',
+            radar.put_item(Item={'pk': radar_releases.release_pk(brand, workspace=workspace), 'sk': f'{today}#r1',
                                  'release_id': 'r1', 'brand': brand, 'brand_label': label,
                                  'feature': f'{mark} dark mode', 'summary': mark, 'release_date': today,
                                  'urls': [f'https://{brand}.example/news'], 'source_kind': 'official'})
@@ -1483,6 +1483,9 @@ _DEPLOYMENT_METRICS = "the deployment as before: its own reviews and counters, n
 #: test_metrics_workspace_reads.py).
 _METRICS_ALIKE_EVERYWHERE = frozenset({'/feedback/access', '/feedback/catalogue'})
 _DAYS = {'days': '7'}
+#: The release-watch case's launch day: three days before today, so the world's reviews (dated today) are in the
+#: 14-day window after it on any day (a fixed day aged out of it: 2026-11-20 went red on 2026-12-04).
+_LAUNCH_DAY = (datetime.now(UTC).date() - timedelta(days=3)).isoformat()
 _DAYS_LITERAL = {'7': 'a window in days, the same everywhere'}
 
 
@@ -2238,7 +2241,7 @@ CASES: dict[tuple[str, str], RouteCase] = {
            ('/metrics/dimensions', {'key': 'feedback_type'}, {'feedback_type': 'a dimension of the app'},
             "B's dimension counts"),
            ('/metrics/data-quality', {}, {}, "B's data quality"), ('/metrics/github', {}, {}, "B's GitHub reviews"),
-           ('/metrics/release-watch', {'launched_at': '2026-11-20'}, {'2026-11-20': 'the launch day the person chose'},
+           ('/metrics/release-watch', {'launched_at': _LAUNCH_DAY}, {_LAUNCH_DAY: 'the launch day the person chose'},
             "B's reviews after a launch"))},
     # One review by its id: B's review is not found in A, as an unknown id; without the header the deployment's
     # review under A's id (the same source item in every place).

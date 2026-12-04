@@ -33,27 +33,27 @@ CATEGORIES_KIND = 'categories'
 
 
 class _ScopedReader:
-    """``get_item()`` of one configuration row of one workspace (the deployment's without one), in the shape
+    """``get_item()`` of one configuration row of ``workspace`` (the deployment's when None), in the shape
     shared/gate_reads.py ``read_gate_item`` calls: a strong read through shared/workspace_config.py."""
 
     def __init__(self, table: Any, kind: str, deployment_key: Mapping[str, str],
-                 scope: WorkspaceScope | None) -> None:
-        self._table, self._kind, self._key, self._scope = table, kind, deployment_key, scope
+                 workspace: WorkspaceScope | None) -> None:
+        self._table, self._kind, self._key, self._workspace = table, kind, deployment_key, workspace
 
     def get_item(self) -> dict:
-        return {'Item': get_config_item(self._table, self._kind, self._key, self._scope) or None}
+        return {'Item': get_config_item(self._table, self._kind, self._key, self._workspace) or None}
 
 
-def read_categories_config(aggregates_table: Any, scope: WorkspaceScope | None = None) -> list[dict]:
-    """The stored categories config of ``scope``'s workspace (the deployment's without one), read strongly (no
-    cache), ``[]`` when unset.
+def read_categories_config(aggregates_table: Any, *, workspace: WorkspaceScope | None) -> list[dict]:
+    """The stored categories config of ``workspace`` (the deployment's when None), read strongly (no cache),
+    ``[]`` when unset.
 
     For write paths that validate against the config (granting access,
     correcting a review's category): a category added a moment ago must be
     usable at once, which the 5-minute cache in ``shared.api`` cannot promise.
     """
     item = read_gate_item(
-        _ScopedReader(aggregates_table, CATEGORIES_KIND, {'pk': CATEGORIES_PK, 'sk': CATEGORIES_SK}, scope),
+        _ScopedReader(aggregates_table, CATEGORIES_KIND, {'pk': CATEGORIES_PK, 'sk': CATEGORIES_SK}, workspace),
         log_message='Categories config read failed',
         error_message='Could not read categories. Please retry.',
     )
@@ -70,8 +70,8 @@ def read_access_row(aggregates_table: Any, subject: str) -> dict | None:
     )
 
 
-def read_restricted_sources(aggregates_table: Any, scope: WorkspaceScope | None = None) -> frozenset[str]:
-    """Ids of the restricted sources of ``scope``'s workspace (``SETTINGS#sources``, the deployment's without one),
+def read_restricted_sources(aggregates_table: Any, *, workspace: WorkspaceScope | None) -> frozenset[str]:
+    """Ids of the restricted sources of ``workspace`` (``SETTINGS#sources``, the deployment's when None),
     read strongly; empty when unset.
 
     Parsed leniently entry by entry so one malformed profile cannot un-restrict
@@ -79,7 +79,7 @@ def read_restricted_sources(aggregates_table: Any, scope: WorkspaceScope | None 
     read is a 500, never "nothing restricted".
     """
     item = read_gate_item(
-        _ScopedReader(aggregates_table, SOURCES_KIND, SOURCES_SETTINGS_KEY, scope),
+        _ScopedReader(aggregates_table, SOURCES_KIND, SOURCES_SETTINGS_KEY, workspace),
         log_message='Source profiles read failed', error_message='Could not verify source access. Please retry.',
     )
     raw = item.get('sources') if item else None
@@ -92,9 +92,9 @@ def read_restricted_sources(aggregates_table: Any, scope: WorkspaceScope | None 
     )
 
 
-def scope_for_caller(caller: Caller, aggregates_table: Any, workspace: WorkspaceScope | None = None) -> CategoryScope:
+def scope_for_caller(caller: Caller, aggregates_table: Any, *, workspace: WorkspaceScope | None) -> CategoryScope:
     """The scope ``caller`` sees (see ``category_access.resolve_scope``), against ``workspace``'s categories and
-    restricted sources (the deployment's without one). The caller's access row is still the deployment's (the users
+    restricted sources (the deployment's when None). The caller's access row is still the deployment's (the users
     API's category access moves with its own area)."""
     if caller.is_admin and not caller.delegated:
         return category_access.UNRESTRICTED
@@ -113,13 +113,13 @@ def scope_for_caller(caller: Caller, aggregates_table: Any, workspace: Workspace
     # The restricted source ids matter only to a caller without an explicit
     # `sources` grant; read uncached, so restricting a source applies at once.
     restricted = (
-        read_restricted_sources(aggregates_table, workspace)
+        read_restricted_sources(aggregates_table, workspace=workspace)
         if category_access.needs_restricted_sources(caller, row) else frozenset()
     )
     return category_access.resolve_scope(caller, row, config, restricted)
 
 
 def scope_for_event(event: Mapping[str, Any], aggregates_table: Any,
-                    workspace: WorkspaceScope | None = None) -> CategoryScope:
+                    *, workspace: WorkspaceScope | None) -> CategoryScope:
     """The scope for an API Gateway proxy event (403 without a subject), against ``workspace``'s configuration."""
-    return scope_for_caller(caller_from_event(event), aggregates_table, workspace)
+    return scope_for_caller(caller_from_event(event), aggregates_table, workspace=workspace)

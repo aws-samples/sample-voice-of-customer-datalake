@@ -78,7 +78,6 @@ from shared.request_body import json_body_value
 from shared.request_workspace import (
     request_workspace,
     require_settings_admin,
-    route_kwargs,
     route_scope,
     route_workspace,
 )
@@ -124,11 +123,6 @@ def _workspace() -> WorkspaceScope | None:
     return route_scope(app)
 
 
-def _in() -> dict[str, Any]:
-    """``workspace=`` for a reader inside a workspace, nothing outside one (the deployment's calls as before)."""
-    return route_kwargs(app)
-
-
 def get_radar_table() -> Any:
     """The voc-radar table resource, or 500 when the deployment did not configure it."""
     if not RADAR_TABLE:
@@ -156,8 +150,7 @@ def _scope() -> CategoryScope:
     if not isinstance(scope, CategoryScope):
         caller, workspace = caller_from_event(app.current_event.raw_event), _workspace()
         # Inside a workspace, its categories and restricted sources (shared/category_gate.py).
-        scope = scope_for_caller(caller, _aggregates()) if workspace is None else scope_for_caller(
-            caller, _aggregates(), workspace)
+        scope = scope_for_caller(caller, _aggregates(), workspace=workspace)
         app.append_context(category_scope=scope)
     return scope
 
@@ -232,9 +225,10 @@ def overview():
     table = get_radar_table()
     days = window(DEFAULT_DAYS, datetime.now(UTC).date())
     scope = _scope()
-    brands = [{**brand_view(brand), **counted_totals(table, brand.key, *days, scope, with_trend=False, **_in())}
+    brands = [{**brand_view(brand), **counted_totals(table, brand.key, *days, scope, with_trend=False,
+                                                     workspace=_workspace())}
               for brand in _visible_brands(scope)]
-    return {'brands': brands, 'last_scan': _last_scan(table), 'settings': settings_view(table, **_in())}
+    return {'brands': brands, 'last_scan': _last_scan(table), 'settings': settings_view(table, workspace=_workspace())}
 
 
 @app.get('/radar/all')
@@ -244,7 +238,7 @@ def all_brands():
     """The "All brands" view: every visible brand's totals and latest release over ``days``, one release feed."""
     scope = _scope()
     return all_brands_view(get_radar_table(), _visible_brands(scope), scope, _days(), datetime.now(UTC).date(),
-                           **_in())
+                           workspace=_workspace())
 
 
 def _admin_body(validate: Callable[[object], Any]) -> Any:
@@ -301,8 +295,8 @@ def _detail_body(scope: CategoryScope, brand: RadarBrand, days: int) -> dict[str
     start, end = window(days, datetime.now(UTC).date())
     return {
         'brand': brand_view(brand), 'days': days,
-        **counted_totals(table, brand.key, start, end, scope, with_trend=True, **_in()),
-        **themes(table, brand.key, start, end, scope, **_in()),
+        **counted_totals(table, brand.key, start, end, scope, with_trend=True, workspace=_workspace()),
+        **themes(table, brand.key, start, end, scope, workspace=_workspace()),
     }
 
 
@@ -310,7 +304,7 @@ def _releases_body(brand: RadarBrand, days: int) -> dict[str, Any]:
     start, _ = window(days, datetime.now(UTC).date())
     return {'brand': brand_view(brand), 'days': days,
             'releases': list_releases(get_radar_table(), brand.key, start, MAX_RELEASES, brand.citation_match,
-                                      **_in())}
+                                      workspace=_workspace())}
 
 
 def _compare_body(scope: CategoryScope, brands: list[RadarBrand], brand: RadarBrand, days: int) -> dict[str, Any]:
@@ -324,7 +318,7 @@ def _compare_body(scope: CategoryScope, brands: list[RadarBrand], brand: RadarBr
     radar_sources = [source for each in brands for source in each.sources]
     return {'brand': brand_view(brand), 'days': days,
             **compare(get_radar_table(), aggregates, brand.key, categories, start, end, scope,
-                      ours_available=ours_visible(scope, radar_sources), **_in())}
+                      ours_available=ours_visible(scope, radar_sources), workspace=_workspace())}
 
 
 @app.get('/radar/brands/<brand_key>')
@@ -383,7 +377,7 @@ def brand_reviews(brand_key: str):
     params = app.current_event.query_string_parameters or {}
     try:
         page = reviews_page(get_radar_table(), brand.key, scope, params, window(_days(), datetime.now(UTC).date()),
-                            **_in())
+                            workspace=_workspace())
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
     return {'brand': brand_view(brand), **page}
@@ -395,7 +389,7 @@ def brand_review(brand_key: str, feedback_id: str):
     """One review of the brand, with its enrichment (the review modal); 404 when absent or out of scope."""
     scope = _scope()
     brand = _brand(scope, brand_key)
-    item = stored_review(get_radar_table(), brand.key, feedback_id, **_in())
+    item = stored_review(get_radar_table(), brand.key, feedback_id, workspace=_workspace())
     if item is None or not category_access.admits_item(scope, item):
         raise NotFoundError('Radar review not found')
     return {'brand': {'key': brand.key, 'label': brand.label}, 'review': review_detail_view(item)}
@@ -404,7 +398,7 @@ def brand_review(brand_key: str, feedback_id: str):
 @app.get('/radar/settings')
 @tracer.capture_method
 def get_settings():
-    return {'settings': settings_view(get_radar_table(), **_in())}
+    return {'settings': settings_view(get_radar_table(), workspace=_workspace())}
 
 
 @app.put('/radar/settings')

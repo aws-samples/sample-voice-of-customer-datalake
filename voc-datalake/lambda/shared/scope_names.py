@@ -139,7 +139,7 @@ def hidden_names_for(scope: CategoryScope | None, aggregates_table: Any,
     """
     if scope is None or scope.categories_all:
         return None
-    return hidden_names(scope, read_categories_config(aggregates_table, workspace))
+    return hidden_names(scope, read_categories_config(aggregates_table, workspace=workspace))
 
 
 def named_category_ids(text: object, categories_config: object) -> list[str]:

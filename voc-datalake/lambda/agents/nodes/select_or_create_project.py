@@ -41,7 +41,7 @@ def _fallback_owner(table) -> str:
 
 def _category_owners(table, category: str) -> list[str]:
     """The well-formed owner subs of the FIRST config entry named ``category``."""
-    for entry in read_categories_config(table):
+    for entry in read_categories_config(table, workspace=None):
         if entry.get('name') == category:
             return [o['sub'] for o in entry.get('owners') or []
                     if isinstance(o, dict) and isinstance(o.get('sub'), str) and o['sub']]
@@ -63,7 +63,7 @@ def _category_text(category: str | None) -> str:
         return 'all categories'
     table = get_aggregates_table()
     try:
-        categories = read_categories_config(table) if table is not None else []
+        categories = read_categories_config(table, workspace=None) if table is not None else []
     except ServiceError:
         categories = []  # a label is never worth failing the step: the humanised id reads fine
     return category_label(category, categories)

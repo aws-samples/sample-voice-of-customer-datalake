@@ -28,7 +28,7 @@ def _ago(days):
 def _release(radar, brand, label, feature, days_ago, vector=VECTOR):
     store_candidate(radar, ReleaseCandidate(brand, label, feature, f'{feature} shipped.', _ago(days_ago),
                                             (f'https://{brand}.example.com/{days_ago}',), ('News',), 'official'),
-                    vector, datetime.now(UTC).date(), datetime.now(UTC).isoformat())
+                    vector, datetime.now(UTC).date(), datetime.now(UTC).isoformat(), workspace=None)
 
 
 @pytest.fixture
@@ -166,7 +166,7 @@ def test_count_releases_follows_every_page_reads_only_the_name_and_counts_one_pe
         {'Items': [{'feature': ' loops.'}, {'feature': 'Dark mode'}, {}]},
     ]
     # Loops twice is one row (the read-time collapse); a record without a name is one of its own.
-    assert count_releases(table, 'acme', datetime(2026, 1, 1, tzinfo=UTC).date()) == 4
+    assert count_releases(table, 'acme', datetime(2026, 1, 1, tzinfo=UTC).date(), workspace=None) == 4
     first, second = (call.kwargs for call in table.query.call_args_list)
     assert first['ProjectionExpression'] == second['ProjectionExpression'] == '#f'
     # The projection's one name, beside the key condition's (shared/radar_reads.py).

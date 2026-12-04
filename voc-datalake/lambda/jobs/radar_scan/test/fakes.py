@@ -36,5 +36,5 @@ def run_scan(brand: RadarBrand, window: windows.BrandWindow, budget: int, today:
     sources.setdefault('search', MagicMock(return_value=[]))
     ctx = extract.ExtractContext('acme', 'Acme', ('acme.pl',), today, extract.Budget(0), MagicMock())
     stats = scan.scan_brand(brand, window=window, budget=extract.Budget(budget), ctx=ctx, table=MagicMock(),
-                            now_iso='now', sources=scan.ScanSources(**sources))
+                            now_iso='now', sources=scan.ScanSources(**sources), workspace=None)
     return stats, sources

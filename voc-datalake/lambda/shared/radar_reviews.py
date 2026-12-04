@@ -89,7 +89,8 @@ def _cursor_json(cursor: str) -> object:
     return decode_b64_json(cursor, 'cursor is not valid')
 
 
-def decode_cursor(cursor: str, brand: str, start: date, end: date, workspace: WorkspaceScope | None = None) -> dict[str, str]:
+def decode_cursor(cursor: str, brand: str, start: date, end: date, *, workspace: WorkspaceScope | None) -> dict[str,
+                                                                                                                str]:
     """The ``{pk, sk}`` a cursor carries; ``ValueError`` unless it is a review key of ``brand`` in the window (and in
     ``workspace``'s partitions with one)."""
     value = _cursor_json(cursor)
@@ -97,7 +98,7 @@ def decode_cursor(cursor: str, brand: str, start: date, end: date, workspace: Wo
         raise ValueError('cursor is not valid')
     pk, sk = value['pk'], value['sk']
     match = _SK_PATTERN.fullmatch(sk) if isinstance(sk, str) else None
-    if not isinstance(pk, str) or match is None or pk not in item_partitions(brand, start, end, workspace):
+    if not isinstance(pk, str) or match is None or pk not in item_partitions(brand, start, end, workspace=workspace):
         raise ValueError('cursor is not valid')
     day = match.group(1)
     if not pk.endswith(f'#{day[:7]}') or not start.isoformat() <= day <= end.isoformat():
@@ -110,7 +111,7 @@ def _stored(table: Any, brand: str, start: date, end: date, after: Mapping[str, 
     """``brand``'s reviews dated ``start``..``end``, newest first, starting after ``after`` (``workspace``'s with
     one, shared/radar_reads.py)."""
     low, high = start.isoformat(), f'{end.isoformat()}#~'
-    partitions = item_partitions(brand, start, end, workspace)
+    partitions = item_partitions(brand, start, end, workspace=workspace)
     if after is not None:
         partitions = partitions[partitions.index(after['pk']):]
     for pk in partitions:
@@ -158,7 +159,8 @@ def _walk(table: Any, brand: str, admits: Callable[[Mapping[str, Any]], bool], s
 
 def list_reviews(table: Any, brand: str, *, admits: Callable[[Mapping[str, Any]], bool],
                  start: date, end: date, limit: int,
-                 after: Mapping[str, str] | None = None, workspace: WorkspaceScope | None = None) -> tuple[list[dict], str | None]:
+                 after: Mapping[str, str] | None = None, workspace: WorkspaceScope | None) -> tuple[list[dict],
+                                                                                                    str | None]:
     """Up to ``limit`` stored reviews that ``admits`` accepts, newest first, and the next cursor (None at the end).
 
     One review past ``limit`` is looked for, so a cursor is returned only when a next
@@ -178,7 +180,7 @@ def list_reviews(table: Any, brand: str, *, admits: Callable[[Mapping[str, Any]]
 
 
 def distinct_reviews(table: Any, brand: str, *, admits: Callable[[Mapping[str, Any]], bool],
-                     start: date, end: date, cap: int, workspace: WorkspaceScope | None = None) -> tuple[list[dict], bool]:
+                     start: date, end: date, cap: int, workspace: WorkspaceScope | None) -> tuple[list[dict], bool]:
     """Every distinct review ``admits`` accepts in the window, newest first, and whether the walk finished.
 
     The SAME walk as ``list_reviews``, so a count built from these agrees with the list
@@ -267,7 +269,7 @@ def _narrowed(params: Mapping[str, str], start: date, end: date) -> _ReadRange:
 
 
 def reviews_page(table: Any, brand: str, scope: CategoryScope, params: Mapping[str, str],
-                 window: tuple[date, date], workspace: WorkspaceScope | None = None) -> dict[str, Any]:
+                 window: tuple[date, date], *, workspace: WorkspaceScope | None) -> dict[str, Any]:
     """``{reviews, next_cursor, limit}`` for one ``GET /radar/brands/{brand}/reviews`` (``ValueError`` = 400).
 
     A category the caller may not see is an empty page, never its reviews.
@@ -275,7 +277,7 @@ def reviews_page(table: Any, brand: str, scope: CategoryScope, params: Mapping[s
     wanted = ReviewFilter(_param(params, 'category'), _subcategory(params), _param(params, 'sentiment'))
     read = _narrowed(params, *window)
     cursor = _param(params, 'cursor')
-    after = decode_cursor(cursor, brand, read.start, read.end, workspace) if cursor else None
+    after = decode_cursor(cursor, brand, read.start, read.end, workspace=workspace) if cursor else None
     limit = validate_int(params.get('limit'), default=DEFAULT_LIMIT, min_val=1, max_val=MAX_LIMIT)
     if wanted.category is not None and not category_access.admits(scope, wanted.category):
         return {'reviews': [], 'next_cursor': None, 'limit': limit}
@@ -316,7 +318,8 @@ _DETAIL_PLAIN_FIELDS: Final = ('source_created_at', 'source_channel')
 MAX_FEEDBACK_ID_CHARS: Final = 256
 
 
-def stored_review(table: Any, brand: str, feedback_id: str, workspace: WorkspaceScope | None = None) -> dict[str, Any] | None:
+def stored_review(table: Any, brand: str, feedback_id: str, *, workspace: WorkspaceScope | None) -> dict[str,
+                                                                                                         Any] | None:
     """One stored review of ``brand`` by id (through its dedupe marker), or None when absent (``workspace``'s
     with one: a marker that points outside it reads as absent)."""
     if not feedback_id or len(feedback_id) > MAX_FEEDBACK_ID_CHARS:

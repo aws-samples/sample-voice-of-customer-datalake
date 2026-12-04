@@ -87,7 +87,7 @@ def _forms() -> Any:
 
 def _scope() -> category_access.CategoryScope:
     """The caller's category and source access (a restricted caller's row read once a request)."""
-    return category_gate.scope_for_event(app.current_event.raw_event, _forms())
+    return category_gate.scope_for_event(app.current_event.raw_event, _forms(), workspace=None)
 
 
 def _actor() -> dict[str, str]:

@@ -106,7 +106,7 @@ class TestHandlerState:
             outcome = handler.handle_event({'mode': 'manual'}, self._context())
         assert feeds.call_args.args[1] == today - timedelta(days=windows.LOOKBACK_DAYS)
         assert outcome['added'] == 1
-        [release] = list_releases(world, 'acme', today - timedelta(days=windows.LOOKBACK_DAYS), 10)
+        [release] = list_releases(world, 'acme', today - timedelta(days=windows.LOOKBACK_DAYS), 10, workspace=None)
         assert (release['feature'], release['release_date']) == ('FENG loan', month_ago)
 
     def test_the_state_row_stores_since_by_step_next_to_the_cursor(self, world):

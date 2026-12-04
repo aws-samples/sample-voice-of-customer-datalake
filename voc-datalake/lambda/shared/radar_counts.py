@@ -71,8 +71,8 @@ class ReviewCounts:
         ]
 
 
-def review_counts(table: Any, brand: str, start: date, end: date, scope: CategoryScope,
-                  workspace: WorkspaceScope | None = None) -> ReviewCounts:
+def review_counts(table: Any, brand: str, start: date, end: date, scope: CategoryScope, *,
+                  workspace: WorkspaceScope | None) -> ReviewCounts:
     """The distinct reviews of ``brand`` in the window that ``scope`` admits (the list's own reading;
     ``workspace``'s with one)."""
     items, complete = distinct_reviews(table, brand, admits=scope_admits(scope, ReviewFilter()),

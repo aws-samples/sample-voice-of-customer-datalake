@@ -263,7 +263,7 @@ def _refuse_runs_in_workspace(context: WorkspaceContext | None) -> None:
 
 def _categories(context: WorkspaceContext | None) -> list[dict]:
     """The request's scope's categories (the workspace's own in one)."""
-    return read_categories_config(_aggregates_table(), _scope(context))
+    return read_categories_config(_aggregates_table(), workspace=_scope(context))
 
 
 def _aggregates_table() -> Any:
@@ -282,7 +282,7 @@ def _viewer_scope(caller: Caller, context: WorkspaceContext | None = None) -> Ca
     themselves sees every agent."""
     if context is not None and _admin(caller, context):
         return UNRESTRICTED
-    return scope_for_caller(caller, _aggregates_table(), _scope(context))
+    return scope_for_caller(caller, _aggregates_table(), workspace=_scope(context))
 
 
 # --------------------------------------------------------------------------
@@ -479,7 +479,8 @@ def list_agents():
         # Once per deployment: the default agents (shared/agent_seed.py; never fails the listing), the engineering
         # ones only where the engineering module is on.
         def categories() -> list[dict]:   # (read only when an agent is created)
-            return read_categories_config(_aggregates_table())
+            return read_categories_config(_aggregates_table(),
+                                          workspace=None)  # deployment: seeded once per deployment
 
         agent_seed.ensure_default_agent(table, caller, categories)
         if engineering_agents_on():

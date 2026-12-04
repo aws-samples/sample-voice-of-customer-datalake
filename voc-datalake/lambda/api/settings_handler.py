@@ -574,7 +574,7 @@ def _resolved_in_scope(resolved: dict, workspace: WorkspaceScope | None = None) 
     caller = caller_from_event(app.current_event.raw_event)
     if caller.is_admin and not caller.delegated:
         return resolved
-    scope = scope_for_caller(caller, aggregates_table, workspace)
+    scope = scope_for_caller(caller, aggregates_table, workspace=workspace)
     if scope.categories_all:
         return resolved
     return {key: entry for key, entry in resolved.items()
@@ -914,7 +914,7 @@ def get_categories_config():
         return {'categories': [], 'updated_at': None}
     categories = item.get('categories', [])
     if not _sees_full_config(event, context):
-        access = scope_for_caller(caller, aggregates_table, scope)
+        access = scope_for_caller(caller, aggregates_table, workspace=scope)
         categories = _redacted_categories(categories, access)
     return {'categories': categories, 'updated_at': item.get('updated_at')}
 
@@ -1284,7 +1284,7 @@ def _hidden_category_names(table: Any) -> HiddenNames | None:
     caller = caller_from_event(app.current_event.raw_event)
     if caller.is_admin and not caller.delegated:
         return None
-    return hidden_names_for(scope_for_caller(caller, table), table)
+    return hidden_names_for(scope_for_caller(caller, table, workspace=None), table)
 
 
 @app.put("/settings/company-context")

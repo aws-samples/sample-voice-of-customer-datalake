@@ -47,9 +47,12 @@ Not seen (docs/multi-workspace.md, 3h's guard line): a method called on an insta
 method's own signature is still held to the first rule); ``import shared`` followed by attribute access
 (``shared.project_keys.project_pk``); a guarded name re-exported by a module outside ``GUARDED``; a store reached
 through ``getattr`` or ``importlib``; a name rebound to a guarded function by assignment (or a module alias bound
-to two guarded modules in turn: the last binding wins); and a dataclass's ``workspace`` field (its ``__init__`` is
+to two guarded modules in turn: the last binding wins); a dataclass's ``workspace`` field (its ``__init__`` is
 generated, so there is none to read: the memory family's carriers, ``memory_store.Candidate`` and the extractor's
-``ExtractionSource``, hold the rule in the field itself, required and keyword-only since S1c-b).
+``ExtractionSource``, hold the rule in the field itself, required and keyword-only since S1c-b);
+a scope parameter named otherwise (only ``workspace`` is held to the rules: ``scope=None`` is not
+seen); and a wrapper outside ``GUARDED`` that takes ``workspace`` with a default and passes it on (its
+callers may leave it out).
 """
 from __future__ import annotations
 
@@ -114,6 +117,13 @@ GUARDED: Final = (
     # the migration copies with them.
     'shared.participants_tables', 'shared.memory_store', 'shared.agents_store', 'memory.extractor.handler',
     'shared.company_context',
+    # Since 7.267.00 (S1c-c, the guard part): Radar's stores, its scan job (the handler and a brand's scan) and the
+    # category gate's configuration reads. Radar's rows and a workspace's categories and restricted sources are
+    # families M2 copies, so a call that named no scope would read or write the deployment's with no error. Who may
+    # see what is unchanged (the caller's access row and the admin shortcut stay the deployment's: the maintainers'
+    # decision, docs/multi-workspace.md).
+    'shared.radar_store', 'shared.radar_releases', 'shared.radar_reviews', 'shared.radar_views', 'shared.radar_counts',
+    'jobs.radar_scan.handler', 'jobs.radar_scan.scan', 'shared.category_gate',
 )
 #: The modules that read projects outside the API (docs/multi-workspace.md, 3h): each must be in the scan.
 NON_API_READERS: Final = ('lambda/auth/board_triggers.py', 'lambda/jobs/retention')
@@ -175,6 +185,14 @@ BUILTIN_METHODS: Final = frozenset(name for kind in (dict, list, set, str, bytes
 # objectives signal, a follow-up), each marked on its line. Who lowers them: the memory and agents routes' and jobs'
 # threading (their phases). Per module, the notes below say which calls (settings_handler.py's "+6 (S1c-b)", the
 # rest under the "S1c-b:" line at the end).
+# 7.267.00 (S1c-c, the guard part) raised it once, by 12 in 8 modules, as Radar's stores, its scan job and the
+# category gate's reads joined GUARDED: every call that took the default before spells `workspace=None` out, the
+# deployment as before. They are the deployment's by design today: the daily brief and its Radar cards, the agents'
+# project pick and seed, a category grant's check (the users API's category access is the deployment's) and three
+# routes' category scopes; the calls that hold a scope pass it on (none raised: the Radar API's and the scan's own
+# pass the request's or the run's workspace). Who lowers them: the brief's, the agents' (3g3) and the users API's
+# own workspace slices; who may see what in a workspace is the maintainers' decision (S1c-c's access part). Per
+# module, the "+n (S1c-c)" notes below say which calls.
 LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/agents/artifacts.py': 1,
     # +1 (3h-S1c-b): company_context_block joins the guard; an agent run's company context is the deployment's until
@@ -182,6 +200,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/agents/context_blocks.py': 1,
     # +1 (3h-S8, part 2): the review aggregation's prompt labels name the deployment (the agents' runs are 3g3).
     'lambda/agents/nodes/aggregate_reviews.py': 1,
+    # +2 (S1c-c): the project pick's categories config (a category's owners, its label); the agents' runs are 3g3.
+    'lambda/agents/nodes/select_or_create_project.py': 2,
     # +10 (3h-S1b): the ballots' row, project and session checks (`_existing_row`, `_project_gone`, the
     # `_require_*_project_level` gates), whose rows are the deployment's (`BALLOT_ROWS_STORE` refuses a workspace).
     'lambda/api/ballots_handler.py': 10,
@@ -250,8 +270,16 @@ LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/api/scrapers_handler.py': 3,
     # +6 (S1c-b): the company context's and a person's own objectives' routes (their reads and writes), the
     # deployment's (no route passes a workspace to them yet: shared/company_context.py).
-    'lambda/api/settings_handler.py': 9,
+    # +1 (S1c-c): the problems' hidden category names (`_hidden_category_names`), judged against the deployment's.
+    'lambda/api/settings_handler.py': 10,
+    # +1 (S1c-c): a category grant is checked against the deployment's categories (`_categories_config`).
+    'lambda/api/users_handler.py': 1,
     'lambda/api/verification_fixture_provider.py': 7,
+    # +1 (S1c-c): the reader's category scope; the brief is the deployment's (marked).
+    'lambda/briefing/build.py': 1,
+    # +4 (S1c-c): the brief's Radar cards read the deployment's Radar (the new releases, a counter, the top
+    # complaint's themes, marked, and the comparison).
+    'lambda/briefing/radar_cards.py': 4,
     # +5 (3h-S1b): the chain's job progress and outcome (`JobContext`, `update_job_status`): its steps are the
     # deployment's (the error step alone passes the run's scope).
     # +2 (3h-S8, part 2): the product-context block's and the feedback window's keywords name the deployment for the
@@ -314,14 +342,16 @@ LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/shared/persona_grounding.py': 1,
     'lambda/shared/project_validation.py': 2,
     # +1 (3h-S1b): the validation assists' start.
-    'lambda/shared/project_validation_routes.py': 8,
+    # +1 (S1c-c): the caller's category scope (`_scope`).
+    'lambda/shared/project_validation_routes.py': 9,
     'lambda/shared/project_writes.py': 1,
     'lambda/shared/prototype_drafts.py': 1,
     'lambda/shared/prototype_feedback.py': 2,
     'lambda/shared/prototype_pins.py': 6,
     'lambda/shared/validation_documents.py': 2,
     # +3 (3h-S1b): the offer, the mint (beside the caller's `category_scope`) and the transcript job.
-    'lambda/shared/voice_session_routes.py': 4,
+    # +1 (S1c-c): the start's category scope (`_start`).
+    'lambda/shared/voice_session_routes.py': 5,
     # +1 (3h-S1b): the session's evidence pack (`mint` refused a workspace first; its `category_scope` is categories).
     'lambda/shared/voice_sessions.py': 5,
     # 7.104.00: the product interviewer's read of the product context (`context_state`), the deployment's as every
@@ -348,7 +378,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +8: the conductor store's run keys.
     'lambda/agents/store.py': 8,
     # +3: the agents API's helpers that take no request context (an agent, a run, the agents list).
-    'lambda/api/agents_handler.py': 3,
+    # +1 (S1c-c): the default agents' seed reads the deployment's categories (once per deployment, marked).
+    'lambda/api/agents_handler.py': 4,
     # +4: the briefing's agent list and memory reads (`count_status`; `query_status` and `list_personal`, marked:
     # their `scope` is the memory scope, not a workspace).
     'lambda/briefing/todos.py': 4,

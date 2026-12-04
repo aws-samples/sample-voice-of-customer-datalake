@@ -106,7 +106,7 @@ class _Run:
     sources: ScanSources
     table: Any
     now_iso: str
-    workspace: WorkspaceScope | None = None
+    workspace: WorkspaceScope | None
     stats: BrandScanStats = field(default_factory=BrandScanStats)
     dated: bool = False
 
@@ -138,8 +138,7 @@ def _file(run: _Run, step: str, via: str, results: list[dict[str, Any]]) -> None
         if candidate.release_date and via != 'feed':
             run.dated = True
         vector = embed_text(f'{candidate.brand_label}: {candidate.feature}')
-        outcome = store_candidate(run.table, candidate, vector, run.ctx.today, run.now_iso,
-                                  **({} if run.workspace is None else {'workspace': run.workspace}))
+        outcome = store_candidate(run.table, candidate, vector, run.ctx.today, run.now_iso, workspace=run.workspace)
         if outcome == 'added':
             run.stats.added += 1
         else:
@@ -255,7 +254,7 @@ def _log(run: _Run) -> None:
 
 
 def scan_brand(brand: RadarBrand, *, window: BrandWindow, budget: Budget, ctx: ExtractContext, table: Any,
-               now_iso: str, sources: ScanSources, workspace: WorkspaceScope | None = None) -> BrandScanStats:
+               now_iso: str, sources: ScanSources, workspace: WorkspaceScope | None) -> BrandScanStats:
     """Run the brand's steps within ``budget`` and file what they find (in ``workspace``'s timeline with one);
     the scan's stats.
 

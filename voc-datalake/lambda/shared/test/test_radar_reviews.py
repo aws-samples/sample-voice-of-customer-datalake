@@ -23,7 +23,7 @@ def test_a_cursor_decodes_back_to_its_key():
     key = _key('2026-04-02', 'abc')
     cursor = encode_cursor({**key, 'extra': 'dropped'})
     assert '=' not in cursor
-    assert decode_cursor(cursor, 'acme', START, END) == key
+    assert decode_cursor(cursor, 'acme', START, END, workspace=None) == key
 
 
 @pytest.mark.parametrize('key', [
@@ -34,14 +34,14 @@ def test_a_cursor_decodes_back_to_its_key():
 ])
 def test_a_cursor_outside_the_brand_window_is_refused(key):
     with pytest.raises(ValueError, match='cursor'):
-        decode_cursor(encode_cursor(key), 'acme', START, END)
+        decode_cursor(encode_cursor(key), 'acme', START, END, workspace=None)
 
 
 @pytest.mark.parametrize('cursor', ['', 'x' * 2000, '@@@', 'bnVsbA', 'eyJwayI6IDF9'])
 def test_a_malformed_cursor_is_refused(cursor):
     # 'bnVsbA' = null, 'eyJwayI6IDF9' = {"pk": 1}
     with pytest.raises(ValueError, match='cursor'):
-        decode_cursor(cursor, 'acme', START, END)
+        decode_cursor(cursor, 'acme', START, END, workspace=None)
 
 
 def test_a_review_filter_refuses_an_unknown_sentiment():
@@ -56,10 +56,13 @@ def test_the_read_budget_ends_a_sparse_page_with_a_cursor_to_go_on():
             item = {'feedback_id': f'f{n}', 'date': f'2026-04-0{n + 1}', 'sentiment_label': 'neutral'}
             store_item(table, 'acme', radar_item(item, 'acme', 'Acme'))
         with patch.object(radar_reviews, 'MAX_READ', 3), patch.object(radar_reviews, 'QUERY_PAGE', 2):
-            found, cursor = list_reviews(table, 'acme', admits=lambda _item: False, start=START, end=END, limit=10)
-            assert (found, decode_cursor(cursor or '', 'acme', START, END)) == ([], _key('2026-04-03', 'f2'))
+            found, cursor = list_reviews(table, 'acme', admits=lambda _item: False, start=START, end=END, limit=10,
+                                         workspace=None)
+            assert (found, decode_cursor(cursor or '', 'acme', START, END, workspace=None)) == ([], _key('2026-04-03',
+                                                                                                         'f2'))
             rest, done = list_reviews(table, 'acme', admits=lambda _item: True, start=START, end=END, limit=10,
-                                      after=decode_cursor(cursor or '', 'acme', START, END))
+                                      after=decode_cursor(cursor or '', 'acme', START, END,
+                                                          workspace=None), workspace=None)
     assert ([r['feedback_id'] for r in rest], done) == (['f1', 'f0'], None)
 
 
@@ -110,7 +113,8 @@ def test_the_same_review_imported_twice_is_listed_once():
         item = {'feedback_id': 'new', 'date': '2026-10-18', 'source_created_at': '2026-10-16T00:00:00Z',
                 'original_text': 'support took four days', 'sentiment_label': 'negative'}
         store_item(table, 'example-air', radar_item(item, 'example-air', 'Example Air'))
-        found, cursor = list_reviews(table, 'example-air', admits=lambda _item: True, start=OCT[0], end=OCT[1], limit=10)
+        found, cursor = list_reviews(table, 'example-air', admits=lambda _item: True, start=OCT[0], end=OCT[1],
+                                     limit=10, workspace=None)
     assert ([r['feedback_id'] for r in found], cursor) == (['old'], None)
 
 
@@ -120,7 +124,8 @@ def test_different_texts_or_days_are_kept_apart():
         table.put_item(Item=_legacy('a', 'Search is slow', '2026-10-16T00:00:00Z'))
         table.put_item(Item=_legacy('b', 'Search is slow', '2026-10-17T00:00:00Z'))
         table.put_item(Item=_legacy('c', 'Pricing is confusing', '2026-10-16T00:00:00Z'))
-        found, _ = list_reviews(table, 'example-air', admits=lambda _item: True, start=OCT[0], end=OCT[1], limit=10)
+        found, _ = list_reviews(table, 'example-air', admits=lambda _item: True, start=OCT[0], end=OCT[1], limit=10,
+                                workspace=None)
     assert sorted(r['feedback_id'] for r in found) == ['a', 'b', 'c']
 
 
@@ -157,7 +162,7 @@ def test_a_day_lists_only_the_reviews_written_that_day(day, expected):
     with mock_aws():
         table = radar_pk_sk_table('radar')
         _imported_twice(table)
-        page = radar_reviews.reviews_page(table, 'example-air', UNRESTRICTED, {'day': day}, OCT)
+        page = radar_reviews.reviews_page(table, 'example-air', UNRESTRICTED, {'day': day}, OCT, workspace=None)
     assert ([r['day'] for r in page['reviews']], page['next_cursor']) == (expected, None)
 
 
@@ -165,5 +170,5 @@ def test_the_whole_window_still_lists_each_review_once():
     with mock_aws():
         table = radar_pk_sk_table('radar')
         _imported_twice(table)
-        page = radar_reviews.reviews_page(table, 'example-air', UNRESTRICTED, {}, OCT)
+        page = radar_reviews.reviews_page(table, 'example-air', UNRESTRICTED, {}, OCT, workspace=None)
     assert sorted(r['day'] for r in page['reviews']) == sorted(_WRITTEN.values())

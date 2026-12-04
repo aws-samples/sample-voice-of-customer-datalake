@@ -90,10 +90,10 @@ def test_a_partition_outside_the_workspace_never_reaches_dynamodb(table):
 
 
 def test_the_counters_are_each_workspaces_own(table):
-    assert sum_counter(table, counter_pk('acme', 'daily_total'), START, END) == 1
+    assert sum_counter(table, counter_pk('acme', 'daily_total'), START, END, workspace=None) == 1
     assert sum_counter(table, counter_pk('acme', 'daily_total'), START, END, workspace=A) == 2
     assert sum_counter(table, counter_pk('acme', 'daily_total'), START, END, workspace=B) == 1
-    assert [row['sk'] for row in daily_rows(table, counter_pk('acme', 'daily_total'), START, END, A)] == [
+    assert [row['sk'] for row in daily_rows(table, counter_pk('acme', 'daily_total'), START, END, workspace=A)] == [
         '2026-04-02', '2026-04-03']
 
 
@@ -102,12 +102,13 @@ def test_the_review_list_walks_only_the_workspaces_reviews_and_pages_inside_it(t
                                  workspace=A)
     assert _texts(found) == ['workspace A hates it']
     assert cursor is not None
-    after = decode_cursor(cursor, 'acme', START, END, A)
+    after = decode_cursor(cursor, 'acme', START, END, workspace=A)
     assert A.owns(after['pk'])
     rest, _ = list_reviews(table, 'acme', admits=lambda _item: True, start=START, end=END, limit=5, after=after,
                            workspace=A)
     assert _texts(rest) == ['workspace A likes it']
-    deployment, _ = list_reviews(table, 'acme', admits=lambda _item: True, start=START, end=END, limit=5)
+    deployment, _ = list_reviews(table, 'acme', admits=lambda _item: True, start=START, end=END, limit=5,
+                                 workspace=None)
     assert _texts(deployment) == ['the deployment review']
 
 
@@ -115,30 +116,30 @@ def test_a_cursor_of_another_partition_is_refused():
     for key in ({'pk': 'RADAR#acme#ITEMS#2026-04', 'sk': '2026-04-02#f2'},
                 {'pk': f'WS#{B.ws}#RADAR#acme#ITEMS#2026-04', 'sk': '2026-04-02#f2'}):
         with pytest.raises(ValueError, match='cursor'):
-            decode_cursor(encode_cursor(key), 'acme', START, END, A)
+            decode_cursor(encode_cursor(key), 'acme', START, END, workspace=A)
     with pytest.raises(ValueError, match='cursor'):
         decode_cursor(encode_cursor({'pk': f'WS#{A.ws}#RADAR#acme#ITEMS#2026-04', 'sk': '2026-04-02#f2'}),
-                      'acme', START, END)
+                      'acme', START, END, workspace=None)
 
 
 def test_the_reviews_page_reads_the_workspace(table):
-    page = reviews_page(table, 'acme', UNRESTRICTED, {}, (START, END), A)
+    page = reviews_page(table, 'acme', UNRESTRICTED, {}, (START, END), workspace=A)
     assert sorted(review['feedback_id'] for review in page['reviews']) == ['f2', 'f3']
 
 
 def test_one_review_is_found_only_in_its_own_workspace(table):
-    assert (stored_review(table, 'acme', 'f2', A) or {}).get('original_text') == 'workspace A likes it'
-    assert stored_review(table, 'acme', 'f2') is None
-    assert stored_review(table, 'acme', 'f2', B) is None
-    assert stored_review(table, 'acme', 'f1', A) is None
-    assert (stored_review(table, 'acme', 'f1') or {}).get('original_text') == 'the deployment review'
+    assert (stored_review(table, 'acme', 'f2', workspace=A) or {}).get('original_text') == 'workspace A likes it'
+    assert stored_review(table, 'acme', 'f2', workspace=None) is None
+    assert stored_review(table, 'acme', 'f2', workspace=B) is None
+    assert stored_review(table, 'acme', 'f1', workspace=A) is None
+    assert (stored_review(table, 'acme', 'f1', workspace=None) or {}).get('original_text') == 'the deployment review'
 
 
 def test_a_marker_that_points_outside_the_workspace_reads_as_absent(table):
     table.put_item(Item={**scoped_key(A, marker_key('acme', 'f9')), 'item_pk': 'RADAR#acme#ITEMS#2026-04',
                          'item_sk': '2026-04-01#f1'})
     with patch.object(table, 'get_item', wraps=table.get_item) as reads:
-        assert stored_review(table, 'acme', 'f9', A) is None
+        assert stored_review(table, 'acme', 'f9', workspace=A) is None
     assert reads.call_count == 1
 
 
@@ -150,7 +151,7 @@ def test_the_headers_and_themes_count_the_workspaces_reviews(table):
     with patch.object(radar_counts, 'MAX_COUNT_READ', 0):
         fallback = counted_totals(table, 'acme', START, END, UNRESTRICTED, with_trend=True, workspace=A)
     assert (fallback['total'], [point['date'] for point in fallback['trend']]) == (2, ['2026-04-02', '2026-04-03'])
-    found = themes(table, 'acme', START, END, UNRESTRICTED, A)
+    found = themes(table, 'acme', START, END, UNRESTRICTED, workspace=A)
     assert [theme['count'] for theme in found['love'] + found['hate']] == [1, 1]
 
 
@@ -179,12 +180,12 @@ def test_the_comparison_reads_only_the_workspaces_rows(table, aggregates, walked
 
 def test_the_releases_are_each_workspaces_own(table):
     for workspace, feature in ((None, 'Deployment feature'), (A, 'Workspace feature')):
-        table.put_item(Item={'pk': scoped_pk(workspace, release_pk('acme')), 'sk': '2026-04-05#r1',
+        table.put_item(Item={'pk': scoped_pk(workspace, release_pk('acme', workspace=None)), 'sk': '2026-04-05#r1',
                              'feature': feature, 'release_date': '2026-04-05'})
     assert [row['feature'] for row in list_releases(table, 'acme', START, 10, workspace=A)] == ['Workspace feature']
-    assert [row['feature'] for row in list_releases(table, 'acme', START, 10)] == ['Deployment feature']
-    assert count_releases(table, 'acme', START, A) == 1
-    assert count_releases(table, 'acme', START, B) == 0
+    assert [row['feature'] for row in list_releases(table, 'acme', START, 10, workspace=None)] == ['Deployment feature']
+    assert count_releases(table, 'acme', START, workspace=A) == 1
+    assert count_releases(table, 'acme', START, workspace=B) == 0
     brand = RadarBrand(key='acme', label='Acme', domains=(), sources=())
     view = all_brands_view(table, [brand], UNRESTRICTED, 61, END, A)
     assert [row['feature'] for row in view['releases']] == ['Workspace feature']

@@ -1,12 +1,12 @@
 ---
 item: 7.224.00
 test: voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet
-digest: e288cbd46c687a6ccf58f52cc3edb0eb7d657d5107b58f205c1d78988799f7b3
+digest: c06b2664998350f591bd6d3631431b809b200fedbd1d1a2511ba18a6688b2d22
 verdict: ACCEPT
-evaluator: voc-eval/145
+evaluator: voc-eval/180
 author: voc-mp-c/author
-sha: cf863f02f
-tree: 9f0816e9a3b3ec1f07bdce707763b8e956897b28
+sha: 13c9b42a2
+tree: fdadbe2aac63adafedc3db827dd9686863d253fe
 checks:
   tests_item: true
   real_path: true
@@ -30,7 +30,7 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-company_context_block reads the deployment's company context whatever its workspace (voc-lead's merge fix undone: `workspace=None` in place of S8-4's `workspace=workspace`).
+The company context's read passes a literal `workspace=None`.
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/company_context.py b/voc-datalake/lambda/shared/company_context.py
@@ -52,11 +52,11 @@ diff --git a/voc-datalake/lambda/shared/company_context.py b/voc-datalake/lambda
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py F      [100%]
-voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:713: in test_the_literal_nones_match_the_ratchet
+voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:744: in test_the_literal_nones_match_the_ratchet
 E   AssertionError: literal workspace=None calls differ from LITERAL_NONE (lower an entry when a call moves): {'lambda/shared/company_context.py': {'allowed': 0, 'found': 1}}
 E   assert not {'lambda/shared/company_context.py': {'allowed': 0, 'found': 1}}
 FAILED voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet
-========================= 1 failed, 1 warning in 7.62s =========================
+========================= 1 failed, 1 warning in 7.34s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `company_context.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-========================= 1 passed, 1 warning in 7.57s =========================
+========================= 1 passed, 1 warning in 7.43s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-========================= 1 passed, 1 warning in 7.53s =========================
+========================= 1 passed, 1 warning in 7.36s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-========================= 1 passed, 1 warning in 7.49s =========================
+========================= 1 passed, 1 warning in 7.65s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
 - **Re-recorded** by voc-eval/131 after voc-lead's two landing fixes on 7.224.00 (tree bfb0f5c0, at 1a008d39b: a shared store stub in memory_fixtures.py, and agents_store's write_last_run_status with the guard's counts moved), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/135 on voc-lead's carry of voc-mp-e's d7ba9cf58 as 7.227.00 (tree fe1b71ec, at 29b53bc5b): its file moved its helpers into the shared test modules (api/test/workspace_route_cases.py, jobs/test/workspace_stores.py) or the guard's ratchet moved, which moved its digest; this test's own body is unchanged (or calls the moved helper by its new name). The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/180 on voc-lead's carry of voc-mp-c's 935a93f0e as 7.267.00 (tree fdadbe2a, at 13c9b42a2): its file or one it imports changed (S1c-c's guard part joins Radar's stores, its scan job and the category gate to the guard, and its callers name `workspace`), which moved its digest. The Break, Red and Green above are this run's.

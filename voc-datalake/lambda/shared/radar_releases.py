@@ -108,7 +108,7 @@ def _found_via(*sources: object) -> list[str]:
     return [via for via in FOUND_VIA if via in seen] or list(LEGACY_FOUND_VIA)
 
 
-def release_pk(brand: str, workspace: WorkspaceScope | None = None) -> str:
+def release_pk(brand: str, *, workspace: WorkspaceScope | None) -> str:
     """The partition of ``brand``'s release timeline: the deployment's, or the workspace's ``WS#{ws}#RELEASE#…``."""
     return scoped_pk(workspace, f'RELEASE#{brand}')
 
@@ -185,10 +185,10 @@ def _merged(row: dict[str, Any], candidate: ReleaseCandidate, now_iso: str) -> d
 
 
 def _new_record(candidate: ReleaseCandidate, vector: list[float], day: date, now_iso: str,
-                workspace: WorkspaceScope | None = None) -> dict[str, Any]:
+                workspace: WorkspaceScope | None) -> dict[str, Any]:
     digest = hashlib.sha256(f'{candidate.brand}\n{candidate.feature}\n{day.isoformat()}'.encode()).hexdigest()[:16]
     return {
-        'pk': release_pk(candidate.brand, workspace), 'sk': f'{day.isoformat()}#{digest}',
+        'pk': release_pk(candidate.brand, workspace=workspace), 'sk': f'{day.isoformat()}#{digest}',
         'release_id': digest, 'brand': candidate.brand, 'brand_label': candidate.brand_label,
         'feature': candidate.feature, 'summary': candidate.summary,
         'release_date': day.isoformat(), 'date_approximate': candidate.release_date is None,
@@ -200,19 +200,19 @@ def _new_record(candidate: ReleaseCandidate, vector: list[float], day: date, now
     }
 
 
-def store_candidate(table: Any, candidate: ReleaseCandidate, vector: list[float], today: date, now_iso: str,
-                    workspace: WorkspaceScope | None = None) -> str:
+def store_candidate(table: Any, candidate: ReleaseCandidate, vector: list[float], today: date, now_iso: str, *,
+                    workspace: WorkspaceScope | None) -> str:
     """File ``candidate`` (its feature's unit ``vector``): ``'merged'`` into a record of the same feature name
     (any date), else one citing the same page, else a near-duplicate; else ``'added'``. With ``workspace``, in the
     workspace's own timeline, read and written through the layer."""
     day = date.fromisoformat(candidate.release_date) if candidate.release_date else today
     # The brand's whole timeline (a few hundred rows at most), read once: a record of the SAME
     # NAME is the feature at any date (radar_release_merge), so it is matched first.
+    pk = release_pk(candidate.brand, workspace=workspace)
     if workspace is None:
-        timeline = query_all(table, Key('pk').eq(release_pk(candidate.brand)))
+        timeline = query_all(table, Key('pk').eq(pk))
     else:
-        timeline = dynamo_paging.query_all(
-            partition_query(table, workspace, release_pk(candidate.brand, workspace), None), {})
+        timeline = dynamo_paging.query_all(partition_query(table, workspace, pk, None), {})
     named = same_name(timeline, candidate.feature)
     # An undated candidate has no day to window on: "today" is only when we found
     # it, so it is matched against the brand's whole timeline and joins the dated
@@ -264,11 +264,11 @@ def _without_hub_titles(views: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def _releases_since(table: Any, brand: str, start: date, workspace: WorkspaceScope | None) -> Any:
     """The query of ``brand``'s records filed since ``start`` (``workspace``'s with one)."""
-    return partition_query(table, workspace, release_pk(brand, workspace), SortRange(start.isoformat()))
+    return partition_query(table, workspace, release_pk(brand, workspace=workspace), SortRange(start.isoformat()))
 
 
-def list_releases(table: Any, brand: str, start: date, limit: int, match: BrandMatch | None = None,
-                  workspace: WorkspaceScope | None = None) -> list[dict[str, Any]]:
+def list_releases(table: Any, brand: str, start: date, limit: int, match: BrandMatch | None = None, *,
+                  workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
     """``brand``'s records filed since ``start``, one per feature name, newest release first, at most ``limit``.
 
     Every record since ``start`` is read (a brand files a few hundred a year at most), so two
@@ -284,7 +284,7 @@ def list_releases(table: Any, brand: str, start: date, limit: int, match: BrandM
     return sorted(views, key=lambda view: str(view.get('release_date', '')), reverse=True)[:limit]
 
 
-def count_releases(table: Any, brand: str, start: date, workspace: WorkspaceScope | None = None) -> int:
+def count_releases(table: Any, brand: str, start: date, *, workspace: WorkspaceScope | None) -> int:
     """How many rows ``list_releases`` would return for ``start`` without its cap: one per feature name.
 
     Only the ``feature`` attribute is read (``ProjectionExpression``), so the count follows the

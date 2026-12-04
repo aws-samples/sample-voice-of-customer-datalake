@@ -54,9 +54,11 @@ def all_brands_view(table: Any, brands: Iterable[RadarBrand], scope: CategorySco
     feed: list[dict[str, Any]] = []
     total = 0
     for brand in brands:
-        releases = list_releases(table, brand.key, start, cap, brand.citation_match, workspace)  # newest first
+        releases = list_releases(table, brand.key, start, cap, brand.citation_match,
+                                 workspace=workspace)  # newest first
         # Fewer than the cap is every row; at the cap, count_releases says how many there really are.
-        released = len(releases) if len(releases) < cap else count_releases(table, brand.key, start, workspace)
+        released = len(releases) if len(releases) < cap else count_releases(table, brand.key, start,
+                                                                            workspace=workspace)
         total += released
         rows.append(_brand_row(table, brand, start, end, scope, releases, released, workspace))
         tag = {'key': brand.key, 'label': brand.label}

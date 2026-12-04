@@ -148,7 +148,7 @@ def test_releases_come_back_newest_first_without_embeddings(tables, lambda_conte
     vector = [1.0] + [0.0] * 1023
     store_candidate(radar, ReleaseCandidate('acme', 'Acme', 'Dark mode', 'Shipped.', _today(),
                                             ('https://acme.com/n',), ('News',), 'official'),
-                    vector, datetime.now(UTC).date(), 'now')
+                    vector, datetime.now(UTC).date(), 'now', workspace=None)
     _, body, _ = _call(tables, lambda_context, 'GET', '/radar/brands/acme/releases')
     assert [(r['feature'], r['titles']) for r in body['releases']] == [('Dark mode', ['News'])]
     assert 'embedding' not in body['releases'][0]
@@ -236,6 +236,6 @@ def test_releases_hide_sources_that_do_not_name_the_brand(tables, lambda_context
     store_candidate(radar, ReleaseCandidate('acme', 'Acme', 'Loops', 'Shipped.', _today(),
                                             ('https://acme.com/loops', 'https://tools.example/ai-controls'),
                                             ('Loops', 'Four layers of AI controls')),
-                    [1.0] + [0.0] * 1023, datetime.now(UTC).date(), 'now')
+                    [1.0] + [0.0] * 1023, datetime.now(UTC).date(), 'now', workspace=None)
     _, body, _ = _call(tables, lambda_context, 'GET', '/radar/brands/acme/releases')
     assert [(r['urls'], r['titles']) for r in body['releases']] == [(['https://acme.com/loops'], ['Loops'])]

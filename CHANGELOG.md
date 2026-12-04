@@ -18,6 +18,89 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.267.00] - 2026-12-02
+
+Phase 3's switch, the guard part of slice S1c-c of [the project plan](docs/multi-workspace.md#the-project-plan-phase-3)
+(plumbing, no behaviour change): **Radar's stores, its scan job and the category gate's reads join the keyword guard**,
+on the migration's critical path (M2 copies Radar's rows and a workspace's categories and restricted sources, so each
+of their stores must name its scope first). No route changes its answer, no stored key changes, and who may see what
+is unchanged. The number is provisional: the lead sets it at landing.
+
+### Changed
+
+- **`workspace` is required in eight more modules**: Radar's five stores (`shared/radar_store.py`,
+  `radar_releases.py`, `radar_reviews.py`, `radar_views.py`, `radar_counts.py`), the scan job
+  (`jobs/radar_scan/handler.py` and a brand's scan, `jobs/radar_scan/scan.py`) and `shared/category_gate.py` lose their
+  `workspace=None` default and join `GUARDED` (`lambda/shared/test/test_project_workspace_keyword.py`), so a call that
+  names no scope fails where it is made instead of reaching the deployment's rows. The public functions that took it
+  by position take it keyword-only (`daily_rows`, `item_partitions`, `recent_items`, `release_pk`, `store_candidate`,
+  `list_releases`, `count_releases`, `decode_cursor`, `reviews_page`, `stored_review`, `sentiment_trend`,
+  `brand_totals`, `themes`, `review_counts`, `scope_for_caller`, `scope_for_event`); the private helpers keep it by
+  position with no default. The scan's `_Run.workspace` field has no default either (Python itself requires it; the
+  guard does not read dataclass fields).
+- **The category gate's configuration reads** (`read_categories_config`, `read_restricted_sources`) took their scope as
+  `scope`, by position, which the guard does not see: they take `workspace`, keyword-only, like the rest.
+- **Every caller names its scope**, the one it used before:
+  - the Radar API (`api/radar_handler.py`) passes `workspace=_workspace()` where it spread `**_in()` (nothing outside a
+    workspace, so the callee's default, the deployment; the same value now spelled out), and `_in` is gone; its
+    category scope's two-branch call is one call naming the request's workspace;
+  - the scan passes its run's workspace to `scan_brand` and `store_candidate` (it spread a dict that was empty
+    without one), and `store_candidate`'s deployment branch (under `workspace is None`) passes it on to `release_pk`;
+  - the calls that held a workspace already passed it (the radar stores' own, `radar_all.py`, the feedback and
+    metrics routes, the memory and agents routes, `scope_names.py`, `feedback_category.py`): they name it by keyword;
+  - the deployment's calls spell `workspace=None` out (12, below).
+- **The ratchet** (`LITERAL_NONE`) rises once, by 12 in 8 modules (new entries for
+  `agents/nodes/select_or_create_project.py` 2, `api/agents_handler.py` 1, `api/users_handler.py` 1,
+  `briefing/build.py` 1, `briefing/radar_cards.py` 4; `api/settings_handler.py` from 3 to 4,
+  `shared/project_validation_routes.py` from 8 to 9, `shared/voice_session_routes.py` from 4 to 5), each module's calls
+  named in its note. Three of them are marked on the line (`# deployment: …`), as the guard asks where the function
+  binds a scope name: the default agents' seed (its listing holds the viewer's category `scope`), the brief's reader
+  scope and its top complaint's themes (a category `scope`). Who lowers them: the brief's, the agents' (3g3) and the users API's own workspace slices.
+- Docs: `docs/multi-workspace.md` adds the 7.267.00 row and ticks S1c-c's guard part in the re-plan's S1c row, the
+  3h-S1c follow-up and the migration table's Radar row.
+
+### Tests
+
+- `test_project_workspace_keyword.py`: the eight modules in `GUARDED` and the ratchet's twelve. Red first, run on a
+  copy of 4e42b3a02's tree with only this test changed: 10 failed, 101 passed (`test_workspace_is_a_required_keyword`
+  for each of the eight: 53 functions with a default; `test_every_call_passes_its_workspace`: 60 production calls;
+  `test_the_literal_nones_match_the_ratchet`); green after, 111 passed. `test_ws_raw_access.py` needs no change (none
+  of these stores is on its accessor lists): 49 passed.
+- The tests that called the stores with the default name it, `workspace=None` (107 calls in 15 files), and 15 that
+  passed a workspace by position use the keyword (`api/test/cross_workspace_worlds.py`,
+  `shared/test/test_radar_reads.py`, `shared/test/test_category_gate.py`); four pins follow the keyword
+  (`test_category_gate_mutation.py`'s failed-read case, `test_feedback_category_mutation.py`'s deployment read, and
+  the `scope_for_caller` calls pinned in `api/test/test_memory_handler_mutation.py` and
+  `api/test/test_settings_workspace_config.py`).
+- The folders that reach these modules (`lambda/api`, `agents`, `jobs`, `briefing`, `shared`, `memory`): 36057
+  passed (the two `scope_for_caller` pins red before they moved); `lambda/processor`, 321 passed; ruff clean.
+- The full validate: pytest 47568 passed; every step green but the roadmap gate's evaluator items (the moved digests
+  of 7.219.00's three guard tests and 7.122.00's settings test, the new gaps, this decision's review); the tenets
+  and commit AI reviews PASS.
+
+### Tenet check
+
+Tenets touched: Trust (TENETS.md tenet 6, a workspace's data stays its own): a Radar store, the scan or the category
+gate can no longer be called without its scope, so a call that forgets one fails before it reads or writes the
+deployment's Radar rows or judges a caller against the deployment's categories.
+
+- T1-T6: no route, key or stored row changes; the deployment's calls are spelled out. S1-S7: no request, partition or
+  read added. O1-O4 untouched.
+- The bet: the migration's prerequisite for Radar and the categories (M2 copies them only once every store names its
+  scope).
+
+What it is not: not S1c-c's access part. In a workspace the caller's category scope still takes the deployment's access
+row (`read_access_row`) and the deployment's admin shortcut (`caller.is_admin`); whether a person's grants are per
+workspace is the maintainers' decision (docs/multi-workspace.md, the open item on the category scope). No route
+threading (the brief, the agents' pick and the users API stay the deployment's), no change to the guard's rules. Not
+memory or agents (S1c-b, carried separately).
+Follow-up (docs/multi-workspace.md, 3h-S1c): Radar's and the categories' readers the guard does not see yet, those
+whose scope is named `scope` with a default (`radar_keys.py`, `radar_settings.load_settings`,
+`radar_brands.load_brand_list`, `radar_routing`, `shared/api.py` `get_raw_categories_config`), the wrappers that
+default `workspace` and pass it on (`radar_all.all_brands_view`, `radar_exa_routes.settings_view`,
+`scope_names.hidden_names_for`, `feedback_category.categories_config`) and the processor's Radar write path; the
+guard's docstring and 3h's blind spots now name both kinds.
+
 ## [7.266.00] - 2026-12-03
 
 A request with no page window gets one default window: the assistant now describes the window its tools read.

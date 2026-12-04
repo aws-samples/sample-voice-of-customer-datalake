@@ -146,7 +146,7 @@ def safe_urls(raw: object) -> tuple[str, ...]:
 
 def _new_releases(read: RadarRead, brand: RadarBrand, since: datetime, today: date) -> list[dict[str, Any]]:
     rows = list_releases(read.table, brand.key, today - timedelta(days=RELEASE_QUERY_DAYS), MAX_RELEASES_READ,
-                         brand.citation_match)
+                         brand.citation_match, workspace=None)
     fresh = []
     for row in rows:
         seen = parse_datetime(row.get('first_seen'))
@@ -206,7 +206,7 @@ class ShareShift:
 
 
 def _count(read: RadarRead, brand: str, metric: str, start: date, end: date) -> int:
-    return int(sum_counter(read.table, counter_pk(brand, metric), start, end))
+    return int(sum_counter(read.table, counter_pk(brand, metric), start, end, workspace=None))
 
 
 def share_shift(read: RadarRead, brand: RadarBrand, today: date) -> ShareShift | None:
@@ -226,7 +226,8 @@ def share_shift(read: RadarRead, brand: RadarBrand, today: date) -> ShareShift |
 def _top_complaint(read: RadarRead, brand: str, today: date, scope: CategoryScope,
                    config: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
     start = today - timedelta(days=COMPLAINT_WINDOW_DAYS - 1)
-    hate = themes(read.table, brand, start, today, scope)['hate']
+    hate = themes(read.table, brand, start, today, scope,
+                  workspace=None)['hate']  # deployment: `scope` is the category scope; the brief is the deployment's
     if not hate:
         return None
     top = hate[0]
@@ -308,7 +309,7 @@ def beats_us_cards(ctx: BriefContext) -> list[BriefCard]:
     best: tuple[Decimal, RadarBrand, list[Mapping[str, Any]]] | None = None
     for brand in _busiest(read, start, today):
         result = compare(read.table, ctx.aggregates_table, brand.key, categories, start, today, ctx.scope,
-                         ours_available=True)
+                         ours_available=True, workspace=None)
         wins = beats_us_rows(result['categories'])
         if wins and (best is None or _lead(wins[0]) > best[0]):
             best = (_lead(wins[0]), brand, wins)

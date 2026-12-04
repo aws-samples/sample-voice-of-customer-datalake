@@ -173,7 +173,7 @@ def set_feedback_category(feedback_id: str):
     subcategory = category_label(body.get('subcategory'), 'subcategory', required=False)
     feedback_table, aggregates_table = _tables()
 
-    scope = scope_for_caller(caller, aggregates_table, workspace)
+    scope = scope_for_caller(caller, aggregates_table, workspace=workspace)
     item = _current_item(feedback_table, feedback_id, workspace)
     _require_visible(scope, item, category)
     validate_target(categories_config(aggregates_table, workspace), category, subcategory)
@@ -215,7 +215,7 @@ def set_feedback_dimensions(feedback_id: str):
     edits, tags = _dimensions_body(json_body_value(app))
     feedback_table, aggregates_table = _tables()
 
-    scope = scope_for_caller(caller, aggregates_table, workspace)
+    scope = scope_for_caller(caller, aggregates_table, workspace=workspace)
     item = _current_item(feedback_table, feedback_id, workspace)
     if not category_access.admits_item(scope, item):
         raise NotFoundError(FEEDBACK_NOT_FOUND)

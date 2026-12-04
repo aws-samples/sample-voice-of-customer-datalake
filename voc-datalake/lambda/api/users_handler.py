@@ -694,7 +694,7 @@ def _access_table():
 
 def _categories_config() -> list[dict]:
     """The categories config, read fresh (a just-added category is grantable at once)."""
-    return read_categories_config(_access_table())
+    return read_categories_config(_access_table(), workspace=None)
 
 
 def _access_response(username: str, sub: str, row: dict | None, config: list) -> dict:

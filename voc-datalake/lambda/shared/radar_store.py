@@ -194,10 +194,10 @@ def _contended(error: ClientError) -> bool:
 
 
 def sum_counter(table: Any, pk: str, start: date, end: date, attribute: str = 'count', *,
-                workspace: WorkspaceScope | None = None) -> Decimal:
+                workspace: WorkspaceScope | None) -> Decimal:
     """The sum of ``attribute`` over the daily rows of ``pk`` (the deployment's key; ``workspace``'s copy of it
     with one) from ``start`` to ``end`` (inclusive)."""
-    rows = daily_rows(table, pk, start, end, workspace)
+    rows = daily_rows(table, pk, start, end, workspace=workspace)
     return sum((Decimal(str(row.get(attribute, 0))) for row in rows), Decimal(0))
 
 
@@ -206,14 +206,15 @@ def query_all(table: Any, key_condition: Any) -> list[dict[str, Any]]:
     return dynamo_paging.query_all(table, {'KeyConditionExpression': key_condition})
 
 
-def daily_rows(table: Any, pk: str, start: date, end: date, workspace: WorkspaceScope | None = None) -> list[dict[str, Any]]:
+def daily_rows(table: Any, pk: str, start: date, end: date, *, workspace: WorkspaceScope | None) -> list[dict[str,
+                                                                                                              Any]]:
     """The daily rows of ``pk`` (the deployment's key; ``workspace``'s copy of it with one) from ``start`` to
     ``end``, oldest first."""
     target = partition_query(table, workspace, scoped_pk(workspace, pk), SortRange(start.isoformat(), end.isoformat()))
     return dynamo_paging.query_all(target, {})
 
 
-def item_partitions(brand: str, start: date, end: date, workspace: WorkspaceScope | None = None) -> list[str]:
+def item_partitions(brand: str, start: date, end: date, *, workspace: WorkspaceScope | None) -> list[str]:
     """The month partitions holding ``brand``'s reviews from ``start`` to ``end``, newest first (``workspace``'s
     with one)."""
     months: list[str] = []
@@ -224,12 +225,12 @@ def item_partitions(brand: str, start: date, end: date, workspace: WorkspaceScop
     return months
 
 
-def recent_items(table: Any, brand: str, start: date, end: date, limit: int,
-                 workspace: WorkspaceScope | None = None) -> list[dict[str, Any]]:
+def recent_items(table: Any, brand: str, start: date, end: date, limit: int, *,
+                 workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
     """Up to ``limit`` of ``brand``'s reviews dated ``start``..``end``, newest first (``workspace``'s with one)."""
     low, high = start.isoformat(), f'{end.isoformat()}#~'
     out: list[dict[str, Any]] = []
-    for pk in item_partitions(brand, start, end, workspace):
+    for pk in item_partitions(brand, start, end, workspace=workspace):
         target = partition_query(table, workspace, pk, SortRange(low, high))
         kwargs: dict[str, Any] = {'ScanIndexForward': False}
         while len(out) < limit:

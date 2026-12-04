@@ -52,10 +52,11 @@ def window(days: int, today: date) -> tuple[date, date]:
     return today - timedelta(days=days - 1), today
 
 
-def sentiment_trend(table: Any, brand: str, start: date, end: date, workspace: WorkspaceScope | None = None) -> list[dict[str, Any]]:
+def sentiment_trend(table: Any, brand: str, start: date, end: date, *,
+                    workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
     """One point per day with reviews: ``{date, count, avg_sentiment}`` (``workspace``'s with one)."""
     points = []
-    for row in daily_rows(table, counter_pk(brand, 'daily_total'), start, end, workspace):
+    for row in daily_rows(table, counter_pk(brand, 'daily_total'), start, end, workspace=workspace):
         count = int(row.get('count') or 0)
         if count:
             average = Decimal(str(row.get('sentiment_sum') or 0)) / count
@@ -63,9 +64,9 @@ def sentiment_trend(table: Any, brand: str, start: date, end: date, workspace: W
     return points
 
 
-def brand_totals(table: Any, brand: str, start: date, end: date, workspace: WorkspaceScope | None = None) -> dict[str, Any]:
+def brand_totals(table: Any, brand: str, start: date, end: date, *, workspace: WorkspaceScope | None) -> dict[str, Any]:
     """``{total, avg_sentiment, sentiment: {label: count}}`` over the window (``workspace``'s with one)."""
-    rows = daily_rows(table, counter_pk(brand, 'daily_total'), start, end, workspace)
+    rows = daily_rows(table, counter_pk(brand, 'daily_total'), start, end, workspace=workspace)
     total = sum(int(row.get('count') or 0) for row in rows)
     score = sum((Decimal(str(row.get('sentiment_sum') or 0)) for row in rows), Decimal(0))
     sentiment = {label: int(sum_counter(table, counter_pk(brand, f'daily_sentiment#{label}'), start, end,
@@ -79,19 +80,19 @@ def brand_totals(table: Any, brand: str, start: date, end: date, workspace: Work
 
 
 def counted_totals(table: Any, brand: str, start: date, end: date, scope: CategoryScope, *,
-                   with_trend: bool, workspace: WorkspaceScope | None = None) -> dict[str, Any]:
+                   with_trend: bool, workspace: WorkspaceScope | None) -> dict[str, Any]:
     """``{total, avg_sentiment, sentiment}`` (+ ``trend``) from the distinct reviews the list shows.
 
     The daily counters count every stored COPY (a file imported twice counted twice), so the
     header said 12 while "Read all reviews" listed 6. Counted from the list's own walk and the
     caller's scope instead; only a window too large to walk falls back to the counters.
     """
-    counts = review_counts(table, brand, start, end, scope, workspace)
+    counts = review_counts(table, brand, start, end, scope, workspace=workspace)
     if counts.complete:
         view = counts.totals()
         return {**view, 'trend': counts.trend()} if with_trend else view
-    view = brand_totals(table, brand, start, end, workspace)
-    return {**view, 'trend': sentiment_trend(table, brand, start, end, workspace)} if with_trend else view
+    view = brand_totals(table, brand, start, end, workspace=workspace)
+    return {**view, 'trend': sentiment_trend(table, brand, start, end, workspace=workspace)} if with_trend else view
 
 
 def _quote(item: Mapping[str, Any]) -> str | None:
@@ -105,15 +106,15 @@ def _theme_label(item: Mapping[str, Any]) -> tuple[str, str | None]:
     return str(item.get('category') or OTHER_CATEGORY), item.get('subcategory') or None
 
 
-def themes(table: Any, brand: str, start: date, end: date, scope: CategoryScope,
-           workspace: WorkspaceScope | None = None) -> dict[str, Any]:
+def themes(table: Any, brand: str, start: date, end: date, scope: CategoryScope, *,
+           workspace: WorkspaceScope | None) -> dict[str, Any]:
     """``{love: [...], hate: [...], sampled}``: the top praise and complaint themes with counts and quotes.
 
     A theme is a (category, subcategory) pair. Read from at most
     ``MAX_THEME_ITEMS`` of the newest reviews (``sampled`` says when the window
     held more); categories the caller may not see are left out.
     """
-    items = recent_items(table, brand, start, end, MAX_THEME_ITEMS, workspace)
+    items = recent_items(table, brand, start, end, MAX_THEME_ITEMS, workspace=workspace)
     counts: dict[str, Counter[tuple[str, str | None]]] = {polarity: Counter() for polarity in THEME_POLARITIES}
     quotes: dict[tuple[str, tuple[str, str | None]], list[str]] = defaultdict(list)
     seen: set[tuple[str, tuple[str, str | None], tuple[str, str]]] = set()
@@ -210,7 +211,7 @@ def _their_sides(radar_table: Any, brand: str, categories: list[str], start: dat
 
 def compare(radar_table: Any, aggregates_table: Any, brand: str, categories: Iterable[str],
             start: date, end: date, scope: CategoryScope, *, ours_available: bool,
-            workspace: WorkspaceScope | None = None) -> dict[str, Any]:
+            workspace: WorkspaceScope | None) -> dict[str, Any]:
     """Per category, their sentiment and volume against ours: ``{categories: [...], ours_available, overall}``.
 
     Only the categories the brand has reviews in (at most ``MAX_COMPARE_CATEGORIES``,
@@ -224,7 +225,7 @@ def compare(radar_table: Any, aggregates_table: Any, brand: str, categories: Ite
     one side each (same counting as the rows; ``ours`` None without ``ours_available``). ``workspace``: both sides
     are its own, its Radar rows and its own feedback's counters (shared/radar_reads.py).
     """
-    counts = review_counts(radar_table, brand, start, end, scope, workspace)
+    counts = review_counts(radar_table, brand, start, end, scope, workspace=workspace)
     counted = counts if counts.complete and counts.items else None
     visible = [category for category in categories if category_access.admits(scope, category)]
     theirs_by_category = {

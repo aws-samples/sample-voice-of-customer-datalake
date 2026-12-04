@@ -75,7 +75,7 @@ class TestHandler:
         radar, _, _, _ = world
         outcome = handler.handle_event({'mode': 'manual', 'requested_by': 'sub-admin'}, _context())
         assert (outcome['status'], outcome['added'], outcome['brands']) == ('completed', 1, 1)
-        releases = list_releases(radar, 'acme', _today() - timedelta(days=1), 10)
+        releases = list_releases(radar, 'acme', _today() - timedelta(days=1), 10, workspace=None)
         assert [(r['feature'], r['source_kind'], r['urls']) for r in releases] == [
             ('Dark mode', 'official', ['https://blog.acme.com/dark'])]
         assert releases[0]['release_date'] == str(_today())
@@ -133,7 +133,7 @@ class TestSteps:
         brand = RadarBrand('acme', 'Acme', ('acme.com',), ('rival',))
         ctx = _ctx(domains=('acme.com',))
         stats = scan.scan_brand(brand, window=windows.BrandWindow('2026-01-01'), budget=extract.Budget(6), ctx=ctx,
-                                table=MagicMock(), now_iso='now', sources=scan.ScanSources(search=search))
+                                table=MagicMock(), now_iso='now', sources=scan.ScanSources(search=search), workspace=None)
         assert stats.steps == ['news', 'own_domains', 'more_news']
         own = [c for c in search.call_args_list if c.kwargs.get('include_domains')]
         assert [c.kwargs for c in own] == [{'include_domains': ['acme.com']}]
@@ -205,65 +205,72 @@ class TestReleaseDedupe:
         return ReleaseCandidate('acme', 'Acme', feature, 'summary', day, (url,), ('t',), kind)
 
     def test_a_near_duplicate_merges_and_counts_a_mention(self, table):
-        store_candidate(table, self._candidate('Dark mode'), _unit(0), _today(), 'now')
+        store_candidate(table, self._candidate('Dark mode'), _unit(0), _today(), 'now', workspace=None)
         similar = [math.sqrt(0.9), math.sqrt(0.1)] + [0.0] * 1022
         outcome = store_candidate(table, self._candidate('Dark theme', url='https://news.example/2'), similar,
-                                  _today(), 'later')
+                                  _today(), 'later', workspace=None)
         assert outcome == 'merged'
-        [release] = list_releases(table, 'acme', date(2026, 1, 1), 10)
+        [release] = list_releases(table, 'acme', date(2026, 1, 1), 10, workspace=None)
         assert (release['mentions'], release['urls']) == (2, ['https://news.example/1', 'https://news.example/2'])
 
     def test_an_official_source_wins_the_feature_name_and_date(self, table):
-        store_candidate(table, self._candidate('dark-ish mode', day='2026-09-05'), _unit(0), _today(), 'now')
+        store_candidate(table, self._candidate('dark-ish mode', day='2026-09-05'), _unit(0), _today(), 'now',
+                        workspace=None)
         store_candidate(table, self._candidate('Dark mode', 'official', '2026-09-01', 'https://acme.com/n'),
-                        _unit(0), _today(), 'later')
-        [release] = list_releases(table, 'acme', date(2026, 1, 1), 10)
+                        _unit(0), _today(), 'later', workspace=None)
+        [release] = list_releases(table, 'acme', date(2026, 1, 1), 10, workspace=None)
         assert (release['feature'], release['release_date'], release['source_kind']) == (
             'Dark mode', '2026-09-01', 'official')
 
     def test_an_undated_mention_joins_the_dated_release_instead_of_filing_a_scan_day_copy(self, table):
-        store_candidate(table, self._candidate('Linear-style agent', day='2026-03-24'), _unit(0), date(2026, 10, 25), 'now')
+        store_candidate(table, self._candidate('Linear-style agent', day='2026-03-24'), _unit(0), date(2026, 10, 25),
+                        'now', workspace=None)
         outcome = store_candidate(table, self._candidate('Agent', day=None, url='https://news.example/2'), _unit(0),
-                                  date(2026, 10, 25), 'later')
+                                  date(2026, 10, 25), 'later', workspace=None)
         assert outcome == 'merged'
-        [release] = list_releases(table, 'acme', date(2025, 1, 1), 10)
+        [release] = list_releases(table, 'acme', date(2025, 1, 1), 10, workspace=None)
         assert (release['release_date'], release['date_approximate'], release['mentions']) == ('2026-03-24', False, 2)
 
     def test_far_apart_or_different_features_stay_separate(self, table):
-        store_candidate(table, self._candidate('Dark mode', day='2026-01-01'), _unit(0), _today(), 'now')
+        store_candidate(table, self._candidate('Dark mode', day='2026-01-01'), _unit(0), _today(), 'now',
+                        workspace=None)
         store_candidate(table, self._candidate('Dark theme', day='2026-06-01', url='https://news.example/2'), _unit(0),
-                        _today(), 'now')
+                        _today(), 'now', workspace=None)
         store_candidate(table, self._candidate('Payments', day='2026-06-02', url='https://news.example/3'), _unit(1),
-                        _today(), 'now')
-        assert len(list_releases(table, 'acme', date(2025, 1, 1), 10)) == 3
+                        _today(), 'now', workspace=None)
+        assert len(list_releases(table, 'acme', date(2025, 1, 1), 10, workspace=None)) == 3
 
     def test_the_same_page_spelled_differently_merges_even_when_the_headlines_embed_far_apart(self, table):
         store_candidate(table, self._candidate('ERP financing via a FENG loan', url='https://acme.example.pl/feng-erp/'),
-                        _unit(0), _today(), 'now')
+                        _unit(0), _today(), 'now', workspace=None)
         again = self._candidate('FENG loan for ERP from 0.5%', day='2026-09-02',
                                 url='http://www.acme.example.pl/feng-erp?utm_source=exa')
-        assert store_candidate(table, again, _unit(1), _today(), 'later') == 'merged'
-        [release] = list_releases(table, 'acme', date(2026, 1, 1), 10)
+        assert store_candidate(table, again, _unit(1), _today(), 'later', workspace=None) == 'merged'
+        [release] = list_releases(table, 'acme', date(2026, 1, 1), 10, workspace=None)
         assert (release['feature'], release['mentions']) == ('ERP financing via a FENG loan', 2)
 
     def test_the_same_page_wins_over_a_closer_embedding_match(self, table):
-        store_candidate(table, self._candidate('Dark mode', url='https://news.example/dark'), _unit(0), _today(), 'now')
-        store_candidate(table, self._candidate('FENG loan', url='https://news.example/feng'), _unit(1), _today(), 'now')
+        store_candidate(table, self._candidate('Dark mode', url='https://news.example/dark'), _unit(0), _today(),
+                        'now', workspace=None)
+        store_candidate(table, self._candidate('FENG loan', url='https://news.example/feng'), _unit(1), _today(),
+                        'now', workspace=None)
         store_candidate(table, self._candidate('Dark mode loan', url='https://news.example/feng/'), _unit(0), _today(),
-                        'later')
-        mentions = {r['feature']: r['mentions'] for r in list_releases(table, 'acme', date(2026, 1, 1), 10)}
+                        'later', workspace=None)
+        mentions = {r['feature']: r['mentions'] for r in list_releases(table, 'acme', date(2026, 1, 1), 10,
+                                                                       workspace=None)}
         assert mentions == {'Dark mode': 1, 'FENG loan': 2}
 
     def test_a_different_page_with_a_far_embedding_is_added(self, table):
-        store_candidate(table, self._candidate('FENG loan', url='https://acme.example.pl/feng-erp'), _unit(0), _today(), 'now')
+        store_candidate(table, self._candidate('FENG loan', url='https://acme.example.pl/feng-erp'), _unit(0),
+                        _today(), 'now', workspace=None)
         other = self._candidate('Dark mode', url='https://acme.example.pl/dark-mode')
-        assert store_candidate(table, other, _unit(1), _today(), 'later') == 'added'
+        assert store_candidate(table, other, _unit(1), _today(), 'later', workspace=None) == 'added'
 
     def test_the_same_page_outside_the_date_window_is_added(self, table):
         store_candidate(table, self._candidate('FENG loan', day='2026-01-05', url='https://acme.example.pl/feng'),
-                        _unit(0), _today(), 'now')
+                        _unit(0), _today(), 'now', workspace=None)
         later = self._candidate('FENG loan, round two', day='2026-06-01', url='https://acme.example.pl/feng')
-        assert store_candidate(table, later, _unit(1), _today(), 'later') == 'added'
+        assert store_candidate(table, later, _unit(1), _today(), 'later', workspace=None) == 'added'
 
     def test_source_kind_matches_the_brand_domains_and_subdomains(self):
         assert source_kind(['https://docs.acme.com/x'], ['acme.com']) == 'official'

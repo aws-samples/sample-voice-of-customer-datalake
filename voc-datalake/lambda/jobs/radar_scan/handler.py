@@ -88,7 +88,7 @@ def _put_scan_row(table: Any, item: dict[str, Any], workspace: WorkspaceScope | 
         ws_table(workspace, table).put_item(item, **options)
 
 
-def _claim_lock(table: Any, now: datetime, workspace: WorkspaceScope | None = None) -> bool:
+def _claim_lock(table: Any, now: datetime, workspace: WorkspaceScope | None) -> bool:
     try:
         _put_scan_row(table, {**scan_key('LOCK', workspace), 'expires_at': int(now.timestamp()) + LOCK_SECONDS}, workspace,
              ConditionExpression='attribute_not_exists(pk) OR expires_at < :now',
@@ -100,7 +100,7 @@ def _claim_lock(table: Any, now: datetime, workspace: WorkspaceScope | None = No
     return True
 
 
-def _due(table: Any, cadence: str, now: datetime, workspace: WorkspaceScope | None = None) -> bool:
+def _due(table: Any, cadence: str, now: datetime, workspace: WorkspaceScope | None) -> bool:
     last = get_scoped_item(table, scan_key('LAST', workspace), workspace)
     finished = str(last.get('finished_at') or '')
     if not finished:
@@ -108,12 +108,12 @@ def _due(table: Any, cadence: str, now: datetime, workspace: WorkspaceScope | No
     return now - datetime.fromisoformat(finished) >= cadence_interval(cadence)
 
 
-def _window(table: Any, brand: RadarBrand, now: datetime, workspace: WorkspaceScope | None = None) -> BrandWindow:
+def _window(table: Any, brand: RadarBrand, now: datetime, workspace: WorkspaceScope | None) -> BrandWindow:
     """How far back each of the brand's searches looks and where its plan resumes (``windows.py``)."""
     return brand_window(get_scoped_item(table, brand_state_key(brand.key, workspace), workspace), now.date())
 
 
-def _record(table: Any, outcome: dict[str, Any], workspace: WorkspaceScope | None = None) -> dict[str, Any]:
+def _record(table: Any, outcome: dict[str, Any], workspace: WorkspaceScope | None) -> dict[str, Any]:
     """Store the scan's outcome, then bump the Radar version once: its releases and the
     page's "last scan" line are new to the cached Radar reads (docs/caching.md); the workspace's own with one."""
     _put_scan_row(table, {**scan_key('LAST', workspace), **outcome}, workspace)
@@ -131,7 +131,7 @@ def _selected(brands: list[RadarBrand], event: dict[str, Any], max_brands: int) 
 
 
 def _scan(event: dict[str, Any], context: Any, table: Any, brands: list[RadarBrand], settings: dict[str, Any],
-          sources: ScanSources, workspace: WorkspaceScope | None = None) -> dict[str, Any]:
+          sources: ScanSources, workspace: WorkspaceScope | None) -> dict[str, Any]:
     now = datetime.now(UTC)
     now_iso = now.isoformat()
     selected = _selected(brands, event, settings['max_brands'])
@@ -148,11 +148,11 @@ def _scan(event: dict[str, Any], context: Any, table: Any, brands: list[RadarBra
         if workspace is not None:
             if not _workspace_active(workspace):
                 raise _WorkspaceGone
-            _list_owned(table, workspace, [release_pk(brand.key, workspace),
+            _list_owned(table, workspace, [release_pk(brand.key, workspace=workspace),
                                            brand_state_key(brand.key, workspace)['pk']])
         window = _window(table, brand, now, workspace)
         stats = scan_brand(brand, window=window, budget=Budget(share), ctx=ctx, table=table,
-                           now_iso=now_iso, sources=sources, **({} if workspace is None else {'workspace': workspace}))
+                           now_iso=now_iso, sources=sources, workspace=workspace)
         _put_scan_row(table, {**brand_state_key(brand.key, workspace), 'last_scan_at': now_iso, 'query_cursor': stats.cursor,
                      'since_by_step': next_state(window, stats.ran_steps, now.date())}, workspace)
         for key in ('queries', 'added', 'merged'):
@@ -168,7 +168,7 @@ def _list_owned(table: Any, workspace: WorkspaceScope, partitions: list[str]) ->
         view.put_item(owned_row(workspace, partition))
 
 
-def _sources(brands: list[RadarBrand], workspace: WorkspaceScope | None = None) -> ScanSources | None:
+def _sources(brands: list[RadarBrand], workspace: WorkspaceScope | None) -> ScanSources | None:
     """Web search when the gateway is deployed, Exa when a key is stored, feeds; None when none is available.
     The Exa key is the deployment's, never a workspace's scan's (a workspace keeps no Exa key yet: docs/radar.md)."""
     search = search_web if is_web_search_configured() else None

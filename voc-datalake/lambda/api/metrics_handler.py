@@ -477,7 +477,7 @@ def _caller_scope() -> CategoryScope:
     scope = app.context.get('category_scope')
     if not isinstance(scope, CategoryScope):
         # Against the request's workspace's categories and restricted sources (the deployment's without one).
-        scope = scope_for_event(app.current_event.raw_event, aggregates_table, _ws_scope())
+        scope = scope_for_event(app.current_event.raw_event, aggregates_table, workspace=_ws_scope())
         app.append_context(category_scope=scope)
     return scope
 

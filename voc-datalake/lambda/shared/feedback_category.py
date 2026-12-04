@@ -64,7 +64,7 @@ def category_label(value: object, key: str, *, required: bool) -> str | None:
 def categories_config(aggregates_table: Any, scope: WorkspaceScope | None = None) -> list[dict]:
     """The configured categories of ``scope``'s workspace (the deployment's without one), read fresh; the defaults
     when none are configured."""
-    configured = read_categories_config(aggregates_table, scope)
+    configured = read_categories_config(aggregates_table, workspace=scope)
     return configured or [{'name': name} for name in DEFAULT_CATEGORIES]
 
 

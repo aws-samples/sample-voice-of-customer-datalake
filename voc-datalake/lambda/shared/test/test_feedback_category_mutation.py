@@ -83,7 +83,7 @@ class TestCategoriesConfigFallsBackToDefaults:
         with patch.object(fc, 'read_categories_config', return_value=[{'name': 'a'}]) as read:
             assert fc.categories_config(table) == [{'name': 'a'}]
         # The deployment's categories: no workspace scope.
-        read.assert_called_once_with(table, None)
+        read.assert_called_once_with(table, workspace=None)
 
     def test_empty_config_yields_one_entry_per_default_category(self):
         with patch.object(fc, 'read_categories_config', return_value=[]):

@@ -73,7 +73,7 @@ def test_a_workspace_scan_files_its_releases_and_state_in_the_workspace_only(wor
     assert (outcome['status'], outcome['added'], outcome['brands']) == ('completed', 1, 1)
     releases = list_releases(radar, 'acme', _today() - timedelta(days=1), 10, workspace=A)
     assert [r['feature'] for r in releases] == ['Dark mode']
-    assert list_releases(radar, 'acme', _today() - timedelta(days=1), 10) == []
+    assert list_releases(radar, 'acme', _today() - timedelta(days=1), 10, workspace=None) == []
     assert radar.get_item(Key=scan_key('LAST', A))['Item']['status'] == 'completed'
     assert 'Item' in radar.get_item(Key=brand_state_key('acme', A))
     assert radar.get_item(Key=radar_settings_key('version', A))['Item']['v'] == 1

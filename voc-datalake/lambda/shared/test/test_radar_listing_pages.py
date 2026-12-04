@@ -70,29 +70,34 @@ class TestSamePageMerge:
 
     def test_two_stories_citing_the_same_listing_page_stay_two_records(self, table):
         listing = 'https://insert.example.com/aktualnosci/programy.html'
-        store_candidate(table, self._candidate('New payroll module', listing), self._unit(0), TODAY, 'now')
+        store_candidate(table, self._candidate('New payroll module', listing), self._unit(0), TODAY, 'now',
+                        workspace=None)
         other = self._candidate('Partnership with a bank', listing)
-        assert store_candidate(table, other, self._unit(1), TODAY, 'later') == 'added'
-        assert len(list_releases(table, 'acme', date(2026, 1, 1), 10)) == 2
+        assert store_candidate(table, other, self._unit(1), TODAY, 'later', workspace=None) == 'added'
+        assert len(list_releases(table, 'acme', date(2026, 1, 1), 10, workspace=None)) == 2
 
     def test_an_article_page_still_merges_when_a_listing_page_is_cited_beside_it(self, table):
         article = 'https://example.com/news/acme-launches-dark-mode'
-        store_candidate(table, self._candidate('Dark mode', 'https://example.com/news', article), self._unit(0), TODAY, 'now')
+        store_candidate(table, self._candidate('Dark mode', 'https://example.com/news', article), self._unit(0), TODAY,
+                        'now', workspace=None)
         again = self._candidate('Dark theme ships', article)
-        assert store_candidate(table, again, self._unit(1), TODAY, 'later') == 'merged'
+        assert store_candidate(table, again, self._unit(1), TODAY, 'later', workspace=None) == 'merged'
 
     def test_a_page_two_records_already_cite_is_a_hub_and_merges_no_third_story(self, table):
         hub = 'https://example.com/acme-roundup-october'
-        store_candidate(table, self._candidate('Dark mode', 'https://a.example/dark-mode'), self._unit(0), TODAY, 'now')
-        store_candidate(table, self._candidate('Payroll app', 'https://a.example/payroll-app'), self._unit(1), TODAY, 'now')
+        store_candidate(table, self._candidate('Dark mode', 'https://a.example/dark-mode'), self._unit(0), TODAY,
+                        'now', workspace=None)
+        store_candidate(table, self._candidate('Payroll app', 'https://a.example/payroll-app'), self._unit(1), TODAY,
+                        'now', workspace=None)
         # Both stored stories also cite the round-up page (as when it was filed before 5.47).
         for row in table.scan()['Items']:
             table.put_item(Item={**row, 'urls': [*row['urls'], hub], 'titles': [*row['titles'], 'Round-up']})
         third = self._candidate('Bank partnership', hub)
-        assert store_candidate(table, third, self._unit(2), TODAY, 'later') == 'added'
-        assert len(list_releases(table, 'acme', date(2026, 1, 1), 10)) == 3
+        assert store_candidate(table, third, self._unit(2), TODAY, 'later', workspace=None) == 'added'
+        assert len(list_releases(table, 'acme', date(2026, 1, 1), 10, workspace=None)) == 3
 
     def test_a_page_one_record_cites_still_merges(self, table):
         page = 'https://example.com/acme-roundup-october'
-        store_candidate(table, self._candidate('Dark mode', page), self._unit(0), TODAY, 'now')
-        assert store_candidate(table, self._candidate('Dark theme', page), self._unit(1), TODAY, 'later') == 'merged'
+        store_candidate(table, self._candidate('Dark mode', page), self._unit(0), TODAY, 'now', workspace=None)
+        assert store_candidate(table, self._candidate('Dark theme', page), self._unit(1), TODAY, 'later',
+                               workspace=None) == 'merged'
