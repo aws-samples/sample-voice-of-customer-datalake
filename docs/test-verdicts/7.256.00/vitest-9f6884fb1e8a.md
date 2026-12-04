@@ -1,12 +1,12 @@
 ---
 item: 7.256.00
 test: voc-datalake/lambda/stream/src/evals/rubric-rules.test.ts::a window is a claim when its clause counts over it > catches the slip with its count in the clause, the next clause, a heading or beside a closing offer
-digest: d79c18f83ea5804699d8cf20ef3ed9669f0d28f0bab5d2238abbad9a1b80be87
+digest: 190de516874d0be993f7e5474f685b50545c7769f496577b200b8a313025f63f
 verdict: ACCEPT
-evaluator: voc-eval/184
+evaluator: voc-eval/193
 author: voc-mp-c/author
-sha: 82e892345
-tree: 340fd5a380ce7620eb893b9eca90586421765617
+sha: 799cef20b
+tree: 671bd55ff31a88c460262cbfaed846c50e832865
 checks:
   tests_item: true
   real_path: true
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts b/voc-datalak
 ## Red
 
 ```
-     × catches the slip with its count in the clause, the next clause, a heading or beside a closing offer 10ms
+     × catches the slip with its count in the clause, the next clause, a heading or beside a closing offer 8ms
  Test Files  1 failed (1)
       Tests  1 failed | 52 skipped (53)
  FAIL  src/evals/rubric-rules.test.ts > a window is a claim when its clause counts over it > catches the slip with its count in the clause, the next clause, a heading or beside a closing offer
@@ -59,7 +59,7 @@ AssertionError: expected [ false, true, false, false, …(2) ] to strictly equal
 + Received
 -   false,
 +   true,
- ❯ src/evals/rubric-rules.test.ts:373:50
+ ❯ src/evals/rubric-rules.test.ts:369:50
 ```
 
 The failure is the test's own expectation, shown above.

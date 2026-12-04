@@ -18,6 +18,43 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.275.00] - 2026-12-04
+
+Records and test titles only, no product change: 7.272.00's live verdict closes its end-to-end layer, and 7.256.00's
+two titles say what their tests pin.
+
+### Changed
+
+- `docs/test-verdicts/7.272.00/live-verdict.md`, recorded by the independent evaluator with `feature_gate.py
+  live-verdict` (not by the exemption's proposer), with the run's output as its evidence:
+  `docs/live-checks/7.272.00/b-live-7272-tip.txt`, the operator's run live-7272-tip on b- at the landed 7.272.00
+  (da712ce10), 2026-12-04 05:17-05:21 UTC: in a workspace that shares the deployment's data, the owner's build request
+  got the server's sentence as the run's first streamed message, once, no plan card, nothing written; on that
+  workspace's Agents page list_agents found the deployment's 4 agents and "run the Bug fixer" got its direct run_agent
+  card (not clicked). PASS. Beside it, `b-live-7272-candidate.txt`, the same check on the candidate tree before landing
+  (04:41-04:51 UTC, PASS). Both have the workspace's and the brand's names, the review site's, ids, local paths and
+  deployment addresses left out.
+
+### Tests
+
+- Two 7.256.00 titles in `stream/src/evals/rubric-rules.test.ts`, accepted and since rejected by the evaluator on
+  that alone, named the tools' default window as 30: the default is `DEFAULT_WINDOW_DAYS` (14) since 7.266.00, and
+  their tests pin it since 7.270.00. Retitled "…by its default (DEFAULT_WINDOW_DAYS with none)" and "…and the tools'
+  default only when it sent none"; the two comments that called the retitle the evaluator's dropped (it is the
+  author's, through a reviewed retire). The new titles are registered under 7.256.00, and the old entries leave the
+  registry with a retire record each (`docs/test-verdicts/7.256.00/retire-*.md`), for the evaluator to review. The
+  tests' bodies are unchanged (voc-mp-e's patch). The file is digested whole, so its accepted tests' verdicts are
+  re-recorded on their same breaks (7.256.00's 50 and 7.270.00's one, `docs/test-verdicts/7.256.00/`, `7.270.00/`),
+  and the two new titles have records of their own.
+- 7.275.00's own record: kind no-behaviour and an all-layer no-behaviour exemption, for the evaluator's review.
+- The version files carry 7.275.0, and the CDK baseline (`lib/test-support/baseline.json`) its template hashes from
+  the version; the registry (`docs/feature-tests/phase3-switch.json`) holds the item, the new titles and the records.
+
+### Tenet check
+
+- Tenets touched: none (records and two test titles). **What it is not:** no code, test body, route, stack or stored
+  data changes.
+
 ## [7.274.00] - 2026-12-04
 
 Review follow-ups, no behaviour change: two guards from 7.269.00's review (voc-mp-c), 7.272.00's (voc-mp-e: one test

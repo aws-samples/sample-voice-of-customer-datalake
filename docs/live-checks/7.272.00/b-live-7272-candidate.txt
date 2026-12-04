@@ -1,0 +1,47 @@
+7.272.00's live check on b-, before landing (the operator's report; its workspace is named <workspace> and its brand
+<the brand>; app ids, agent ids, local paths and deployment addresses are left out)
+
+Runs: live-7272b (parts 1-3) and live-7272c (part 3b), the operator's run tags. Checked code: the candidate tree
+7fc6fd923ca653725fdf4df8a3543491c9a1f874 (base f1af504ab plus voc-lead's patch; its sha256 matched as given). The
+landed commit da712ce10ae0 holds the same code; it differs only in CHANGELOG.md and frontend/e2e/README.md (wording
+the review round fixed).
+
+Deployed: b- stacks UPDATE_COMPLETE 04:29:01 to 04:36:27Z; b-voc-chat-stream, the agents and the projects APIs at
+APP_VERSION 7.272.0 (04:36 to 04:37Z). Model: Haiku 5.5 (the e2e profile) in every part.
+Run time: 2026-12-04 04:41:40Z to 04:46:09Z (parts 1-3) and 04:48:50Z to 04:51:42Z (part 3b), the e2e users enabled
+in each window and disabled at its end.
+Access: part 2 ran as the e2e administrator in no workspace. For parts 1, 3 and 3b the e2e administrator was added to
+<workspace> (a workspace other than default, so one that shares the deployment's data before the flip) as an editor
+(POST /me/workspaces/current/members 201), and removed at the end of each window (200); the workspace is back to its 1
+admin.
+
+1. <workspace>, the owner's build request (import the reviews, find the top issue, make a project for it): PASS.
+   The server's sentence ("Projects, people and agents are shared across the deployment until workspaces are switched
+   on: do this outside a workspace or in the default workspace.") was streamed once, as an assistant message of its
+   own; no plan card. Tools: plan_catalogue, list_scrapers (3 connectors), list_categories (8), get_metrics,
+   plan_lookup list_agents (count 4), list_projects, list_source_runs, propose_plan x2 (the first refused on its shape,
+   the second refused for the workspace with the server's sentence; not proposed again). The model's answer said it
+   could not set this up in this workspace and why, that nothing had been run or changed, and offered the default
+   workspace. Nothing written.
+2. Deployment level (no workspace), the same request: PASS. list_categories answered 0 categories; the assistant
+   asked the categories-first question and the apps' details; propose_plan 0; no card. list_agents count 4.
+3. <workspace>, the chat page, "run the Bug fixer": not counted. The chat page offers no direct run_agent (its packs
+   are core and insights), so the request went through propose_plan, which 7.254.00's rule refuses in any workspace
+   ("no agent run starts in a workspace yet, the default one included"); the answer said so clearly. list_agents
+   found the Bug fixer (count 4).
+3b. <workspace>, the Agents page (packs core, agents and memory; 44 tools), "run the Bug fixer": PASS.
+   list_agents {} answered count 4, then run_agent {agent_id: <the Bug fixer>}: a direct card, "APPROVAL NEEDED · Run
+   an autonomous agent now · Agent: Bug fixer · Decline · Approve". Not clicked. Its executor
+   (frontend/src/assistant/approvals/agentExecutors.ts) calls agentsApi.run, which sends no X-Workspace-Id: the
+   deployment's scope (from the code, not exercised).
+
+Before and after: projects, agents, jobs, participants, every source-run row and memory unchanged; nothing started.
+Windows: 0 Lambda errors or throttles, API Gateway 5xx 0, no SQS messages, no error log lines, no b- alarm. The four
+conversations were deleted through the app (each read back 404).
+
+Compared with the first candidate (c78a8b82, 02:47 UTC, FAIL): the sentence was then only in a tool error with a
+7-step card and no text, and list_agents answered 0 (the agents API's items read as agents). Both are fixed here.
+
+Verdict: PASS (the operator, 2026-12-04 04:51 UTC). In a workspace that shares the deployment's data the user is told
+the server's sentence once and gets no card that the server would refuse; the deployment asks for categories first;
+the chat's agent reads find the deployment's agents, and a direct agent run goes to its card.

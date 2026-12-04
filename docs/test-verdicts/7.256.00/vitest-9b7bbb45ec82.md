@@ -1,12 +1,12 @@
 ---
 item: 7.256.00
 test: voc-datalake/lambda/stream/src/evals/rubric-rules.test.ts::a heading's blank line, bold, a reason's comma, a report after a colon, and adverbs after a copula > keeps a window a reason's comma, a semicolon or a suggestion sets apart from the count, a numbered how-to, and a counted question
-digest: d79c18f83ea5804699d8cf20ef3ed9669f0d28f0bab5d2238abbad9a1b80be87
+digest: 190de516874d0be993f7e5474f685b50545c7769f496577b200b8a313025f63f
 verdict: ACCEPT
-evaluator: voc-eval/184
+evaluator: voc-eval/193
 author: voc-mp-c/author
-sha: 82e892345
-tree: 340fd5a380ce7620eb893b9eca90586421765617
+sha: 799cef20b
+tree: 671bd55ff31a88c460262cbfaed846c50e832865
 checks:
   tests_item: true
   real_path: true
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts b/voc-datalak
 ## Red
 
 ```
-     × keeps a window a reason's comma, a semicolon or a suggestion sets apart from the count, a numbered how-to, and a counted question 10ms
+     × keeps a window a reason's comma, a semicolon or a suggestion sets apart from the count, a numbered how-to, and a counted question 8ms
  Test Files  1 failed (1)
       Tests  1 failed | 52 skipped (53)
  FAIL  src/evals/rubric-rules.test.ts > a heading's blank line, bold, a reason's comma, a report after a colon, and adverbs after a copula > keeps a window a reason's comma, a semicolon or a suggestion sets apart from the count, a numbered how-to, and a counted question
@@ -59,7 +59,7 @@ AssertionError: expected [ true, true, true, true, true, …(5) ] to strictly eq
 + Received
 -   true,
 +   false,
- ❯ src/evals/rubric-rules.test.ts:464:49
+ ❯ src/evals/rubric-rules.test.ts:460:49
 ```
 
 The failure is the test's own expectation, shown above.
@@ -69,12 +69,6 @@ The failure is the test's own expectation, shown above.
 After `rubric-claims.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/evals/rubric-rules.test.ts > a heading's blank line, bold, a reason's comma, a report after a colon, and adverbs after a copula > keeps a window a reason's comma, a semicolon or a suggestion sets apart from the count, a numbered how-to, and a counted question 4ms
- Test Files  1 passed (1)
-      Tests  1 passed | 52 skipped (53)
-```
-
-```
  ✓ src/evals/rubric-rules.test.ts > a heading's blank line, bold, a reason's comma, a report after a colon, and adverbs after a copula > keeps a window a reason's comma, a semicolon or a suggestion sets apart from the count, a numbered how-to, and a counted question 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 52 skipped (53)
@@ -82,6 +76,12 @@ After `rubric-claims.ts` was copied back and compared byte-identical to the stag
 
 ```
  ✓ src/evals/rubric-rules.test.ts > a heading's blank line, bold, a reason's comma, a report after a colon, and adverbs after a copula > keeps a window a reason's comma, a semicolon or a suggestion sets apart from the count, a numbered how-to, and a counted question 4ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 52 skipped (53)
+```
+
+```
+ ✓ src/evals/rubric-rules.test.ts > a heading's blank line, bold, a reason's comma, a report after a colon, and adverbs after a copula > keeps a window a reason's comma, a semicolon or a suggestion sets apart from the count, a numbered how-to, and a counted question 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 52 skipped (53)
 ```

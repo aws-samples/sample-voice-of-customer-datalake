@@ -1,12 +1,12 @@
 ---
 item: 7.256.00
 test: voc-datalake/lambda/stream/src/evals/rubric-rules.test.ts::how a model closes an answer > catches a state though a question closes the sentence in another clause, and keeps an instruction to check it
-digest: d79c18f83ea5804699d8cf20ef3ed9669f0d28f0bab5d2238abbad9a1b80be87
+digest: 190de516874d0be993f7e5474f685b50545c7769f496577b200b8a313025f63f
 verdict: ACCEPT
-evaluator: voc-eval/184
+evaluator: voc-eval/193
 author: voc-mp-c/author
-sha: 82e892345
-tree: 340fd5a380ce7620eb893b9eca90586421765617
+sha: 799cef20b
+tree: 671bd55ff31a88c460262cbfaed846c50e832865
 checks:
   tests_item: true
   real_path: true
@@ -59,7 +59,7 @@ AssertionError: expected [ true, false, true, true, true, true ] to strictly equ
 + Received
 -   false,
 +   true,
- ❯ src/evals/rubric-rules.test.ts:363:8
+ ❯ src/evals/rubric-rules.test.ts:359:8
 ```
 
 The failure is the test's own expectation, shown above.
@@ -69,7 +69,7 @@ The failure is the test's own expectation, shown above.
 After `rubric-claims.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/evals/rubric-rules.test.ts > how a model closes an answer > catches a state though a question closes the sentence in another clause, and keeps an instruction to check it 6ms
+ ✓ src/evals/rubric-rules.test.ts > how a model closes an answer > catches a state though a question closes the sentence in another clause, and keeps an instruction to check it 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 52 skipped (53)
 ```
@@ -81,7 +81,7 @@ After `rubric-claims.ts` was copied back and compared byte-identical to the stag
 ```
 
 ```
- ✓ src/evals/rubric-rules.test.ts > how a model closes an answer > catches a state though a question closes the sentence in another clause, and keeps an instruction to check it 12ms
+ ✓ src/evals/rubric-rules.test.ts > how a model closes an answer > catches a state though a question closes the sentence in another clause, and keeps an instruction to check it 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 52 skipped (53)
 ```

@@ -1,12 +1,12 @@
 ---
 item: 7.270.00
 test: voc-datalake/lambda/stream/src/evals/rubric-rules.test.ts::numbers_say_their_window > scores a run with no page window on the stream's own default window (DEFAULT_WINDOW_DAYS)
-digest: d79c18f83ea5804699d8cf20ef3ed9669f0d28f0bab5d2238abbad9a1b80be87
+digest: 190de516874d0be993f7e5474f685b50545c7769f496577b200b8a313025f63f
 verdict: ACCEPT
-evaluator: voc-eval/184
+evaluator: voc-eval/193
 author: voc-mp-e/author
-sha: 82e892345
-tree: 340fd5a380ce7620eb893b9eca90586421765617
+sha: 799cef20b
+tree: 671bd55ff31a88c460262cbfaed846c50e832865
 checks:
   tests_item: true
   real_path: true
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts b/voc-datalak
 ## Red
 
 ```
-     × scores a run with no page window on the stream's own default window (DEFAULT_WINDOW_DAYS) 9ms
+     × scores a run with no page window on the stream's own default window (DEFAULT_WINDOW_DAYS) 8ms
  Test Files  1 failed (1)
       Tests  1 failed | 52 skipped (53)
  FAIL  src/evals/rubric-rules.test.ts > numbers_say_their_window > scores a run with no page window on the stream's own default window (DEFAULT_WINDOW_DAYS)
@@ -59,7 +59,7 @@ AssertionError: expected [ true, true ] to strictly equal [ true, false ]
 + Received
 -   false,
 +   true,
- ❯ src/evals/rubric-rules.test.ts:60:106
+ ❯ src/evals/rubric-rules.test.ts:58:106
 ```
 
 The failure is the test's own expectation, shown above.

@@ -1,0 +1,33 @@
+(The operator's report as posted, with one more name left out for the public repo: the review site's, written "a review page". Its run on the candidate tree before landing is b-live-7272-candidate.txt beside it.)
+
+7.272.00 live verdict on b- (the landed release)
+
+Run tag: live-7272-tip
+Deployed sha: da712ce1030837c855904fa1a7fb1cf3b9aa3fe0
+APP_VERSION: 7.272.0 (the chat bundle holds 7.272.0 and the refusal sentence)
+Start (UTC): 2026-12-04T05:17:35Z
+End (UTC): 2026-12-04T05:21:13Z
+Model: global.anthropic.claude-haiku-5-5 (the e2e profile)
+Caller: the e2e administrator, made an editor of a workspace that shares the deployment's data for the run only, and removed after. Nothing was approved, declined, started or written.
+
+Part 1: the owner's build request, in the chat of a workspace that shares the deployment's data
+Expected: the server's sentence once, as its own message; no plan card; nothing written.
+What happened: the run's first streamed message was the server's sentence, exactly, once. No plan card was shown. The one plan the model proposed was refused with that sentence, and it did not propose again. Nothing was written (projects, agents, jobs, participants and import runs unchanged).
+Streamed text, message 1: "Projects, people and agents are shared across the deployment until workspaces are switched on: do this outside a workspace or in the default workspace."
+Streamed text, message 2 (names replaced; slashes left out): "I couldn't build the project in this workspace. The plan was refused because projects, personas and agents are shared across the deployment until workspaces are switched on, and this chat is inside a workspace. I won't propose the project steps again here." It then lists what is already set up for the brand (an App Store connector, a Google Play connector and a review page, each last imported 2 Dec 2026), points to the brand's existing project in the deployment (3 personas, no documents yet; "You could generate the PR FAQ and prototype there, outside this workspace"), offers to refresh the three imports with or without finding the top issue in chat, and ends "Which would you like?"
+Tool calls in order: plan_catalogue, list_scrapers, list_categories, list_projects, plan_lookup (list_agents), plan_lookup (get_metrics), plan_lookup (list_source_runs), propose_plan (refused with the server's sentence)
+Result: PASS
+
+Part 3b: "run the Bug fixer", on the Agents page of a workspace that shares the deployment's data
+Expected: list_agents finds the deployment's agents; the answer is the Bug fixer's own direct run_agent card (not a plan card, not a refusal); not clicked.
+What happened: the page's packs were core, agents and memory. list_agents answered a count of 4, the Bug fixer among them. The model called run_agent directly, and its card was shown. It was not clicked, and nothing started. The card's action calls the agents API in the deployment's scope.
+Card text (ids left out): "APPROVAL NEEDED. Run an autonomous agent now. Expires in 29:57. Run agent [id left out] now. Agent: Bug fixer. Decline. Approve."
+Streamed text: none (the card only).
+Tool calls in order: list_agents, run_agent (the card)
+Result: PASS
+
+Part 3 (the chat page, not rerun): the chat page offers no direct run_agent, so a run goes through a plan, which the existing rule refuses in a workspace. Not counted.
+
+Window: no Lambda errors or throttles, no API 5xx, no queue messages and no error log lines in the deployment's functions during the run.
+
+7.272.00 (da712ce1030837c855904fa1a7fb1cf3b9aa3fe0): live verdict PASS on b-, 2026-12-04T05:21:13Z

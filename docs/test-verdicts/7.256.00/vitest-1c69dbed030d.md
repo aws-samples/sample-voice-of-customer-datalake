@@ -1,12 +1,12 @@
 ---
 item: 7.256.00
 test: voc-datalake/lambda/stream/src/evals/rubric-rules.test.ts::the page window, a table before a question, and the forms in their common dress > reads a table's window though a question closes the answer, and none a sentence says was not read
-digest: d79c18f83ea5804699d8cf20ef3ed9669f0d28f0bab5d2238abbad9a1b80be87
+digest: 190de516874d0be993f7e5474f685b50545c7769f496577b200b8a313025f63f
 verdict: ACCEPT
-evaluator: voc-eval/184
+evaluator: voc-eval/193
 author: voc-mp-c/author
-sha: 82e892345
-tree: 340fd5a380ce7620eb893b9eca90586421765617
+sha: 799cef20b
+tree: 671bd55ff31a88c460262cbfaed846c50e832865
 checks:
   tests_item: true
   real_path: true
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts b/voc-datalak
 ## Red
 
 ```
-     × reads a table's window though a question closes the answer, and none a sentence says was not read 72ms
+     × reads a table's window though a question closes the answer, and none a sentence says was not read 10ms
  Test Files  1 failed (1)
       Tests  1 failed | 52 skipped (53)
  FAIL  src/evals/rubric-rules.test.ts > the page window, a table before a question, and the forms in their common dress > reads a table's window though a question closes the answer, and none a sentence says was not read
@@ -59,7 +59,7 @@ AssertionError: expected [ Array(6) ] to strictly equal [ false, true, true, tru
 + Received
 -   true,
 +   false,
- ❯ src/evals/rubric-rules.test.ts:230:8
+ ❯ src/evals/rubric-rules.test.ts:226:8
 ```
 
 The failure is the test's own expectation, shown above.
@@ -69,19 +69,19 @@ The failure is the test's own expectation, shown above.
 After `rubric-claims.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/evals/rubric-rules.test.ts > the page window, a table before a question, and the forms in their common dress > reads a table's window though a question closes the answer, and none a sentence says was not read 12ms
+ ✓ src/evals/rubric-rules.test.ts > the page window, a table before a question, and the forms in their common dress > reads a table's window though a question closes the answer, and none a sentence says was not read 6ms
  Test Files  1 passed (1)
       Tests  1 passed | 52 skipped (53)
 ```
 
 ```
- ✓ src/evals/rubric-rules.test.ts > the page window, a table before a question, and the forms in their common dress > reads a table's window though a question closes the answer, and none a sentence says was not read 36ms
+ ✓ src/evals/rubric-rules.test.ts > the page window, a table before a question, and the forms in their common dress > reads a table's window though a question closes the answer, and none a sentence says was not read 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 52 skipped (53)
 ```
 
 ```
- ✓ src/evals/rubric-rules.test.ts > the page window, a table before a question, and the forms in their common dress > reads a table's window though a question closes the answer, and none a sentence says was not read 13ms
+ ✓ src/evals/rubric-rules.test.ts > the page window, a table before a question, and the forms in their common dress > reads a table's window though a question closes the answer, and none a sentence says was not read 6ms
  Test Files  1 passed (1)
       Tests  1 passed | 52 skipped (53)
 ```

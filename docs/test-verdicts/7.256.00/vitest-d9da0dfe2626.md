@@ -1,12 +1,12 @@
 ---
 item: 7.256.00
 test: voc-datalake/lambda/stream/src/evals/rubric-rules.test.ts::the count is the sentence's, the exemptions the window's own clause's > reads a list of names before "are enabled" as one subject, in either order
-digest: d79c18f83ea5804699d8cf20ef3ed9669f0d28f0bab5d2238abbad9a1b80be87
+digest: 190de516874d0be993f7e5474f685b50545c7769f496577b200b8a313025f63f
 verdict: ACCEPT
-evaluator: voc-eval/184
+evaluator: voc-eval/193
 author: voc-mp-c/author
-sha: 82e892345
-tree: 340fd5a380ce7620eb893b9eca90586421765617
+sha: 799cef20b
+tree: 671bd55ff31a88c460262cbfaed846c50e832865
 checks:
   tests_item: true
   real_path: true
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts b/voc-datalak
 ## Red
 
 ```
-     × reads a list of names before "are enabled" as one subject, in either order 10ms
+     × reads a list of names before "are enabled" as one subject, in either order 9ms
  Test Files  1 failed (1)
       Tests  1 failed | 52 skipped (53)
  FAIL  src/evals/rubric-rules.test.ts > the count is the sentence's, the exemptions the window's own clause's > reads a list of names before "are enabled" as one subject, in either order
@@ -61,7 +61,7 @@ AssertionError: expected [ true, true, false ] to strictly equal [ false, false,
 -   false,
 +   true,
 +   true,
- ❯ src/evals/rubric-rules.test.ts:442:64
+ ❯ src/evals/rubric-rules.test.ts:438:64
 ```
 
 The failure is the test's own expectation, shown above.
@@ -83,7 +83,7 @@ After `rubric-claims.ts` was copied back and compared byte-identical to the stag
 ```
 
 ```
- ✓ src/evals/rubric-rules.test.ts > the count is the sentence's, the exemptions the window's own clause's > reads a list of names before "are enabled" as one subject, in either order 5ms
+ ✓ src/evals/rubric-rules.test.ts > the count is the sentence's, the exemptions the window's own clause's > reads a list of names before "are enabled" as one subject, in either order 4ms
  Test Files  1 passed (1)
       Tests  1 passed | 52 skipped (53)
 ```

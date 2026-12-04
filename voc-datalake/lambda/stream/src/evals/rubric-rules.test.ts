@@ -45,9 +45,7 @@ const fieldRule = (text: string, listing: ToolCall = pairListing) => ruleOf(run(
 describe('numbers_say_their_window', () => {
   const metrics = (args: Record<string, unknown>): ToolCall => ({ name: 'get_metrics', args, result: '{"total": 120}', error: false });
 
-  // The title is 7.256.00's, accepted: the default it names is DEFAULT_WINDOW_DAYS (14) since 7.266.00, and its retitle
-  // is the evaluator's (a reviewed retire of the accepted entry and the new title in its place).
-  it('keeps a window a tool call read, by its days or by its default (30 with none)', () => {
+  it('keeps a window a tool call read, by its days or by its default (DEFAULT_WINDOW_DAYS with none)', () => {
     expect([ruleOf(run(['120 reviews in the last 7 days.'], [metrics({ days: 7 })]), 'numbers_say_their_window')?.pass,
       ruleOf(run([`120 reviews in the last ${DEFAULT_WINDOW_DAYS} days.`], [metrics({ metric: 'summary' })]),
         'numbers_say_their_window')?.pass])
@@ -211,9 +209,7 @@ describe('the page window, a table before a question, and the forms in their com
     expect(windowRule('120 reviews in the last 7 days.', [call('get_metrics', { metric: 'categories', days: 7.5 })])).toBe(true);
   });
 
-  // The title is 7.256.00's, accepted; since 7.266.00 the tools' default is DEFAULT_WINDOW_DAYS (14), not 30: its
-  // retitle is the evaluator's (a reviewed retire of the accepted entry and the new title in its place).
-  it('credits the page window the run sent to a read with no days, and the tools\' 30 only when it sent none', () => {
+  it('credits the page window the run sent to a read with no days, and the tools\' default only when it sent none', () => {
     expect([windowRule('120 reviews in the last 7 days.', [call('list_feedback', {})], 7),
       windowRule(`120 reviews in the last ${DEFAULT_WINDOW_DAYS} days.`, [call('list_feedback', {})], 7),
       windowRule(`120 reviews in the last ${DEFAULT_WINDOW_DAYS} days.`, [call('list_feedback', {})])]).toStrictEqual([true, false, true]);
