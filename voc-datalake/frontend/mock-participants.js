@@ -69,8 +69,12 @@ function createPersonRow(input, origin = 'manual') {
   return row;
 }
 
-/** Existing or new person for an address: `{row}` or `{reason}`. */
-function upsertPerson(input, origin = 'manual') {
+/** Existing or new person for an address: `{row}` or `{reason}`. `knownFirst` false (anyone but the admin, the API's
+ *  email probes: participants_store.upsert_person): the settings are asked first, so a known external address is
+ *  refused as a new one is. */
+function upsertPerson(input, origin = 'manual', knownFirst = true) {
+  const problem = knownFirst ? null : newPersonProblem(text(input.email));
+  if (problem !== null) return { reason: problem };
   const existing = findByEmail(text(input.email));
   if (existing) return { row: existing, created: false };
   const reason = newPersonProblem(text(input.email));
@@ -80,7 +84,8 @@ function upsertPerson(input, origin = 'manual') {
 /** The origins a client may claim (participants_intake.CLIENT_ORIGINS); feature_request is the board's own. */
 const CLIENT_ORIGINS = ['manual', 'assistant'];
 
-function addMembers(listId, body) {
+/** `[status, answer, accepted]`: `accepted` the distinct people that went ahead (the non-admin's answer, forCaller). */
+function addMembers(listId, body, knownFirst = true) {
   const members = state.members.get(listId);
   const ids = Array.isArray(body.person_ids) ? body.person_ids : [];
   const people = Array.isArray(body.people) ? body.people : [];
@@ -88,19 +93,21 @@ function addMembers(listId, body) {
   const origin = body.origin ?? 'manual';
   if (!CLIENT_ORIGINS.includes(origin)) return fail(400, 'origin must be one of: manual, assistant');
   const result = { added: 0, already: 0, created: 0, rejected: [] };
+  const went = new Set();
   const add = (personId) => {
+    went.add(personId);
     if (members.has(personId)) result.already += 1;
     else { members.add(personId); result.added += 1; }
   };
   ids.filter((id) => state.people.has(id)).forEach(add);
   for (const input of people) {
-    const outcome = upsertPerson(input, origin);
+    const outcome = upsertPerson(input, origin, knownFirst);
     if (outcome.reason) { result.rejected.push({ email: text(input.email), reason: outcome.reason }); continue; }
     if (outcome.created) result.created += 1;
     add(outcome.row.person_id);
   }
   syncMemberCounts();
-  return [200, result];
+  return [200, result, went.size];
 }
 
 function saveList(body, existing) {
@@ -137,7 +144,7 @@ function listRoute(req, listId, rest, body) {
     if (req.method === 'DELETE') return deleteList(listId);
     return fail(405, 'Method not allowed');
   }
-  if (rest === 'members' && req.method === 'POST') return addMembers(listId, body);
+  if (rest === 'members' && req.method === 'POST') return forCaller(req, addMembers(listId, body, !isAppUser(req)));
   const member = rest.match(/^members\/([^/]+)$/u);
   if (member && req.method === 'DELETE') {
     state.members.get(listId).delete(decodeURIComponent(member[1]));
@@ -210,27 +217,31 @@ function projectView(projectId) {
   };
 }
 
-function linkProject(projectId, body) {
+function linkProject(projectId, body, knownFirst = true) {
   if (!state.projects.has(projectId)) state.projects.set(projectId, { lists: new Set(), people: new Set() });
   const link = state.projects.get(projectId);
+  const went = new Set();
   for (const id of Array.isArray(body.list_ids) ? body.list_ids : []) if (state.lists.has(id)) link.lists.add(id);
-  for (const id of Array.isArray(body.person_ids) ? body.person_ids : []) if (state.people.has(id)) link.people.add(id);
+  for (const id of Array.isArray(body.person_ids) ? body.person_ids : []) {
+    if (state.people.has(id)) { link.people.add(id); went.add(id); }
+  }
   // Like the API (participants_intake.collect_people): a refused address is reported, never a 400.
   const result = { created: 0, rejected: [] };
   for (const input of Array.isArray(body.people) ? body.people : []) {
-    const outcome = upsertPerson(input);
+    const outcome = upsertPerson(input, 'manual', knownFirst);
     if (outcome.reason) { result.rejected.push({ email: text(input.email), reason: outcome.reason }); continue; }
     if (outcome.created) result.created += 1;
     link.people.add(outcome.row.person_id);
+    went.add(outcome.row.person_id);
   }
-  return [200, { ...projectView(projectId), ...result }];
+  return [200, { ...projectView(projectId), ...result }, went.size];
 }
 
 function projectRoute(req, match, body) {
   const projectId = decodeURIComponent(match[1]);
   if (match[2] === undefined) {
     if (req.method === 'GET') return [200, projectView(projectId)];
-    return req.method === 'POST' ? linkProject(projectId, body) : fail(405, 'Method not allowed');
+    return req.method === 'POST' ? forCaller(req, linkProject(projectId, body, !isAppUser(req))) : fail(405, 'Method not allowed');
   }
   if (req.method !== 'DELETE') return fail(405, 'Method not allowed');
   const link = state.projects.get(projectId);
@@ -266,8 +277,21 @@ const ADMIN_ONLY = 'Participants are shared across the deployment, so only an ad
 const READS = [/^\/participants\/lists(?:\/[^/]+)?$/u, /^\/participants\/people(?:\/[^/]+)?$/u,
   /^\/participants\/projects\/[^/]+$/u, /^\/participants\/asks(?:\/[^/]+)?$/u];
 
+/** The non-admin app user (`x-mock-board-viewer: user`, as the boards' mock reads it). */
+function isAppUser(req) {
+  return req.headers['x-mock-board-viewer'] === 'user';
+}
+
+/** An add's answer to its caller, as the API gives it (the email probes, shared/participants_routes.py): the
+ *  administrator's in full; the app user's only how many distinct people went ahead (the handler's `accepted`) and
+ *  what was refused, never who was already a person or already on the list. */
+function forCaller(req, [status, payload, accepted]) {
+  if (status !== 200 || !isAppUser(req)) return [status, payload];
+  return [status, { accepted, rejected: payload.rejected }];
+}
+
 function refusedRead(req, url) {
-  return req.method === 'GET' && req.headers['x-mock-board-viewer'] === 'user'
+  return req.method === 'GET' && isAppUser(req)
     && READS.some((pattern) => pattern.test(url.pathname));
 }
 

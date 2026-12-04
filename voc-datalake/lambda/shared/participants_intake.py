@@ -57,7 +57,7 @@ def client_origin(body: Mapping[str, Any]) -> str:
 
 
 def collect_people(table: Any, settings: Mapping[str, Any], body: Mapping[str, Any], *, created_by: str,
-                   workspace: WorkspaceScope | None) -> Intake:
+                   workspace: WorkspaceScope | None, known_first: bool = True) -> Intake:
     """Resolve ``person_ids`` (404 for an unknown one) and ``people`` (created as needed, with the body's
     ``origin``), de-duplicated; in ``workspace`` when given (the people of that workspace only)."""
     origin = client_origin(body)
@@ -71,7 +71,7 @@ def collect_people(table: Any, settings: Mapping[str, Any], body: Mapping[str, A
     for entry in new_people:
         try:
             person_id, created = upsert_person(table, settings, entry, origin=origin, created_by=created_by,
-                                               workspace=workspace)
+                                               workspace=workspace, known_first=known_first)
         except ValueError as exc:
             intake.rejected.append(_rejected(entry, str(exc) or REASON_INVALID_EMAIL))
             continue

@@ -128,7 +128,8 @@ def test_a_project_link_answers_its_view_to_an_administrator_only(lambda_context
     assert [p['email'] for p in admin['people']] == ['pat@example.com']
     owner = ok(lambda_context, 'POST', '/participants/projects/proj-private', claims=OWNER,
                body={'people': [{'email': 'quinn@example.com'}]})
-    assert owner == {'created': 1, 'rejected': []}
+    # (and never who was already a person: the email probes)
+    assert owner == {'accepted': 1, 'rejected': []}
 
 
 @pytest.mark.usefixtures('world')

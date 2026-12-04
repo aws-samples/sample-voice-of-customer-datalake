@@ -332,8 +332,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/shared/participants_erasure.py': 4,
     # +25 (S1c-a): every list and people route (the lists, a list and its members, its update, delete, members' add and
     # removal; the people's search, a list's members, the create and its lists; a person, its lists and asks; the
-    # update and the erasure): the deployment's people (the engagement API passes no workspace).
-    'lambda/shared/participants_routes.py': 25,
+    # update and the erasure): the deployment's people (the engagement API passes no workspace). +1 (the email
+    # probes): a non-administrator's person create finds or makes the person (`upsert_person`), the deployment's too.
+    'lambda/shared/participants_routes.py': 26,
     # +1 (S1c-a): an ask's send reads its queued recipients' people, the deployment's as every ask is.
     'lambda/shared/participants_send.py': 1,
     # +6 (3h-S1b): the promote route, the source project's META, its persona count, the library read and the two

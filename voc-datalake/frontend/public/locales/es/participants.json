@@ -64,6 +64,7 @@
     "addMember": "Añadir a la lista",
     "removeMember": "Quitar a {{name}} de esta lista",
     "addResult": "Añadidas: {{added, number}} · ya estaban en la lista: {{already, number}} · personas nuevas: {{created, number}}",
+    "addAccepted": "Ahora en la lista: {{accepted, number}}",
     "addManyAssistant": "Añadir varias con el asistente de IA",
     "addManyHint": "Pega una lista de nombres y correos; el asistente te los muestra en una tarjeta para que los apruebes.",
     "assistantDraft": "Añade estas personas a la lista {{name}}:",

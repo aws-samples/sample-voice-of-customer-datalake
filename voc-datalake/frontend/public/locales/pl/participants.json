@@ -65,6 +65,7 @@
     "addMember": "Dodaj do listy",
     "removeMember": "Usuń {{name}} z tej listy",
     "addResult": "Dodano: {{added, number}} · już na liście: {{already, number}} · nowe osoby: {{created, number}}",
+    "addAccepted": "Teraz na liście: {{accepted, number}}",
     "addManyAssistant": "Dodaj wiele osób z asystentem AI",
     "addManyHint": "Wklej listę imion i adresów e-mail; asystent pokaże je na karcie do zatwierdzenia.",
     "assistantDraft": "Dodaj te osoby do listy {{name}}:",

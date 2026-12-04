@@ -1,12 +1,12 @@
 ---
 item: 7.235.00
 test: voc-datalake/lambda/api/test/test_participants_read_gate.py::test_an_administrator_reads_every_participants_route
-digest: a8980e86af2c6e259fb34a72a139528bfe32f07c61cdcca162c9b96b957319ad
+digest: 258e99df28ba1f06565223574b874fd2d864466a3c8e94798aade2ef04af849e
 verdict: ACCEPT
-evaluator: voc-eval/143
+evaluator: voc-eval/194
 author: voc-mp-b/author
-sha: 1d3340636
-tree: 30c36c4ad49cc8e653cc075c6a19efa749d6c024
+sha: 33fa45225
+tree: 74215924c91b5914d12e400c0c39b8ec2464a23f
 checks:
   tests_item: true
   real_path: true
@@ -54,7 +54,7 @@ voc-datalake/lambda/api/test/test_participants_read_gate.py:59: in test_an_admin
 E   AssertionError: /participants/lists
 E   assert 403 == 200
 FAILED voc-datalake/lambda/api/test/test_participants_read_gate.py::test_an_administrator_reads_every_participants_route
-========================= 1 failed, 1 warning in 1.73s =========================
+========================= 1 failed, 1 warning in 0.75s =========================
 ```
 
 ## Green
@@ -64,19 +64,19 @@ After `participants_access.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
-========================= 1 passed, 1 warning in 0.97s =========================
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
-========================= 1 passed, 1 warning in 0.97s =========================
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
-========================= 1 passed, 1 warning in 0.95s =========================
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -90,3 +90,4 @@ voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/143 on voc-lead's carry of voc-mp-b's 8b1d68020 as 7.235.00 (tree 30c36c4a, at 1d3340636), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/194 on voc-lead's carry of the email probes as 7.276.00 (tree 74215924, at 33fa45225): its file or one it imports changed (the participants routes' non-administrator answers, and the guard's ratchet for participants_routes.py 25 -> 26), which moved its digest. The Break, Red and Green above are this run's.

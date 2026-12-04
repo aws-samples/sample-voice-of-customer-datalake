@@ -1,12 +1,12 @@
 ---
 item: 7.267.00
 test: voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_every_call_passes_its_workspace
-digest: e598839bce5f870535a5defcaff84984d4c7ad3756720dbaf2bdde4b086068d4
+digest: 0f799a62a5bc904fff23bad2fbc1249ed861f5fcd80d3b8b582935081cdf4920
 verdict: ACCEPT
-evaluator: voc-eval/182
+evaluator: voc-eval/194
 author: voc-mp-c/author
-sha: e9a8a54db
-tree: 468f3c614cf8de25b1dfaae4a31a1420768a5867
+sha: 33fa45225
+tree: 74215924c91b5914d12e400c0c39b8ec2464a23f
 checks:
   tests_item: true
   real_path: true
@@ -52,12 +52,12 @@ diff --git a/voc-datalake/lambda/api/radar_handler.py b/voc-datalake/lambda/api/
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py F      [100%]
-voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:729: in test_every_call_passes_its_workspace
+voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:730: in test_every_call_passes_its_workspace
 E   AssertionError: a project store is called without its scope: pass `workspace=` (None for the deployment, the resolved scope in a workspace): 1 calls
 E     lambda/api/radar_handler.py:392: shared.radar_reviews.stored_review is called without workspace=
 E   assert not ['lambda/api/radar_handler.py:392: shared.radar_reviews.stored_review is called without workspace=']
 FAILED voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_every_call_passes_its_workspace
-========================= 1 failed, 1 warning in 7.74s =========================
+========================= 1 failed, 1 warning in 7.44s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `radar_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-========================= 1 passed, 1 warning in 7.54s =========================
+========================= 1 passed, 1 warning in 7.33s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-========================= 1 passed, 1 warning in 8.30s =========================
+========================= 1 passed, 1 warning in 7.25s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-========================= 1 passed, 1 warning in 8.31s =========================
+========================= 1 passed, 1 warning in 7.27s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/180 on voc-lead's carry of voc-mp-c's 935a93f0e as 7.267.00 (tree fdadbe2a, at 13c9b42a2), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/182 on voc-lead's carry of 3h-S9 (c969adb98 + 07107b78f) as 7.268.00 (tree 468f3c61, at e9a8a54db): the guard's file changed (S9's `mcp_workspace_pin.py` joins the ratchet and the consent routes' entry goes), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/194 on voc-lead's carry of the email probes as 7.276.00 (tree 74215924, at 33fa45225): its file or one it imports changed (the participants routes' non-administrator answers, and the guard's ratchet for participants_routes.py 25 -> 26), which moved its digest. The Break, Red and Green above are this run's.

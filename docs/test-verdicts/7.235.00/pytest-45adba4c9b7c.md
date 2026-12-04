@@ -1,12 +1,12 @@
 ---
 item: 7.235.00
 test: voc-datalake/lambda/api/test/test_participants_read_gate.py::test_a_signed_in_user_is_refused_every_participants_read_with_the_reason
-digest: a8980e86af2c6e259fb34a72a139528bfe32f07c61cdcca162c9b96b957319ad
+digest: 258e99df28ba1f06565223574b874fd2d864466a3c8e94798aade2ef04af849e
 verdict: ACCEPT
-evaluator: voc-eval/143
+evaluator: voc-eval/194
 author: voc-mp-b/author
-sha: 1d3340636
-tree: 30c36c4ad49cc8e653cc075c6a19efa749d6c024
+sha: 33fa45225
+tree: 74215924c91b5914d12e400c0c39b8ec2464a23f
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ GET /participants/people/<person_id> is not gated.
 diff --git a/voc-datalake/lambda/shared/participants_routes.py b/voc-datalake/lambda/shared/participants_routes.py
 --- a/voc-datalake/lambda/shared/participants_routes.py
 +++ b/voc-datalake/lambda/shared/participants_routes.py
-@@ -247,7 +247,6 @@
+@@ -274,7 +274,6 @@
  @app.get('/participants/people/<person_id>')
  @tracer.capture_method
  def get_person_route(person_id: str):
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/shared/participants_routes.py b/voc-datalake/la
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_read_gate.py F            [100%]
 voc-datalake/lambda/api/test/test_participants_read_gate.py:66: in test_a_signed_in_user_is_refused_every_participants_read_with_the_reason
-E   AssertionError: /participants/people/per_923783167fffcbec
+E   AssertionError: /participants/people/per_0bf8dd07c9111840
 E   assert (200, None) == (403, 'Partic...ts and asks.')
 E     
 E     At index 0 diff: 200 != 403
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_participants_read_gate.py::test_a_signed_in_user_is_refused_every_participants_read_with_the_reason
-========================= 1 failed, 1 warning in 0.84s =========================
+========================= 1 failed, 1 warning in 0.75s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `participants_routes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
-========================= 1 passed, 1 warning in 0.86s =========================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
-========================= 1 passed, 1 warning in 1.22s =========================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
-========================= 1 passed, 1 warning in 0.91s =========================
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/143 on voc-lead's carry of voc-mp-b's 8b1d68020 as 7.235.00 (tree 30c36c4a, at 1d3340636), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/194 on voc-lead's carry of the email probes as 7.276.00 (tree 74215924, at 33fa45225): its file or one it imports changed (the participants routes' non-administrator answers, and the guard's ratchet for participants_routes.py 25 -> 26), which moved its digest. The Break, Red and Green above are this run's.

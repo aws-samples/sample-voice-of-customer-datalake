@@ -63,6 +63,7 @@
     "addMember": "Add to list",
     "removeMember": "Remove {{name}} from this list",
     "addResult": "Added: {{added, number}} · already on the list: {{already, number}} · new people: {{created, number}}",
+    "addAccepted": "On the list now: {{accepted, number}}",
     "addManyAssistant": "Add many with the AI assistant",
     "addManyHint": "Paste a list of names and emails; the assistant shows them on a card for you to approve.",
     "assistantDraft": "Add these people to the list {{name}}:",

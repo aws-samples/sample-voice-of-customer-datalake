@@ -86,8 +86,9 @@ def test_list_lifecycle_with_members(lambda_context):
         'people': [{'email': 'new@acme.example', 'name': 'New'}, {'email': 'pat@example.com'},
                    {'email': 'not-an-email'}],
     })
-    assert body == {'added': 2, 'already': 0, 'created': 1,
-                    'rejected': [{'email': 'not-an-email', 'reason': 'invalid_email'}]}
+    # (a non-administrator is told how many went ahead, never who was already a person: the email probes; the
+    # administrator's added/already/created are pinned in test_participants_email_probes.py)
+    assert body == {'accepted': 2, 'rejected': [{'email': 'not-an-email', 'reason': 'invalid_email'}]}
     again = ok(lambda_context, 'POST', f'/participants/lists/{list_id}/members',
                body={'person_ids': [person['person_id']]})
     assert again['added'] == 0
@@ -184,9 +185,13 @@ def test_a_client_cannot_claim_any_other_origin(lambda_context, origin):
 @pytest.mark.usefixtures('world')
 def test_person_create_read_update(lambda_context):
     list_id = _list(lambda_context)['list_id']
-    person = ok(lambda_context, 'POST', '/participants/people', 201, claims=USER, body={
+    answer = ok(lambda_context, 'POST', '/participants/people', 201, claims=USER, body={
         'email': ' Lee@Example.com ', 'name': 'Lee', 'company': 'Example Air', 'tags': ['vip', 'vip', 'eu'],
         'list_ids': [list_id]})['person']
+    # (a non-administrator is answered what they sent, never a stored row or its id: the email probes; the row is
+    # read back as the administrator)
+    assert 'person_id' not in answer
+    [person] = ok(lambda_context, 'GET', '/participants/people', query={'q': 'lee'})['people']
     assert person['email'] == 'Lee@Example.com'
     assert person['tags'] == ['vip', 'eu']
     assert person['status'] == 'active'

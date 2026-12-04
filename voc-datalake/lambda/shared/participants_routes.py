@@ -55,6 +55,7 @@ from shared.participants_store import (
     person_view,
     require_person,
     update_person,
+    upsert_person,
 )
 from shared.project_request_scope import refuse_deployment_write_in_workspace
 from shared.request_body import json_body_value, json_object_body
@@ -189,10 +190,15 @@ def post_members(list_id: str):
     table = _table()
     require_list(table, _list_id(list_id), workspace=None)
     sub = _sub()
-    intake = collect_people(table, _settings(table), json_object_body(app), created_by=sub, workspace=None)
+    admin = may_read_participants(_event())
+    intake = collect_people(table, _settings(table), json_object_body(app), created_by=sub, workspace=None,
+                            known_first=admin)
     added = sum(add_member(table, list_id, person_id, sub, workspace=None) for person_id in intake.person_ids)
     logger.info('List members added', extra={'list_id': list_id, 'added': added, 'people_created': intake.created,
                                              'rejected': len(intake.rejected)})
+    if not admin:
+        # (the email probes: who was already a person, or already on the list, is an administrator's to know)
+        return {'accepted': len(intake.person_ids), 'rejected': intake.rejected}
     return {'added': added, 'already': len(intake.person_ids) - added, 'created': intake.created,
             'rejected': intake.rejected}
 
@@ -238,15 +244,29 @@ def post_person():
         email, email_lc = normalize_email(body.get('email'))
     except ValueError as exc:
         raise ValidationError('invalid_email') from exc
-    if not may_add_person(_settings(table), email_lc):
+    settings = _settings(table)
+    if not may_add_person(settings, email_lc):
         raise ValidationError(REASON_EXTERNAL)
     list_ids = id_list(body.get('list_ids'), 'list_ids', LIST_PREFIX, MAX_LIST_IDS)
     if len(get_lists(table, list_ids, workspace=None)) != len(list_ids):
         raise NotFoundError(LIST_NOT_FOUND)
     sub = _sub()
-    item = create_person(table, email=email, email_lc=email_lc, fields=person_fields(body), origin='manual',
-                         created_by=sub, workspace=None)
+    fields = person_fields(body)
+    admin = may_read_participants(_event())
+    if admin:
+        item = create_person(table, email=email, email_lc=email_lc, fields=fields, origin='manual',
+                             created_by=sub, workspace=None)
+    else:
+        # (the email probes, voc-lead 20:28) Anyone else's add: a known address is the person it names, its stored
+        # fields untouched; a new one is made (the intake's own find-or-create, a concurrent create included).
+        item = {'person_id': upsert_person(table, settings, body, origin='manual', created_by=sub,
+                                           workspace=None, known_first=False)[0]}
     joined = {list_id for list_id in list_ids if add_member(table, list_id, item['person_id'], sub, workspace=None)}
+    if not admin:
+        # What they sent, never a stored row or its id: the same answer whether the address was known or not (an
+        # administrator is answered the 409 or the person).
+        logger.info('Participant added', extra={'lists': len(list_ids)})
+        return created({'person': {'email': email, **fields, 'list_ids': list(list_ids)}})
     logger.info('Participant created', extra={'person_id': item['person_id'], 'lists': len(joined)})
     return created({'person': person_view({**item, 'list_ids': joined})})
 

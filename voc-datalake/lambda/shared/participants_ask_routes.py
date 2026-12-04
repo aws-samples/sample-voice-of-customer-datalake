@@ -16,7 +16,7 @@ from aws_lambda_powertools.event_handler.api_gateway import Router
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import engagement_config, participants_send
-from shared.api import get_caller_subject, is_admin
+from shared.api import get_caller_subject
 from shared.engagement_common import (
     created,
     id_list,
@@ -123,18 +123,21 @@ def post_project_participants(project_id: str):
     list_ids = id_list(body.get('list_ids'), 'list_ids', LIST_PREFIX, MAX_LIST_IDS)
     if len(get_lists(table, list_ids, workspace=None)) != len(list_ids):
         raise NotFoundError(LIST_NOT_FOUND)
+    admin = may_read_participants(_event())
     intake = collect_people(table, load_settings(table, engagement_config.brand_name()), body, created_by=sub,
-                            workspace=None)
+                            workspace=None, known_first=admin)
     for list_id in list_ids:
         link(table, project_id, 'LIST', list_id, sub, workspace=None)
     for person_id in intake.person_ids:
         link(table, project_id, 'PERSON', person_id, sub, workspace=None)
     logger.info('Project participants linked', extra={'project_id': project_id, 'lists': len(list_ids),
                                                       'people': len(intake.person_ids)})
-    outcome = {'created': intake.created, 'rejected': intake.rejected}
     # (the owner's privacy fix: the project's view names every linked person's email, a read of the deployment's
-    # participants, so only an administrator is answered it; anyone else, what their own input did)
-    return {**_project_view(table, project_id), **outcome} if may_read_participants(_event()) else outcome
+    # participants, so only an administrator is answered it; anyone else, what their own input did, never who was
+    # already a person: the email probes)
+    if admin:
+        return {**_project_view(table, project_id), 'created': intake.created, 'rejected': intake.rejected}
+    return {'accepted': len(intake.person_ids), 'rejected': intake.rejected}
 
 
 @app.delete('/participants/projects/<project_id>/lists/<list_id>')
@@ -246,15 +249,24 @@ def post_ask():
     recipients = [pid for pid in recipients if pid in people]
     active = sum(1 for pid in recipients if is_active(people[pid]))
     sender = get_caller_subject(event)  # never empty: it raises AuthorizationError without a sub
+    admin = may_read_participants(event)
     # The per-sender cap holds any signed-in user's asks to 50 emails a day; an administrator, who
     # already sets the deployment's own daily cap, is bounded by that cap only.
-    capped_sender = '' if is_admin(event) else sender
-    _check_capacity(table, active, capped_sender)
+    capped_sender = '' if admin else sender
+    # (the email probes) Who is unsubscribed is the deployment's people to know: anyone else is refused and capped on
+    # the recipients they named, active or not, so a list holding one known, unsubscribed address answers as one
+    # holding a new address (the send still skips the unsubscribed); an administrator, on the active ones.
+    _check_capacity(table, active if admin else len(recipients), capped_sender)
     ask = create_ask(table, {**fields, **({CAP_SENDER_FIELD: capped_sender} if capped_sender else {})},
                      recipients, sender, workspace=None)
     participants_send.start(ask['ask_id'])
     logger.info('Ask created', extra={'ask_id': ask['ask_id'], 'recipients': len(recipients), 'active': active})
-    return created({'ask': ask_view(ask)}, status_code=202)
+    view = ask_view(ask)
+    if body.get('list_ids') and not admin:
+        # (the email probes: a count of a list's members is a read of the deployment's participants; an ask to typed
+        # people only keeps its counts, the sender's own input)
+        view.pop('counts', None)
+    return created({'ask': view}, status_code=202)
 
 
 def _listed(ask: Mapping[str, Any], wanted: str | None, event: dict[str, Any], seen: dict[str, bool]) -> bool:

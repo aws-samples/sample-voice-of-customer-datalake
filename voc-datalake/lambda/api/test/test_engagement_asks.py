@@ -56,10 +56,11 @@ def test_project_links_lists_and_people_with_reach(world, lambda_context):
     a, b, c = _people(lambda_context, 'a@example.com', 'b@example.com', 'c@example.com')
     list_id = ok(lambda_context, 'POST', '/participants/lists', 201, body={'name': 'Panel', 'kind': 'paid'})['list']
     ok(lambda_context, 'POST', f'/participants/lists/{list_id["list_id"]}/members', body={'person_ids': [a, b]})
-    # (a project's editor links; only an administrator reads the project's people back: the privacy fix, 12-02)
+    # (a project's editor links; only an administrator reads the project's people back: the privacy fix, 12-02; and
+    # the editor is told how many went ahead, never who was already a person: the email probes)
     linked = ok(lambda_context, 'POST', f'/participants/projects/{PUBLIC_PROJECT}', claims=USER, body={
         'list_ids': [list_id['list_id']], 'person_ids': [b, c], 'people': [{'email': 'd@example.com'}]})
-    assert linked == {'created': 1, 'rejected': []}
+    assert linked == {'accepted': 3, 'rejected': []}
     body = ok(lambda_context, 'GET', f'/participants/projects/{PUBLIC_PROJECT}')
     assert [entry['list_id'] for entry in body['lists']] == [list_id['list_id']]
     assert [p['email'] for p in body['people']] == ['b@example.com', 'c@example.com', 'd@example.com']

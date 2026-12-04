@@ -475,8 +475,10 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/participants_asks.py': (3, {'batch': 1, 'project accessor(workspace=None)': 2}),
     # S1c-a: +2 accessor calls, the deployment path's person read and list removals (`_erase_deployment`).
     'lambda/shared/participants_erasure.py': (3, {'batch': 1, 'project accessor(workspace=None)': 2}),
-    # S1c-a: +25 accessor calls, every list and people route (the deployment's people).
-    'lambda/shared/participants_routes.py': (3, {'project accessor(workspace=None)': 25}),
+    # S1c-a: +25 accessor calls, every list and people route (the deployment's people). +1 (the email probes): a
+    # non-administrator's person create finds or makes the person (`upsert_person`), the deployment's as every
+    # participants route is.
+    'lambda/shared/participants_routes.py': (3, {'project accessor(workspace=None)': 26}),
     # S1c-a: +1 accessor call, an ask's send reads its recipients' people.
     'lambda/shared/participants_send.py': (3, {'project accessor(workspace=None)': 1}),
     'lambda/shared/participants_lists.py': (3, {'batch': 1}),

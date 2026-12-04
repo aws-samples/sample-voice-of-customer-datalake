@@ -58,6 +58,12 @@ describe('participants wire normalizers', () => {
     })
   })
 
+  it('reads a non-administrator’s add as how many went ahead, with no added, already or created', () => {
+    expect(normalize.addMembers({ accepted: 2, rejected: [{ email: 'x@other.example', reason: 'external_not_allowed' }] })).toStrictEqual({
+      accepted: 2, rejected: [{ email: 'x@other.example', reason: 'external_not_allowed' }],
+    })
+  })
+
   it('reads the project participants with a zero reach when absent', () => {
     expect(normalize.project({ lists: [], people: [{ person_id: 'p' }] })).toMatchObject({ reach: 0, people: [{ person_id: 'p' }] })
   })

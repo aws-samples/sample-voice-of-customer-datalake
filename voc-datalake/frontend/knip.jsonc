@@ -37,7 +37,8 @@
     "scripts/mock-plans.test.mjs",
     "scripts/mock-app-names.test.mjs",
     "scripts/mock-connect-pin.test.mjs",
-    "scripts/mock-assistant-plans.test.mjs"
+    "scripts/mock-assistant-plans.test.mjs",
+    "scripts/mock-participants-probes.test.mjs"
   ],
   "project": [
     "src/**/*.{ts,tsx,css}!",

@@ -18,6 +18,83 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.276.00] - 2026-12-04
+
+A write by anyone but a deployment administrator no longer tells whether an email is already one of the deployment's
+people (the email probes, after the privacy fix of 12-02): a known address and a new one get the same status and body.
+
+### Upgrade notes
+
+- **A caller of the participants API who is not a deployment administrator** (a script or an agent, without the web
+  app) gets new answers: `POST /participants/people` answers 201 with what was sent, with no `person_id`, and never
+  409; `POST /participants/lists/{id}/members` answers `{accepted, rejected}` instead of `{added, already, created,
+  rejected}`, and `POST /participants/projects/{id}` `{accepted, rejected}` instead of `{created, rejected}`; a
+  request with an entry whose field is invalid (an over-long name, bad tags) answers 400 for the whole batch, whether
+  the address is known or not; a new
+  ask that names lists answers no `counts`, and its caps and `no_recipients` count every person it names. A known
+  external address is refused like a new one. An administrator's answers are unchanged. The web app follows.
+
+### Changed
+
+- **The participants writes answer anyone but an administrator alike for a known and a new address**
+  (`lambda/shared/participants_routes.py`, `participants_ask_routes.py`, `participants_intake.py`,
+  `participants_store.py`; design and first backend by voc-mp-b, finished here):
+  - `POST /participants/people`: 201 with what was sent (the email, the fields, the lists), no stored row and no id,
+    never the 409. A known address joins the lists named; the fields sent for it are not stored (the person is the
+    deployment's, whose stored fields stay).
+  - `POST /participants/lists/{id}/members` and `POST /participants/projects/{id}`: `{accepted, rejected}`, how many
+    distinct people went ahead, never `added`, `already` or `created`.
+  - An external address is refused whether it is known or not (`upsert_person(known_first=False)`), so anyone else can
+    no longer add a known external person.
+  - `POST /participants/asks`: no `counts` when it names lists, and anyone else's ask is refused (`no_recipients`) and
+    capped (`sender_daily_cap`, `daily_cap`) on the people it names, active or not: an ask to their own list of one
+    known, unsubscribed address answered 400 where a new address answered 202. The send still skips the unsubscribed.
+  - An administrator's answers are unchanged (the 409, `added`/`already`/`created`, the project's view, the counts,
+    the caps on the active recipients).
+- **Their readers follow** (`frontend/src/api/participantsSchema.ts`): an add's answer is the administrator's
+  `{added, already, created}` or anyone else's `{accepted}`. The assistant's add card reports how many are on the list
+  now (`participantExecutors.ts`) and the list's add notice says so (`AddResultNotice.tsx`, `lists.addAccepted` in all
+  nine languages). Both are an administrator's today: the Participants page is, and the assistant's add card is
+  reached only after its precheck reads `GET /participants/lists`, an administrator's read since 7.235.00 (a
+  non-administrator's assistant is refused there with the API's 403). So these read the new shape ahead of need,
+  and a precheck opened to everyone would show the right count. The dev mock answers its non-admin app user as the API does
+  (`mock-participants.js`: the count of distinct people, the external rule asked first). The project link and the ask
+  composer read the administrator's answer only (their pages' reads are an administrator's).
+- `docs/participants.md` says so. Still differs, written down: an ask naming only empty lists (`no_recipients`), which
+  tells that the lists are empty, not whether an email is known; requests racing an erasure or a create, or timing;
+  and the sender's own daily count, which advances only for those emailed (once a day, by sending real emails).
+  Found at the landing's review and left for follow-ups: an ask naming a list the sender did not make (its id
+  known, from a shared link) can measure that list's size through the recipient limits (`too_many_recipients` against
+  `sender_daily_cap`), so whether an address is on it; and `accepted` merges a person id sent with that person's own
+  address, which an id from before this release can still use.
+- **The workspace ratchet** (`shared/test/test_project_workspace_keyword.py`, `test_ws_raw_access.py`): +1 for
+  `participants_routes.py` (25 -> 26), a non-administrator's person create finding or making the person
+  (`upsert_person`), the deployment's as every participants route is.
+
+### Tests
+
+- Red on 33fa45225 at their own assertions (for the evaluator to run): `api/test/test_participants_email_probes.py`
+  (a known and a new address alike for the people POST, an add, a repeated address, a project link, the external rule
+  and an ask to a known unsubscribed address; an ask's counts; and a guard, green on both: an administrator's answers
+  unchanged), the schema's and the add card's reading of `{accepted}` (`participantsSchema.test.ts`,
+  `ParticipantCards.test.tsx`), the add notice's `{accepted}` case (`AddResultNotice.test.tsx`, new; its
+  administrator's case a guard, green on both), and the dev mock's
+  (`scripts/mock-participants-probes.test.mjs`, in validate.sh's mock step).
+- Four tests whose non-administrator call pinned the old answers follow them: a project link's `{accepted}`
+  (`test_engagement_asks.py`, `test_participants_read_gate.py`), a list's add (`test_engagement_participants.py`), and
+  a person's create, whose stored row is now read back as the administrator.
+
+### Follow-ups
+
+- Whether a sender who cannot read a list may name it in an ask at all.
+- Charging a capped sender's daily count for a skipped (unsubscribed) recipient too, which closes the last channel.
+- The dev mock's asks still refuse and cap on the active recipients (its composer is an administrator's).
+
+**What it is not:** no change to who may read participants (still an administrator), to what an administrator is
+answered, or to who may write; no new route, store or stack.
+
+Tenets touched: 4, 6 (TENETS.md).
+
 ## [7.275.00] - 2026-12-04
 
 Records and test titles only, no product change: 7.272.00's live verdict closes its end-to-end layer, and 7.256.00's
