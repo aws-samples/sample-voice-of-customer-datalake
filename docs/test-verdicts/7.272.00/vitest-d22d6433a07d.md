@@ -1,12 +1,12 @@
 ---
 item: 7.272.00
 test: voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.test.ts::a direct write in a workspace > leaves a direct agent write to its card in any workspace: its card calls the agents API in the deployment's scope
-digest: c8b248db160c11221b3481967428dd11d84e82d5900a4e8cc15e8fd7833b05b4
+digest: 24d0bf004f6b0fe4d80b8ffe972c5f5560b2078cf2d37de114f46d05d4c407ca
 verdict: ACCEPT
-evaluator: voc-eval/188
+evaluator: voc-eval/192
 author: voc-mp-e/author
-sha: f1af504ab
-tree: 0ba19b48a65bad913558386be04bc5eb5878d381
+sha: ba24d12c5
+tree: 8faf90386c3cb16adfcca527f650e177239a9d2b
 checks:
   tests_item: true
   real_path: true
@@ -36,12 +36,12 @@ A direct agent write (run, enable, cancel) is refused before its card again.
 diff --git a/voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts b/voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts
 --- a/voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts
-@@ -75,5 +75,5 @@
+@@ -69,5 +69,5 @@
  /** A direct write's refusal in the run's workspace, or undefined to go on to its card. An agent write is never refused
   *  here: its card calls the agents API in the deployment's scope, which accepts it in any workspace. */
  export function workspaceWriteRefusal(tool: string, ctx: WorkspaceContext): string | undefined {
 -  return sharing(ctx) && SHARED_DIRECT_WRITES.includes(tool) ? SHARED_REFUSAL : undefined;
-+  return AGENT_WORKSPACE_WRITES.includes(tool) || (sharing(ctx) && SHARED_DIRECT_WRITES.includes(tool)) ? SHARED_REFUSAL : undefined;
++  return ['run_agent', 'enable_agent', 'cancel_agent_run'].includes(tool) || (sharing(ctx) && SHARED_DIRECT_WRITES.includes(tool)) ? SHARED_REFUSAL : undefined;
  }
 ```
 
@@ -89,13 +89,13 @@ The failure is the test's own expectation, shown above.
 After `workspace-plan-rules.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/assistant/plan/workspace-plan-rules.test.ts > a direct write in a workspace > leaves a direct agent write to its card in any workspace: its card calls the agents API in the deployment's scope 2ms
+ ✓ src/assistant/plan/workspace-plan-rules.test.ts > a direct write in a workspace > leaves a direct agent write to its card in any workspace: its card calls the agents API in the deployment's scope 1ms
  Test Files  1 passed (1)
       Tests  1 passed | 7 skipped (8)
 ```
 
 ```
- ✓ src/assistant/plan/workspace-plan-rules.test.ts > a direct write in a workspace > leaves a direct agent write to its card in any workspace: its card calls the agents API in the deployment's scope 2ms
+ ✓ src/assistant/plan/workspace-plan-rules.test.ts > a direct write in a workspace > leaves a direct agent write to its card in any workspace: its card calls the agents API in the deployment's scope 1ms
  Test Files  1 passed (1)
       Tests  1 passed | 7 skipped (8)
 ```

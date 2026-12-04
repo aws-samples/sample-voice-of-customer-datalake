@@ -1,12 +1,12 @@
 ---
 item: 7.272.00
 test: voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.test.ts::a direct write in a workspace > refuses an agent's enable and a run's cancel as plan steps in a workspace, as the agents API does for the plan step
-digest: c8b248db160c11221b3481967428dd11d84e82d5900a4e8cc15e8fd7833b05b4
+digest: 24d0bf004f6b0fe4d80b8ffe972c5f5560b2078cf2d37de114f46d05d4c407ca
 verdict: ACCEPT
-evaluator: voc-eval/188
+evaluator: voc-eval/192
 author: voc-mp-e/author
-sha: f1af504ab
-tree: 0ba19b48a65bad913558386be04bc5eb5878d381
+sha: ba24d12c5
+tree: 8faf90386c3cb16adfcca527f650e177239a9d2b
 checks:
   tests_item: true
   real_path: true
@@ -30,21 +30,21 @@ Every run below is this command (the three green runs with `--reporter=verbose` 
 
 ## Break
 
-An agent's enable or a run's cancel as a plan step is not refused in a workspace.
+The agent rule counts only run_agent as an agent write (an agent's enable and a run's cancel go through).
 
 ```diff
-diff --git a/voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts b/voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts
---- a/voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts
-+++ b/voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts
-@@ -59,7 +59,7 @@
-   // 7.254.00's rule covers a run and its wait; an agent's enable and a run's cancel meet the same 409.
-   const otherAgentWrites: PlanError[] = named
-     ? plan.steps.flatMap((step) => (step.kind === 'write' && step.write.tool !== 'run_agent'
--      && AGENT_WORKSPACE_WRITES.includes(step.write.tool) ? [{ step: step.id, field: 'write.tool', message: AGENT_RUN_IN_WORKSPACE }] : []))
-+      && false ? [{ step: step.id, field: 'write.tool', message: AGENT_RUN_IN_WORKSPACE }] : []))
-     : [];
-   const agent = [...workspaceAgentErrors(plan, workspace), ...otherAgentWrites]
-     .map((error) => (shared ? { ...error, message: AGENT_IN_SHARED_WORKSPACE } : error));
+diff --git a/voc-datalake/lambda/stream/src/assistant/plan/agent-route-rules.ts b/voc-datalake/lambda/stream/src/assistant/plan/agent-route-rules.ts
+--- a/voc-datalake/lambda/stream/src/assistant/plan/agent-route-rules.ts
++++ b/voc-datalake/lambda/stream/src/assistant/plan/agent-route-rules.ts
+@@ -17,7 +17,7 @@
+ export const AGENT_WORKSPACE_WRITES: readonly string[] = ['run_agent', 'enable_agent', 'cancel_agent_run'];
+ 
+ function isAgentStep(step: PlanStep): boolean {
+-  return (step.kind === 'write' && AGENT_WORKSPACE_WRITES.includes(step.write.tool))
++  return (step.kind === 'write' && step.write.tool === 'run_agent')
+     || (step.kind === 'wait' && step.wait.for === 'agent_run');
+ }
+ 
 ```
 
 ## Red
@@ -86,7 +86,7 @@ The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `workspace-plan-rules.ts` was copied back and compared byte-identical to the staged file:
+After `agent-route-rules.ts` was copied back and compared byte-identical to the staged file:
 
 ```
  ✓ src/assistant/plan/workspace-plan-rules.test.ts > a direct write in a workspace > refuses an agent's enable and a run's cancel as plan steps in a workspace, as the agents API does for the plan step 2ms
@@ -112,6 +112,6 @@ After `workspace-plan-rules.ts` was copied back and compared byte-identical to t
 - **Real path.** The real chat runtime (`runtime/run.ts` with its tool-call loop), the workspace rules (`plan/workspace-plan-rules.ts`), propose_plan, plan_catalogue and the tool guidance, over the suite's fake model, toolset and session store; the sharing read given as the test says; nothing of the rule under test mocked.
 - **Not a tautology.** The expected texts and states are literals of the test, read from the DOM or the rules'
   answer, not values the code under test computed.
-- **Fails on the break.** With the break (an agent's enable or a run's cancel as a plan step is not refused in a workspace), the test fails at its own assertion.
+- **Fails on the break.** With the break (the agent rule counts only run_agent as an agent write (an agent's enable and a run's cancel go through)), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.

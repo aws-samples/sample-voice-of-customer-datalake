@@ -1,12 +1,12 @@
 ---
 item: 7.272.00
 test: voc-datalake/lambda/stream/src/assistant/runtime/run.workspace-notice.test.ts::a plan refused for a workspace that shares the deployment's data > says nothing of the kind in a workspace with its own data, where the full plan is its card
-digest: f982a2a8ffbc2157c18900846d17bb6e2293b891034fcc291bd42520acb003f1
+digest: 83a338e2fbe68ed497e5e1c4d399052fecd03a8ab65a083a48ca3b99564295ed
 verdict: ACCEPT
-evaluator: voc-eval/189
+evaluator: voc-eval/192
 author: voc-lead-3h/b4wland
-sha: f1af504ab
-tree: 81fb3334cc67c1ac99a4e506a9988c65fb9bf488
+sha: ba24d12c5
+tree: 8faf90386c3cb16adfcca527f650e177239a9d2b
 checks:
   tests_item: true
   real_path: true
@@ -36,12 +36,12 @@ Every card carries the notice, in a workspace with its own data too.
 diff --git a/voc-datalake/lambda/stream/src/assistant/runtime/tool-calls.ts b/voc-datalake/lambda/stream/src/assistant/runtime/tool-calls.ts
 --- a/voc-datalake/lambda/stream/src/assistant/runtime/tool-calls.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/runtime/tool-calls.ts
-@@ -130,7 +130,7 @@
+@@ -131,7 +131,7 @@
  
  /** A later card in a run that met the refusal carries its notice ahead of its own summary. */
  function cardSummary(c: CallContext, tool: ClientToolDefinition, args: Record<string, unknown>, summary: string | undefined): string | undefined {
--  return NOTICED.has(c.ctx) ? `${WORKSPACE_NOTICE} ${summary ?? tool.summarize(args)}` : summary;
-+  return `${WORKSPACE_NOTICE} ${summary ?? tool.summarize(args)}`;
+-  return NOTICED.has(c.ctx) ? `${SHARED_UNTIL_SWITCHED} ${summary ?? tool.summarize(args)}` : summary;
++  return `${SHARED_UNTIL_SWITCHED} ${summary ?? tool.summarize(args)}`;
  }
  
  /** A call that is answered without running anything (all error paths). */
@@ -50,16 +50,16 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/runtime/tool-calls.ts b/vo
 ## Red
 
 ```
-     × says nothing of the kind in a workspace with its own data, where the full plan is its card 27ms
+     × says nothing of the kind in a workspace with its own data, where the full plan is its card 25ms
  Test Files  1 failed (1)
-      Tests  1 failed | 2 skipped (3)
+      Tests  1 failed | 3 skipped (4)
  FAIL  src/assistant/runtime/run.workspace-notice.test.ts > a plan refused for a workspace that shares the deployment's data > says nothing of the kind in a workspace with its own data, where the full plan is its card
 AssertionError: expected true to be false // Object.is equality
 - Expected
 + Received
 - false
 + true
- ❯ src/assistant/runtime/run.workspace-notice.test.ts:76:78
+ ❯ src/assistant/runtime/run.workspace-notice.test.ts:85:78
 ```
 
 The failure is the test's own expectation, shown above.
@@ -69,21 +69,21 @@ The failure is the test's own expectation, shown above.
 After `tool-calls.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/assistant/runtime/run.workspace-notice.test.ts > a plan refused for a workspace that shares the deployment's data > says nothing of the kind in a workspace with its own data, where the full plan is its card 24ms
+ ✓ src/assistant/runtime/run.workspace-notice.test.ts > a plan refused for a workspace that shares the deployment's data > says nothing of the kind in a workspace with its own data, where the full plan is its card 22ms
  Test Files  1 passed (1)
-      Tests  1 passed | 2 skipped (3)
+      Tests  1 passed | 3 skipped (4)
+```
+
+```
+ ✓ src/assistant/runtime/run.workspace-notice.test.ts > a plan refused for a workspace that shares the deployment's data > says nothing of the kind in a workspace with its own data, where the full plan is its card 23ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 3 skipped (4)
 ```
 
 ```
  ✓ src/assistant/runtime/run.workspace-notice.test.ts > a plan refused for a workspace that shares the deployment's data > says nothing of the kind in a workspace with its own data, where the full plan is its card 24ms
  Test Files  1 passed (1)
-      Tests  1 passed | 2 skipped (3)
-```
-
-```
- ✓ src/assistant/runtime/run.workspace-notice.test.ts > a plan refused for a workspace that shares the deployment's data > says nothing of the kind in a workspace with its own data, where the full plan is its card 24ms
- Test Files  1 passed (1)
-      Tests  1 passed | 2 skipped (3)
+      Tests  1 passed | 3 skipped (4)
 ```
 
 ## Reasons

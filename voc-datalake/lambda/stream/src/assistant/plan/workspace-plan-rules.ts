@@ -17,27 +17,23 @@
  *
  * @module assistant/plan/workspace-plan-rules
  */
+import { DEPLOYMENT_AUTOMATION_CREATES } from '../../plan-step/deployment-shared.js';
 import { SHARED_UNTIL_SWITCHED } from '../session/workspace-sharing.js';
 import type { AssistantRunContext } from '../types.js';
-import { AGENT_RUN_IN_WORKSPACE, workspaceAgentErrors } from './agent-route-rules.js';
+import { workspaceAgentErrors } from './agent-route-rules.js';
 import type { VocPlan } from './schema.js';
 
-/** The plan writes a sharing workspace refuses (each a plan write tool). */
-export const SHARED_PLAN_WRITES: readonly string[] = ['create_project', 'create_agent', 'create_workflow', 'duplicate_workflow'];
+/** The plan writes a sharing workspace refuses (each a plan write tool): a project's create, and the automation creates
+ *  the plan step refuses at run time (plan-step/deployment-shared.ts, the one list). */
+export const SHARED_PLAN_WRITES: readonly string[] = ['create_project', ...DEPLOYMENT_AUTOMATION_CREATES];
 
 /** The direct (card) writes it refuses: the plan's, and the participant writes that are never plan steps. */
 export const SHARED_DIRECT_WRITES: readonly string[] = [...SHARED_PLAN_WRITES, 'create_participant_list', 'add_participants'];
 
-/** What the stream itself tells the user when the workspace refused a write for sharing the deployment's data, and
- *  what a later card of the same run carries (runtime/tool-calls.ts): the server's sentence, whatever the model says. */
-export const WORKSPACE_NOTICE = SHARED_UNTIL_SWITCHED;
-
-/** What the model reads for a refused step or write: the server's sentence, then what to say. */
+/** What the model reads for a refused step or write: the server's sentence, then what to say. (The stream also says
+ *  the sentence itself to the user, once a run, and a later card carries it: runtime/tool-calls.ts.) */
 export const SHARED_REFUSAL = `${SHARED_UNTIL_SWITCHED} Tell the user that this cannot be done in this workspace, and why, `
   + 'in those words; do not propose it again here.';
-
-/** The agent writes no workspace starts, the default one included (the agents API's 409 `runs_not_in_workspace`). */
-export const AGENT_WORKSPACE_WRITES: readonly string[] = ['run_agent', 'enable_agent', 'cancel_agent_run'];
 
 /** An agent step's or write's reason in a workspace that shares: the agent rule's, without its fallback (whose project
  *  create the shared rule refuses too): never "do this in the default workspace", where no agent run starts either. */
@@ -58,14 +54,8 @@ function sharing(ctx: WorkspaceContext): boolean {
  *  named when both hold. */
 export function workspacePlanErrors(plan: VocPlan, ctx: WorkspaceContext): PlanError[] {
   const shared = sharing(ctx);
-  const workspace = ctx.claims['voc:workspace'];
-  const named = workspace !== undefined && workspace.trim() !== '';
-  // 7.254.00's rule covers a run and its wait; an agent's enable and a run's cancel meet the same 409.
-  const otherAgentWrites: PlanError[] = named
-    ? plan.steps.flatMap((step) => (step.kind === 'write' && step.write.tool !== 'run_agent'
-      && AGENT_WORKSPACE_WRITES.includes(step.write.tool) ? [{ step: step.id, field: 'write.tool', message: AGENT_RUN_IN_WORKSPACE }] : []))
-    : [];
-  const agent = [...workspaceAgentErrors(plan, workspace), ...otherAgentWrites]
+  // The agent rule covers every agent write (a run, an agent's enable, a run's cancel: the same 409) and a run's wait.
+  const agent = workspaceAgentErrors(plan, ctx.claims['voc:workspace'])
     .map((error) => (shared ? { ...error, message: AGENT_IN_SHARED_WORKSPACE } : error));
   const writes = shared
     ? plan.steps.flatMap((step) => (step.kind === 'write' && SHARED_PLAN_WRITES.includes(step.write.tool)

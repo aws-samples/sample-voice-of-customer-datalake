@@ -1,12 +1,12 @@
 ---
 item: 7.272.00
 test: voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.test.ts::a plan in a workspace that shares the deployment's data > names the writes that land in the deployment's shared rows, each plan write a plan step can make
-digest: c8b248db160c11221b3481967428dd11d84e82d5900a4e8cc15e8fd7833b05b4
+digest: 24d0bf004f6b0fe4d80b8ffe972c5f5560b2078cf2d37de114f46d05d4c407ca
 verdict: ACCEPT
-evaluator: voc-eval/188
+evaluator: voc-eval/192
 author: voc-mp-e/author
-sha: f1af504ab
-tree: 0ba19b48a65bad913558386be04bc5eb5878d381
+sha: ba24d12c5
+tree: 8faf90386c3cb16adfcca527f650e177239a9d2b
 checks:
   tests_item: true
   real_path: true
@@ -36,15 +36,15 @@ A participant list's people are not among the direct writes refused.
 diff --git a/voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts b/voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts
 --- a/voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts
-@@ -26,7 +26,7 @@
- export const SHARED_PLAN_WRITES: readonly string[] = ['create_project', 'create_agent', 'create_workflow', 'duplicate_workflow'];
+@@ -28,7 +28,7 @@
+ export const SHARED_PLAN_WRITES: readonly string[] = ['create_project', ...DEPLOYMENT_AUTOMATION_CREATES];
  
  /** The direct (card) writes it refuses: the plan's, and the participant writes that are never plan steps. */
 -export const SHARED_DIRECT_WRITES: readonly string[] = [...SHARED_PLAN_WRITES, 'create_participant_list', 'add_participants'];
 +export const SHARED_DIRECT_WRITES: readonly string[] = [...SHARED_PLAN_WRITES, 'create_participant_list'];
  
- /** What the model reads for a refused step or write: the server's sentence, then what to say. */
- export const SHARED_REFUSAL = `${SHARED_UNTIL_SWITCHED} Tell the user that this cannot be done in this workspace, and why, `
+ /** What the model reads for a refused step or write: the server's sentence, then what to say. (The stream also says
+  *  the sentence itself to the user, once a run, and a later card carries it: runtime/tool-calls.ts.) */
 ```
 
 ## Red
@@ -74,13 +74,13 @@ After `workspace-plan-rules.ts` was copied back and compared byte-identical to t
 ```
 
 ```
- ✓ src/assistant/plan/workspace-plan-rules.test.ts > a plan in a workspace that shares the deployment's data > names the writes that land in the deployment's shared rows, each plan write a plan step can make 2ms
+ ✓ src/assistant/plan/workspace-plan-rules.test.ts > a plan in a workspace that shares the deployment's data > names the writes that land in the deployment's shared rows, each plan write a plan step can make 1ms
  Test Files  1 passed (1)
       Tests  1 passed | 7 skipped (8)
 ```
 
 ```
- ✓ src/assistant/plan/workspace-plan-rules.test.ts > a plan in a workspace that shares the deployment's data > names the writes that land in the deployment's shared rows, each plan write a plan step can make 2ms
+ ✓ src/assistant/plan/workspace-plan-rules.test.ts > a plan in a workspace that shares the deployment's data > names the writes that land in the deployment's shared rows, each plan write a plan step can make 1ms
  Test Files  1 passed (1)
       Tests  1 passed | 7 skipped (8)
 ```

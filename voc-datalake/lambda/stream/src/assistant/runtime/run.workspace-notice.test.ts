@@ -9,7 +9,6 @@ import { describe, expect, it } from 'vitest';
 import type { BaseEvent } from '@ag-ui/core';
 import { EventType } from '@ag-ui/core';
 import { PLAN_FIXTURES } from '../plan/plan-fixtures.js';
-import { WORKSPACE_NOTICE } from '../plan/workspace-plan-rules.js';
 import type { SessionStore } from '../session/store.js';
 import type { WorkspaceMembership } from '../session/workspace-member.js';
 import { SHARED_UNTIL_SWITCHED, type WorkspaceSharing } from '../session/workspace-sharing.js';
@@ -34,11 +33,14 @@ const fullPlan = fixture?.plan as RawPlan;
 /** The same imports alone: no write this workspace refuses. */
 const importsOnly: RawPlan = { ...fullPlan, goal: 'Import the reviews', steps: fullPlan.steps.filter((step) => step.pack === 'scrapers') };
 
-async function proposeTwice(shares: boolean): Promise<BaseEvent[]> {
-  const h = harness([
-    { toolUses: [{ id: 'tu_full', name: 'propose_plan', input: fullPlan }] },
-    { toolUses: [{ id: 'tu_imports', name: 'propose_plan', input: importsOnly }] },
-  ]);
+/** The full plan, then the imports alone: in a workspace that shares, one refusal, then the card. */
+// `propose` scripts one propose_plan per model turn, in order, and returns the run's events.
+const FULL_THEN_IMPORTS: RawPlan[] = [fullPlan, importsOnly];
+
+async function propose(shares: boolean, plans: RawPlan[] = FULL_THEN_IMPORTS): Promise<BaseEvent[]> {
+  const h = harness(plans.map((plan, index) => ({
+    toolUses: [{ id: plan === importsOnly ? 'tu_imports' : `tu_full_${index}`, name: 'propose_plan', input: plan }],
+  })));
   const catalogue = buildCatalogue(fakeDeps());
   h.deps.getToolset = (options) => selectToolset(catalogue, options);
   const event = lambdaEvent(runBody({ messages: [{ id: 'u1', role: 'user', content: 'Import the reviews and make a project' }] }), ADMIN);
@@ -57,22 +59,29 @@ const texts = (events: BaseEvent[]): string[] => events.flatMap((event) =>
 
 describe('a plan refused for a workspace that shares the deployment\'s data', () => {
   it('has the stream tell the user the server\'s sentence itself, once, whatever the model writes', async () => {
-    const shown = texts(await proposeTwice(true)).filter((text) => text.includes(SHARED_UNTIL_SWITCHED));
-    expect(shown).toStrictEqual([WORKSPACE_NOTICE]);
+    const shown = texts(await propose(true)).filter((text) => text.includes(SHARED_UNTIL_SWITCHED));
+    expect(shown).toStrictEqual([SHARED_UNTIL_SWITCHED]);
+  });
+
+  it('says it once in a run whose model proposes the refused plan twice before a card', async () => {
+    const events = await propose(true, [fullPlan, fullPlan, importsOnly]);
+    expect(texts(events).filter((text) => text.includes(SHARED_UNTIL_SWITCHED))).toStrictEqual([SHARED_UNTIL_SWITCHED]);
+    const outcome = finished(events).outcome as { interrupts?: { toolCallId: string; message: string }[] };
+    expect(outcome.interrupts?.map((interrupt) => interrupt.toolCallId)).toStrictEqual(['tu_imports']);
   });
 
   it('accepts a later plan with no refused write, its card carrying the same notice', async () => {
-    const outcome = finished(await proposeTwice(true)).outcome as { type: string; interrupts?: { toolCallId: string; message: string }[] };
+    const outcome = finished(await propose(true)).outcome as { type: string; interrupts?: { toolCallId: string; message: string }[] };
     expect(outcome.type).toBe('interrupt');
     expect(outcome.interrupts?.map((interrupt) => interrupt.toolCallId)).toStrictEqual(['tu_imports']);
-    expect(outcome.interrupts?.[0]?.message.startsWith(`${WORKSPACE_NOTICE} `)).toBe(true);
+    expect(outcome.interrupts?.[0]?.message.startsWith(`${SHARED_UNTIL_SWITCHED} `)).toBe(true);
   });
 
   it('says nothing of the kind in a workspace with its own data, where the full plan is its card', async () => {
-    const events = await proposeTwice(false);
+    const events = await propose(false);
     expect(texts(events).some((text) => text.includes(SHARED_UNTIL_SWITCHED))).toBe(false);
     const outcome = finished(events).outcome as { interrupts?: { toolCallId: string; message: string }[] };
-    expect(outcome.interrupts?.map((interrupt) => interrupt.toolCallId)).toStrictEqual(['tu_full']);
+    expect(outcome.interrupts?.map((interrupt) => interrupt.toolCallId)).toStrictEqual(['tu_full_0']);
     expect(outcome.interrupts?.[0]?.message.includes(SHARED_UNTIL_SWITCHED)).toBe(false);
   });
 });

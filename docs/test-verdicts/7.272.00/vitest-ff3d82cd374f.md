@@ -1,12 +1,12 @@
 ---
 item: 7.272.00
 test: voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.test.ts::a plan in a workspace that shares the deployment's data > is refused at its project create, in the server's sentence and what to tell the user
-digest: c8b248db160c11221b3481967428dd11d84e82d5900a4e8cc15e8fd7833b05b4
+digest: 24d0bf004f6b0fe4d80b8ffe972c5f5560b2078cf2d37de114f46d05d4c407ca
 verdict: ACCEPT
-evaluator: voc-eval/188
+evaluator: voc-eval/192
 author: voc-mp-e/author
-sha: f1af504ab
-tree: 0ba19b48a65bad913558386be04bc5eb5878d381
+sha: ba24d12c5
+tree: 8faf90386c3cb16adfcca527f650e177239a9d2b
 checks:
   tests_item: true
   real_path: true
@@ -36,15 +36,15 @@ The refusal is the chat's own sentence, not the server's.
 diff --git a/voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts b/voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts
 --- a/voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts
-@@ -29,7 +29,7 @@
- export const SHARED_DIRECT_WRITES: readonly string[] = [...SHARED_PLAN_WRITES, 'create_participant_list', 'add_participants'];
+@@ -32,7 +32,7 @@
  
- /** What the model reads for a refused step or write: the server's sentence, then what to say. */
+ /** What the model reads for a refused step or write: the server's sentence, then what to say. (The stream also says
+  *  the sentence itself to the user, once a run, and a later card carries it: runtime/tool-calls.ts.) */
 -export const SHARED_REFUSAL = `${SHARED_UNTIL_SWITCHED} Tell the user that this cannot be done in this workspace, and why, `
 +export const SHARED_REFUSAL = `This cannot be done here. Tell the user that this cannot be done in this workspace, and why, `
    + 'in those words; do not propose it again here.';
  
- /** The agent writes no workspace starts, the default one included (the agents API's 409 `runs_not_in_workspace`). */
+ /** An agent step's or write's reason in a workspace that shares: the agent rule's, without its fallback (whose project
 ```
 
 ## Red

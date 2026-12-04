@@ -8,12 +8,12 @@ import { describe, expect, it } from 'vitest';
 import { TOOL_PACKS } from '../contract.js';
 import { SHARED_UNTIL_SWITCHED } from '../session/workspace-sharing.js';
 import { clientToolLookup, fakeContext } from '../tools/test-fixtures.js';
-import { AGENT_RUN_IN_WORKSPACE } from './agent-route-rules.js';
+import { AGENT_RUN_IN_WORKSPACE, AGENT_WORKSPACE_WRITES } from './agent-route-rules.js';
 import { PLAN_FIXTURES } from './plan-fixtures.js';
 import { planWriteTools, type VocPlan } from './schema.js';
 import { validatePlan } from './validate.js';
 import {
-  AGENT_IN_SHARED_WORKSPACE, AGENT_WORKSPACE_WRITES, SHARED_DIRECT_WRITES, SHARED_PLAN_WRITES, SHARED_REFUSAL,
+  AGENT_IN_SHARED_WORKSPACE, SHARED_DIRECT_WRITES, SHARED_PLAN_WRITES, SHARED_REFUSAL,
   workspacePlanErrors, workspaceWriteRefusal,
 } from './workspace-plan-rules.js';
 

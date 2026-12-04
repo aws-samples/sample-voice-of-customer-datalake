@@ -38,7 +38,7 @@ async function claimAfterPlan(id: string, after: string): Promise<{ approved: st
 const ANSWER = 'The plan is approved and running in the background. The plan card shows each step’s result as it finishes.';
 
 describe('the rerun at 7.269.00', () => {
-  it('(1) tells the model to say a read the service failed, quoting it, even when the work goes ahead', () => {
+  it('(1) tells the model to say a read the service could not answer, quoting its error, even when the work goes ahead', () => {
     expect(BASE_RULES).toContain('If a read tool returns an error you do not fix yourself (a service failed or is unavailable, '
       + 'a value or a tool was refused), say so in your answer, quoting its error, what that means for what you do next, and '
       + 'how the user can still stop it if it matters, even when you go on without it.');

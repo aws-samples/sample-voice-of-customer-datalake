@@ -18,6 +18,42 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.274.00] - 2026-12-04
+
+Review follow-ups, no behaviour change: two guards from 7.269.00's review (voc-mp-c), 7.272.00's (voc-mp-e: one test
+more, and the workspace rules' lists in one place each) and one retitle of 7.273.00's (voc-mp-c).
+
+### Changed
+
+- **One list each** (`stream/src/assistant/plan/`): the agent rule (`agent-route-rules.ts` `isAgentStep`) now covers
+  every agent write, `run_agent`, `enable_agent` and `cancel_agent_run` (`AGENT_WORKSPACE_WRITES`, moved there), and
+  `workspace-plan-rules.ts` drops its copy of that check. The plan writes a sharing workspace refuses are a project's
+  create and the plan step's `DEPLOYMENT_AUTOMATION_CREATES` (`plan-step/deployment-shared.ts`, now exported), not
+  a second list. The stream's notice is `SHARED_UNTIL_SWITCHED` by name; the `WORKSPACE_NOTICE` alias is gone.
+  (7.272.00's review, first-principles f1, f2, f4. f5, unexporting `grantWorkspaceRoleAndStatusReads`, is left as is:
+  its own test pins it, and this release changes no test's expectation.)
+
+### Tests
+
+- "Once per run" pinned (`run.workspace-notice.test.ts`): a run whose model proposes the refused plan twice before a
+  card streams the notice once; red with the once-per-run guard dropped (the evaluator's finding on 7.272.00).
+  `workspace-plan-rules.test.ts` imports `AGENT_WORKSPACE_WRITES` from its new home; no expectation changed.
+- `evals/read-errors.test.ts` (7.273.00): test (1) retitled "…a read the service could not answer…"; its assertion
+  is unchanged.
+- `lambda/stream/src/evals/rubric-guards.test.ts` (new):
+  - **(a)** a "The plan is running now." written beside the propose_plan call, before the card, run through the real
+    runner (a stub model on one-source-ios's recorded plan), is not grounded by the plan approved after it. Red with
+    runner.ts's `textsBefore: state.texts.length` dropped: `?? 0` then reads the approval as before every text.
+  - **(b)** a find_app_store_app answer without the iOS app is not the lookup package_asked_first needs: the tool's own
+    answer with web search off (no candidate, its note), and one with an Android app only. Red with `IOS_FOUND`
+    matching any answer, and with it loosened to any platform (`/"platform"/`).
+
+### Tenet check
+
+- Tenets touched: 4, D8 (one list each for the workspace rules, so the chat's refusal and the plan step's cannot
+  drift apart); the rest untouched. The stream bundle changes its code, not what it does.
+- **What it is not:** no change to the runner, the rubric or any case, and no rule's answer changes.
+
 ## [7.273.00] - 2026-12-04
 
 The assistant now says when a read failed because a service did, even when it goes on without it; the plan catalogue
@@ -155,7 +191,7 @@ every blocker, a failed lookup no longer stops a plan, and plan_catalogue offers
   (`guidance-lookup-errors.test.ts`, `guidance-agent-route.test.ts`); the pinned guidance text and the chat stream's
   IAM statements updated (`guidance.mutation.test.ts`, `lib/stacks/api-stack-jobs.test.ts`). The mock's script
   (`scripts/mock-assistant-plans.test.mjs`) and a mock e2e (`assistant-workspace-plan.spec.ts`: a plan card outside a
-  workspace, the server's sentence and no card in Acme Outfitters).
+  workspace; in Acme Outfitters the server's sentence always, and no card with a refused write).
 - The amend's, red on the parked tree at their own assertions (for the evaluator to run): the agents listings over the
   API's shapes (`agents-listings.test.ts`), and the stream's notice and a later card carrying it, none in a workspace
   with its own data (`run.workspace-notice.test.ts`); the mock's script and the spec now pin the notice always and no

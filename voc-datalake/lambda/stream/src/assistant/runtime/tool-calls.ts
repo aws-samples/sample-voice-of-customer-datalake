@@ -39,7 +39,7 @@ import type {
 import type { ToolUseBlock } from '../../bedrock/stream-processor.js';
 import { isApiError } from '../../lib/errors.js';
 import { aiWritingRefusal } from '../tools/ai-writing-guard.js';
-import { WORKSPACE_NOTICE, workspaceWriteRefusal } from '../plan/workspace-plan-rules.js';
+import { workspaceWriteRefusal } from '../plan/workspace-plan-rules.js';
 import { SHARED_UNTIL_SWITCHED } from '../session/workspace-sharing.js';
 import { describeToolError, isAssistantToolError } from '../tools/errors.js';
 import { emitToolCall, events, type Emitter } from './emitter.js';
@@ -117,20 +117,21 @@ const NOTICED = new WeakSet<AssistantRunContext>();
 /**
  * When this workspace refused a write for sharing the deployment's data (a direct write's refusal, or propose_plan's
  * errors naming the server's sentence), the stream says so to the user itself, as an assistant message of its own:
- * the model may not (live, 7.272.00: it proposed a reduced card and streamed no text). Once per run.
+ * the model may not (live, 7.272.00: it proposed a reduced card and streamed no text). Once per run. The notice is
+ * the server's sentence as it stands (`SHARED_UNTIL_SWITCHED`, LOCKSTEP with the server's).
  */
 function noticeWorkspaceRefusal(c: CallContext, refusal: string): void {
   if (c.ctx.workspaceSharesDeployment !== true || !refusal.includes(SHARED_UNTIL_SWITCHED) || NOTICED.has(c.ctx)) return;
   NOTICED.add(c.ctx);
   const id = randomUUID();
   c.emitter.emit(events.textStart(id));
-  c.emitter.emit(events.textContent(id, WORKSPACE_NOTICE));
+  c.emitter.emit(events.textContent(id, SHARED_UNTIL_SWITCHED));
   c.emitter.emit(events.textEnd(id));
 }
 
 /** A later card in a run that met the refusal carries its notice ahead of its own summary. */
 function cardSummary(c: CallContext, tool: ClientToolDefinition, args: Record<string, unknown>, summary: string | undefined): string | undefined {
-  return NOTICED.has(c.ctx) ? `${WORKSPACE_NOTICE} ${summary ?? tool.summarize(args)}` : summary;
+  return NOTICED.has(c.ctx) ? `${SHARED_UNTIL_SWITCHED} ${summary ?? tool.summarize(args)}` : summary;
 }
 
 /** A call that is answered without running anything (all error paths). */

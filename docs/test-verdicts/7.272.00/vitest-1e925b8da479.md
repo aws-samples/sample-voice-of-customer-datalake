@@ -1,12 +1,12 @@
 ---
 item: 7.272.00
 test: voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.test.ts::a direct write in a workspace > is refused for each shared write while the workspace shares, and for nothing else
-digest: c8b248db160c11221b3481967428dd11d84e82d5900a4e8cc15e8fd7833b05b4
+digest: 24d0bf004f6b0fe4d80b8ffe972c5f5560b2078cf2d37de114f46d05d4c407ca
 verdict: ACCEPT
-evaluator: voc-eval/188
+evaluator: voc-eval/192
 author: voc-mp-e/author
-sha: f1af504ab
-tree: 0ba19b48a65bad913558386be04bc5eb5878d381
+sha: ba24d12c5
+tree: 8faf90386c3cb16adfcca527f650e177239a9d2b
 checks:
   tests_item: true
   real_path: true
@@ -71,7 +71,7 @@ The failure is the test's own expectation, shown above.
 After `workspace-plan-rules.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/assistant/plan/workspace-plan-rules.test.ts > a direct write in a workspace > is refused for each shared write while the workspace shares, and for nothing else 2ms
+ ✓ src/assistant/plan/workspace-plan-rules.test.ts > a direct write in a workspace > is refused for each shared write while the workspace shares, and for nothing else 1ms
  Test Files  1 passed (1)
       Tests  1 passed | 7 skipped (8)
 ```
@@ -83,7 +83,7 @@ After `workspace-plan-rules.ts` was copied back and compared byte-identical to t
 ```
 
 ```
- ✓ src/assistant/plan/workspace-plan-rules.test.ts > a direct write in a workspace > is refused for each shared write while the workspace shares, and for nothing else 2ms
+ ✓ src/assistant/plan/workspace-plan-rules.test.ts > a direct write in a workspace > is refused for each shared write while the workspace shares, and for nothing else 1ms
  Test Files  1 passed (1)
       Tests  1 passed | 7 skipped (8)
 ```

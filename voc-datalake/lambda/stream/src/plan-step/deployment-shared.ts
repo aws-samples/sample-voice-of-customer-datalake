@@ -27,8 +27,9 @@ import type { CallerClaims } from '../assistant/types.js';
 
 /** The plan writes that create an automation the deployment owns (the agents API, called without a workspace): an
  *  agent, a flow, and a flow's copy (`POST /workflows/{id}/duplicate`, a new flow). The writes that change one
- *  already there (update, enable, run, cancel) are not creates, as in the web app. */
-const DEPLOYMENT_AUTOMATION_CREATES: ReadonlySet<string> = new Set(['create_agent', 'create_workflow', 'duplicate_workflow']);
+ *  already there (update, enable, run, cancel) are not creates, as in the web app. The chat refuses the same ones
+ *  before their card (assistant/plan/workspace-plan-rules.ts `SHARED_PLAN_WRITES`, built from this set). */
+export const DEPLOYMENT_AUTOMATION_CREATES: ReadonlySet<string> = new Set(['create_agent', 'create_workflow', 'duplicate_workflow']);
 
 /** What the refusal needs: the approver's membership (slice 1's check) and the sharing read; either absent fails
  *  closed for a named workspace. */
