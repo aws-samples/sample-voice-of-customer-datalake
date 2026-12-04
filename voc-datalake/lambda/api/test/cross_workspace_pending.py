@@ -384,7 +384,10 @@ PHASE_3: dict[str, frozenset[str]] = {
     }),
     # Settings and models (the brand, the resolved problems, and since 7.08.00 the categories, dimensions and
     # sources, and since 7.13.00 the category reprocess, are workspace-scoped). The categories' generate stays the
-    # deployment's for now.
+    # deployment's for now. The company context, a person's objectives and the design system (``CONTEXT_ROUTES``, and
+    # ``DESIGN_OBJECT_ROUTES``, refused by name in a workspace) take their scope from the projects seam, so they stay
+    # here until the flip (3h-S12) turns it on; their two-workspace cases, with the seam on, are
+    # test_company_context_workspace.py's.
     'settings_handler.py': frozenset({
         'DELETE /settings/design-system/references/<ref_id>',
         'GET /settings/company-context',

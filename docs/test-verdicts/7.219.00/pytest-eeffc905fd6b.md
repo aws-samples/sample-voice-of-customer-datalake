@@ -1,12 +1,12 @@
 ---
 item: 7.219.00
 test: voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet
-digest: f18096e8cd1e4372ac1450627ae11f477924975484323f65f1ff28a5c4efb908
+digest: 69855a72bb59aa9e16844327646574713a0c7da62aa969ef63cd64bdbd7142e7
 verdict: ACCEPT
-evaluator: voc-eval/225
+evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: dd26f0997
-tree: 65319a228d7b03d2917e76c9ae9bd02d8ce6e3ad
+sha: 9a3fe8413
+tree: 6aaa9c70970a1a2646ed2c395adefc1e29a2b08e
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The company context's read passes a literal `workspace=None`.
 diff --git a/voc-datalake/lambda/shared/company_context.py b/voc-datalake/lambda/shared/company_context.py
 --- a/voc-datalake/lambda/shared/company_context.py
 +++ b/voc-datalake/lambda/shared/company_context.py
-@@ -564,7 +564,7 @@
+@@ -602,7 +602,7 @@
      if table is None:
          return ''
      try:
@@ -50,38 +50,31 @@ diff --git a/voc-datalake/lambda/shared/company_context.py b/voc-datalake/lambda
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_project_workspace_keyword.py F      [100%]
-voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:755: in test_the_literal_nones_match_the_ratchet
+___________________ test_the_literal_nones_match_the_ratchet ___________________
+<scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:768: in test_the_literal_nones_match_the_ratchet
+    assert not differ, f'literal workspace=None calls differ from LITERAL_NONE (lower an entry when a call moves): {differ}'
 E   AssertionError: literal workspace=None calls differ from LITERAL_NONE (lower an entry when a call moves): {'lambda/shared/company_context.py': {'allowed': 0, 'found': 1}}
 E   assert not {'lambda/shared/company_context.py': {'allowed': 0, 'found': 1}}
-FAILED voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet
-======================== 1 failed, 1 warning in 10.37s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet
+============================== 1 failed in 7.83s ===============================
 ```
 
 ## Green
 
-After `company_context.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-========================= 1 passed, 1 warning in 9.11s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-======================== 1 passed, 1 warning in 10.82s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet
+============================== 1 passed in 7.68s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-========================= 1 passed, 1 warning in 8.70s =========================
+============================== 1 passed in 7.98s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 7.84s ===============================
+```
 
 ## Reasons
 
@@ -105,3 +98,4 @@ voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
 - **Re-recorded** by voc-eval/222 on voc-lead's carry of voc-mp-h's voice and Validate slices (7.295.00, 7.296.00; tree 1b1d6f80, at 5ab4a9878): its file changed (the ratchet's counts for the voice and Validate modules), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/224 on voc-lead's carry of voc-mp-g's 3h-S7 slices (7.297.00-7.299.00; tree 7074298d, at dd26f0997): its file changed (the prototypes' pins, store and delete take their workspace; the ratchets' counts), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/225 on voc-lead's carry of voc-mp-g's 3h-S7 slices (7.297.00-7.299.00; tree 65319a22, at dd26f0997): its file changed (the prototypes' pins, store and delete take their workspace; the ratchets' counts), which moved its digest. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 6aaa9c70 at 9a3fe8413 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

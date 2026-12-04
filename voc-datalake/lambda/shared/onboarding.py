@@ -56,8 +56,9 @@ Signals (read-only, single-item reads or one-row queries), in the request's scop
 - ``feedback_form_configured`` — at least one row in the scope's forms partition
   (``FEEDBACK_FORM``, ``WS#{ws}#FEEDBACK_FORM``).
 - the chosen playbook's own (``playbooks.server_signals_of``), only for that playbook:
-  ``objectives_set`` (their objectives row holds one; the deployment's ``USERCTX#{sub}`` /
-  ``config``, where ``PUT /settings/my-context`` writes it), ``form_test_response`` (a
+  ``objectives_set`` (their objectives row holds one, where ``PUT /settings/my-context`` writes it: the
+  deployment's ``USERCTX#{sub}`` / ``config`` until the projects seam resolves a workspace, then their
+  ``WS#{ws}#USERCTX#{sub}`` there), ``form_test_response`` (a
   test response of a form of the scope exists: test links are anonymous, so not
   necessarily theirs). Whether their morning brief is on is the browser's to read (Home
   reads the brief's settings anyway: ``playbooks.BROWSER_EVIDENCE``).
@@ -67,7 +68,7 @@ Data-layer only; the routes live in ``settings_handler.py``.
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, Final
 
-from shared import playbooks
+from shared import playbooks, project_request_scope
 from shared.agents_store import is_run_id
 from shared.company_context import get_my_context, user_context_pk
 from shared.earliest_date import earliest_date_from_item, earliest_date_key
@@ -255,9 +256,12 @@ def _has_a_row(table: Any, scope: 'WorkspaceScope | None', partition: str) -> bo
 def _playbook_signal(name: str, table: Any, sub: str, scope: 'WorkspaceScope | None') -> bool:
     """One playbook signal (``playbooks.SERVER_SIGNALS`` less the first-run two, which ``signals`` always reads)."""
     if name == 'objectives_set':
-        # The person's deployment row, in a workspace too, as before S1c-b: it is the only row the my-context route
-        # writes (docs/multi-workspace.md, the onboarding follow-up).
-        return bool(get_my_context(table, sub, workspace=None)['objectives'])  # deployment: the only objectives row
+        # The row the my-context route writes: the person's own in the workspace once the projects seam resolves it
+        # (api/settings_handler.py ``CONTEXT_ROUTES``: a person's objectives flip with projects), their deployment row
+        # until then, in a workspace too, as before. (A platform admin who entered a workspace without being a member
+        # gets its scope here but the one 404 on that route, so the step never ticks for them there.)
+        objectives_scope = scope if project_request_scope.RESOLVE else None
+        return bool(get_my_context(table, sub, workspace=objectives_scope)['objectives'])
     return _has_a_row(table, scope, test_responses_partition(scope))
 
 

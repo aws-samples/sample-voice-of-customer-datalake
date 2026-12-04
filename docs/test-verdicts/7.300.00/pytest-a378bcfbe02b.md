@@ -1,0 +1,96 @@
+---
+item: 7.300.00
+test: voc-datalake/lambda/api/test/test_company_context_workspace.py::test_another_scopes_reference_reads_in_a_workspace_as_one_that_exists_nowhere[another-workspaces]
+digest: d026fbe0647671cafb9ae155bd669ff4d80d84990f91c40779956883325c68d5
+verdict: ACCEPT
+evaluator: voc-eval2/1
+author: voc-mp-i/author
+sha: 9a3fe8413
+tree: 6aaa9c70970a1a2646ed2c395adefc1e29a2b08e
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+Company context per workspace, part 1: the company context (vision and objectives), a person's own objectives
+and the design system's rows (`config` and `REF#{id}`) become a workspace's, behind the projects seam.
+- The six routes of `CONTEXT_ROUTES` (GET and PUT of `/settings/company-context`, `/settings/my-context` and
+  `/settings/design-system`) take their scope from the projects seam (`project_scope`). While its `RESOLVE` is off,
+  as in production until the flip, every request is the deployment's, exactly as before.
+- With the seam on, a request naming a workspace reads and writes that workspace's rows only: its members read, its
+  admins write (the deployment's `admins` group grants nothing inside it), and a person's objectives are their own
+  there. A workspace the caller may not enter is the one 404, before any read, changing nothing.
+- The design system's object routes (`DESIGN_OBJECT_ROUTES`: the logo upload, the references and their refresh,
+  archive, apply and logo, the design-tool tokens) are refused by name inside a workspace until part 2.
+- Onboarding's "Set your objectives" step reads the row the my-context route writes.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q 'voc-datalake/lambda/api/test/test_company_context_workspace.py::test_another_scopes_reference_reads_in_a_workspace_as_one_that_exists_nowhere[another-workspaces]'
+```
+
+Every run below is this command, run from the root of a scratch tree checked out at 9a3fe8413 (the carry's base) whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carried staged tree (`diff -rq` empty). `-c`, `--rootdir` and the node id point into that tree (`<scratch>`), and `-rA` was added to
+show the passing line. Interpreter: CPython 3.15.2. The author's tree was not edited.
+
+## Break
+
+A reference id not found in the workspace is looked up anywhere in the table (by its sort key). In the scratch tree:
+
+```diff
+--- a/voc-datalake/lambda/shared/company_context.py
++++ b/voc-datalake/lambda/shared/company_context.py
+@@ -460,3 +460,3 @@
+     if not isinstance(ref_id, str) or not _ID_RE.fullmatch(ref_id):
+         return None
+-    return get_scoped_item(table, reference_key(ref_id, workspace=workspace), workspace) or None
++    return get_scoped_item(table, reference_key(ref_id, workspace=workspace), workspace) or next(iter(table.scan(FilterExpression=__import__('boto3.dynamodb.conditions', fromlist=['Attr']).Attr('sk').eq(f'{REFERENCE_SK_PREFIX}{ref_id}'))['Items']), None)
+```
+
+## Red
+
+```
+_ test_another_scopes_reference_reads_in_a_workspace_as_one_that_exists_nowhere[another-workspaces] _
+<scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:344: in test_another_scopes_reference_reads_in_a_workspace_as_one_that_exists_nowhere
+    assert company_context.get_reference(table, ref_id, workspace=a) == \
+E   AssertionError: assert {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#SETTINGS#design_system', 'sk': 'REF#ref_0000000000b1', 'id': 'ref_0000000000b1', 'kind': 'figma', ...} == None
+E    +  where {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#SETTINGS#design_system', 'sk': 'REF#ref_0000000000b1', 'id': 'ref_0000000000b1', 'kind': 'figma', ...} = <function get_reference at 0xf1a481981fe0>(dynamodb.Table(name='aggregates'), 'ref_0000000000b1', workspace=WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
+E    +    where <function get_reference at 0xf1a481981fe0> = company_context.get_reference
+E    +  and   None = <function get_reference at 0xf1a481981fe0>(dynamodb.Table(name='aggregates'), 'ref_0000000000ff', workspace=WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
+E    +    where <function get_reference at 0xf1a481981fe0> = company_context.get_reference
+FAILED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_another_scopes_reference_reads_in_a_workspace_as_one_that_exists_nowhere[another-workspaces]
+============================== 1 failed in 0.85s ===============================
+```
+
+## Green
+
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+
+```
+PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_another_scopes_reference_reads_in_a_workspace_as_one_that_exists_nowhere[another-workspaces]
+============================== 1 passed in 0.97s ===============================
+```
+
+```
+============================== 1 passed in 0.81s ===============================
+```
+
+```
+============================== 1 passed in 0.80s ===============================
+```
+
+## Reasons
+
+- **tests_item**: the store's reference read in workspace A gives for B's reference id exactly what it gives for an id that exists nowhere (None).
+- **real_path**: the settings Lambda's own routes run through its Powertools app (`world.call`, the cross-workspace suite's `settings_world`) over moto's DynamoDB tables (the aggregates table and the workspaces table with A's and B's members), with the handler's own scope, gates, stores (`shared/company_context.py`, `shared/onboarding.py`) and the projects seam's resolver. The seam's `RESOLVE` is set on by the test, as the flip will set it; the faked parts are the edges only: the deployment's design-tool secret and logo reads, which fail the test if reached.
+- **fails_on_break**: with the break above, the test is red at its own assertion (Red).
+- **not_tautology**: the expected visions, guidelines, ids, statuses and rows are the test's literals (each value
+  names its scope) or rows read back from the tables, not values the handler computed.
+- **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
+- **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.

@@ -50,7 +50,7 @@ def _keys(s3) -> list[str]:
 
 
 def _stored(table) -> dict:
-    item = get_reference(table, REF_ID)
+    item = get_reference(table, REF_ID, workspace=None)
     assert item is not None
     return item
 

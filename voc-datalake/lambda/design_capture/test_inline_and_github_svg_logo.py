@@ -69,7 +69,7 @@ def _capture(table, s3, cdp):  # noqa: F811 — pytest fixture parameter named l
 
 
 def _stored(table) -> dict:  # noqa: F811 - the table fixture's name
-    item = get_reference(table, REF_ID)
+    item = get_reference(table, REF_ID, workspace=None)
     assert item is not None
     return item
 

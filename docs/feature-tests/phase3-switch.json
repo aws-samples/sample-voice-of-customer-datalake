@@ -7157,9 +7157,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_every_call_passes_its_workspace",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/225",
-          "accepted_at": "dd26f0997",
-          "digest": "f18096e8cd1e4372ac1450627ae11f477924975484323f65f1ff28a5c4efb908",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "9a3fe8413",
+          "digest": "69855a72bb59aa9e16844327646574713a0c7da62aa969ef63cd64bdbd7142e7",
           "verdict": "docs/test-verdicts/7.219.00/pytest-e31c38ba2f63.md",
           "rejections": []
         },
@@ -7167,9 +7167,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_workspace_is_a_required_keyword[shared.participants_store]",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/225",
-          "accepted_at": "dd26f0997",
-          "digest": "f18096e8cd1e4372ac1450627ae11f477924975484323f65f1ff28a5c4efb908",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "9a3fe8413",
+          "digest": "69855a72bb59aa9e16844327646574713a0c7da62aa969ef63cd64bdbd7142e7",
           "verdict": "docs/test-verdicts/7.219.00/pytest-650935008644.md",
           "rejections": []
         },
@@ -7177,9 +7177,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/225",
-          "accepted_at": "dd26f0997",
-          "digest": "f18096e8cd1e4372ac1450627ae11f477924975484323f65f1ff28a5c4efb908",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "9a3fe8413",
+          "digest": "69855a72bb59aa9e16844327646574713a0c7da62aa969ef63cd64bdbd7142e7",
           "verdict": "docs/test-verdicts/7.219.00/pytest-eeffc905fd6b.md",
           "rejections": []
         }
@@ -7868,9 +7868,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_workspace_is_a_required_keyword[shared.memory_store]",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/225",
-          "accepted_at": "dd26f0997",
-          "digest": "f18096e8cd1e4372ac1450627ae11f477924975484323f65f1ff28a5c4efb908",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "9a3fe8413",
+          "digest": "69855a72bb59aa9e16844327646574713a0c7da62aa969ef63cd64bdbd7142e7",
           "verdict": "docs/test-verdicts/7.224.00/pytest-6d0a02bce2c2.md",
           "rejections": []
         },
@@ -7878,9 +7878,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_every_call_passes_its_workspace",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/225",
-          "accepted_at": "dd26f0997",
-          "digest": "f18096e8cd1e4372ac1450627ae11f477924975484323f65f1ff28a5c4efb908",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "9a3fe8413",
+          "digest": "69855a72bb59aa9e16844327646574713a0c7da62aa969ef63cd64bdbd7142e7",
           "verdict": "docs/test-verdicts/7.224.00/pytest-e31c38ba2f63.md",
           "rejections": []
         },
@@ -7888,9 +7888,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/225",
-          "accepted_at": "dd26f0997",
-          "digest": "f18096e8cd1e4372ac1450627ae11f477924975484323f65f1ff28a5c4efb908",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "9a3fe8413",
+          "digest": "69855a72bb59aa9e16844327646574713a0c7da62aa969ef63cd64bdbd7142e7",
           "verdict": "docs/test-verdicts/7.224.00/pytest-eeffc905fd6b.md",
           "rejections": []
         },
@@ -14489,9 +14489,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_workspace_is_a_required_keyword[shared.category_gate]",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/225",
-          "accepted_at": "dd26f0997",
-          "digest": "f18096e8cd1e4372ac1450627ae11f477924975484323f65f1ff28a5c4efb908",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "9a3fe8413",
+          "digest": "69855a72bb59aa9e16844327646574713a0c7da62aa969ef63cd64bdbd7142e7",
           "verdict": "docs/test-verdicts/7.267.00/pytest-09d58d6e5e83.md",
           "rejections": []
         },
@@ -14499,9 +14499,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_every_call_passes_its_workspace",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/225",
-          "accepted_at": "dd26f0997",
-          "digest": "f18096e8cd1e4372ac1450627ae11f477924975484323f65f1ff28a5c4efb908",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "9a3fe8413",
+          "digest": "69855a72bb59aa9e16844327646574713a0c7da62aa969ef63cd64bdbd7142e7",
           "verdict": "docs/test-verdicts/7.267.00/pytest-e31c38ba2f63.md",
           "rejections": []
         },
@@ -14509,9 +14509,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/225",
-          "accepted_at": "dd26f0997",
-          "digest": "f18096e8cd1e4372ac1450627ae11f477924975484323f65f1ff28a5c4efb908",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "9a3fe8413",
+          "digest": "69855a72bb59aa9e16844327646574713a0c7da62aa969ef63cd64bdbd7142e7",
           "verdict": "docs/test-verdicts/7.267.00/pytest-eeffc905fd6b.md",
           "rejections": []
         }
@@ -17863,6 +17863,135 @@
           "accepted_at": "dd26f0997",
           "digest": "c13b578175a046187e79ec81f5dc1f77c973c669f8c3ef4b63bb98a48449d896",
           "verdict": "docs/test-verdicts/7.299.00/pytest-2a63a6d6cf1f.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.300.00",
+      "aliases": [
+        "7.300.0"
+      ],
+      "title": "Company context per workspace, part 1 (plumbing, no production behaviour change): a workspace's vision and objectives, each person's own objectives there and its design system's rows are its own, beh…",
+      "source": {
+        "changelog": "7.300.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_member_reads_the_workspaces_own_company_context",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "9a3fe8413",
+          "digest": "d026fbe0647671cafb9ae155bd669ff4d80d84990f91c40779956883325c68d5",
+          "verdict": "docs/test-verdicts/7.300.00/pytest-880baa1fd3b6.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_company_context_workspace.py::test_another_workspace_is_the_one_404_changing_nothing[company-context-read]",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "9a3fe8413",
+          "digest": "d026fbe0647671cafb9ae155bd669ff4d80d84990f91c40779956883325c68d5",
+          "verdict": "docs/test-verdicts/7.300.00/pytest-b83c8d24eefe.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_workspace_admin_saves_only_the_workspaces_company_context",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "9a3fe8413",
+          "digest": "d026fbe0647671cafb9ae155bd669ff4d80d84990f91c40779956883325c68d5",
+          "verdict": "docs/test-verdicts/7.300.00/pytest-58d990e8c23f.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_member_saves_their_own_objectives_in_the_workspace_only",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "9a3fe8413",
+          "digest": "d026fbe0647671cafb9ae155bd669ff4d80d84990f91c40779956883325c68d5",
+          "verdict": "docs/test-verdicts/7.300.00/pytest-e28ad44a7f5e.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_member_reads_the_workspaces_own_design_system",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "9a3fe8413",
+          "digest": "d026fbe0647671cafb9ae155bd669ff4d80d84990f91c40779956883325c68d5",
+          "verdict": "docs/test-verdicts/7.300.00/pytest-87cbb4f02f64.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_workspace_admin_saves_only_the_workspaces_design_system",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "9a3fe8413",
+          "digest": "d026fbe0647671cafb9ae155bd669ff4d80d84990f91c40779956883325c68d5",
+          "verdict": "docs/test-verdicts/7.300.00/pytest-0d838d90c14d.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_company_context_workspace.py::test_another_scopes_reference_reads_in_a_workspace_as_one_that_exists_nowhere[another-workspaces]",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "9a3fe8413",
+          "digest": "d026fbe0647671cafb9ae155bd669ff4d80d84990f91c40779956883325c68d5",
+          "verdict": "docs/test-verdicts/7.300.00/pytest-a378bcfbe02b.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-i/author",
+          "replaces": "voc-datalake/lambda/api/test/test_company_context_workspace.py::test_another_workspaces_reference_is_answered_as_one_that_exists_nowhere[/settings/design-system/references/{ref}/apply]"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_design_object_route_is_refused_by_name_in_a_workspace[/settings/design-system/references/{ref}]",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "9a3fe8413",
+          "digest": "d026fbe0647671cafb9ae155bd669ff4d80d84990f91c40779956883325c68d5",
+          "verdict": "docs/test-verdicts/7.300.00/pytest-d3967ec6b86d.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_company_context_workspace.py::test_with_the_seam_off_a_workspace_header_changes_nothing[company-context]",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "9a3fe8413",
+          "digest": "d026fbe0647671cafb9ae155bd669ff4d80d84990f91c40779956883325c68d5",
+          "verdict": "docs/test-verdicts/7.300.00/pytest-80850a15ae2e.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_company_context_workspace.py::test_objectives_saved_in_a_workspace_tick_its_onboarding_step",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "9a3fe8413",
+          "digest": "d026fbe0647671cafb9ae155bd669ff4d80d84990f91c40779956883325c68d5",
+          "verdict": "docs/test-verdicts/7.300.00/pytest-27879cdd7c92.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_company_context_workspace.py::test_the_deployments_admins_group_grants_nothing_inside_a_workspace[company-context]",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "9a3fe8413",
+          "digest": "d026fbe0647671cafb9ae155bd669ff4d80d84990f91c40779956883325c68d5",
+          "verdict": "docs/test-verdicts/7.300.00/pytest-7ccc40d9ec09.md",
           "rejections": []
         }
       ],

@@ -53,8 +53,11 @@ def company_context() -> str:
 
 
 def design_system() -> str:
-    """The ``<design_system>`` block (tokens, guidelines, reference summaries), or ''."""
-    return _safe(lambda: _design_system_block(_aggregates_table()))
+    """The ``<design_system>`` block (tokens, guidelines, reference summaries), or ''.
+
+    The deployment's, as the company context: an agent run's per workspace is 3g3-r's.
+    """
+    return _safe(lambda: _design_system_block(_aggregates_table(), workspace=None))
 
 
 def memories(claims: dict[str, str], query: str, project_id: str | None = None) -> str:

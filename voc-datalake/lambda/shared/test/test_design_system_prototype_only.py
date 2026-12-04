@@ -33,7 +33,7 @@ def configured_aggregates(monkeypatch):
         monkeypatch.delenv('MEMORY_TABLE', raising=False)
         monkeypatch.setattr(tables, '_cache', {})
         # Precondition: the design system really is configured and would render.
-        assert cc.design_system_block(table)
+        assert cc.design_system_block(table, workspace=None)
         yield table
 
 

@@ -54,7 +54,7 @@ def _deps(http: _Http | None = None, secrets=None, s3=None, summary='A summary',
 
 def _stored(table, ref_id='ref_0123456789ab') -> dict:
     """The reference as stored now — present, since every test seeded it."""
-    stored = get_reference(table, ref_id)
+    stored = get_reference(table, ref_id, workspace=None)
     assert stored is not None
     return stored
 

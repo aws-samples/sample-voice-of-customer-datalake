@@ -18,6 +18,81 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.300.00] - 2026-12-04
+
+Company context per workspace, part 1 (plumbing; no behaviour change with the projects' switch off): a workspace's
+vision and objectives, each person's own objectives there and its design system's rows are its own, behind the
+projects switch, so they flip with projects. With the switch off (every deployment not built with
+`-c workspacesNative=true`, 7.294.00) every route is the deployment's, exactly as before; with it on, these routes
+serve the workspace's own rows, and the design objects (the logo, references, previews, icons and the design-tool
+tokens) answer 7.294.00's `409 not_per_workspace_yet` in a workspace until part 2.
+
+### Changed
+
+- **The company context, a person's objectives and the design system take their scope from the projects seam**
+  (`api/settings_handler.py` `CONTEXT_ROUTES`: `GET`/`PUT /settings/company-context`, `/settings/my-context` and
+  `/settings/design-system`, through `_context_scope`, which is `shared/project_request_scope.py` `project_scope`).
+  With the seam on, a request naming a workspace reads and writes only that workspace's rows:
+  `WS#{ws}#SETTINGS#company_context`, `WS#{ws}#USERCTX#{sub}` (listed in `WS#{ws}#USERCTX_SUBS`) and the design
+  system's `WS#{ws}#SETTINGS#design_system` (`config` and its `REF#{id}` references; `shared/company_context.py`
+  `design_system_key`, `reference_key`, `get_design_system_row`, `put_design_system`, through the workspace's view of
+  the table). Its members read, its admins write (the deployment's `admins` group grants nothing there), each person
+  writes their own objectives, and a restricted reader's hidden category names are judged against the workspace's
+  categories. A workspace the caller may not enter is the one 404, before any read; a workspace that saved none has
+  none (the deployment's is never its default). A request naming no workspace keeps the deployment's rows and its
+  `admins`, as before.
+- **The design system's object routes are refused by name in a workspace** (`DESIGN_OBJECT_ROUTES`: the logo upload,
+  a reference's create, refresh, archive, "Apply" and "Use this logo", and the Figma and GitHub tokens; and a
+  `PUT /settings/design-system` naming a drafted `logo_id`), after the workspace is resolved: they keep objects in
+  the raw bucket under `company-context/design/` or use the deployment's design-tool tokens, which move in part 2.
+  In a workspace, `GET /settings/design-system` answers its own references (any stored object key dropped, never
+  signed), no uploaded logo (only an https `logo_url` its own row holds) and `integrations` both false: neither the
+  raw bucket nor the deployment's secret is read. `?include_archived=true` is its admins' acting as themselves.
+- **The onboarding step "Set your objectives" reads the row the my-context route writes**
+  (`shared/onboarding.py`): a person's own in the workspace once the seam resolves it, their deployment row until
+  then, as before.
+- **The design system's readers take the workspace keyword** (`get_design_system`, `list_references`,
+  `get_reference`, `design_system_block`): the prototype build, the agent runs, the capture worker and the logo render
+  name the deployment, as their callers are the deployment's today.
+- **A workspace's hard delete sweeps its design system** (`jobs/workspace_delete/sweeps.py`
+  `WORKSPACE_SETTINGS_KINDS` gains `design_system`: the one partition holds the `config` row and the references).
+
+### Upgrade notes
+
+- Nothing to do: no stack, permission or stored row changes, and no route behaves differently while the projects
+  switch is off. **Do not turn the switch on for a deployment's people before part 2:** until then a workspace
+  cannot upload a logo, add references, "Use this logo" or use the design-tool tokens (the 409).
+
+### Tests
+
+- `lambda/api/test/test_company_context_workspace.py` (new, 52 cases; red on the parent commit for every behaviour
+  it adds, the rest pin the deployment's behaviour): with the seam on, a member reads the workspace's own company
+  context, objectives and design system and none of another's or the deployment's (the deployment's design-tool secret
+  and uploaded logo fail the test if read); another workspace, and one that exists nowhere, give the same 404 on every
+  route of the family, changing nothing; an admin of A saves A's rows only, a viewer gets 403 even in the
+  deployment's `admins` group, B's admin writes B's own; a person's objectives are written in the workspace with the
+  owners row and tick that workspace's onboarding step, which deployment objectives never tick; a restricted member's
+  hidden categories are the workspace's; in A's view the store's read of another workspace's reference id, or the
+  deployment's, answers as one that exists nowhere, and a reference's stored object keys are dropped, never signed;
+  every object route and a drafted logo are refused by name, changing nothing; without a workspace the deployment's
+  rows, as before; with the seam off a workspace header changes nothing, on every read and save; and the flip is held
+  until part 2 empties the object routes (`test_the_flip_waits_for_the_design_objects`). The route families are pinned against `cross_workspace_pending.py`, where they stay until the flip.
+- The keyword guard's ratchet (`lambda/shared/test/test_project_workspace_keyword.py` `LITERAL_NONE`): settings_handler
+  10 to 9, onboarding 1 to 0; the agents' context blocks, the prototype build, the capture worker and the logo render
+  +1 each, naming the deployment.
+
+### Tenet check
+
+- **D8 (each workspace is its own boundary)** advanced: a workspace's company context, objectives and design system
+  are its own, and another's is never read or written. **6 (build it as if it is already a service)** advanced: inside
+  a workspace only its own roles count, and the deployment's `admins` group grants nothing there (no admin bypass).
+  **4 (headless by design)**: every rule is the API's (the refusals by name, the roles, the one 404), so the web app,
+  MCP and the assistant get the same answers. **D5**: a workspace's hard delete now reaches its design system's rows
+  too. 1-3, 5, 7 and D1-D4, D6, D7 untouched: no pipeline, data tier or cost change. **What it is not:** not yet the design objects per workspace (the logo, the uploads, a reference's
+  read copies and the design-tool tokens are part 2, which must land before the flip: after it every request names a
+  workspace, so the refused routes would be refused for everyone); the prototype build and the agent runs read the
+  deployment's design system until their own slices; nothing changes until the projects switch is on.
+
 ## [7.299.00] - 2026-12-04
 
 A prototype's delete in a workspace (part 2b of slice 3h-S7 of docs/multi-workspace.md's project plan; no behaviour

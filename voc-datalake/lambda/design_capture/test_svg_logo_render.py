@@ -82,7 +82,7 @@ def _capture(table, s3, cdp: FakeCdp, *, svg_allowed: bool = True, answer: str =
                           s3=s3, bucket='raw', logo_fetch=raster, pick_logo=pick_logo)
     with patch('shared.url_policy.validate_url', return_value=(True, '')):
         result = cw.run_capture({'action': 'design_capture', 'ref_id': REF_ID}, deps)
-    stored = get_reference(table, REF_ID)
+    stored = get_reference(table, REF_ID, workspace=None)
     assert stored is not None
     return result, stored, raster
 

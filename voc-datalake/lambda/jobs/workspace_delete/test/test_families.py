@@ -157,6 +157,14 @@ def _my_context(world: World) -> Probe:
     return Probe('aggregates', my_context_key('sub-fam', workspace=SCOPE))
 
 
+def _design_reference(world: World) -> Probe:
+    """The workspace's design system: its ``config`` row and one reference's ``REF#`` row in the same partition
+    (the probe is the reference's: the partition sweep must take both)."""
+    pk = settings_key(WS, 'design_system')['pk']
+    _aggregate(world, pk, 'config', kind='design_system')
+    return _aggregate(world, pk, 'REF#ref_00000000fa11', status='ready')
+
+
 #: A library item of the workspace (shared/library_keys.py ``lib_`` + stamp + 8 hex).
 _FAM_ITEM = 'lib_20261102000000_0000fa11'
 
@@ -303,6 +311,8 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     'WEB_REVIEWS': lambda w: _aggregate(w, methods_partition(SCOPE), 'g2.com', best_method='browser'),
     **{f'SETTINGS#{kind}': (lambda w, kind=kind: _aggregate(w, settings_key(WS, kind)['pk'], 'config', kind=kind))
        for kind in WORKSPACE_SETTINGS_KINDS},
+    # The design system's partition also holds its references' rows (shared/company_context.py ``reference_key``).
+    'SETTINGS#design_system': _design_reference,
     'COST': lambda w: _aggregate(w, cost_partition(SCOPE), '2026-11-01', schema=1, totals={'calls': 1}),
     'ADOPTION': lambda w: _aggregate(w, rollup_partition(SCOPE), '2026-11-21', schema=1,
                                      months={'2026-11': {'projects_started': 1}}),

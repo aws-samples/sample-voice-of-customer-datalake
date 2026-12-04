@@ -1,12 +1,12 @@
 ---
 item: 7.224.00
 test: voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_every_call_passes_its_workspace
-digest: f18096e8cd1e4372ac1450627ae11f477924975484323f65f1ff28a5c4efb908
+digest: 69855a72bb59aa9e16844327646574713a0c7da62aa969ef63cd64bdbd7142e7
 verdict: ACCEPT
-evaluator: voc-eval/225
+evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: dd26f0997
-tree: 65319a228d7b03d2917e76c9ae9bd02d8ce6e3ad
+sha: 9a3fe8413
+tree: 6aaa9c70970a1a2646ed2c395adefc1e29a2b08e
 checks:
   tests_item: true
   real_path: true
@@ -30,59 +30,48 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-The onboarding check's `get_my_context` call names no `workspace`.
+The onboarding check's `get_my_context` call names no `workspace`. (Restated by voc-eval2/1 at 9a3fe8413, with 7.300.00 staged: that release rewrote this call to read the row the my-context route writes, `workspace=objectives_scope`; the break is the same, the call with its `workspace` dropped.)
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/onboarding.py b/voc-datalake/lambda/shared/onboarding.py
 --- a/voc-datalake/lambda/shared/onboarding.py
 +++ b/voc-datalake/lambda/shared/onboarding.py
-@@ -257,7 +257,7 @@
-     if name == 'objectives_set':
-         # The person's deployment row, in a workspace too, as before S1c-b: it is the only row the my-context route
-         # writes (docs/multi-workspace.md, the onboarding follow-up).
--        return bool(get_my_context(table, sub, workspace=None)['objectives'])  # deployment: the only objectives row
-+        return bool(get_my_context(table, sub)['objectives'])  # deployment: the only objectives row
+@@ -263,3 +263,3 @@
+         objectives_scope = scope if project_request_scope.RESOLVE else None
+-        return bool(get_my_context(table, sub, workspace=objectives_scope)['objectives'])
++        return bool(get_my_context(table, sub)['objectives'])
      return _has_a_row(table, scope, test_responses_partition(scope))
- 
- 
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_project_workspace_keyword.py F      [100%]
-voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:737: in test_every_call_passes_its_workspace
+_____________________ test_every_call_passes_its_workspace _____________________
+<scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:750: in test_every_call_passes_its_workspace
+    assert not findings, ('a project store is called without its scope: pass `workspace=` (None for the '
 E   AssertionError: a project store is called without its scope: pass `workspace=` (None for the deployment, the resolved scope in a workspace): 1 calls
-E     lambda/shared/onboarding.py:260: shared.company_context.get_my_context is called without workspace=
-E   assert not ['lambda/shared/onboarding.py:260: shared.company_context.get_my_context is called without workspace=']
-FAILED voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_every_call_passes_its_workspace
-========================= 1 failed, 1 warning in 8.83s =========================
+E     lambda/shared/onboarding.py:264: shared.company_context.get_my_context is called without workspace=
+E   assert not ['lambda/shared/onboarding.py:264: shared.company_context.get_my_context is called without workspace=']
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_every_call_passes_its_workspace
+============================== 1 failed in 8.05s ===============================
 ```
 
 ## Green
 
-After `onboarding.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-========================= 1 passed, 1 warning in 8.62s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-========================= 1 passed, 1 warning in 8.36s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_every_call_passes_its_workspace
+============================== 1 passed in 8.22s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-========================= 1 passed, 1 warning in 8.30s =========================
+============================== 1 passed in 8.48s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 9.62s ===============================
+```
 
 ## Reasons
 
@@ -104,3 +93,4 @@ voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
 - **Re-recorded** by voc-eval/222 on voc-lead's carry of voc-mp-h's voice and Validate slices (7.295.00, 7.296.00; tree 1b1d6f80, at 5ab4a9878): its file changed (the ratchet's counts for the voice and Validate modules), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/224 on voc-lead's carry of voc-mp-g's 3h-S7 slices (7.297.00-7.299.00; tree 7074298d, at dd26f0997): its file changed (the prototypes' pins, store and delete take their workspace; the ratchets' counts), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/225 on voc-lead's carry of voc-mp-g's 3h-S7 slices (7.297.00-7.299.00; tree 65319a22, at dd26f0997): its file changed (the prototypes' pins, store and delete take their workspace; the ratchets' counts), which moved its digest. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 6aaa9c70 at 9a3fe8413 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

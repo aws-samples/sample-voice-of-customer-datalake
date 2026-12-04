@@ -507,7 +507,8 @@ def _org_context_blocks(grounding: Grounding | None = None) -> tuple[str, str]:
     # Scoped like the company context: design text naming a category the job's starter
     # cannot see is left out (``shared.scope_names.scoped_design_system``).
     hidden = grounding.hidden if grounding is not None else None
-    return _company_knowledge(grounding, table), design_system_block(table, hidden)
+    # deployment: the prototype build, refused in a workspace until 3h-S7 (`_per_workspace_work`).
+    return _company_knowledge(grounding, table), design_system_block(table, hidden, workspace=None)
 
 
 def _with_org_context(product_context: str, grounding: Grounding | None = None) -> str:

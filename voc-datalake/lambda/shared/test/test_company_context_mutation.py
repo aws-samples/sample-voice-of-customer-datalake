@@ -360,16 +360,16 @@ class TestReadsUseTheDocumentedKeys:
     def test_get_reference(self):
         row = {'pk': 'SETTINGS#design_system', 'sk': f'REF#{REF_ID}', 'id': REF_ID}
         table = _table({('SETTINGS#design_system', f'REF#{REF_ID}'): row})
-        assert cc.get_reference(table, REF_ID) == row
+        assert cc.get_reference(table, REF_ID, workspace=None) == row
         table.get_item.assert_called_once_with(Key={'pk': 'SETTINGS#design_system', 'sk': f'REF#{REF_ID}'})
 
     def test_missing_reference_is_none(self):
-        assert cc.get_reference(_table(), REF_ID) is None
+        assert cc.get_reference(_table(), REF_ID, workspace=None) is None
 
     @pytest.mark.parametrize('ref_id', [None, 5, '../config', 'ref_0123456789abc'])
     def test_malformed_reference_id_never_reads(self, ref_id):
         table = _table()
-        assert cc.get_reference(table, ref_id) is None
+        assert cc.get_reference(table, ref_id, workspace=None) is None
         table.get_item.assert_not_called()
 
 
@@ -387,7 +387,7 @@ class TestReferenceViewAndListing:
 
     def test_query_condition(self):
         table = _table()
-        assert cc.list_references(table) == []
+        assert cc.list_references(table, workspace=None) == []
         table.query.assert_called_once_with(
             KeyConditionExpression=Key('pk').eq('SETTINGS#design_system') & Key('sk').begins_with('REF#'))
 
@@ -395,21 +395,22 @@ class TestReferenceViewAndListing:
         pages = [{'Items': [{'id': 'b', 'created_at': '2'}], 'LastEvaluatedKey': {'pk': 'k'}},
                  {'Items': [{'id': 'a', 'created_at': '1'}, 'junk']}]
         table = _table(pages=pages)
-        assert [r['id'] for r in cc.list_references(table)] == ['a', 'b']
+        assert [r['id'] for r in cc.list_references(table, workspace=None)] == ['a', 'b']
         assert table.query.call_count == 2
         assert table.query.call_args.kwargs['ExclusiveStartKey'] == {'pk': 'k'}
 
     @pytest.mark.parametrize('start_key', [{}, 'k', None])
     def test_a_non_dict_or_empty_key_ends_the_loop(self, start_key):
         table = _table(pages=[{'LastEvaluatedKey': start_key}])
-        assert cc.list_references(table) == []
+        assert cc.list_references(table, workspace=None) == []
         assert table.query.call_count == 1
 
     def test_archived_hidden_unless_asked_and_undated_sorts_first(self):
         items = [{'id': 'c', 'created_at': '3', 'status': 'archived'}, {'id': 'b', 'created_at': '2'},
                  {'id': 'a', 'status': 'ready'}]
-        assert [r['id'] for r in cc.list_references(_table(pages=[{'Items': items}]))] == ['a', 'b']
-        assert [r['id'] for r in cc.list_references(_table(pages=[{'Items': items}]), include_archived=True)] == [
+        assert [r['id'] for r in cc.list_references(_table(pages=[{'Items': items}]), workspace=None)] == ['a', 'b']
+        assert [r['id'] for r in cc.list_references(_table(pages=[{'Items': items}]), include_archived=True,
+                                                    workspace=None)] == [
             'a', 'b', 'c']
 
 
@@ -419,7 +420,7 @@ class TestDesignSystemRead:
             'tokens': {'colors': [{'n': 1}, 'x'], 'typography': [{'t': 1}], 'spacing': [{'s': 1}], 'radius': []},
             'guidelines': 'G', 'logo_url': 'https://l', 'updated_at': 'u'}},
             pages=[{'Items': [{'id': 'a', 'status': 'archived'}]}])
-        assert cc.get_design_system(table, include_archived=True) == {
+        assert cc.get_design_system(table, include_archived=True, workspace=None) == {
             'tokens': {'colors': [{'n': 1}], 'typography': [{'t': 1}], 'spacing': [{'s': 1}], 'radius': []},
             'guidelines': 'G',
             'components': [],
@@ -433,7 +434,7 @@ class TestDesignSystemRead:
     def test_malformed_row_reads_as_defaults(self):
         table = _table({('SETTINGS#design_system', 'config'): {'tokens': 'x', 'guidelines': 5, 'logo_url': ''}},
                        pages=[{'Items': [{'id': 'a', 'status': 'archived'}]}])
-        assert cc.get_design_system(table) == {
+        assert cc.get_design_system(table, workspace=None) == {
             'tokens': {'colors': [], 'typography': []}, 'guidelines': '', 'components': [], 'references': [],
             'updated_at': None}
 
@@ -522,11 +523,11 @@ class TestBlocks:
 
     def test_design_block(self):
         table = _table({('SETTINGS#design_system', 'config'): {'guidelines': 'G'}})
-        assert cc.design_system_block(table) == f'<design_system>\n{DATA_NOTICE}\n\nGuidelines:\nG\n</design_system>'
+        assert cc.design_system_block(table, workspace=None) == f'<design_system>\n{DATA_NOTICE}\n\nGuidelines:\nG\n</design_system>'
 
     def test_no_table(self):
         assert cc.company_context_block(None, 's', workspace=None) == ''
-        assert cc.design_system_block(None) == ''
+        assert cc.design_system_block(None, workspace=None) == ''
 
     def test_failed_reads_log_and_return_empty(self):
         broken = MagicMock()
@@ -534,6 +535,6 @@ class TestBlocks:
         broken.query.side_effect = KeyError('boom')
         with patch.object(cc, 'logger') as logger:
             assert cc.company_context_block(broken, 's', workspace=None) == ''
-            assert cc.design_system_block(broken) == ''
+            assert cc.design_system_block(broken, workspace=None) == ''
         assert logger.warning.call_args_list[0].args == ('Company context unavailable for prompt: RuntimeError',)
         assert logger.warning.call_args_list[1].args == ('Design system unavailable for prompt: RuntimeError',)

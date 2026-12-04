@@ -72,7 +72,7 @@ class TestCompanyContext:
 
     def test_a_reference_id_with_a_trailing_newline_reads_nothing(self):
         table = MagicMock()
-        assert company_context.get_reference(table, REF_ID + NL) is None
+        assert company_context.get_reference(table, REF_ID + NL, workspace=None) is None
         table.get_item.assert_not_called()
 
 

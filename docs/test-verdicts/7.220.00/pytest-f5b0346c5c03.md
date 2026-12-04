@@ -59,8 +59,8 @@ voc-datalake/lambda/jobs/document_generator/handler.py:254: in _gather_context
 voc-datalake/lambda/jobs/document_generator/handler.py:295: in _board_requests
 voc-datalake/lambda/shared/feature_request_context.py:222: in document_context
 voc-datalake/lambda/shared/feature_request_context.py:199: in feature_request_context
-../../.local/share/uv/python/cpython-3.15.2-linux-aarch64-gnu/lib/python3.15/unittest/mock.py:1176: in __call__
-../../.local/share/uv/python/cpython-3.15.2-linux-aarch64-gnu/lib/python3.15/unittest/mock.py:1180: in _mock_call
+<python>/lib/python3.15/unittest/mock.py:1176: in __call__
+<python>/lib/python3.15/unittest/mock.py:1180: in _mock_call
 E   AssertionError: board requests read
 FAILED voc-datalake/lambda/jobs/document_generator/test/test_document_jobs_workspace.py::test_a_workspaces_document_never_reads_the_boards_even_when_asked
 ```

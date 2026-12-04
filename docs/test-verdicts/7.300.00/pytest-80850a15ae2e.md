@@ -1,0 +1,97 @@
+---
+item: 7.300.00
+test: voc-datalake/lambda/api/test/test_company_context_workspace.py::test_with_the_seam_off_a_workspace_header_changes_nothing[company-context]
+digest: d026fbe0647671cafb9ae155bd669ff4d80d84990f91c40779956883325c68d5
+verdict: ACCEPT
+evaluator: voc-eval2/1
+author: voc-mp-i/author
+sha: 9a3fe8413
+tree: 6aaa9c70970a1a2646ed2c395adefc1e29a2b08e
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+Company context per workspace, part 1: the company context (vision and objectives), a person's own objectives
+and the design system's rows (`config` and `REF#{id}`) become a workspace's, behind the projects seam.
+- The six routes of `CONTEXT_ROUTES` (GET and PUT of `/settings/company-context`, `/settings/my-context` and
+  `/settings/design-system`) take their scope from the projects seam (`project_scope`). While its `RESOLVE` is off,
+  as in production until the flip, every request is the deployment's, exactly as before.
+- With the seam on, a request naming a workspace reads and writes that workspace's rows only: its members read, its
+  admins write (the deployment's `admins` group grants nothing inside it), and a person's objectives are their own
+  there. A workspace the caller may not enter is the one 404, before any read, changing nothing.
+- The design system's object routes (`DESIGN_OBJECT_ROUTES`: the logo upload, the references and their refresh,
+  archive, apply and logo, the design-tool tokens) are refused by name inside a workspace until part 2.
+- Onboarding's "Set your objectives" step reads the row the my-context route writes.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q 'voc-datalake/lambda/api/test/test_company_context_workspace.py::test_with_the_seam_off_a_workspace_header_changes_nothing[company-context]'
+```
+
+Every run below is this command, run from the root of a scratch tree checked out at 9a3fe8413 (the carry's base) whose `voc-datalake/lambda` and `voc-datalake/scripts` were made equal to the carried staged tree (`diff -rq` empty). `-c`, `--rootdir` and the node id point into that tree (`<scratch>`), and `-rA` was added to
+show the passing line. Interpreter: CPython 3.15.2. The author's tree was not edited.
+
+## Break
+
+The settings routes resolve the request's workspace themselves, past the projects seam's switch. In the scratch tree:
+
+```diff
+--- a/voc-datalake/lambda/api/settings_handler.py
++++ b/voc-datalake/lambda/api/settings_handler.py
+@@ -1318,3 +1318,7 @@
+     or ``DESIGN_OBJECT_ROUTES`` may take it."""
+-    _require_listed(CONTEXT_ROUTES | DESIGN_OBJECT_ROUTES, 'company context')
+-    return project_scope(event, fresh=fresh)
++    _require_listed(CONTEXT_ROUTES | DESIGN_OBJECT_ROUTES, 'company context')
++    from shared.project_request_scope import WORKSPACE_FAULT, membership_of, scope_of
++    context = request_workspace(dict(event), WORKSPACE_FAULT, fresh=fresh, elevate=False)
++    if context is not None:
++        return ProjectScope(workspace=scope_of(context), membership=membership_of(context), context=context)
++    return project_scope(event, fresh=fresh)
+```
+
+## Red
+
+```
+__ test_with_the_seam_off_a_workspace_header_changes_nothing[company-context] __
+<scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:411: in test_with_the_seam_off_a_workspace_header_changes_nothing
+    assert status == 200
+E   assert 404 == 200
+FAILED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_with_the_seam_off_a_workspace_header_changes_nothing[company-context]
+============================== 1 failed in 0.94s ===============================
+```
+
+## Green
+
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+
+```
+PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_with_the_seam_off_a_workspace_header_changes_nothing[company-context]
+============================== 1 passed in 0.81s ===============================
+```
+
+```
+============================== 1 passed in 0.96s ===============================
+```
+
+```
+============================== 1 passed in 0.78s ===============================
+```
+
+## Reasons
+
+- **tests_item**: with the seam off (production until the flip), a request naming workspace B reads the deployment's company context, as before, and shows nothing of B.
+- **real_path**: the settings Lambda's own routes run through its Powertools app (`world.call`, the cross-workspace suite's `settings_world`) over moto's DynamoDB tables (the aggregates table and the workspaces table with A's and B's members), with the handler's own scope, gates, stores (`shared/company_context.py`, `shared/onboarding.py`) and the projects seam's resolver. The seam's `RESOLVE` is set on by the test, as the flip will set it; the faked parts are the edges only: the deployment's design-tool secret and logo reads, which fail the test if reached.
+- **fails_on_break**: with the break above, the test is red at its own assertion (Red).
+- **not_tautology**: the expected visions, guidelines, ids, statuses and rows are the test's literals (each value
+  names its scope) or rows read back from the tables, not values the handler computed.
+- **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
+- **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.

@@ -40,10 +40,10 @@ playbook's, and every role keeps five steps.
 - **Server signals.** `GET /settings/my-onboarding` adds the chosen playbook's signals to the first-run `signals` it
   already sends. They come from voc-aggregates in the request's scope: inside a workspace (`X-Workspace-Id`) they are
   that workspace's, and without the header they are the deployment's. The signals are:
-  - `objectives_set`: their objectives row has at least one objective. This is the `USERCTX#{sub}` / `config` row
-    that `PUT /settings/my-context` writes. The one exception to the request's scope: inside a workspace it still
-    reads the person's deployment row, which is the only one that route writes (S1c-b kept it so, a follow-up in
-    [multi-workspace](multi-workspace.md), 3h-S1c).
+  - `objectives_set`: their objectives row has at least one objective: the row `PUT /settings/my-context` writes.
+    That route's scope follows the projects switch (since 7.300.00, [company context](company-context.md)): until the
+    switch is on it is the person's deployment row, `USERCTX#{sub}` / `config`, inside a workspace too; once it is on,
+    their own row in the workspace, `WS#{ws}#USERCTX#{sub}`.
   - `form_test_response`: a test response of one of the scope's forms exists. Test links are anonymous, so the
     response is not necessarily this person's.
   - `feedback_form_configured`: a form exists in the scope.

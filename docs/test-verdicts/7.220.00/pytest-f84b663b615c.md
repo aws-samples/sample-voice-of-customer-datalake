@@ -53,7 +53,7 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 collected 1 item
 voc-datalake/lambda/api/test/test_generator_routes_workspace.py F        [100%]
 voc-datalake/lambda/api/test/test_generator_routes_workspace.py:190: in test_a_workspace_document_asking_for_board_requests_is_refused_and_nothing_starts
-../../.local/share/uv/python/cpython-3.15.2-linux-aarch64-gnu/lib/python3.15/contextlib.py:210: in __exit__
+<python>/lib/python3.15/contextlib.py:210: in __exit__
 voc-datalake/lambda/api/test/workspace_route_cases.py:46: in nothing_changes
 E   AssertionError
 FAILED voc-datalake/lambda/api/test/test_generator_routes_workspace.py::test_a_workspace_document_asking_for_board_requests_is_refused_and_nothing_starts[prd]

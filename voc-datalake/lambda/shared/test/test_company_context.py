@@ -22,7 +22,7 @@ class TestReads:
         assert cc.get_company_context(table, workspace=None) == {
             'vision': '', 'objectives': [], 'updated_at': None, 'updated_by_username': None}
         assert cc.get_my_context(table, 'sub-1', workspace=None) == {'objectives': [], 'updated_at': None}
-        design = cc.get_design_system(table)
+        design = cc.get_design_system(table, workspace=None)
         assert design['tokens'] == {'colors': [], 'typography': []}
         assert design['references'] == []
 
@@ -32,13 +32,13 @@ class TestReads:
                                         ('ref_00000000000c', '2026-01-03', 'archived')):
             table.put_item(Item={'pk': cc.DESIGN_SYSTEM_PK, 'sk': f'REF#{ref_id}', 'id': ref_id,
                                  'kind': 'github', 'title': ref_id, 'status': status, 'created_at': created})
-        assert [r['id'] for r in cc.list_references(table)] == ['ref_00000000000a', 'ref_00000000000b']
-        assert len(cc.list_references(table, include_archived=True)) == 3
+        assert [r['id'] for r in cc.list_references(table, workspace=None)] == ['ref_00000000000a', 'ref_00000000000b']
+        assert len(cc.list_references(table, include_archived=True, workspace=None)) == 3
 
 class TestBlocks:
     def test_empty_when_nothing_configured(self, table):
         assert cc.company_context_block(table, workspace=None) == ''
-        assert cc.design_system_block(table) == ''
+        assert cc.design_system_block(table, workspace=None) == ''
         assert cc.company_context_block(None, workspace=None) == ''
 
     def test_company_block_contents(self, table):
@@ -63,7 +63,7 @@ class TestBlocks:
             table.put_item(Item={'pk': cc.DESIGN_SYSTEM_PK, 'sk': f'REF#{ref_id}', 'id': ref_id, 'kind': 'figma',
                                  'title': f'T-{status}', 'status': status, 'extracted_summary': f'S-{status}',
                                  'created_at': '2026'})
-        block = cc.design_system_block(table)
+        block = cc.design_system_block(table, workspace=None)
         assert 'Colours: primary = #FF5A5F' in block
         assert 'Typography: body = Inter (16px)' in block
         assert 'Guidelines:\nUse cards.' in block

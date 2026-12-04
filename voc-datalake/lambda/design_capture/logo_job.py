@@ -50,7 +50,9 @@ LOGO_SESSION_SECONDS: Final = 90
 
 def _current(table: Any, request: RenderRequest) -> dict | None:
     """The reference's ``extracted_design`` when the render still applies (ready, same read), else None."""
-    item = company_context.get_reference(table, request.ref_id)
+    # deployment: a reference is the deployment's until the design system's objects move (references are refused
+    # in a workspace, api/settings_handler.py ``_refuse_design_objects_in_workspace``).
+    item = company_context.get_reference(table, request.ref_id, workspace=None)
     design = item.get('extracted_design') if item else None
     if not item or item.get('status') != 'ready' or item.get('fetched_at') != request.fetched_at:
         return None

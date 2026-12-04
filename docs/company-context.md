@@ -82,9 +82,17 @@ on the server). A refused field is marked and explained in place and nothing is 
 (`objectives[0].kpis[0].target is required`) is shown on that field.
 
 Storage: aggregates rows `SETTINGS#company_context`, `SETTINGS#design_system`, `USERCTX#{sub}`, `USERFLAGS#{sub}`
-(`sk = config`). A workspace's own vision and objectives and a person's objectives there have their keys,
-`WS#{ws}#SETTINGS#company_context` and `WS#{ws}#USERCTX#{sub}` (`lambda/shared/company_context.py`), which no route
-uses yet: they move with projects ([multi-workspace](multi-workspace.md)). Uploads (screenshots png/jpg/webp ≤ 5 MB, HTML ≤ 2 MB, the logo png/jpg/webp ≤ 1 MB) go to the raw bucket under
+(`sk = config`). **In a workspace** (since 7.300.00, behind the projects switch, so they flip with projects;
+[multi-workspace](multi-workspace.md)): its vision and objectives, each person's own objectives there and its design
+system are its own rows, `WS#{ws}#SETTINGS#company_context`, `WS#{ws}#USERCTX#{sub}` (listed in
+`WS#{ws}#USERCTX_SUBS`) and `WS#{ws}#SETTINGS#design_system` (`config` and `REF#{id}`; `lambda/shared/company_context.py`).
+The routes above take the request's workspace from the projects seam (`api/settings_handler.py` `CONTEXT_ROUTES`):
+its members read, its admins write (the deployment's `admins` group grants nothing there), each person writes their
+own objectives, and a workspace that saved none has none. Until the design system's objects move under `ws/{ws}/`,
+the routes that keep objects or use the design-tool tokens (the logo upload, a reference's create, refresh, archive,
+apply and "Use this logo", the Figma and GitHub tokens, and a save naming a drafted `logo_id`; `DESIGN_OBJECT_ROUTES`)
+are refused by name in a workspace, and its design system shows no logo and no tokens. Until the switch is on, every
+route is the deployment's. Uploads (screenshots png/jpg/webp ≤ 5 MB, HTML ≤ 2 MB, the logo png/jpg/webp ≤ 1 MB) go to the raw bucket under
 `company-context/design/` by presigned PUT and are kept when a reference is archived; the reference's logo
 **preview** (`company-context/design/logo_preview_<ref id>.png|jpg|webp`, a copy made when it was read, and the
 sanitised `.svg` beside it), and a website reference's copied icons (everything under

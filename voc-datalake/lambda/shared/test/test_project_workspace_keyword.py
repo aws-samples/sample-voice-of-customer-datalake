@@ -199,7 +199,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/agents/artifacts.py': 1,
     # +1 (3h-S1c-b): company_context_block joins the guard; an agent run's company context is the deployment's until
     # agent runs take a workspace (3g3-r).
-    'lambda/agents/context_blocks.py': 1,
+    # +1 (company context per workspace): the design system's read (`design_system_block`) joins the keyword; an
+    # agent run's design system is the deployment's for the same reason.
+    'lambda/agents/context_blocks.py': 2,
     # +1 (3h-S8, part 2): the review aggregation's prompt labels name the deployment (the agents' runs are 3g3).
     'lambda/agents/nodes/aggregate_reviews.py': 1,
     # +2 (S1c-c): the project pick's categories config (a category's owners, its label); the agents' runs are 3g3.
@@ -283,10 +285,20 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +6 (S1c-b): the company context's and a person's own objectives' routes (their reads and writes), the
     # deployment's (no route passes a workspace to them yet: shared/company_context.py).
     # +1 (S1c-c): the problems' hidden category names (`_hidden_category_names`), judged against the deployment's.
-    'lambda/api/settings_handler.py': 10,
+    # -7 +6 (company context per workspace): the company context's, a person's objectives' and the hidden names'
+    # calls take the request's scope through the projects seam (`_context_scope`); the design references' reads (the
+    # 404 check, the duplicate check, "Apply" and the worker's read) and the two deployment key builders
+    # (`_design_system_key`, the logo's row; `_reference_key`) name the deployment, as their routes are refused in a
+    # workspace until the design objects move (`DESIGN_OBJECT_ROUTES`).
+    'lambda/api/settings_handler.py': 9,
     # +1 (S1c-c): a category grant is checked against the deployment's categories (`_categories_config`).
     'lambda/api/users_handler.py': 1,
     'lambda/api/verification_fixture_provider.py': 7,
+    # +1 each (company context per workspace): the capture worker's and the logo render's reference read
+    # (`get_reference`) join the keyword naming the deployment: a reference is the deployment's until the design
+    # objects move (api/settings_handler.py `DESIGN_OBJECT_ROUTES`).
+    'lambda/design_capture/capture_worker.py': 1,
+    'lambda/design_capture/logo_job.py': 1,
     # +1 (S1c-c): the reader's category scope; the brief is the deployment's (marked).
     'lambda/briefing/build.py': 1,
     # +4 (S1c-c): the brief's Radar cards read the deployment's Radar (the new releases, a counter, the top
@@ -306,7 +318,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +1 (3h-S7, part 1): the pins' store takes the keyword, so a feedback draft's pin reads (`_incorporation_input`'s
     # `get_pin`) name the deployment (marked on the line; the draft job is refused in a workspace until 3h-S7's drafts).
     # +1 (3h-S7, part 2): the build's pin form (`_with_pin_widget`'s `ensure_pin_form`, marked: the build is NOT_YET).
-    'lambda/jobs/document_generator/handler.py': 16,
+    # +1 (company context per workspace): the prototype build's design-system read (`design_system_block`) joins the
+    # keyword, the deployment's with the prototype build (3h-S7).
+    'lambda/jobs/document_generator/handler.py': 17,
     # (3h-S8, part 5: the merger's 7 and the persona importer's 2 left: both run in their job's scope.)
     'lambda/jobs/retention/registries.py': 2,
     # +1 (3h-S1b): the deployment's upload (`projects/…`), handed to `_extract_document`; a workspace's upload passes
@@ -407,9 +421,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/shared/engineering_agent_runs.py': 1,
     # +1: prompt recall (`retrieve`, marked: its `scope` is the category scope, not a workspace).
     'lambda/shared/grounding.py': 1,
-    # +1: onboarding's objectives signal reads the person's deployment row, in a workspace too, as before (marked; a
-    # follow-up: the workspace's row would change what onboarding shows there).
-    'lambda/shared/onboarding.py': 1,
+    # (company context per workspace: onboarding's objectives signal reads the row the my-context route writes, the
+    # workspace's once the projects seam resolves it, so its 1 left.)
 }
 
 

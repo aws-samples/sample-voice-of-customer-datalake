@@ -1303,7 +1303,7 @@ class TestTheDesignView:
                           return_value={'tokens': {}}) as get_design_system:
             response, payload = route('GET', '/settings/design-system', query_params=query, claims=claims)
         assert response['statusCode'] == 200
-        get_design_system.assert_called_once_with(table, include_archived=include_archived)
+        get_design_system.assert_called_once_with(table, include_archived=include_archived, workspace=None)
         assert payload == {'tokens': {}, 'integrations': {'figma': False, 'github': False}}
 
     def test_the_view_carries_the_signed_logo_url(self, route, table, s3, secrets):
@@ -1444,7 +1444,7 @@ class TestTheDesignSystemWrite:
             response, payload = route('PUT', '/settings/design-system',
                                       {'tokens': {'colors': [], 'typography': []}, 'guidelines': ''})
         assert response['statusCode'] == 200
-        get_design_system.assert_called_once_with(table, include_archived=False)
+        get_design_system.assert_called_once_with(table, include_archived=False, workspace=None)
         assert payload == {'tokens': {}, 'integrations': {'figma': False, 'github': False}}
         s3.head_object.assert_not_called()
 

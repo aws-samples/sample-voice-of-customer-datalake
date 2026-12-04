@@ -88,7 +88,7 @@ class TestEveryBuilderIsBestEffort:
              patch.object(context_blocks, '_design_system_block',
                           return_value='\n<design_system>D</design_system>') as builder:
             assert context_blocks.design_system() == '<design_system>D</design_system>'
-        builder.assert_called_once_with(table)
+        builder.assert_called_once_with(table, workspace=None)
 
 
 class TestTheAggregatesTableComesFromTheLambdaEnvironment:

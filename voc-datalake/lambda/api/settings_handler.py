@@ -134,6 +134,7 @@ from shared.model_config import (
 from shared.model_profile import payload_fields
 from shared.participants_tables import transact
 from shared.project_gate import caller_from_event
+from shared.project_request_scope import ProjectScope, project_scope
 from shared.request_body import json_body_value, json_object_body, reject_unknown_fields
 from shared.request_workspace import request_workspace, require_settings_admin, require_workspace_writer
 from shared.retention import (
@@ -1265,59 +1266,141 @@ def _caller_username(event: dict) -> str | None:
     return first_claim(event, ('cognito:username', 'username'))
 
 
+# ── Company context, a person's objectives and the design system: a workspace's behind the projects seam ──
+# The vision and objectives, a person's own objectives and the design system are a workspace's (docs/company-context.md,
+# docs/multi-workspace.md "Per-workspace configuration"), and the generators that read them run on projects, so their
+# routes flip with projects: each takes its scope from the projects seam (shared/project_request_scope.py
+# ``project_scope``), which answers the deployment while ``RESOLVE`` is off (until the flip, 3h-S12), exactly as before.
+# Once on, a request that names a workspace reads and writes that workspace's rows only (its members read, its admins
+# write; a person's objectives are their own there), and one that names none keeps the deployment's rows and its
+# ``admins``, as before. The one 404 answers a workspace the caller may not enter, before any read.
+
+#: The routes that act in the request's workspace once the seam resolves it (pinned by
+#: api/test/test_company_context_workspace.py against the app's routes).
+CONTEXT_ROUTES: Final = frozenset({
+    ('GET', '/settings/company-context'), ('PUT', '/settings/company-context'),
+    ('GET', '/settings/my-context'), ('PUT', '/settings/my-context'),
+    ('GET', '/settings/design-system'), ('PUT', '/settings/design-system'),
+})
+#: The design system's routes that keep objects in the raw bucket (uploads, the logo, a reference's read copies) or
+#: use the deployment's Figma and GitHub tokens: refused by name in a workspace (after its resolution) until the
+#: objects move under ``ws/{ws}/`` and a workspace has tokens of its own, so a workspace never writes or reads the
+#: deployment's objects or tokens.
+DESIGN_OBJECT_ROUTES: Final = frozenset({
+    ('POST', '/settings/design-system/logo'), ('POST', '/settings/design-system/references'),
+    ('POST', '/settings/design-system/references/<ref_id>/refresh'),
+    ('DELETE', '/settings/design-system/references/<ref_id>'),
+    ('POST', '/settings/design-system/references/<ref_id>/apply'),
+    ('POST', '/settings/design-system/references/<ref_id>/logo'),
+    ('PUT', '/settings/design-system/integrations'),
+})
+DESIGN_OBJECTS_STORE: Final = "The design system's references, logo and design-tool tokens"
+
+
+def _matched_route() -> tuple[str, str]:
+    """``(method, template)`` of the route Powertools matched (``/settings/design-system/references/<ref_id>``)."""
+    template = getattr(app.context.get('_route'), 'path', '')
+    return app.current_event.http_method.upper(), template if isinstance(template, str) else ''
+
+
+def _require_listed(routes: frozenset[tuple[str, str]], what: str) -> None:
+    """Fail closed (a 500) when the matched route is not one of ``routes``: a route that takes this family's scope
+    must be listed, so the families' suite (api/test/test_company_context_workspace.py) covers every one."""
+    method, template = _matched_route()
+    if (method, template) not in routes:
+        raise ServiceError(f'{method} {template or "(none matched)"} is not one of the {what} routes')
+
+
+def _context_scope(event: dict, *, fresh: bool) -> ProjectScope:
+    """The scope a company-context or design-system route acts in (the projects seam's: ``DEPLOYMENT`` while
+    ``RESOLVE`` is off or the request names no workspace; the one 404 for a workspace the caller may not enter).
+    ``fresh`` for a write: the caller's role from the table, not the warm cache. Only a route of ``CONTEXT_ROUTES``
+    or ``DESIGN_OBJECT_ROUTES`` may take it."""
+    _require_listed(CONTEXT_ROUTES | DESIGN_OBJECT_ROUTES, 'company context')
+    return project_scope(event, fresh=fresh)
+
+
+def _refuse_design_objects_in_workspace(scope: ProjectScope) -> None:
+    """Refuse by name (a 409 ``not_per_workspace_yet``, as the projects API's not-yet routes answer since 7.294.00) a
+    design-system route that keeps objects in the raw bucket or uses the deployment's design-tool tokens, when the
+    request acts in a workspace; the deployment's request goes on as before."""
+    if scope.workspace is not None:
+        raise ConflictError(f'{DESIGN_OBJECTS_STORE} are not per workspace yet: they come with company context per '
+                            'workspace, part 2.', code='not_per_workspace_yet')
+
+
+def _require_design_objects_admin() -> None:
+    """The gate of a ``DESIGN_OBJECT_ROUTES`` route, before anything is read: the request's workspace resolved (the one
+    404 for one the caller may not enter), refused by name inside one, then the deployment's ``admins``, as before."""
+    event = app.current_event.raw_event
+    _require_listed(DESIGN_OBJECT_ROUTES, 'design object')
+    _refuse_design_objects_in_workspace(_context_scope(event, fresh=True))
+    require_admin(event)
+
+
 @app.get("/settings/company-context")
 @tracer.capture_method
 def get_company_context_route():
-    """Company vision + objectives — readable by every signed-in user.
+    """Company vision + objectives — readable by every signed-in user (in a workspace, by its members: its own).
 
     A reader restricted to some categories gets it without the vision paragraphs and the
     objectives that name a category they cannot see (``shared.scope_names``, owner rule
     2026-10-21); the assistant, MCP and the Company page all read it here.
     """
+    scope = _context_scope(app.current_event.raw_event, fresh=False)
     table = _configured_table()
-    return scoped_company_context(company_context.get_company_context(table, workspace=None),
-                                  _hidden_category_names(table))
+    return scoped_company_context(company_context.get_company_context(table, workspace=scope.workspace),
+                                  _hidden_category_names(table, scope))
 
 
-def _hidden_category_names(table: Any) -> HiddenNames | None:
-    """The category names the caller may not see (None for admins and unrestricted callers)."""
-    caller = caller_from_event(app.current_event.raw_event)
-    if caller.is_admin and not caller.delegated:
+def _hidden_category_names(table: Any, scope: ProjectScope) -> HiddenNames | None:
+    """The category names the caller may not see in ``scope`` (None for its admins and unrestricted callers): the
+    deployment's categories and ``admins`` without a workspace, the workspace's categories and admins inside one."""
+    event = app.current_event.raw_event
+    if _sees_full_config(event, scope.context):
         return None
-    return hidden_names_for(scope_for_caller(caller, table, workspace=None), table)
+    caller = caller_from_event(event)
+    return hidden_names_for(scope_for_caller(caller, table, workspace=scope.workspace), table,
+                            workspace=scope.workspace)
 
 
 @app.put("/settings/company-context")
 @tracer.capture_method
 def put_company_context_route():
-    """Replace the company vision + objectives (admin only)."""
+    """Replace the company vision + objectives (admin only: in a workspace, its admins, its own row)."""
     event = app.current_event.raw_event
-    require_admin(event)
+    scope = _context_scope(event, fresh=True)
+    require_settings_admin(event, scope.context)
     table = _configured_table()
     clean = company_context.validate_company_context(json_object_body(app))
     company_context.put_company_context(table, clean, updated_at=now_iso(), updated_by_username=_caller_username(event),
-                                        workspace=None)
+                                        workspace=scope.workspace)
     logger.info('Company context saved', extra={'objectives': len(clean['objectives'])})
-    return company_context.get_company_context(table, workspace=None)
+    return company_context.get_company_context(table, workspace=scope.workspace)
 
 
 @app.get("/settings/my-context")
 @tracer.capture_method
 def get_my_context_route():
-    """The caller's own objectives and KPIs."""
-    sub = get_caller_subject(app.current_event.raw_event)
-    return company_context.get_my_context(_configured_table(), sub, workspace=None)
+    """The caller's own objectives and KPIs (in a workspace, their own there)."""
+    event = app.current_event.raw_event
+    scope = _context_scope(event, fresh=False)
+    sub = get_caller_subject(event)
+    return company_context.get_my_context(_configured_table(), sub, workspace=scope.workspace)
 
 
 @app.put("/settings/my-context")
 @tracer.capture_method
 def put_my_context_route():
-    """Replace the caller's own objectives and KPIs (self only — keyed by the caller's sub)."""
-    sub = get_caller_subject(app.current_event.raw_event)
+    """Replace the caller's own objectives and KPIs (self only — keyed by the caller's sub; in a workspace, their own
+    there: any member, a viewer too, as each person's own objectives are theirs to write)."""
+    event = app.current_event.raw_event
+    scope = _context_scope(event, fresh=True)
+    sub = get_caller_subject(event)
     table = _configured_table()
     clean = company_context.validate_my_context(json_object_body(app))
-    company_context.put_my_context(table, sub, clean, updated_at=now_iso(), workspace=None)
-    return company_context.get_my_context(table, sub, workspace=None)
+    company_context.put_my_context(table, sub, clean, updated_at=now_iso(), workspace=scope.workspace)
+    return company_context.get_my_context(table, sub, workspace=scope.workspace)
 
 
 # The buddy's row is the caller's own (``USERCTX#{sub}``, every workspace); its signals are the request's workspace's
@@ -1430,8 +1513,8 @@ def _integrations_status(secret: dict) -> dict:
 @app.put("/settings/design-system/integrations")
 @tracer.capture_method
 def put_design_integrations_route():
-    """Set (string) or clear (null / '') the Figma and GitHub tokens (admin, write-only)."""
-    require_admin(app.current_event.raw_event)
+    """Set (string) or clear (null / '') the Figma and GitHub tokens (admin, write-only; the deployment's)."""
+    _require_design_objects_admin()
     if not DESIGN_INTEGRATIONS_SECRET_ARN:
         raise ConfigurationError('Design integrations secret not configured')
     body = json_object_body(app)
@@ -1454,14 +1537,23 @@ def put_design_integrations_route():
 
 # ── Design system + references ───────────────────────────────────────────────
 
-def _design_view(table, *, include_archived: bool = False) -> dict:
+def _design_view(table, scope: ProjectScope, *, include_archived: bool = False) -> dict:
+    """The design system ``scope`` reads. In a workspace, its own rows only: no uploaded logo and no design-tool
+    tokens yet (``DESIGN_OBJECT_ROUTES``), so the raw bucket and the deployment's secret are not read, its
+    ``integrations`` say none is set, and its ``logo_url`` is only the https address its own row holds, if any."""
     # Scoped like GET /settings/company-context: a reader restricted to some categories
     # gets it without the guideline paragraphs, tokens and references that name a
     # category they cannot see (``shared.scope_names.scoped_design_system``).
-    hidden = _hidden_category_names(table)
-    view = scoped_design_system(company_context.get_design_system(table, include_archived=include_archived), hidden)
+    hidden = _hidden_category_names(table, scope)
+    view = scoped_design_system(company_context.get_design_system(table, include_archived=include_archived,
+                                                                  workspace=scope.workspace), hidden)
     if hidden is not None and not hidden.hides_nothing:
         view['references'] = [r for r in view.get('references', []) if not _design_names_hidden(r, hidden)]
+    if scope.workspace is not None:
+        # No signer: a reference's stored object keys are dropped, never signed (they name the deployment's objects).
+        view['references'] = [_without_asset_keys(r) for r in view.get('references', [])]
+        view['integrations'] = _integrations_status({})
+        return view
     if isinstance(view.get('references'), list):
         view['references'] = [_with_logo_preview(r) for r in view['references']]
     view['integrations'] = _integrations_status(_read_integration_secret())
@@ -1481,6 +1573,13 @@ def _with_logo_preview(reference: dict) -> dict:
     return design_assets.with_asset_urls(
         reference, _signed_asset_url if RAW_DATA_BUCKET else None,
         preview_prefix=extracted_design.LOGO_PREVIEW_PREFIX, icons_prefix=extracted_design.ICONS_PREFIX)
+
+
+def _without_asset_keys(reference: dict) -> dict:
+    """A workspace's reference with every stored object key of its ``extracted_design`` dropped and none signed
+    (``shared.design_assets.with_asset_urls`` without a signer): its objects move under ``ws/{ws}/`` in part 2."""
+    return design_assets.with_asset_urls(reference, None, preview_prefix=extracted_design.LOGO_PREVIEW_PREFIX,
+                                         icons_prefix=extracted_design.ICONS_PREFIX)
 
 
 def _signed_asset_url(key: str, as_svg_attachment: bool) -> str:
@@ -1517,7 +1616,8 @@ DRAFT_LOGO_ID_RE = re.compile(r'logo_[0-9a-f]{12}\.(png|jpg|webp)')
 
 
 def _design_system_key() -> dict:
-    return {'pk': company_context.DESIGN_SYSTEM_PK, 'sk': company_context.CONFIG_SK}
+    """The deployment's design-system row, the one the uploaded logo is kept on (refused in a workspace)."""
+    return company_context.design_system_key(workspace=None)  # deployment: the logo routes are the deployment's
 
 
 def _logo_key_or_none(value: object) -> str | None:
@@ -1572,7 +1672,7 @@ def create_logo_upload_route():
     PNG, JPEG or WebP up to 1 MB (``design_logo.COMPANY_LOGO_MAX_BYTES``; no SVG — it can carry script). The presigned
     PUT is signed with the declared type and size, so S3 enforces both.
     """
-    require_admin(app.current_event.raw_event)
+    _require_design_objects_admin()
     if not RAW_DATA_BUCKET:
         raise ConfigurationError('Raw data bucket not configured')
     body = json_object_body(app)
@@ -1597,37 +1697,48 @@ def create_logo_upload_route():
 def get_design_system_route():
     """Tokens, guidelines, references and integration status — every signed-in user.
 
-    ``?include_archived=true`` adds archived references (admins only; others
-    get the default view).
+    ``?include_archived=true`` adds archived references (admins only: in a workspace, its admins; others
+    get the default view). In a workspace, its own design system (its members read it).
     """
     event = app.current_event.raw_event
+    scope = _context_scope(event, fresh=False)
     params = app.current_event.query_string_parameters or {}
-    include_archived = params.get('include_archived') == 'true' and is_admin(event)
-    return _design_view(_configured_table(), include_archived=include_archived)
+    include_archived = params.get('include_archived') == 'true' and _is_context_admin(event, scope)
+    return _design_view(_configured_table(), scope, include_archived=include_archived)
+
+
+def _is_context_admin(event: dict, scope: ProjectScope) -> bool:
+    """Whether the caller administers ``scope``'s settings: the deployment's ``admins`` without a workspace, as
+    before; inside one the workspace's admins acting as themselves (``_sees_full_config``'s rule)."""
+    return is_admin(event) if scope.context is None else _sees_full_config(event, scope.context)
 
 
 @app.put("/settings/design-system")
 @tracer.capture_method
 def put_design_system_route():
-    """Replace tokens, guidelines and logo URL (admin). References are separate rows."""
+    """Replace tokens, guidelines and logo URL (admin: in a workspace, its admins, its own row). References are
+    separate rows. A ``logo_id`` (the logo "Use this logo" drafted) is refused by name in a workspace, with the
+    logo's other routes (``DESIGN_OBJECT_ROUTES``)."""
     event = app.current_event.raw_event
-    require_admin(event)
+    scope = _context_scope(event, fresh=True)
+    require_settings_admin(event, scope.context)
     table = _configured_table()
     body = json_object_body(app)
     clean = company_context.validate_design_system(body)
+    if body.get('logo_id') not in (None, ''):
+        _refuse_design_objects_in_workspace(scope)
     drafted_logo = _drafted_logo_key(body.get('logo_id'))
     # The uploaded logo is not part of the PUT body: carry it over, so saving
     # tokens never drops the company logo — unless the draft carries a reference's logo.
-    existing = table.get_item(Key=_design_system_key()).get('Item') or {}
+    existing = company_context.get_design_system_row(table, workspace=scope.workspace)
     kept = {attr: existing[attr] for attr in (LOGO_KEY_ATTR, LOGO_PENDING_KEY_ATTR)
             if _logo_key_or_none(existing.get(attr))}
     if drafted_logo:
         kept = {LOGO_KEY_ATTR: drafted_logo}
-    table.put_item(Item={
-        'pk': company_context.DESIGN_SYSTEM_PK, 'sk': company_context.CONFIG_SK,
+    company_context.put_design_system(table, {
         **clean, **kept, 'updated_at': now_iso(), 'updated_by_username': _caller_username(event),
-    })
-    return _design_view(table)
+    }, workspace=scope.workspace)
+    return _design_view(table, scope)
 
 
 def _drafted_logo_key(logo_id: object) -> str | None:
@@ -1646,11 +1757,13 @@ def _drafted_logo_key(logo_id: object) -> str | None:
 
 
 def _reference_key(ref_id: str) -> dict:
-    return {'pk': company_context.DESIGN_SYSTEM_PK, 'sk': f'{company_context.REFERENCE_SK_PREFIX}{ref_id}'}
+    """A deployment reference's row (the reference routes are refused in a workspace)."""
+    return company_context.reference_key(ref_id, workspace=None)  # deployment: the reference routes are the deployment's
 
 
 def _reference_or_404(table, ref_id: str) -> dict:
-    item = company_context.get_reference(table, ref_id)
+    # deployment: the reference routes are the deployment's (refused in a workspace, ``DESIGN_OBJECT_ROUTES``).
+    item = company_context.get_reference(table, ref_id, workspace=None)
     if not item:
         raise NotFoundError('Design reference not found')
     return item
@@ -1732,13 +1845,13 @@ def create_design_reference_route():
     """Add a reference (admin). Uploads → 201 ``{reference, upload}`` (presigned PUT;
     call ``…/refresh`` once uploaded). Figma/GitHub → 201 ``{reference}`` with the
     fetch + AI summary started in the background (poll GET /settings/design-system)."""
-    require_admin(app.current_event.raw_event)
+    _require_design_objects_admin()
     table = _configured_table()
     body = json_object_body(app)
     request = company_context.validate_reference_request(body)
     if request['kind'] == 'website':
         _require_public_url(request['url'])
-    active = company_context.list_references(table)
+    active = company_context.list_references(table, workspace=None)
     duplicate = reference_urls.duplicate_reference(active, request['url']) if request.get('url') else None
     if duplicate is not None:
         raise ConflictError(reference_urls.duplicate_message(duplicate))
@@ -1764,7 +1877,7 @@ def create_design_reference_route():
 @tracer.capture_method
 def refresh_design_reference_route(ref_id: str):
     """Re-fetch + re-summarise a reference in the background (admin) → 202 ``{reference}``."""
-    require_admin(app.current_event.raw_event)
+    _require_design_objects_admin()
     table = _configured_table()
     item = _reference_or_404(table, ref_id)
     if item.get('status') == 'archived':
@@ -1788,7 +1901,7 @@ def archive_design_reference_route(ref_id: str):
     icons (everything under ``icons_<ref id>/``) — are deleted and their keys dropped from the row. Repeating
     the call is safe: an already archived reference is archived again and its (absent) copies deleted again,
     so a 503 from the S3 step is fixed by retrying."""
-    require_admin(app.current_event.raw_event)
+    _require_design_objects_admin()
     table = _configured_table()
     item = _reference_or_404(table, ref_id)
     table.update_item(Key=_reference_key(ref_id), **_archive_update(item))
@@ -1844,12 +1957,12 @@ def apply_design_reference_route(ref_id: str):
     "## From <title>" section (or take the reference's as is when empty). The admin reviews the
     draft in the editor and saves it with ``PUT /settings/design-system``.
     """
-    require_admin(app.current_event.raw_event)
+    _require_design_objects_admin()
     table = _configured_table()
     item = _reference_or_404(table, ref_id)
     design = _extracted_design_or_409(item)
     title = item.get('title') or item.get('url')
-    return extracted_design.apply_to_draft(company_context.get_design_system(table), design, title)
+    return extracted_design.apply_to_draft(company_context.get_design_system(table, workspace=None), design, title)
 
 
 @app.post("/settings/design-system/references/<ref_id>/logo")
@@ -1865,7 +1978,7 @@ def use_reference_logo_route(ref_id: str):
     A RENDERED candidate (an SVG logo the capture worker drew as a PNG) is not downloaded: its stored
     preview PNG is copied (checked again by its bytes; over the 1 MB cap it is refused too); 409 when it is gone.
     """
-    require_admin(app.current_event.raw_event)
+    _require_design_objects_admin()
     if not RAW_DATA_BUCKET:
         raise ConfigurationError('Raw data bucket not configured')
     table = _configured_table()
@@ -1899,7 +2012,8 @@ def _process_reference_event(event: dict) -> dict:
     """Async worker branch: fetch + summarise one reference, record the outcome."""
     table = _configured_table()
     ref_id = event.get('ref_id')
-    item = company_context.get_reference(table, ref_id) if isinstance(ref_id, str) else None
+    # deployment: a reference is the deployment's (refused in a workspace, ``DESIGN_OBJECT_ROUTES``).
+    item = company_context.get_reference(table, ref_id, workspace=None) if isinstance(ref_id, str) else None
     if not item or item.get('status') == 'archived':
         logger.info('Design reference refresh skipped (missing or archived)')
         return {'status': 'skipped'}

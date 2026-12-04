@@ -227,7 +227,7 @@ def _run(table, cdp: FakeCdp, answer: str = ANSWER, public: bool = True, *,
                           logo_fetch=fetch, pick_logo=pick_logo)
     with patch('shared.url_policy.validate_url', return_value=(True, '') if public else (False, 'private address')):
         result = cw.run_capture({'action': 'design_capture', 'ref_id': REF_ID}, deps)
-    stored = get_reference(table, REF_ID)
+    stored = get_reference(table, REF_ID, workspace=None)
     assert stored is not None
     return result, stored, vision, sessions
 
@@ -263,7 +263,7 @@ class TestCapture:
             deps = cw.CaptureDeps(table=table, kit=_kit(cdp, []), summarise_images=MagicMock(), sleep=lambda _s: None,
                                   clock=iter(range(1000)).__next__)
             cw.run_capture({'ref_id': REF_ID}, deps)
-        stored = get_reference(table, REF_ID)
+        stored = get_reference(table, REF_ID, workspace=None)
         assert stored is not None
         assert stored['status'] == 'error'
         assert stored['error'].startswith('The page ended on an address that is not allowed')

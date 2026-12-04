@@ -55,9 +55,9 @@ voc-datalake/lambda/jobs/persona_generator/test/test_persona_generation_workspac
 voc-datalake/lambda/api/projects.py:2852: in generate_personas
 voc-datalake/lambda/shared/feature_request_context.py:216: in config_context
 voc-datalake/lambda/shared/feature_request_context.py:199: in feature_request_context
-../../.local/share/uv/python/cpython-3.15.2-linux-aarch64-gnu/lib/python3.15/unittest/mock.py:1176: in __call__
-../../.local/share/uv/python/cpython-3.15.2-linux-aarch64-gnu/lib/python3.15/unittest/mock.py:1180: in _mock_call
-../../.local/share/uv/python/cpython-3.15.2-linux-aarch64-gnu/lib/python3.15/unittest/mock.py:1241: in _execute_mock_call
+<python>/lib/python3.15/unittest/mock.py:1176: in __call__
+<python>/lib/python3.15/unittest/mock.py:1180: in _mock_call
+<python>/lib/python3.15/unittest/mock.py:1241: in _execute_mock_call
 E   AssertionError: board requests read
 voc-datalake/lambda/shared/jobs.py:479: in wrapper
 voc-datalake/lambda/jobs/persona_generator/handler.py:38: in handle_job
