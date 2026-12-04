@@ -21,7 +21,8 @@ describe('the route to an agent', () => {
   it('comes right after the one-plan recipe and reads the agents and the sources first', () => {
     const at = lines.findIndex((line) => line.startsWith('- Import, analyse and build in ONE plan'));
     expect(lines[at + 1]).toBe(route);
-    expect(route).toContain(`plan_lookup list_agents, get_workflow (its workflow_id) and get_metrics (metric "sources", days ${AGENT_REVIEW_DAYS})`);
+    expect(route).toContain('plan_lookup {tool: "list_agents", args: {}}, plan_lookup {tool: "get_workflow", args: {workflow_id: '
+      + `<its workflow_id>}} and plan_lookup {tool: "get_metrics", args: {metric: "sources", days: ${AGENT_REVIEW_DAYS}}}`);
   });
 
   it('names every condition, each with its reason', () => {

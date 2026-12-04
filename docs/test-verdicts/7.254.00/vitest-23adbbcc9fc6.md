@@ -1,12 +1,12 @@
 ---
 item: 7.254.00
 test: voc-datalake/lambda/stream/src/assistant/tools/guidance-agent-route.test.ts::the route to an agent > titles the run step with what the agent does, and says its window and how its wait ends
-digest: e5606c53072acfac4f1a5404ef4b31367ce041ffa091e2105128b5abc9748c0c
+digest: ab04cdd452379f2cfbbd8e07f391da9eafe11e23262921aa3709a7bacbf3f1d1
 verdict: ACCEPT
-evaluator: voc-eval/187
+evaluator: voc-eval/190
 author: voc-mp-e/author
-sha: f1af504ab
-tree: 4ae161e0a77cc96d290e0cc6abaebb783a108cf8
+sha: da712ce10
+tree: 111ffe1a496c36b3dfb93c37d28e1878214e18e2
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The agent route does not say how to title the run step.
 diff --git a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts b/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
 --- a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
-@@ -93,8 +93,7 @@
+@@ -96,8 +96,7 @@
      + 'and the chat is not in a workspace (no agent run starts in one: propose_plan refuses it). Then the plan is the '
      + `imports as above, then run_agent {agent_id} after every import wait and an agent_run wait on its run (run_id `
      + `"{{sN.run_id}}", the same agent_id, timeout_minutes ${AGENT_RUN_WAIT_MINUTES}), with no choosing step or jobs of `
@@ -51,14 +51,14 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts b/voc-da
 ## Red
 
 ```
-     × titles the run step with what the agent does, and says its window and how its wait ends 6ms
+     × titles the run step with what the agent does, and says its window and how its wait ends 8ms
  Test Files  1 failed (1)
       Tests  1 failed | 5 skipped (6)
  FAIL  src/assistant/tools/guidance-agent-route.test.ts > the route to an agent > titles the run step with what the agent does, and says its window and how its wait ends
 AssertionError: expected '- Route that request to an agent when…' to contain 'title the run step with the agent’s n…'
 Expected: "title the run step with the agent’s name and what it does"
-Received: "- Route that request to an agent when one fits: before proposing the plan, plan_lookup list_agents, get_workflow (its workflow_id) and get_metrics (metric "sources", days 30). An agent fits when ALL hold: the user is an administrator (run_agent is theirs); its workflow is Reviews → Prototype (steps aggregate_reviews, select_or_create_project, generate_personas, deep_research, write_prfaq, build_prototype; the default Autonomous Product: a run you start works while it is disabled); its scope (all reviews, or categories) holds no source of another product in that window (else it would pick their problems); its project will be the user’s (output public, or the user says it is their agent: ask, as a private agent’s run and project are its owner’s); and the chat is not in a workspace (no agent run starts in one: propose_plan refuses it). Then the plan is the imports as above, then run_agent {agent_id} after every import wait and an agent_run wait on its run (run_id "{{sN.run_id}}", the same agent_id, timeout_minutes 240), with no choosing step or jobs of your own; The agent reads the reviews of the last 30 days by review date, unless its aggregate_reviews step sets days (older imported reviews are left out: say so, and use the plan above when the user wants the whole history), picks the recurring problem, may reuse a project that fits, makes personas and research, writes the PR/FAQ until the personas agree and builds and reviews the prototype (no PRD either: say so as above); a run that stops for a person’s answer holds the wait until its timeout. Say which path you took and why; when conditions fail, name every one that fails, not only the first (e.g. both "no agent runs this workflow yet" and "no agent run starts in a workspace"), and propose the plan above."
- ❯ src/assistant/tools/guidance-agent-route.test.ts:45:19
+Received: "- Route that request to an agent when one fits: before proposing the plan, plan_lookup {tool: "list_agents", args: {}}, plan_lookup {tool: "get_workflow", args: {workflow_id: <its workflow_id>}} and plan_lookup {tool: "get_metrics", args: {metric: "sources", days: 30}}. An agent fits when ALL hold: the user is an administrator (run_agent is theirs); its workflow is Reviews → Prototype (steps aggregate_reviews, select_or_create_project, generate_personas, deep_research, write_prfaq, build_prototype; the default Autonomous Product: a run you start works while it is disabled); its scope (all reviews, or categories) holds no source of another product in that window (else it would pick their problems); its project will be the user’s (output public, or the user says it is their agent: ask, as a private agent’s run and project are its owner’s); and the chat is not in a workspace (no agent run starts in one: propose_plan refuses it). Then the plan is the imports as above, then run_agent {agent_id} after every import wait and an agent_run wait on its run (run_id "{{sN.run_id}}", the same agent_id, timeout_minutes 240), with no choosing step or jobs of your own; The agent reads the reviews of the last 30 days by review date, unless its aggregate_reviews step sets days (older imported reviews are left out: say so, and use the plan above when the user wants the whole history), picks the recurring problem, may reuse a project that fits, makes personas and research, writes the PR/FAQ until the personas agree and builds and reviews the prototype (no PRD either: say so as above); a run that stops for a person’s answer holds the wait until its timeout. Say which path you took and why; when conditions fail, name every one that fails, not only the first (e.g. both "no agent runs this workflow yet" and "no agent run starts in a workspace"), and propose the plan above."
+ ❯ src/assistant/tools/guidance-agent-route.test.ts:46:19
 ```
 
 The failure is the test's own expectation, shown above.

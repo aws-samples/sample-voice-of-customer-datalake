@@ -154,7 +154,7 @@ prototype for it" is one plan and one approval (the assistant's guidance, `strea
 1. a `create_app_connector` step for each app or review page, producing `source_platform`;
 2. one `run_source` per kind of source (`app_reviews_ios`, `app_reviews_android`, `web_reviews`), after all its
    connectors, and a `source_run` wait on its `execution_id`. A run imports every configured app or page of its kind,
-   and the step's title on the card and the assistant's message say so ("Import every configured review page"). The imports are steps of the approved plan, with no approval of their own;
+   and the step's title on the card and the assistant's message say so, per kind ("Import every configured App Store app", "Import every configured Google Play app", "Import every configured review page"). The imports are steps of the approved plan, with no approval of their own;
 3. one `insights` choosing step after every wait, its candidates the issues the assistant writes out, its brief telling
    it to read each new source with `list_feedback {source}` (the source's stored name) and to quote what it counts;
 4. `create_project`, then `generate_personas` (`custom_instructions` from the pick, `sources` the connectors'

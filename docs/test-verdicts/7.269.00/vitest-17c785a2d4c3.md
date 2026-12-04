@@ -1,12 +1,12 @@
 ---
 item: 7.269.00
 test: voc-datalake/lambda/stream/src/assistant/tools/server/plan-calls.test.ts::plan_catalogue writes each line as the call it is > shows a write tool as the plan step that names it
-digest: 92f9f4e7fef04dd26303b51621890a579e823ad7a36d9ad20201be3fde356c26
+digest: aecf046403c778ab7ab53bb9c8ce27c1789a730f6302c9ba5ff953bdd2d1ee74
 verdict: ACCEPT
-evaluator: voc-eval/183
+evaluator: voc-eval/190
 author: voc-mp-c/author
-sha: 73ae01869
-tree: c121c738d71adff4bf9911e2b5a8ff0c27d475a7
+sha: da712ce10
+tree: 111ffe1a496c36b3dfb93c37d28e1878214e18e2
 checks:
   tests_item: true
   real_path: true
@@ -36,11 +36,11 @@ A write tool's line shows a plan_lookup call, not a plan step.
 diff --git a/voc-datalake/lambda/stream/src/assistant/tools/server/plan.ts b/voc-datalake/lambda/stream/src/assistant/tools/server/plan.ts
 --- a/voc-datalake/lambda/stream/src/assistant/tools/server/plan.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/tools/server/plan.ts
-@@ -74,7 +74,7 @@
+@@ -79,7 +79,7 @@
   */
  function callOf(tool: AssistantToolDefinition): string {
    const call = `{tool: "${tool.name}", args: ${argumentsOf(tool)}}`;
--  return tool.kind === 'server' ? `call: plan_lookup ${call}` : `step: {write: ${call}}`;
+-  return tool.kind === 'server' ? `call: plan_lookup ${call}` : `step: {pack: "${tool.pack}", kind: "write", write: ${call}}`;
 +  return `call: plan_lookup ${call}`;
  }
  
@@ -50,12 +50,12 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/tools/server/plan.ts b/voc
 ## Red
 
 ```
-     × shows a write tool as the plan step that names it 9ms
+     × shows a write tool as the plan step that names it 10ms
  Test Files  1 failed (1)
       Tests  1 failed | 3 skipped (4)
  FAIL  src/assistant/tools/server/plan-calls.test.ts > plan_catalogue writes each line as the call it is > shows a write tool as the plan step that names it
-AssertionError: expected 'call: plan_lookup {tool: "create_proj…' to be 'step: {write: {tool: "create_project"…' // Object.is equality
-Expected: "step: {write: {tool: "create_project", args: {name, description?}}}"
+AssertionError: expected 'call: plan_lookup {tool: "create_proj…' to be 'step: {pack: "core", kind: "write", w…' // Object.is equality
+Expected: "step: {pack: "core", kind: "write", write: {tool: "create_project", args: {name, description?}}}"
 Received: "call: plan_lookup {tool: "create_project", args: {name, description?}}"
  ❯ src/assistant/tools/server/plan-calls.test.ts:35:67
 ```
@@ -73,7 +73,7 @@ After `plan.ts` was copied back and compared byte-identical to the staged file:
 ```
 
 ```
- ✓ src/assistant/tools/server/plan-calls.test.ts > plan_catalogue writes each line as the call it is > shows a write tool as the plan step that names it 6ms
+ ✓ src/assistant/tools/server/plan-calls.test.ts > plan_catalogue writes each line as the call it is > shows a write tool as the plan step that names it 7ms
  Test Files  1 passed (1)
       Tests  1 passed | 3 skipped (4)
 ```

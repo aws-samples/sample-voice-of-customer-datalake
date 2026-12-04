@@ -27,7 +27,7 @@ describe('the one-plan guidance', () => {
     const at = order.map((name) => onePlan?.indexOf(name) ?? -1);
     expect(at.every((index) => index >= 0)).toBe(true);
     expect(at).toStrictEqual([...at].sort((a, b) => a - b));
-    expect(onePlan).toContain('which imports every configured app or page of that kind: title it so');
+    expect(onePlan).toContain('which imports every configured app or page of that kind: title it for its kind');
   });
 
   it('names as many imports and connectors as the four caps leave after the three generation jobs', () => {

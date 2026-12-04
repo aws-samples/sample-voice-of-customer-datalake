@@ -1,12 +1,12 @@
 ---
 item: 7.251.00
 test: voc-datalake/lambda/stream/src/assistant/tools/guidance-one-plan.test.ts::the one-plan guidance > builds a connector per app or page, a run and a wait per kind of source, one choosing step, then the jobs with waits
-digest: fbc78d9466e2e20f4e325f7e19f7b2a5552a11330e87c8de6988ea05e0f7b312
+digest: 40a59d7cd6b40b8ea441539394a834f0858023917fd5f5bdd735fb703114abb1
 verdict: ACCEPT
-evaluator: voc-eval/163
+evaluator: voc-eval/190
 author: voc-mp-e/author
-sha: 5341ee683
-tree: 1f9ae2d1680fd6bf5278ff53701b46763b97eb15
+sha: da712ce10
+tree: 111ffe1a496c36b3dfb93c37d28e1878214e18e2
 checks:
   tests_item: true
   real_path: true
@@ -36,12 +36,14 @@ The recipe gives each import no wait.
 diff --git a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts b/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
 --- a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
-@@ -58,7 +58,7 @@
-     + 'a project with personas, a PR/FAQ and a prototype for it"): a create_app_connector step for each app or review page, '
+@@ -71,8 +71,8 @@
      + 'producing source_platform; then for each kind of source (app_reviews_ios, app_reviews_android, web_reviews) ONE '
      + 'run_source {source: <kind>} after all its connectors, which imports every configured app or page of that kind: '
--    + 'title it so (e.g. "Import every configured review page") and say so, then a source_run wait on its execution_id; '
-+    + 'title it so (e.g. "Import every configured review page") and say so; '
+     + 'title it for its kind (app_reviews_ios "Import every configured App Store app", app_reviews_android "Import every '
+-    + 'configured Google Play app", web_reviews "Import every configured review page") and say so, then a source_run wait '
+-    + 'on its execution_id; '
++    + 'configured Google Play app", web_reviews "Import every configured review page") and say so; '
++    + ''
      + 'then ONE insights think step after every wait, with choose_from: '
      + `the candidate issues you write out (${PLAN_FIELD_LIMITS.candidatesMin}-${PLAN_FIELD_LIMITS.candidatesMax}, each a `
      + 'feature_idea and a custom_instructions naming the company), its brief telling it to read each new source with '
@@ -50,7 +52,7 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts b/voc-da
 ## Red
 
 ```
-     × builds a connector per app or page, a run and a wait per kind of source, one choosing step, then the jobs with waits 4ms
+     × builds a connector per app or page, a run and a wait per kind of source, one choosing step, then the jobs with waits 7ms
  Test Files  1 failed (1)
       Tests  1 failed | 5 skipped (6)
  FAIL  src/assistant/tools/guidance-one-plan.test.ts > the one-plan guidance > builds a connector per app or page, a run and a wait per kind of source, one choosing step, then the jobs with waits

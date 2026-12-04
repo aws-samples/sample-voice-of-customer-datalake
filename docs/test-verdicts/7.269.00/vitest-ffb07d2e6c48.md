@@ -1,12 +1,12 @@
 ---
 item: 7.269.00
 test: voc-datalake/lambda/stream/src/assistant/tools/server/plan-calls.test.ts::plan_catalogue writes each line as the call it is > says once, above the list, that a read tool is reached only through plan_lookup
-digest: 92f9f4e7fef04dd26303b51621890a579e823ad7a36d9ad20201be3fde356c26
+digest: aecf046403c778ab7ab53bb9c8ce27c1789a730f6302c9ba5ff953bdd2d1ee74
 verdict: ACCEPT
-evaluator: voc-eval/183
+evaluator: voc-eval/190
 author: voc-mp-c/author
-sha: 73ae01869
-tree: c121c738d71adff4bf9911e2b5a8ff0c27d475a7
+sha: da712ce10
+tree: 111ffe1a496c36b3dfb93c37d28e1878214e18e2
 checks:
   tests_item: true
   real_path: true
@@ -36,10 +36,10 @@ The reach rule is said below the tool list.
 diff --git a/voc-datalake/lambda/stream/src/assistant/tools/server/plan.ts b/voc-datalake/lambda/stream/src/assistant/tools/server/plan.ts
 --- a/voc-datalake/lambda/stream/src/assistant/tools/server/plan.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/tools/server/plan.ts
-@@ -159,7 +159,7 @@
+@@ -186,7 +186,7 @@
    ), (input, ctx) => {
      parseToolInput(z.object({}).strict(), input);
-     const lines = plannableTools(catalogue(), ctx.isAdmin).map(catalogueLine);
+     const lines = catalogueFor(catalogue(), ctx).map(catalogueLine);
 -    return Promise.resolve({ content: `${PLAN_RULES}\n\n${REACH_RULE}\nTools:\n${lines.join('\n')}` });
 +    return Promise.resolve({ content: `${PLAN_RULES}\n\nTools:\n${lines.join('\n')}\n${REACH_RULE}` });
    });

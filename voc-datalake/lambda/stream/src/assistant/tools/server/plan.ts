@@ -23,6 +23,7 @@ import { jsonResult } from '../format.js';
 import { parseToolInput, toolSpec } from '../spec.js';
 import {
   FREE_TEXT_FIELDS, JOB_TOOLS, NEVER_PREAPPROVABLE_TOOLS, PLAN_CONTROL_TOOLS, PLAN_FIELD_LIMITS, PLAN_ID_RE, PLAN_LIMITS,
+  planWriteTools,
 } from '../../plan/schema.js';
 import { THINK_DEFAULT_OUTPUT } from '../../plan/outputs.js';
 import { seg, serverTool } from './common.js';
@@ -39,10 +40,14 @@ export function planPacksFor(isAdmin: boolean): ToolPack[] {
   return TOOL_PACKS.filter((pack) => isAdmin || !ADMIN_ONLY_PACKS.includes(pack));
 }
 
-/** The catalogue tools a caller may plan with, in catalogue order. */
+/** A write the plan validator refuses as a step (a card-only write: plan/schema.ts CARD_ONLY_WRITE_TOOLS). */
+const notAPlanWrite = (tool: AssistantToolDefinition) => tool.kind !== 'server' && !planWriteTools(tool.pack).includes(tool.name);
+
+/** The catalogue tools a caller may plan with, in catalogue order: never a plan tool nor a card-only write (since
+ *  7.269.00 their lines showed a step form the validator always refuses). */
 export function plannableTools(catalogue: readonly AssistantToolDefinition[], isAdmin: boolean): AssistantToolDefinition[] {
   const packs = planPacksFor(isAdmin);
-  return catalogue.filter((tool) => !PLAN_META_TOOLS.has(tool.name)
+  return catalogue.filter((tool) => !PLAN_META_TOOLS.has(tool.name) && !notAPlanWrite(tool)
     && packs.includes(tool.pack)
     && (isAdmin || !ADMIN_ONLY_TOOLS.has(tool.name)));
 }
@@ -74,7 +79,7 @@ function argumentsOf(tool: AssistantToolDefinition): string {
  */
 function callOf(tool: AssistantToolDefinition): string {
   const call = `{tool: "${tool.name}", args: ${argumentsOf(tool)}}`;
-  return tool.kind === 'server' ? `call: plan_lookup ${call}` : `step: {write: ${call}}`;
+  return tool.kind === 'server' ? `call: plan_lookup ${call}` : `step: {pack: "${tool.pack}", kind: "write", write: ${call}}`;
 }
 
 function catalogueLine(tool: AssistantToolDefinition): string {
@@ -111,6 +116,21 @@ const CHOOSING_EXAMPLE = {
   ],
 };
 
+const IMPORT_EXAMPLE_LABEL = 'A complete import, valid as written: ';
+
+/** One import and its wait, valid as written (plan-slips.test.ts runs it through validatePlan): the wait's shape, which
+ *  the model got wrong in the Mac's Haiku eval at 7.269.00 (`wait.for` with an invalid discriminator). */
+const IMPORT_EXAMPLE = {
+  schema: 'voc-plan/1',
+  goal: 'Example Air: its App Store reviews imported',
+  steps: [
+    { id: 's1', pack: 'scrapers', kind: 'write', title: 'Import every configured App Store app',
+      write: { tool: 'run_source', args: { source: 'app_reviews_ios' } }, produces: ['execution_id'] },
+    { id: 's2', pack: 'scrapers', kind: 'wait', after: ['s1'], title: 'Wait for the App Store import',
+      wait: { for: 'source_run', source: 'app_reviews_ios', execution_id: '{{s1.execution_id}}' } },
+  ],
+};
+
 /** Said once, above the tool list: how a plan reaches each kind of tool. */
 const REACH_RULE = 'Read tools are reached only through plan_lookup, as each read line\u2019s call shows; '
   + 'a write tool only as a plan step\u2019s write.';
@@ -131,6 +151,7 @@ const PLAN_RULES = [
     + 'and {{sN.feature_idea}} may fill only generate_document.feature_idea, {{sN.custom_instructions}} only '
     + 'generate_personas.custom_instructions (the picked candidate\u2019s own text, never the model\u2019s).',
   `${CHOOSING_EXAMPLE_LABEL}${JSON.stringify(CHOOSING_EXAMPLE)}`,
+  `${IMPORT_EXAMPLE_LABEL}${JSON.stringify(IMPORT_EXAMPLE)}`,
   `At most ${PLAN_LIMITS.jobs} write steps that start a background job (${JOB_TOOLS.join(', ')}): a plan with more is refused.`,
   `At most ${PLAN_LIMITS.steps} steps. Arg values: literals (shown to the user and approved as-is), "{{s2.project_id}}" `
     + '(an output of a step this one runs after), or "{{free}}" (only on a free: field; written at run time).',
@@ -159,7 +180,7 @@ function catalogueTool(catalogue: CatalogueSource): ServerToolDefinition {
     'plan_catalogue',
     'Every tool of every page you may plan with, one line each (name | pack | read/write | flags | free-text fields '
       + '— purpose | how a plan reaches it: a read\u2019s plan_lookup call, a write\u2019s step, with its argument names, "?" an '
-      + 'optional one), the plan rules and one complete choosing plan. Call it first for a request with several steps across '
+      + 'optional one), the plan rules, one complete choosing plan and one complete import. Call it first for a request with several steps across '
       + 'pages; tools listed here exist even when this page does not load them.',
     {},
   ), (input, ctx) => {

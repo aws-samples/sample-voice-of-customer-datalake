@@ -1,12 +1,12 @@
 ---
 item: 7.269.00
 test: voc-datalake/lambda/stream/src/assistant/tools/server/plan-calls.test.ts::plan_catalogue writes each line as the call it is > shows one complete choosing plan that the plan validator accepts as written
-digest: 92f9f4e7fef04dd26303b51621890a579e823ad7a36d9ad20201be3fde356c26
+digest: aecf046403c778ab7ab53bb9c8ce27c1789a730f6302c9ba5ff953bdd2d1ee74
 verdict: ACCEPT
-evaluator: voc-eval/183
+evaluator: voc-eval/190
 author: voc-mp-c/author
-sha: 73ae01869
-tree: c121c738d71adff4bf9911e2b5a8ff0c27d475a7
+sha: da712ce10
+tree: 111ffe1a496c36b3dfb93c37d28e1878214e18e2
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The example's choosing step does not produce feature_idea.
 diff --git a/voc-datalake/lambda/stream/src/assistant/tools/server/plan.ts b/voc-datalake/lambda/stream/src/assistant/tools/server/plan.ts
 --- a/voc-datalake/lambda/stream/src/assistant/tools/server/plan.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/tools/server/plan.ts
-@@ -102,7 +102,7 @@
+@@ -107,7 +107,7 @@
        think: { brief: 'Read the Example Air iOS reviews and pick the candidate they support best, with counts.', choose_from: [
          { id: 'refunds', feature_idea: 'Faster refunds for Example Air customers whose flights are cancelled' },
          { id: 'tracking', feature_idea: 'Live baggage tracking for Example Air customers' },
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/tools/server/plan.ts b/voc
 ## Red
 
 ```
-     × shows one complete choosing plan that the plan validator accepts as written 16ms
+     × shows one complete choosing plan that the plan validator accepts as written 15ms
  Test Files  1 failed (1)
       Tests  1 failed | 3 skipped (4)
  FAIL  src/assistant/tools/server/plan-calls.test.ts > plan_catalogue writes each line as the call it is > shows one complete choosing plan that the plan validator accepts as written
@@ -73,19 +73,19 @@ The failure is the test's own expectation, shown above.
 After `plan.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/assistant/tools/server/plan-calls.test.ts > plan_catalogue writes each line as the call it is > shows one complete choosing plan that the plan validator accepts as written 12ms
- Test Files  1 passed (1)
-      Tests  1 passed | 3 skipped (4)
-```
-
-```
- ✓ src/assistant/tools/server/plan-calls.test.ts > plan_catalogue writes each line as the call it is > shows one complete choosing plan that the plan validator accepts as written 14ms
+ ✓ src/assistant/tools/server/plan-calls.test.ts > plan_catalogue writes each line as the call it is > shows one complete choosing plan that the plan validator accepts as written 11ms
  Test Files  1 passed (1)
       Tests  1 passed | 3 skipped (4)
 ```
 
 ```
  ✓ src/assistant/tools/server/plan-calls.test.ts > plan_catalogue writes each line as the call it is > shows one complete choosing plan that the plan validator accepts as written 12ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 3 skipped (4)
+```
+
+```
+ ✓ src/assistant/tools/server/plan-calls.test.ts > plan_catalogue writes each line as the call it is > shows one complete choosing plan that the plan validator accepts as written 11ms
  Test Files  1 passed (1)
       Tests  1 passed | 3 skipped (4)
 ```

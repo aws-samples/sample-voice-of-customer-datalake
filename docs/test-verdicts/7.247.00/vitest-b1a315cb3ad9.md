@@ -1,12 +1,12 @@
 ---
 item: 7.247.00
 test: voc-datalake/lambda/stream/src/assistant/tools/guidance.mutation.test.ts::buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator)
-digest: c67990bacc571c9acf8c41a1029a0304dbd5d91da0fcde60f01c75a49d39fc1d
+digest: 01b32c3c72c6987dce1fe71fe5d747653009667a3e8d0a5cd8affc8a93c5930e
 verdict: ACCEPT
-evaluator: voc-eval/187
+evaluator: voc-eval/190
 author: voc-mp-c/author
-sha: f1af504ab
-tree: 4ae161e0a77cc96d290e0cc6abaebb783a108cf8
+sha: da712ce10
+tree: 111ffe1a496c36b3dfb93c37d28e1878214e18e2
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The setup reads line names every read, ones the caller lacks too.
 diff --git a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts b/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
 --- a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
-@@ -322,7 +322,7 @@
+@@ -325,7 +325,7 @@
  ] as const;
  
  export function setupReadsGuidance(names: ReadonlySet<string>): string {
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts b/voc-da
 ## Red
 
 ```
-     × names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator) 5ms
+     × names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator) 6ms
  Test Files  1 failed (1)
       Tests  1 failed | 4 skipped (5)
  FAIL  src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator)

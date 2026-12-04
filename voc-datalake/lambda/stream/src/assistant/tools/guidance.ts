@@ -70,7 +70,9 @@ const PLAN_GUIDANCE = [
     + 'a project with personas, a PR/FAQ and a prototype for it"): a create_app_connector step for each app or review page, '
     + 'producing source_platform; then for each kind of source (app_reviews_ios, app_reviews_android, web_reviews) ONE '
     + 'run_source {source: <kind>} after all its connectors, which imports every configured app or page of that kind: '
-    + 'title it so (e.g. "Import every configured review page") and say so, then a source_run wait on its execution_id; '
+    + 'title it for its kind (app_reviews_ios "Import every configured App Store app", app_reviews_android "Import every '
+    + 'configured Google Play app", web_reviews "Import every configured review page") and say so, then a source_run wait '
+    + 'on its execution_id; '
     + 'then ONE insights think step after every wait, with choose_from: '
     + `the candidate issues you write out (${PLAN_FIELD_LIMITS.candidatesMin}-${PLAN_FIELD_LIMITS.candidatesMax}, each a `
     + 'feature_idea and a custom_instructions naming the company), its brief telling it to read each new source with '
@@ -83,8 +85,9 @@ const PLAN_GUIDANCE = [
     + `the ${ONE_PLAN_CONNECTORS} the user ranks first and say the others can be added once this plan is done. The plan `
     + 'has no PRD (the methodology\u2019s step between the PR/FAQ and the prototype): say so when you propose it and '
     + 'offer one afterwards. Never split such a request into several plans or approval cards.',
-  '- Route that request to an agent when one fits: before proposing the plan, plan_lookup list_agents, get_workflow '
-    + `(its workflow_id) and get_metrics (metric "sources", days ${AGENT_REVIEW_DAYS}). An agent fits when ALL hold: the user `
+  '- Route that request to an agent when one fits: before proposing the plan, plan_lookup {tool: "list_agents", args: {}}, '
+    + 'plan_lookup {tool: "get_workflow", args: {workflow_id: <its workflow_id>}} and plan_lookup {tool: "get_metrics", args: '
+    + `{metric: "sources", days: ${AGENT_REVIEW_DAYS}}}. An agent fits when ALL hold: the user `
     + 'is an administrator (run_agent is theirs); its workflow is Reviews \u2192 Prototype (steps aggregate_reviews, '
     + 'select_or_create_project, generate_personas, deep_research, write_prfaq, build_prototype; the default Autonomous '
     + 'Product: a run you start works while it is disabled); its scope (all reviews, or categories) holds no source of '

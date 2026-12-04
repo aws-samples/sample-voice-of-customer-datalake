@@ -1,12 +1,12 @@
 ---
 item: 7.247.00
 test: voc-datalake/lambda/stream/src/assistant/tools/guidance.mutation.test.ts::buildToolGuidance > adds the setup reads line when list_scrapers is offered without the scrapers pack, and only then
-digest: c67990bacc571c9acf8c41a1029a0304dbd5d91da0fcde60f01c75a49d39fc1d
+digest: 01b32c3c72c6987dce1fe71fe5d747653009667a3e8d0a5cd8affc8a93c5930e
 verdict: ACCEPT
-evaluator: voc-eval/187
+evaluator: voc-eval/190
 author: voc-mp-c/author
-sha: f1af504ab
-tree: 4ae161e0a77cc96d290e0cc6abaebb783a108cf8
+sha: da712ce10
+tree: 111ffe1a496c36b3dfb93c37d28e1878214e18e2
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The setup reads line is given on the scrapers page too.
 diff --git a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts b/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
 --- a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
-@@ -343,7 +343,7 @@
+@@ -346,7 +346,7 @@
    // Only with the write it ends in: a view-only caller (project writes dropped) is never interviewed.
    if (names.has('update_product_context')) sections.push(PRODUCT_INTERVIEW_GUIDANCE);
    // The setup reads (the chat's PAGE_READ_TOOLS, or a thread tail's) on a page without the scrapers pack's guidance.

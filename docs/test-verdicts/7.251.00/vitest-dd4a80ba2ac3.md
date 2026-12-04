@@ -1,12 +1,12 @@
 ---
 item: 7.251.00
 test: voc-datalake/lambda/stream/src/assistant/tools/guidance-one-plan.test.ts::the one-plan guidance > fits that room to the caps: a run and a wait per import, three jobs with a wait each, two more steps
-digest: fbc78d9466e2e20f4e325f7e19f7b2a5552a11330e87c8de6988ea05e0f7b312
+digest: 40a59d7cd6b40b8ea441539394a834f0858023917fd5f5bdd735fb703114abb1
 verdict: ACCEPT
-evaluator: voc-eval/163
+evaluator: voc-eval/190
 author: voc-mp-e/author
-sha: 5341ee683
-tree: 1f9ae2d1680fd6bf5278ff53701b46763b97eb15
+sha: da712ce10
+tree: 111ffe1a496c36b3dfb93c37d28e1878214e18e2
 checks:
   tests_item: true
   real_path: true
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts b/voc-da
 ## Red
 
 ```
-     × fits that room to the caps: a run and a wait per import, three jobs with a wait each, two more steps 5ms
+     × fits that room to the caps: a run and a wait per import, three jobs with a wait each, two more steps 4ms
  Test Files  1 failed (1)
       Tests  1 failed | 5 skipped (6)
  FAIL  src/assistant/tools/guidance-one-plan.test.ts > the one-plan guidance > fits that room to the caps: a run and a wait per import, three jobs with a wait each, two more steps

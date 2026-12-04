@@ -360,7 +360,9 @@ async function runOnce(state: CaseState, resume: readonly unknown[] | undefined)
 /** Approve the run's card as the browser would: its outcome into the conversation; the resume entry for the next run. */
 function approve(state: CaseState, seen: Collected, interrupt: NonNullable<Collected['interrupt']>): unknown[] {
   const { toolCallId, toolName } = interrupt;
-  const executed = state.evalCase.fixtures.executed[toolName] ?? {};
+  // A case that lists nothing for the write: what the backend answers. An approved plan always comes back with its id (a
+  // case that expects no card lists none, yet a model may propose one; 7.269.00's rerun).
+  const executed = state.evalCase.fixtures.executed[toolName] ?? (toolName === 'propose_plan' ? { plan_id: 'pl_0e0a1c000000' } : {});
   state.approvals.push({ toolName, args: parsed(seen.calls.get(toolCallId)?.args ?? ''), executed, textsBefore: state.texts.length });
   const content = JSON.stringify({ status: 'executed', summary: `${toolName} done`, data: executed });
   state.messages.push(...historyOf(seen, { toolCallId, content }));

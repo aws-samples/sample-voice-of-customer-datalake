@@ -32,7 +32,7 @@ describe('plan_catalogue writes each line as the call it is', () => {
   });
 
   it('shows a write tool as the plan step that names it', async () => {
-    expect((await lineOf('create_project'))?.split(' | ').at(-1)).toBe('step: {write: {tool: "create_project", args: {name, description?}}}');
+    expect((await lineOf('create_project'))?.split(' | ').at(-1)).toBe('step: {pack: "core", kind: "write", write: {tool: "create_project", args: {name, description?}}}');
   });
 
   it('says once, above the list, that a read tool is reached only through plan_lookup', async () => {

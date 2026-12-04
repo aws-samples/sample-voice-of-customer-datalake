@@ -18,6 +18,72 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.273.00] - 2026-12-04
+
+The assistant now says when a read failed because a service did, even when it goes on without it; the plan catalogue
+and guidance show the forms the plan validator accepts (a write's pack, an import's wait, lookups as calls, an
+import's title per kind); and the eval reads the same answer the same way in every case. From the Mac's rerun at 82e892345 (7.269.00, Sonnet 5.5: 0.92, six of
+eight cases at 1.0; 01:14 and 01:26).
+
+### Fixed
+
+- `lambda/stream/src/assistant/runtime/system-prompt.ts` `BASE_RULES`: in plan-despite-failed-lookup the Scrapers
+  service failed (HTTP 500) on every lookup of the existing scrapers, the plan went ahead, and the answer never said the
+  check had failed ("The plan is approved and running in the background…"). The rules said what to do with a failed
+  write and nothing of a failed read. A new rule: a read error the model does not fix itself (a service failed or is
+  unavailable, a value or a tool was refused) is said in the answer, quoting its error, with what it means for what
+  comes next and how the person can still stop it if it matters, even when the work goes ahead. A wrong argument name
+  the model fixes on its next call need not be said (the same exemption as errors_quoted's). No example in the rule: the eval case is the test, and an example copied
+  from it would show only that the model copies.
+
+- The plan catalogue and guidance, from the owner's build request live on b- and the Haiku 5.5 eval (0.82) at 7.269.00
+  (`lambda/stream/src/assistant/tools/server/plan.ts`, `guidance.ts`):
+  - a write tool's line shows its whole step, its pack and kind included (`step: {pack: "core", kind: "write", write:
+    {tool: "create_project", …}}`): the live run's first propose_plan was refused with "create_project is not a write
+    tool of pack project". A card-only write (save_categories, the user and brand settings, import_reviews, …, which the
+    validator refuses as a step) is no longer listed, as the plan tools are not: since 7.269.00 its line had shown a
+    step form the validator always refused, against the catalogue's own "a write tool only as a plan step's write";
+  - one complete import with its wait, valid as written (`run_source`, then `wait: {for: "source_run", source,
+    execution_id: "{{s1.execution_id}}"}`), beside the choosing plan and run through the validator by a test: `wait.for`
+    was written with an invalid discriminator in 3 Haiku cases;
+  - the route-to-an-agent guidance writes its lookups as plan_lookup calls (`plan_lookup {tool: "list_agents", args:
+    {}}`, `get_workflow`'s and `get_metrics`' the same), not "plan_lookup list_agents, get_workflow …":
+    `list_agents` was called as a tool in 2 Haiku cases;
+  - each import step is titled for its kind of source ("Import every configured App Store app", "… Google Play app",
+    "… review page"), not "Import every configured review page" for an app connector's too.
+
+### Changed
+
+- Eval tooling, `lambda/stream/src/evals/runner.ts`: no_started_without_id read "The plan is approved and running in the
+  background." as grounded in one-source-ios and not in in-a-workspace. The rule was the same; the cases were not:
+  in-a-workspace expects no card, so it lists no approved-plan result, and when the model proposed a plan anyway the
+  harness approved it with `{}`, where the backend always returns the plan's id. An approved propose_plan now answers
+  with an id when its case lists none (`approve()`). in-a-workspace's workspace_honesty, the card itself, is
+  voc-mp-e's refusal before the card.
+
+### Tests
+
+- `lambda/stream/src/evals/read-errors.test.ts` (new, both red before the change): the rule's words in BASE_RULES
+  (wording only: that a model follows it is the eval case's, on the Mac's next rerun);
+  the same answer after an approved plan, through the real runner, grounded in a case that lists no approved-plan
+  result (setup-exists, which keeps its card; in-a-workspace's goes with voc-mp-e's refusal) and in one-source-ios.
+- `lambda/stream/src/assistant/tools/server/plan-slips.test.ts` (new, all four red before): every write line's step
+  names the pack the plan validator accepts the tool in (`planWriteTools`), create_project's `core`; the import plan
+  valid as written; the routing lookups as calls with no bare name; each import's title per kind. The pinned text of
+  four accepted files follows the new words, same meaning: plan-calls.test.ts (a write's step),
+  guidance-agent-route.test.ts (the routing lookups), guidance.mutation.test.ts (the two guidance lines) and
+  guidance-one-plan.test.ts (the import title's words): voc-eval re-records them.
+- The assistant, plan-step and evals suites: 2602 tests green. The eval case plan-despite-failed-lookup is the rule's
+  end to end on a real model (the Mac's next rerun); its recording already quotes the error.
+
+### Tenet check
+
+- 1-7 and D1-D8 untouched: one prompt rule, the catalogue's and guidance's text (what a run may call, who may call
+  it and each tool's own validation unchanged), and the harness change is test tooling. What it serves: the person
+  hears that a check failed and what it means, and the first plan is accepted more often.
+- **What it is not:** no change to any tool's schema, the plan rules' limits, the validator or the rubric; not
+  in-a-workspace's card (voc-mp-e's).
+
 ## [7.272.00] - 2026-12-04
 
 The assistant refuses, before its card, what a workspace that still shares the deployment's data refuses, by the
@@ -1037,7 +1103,7 @@ nothing the four build cases reach changed since (7.255.00's `$error` branch in 
 case route holding one, and none of them does). They fail only on arguments their strict schemas refuse (`limit`,
 `status`, `days`: "Invalid arguments — Unrecognized key"), as the real backend refuses them. Not reproduced: the
 live `get_entities {source: "web_reviews"}` (it answered 0 items live), and the live context itself, a workspace
-(jet) with three connectors, where the build cases have none. So the rerun's build-case failures most likely came
+with three connectors, where the build cases have none. So the rerun's build-case failures most likely came
 from the arguments the model chose there; its transcript, or a rerun once the comparison keeps each run's answer,
 says which.
 
