@@ -472,3 +472,12 @@ class BoardKnowledge:
         answer = self.transport.post({'op': 'knowledge', 'task_id': task_id, 'package': package})
         text = answer.get('text')
         return [text] if answer.get('version') is not None and isinstance(text, str) else []
+
+    def packages(self, *, run_id: str, task_id: str) -> list[str]:
+        """(item 4) The board's ``knowledge_packages``: the packages of the run's connection with a pack, for the
+        Tenets flow's draft task (any other task is refused: ``BoardRefused``)."""
+        if (run_id, task_id) != (self.run_id, self.task_id):
+            raise ValueError('the harness reads the knowledge of its own task only')
+        answer = self.transport.post({'op': 'knowledge_packages', 'task_id': task_id})
+        listed = answer.get('packages')
+        return [path for path in listed if isinstance(path, str)] if isinstance(listed, list) else []

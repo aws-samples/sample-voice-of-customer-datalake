@@ -90,11 +90,11 @@ def test_promote_pending_moves_what_the_platform_now_offers_bumps_the_version_an
         'broker_ops: [read]\n': 'pending_tools: [read_skill]\nbroker_ops: [read]\n'})
     _replace(root / 'agents' / 'understander' / 'agent.yaml', {
         ('tools: [read_file, list_files, read_issue, write_triage, post_comment, label_issue, read_tenets, '
-         'write_tenets,\n        read_skill, report_progress, save_checkpoint, finish]\n'
+         'write_tenets,\n        read_pack, read_skill, report_progress, save_checkpoint, finish]\n'
          'skills: [understand-plan, understand-docs, technical-writing]\nbroker_ops: [read, post_comment, '
          'label_issue]\n'): (
-            'tools: [read_file, list_files, read_tenets, write_tenets, read_skill, report_progress, save_checkpoint, '
-            'finish]\npending_tools: [read_issue, write_triage, post_comment, label_issue]\n'
+            'tools: [read_file, list_files, read_tenets, write_tenets, read_pack, read_skill, report_progress, '
+            'save_checkpoint, finish]\npending_tools: [read_issue, write_triage, post_comment, label_issue]\n'
             'skills: [understand-plan, understand-docs, technical-writing]\n'
             'broker_ops: [read, post_comment]\npending_broker_ops: [label_issue]\n')})
     # The harness offers the fixer its read_skill but not yet the understander its four tools; the broker grants the
@@ -105,7 +105,7 @@ def test_promote_pending_moves_what_the_platform_now_offers_bumps_the_version_an
     moved = promote.promote(root)
     assert [str(item) for item in moved] == [
         'fixer: tool read_skill (template version 4 -> 5)',
-        'understander: broker op label_issue (template version 5 -> 6)']
+        'understander: broker op label_issue (template version 6 -> 7)']
     fixer = read_yaml(root / 'agents' / 'fixer' / 'agent.yaml', root)
     assert (fixer['version'], fixer['tools'][-4:], 'pending_tools' in fixer) == (
         5, ['read_skill', 'report_progress', 'save_checkpoint', 'finish'], False)

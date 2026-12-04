@@ -100,6 +100,14 @@ if TYPE_CHECKING:
 
 BOARD_SOURCE = 'voc.engineering/board'
 MAX_TITLE = 200
+#: (item 4, the Tenets flow's knowledge) The packages a Tenets draft task is listed, at most, and the bytes one pack
+#: it reads beyond its own task's paths may hold (a pack of 200 notes of 400 characters, with their citations and
+#: the store's fences, is well under it).
+MAX_TENETS_PACKAGES = 50
+MAX_TENETS_PACK_BYTES = 200_000
+#: (item 4) The check a step asserts when its task drafts the repository's tenets (templates/orchestration/flows/
+#: tenets.yaml's draft step; orchestration/assertions.py).
+TENETS_RECORDED = 'tenets.recorded'
 #: Priorities and epochs are small numbers (DynamoDB's own limit is 38 digits).
 MAX_INT = 1_000_000
 STATUS = {'invalid': 400, 'forbidden': 403, 'not_found': 404, 'conflict': 409, 'cap': 429, 'unavailable': 503}
@@ -547,13 +555,45 @@ class BoardApi:
             raise BoardError('forbidden', 'knowledge is read for the task whose lease one holds')
         return task
 
+    def _drafts_tenets(self, run_id: str, task: Task) -> bool:
+        """(item 4) ``task`` is a step's of the run's flow that asserts ``tenets.recorded``: the Tenets flow's draft,
+        whose understander writes the repository's tenets from its packs. Any other task, or a run with no flow (or
+        a copy that cannot be read: never widened on a guess), is not."""
+        if not task.flow_step:
+            return False
+        try:
+            flow = self.flows.record.flow(WORKSPACE, run_id)
+        except FlowError:
+            return False
+        step = flow.steps.get(task.flow_step) if flow is not None else None
+        checks = step.params.get('assert') if step is not None else None
+        return isinstance(checks, list) and any(isinstance(check, Mapping) and check.get('check') == TENETS_RECORDED
+                                                for check in checks)
+
+    def _tenets_packages(self, caller: Caller, body: Mapping[str, Any]) -> dict[str, Any]:
+        """``knowledge_packages`` (``{task_id}``, item 4): the packages of the run's connection with a pack, for a
+        Tenets draft task only (its lease held, as for ``knowledge``), at most ``MAX_TENETS_PACKAGES``; any other
+        task is refused."""
+        if self.knowledge is None:
+            raise BoardError('unavailable', 'the knowledge store is not configured here')
+        task = self._callers_task(caller, _text(body, 'task_id'))
+        if not self._drafts_tenets(caller.run_id, task):
+            raise BoardError('forbidden', 'only the Tenets flow\'s draft task lists the repository\'s packages')
+        listed = self._packaged(caller.run_id)
+        return {'packages': list(listed[:MAX_TENETS_PACKAGES]), 'more': max(0, len(listed) - MAX_TENETS_PACKAGES)}
+
     def _knowledge(self, caller: Caller, body: Mapping[str, Any]) -> dict[str, Any]:
         if self.knowledge is None:
             raise BoardError('unavailable', 'the knowledge store is not configured here')
         package = body.get('package', '')
         if not isinstance(package, str):
             raise BoardError('invalid', '"package" is a repository path, or \'\' for the root')
-        if package not in self._callers_task(caller, _text(body, 'task_id')).paths():
+        task = self._callers_task(caller, _text(body, 'task_id'))
+        # (item 4: a Tenets draft task also reads any package its run's connection has a pack of; every other task,
+        # its own paths or the root, as before)
+        widened = package not in task.paths()
+        if widened and not (self._drafts_tenets(caller.run_id, task)
+                            and package in self._packaged(caller.run_id)[:MAX_TENETS_PACKAGES]):
             raise BoardError('forbidden', 'knowledge is read only for the paths of one\'s own task, or the root')
         connection = self._meta(caller.run_id).get('connection', {}).get('S', '')
         try:   # the root's pack is the knowledge store's ROOT package ('.')
@@ -571,7 +611,13 @@ class BoardApi:
             raise BoardError('invalid', f'"package" is not a package with a knowledge pack: {exc}'[:MAX_TITLE]) from exc
         except LayoutError as exc:
             raise BoardError('invalid', f'"package" is not a package with a knowledge pack: {exc}'[:MAX_TITLE]) from exc
-        return {'version': None} if pack is None else {'version': pack.version, 'text': pack.text}
+        if pack is None:
+            return {'version': None}
+        if widened and len(pack.text.encode()) > MAX_TENETS_PACK_BYTES:
+            # (item 4: a widened read is bounded; refused whole, never cut, so the store's fences stay closed)
+            raise BoardError('invalid', f'the pack of {package!r} is over the {MAX_TENETS_PACK_BYTES} bytes a Tenets '
+                                        'read takes: read another package'[:MAX_TITLE])
+        return {'version': pack.version, 'text': pack.text}
 
     def _skill(self, caller: Caller, body: Mapping[str, Any]) -> dict[str, Any]:
         """``skill`` (7.50.00): the skill the caller's session runs, by the label its launch recorded on its session
@@ -677,7 +723,8 @@ class BoardApi:
         """The ops answered directly, with no board event (None: not one of them): the reads, and the launch, whose
         record is the task's history row and whose agent speaks for itself once it runs; the steering relay, which
         publishes its own message, and the run's direction."""
-        readers = {'inbox': self._inbox, 'knowledge': self._knowledge, 'launch': self._launch, 'flow': self._flow,
+        readers = {'inbox': self._inbox, 'knowledge': self._knowledge, 'knowledge_packages': self._tenets_packages,
+                   'launch': self._launch, 'flow': self._flow,
                    'step': self._step, 'skill': self._skill, 'memory': self._memory, 'direction': self._direction,
                    'set_direction': self._set_direction, 'steer': self._steer}
         op = body.get('op')

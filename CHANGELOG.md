@@ -18,6 +18,91 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.284.00] - 2026-12-04
+
+The Tenets flow's understander reads every package's approved knowledge pack (the Mac's b- check of 7.229.00: the
+tenets agent said the mappers' notes "were not found in the checkout or among the tools available"; voc-lead's
+design A at 23:52, with three limits).
+
+### Fixed
+
+- **What went wrong:** the Tenets flow's draft step told the understander to "read the approved knowledge pack your
+  task carries", but no task carries one: `TaskBrief.knowledge` is filled by tests only, and only the coordinator had
+  a knowledge read (`read_knowledge`, the root's pack). A repository mapped by package (calculator, tests) has no
+  root pack, so the agent had nothing to read.
+- **`read_pack`** (`runtime/harness/knowledge_tools.py`, the understander's): a package's latest approved pack through
+  the board's `knowledge` op, fenced as data by the store and again by the harness; with no package, the packages the
+  board lists. Not `read_knowledge`: that name is the coordinator's, and a role's tools are dispatched by name.
+- **The understander's opening** names those packages when the board lists them (the Tenets draft task) and its
+  skill offers `read_pack`, and nothing for any other task, role or skill (review round 1); a board failing or
+  unreachable then leaves the list out, never ends the session.
+- **The board** (`board/api.py`):
+  - `knowledge` also answers the **Tenets draft task**, a task whose flow step asserts `tenets.recorded`
+    (`_drafts_tenets`), for any package of its run's connection that has a pack (`PackStore.packages`), within the
+    listing's cap; every other task keeps today's rule (its own paths, or the root).
+  - **`knowledge_packages`** (`{task_id}`, the caller holding its lease) lists those packages to the Tenets draft task
+    only, at most 50 (`MAX_TENETS_PACKAGES`, with how many it left out); any other task is refused (403).
+  - A read beyond the task's own paths is bounded at 200,000 bytes (`MAX_TENETS_PACK_BYTES`) and refused whole over
+    it, never cut, so the store's fences stay closed.
+- **The templates:** the understander's skill and card v6 (`read_pack` in its tools; both bundles and its Kiro config
+  recompiled), and the Tenets flow v2, whose draft step says to read each package's pack with `read_pack`.
+- `docs/autonomous-engineering.md` ("The repository's tenets") says so, and `scripts/audit/allowlists/py_reachability.json`
+  takes `knowledge_tools.py` beside the harness's other modules (it runs in the agents' images, never in a Lambda).
+
+### Upgrade notes
+
+- **In this order:** deploy (the board's rule is the Lambdas'), rebuild and push the four engineering images (v7284 or
+  later) and deploy their digests, **then accept the understander skill v6** in the Registry. A v6 accepted before
+  the images run refuses to start ("names tools role understander may not have"); images with v5 still accepted list
+  nothing in the opening (it names `read_pack` only when the skill offers it).
+- A Tenets agent seeded before is offered the flow's v2, never moved to it; its v1 draft step asserts
+  `tenets.recorded` too, so with skill v6 its understander reads the packs (the opening lists them; v1's step text
+  still says "carries").
+
+### Tests
+
+- `board/test/test_tenets_knowledge.py` (new, a real run of the Tenets flow on the board):
+  `test_the_tenets_draft_task_reads_every_package_of_its_runs_connection`,
+  `test_the_tenets_draft_task_lists_its_connections_packages`,
+  `test_a_tenets_task_never_reads_another_connections_package`,
+  `test_another_flows_task_keeps_its_own_paths_and_the_root` (an issue triage's understander),
+  `test_the_listing_is_capped_and_says_how_many_it_left_out`,
+  `test_a_widened_read_is_bounded_in_bytes_and_refused_whole` (at the bound, one byte over),
+  `test_the_draft_is_known_by_its_steps_tenets_assertion`.
+- `runtime/test/test_engineering_read_pack.py` (new): the opening's list (a Tenets task; none for a task the board
+  refuses, another role, a skill without `read_pack`, or a board that does not answer); the package `read_pack` is
+  given, read as it is meant (".", "/x/"); `read_pack` reading a fenced pack, listing with no package, a refusal said and never
+  widened, a board's 5xx raised (never read as a refusal); only the understander has it; the board client lists its
+  own task's packages only.
+- The new tests are red on the code before but those that pin refusals the code before also gave; each of 14 rules is
+  reddened by a one-part break (another flow's task widened, or its own root refused; another connection's package
+  read; a package past the cap read; the listing uncapped; a widened read unbounded or off by one; any task listing;
+  any step taken for the draft; a skill without `read_pack` told of it; an unreachable board ending the opening; a 5xx
+  read as a refusal; the pack unfenced; the package read as given), bytecode off.
+- `orchestration/test/test_orchestration_commands.py`: its copy of the understander card's tool line takes `read_pack`
+  and its version 6 -> 7 (the card's v6), its only change.
+
+### Open
+
+- The packages are listed by `PackStore.packages` (any pack, draft or approved); one with no approved version reads
+  "none approved".
+- The listing's cap (50) and the per-pack bound are constants; a repository with more packages reads the first 50 in
+  key order (the answer says how many it left out). There is no budget across reads: three packs near the bound fill
+  the understander's 120,000 input tokens (review round 1, security, nit).
+- The listing names packages with only a draft too (their paths, never their claims; review round 1, security, nit).
+- The draft rule reads the task's step's assertion, and leaves which role posts at that step to the conductor's post
+  check (review round 1, security, nit).
+
+### Tenet check
+
+- **Trust (a task reads more through the board):** the Tenets draft task reads every package's approved pack of its
+  own run's connection, where it read its paths and the root; it holds by voc-lead's limits: only that task (a step
+  asserting `tenets.recorded`), only its run's connection, approved versions only, fenced as data, the listing capped
+  and each read bounded, each pinned by a test and a break.
+- **Held:** 2 (the tenets cite the claims the packs cite); 4 (the board, not the model, decides what is read); 7 (one
+  listing read of the connection's pack rows, as the fan-out already makes, and one read per package asked).
+- **What it is not:** no write, no draft read, no other connection's pack, no change to any other task's reads.
+
 ## [7.283.00] - 2026-12-04
 
 Tooling only: 7.279.00's skill-rule test checks each of the shipped bundle's two copies of the mapper's skill.

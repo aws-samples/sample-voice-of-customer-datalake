@@ -1252,8 +1252,11 @@ library only, so the Agents API and the broker render the same bytes, and its di
 ### The repository's tenets
 
 *Built* (7.52.00: `knowledge/tenets.py`, `templates/orchestration/flows/tenets.yaml`, the harness's `read_tenets` and
-`write_tenets`, `runtime/tenets_end.py`). The Tenets flow's understander reads the approved knowledge pack its task
-carries, the repository's `TENETS.md` if it has one (a file read through the broker) and the accepted tenets
+`write_tenets`, `runtime/tenets_end.py`). The Tenets flow's understander reads every package's approved knowledge pack
+with `read_pack` (7.284.00: its opening lists the packages of the run's connection that have one, at most 50; the
+board answers its draft task, a step asserting `tenets.recorded`, for any of them, approved versions only, fenced as
+data and at most 200,000 bytes a pack, and every other task for its own paths and the root only, as before), the
+repository's `TENETS.md` if it has one (a file read through the broker) and the accepted tenets
 (`read_tenets`), and writes the repository's tenets once with `write_tenets`: a `voc-tenets/1` record (1 to 30 tenets,
 each an id such as `T1` or `D5`, a title, a statement, why, and the paths or commits it rests on) under its own keys,
 `…/commits/<sha>/_tenets/attempt-<n>/tenets.json` (`_tenets` is one of the workspace layout's artifact kinds). At the

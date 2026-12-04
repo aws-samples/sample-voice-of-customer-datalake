@@ -21,6 +21,7 @@ from typing import Any, Final
 
 from engineering.runtime.harness.effort import claude_effort
 from engineering.runtime.harness.interface import AgentSession, Ending
+from engineering.runtime.harness.knowledge_tools import knowledge_parts
 from engineering.runtime.harness.library_tools import own, with_library
 from engineering.runtime.harness.review_tools import opening_parts
 from engineering.runtime.harness.role_tools import mapper_parts, writer_parts
@@ -114,6 +115,8 @@ def opening(session: AgentSession) -> str:
     parts += session.seed_parts()
     # (7.54.00: the submitted patch a reviewer's or a final go's task names, and how to read it)
     parts += opening_parts(session.context)
+    # (item 4: a Tenets draft task's understander is told the packages it reads)
+    parts += knowledge_parts(session.context, offered=any(spec.name == 'read_pack' for spec in session.tools.specs))
     # (the Mac's b- check of 7.229.00: a mapper's opening names the repository-level files)
     parts += mapper_parts(session.context)
     # (7.71.02: the run's issue, and the write the harness fills in for a committer or a PR author)

@@ -51,7 +51,14 @@ from engineering.quality_gate.text import redact
 from engineering.runtime import outputs
 from engineering.runtime.checkout import check_sparse_path, share_working_tree
 from engineering.runtime.checkpoints import SHA, agent_prefix, artifact_prefix, check_place
-from engineering.runtime.harness import gate_tools, issues, library_tools, review_tools, tenets_tools
+from engineering.runtime.harness import (
+    gate_tools,
+    issues,
+    knowledge_tools,
+    library_tools,
+    review_tools,
+    tenets_tools,
+)
 from engineering.runtime.harness.coordinator import Built, Record, Tool, answered, bounded, listed, optional, post_for
 from engineering.runtime.harness.review_tools import harness_git
 from engineering.runtime.harness.transcript import already_written
@@ -98,6 +105,8 @@ ROLE_TOOLS: Final[Mapping[str, frozenset[str]]] = {
     # (7.52.00: the accepted tenets a triage may cite, and the Tenets flow's draft of them)
     'read_tenets': frozenset({'understander'}),
     'write_tenets': frozenset({'understander'}),
+    # (item 4: the Tenets flow's packs, every package's, as the board allows)
+    'read_pack': frozenset({'understander'}),
     # (7.54.00: the submitted patch read by the roles that judge it without running code, and a reviewer's verdict)
     **review_tools.TOOL_ROLES,
     # (7.56.00: the role's own library skills, every launchable role whose card names any)
@@ -564,7 +573,8 @@ def specs(tool_spec: Callable[..., Built], role: str) -> tuple[Built, ...]:
     )
     return (*(spec for spec in all_specs if role in ROLE_TOOLS[spec.name]),
             *issues.specs(tool_spec, role, ROLE_TOOLS), *gate_tools.specs(tool_spec, role, ROLE_TOOLS),
-            *tenets_tools.specs(tool_spec, role, ROLE_TOOLS), *review_tools.specs(tool_spec, role),
+            *tenets_tools.specs(tool_spec, role, ROLE_TOOLS), *knowledge_tools.specs(tool_spec, role, ROLE_TOOLS),
+            *review_tools.specs(tool_spec, role),
             *library_tools.specs(tool_spec, role))
 
 
@@ -580,6 +590,7 @@ def handlers(context: Built, result: Callable[..., Built]) -> dict[str, Tool]:
     outputs, record = _output_handlers(context, result)
     return {**outputs, **_writer_handlers(context, result), **issues.handlers(context, result, record),
             **gate_tools.handlers(context, result), **tenets_tools.handlers(context, result, record),
+            **knowledge_tools.handlers(context, result),
             **review_tools.handlers(context, result, record), **library_tools.handlers(context, result)}
 
 

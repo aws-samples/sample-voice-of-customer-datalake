@@ -1,6 +1,6 @@
 schema: voc-flow-template/1
 id: tenets
-version: 1
+version: 2
 name: Tenets
 description: Drafts the repository's tenets from its approved knowledge pack, its TENETS.md and the accepted tenets, for an administrator to accept; TENETS.md follows in a pull request.
 inputs: {}
@@ -18,6 +18,6 @@ steps:
   - id: draft
     title: Draft the tenets
     agent: understander@latest
-    instructions: This is the Tenets flow, not a triage. Read the approved knowledge pack your task carries, the repository's TENETS.md if it has one (read_file) and the accepted tenets (read_tenets); write the repository's tenets once with write_tenets, then finish.
+    instructions: This is the Tenets flow, not a triage. Read each package's approved knowledge pack (read_pack; your opening lists the packages), the repository's TENETS.md if it has one (read_file) and the accepted tenets (read_tenets); write the repository's tenets once with write_tenets, then finish.
     assert: [{check: tenets.recorded, on_fail: block}]
   - {id: end, title: The draft waits for an administrator, end: {status: completed}}

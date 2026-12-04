@@ -318,6 +318,9 @@ class PendingHarnessPorts:
                                f'{str(arguments["package"])[:40]}')
         raise self._refuse(f'broker.read({arguments.get("kind")}, {str(arguments.get("target", ""))[:80]})')
 
+    def packages(self, *, run_id: str, task_id: str) -> list[str]:
+        raise self._refuse(f'knowledge.packages({run_id}, {task_id})')
+
     def take(self, *, run_id: str, agent_id: str) -> list[InboxMessage]:
         raise self._refuse(f'inbox.take({run_id}, {agent_id})')
 
