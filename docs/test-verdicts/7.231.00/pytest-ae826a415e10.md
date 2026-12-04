@@ -1,12 +1,12 @@
 ---
 item: 7.231.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py::test_a_flag_against_a_persons_edit_still_reads_as_contradicting_it
-digest: d19992ee5b6443ed407d7ce4a3b637611317e50f25fc0c4e7ea81703a84548cb
+digest: b2b88a77b2b1a13495b8d99742be8d8918a594b7744381414182a29d2f300689
 verdict: ACCEPT
-evaluator: voc-eval/139
+evaluator: voc-eval/196
 author: voc-mp-b/author
-sha: 6e1a0216b
-tree: 838dd3a114dd6c92773856a2d5dde51057242d44
+sha: b36240827
+tree: dc2b962b389189bf2274e2e880c05d000d70f5fc
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A flag against a person's edit is not shown under the edit's heading.
 diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/lambda/engineering/knowledge/reduce.py
 --- a/voc-datalake/lambda/engineering/knowledge/reduce.py
 +++ b/voc-datalake/lambda/engineering/knowledge/reduce.py
-@@ -609,7 +609,7 @@
+@@ -683,7 +683,7 @@
      claims = pack.documents.get(kind, ())
      lines += _claims(claims, numbers, review=review) if claims else ['Nothing is known about this yet.']
      contradicted = [f for f in pack.flagged if f.claim.kind == kind] if review else []
@@ -52,10 +52,10 @@ diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py:89: in test_a_flag_against_a_persons_edit_still_reads_as_contradicting_it
+voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py:90: in test_a_flag_against_a_persons_edit_still_reads_as_contradicting_it
 E   AssertionError: assert '## Flagged for review: contradicts an edit, not applied' in '# Architecture: `tests`\n\n- **test layout**: All tests live in one flat file, tests/test\\_ops.py, named after the operations module it covers. (edited by a person)\n'
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py::test_a_flag_against_a_persons_edit_still_reads_as_contradicting_it
-========================= 1 failed, 1 warning in 0.17s =========================
+========================= 1 failed, 1 warning in 0.19s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `reduce.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py . [100%]
-========================= 1 passed, 1 warning in 0.14s =========================
+========================= 1 passed, 1 warning in 0.15s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py . [100%]
-========================= 1 passed, 1 warning in 0.14s =========================
+========================= 1 passed, 1 warning in 0.16s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py . [100%]
-========================= 1 passed, 1 warning in 0.13s =========================
+========================= 1 passed, 1 warning in 0.15s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -91,3 +91,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py . 
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/139 on voc-lead's carry of voc-mp-b's 063c331a9 as 7.231.00 (tree 838dd3a1, at 6e1a0216b), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/196 on voc-lead's carry of voc-mp-b's beedc08dc as 7.277.00 (tree dc2b962b, at b36240827): its file changed (the differs heading's literal follows the reducer's new wording), which moved its digest. The Break, Red and Green above are this run's.

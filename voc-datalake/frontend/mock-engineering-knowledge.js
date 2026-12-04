@@ -48,8 +48,8 @@ const MARKS = {
       // (7.218.00) a likely rewording of a kept claim: listed beside it, never applied, never flagged
       architecture: (text) => `${text}\n- **module layout**: Every page lives in src/pages/home.ts and is routed by `
         + 'src/routes.ts.[^1]\n\n## Said again in other words by this refresh (not applied)\n\n'
-        + '_Check that the two say the same. The kept claim stands; to use the new wording instead, edit the kept claim '
-        + 'to it._\n\n'
+        + '_Check that the two say the same. The kept claim stands when you approve; the new wording is not '
+        + 'applied._\n\n'
         + '- **module layout**: src/routes.ts routes every page, which lives in src/pages/home.ts.[^2] (in other words: '
         + '"Every page lives in src/pages/home.ts and is routed by src/routes.ts."[^1])\n\n'
         + '[^1]: `src/routes.ts:4`\n[^2]: `src/routes.ts:9`\n',

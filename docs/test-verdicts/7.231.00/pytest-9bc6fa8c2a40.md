@@ -1,12 +1,12 @@
 ---
 item: 7.231.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py::test_a_persons_edits_flag_reads_as_opposed_whatever_pack_json_says
-digest: d19992ee5b6443ed407d7ce4a3b637611317e50f25fc0c4e7ea81703a84548cb
+digest: b2b88a77b2b1a13495b8d99742be8d8918a594b7744381414182a29d2f300689
 verdict: ACCEPT
-evaluator: voc-eval/139
+evaluator: voc-eval/196
 author: voc-mp-b/author
-sha: 6e1a0216b
-tree: 838dd3a114dd6c92773856a2d5dde51057242d44
+sha: b36240827
+tree: dc2b962b389189bf2274e2e880c05d000d70f5fc
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A person's edit's flag takes pack.json's `opposed` like any other.
 diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/lambda/engineering/knowledge/reduce.py
 --- a/voc-datalake/lambda/engineering/knowledge/reduce.py
 +++ b/voc-datalake/lambda/engineering/knowledge/reduce.py
-@@ -732,7 +732,7 @@
+@@ -806,7 +806,7 @@
          claim, edit = _note(package, str(raw['kind']), raw.get('claim')), edits.get(str(raw.get('edit')))
          if claim is not None and edit is not None:
              pairs.append(Flagged(claim, edit, 0 if edit.author else _version(raw.get('since')),
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py:109: in test_a_persons_edits_flag_reads_as_opposed_whatever_pack_json_says
+voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py:110: in test_a_persons_edits_flag_reads_as_opposed_whatever_pack_json_says
 E   assert [False] == [True]
 E     
 E     At index 0 diff: False != True
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py::test_a_persons_edits_flag_reads_as_opposed_whatever_pack_json_says
-========================= 1 failed, 1 warning in 0.17s =========================
+========================= 1 failed, 1 warning in 0.19s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `reduce.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py . [100%]
-========================= 1 passed, 1 warning in 0.14s =========================
+========================= 1 passed, 1 warning in 0.15s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py . [100%]
-========================= 1 passed, 1 warning in 0.14s =========================
+========================= 1 passed, 1 warning in 0.15s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py . [100%]
-========================= 1 passed, 1 warning in 0.14s =========================
+========================= 1 passed, 1 warning in 0.15s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py . 
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/139 on voc-lead's carry of voc-mp-b's 063c331a9 as 7.231.00 (tree 838dd3a1, at 6e1a0216b), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/196 on voc-lead's carry of voc-mp-b's beedc08dc as 7.277.00 (tree dc2b962b, at b36240827): its file changed (the differs heading's literal follows the reducer's new wording), which moved its digest. The Break, Red and Green above are this run's.

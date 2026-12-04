@@ -8742,9 +8742,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py::test_the_b_checks_test_layout_pair_reads_as_differing",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/139",
-          "accepted_at": "6e1a0216b",
-          "digest": "d19992ee5b6443ed407d7ce4a3b637611317e50f25fc0c4e7ea81703a84548cb",
+          "accepted_by": "voc-eval/196",
+          "accepted_at": "b36240827",
+          "digest": "b2b88a77b2b1a13495b8d99742be8d8918a594b7744381414182a29d2f300689",
           "verdict": "docs/test-verdicts/7.231.00/pytest-0cb5b18c1b03.md",
           "rejections": []
         },
@@ -8752,9 +8752,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py::test_an_opposed_pair_still_reads_as_contradicting",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/139",
-          "accepted_at": "6e1a0216b",
-          "digest": "d19992ee5b6443ed407d7ce4a3b637611317e50f25fc0c4e7ea81703a84548cb",
+          "accepted_by": "voc-eval/196",
+          "accepted_at": "b36240827",
+          "digest": "b2b88a77b2b1a13495b8d99742be8d8918a594b7744381414182a29d2f300689",
           "verdict": "docs/test-verdicts/7.231.00/pytest-1b5942ac0498.md",
           "rejections": []
         },
@@ -8762,9 +8762,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py::test_neither_is_applied_and_the_kept_claim_stands",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/139",
-          "accepted_at": "6e1a0216b",
-          "digest": "d19992ee5b6443ed407d7ce4a3b637611317e50f25fc0c4e7ea81703a84548cb",
+          "accepted_by": "voc-eval/196",
+          "accepted_at": "b36240827",
+          "digest": "b2b88a77b2b1a13495b8d99742be8d8918a594b7744381414182a29d2f300689",
           "verdict": "docs/test-verdicts/7.231.00/pytest-569e2602a7df.md",
           "rejections": []
         },
@@ -8772,9 +8772,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py::test_a_differing_flag_is_kept_in_pack_json_and_an_older_flag_reads_as_contradicting",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/139",
-          "accepted_at": "6e1a0216b",
-          "digest": "d19992ee5b6443ed407d7ce4a3b637611317e50f25fc0c4e7ea81703a84548cb",
+          "accepted_by": "voc-eval/196",
+          "accepted_at": "b36240827",
+          "digest": "b2b88a77b2b1a13495b8d99742be8d8918a594b7744381414182a29d2f300689",
           "verdict": "docs/test-verdicts/7.231.00/pytest-b2e604ece515.md",
           "rejections": []
         },
@@ -8782,9 +8782,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py::test_the_agents_read_shows_neither",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/139",
-          "accepted_at": "6e1a0216b",
-          "digest": "d19992ee5b6443ed407d7ce4a3b637611317e50f25fc0c4e7ea81703a84548cb",
+          "accepted_by": "voc-eval/196",
+          "accepted_at": "b36240827",
+          "digest": "b2b88a77b2b1a13495b8d99742be8d8918a594b7744381414182a29d2f300689",
           "verdict": "docs/test-verdicts/7.231.00/pytest-59d27de79f7d.md",
           "rejections": []
         },
@@ -8792,9 +8792,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py::test_a_subject_with_an_opposing_claim_and_a_differing_one_shows_each_under_its_heading",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/139",
-          "accepted_at": "6e1a0216b",
-          "digest": "d19992ee5b6443ed407d7ce4a3b637611317e50f25fc0c4e7ea81703a84548cb",
+          "accepted_by": "voc-eval/196",
+          "accepted_at": "b36240827",
+          "digest": "b2b88a77b2b1a13495b8d99742be8d8918a594b7744381414182a29d2f300689",
           "verdict": "docs/test-verdicts/7.231.00/pytest-a625bbf13c4b.md",
           "rejections": []
         },
@@ -8802,9 +8802,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py::test_a_flag_against_a_persons_edit_still_reads_as_contradicting_it",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/139",
-          "accepted_at": "6e1a0216b",
-          "digest": "d19992ee5b6443ed407d7ce4a3b637611317e50f25fc0c4e7ea81703a84548cb",
+          "accepted_by": "voc-eval/196",
+          "accepted_at": "b36240827",
+          "digest": "b2b88a77b2b1a13495b8d99742be8d8918a594b7744381414182a29d2f300689",
           "verdict": "docs/test-verdicts/7.231.00/pytest-ae826a415e10.md",
           "rejections": []
         },
@@ -8812,9 +8812,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py::test_a_differing_flag_kept_with_its_document_still_reads_as_differing",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/139",
-          "accepted_at": "6e1a0216b",
-          "digest": "d19992ee5b6443ed407d7ce4a3b637611317e50f25fc0c4e7ea81703a84548cb",
+          "accepted_by": "voc-eval/196",
+          "accepted_at": "b36240827",
+          "digest": "b2b88a77b2b1a13495b8d99742be8d8918a594b7744381414182a29d2f300689",
           "verdict": "docs/test-verdicts/7.231.00/pytest-6231fa24cfba.md",
           "rejections": []
         },
@@ -8852,9 +8852,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py::test_a_persons_edits_flag_reads_as_opposed_whatever_pack_json_says",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/139",
-          "accepted_at": "6e1a0216b",
-          "digest": "d19992ee5b6443ed407d7ce4a3b637611317e50f25fc0c4e7ea81703a84548cb",
+          "accepted_by": "voc-eval/196",
+          "accepted_at": "b36240827",
+          "digest": "b2b88a77b2b1a13495b8d99742be8d8918a594b7744381414182a29d2f300689",
           "verdict": "docs/test-verdicts/7.231.00/pytest-9bc6fa8c2a40.md",
           "rejections": []
         }
@@ -16001,6 +16001,63 @@
         "reviewed_by": "voc-eval/194",
         "reviewed_at": "33fa45225"
       }
+    },
+    {
+      "id": "7.277.00",
+      "aliases": [
+        "7.277.0"
+      ],
+      "title": "No flag's guidance tells the approver to edit a claim (the Mac's check at 20:51, voc-lead 20:53: 7.231.00's \"differs\" heading said \"edit the kept claim either way\", and the rewordings' line \"edit the…",
+      "source": {
+        "changelog": "7.277.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_flag_guidance.py::test_no_flag_tells_the_approver_to_edit_a_claim",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/196",
+          "accepted_at": "b36240827",
+          "digest": "73caadacc29d18d5a5fd72d908908b6cc3a74e2b507554d38665172c57c25ba0",
+          "verdict": "docs/test-verdicts/7.277.00/pytest-230ba7ff8403.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_flag_guidance.py::test_the_differs_heading_names_what_the_page_offers",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/196",
+          "accepted_at": "b36240827",
+          "digest": "73caadacc29d18d5a5fd72d908908b6cc3a74e2b507554d38665172c57c25ba0",
+          "verdict": "docs/test-verdicts/7.277.00/pytest-bdb71322ec60.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_flag_guidance.py::test_the_rewordings_line_names_what_the_page_offers",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/196",
+          "accepted_at": "b36240827",
+          "digest": "73caadacc29d18d5a5fd72d908908b6cc3a74e2b507554d38665172c57c25ba0",
+          "verdict": "docs/test-verdicts/7.277.00/pytest-e19f82e7e149.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/knowledge/test/test_reduce_flag_guidance.py::test_the_mock_shows_the_rewordings_line_the_runtime_writes",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/196",
+          "accepted_at": "b36240827",
+          "digest": "73caadacc29d18d5a5fd72d908908b6cc3a74e2b507554d38665172c57c25ba0",
+          "verdict": "docs/test-verdicts/7.277.00/pytest-e0cc72ec9676.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

@@ -1,12 +1,12 @@
 ---
 item: 7.231.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py::test_a_differing_flag_kept_with_its_document_still_reads_as_differing
-digest: d19992ee5b6443ed407d7ce4a3b637611317e50f25fc0c4e7ea81703a84548cb
+digest: b2b88a77b2b1a13495b8d99742be8d8918a594b7744381414182a29d2f300689
 verdict: ACCEPT
-evaluator: voc-eval/139
+evaluator: voc-eval/196
 author: voc-mp-b/author
-sha: 6e1a0216b
-tree: 838dd3a114dd6c92773856a2d5dde51057242d44
+sha: b36240827
+tree: dc2b962b389189bf2274e2e880c05d000d70f5fc
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A document kept from the previous version loses its flags.
 diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/lambda/engineering/knowledge/reduce.py
 --- a/voc-datalake/lambda/engineering/knowledge/reduce.py
 +++ b/voc-datalake/lambda/engineering/knowledge/reduce.py
-@@ -362,7 +362,6 @@
+@@ -368,7 +368,6 @@
      for kind in KINDS:
          if previous is not None and kind not in learned:
              documents[kind] = tuple(previous.documents.get(kind, ()))
@@ -51,11 +51,11 @@ diff --git a/voc-datalake/lambda/engineering/knowledge/reduce.py b/voc-datalake/
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py:98: in test_a_differing_flag_kept_with_its_document_still_reads_as_differing
-E   assert "## Flagged for review: differs from version 3's claim on this subject: check whether it adds to it or replaces it (edit the kept claim either way); not applied" in '# Architecture: `tests`\n\n_Kept from version 4 (built from commit `a1a1a1a1a1a1`): this refresh learned nothing new ... one flat file, tests/test\\_ops.py, named after the operations module it covers.[^1]\n\n[^1]: `tests/t
+voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py:99: in test_a_differing_flag_kept_with_its_document_still_reads_as_differing
+E   assert "## Flagged for review: differs from version 3's claim on this subject: check whether it adds to it or replaces it; no...roving applies the rest of this draft and keeps version 3's claim as it is; rejecting applies nothing from this draft)" in '# Architecture: `tests`\n\n_Kept from version 4 (built from commit `a1a1a1a1a1a1`): this refresh learned nothing new ... one flat file, tests/te
 E    +  where '# Architecture: `tests`\n\n_Kept from version 4 (built from commit `a1a1a1a1a1a1`): this refresh learned nothing new ... one flat file, tests/test\\_ops.py, named after the operations module it covers.[^1]\n\n[^1]: `tests/test_ops.py:3`\n' = render(Pack(package='tests', documents={'architecture': (Note(kind='architecture', package='tests', claim='All tests live in ...version=4, buil
 FAILED voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py::test_a_differing_flag_kept_with_its_document_still_reads_as_differing
-========================= 1 failed, 1 warning in 0.17s =========================
+========================= 1 failed, 1 warning in 0.19s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `reduce.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py . [100%]
-========================= 1 passed, 1 warning in 0.14s =========================
+========================= 1 passed, 1 warning in 0.15s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py . [100%]
-========================= 1 passed, 1 warning in 0.14s =========================
+========================= 1 passed, 1 warning in 0.15s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py . [100%]
-========================= 1 passed, 1 warning in 0.14s =========================
+========================= 1 passed, 1 warning in 0.15s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -91,3 +91,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_flag_differs.py . 
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/139 on voc-lead's carry of voc-mp-b's 063c331a9 as 7.231.00 (tree 838dd3a1, at 6e1a0216b), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/196 on voc-lead's carry of voc-mp-b's beedc08dc as 7.277.00 (tree dc2b962b, at b36240827): its file changed (the differs heading's literal follows the reducer's new wording), which moved its digest. The Break, Red and Green above are this run's.

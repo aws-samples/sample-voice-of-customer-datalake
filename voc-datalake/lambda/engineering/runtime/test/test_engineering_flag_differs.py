@@ -22,7 +22,8 @@ REFRESHED = Note('architecture', TESTS, 'Tests are plain pytest functions named 
                  'test_ops.py, with bare assert statements and no classes or fixtures.', ('tests/test_ops.py:1',),
                  'test layout')
 DIFFERS = ("## Flagged for review: differs from version 3's claim on this subject: check whether it adds to it or "
-           'replaces it (edit the kept claim either way); not applied')
+           "replaces it; not applied (approving applies the rest of this draft and keeps version 3's claim as it "
+           'is; rejecting applies nothing from this draft)')
 CONTRADICTS = "## Flagged for review: contradicts version 3's claim, which is kept; not applied"
 
 

@@ -28,7 +28,8 @@
   - with no live citation, it is left out, unflagged;
   - when every claim of it is the ``same_fact`` as a kept one (one shared value, two shared content words, the same
     numbers), it is a likely rewording: never applied, never flagged, listed beside the kept claim for the approver
-    (``Pack.reworded``, "Said again in other words by this refresh"), who takes a new wording by editing the claim.
+    (``Pack.reworded``, "Said again in other words by this refresh"): approving keeps the kept claim and the new
+    wording is not applied (a draft is approved or rejected, never edited).
     A word-level rule cannot tell "reads" from "writes", so it never replaces a claim on its own reading;
   - else the subject is contested as before. Each refreshed claim is then flagged against each kept claim on
     the subject, the pair saying whether it ``opposes`` it ("contradicts") or only differs from it ("differs from
@@ -631,9 +632,11 @@ def _contradictions(flags: Sequence[Flagged], numbers: dict[str, int], *, word: 
 
 def differs_heading(version: str) -> str:
     """(the Mac's b- check of 7.223.00) The flagged section of refreshed claims that differ from ``version`` (its
-    words: "version 3's claim") on their subject with no opposition cue: the approver decides what they are."""
+    words: "version 3's claim") on their subject with no opposition cue: the approver decides what they are, with what
+    the page offers (the Mac's 20:51 check: a draft is approved or rejected, never edited)."""
     return (f'## Flagged for review: differs from {version} on this subject: check whether it adds to it or replaces '
-            'it (edit the kept claim either way); not applied')
+            f'it; not applied (approving applies the rest of this draft and keeps {version} as it is; rejecting '
+            'applies nothing from this draft)')
 
 
 def _rewordings(pairs: Sequence[Flagged], numbers: dict[str, int]) -> list[str]:
@@ -646,11 +649,13 @@ def _rewordings(pairs: Sequence[Flagged], numbers: dict[str, int]) -> list[str]:
     return lines
 
 
-#: (7.218.00) The likely rewordings' section, and how the approver takes a new wording (the claim's edit).
+#: (7.218.00) The likely rewordings' section, and what approving does to a new wording: the kept claim stands, the
+#: new wording is not applied (a draft is approved or rejected, never edited; a rejection's reason is recorded for
+#: people and read by no refresh, so the help offers nothing a rejection cannot do).
 REWORDED: Final = '## Said again in other words by this refresh (not applied)'
 #: (it says what the rule cannot: a word swapped for its contrary reads as a rewording, so the approver checks)
-REWORDED_HELP: Final = ('_Check that the two say the same. The kept claim stands; to use the new wording instead, '
-                        'edit the kept claim to it._')
+REWORDED_HELP: Final = ('_Check that the two say the same. The kept claim stands when you approve; the new wording '
+                        'is not applied._')
 
 
 def _package_table(packages: Sequence[Package]) -> list[str]:

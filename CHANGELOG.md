@@ -18,6 +18,58 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.277.00] - 2026-12-04
+
+No flag's guidance tells the approver to edit a claim (the Mac's check at 20:51, voc-lead 20:53: 7.231.00's "differs"
+heading said "edit the kept claim either way", and the rewordings' line "edit the kept claim to it", but a draft is
+only approved or rejected: the backend's edit has no route).
+
+### Fixed
+
+- **The "differs" heading** (`knowledge/reduce.py` `differs_heading`) now reads "differs from version N's claim on this
+  subject: check whether it adds to it or replaces it; not applied (approving applies the rest of this draft and
+  keeps version N's claim as it is; rejecting applies nothing from this draft)". A rejected draft stays, marked
+  rejected with who, when and why, and can no longer be approved (review round 2: "discards" said it was gone;
+  round 3: say what approving does to the rest of the draft).
+- **The rewordings' line** (`REWORDED_HELP`) now reads "Check that the two say the same. The kept claim stands when
+  you approve; the new wording is not applied." The frontend mock's copy (`frontend/mock-engineering-knowledge.js`)
+  says the same; `knowledge-reworded.spec.ts` reads its unchanged opening.
+- Neither promises what a rejection does next (review round 1): a rejection's reason is recorded for people
+  (`rejected_reason`, shown on the review page) and read by no refresh, and a refresh builds on the latest approved
+  version, so a rejected draft is skipped, all of it.
+- The "contradicts" headings and the dropped section give no instruction and are unchanged ("contradicts an edit" and
+  "edited by a person" name a person's edit as a claim's origin); so are what is flagged, what is applied and the
+  agents' read (the flags are the approver's only).
+
+### Tests
+
+- `knowledge/test/test_reduce_flag_guidance.py` (new): `test_no_flag_tells_the_approver_to_edit_a_claim` (the
+  approver's view of a differing claim, a contradiction and a rewording holds no form of the verb "edit" but the
+  two phrases that name a claim's origin, "contradicts an edit" and "(edited by a person)", and no promise of a
+  "later refresh"), `test_the_differs_heading_names_what_the_page_offers`,
+  `test_the_rewordings_line_names_what_the_page_offers` and `test_the_mock_shows_the_rewordings_line_the_runtime_writes`:
+  all four red on the code before.
+- `runtime/test/test_engineering_flag_differs.py`: its `DIFFERS` literal takes the new heading, its only change (the
+  heading it pins changed; its tests' assertions are the same). The file's digest moves, so its nine 7.231.00 entries
+  need the evaluator's re-acceptance at the carry (the roadmap gate names them).
+- The knowledge tests pass (303).
+- No e2e: the page shows the draft's rendered text as before.
+
+### Open
+
+- Whether an approver may edit a draft (remove one claim before approving), or a rejection's reason should reach the
+  next refresh, is the owner's call (the Mac is asking); not built.
+- `knowledge-reworded.spec.ts`'s title ("with how to take its wording") and its doc comment ("taking the new
+  wording") are left as they are: its assertions read the line's unchanged opening, and the unit test pins the
+  mock's line to the runtime's.
+
+### Tenet check
+
+- **Held:** 2 (the review shows each claim's citations, as before); 4 (nothing applied by the wording); 7 (no new
+  call).
+- 1, 3, 5, 6 and D1-D8 untouched.
+- **What it is not:** no approver edit, no change to the flags or what a refresh applies.
+
 ## [7.276.00] - 2026-12-04
 
 A write by anyone but a deployment administrator no longer tells whether an email is already one of the deployment's
