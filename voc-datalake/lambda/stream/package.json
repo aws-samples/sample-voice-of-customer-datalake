@@ -12,6 +12,9 @@
     "test:coverage": "vitest --run --coverage",
     "evals": "vite build --ssr src/evals/cli.ts --outDir dist/evals-cli --emptyOutDir --logLevel error && node dist/evals-cli/cli.js"
   },
+  "engines": {
+    "node": ">=24.15.0 <25"
+  },
   "dependencies": {
     "@ag-ui/core": "1.0.3",
     "@aws-sdk/client-bedrock-runtime": "^3.1162.0",

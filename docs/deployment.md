@@ -7,8 +7,8 @@ protection, the frontend deployment, diagnostics, and troubleshooting.
 ## Prerequisites
 
 - **AWS CLI** configured with credentials for the target account
-- **Node.js** 24.15+ and npm (root `package.json` `engines`, the local floor; CI runs Node 26, the Node Lambdas'
-  `nodejs26.x`)
+- **Node.js** 24 (24.15 or later, below 25) and npm (root `package.json` `engines`; CI runs 24.22.3, pinned in `.nvmrc`
+  and `.node-version`; the Node Lambdas run `nodejs24.x`, whose patch level Lambda picks)
 - **Python** 3.12+ for the local lint and tests (the Lambdas run Python 3.15, which CI tests on through
   `.python-version`; their code and layers are built in containers)
 - **Docker or Finch** for the Lambda layers and CDK asset bundling
@@ -2122,7 +2122,7 @@ jobs:
       
       - uses: actions/setup-node@v7
         with:
-          node-version: '26'
+          node-version: '24.22.3'
           
       - uses: actions/setup-python@v7
         with:

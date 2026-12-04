@@ -18,6 +18,46 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.291.00] - 2026-12-04
+
+Node.js 24 everywhere on this branch, pinned to one version, 24.22.3 (the owner: "move all to 24 and pin it"): CI, the
+Node Lambdas, the agent images and every package's `engines` now name the same Node, and a test keeps them so.
+
+### Changed
+
+- **The Node Lambdas run Node.js 24** (`nodejs24.x`, was `nodejs26.x`): the assistant's chat stream, the plan step
+  and the CDN signing-key custom resource. 24 is the version `main` and the agent images already run.
+- **CI sets up exactly Node.js 24.22.3** in every workflow (was `'26'`), the pin's version named in each (two workflows
+  check out only the default branch's scripts, so they cannot read `.nvmrc`); the test holds each to `.nvmrc`.
+- **One pin:** a root `.nvmrc` and `.node-version` hold `24.22.3`; `engines.node` is `>=24.15.0 <25` in the root, the
+  Kiro ACP bridge, voc-datalake, the web app, its end-to-end suite and the stream package (the last four had none), so
+  npm warns on a Node outside 24.
+- **The one exception, stated:** the voice relay stays on Amazon Bedrock AgentCore Runtime's `NODE_22`, the newest
+  Node it offers, bundled on Node 22's image; its tests still run on 24.
+- README, CONTRIBUTING, docs/deployment.md, docs/dependencies.md and the steering files say 24.
+- cdk-nag's AwsSolutions-L1 (a Lambda on the newest runtime) is acknowledged on the three Node Lambdas, with the pin
+  as its reason: it moves with the pin, not with the newest runtime Lambda offers.
+
+### Upgrade notes
+
+- **Deploy:** the three Node Lambdas' runtime changes, so the next `cdk deploy` updates them in place (no new resource,
+  no permission change; the template hashes in `lib/test-support/baseline.json` move). No code needed Node 25 or 26:
+  every suite runs on 24.22.3.
+- **Locally:** use Node.js 24 (`nvm use` or `fnm use` reads `.nvmrc`); `npm install` warns `EBADENGINE` on another major
+  (in the web app, i18next-parser warns on 24 as well, as it did on 26, until its own upgrade).
+
+### Tests
+
+- `lambda/shared/test/test_node_runtime_lockstep.py` `TestNodePin` (new; on the parent commit with only the two pin files added, red at
+  its own assertions on the workflows (`'26'`), the Lambdas (26) and the packages' `engines`; the images test is a guard,
+  green there, as the images already ran 24.22.3): the pin is one exact version in both files; every workflow sets up exactly it; the Node Lambdas run its major; the agent images install it; every Node package's
+  `engines` takes its major and no other. The CDK tests of the chat stream and the plan step expect `nodejs24.x`.
+
+### Tenet check
+
+- 1-7 and D1-D8 untouched: the platform's runtime, the same code. **What it is not:** no change to any route, data or
+  behaviour a person sees; the voice relay's runtime is unchanged.
+
 ## [7.290.00] - 2026-12-04
 
 7.289.00's follow-ups, no behaviour change but the by-id refusal's message: two helpers that were another name for an

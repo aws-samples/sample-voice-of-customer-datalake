@@ -1,6 +1,6 @@
 {
   "name": "voc-datalake",
-  "version": "7.290.0",
+  "version": "7.291.0",
   "description": "Voice of the Customer Data Lake - AWS CDK Infrastructure",
   "scripts": {
     "build": "tsc",
@@ -25,6 +25,9 @@
     "generate:workshop-artifacts": "rm -rf cdk.out && rm -rf Workshop && npx cdk synth --all -c enableWebSearch=true -c defaultModelId=global.anthropic.claude-sonnet-4-6 -c protectData=false -c mcpReservedConcurrency=0 && node scripts/convert-template.mjs VocWebSearchStack VocCoreStack VocIngestionStack VocProcessingStack VocApiStack",
     "validate:plugins": "ts-node scripts/validate-plugins.ts",
     "prebuild:frontend": "npm run generate:config"
+  },
+  "engines": {
+    "node": ">=24.15.0 <25"
   },
   "keywords": [
     "aws",

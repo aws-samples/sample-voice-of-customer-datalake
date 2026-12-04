@@ -9242,9 +9242,9 @@
           "file": "voc-datalake/lib/stacks/plan-runtime.test.ts",
           "name": "voc-plan-step (VocProcessingStack) > checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1)",
           "written_by": "voc-mp-d/author",
-          "accepted_by": "voc-eval/177",
-          "accepted_at": "afecde9ef",
-          "digest": "d40fa6262210628627b6fe98dd85969fd8be4539789e34f9105b133ff2dafd2b",
+          "accepted_by": "voc-eval/214",
+          "accepted_at": "b2146e06e",
+          "digest": "f2f4329d9e23443d2b7559cfa97bed9eb1bb9bcd496f3a1d6afc509ff5742f0b",
           "verdict": "docs/test-verdicts/7.233.00/vitest-6fd89476b1cf.md",
           "rejections": []
         },
@@ -13782,9 +13782,9 @@
           "file": "voc-datalake/lib/stacks/plan-runtime.test.ts",
           "name": "voc-plan-step (VocProcessingStack) > reads a workspace's slug with one GetItem held to pk, sk and slug (an automation create's refusal)",
           "written_by": "voc-mp-d/author",
-          "accepted_by": "voc-eval/177",
-          "accepted_at": "afecde9ef",
-          "digest": "d40fa6262210628627b6fe98dd85969fd8be4539789e34f9105b133ff2dafd2b",
+          "accepted_by": "voc-eval/214",
+          "accepted_at": "b2146e06e",
+          "digest": "f2f4329d9e23443d2b7559cfa97bed9eb1bb9bcd496f3a1d6afc509ff5742f0b",
           "verdict": "docs/test-verdicts/7.258.00/vitest-80a9cd446015.md",
           "rejections": [],
           "replaced_by": "voc-mp-d/author",
@@ -17128,6 +17128,75 @@
           "accepted_at": "03eb5bfa5",
           "digest": "527d0a9aa745e06721d6cf703cc13873cda6b9474a98a88edf41b163d4c9a979",
           "verdict": "docs/test-verdicts/7.290.00/pytest-c11a6b09a180.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.291.00",
+      "aliases": [
+        "7.291.0"
+      ],
+      "title": "Node.js 24 everywhere on this branch, pinned to one version, 24.22.3 (the owner: \"move all to 24 and pin it\"): CI, the Node Lambdas, the agent images and every package's engines now name the same Nod…",
+      "source": {
+        "changelog": "7.291.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py::TestNodePin::test_the_pin_is_one_exact_version_in_both_files",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "79fe3fe639355a9c12f0fa492fdd53be36535898d86bfa27b10cf5efca990cf0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py::TestNodePin::test_every_workflow_sets_up_the_pin",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "72367c5d52aa04fe4e00f67a1b02f39e741825f9127103a8f70d0b1a8e4aae9c",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-c/author",
+          "replaces": "voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py::TestNodePin::test_every_workflow_sets_up_exactly_the_pin"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py::TestNodePin::test_the_node_lambdas_run_the_pins_major",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/215",
+          "accepted_at": "b2146e06e",
+          "digest": "f14291f4624bdce041584e2b928fa63ae0ebbe812bc4be03200722e601640ae1",
+          "verdict": "docs/test-verdicts/7.291.00/pytest-a8fd0d227830.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py::TestNodePin::test_the_agent_images_install_the_pin",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "79fe3fe639355a9c12f0fa492fdd53be36535898d86bfa27b10cf5efca990cf0",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py::TestNodePin::test_every_package_takes_the_pins_major_and_no_other",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/215",
+          "accepted_at": "b2146e06e",
+          "digest": "f14291f4624bdce041584e2b928fa63ae0ebbe812bc4be03200722e601640ae1",
+          "verdict": "docs/test-verdicts/7.291.00/pytest-abb9a4ecf31b.md",
           "rejections": []
         }
       ],

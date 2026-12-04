@@ -358,7 +358,10 @@ describe('cdk-nag acknowledgements', () => {
       // 153 -> 155 (7.114.00, KB-1): an Understand run's end reads the mappers' notes
       // (`ws/default/runs/*/*/commits/*/*/attempt-*/*.jsonl`) and reads and writes a pack version's objects
       // (`ws/default/knowledge/*/*/v*/*`), two findings of the runtime role's pack drafts acknowledgement.
-      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 155, used: 155 });
+      // 155 -> 156 (7.291.00, Node 24 pinned): AwsSolutions-L1 (the latest runtime) on the three Node Lambdas, the chat
+      // stream, the plan step and the CDN signing keys (nag-suppressions.ts nodeRuntimePinSuppressions), which run the
+      // pinned nodejs24.x, one acknowledgement for the three.
+      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 156, used: 156 });
       expect(unusedOf({ declared, used })).toStrictEqual([]);
     });
   });

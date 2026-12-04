@@ -24,6 +24,7 @@ import {
   cdnSigningKeySuppressions,
   cloudFrontWafOffSuppressions,
   cloudfrontDefaultCertSuppressions,
+  nodeRuntimePinSuppressions,
 } from '../utils/nag-suppressions';
 import { PROTOTYPE_BASE_CSP, PROTOTYPE_DRAFT_CSP, prototypeCspFunctionCode } from '../utils/prototype-csp';
 import { realtimeConnectSrc } from '../utils/realtime';
@@ -226,7 +227,7 @@ export function createCoreCdn(ctx: CoreBuildContext, inputs: CdnInputs): CoreCdn
 
   const cdnSigningKeysLambda = new lambda.Function(stack, 'CdnSigningKeysLambda', {
     functionName: ctx.uniqueName('voc-cdn-signing-keys'),
-    runtime: lambda.Runtime.NODEJS_26_X,
+    runtime: lambda.Runtime.NODEJS_24_X,
     architecture: lambda.Architecture.ARM_64,
     handler: 'cdn_signing_keys.handler',
     // Node rather than Python: crypto.generateKeyPairSync is stdlib, so this
@@ -263,6 +264,7 @@ export function createCoreCdn(ctx: CoreBuildContext, inputs: CdnInputs): CoreCdn
       removalPolicy: cdk.RemovalPolicy.DESTROY,
     }),
   });
+  acknowledgeNag(cdnSigningKeysLambda, nodeRuntimePinSuppressions);
   // GetSecretValue is what makes the handler idempotent (reuse over rotate);
   // PutSecretValue writes the generated key.
   // Safe to use the L2 grants here: this Lambda is in THIS stack, so the

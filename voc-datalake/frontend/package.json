@@ -1,7 +1,7 @@
 {
   "name": "voc-analytics-frontend",
   "private": true,
-  "version": "7.290.0",
+  "version": "7.291.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -23,6 +23,9 @@
     "i18n:check": "node scripts/i18n-check.mjs",
     "i18n:validate": "npx i18next-parser && node scripts/i18n-check.mjs",
     "deploy:frontend": "chmod +x scripts/deploy.sh && ./scripts/deploy.sh"
+  },
+  "engines": {
+    "node": ">=24.15.0 <25"
   },
   "dependencies": {
     "@ag-ui/core": "1.0.3",

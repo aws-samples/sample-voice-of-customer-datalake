@@ -53,7 +53,7 @@ jobs:
       # npm audit reads the lockfiles and asks the registry; no `npm ci` is needed.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '26'
+          node-version: '24.22.3'
 
       # The interpreter the gates use, .python-version (3.15): requirements-dev.txt is resolved for the interpreter
       # that runs pip (its markers and wheels), so the report names the pins the gates install. The Lambda layers are

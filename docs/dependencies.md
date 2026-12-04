@@ -177,11 +177,14 @@ runtime does not mean Lambda supports it yet: the `Lambda runtime` line is the o
 
 A Lambda runtime and CI's move together, in the same change. Every workflow's `setup-python` reads
 `.python-version`, which `voc-datalake/lambda/shared/test/test_python_runtime_lockstep.py` holds equal to the stacks'
-`Runtime.PYTHON_3_x` (3.15), and every workflow's `setup-node` names the major of the stacks' `Runtime.NODEJS_x_X`
-(26 since 7.104.00; `test_node_runtime_lockstep.py`). The one exception is the voice relay
-(`lib/stacks/voice-relay.ts`): it is not a Lambda but an AgentCore Runtime on `NODE_22`, the newest Node AgentCore's
-direct code deployment takes, and the test holds it there so the exclusion is looked at again when AgentCore takes a
-newer one. `engines.node` (24.15+) and ruff's and pyright's Python 3.12 are the local floor, not what CI runs.
+`Runtime.PYTHON_3_x` (3.15). Node is pinned (7.291.00): every workflow's `setup-node` names `.nvmrc`'s exact version
+(24.22.3), whose major the stacks' `Runtime.NODEJS_x_X` run, the agent images install it, and every package's
+`engines.node` is `>=24.15.0 <25`, the pin's major (`test_node_runtime_lockstep.py` holds them all equal). The one
+exception is the voice relay (`lib/stacks/voice-relay.ts`): it is not a Lambda but an AgentCore Runtime on `NODE_22`,
+the newest Node AgentCore's direct code deployment takes, and the test holds it there so the exclusion is looked at
+again when AgentCore takes a newer one. While the pin is behind the newest Node LTS line or Lambda's newest Node
+runtime, `deps:freshness` lists it as a `major` (`toolchain` and `Lambda runtime`) on every run: a standing finding, on
+purpose, until the owner moves the pin. ruff's and pyright's Python 3.12 is the local floor, not what CI runs.
 
 `--json` prints the findings as JSON; `--fail-on major|minor|patch` exits 1 when a finding at or above that
 level exists. Exit 2 means a check could not run (no network, a directory without `node_modules`); it is

@@ -92,7 +92,7 @@ The infrastructure is five CDK stacks: `VocCoreStack` (tables, buckets, Cognito,
 
 ## 🚀 Quick Start
 
-You need the AWS CLI with credentials, Node.js 24.15+, Python 3.12+ for the local tooling (the Lambdas run Python 3.15) and Docker or Finch. To try the app on sample data only, with no AWS account, `npm run dev` needs Node.js alone (see [Running the Tests](#-running-the-tests)).
+You need the AWS CLI with credentials, Node.js 24 (24.15 or later, below 25; `.nvmrc`: 24.22.3), Python 3.12+ for the local tooling (the Lambdas run Python 3.15) and Docker or Finch. To try the app on sample data only, with no AWS account, `npm run dev` needs Node.js alone (see [Running the Tests](#-running-the-tests)).
 
 ```bash
 # Clone and install
@@ -139,7 +139,7 @@ npm run check          # lint, type checks, every test suite and the frontend bu
 
 `npm run dev` starts the frontend against a local mock API with sample data, with no AWS account needed. See [Quality Checks](docs/deployment.md#quality-checks) and [CONTRIBUTING.md](CONTRIBUTING.md) for the full gate.
 
-Running locally needs Node.js 24.15.0 or later (the root `engines`) for everything above. Node.js 22 (22.12 or later, which the frontend's build tool needs) runs `npm run dev` (the mock) only: `npm install` warns `EBADENGINE`, and the tests, the checks and a deployment need 24.15.0 or later. On Windows, start it with `npm run dev`, which runs without a shell.
+Running locally needs Node.js 24, 24.15.0 or later and below 25 (the root `engines`; `.nvmrc` pins 24.22.3), for everything above. Node.js 22 (22.12 or later, which the frontend's build tool needs) runs `npm run dev` (the mock) only: `npm install` warns `EBADENGINE`, and the tests, the checks and a deployment need 24.15.0 or later. On Windows, start it with `npm run dev`, which runs without a shell.
 
 ## 🔐 Initial Login
 
@@ -219,7 +219,7 @@ See [Getting Started with Plugins](docs/getting-started-plugins.md).
 
 | Layer | Technologies |
 |-------|-------------|
-| Infrastructure | AWS CDK 2 (TypeScript, 5 stacks), Lambda on ARM64 (Python 3.15; Node.js 26 for the AI assistant), DynamoDB, S3, SQS, API Gateway, Step Functions, EventBridge, CloudFront |
+| Infrastructure | AWS CDK 2 (TypeScript, 5 stacks), Lambda on ARM64 (Python 3.15; Node.js 24 for the AI assistant), DynamoDB, S3, SQS, API Gateway, Step Functions, EventBridge, CloudFront |
 | AI/ML | Amazon Bedrock (Claude), Bedrock AgentCore (web search, browser), Comprehend, Translate |
 | Frontend | React 19, Vite 8, Tailwind CSS 4, Zustand, TanStack Query, i18next, AWS Amplify (Cognito sign-in) |
 | Security | Cognito, IAM, KMS, Secrets Manager, signed CloudFront URLs |

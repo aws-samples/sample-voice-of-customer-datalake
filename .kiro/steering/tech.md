@@ -4,7 +4,7 @@
 
 - **Language**: TypeScript
 - **CDK Version**: 2.278.0 (exact) per `voc-datalake/package.json` (the `aws-cdk` CLI is pinned exactly too, as a devDependency; assembly schema 54+)
-- **Runtime**: Node.js 24.15+ locally (root `package.json` `engines`); CI runs Node 26, the major the Node Lambdas run (`voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py` holds every workflow's `node-version` to their `Runtime.NODEJS_*_X`; the voice relay's AgentCore `NODE_22` is the one exception)
+- **Runtime**: Node.js 24 (24.15 or later, below 25: every package's `engines`); CI runs 24.22.3, the pin in `.nvmrc`, the major the Node Lambdas run (`voc-datalake/lambda/shared/test/test_node_runtime_lockstep.py` holds `.nvmrc`, every workflow's `node-version`, the Lambdas' `Runtime.NODEJS_*_X`, the agent images and `engines` equal; the voice relay's AgentCore `NODE_22` is the one exception)
 - **Entry Point**: `bin/voc-datalake.ts`
 
 ### AWS Services (All Serverless)
@@ -13,7 +13,7 @@
 |---------|---------|------------|
 | **DynamoDB** | Processed data, streams | On-demand billing, KMS encryption, TTL |
 | **S3** | Raw data lake, avatars | KMS encryption, partitioned by source/date |
-| **Lambda** | Compute | Python 3.15 (the assistant stream: Node.js 26), ARM64 (Graviton), Powertools |
+| **Lambda** | Compute | Python 3.15 (the assistant stream: Node.js 24), ARM64 (Graviton), Powertools |
 | **SQS** | Processing queue | DLQ, visibility timeout, batch processing |
 | **API Gateway** | REST API | Throttling, CORS, Cognito auth |
 | **Cognito** | Authentication | User Pool, admins/users groups |

@@ -109,7 +109,7 @@ function defaultSecretsClient() {
  * The actual logic, with its collaborators injected so tests need no AWS SDK.
  *
  * Kept SEPARATE from `exports.handler` because of a sharp edge in the Node 24+
- * Lambda runtimes (it runs nodejs26.x): they infer the handler style from the function's ARITY, so a
+ * Lambda runtimes (it runs nodejs24.x): they infer the handler style from the function's ARITY, so a
  * three-parameter handler is taken for the legacy `(event, context, callback)`
  * signature — support for which the Node 24 runtime removed. An exported handler that took
  * `deps` as a third parameter therefore failed at runtime init with

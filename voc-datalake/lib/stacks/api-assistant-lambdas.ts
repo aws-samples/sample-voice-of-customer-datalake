@@ -433,7 +433,7 @@ export function createAssistantLambdas(
     // Lambda's deps) and `npm ci` fails with EUSAGE at bundling time.
     depsLockFilePath: path.join(__dirname, '../../lambda/stream/package-lock.json'),
     handler: 'handler',
-    runtime: lambda.Runtime.NODEJS_26_X,
+    runtime: lambda.Runtime.NODEJS_24_X,
     architecture: lambda.Architecture.ARM_64,
     memorySize: 1024,
     timeout: CHAT_STREAM_TIMEOUT,

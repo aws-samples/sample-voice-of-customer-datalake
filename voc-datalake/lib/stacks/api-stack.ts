@@ -24,7 +24,7 @@ import { DEFAULT_WEBHOOK_MEMORY_MB, getEnabledPlugins, getPluginsWithWebhook, ca
 import { pluginVersion } from '../utils/connector-version';
 import { applyAppClientEnv } from '../utils/app-client-env';
 import { assertFrontendBuildFresh } from '../utils/assert-frontend-build';
-import { cdkCustomResourceSuppressions, cdkAssetsSuppressions } from '../utils/nag-suppressions';
+import { cdkCustomResourceSuppressions, cdkAssetsSuppressions, nodeRuntimePinSuppressions } from '../utils/nag-suppressions';
 import { imageModelArn } from '../utils/model-allowlist';
 import { attachSigningLayer, dependencyLayer } from '../utils/dependency-layers';
 import { PII_REDACTION_ENV, piiDetectionStatement } from '../utils/pii-redaction';
@@ -313,6 +313,8 @@ export class VocApiStack extends VocStack {
     }, {
       s3ImportIngestorDeployed: s3ImportIngestorDeployed(getEnabledPlugins(data.allPlugins, props.enabledSources)),
     });
+    // The chat stream runs the pinned Node (nodeRuntimePinSuppressions); acknowledged here, as its file is at its cap.
+    acknowledgeNag(assistant.chatStreamLambda, nodeRuntimePinSuppressions);
     // cryptography only where live code can sign CloudFront URLs (py_layers derives the set).
     const signingLayer = attachSigningLayer(this);
 
