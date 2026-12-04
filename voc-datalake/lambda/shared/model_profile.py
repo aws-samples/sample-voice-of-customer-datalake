@@ -6,8 +6,8 @@ model call the APP makes for them resolves to one cheap model (Haiku 5.5, see
 ``shared.model_config.PROFILE_MODELS``) on every surface but the chat, so a full
 e2e run does not spend flagship-model money. The chat (``voc-chat-stream``, which
 this module never serves) runs on the deployment's chat model for them too (the
-owner, 2026-12-04; lambda/stream/src/bedrock/model-profile.ts
-``UNPROFILED_SURFACES``). Real users keep the models the admin picked; the admin
+owner, 2026-12-04: lambda/stream/src/assistant/runtime/run.ts never asks the
+profile). Real users keep the models the admin picked; the admin
 picker itself is never changed. The image model (persona avatars) is not
 part of a profile.
 

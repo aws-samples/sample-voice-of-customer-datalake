@@ -231,8 +231,9 @@ export function createEngagementLambdas(ctx: ApiStackContext, inputs: Engagement
   rawDataBucket.grantPut(feedbackFormRole, 'raw/feedback_form/*');
   // A workspace's form keeps its copy under that workspace's bronze layer (one workspace id per pattern).
   rawDataBucket.grantPut(feedbackFormRole, `${WORKSPACE_RAW_LAYER_PREFIX}feedback_form/*`);
-  // Participant attribution (lambda/api/feedback_form_participants.py): a submit carrying an ask's
-  // response token reads that token row and marks the recipient (and the ask's count) responded.
+  // Participant attribution (lambda/shared/feedback_form_participants.py): a submit carrying an ask's
+  // response token reads that token row and its recipient's row (a deleted ask's token attributes nothing),
+  // and marks the recipient (and the ask's count) responded.
   // Two single-item actions on the table itself — no index, no query, no delete.
   feedbackFormRole.addToPolicy(new iam.PolicyStatement({
     actions: ['dynamodb:GetItem', 'dynamodb:UpdateItem'],

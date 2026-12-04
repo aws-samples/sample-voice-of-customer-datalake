@@ -25,7 +25,6 @@ import { resolveChatModelId } from '../../bedrock/converse-stream.js';
 import { chatModelForAttachments } from '../../bedrock/model-fallback.js';
 import { customContextWindow, shownModelId } from '../../bedrock/custom-models.js';
 import { historyBudgetFor } from '../../history-budget.js';
-import { CHAT_SURFACE, profiledModelId } from '../../bedrock/model-profile.js';
 import { ValidationError } from '../../lib/errors.js';
 import { attributeFrom } from '../../lib/usage-meter.js';
 import { ProjectAccessLedger } from '../tools/project-access.js';
@@ -313,7 +312,7 @@ async function execute(event: LambdaEvent, emitter: SessionEmitter, deps: Runtim
   // The chat is not profiled (bedrock/model-profile.ts, the owner 2026-12-04): an e2e test user's chat runs on the
   // deployment's chat model, as anyone's.
   const modelId = chatModelForAttachments(
-    profiledModelId(resolveChatModelId(await deps.resolveModel()), claims['cognito:groups'], CHAT_SURFACE),
+    resolveChatModelId(await deps.resolveModel()),
     partsOf(split.user.content).some((part) => part.type !== 'text'));
   // Packs never change below (only project write tools can be dropped), so the context event goes out first.
   // (an imported custom model is named by its key, never its ARN: bedrock/custom-models.ts shownModelId)

@@ -1,12 +1,12 @@
 ---
 item: 7.276.00
 test: voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_new_ask_naming_a_list_answers_no_count_to_a_non_administrator
-digest: 0d70b577a756b97c926d0db0625f11d668a76f401c67f41997cc2a9a38d57fde
+digest: 169b28fd9e486cc3c6f55675752e96f85263aca5b5a819b810ffdf81be72093d
 verdict: ACCEPT
-evaluator: voc-eval/206
+evaluator: voc-eval/212
 author: voc-mp-e/author
-sha: 5a0546dd9
-tree: a42ed61be26a1b0d61b5385504a1afbfaf73b617
+sha: d3f02b10e
+tree: 97b4b770cc4a60d89caf9c7f60c896eb9e47d0fb
 checks:
   tests_item: true
   real_path: true
@@ -36,15 +36,15 @@ A non-administrator's ask naming a list keeps its counts.
 diff --git a/voc-datalake/lambda/shared/participants_ask_routes.py b/voc-datalake/lambda/shared/participants_ask_routes.py
 --- a/voc-datalake/lambda/shared/participants_ask_routes.py
 +++ b/voc-datalake/lambda/shared/participants_ask_routes.py
-@@ -268,7 +268,7 @@
-     participants_send.start(ask['ask_id'])
-     logger.info('Ask created', extra={'ask_id': ask['ask_id'], 'recipients': len(recipients), 'active': active})
-     view = ask_view(ask)
+@@ -245,7 +245,7 @@
+ def _shown(view: dict[str, Any], body: Mapping[str, Any], admin: bool) -> dict[str, Any]:
+     """An ask's view as its caller is answered it: without ``counts`` for anyone but an administrator when it names
+     lists (the email probes: a count of a list's members is a read of the deployment's participants)."""
 -    if body.get('list_ids') and not admin:
 +    if False:
-         # (the email probes: a count of a list's members is a read of the deployment's participants; an ask to typed
-         # people only keeps its counts, the sender's own input)
          view.pop('counts', None)
+     return view
+ 
 ```
 
 ## Red
@@ -52,10 +52,10 @@ diff --git a/voc-datalake/lambda/shared/participants_ask_routes.py b/voc-datalak
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py F         [100%]
-voc-datalake/lambda/api/test/test_participants_email_probes.py:132: in test_a_new_ask_naming_a_list_answers_no_count_to_a_non_administrator
-E   AssertionError: assert 'counts' not in {'ask_id': 'ask_c291cd9481e3c6f1', 'subject': 'Your opinion', 'message': 'Tell us more.', 'link': {'kind': 'form', 'form_id': 'form-1', 'url': 'https://abc123.execute-api.us-east-1.amazonaws.com/v1/feedback-forms/form-1/iframe'}, ...}
+voc-datalake/lambda/api/test/test_participants_email_probes.py:141: in test_a_new_ask_naming_a_list_answers_no_count_to_a_non_administrator
+E   AssertionError: assert 'counts' not in {'ask_id': 'ask_48390503f2484101', 'subject': 'Your opinion', 'message': 'Tell us more.', 'link': {'kind': 'form', 'form_id': 'form-1', 'url': 'https://abc123.execute-api.us-east-1.amazonaws.com/v1/feedback-forms/form-1/iframe'}, ...}
 FAILED voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_new_ask_naming_a_list_answers_no_count_to_a_non_administrator
-========================= 1 failed, 1 warning in 0.71s =========================
+========================= 1 failed, 1 warning in 0.75s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `participants_ask_routes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
+========================= 1 passed, 1 warning in 0.74s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
+========================= 1 passed, 1 warning in 0.72s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
 ========================= 1 passed, 1 warning in 0.70s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,5 @@ voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
 - **Re-recorded** by voc-eval/201 on voc-lead's carry of voc-mp-e's 7.276.00 follow-ups as 7.281.00 (tree a27be7a5, at 1f718b081): its file and the rules it holds moved (the follow-ups moved the checks before the lookup into the intake). The Break, Red and Green above are this run's. Recorded again on a27be7a5 after the landing lint fixes in its file (the same breaks).
 - **Re-recorded** by voc-eval/205 on voc-lead's carry of voc-mp-e's person-id refusal as 7.285.00 (tree c4cf51c0, at 5a0546dd9): its file changed (a person id refused to anyone but an administrator), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/206 on 7.285.00's landing tree a42ed61b (at 5a0546dd9): its file changed (the landing review's new test beside it), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/211 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 738d33ed, at d3f02b10e): its file or one it imports changed (the participants routes, asks and send job of the follow-ups), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/212 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 97b4b770, at d3f02b10e): its file changed with voc-lead's landing lint fixes, which moved its digest. The Break, Red and Green above are this run's.

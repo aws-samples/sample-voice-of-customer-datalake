@@ -9,7 +9,6 @@ answers 200.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import UTC, datetime
 from typing import Any, Final
 from urllib.parse import urlparse
 
@@ -49,7 +48,6 @@ from shared.participants_asks import (
     resolve_token,
     sent_today,
     sent_today_by,
-    settled_or_stale,
     token_workspace,
 )
 from shared.participants_intake import collect_people
@@ -133,7 +131,7 @@ def post_project_participants(project_id: str):
         raise NotFoundError(LIST_NOT_FOUND)
     admin = may_read_participants(_event())
     intake = collect_people(table, load_settings(table, engagement_config.brand_name()), body, created_by=sub,
-                            workspace=None, known_first=admin)
+                            workspace=None, reader=admin)
     for list_id in list_ids:
         link(table, project_id, 'LIST', list_id, sub, workspace=None)
     for person_id in intake.person_ids:
@@ -385,14 +383,16 @@ def cancel_one_ask(ask_id: str):
 @app.delete('/participants/asks/<ask_id>')
 @tracer.capture_method
 def delete_one_ask(ask_id: str):
-    """Delete a finished or cancelled ask (409 ``ask_sending`` while it sends: cancel first, and wait while a cancelled
-    ask's job still settles a recipient, at most ``CANCEL_SETTLES_WITHIN``). See ``participants_asks.delete_ask``: the
-    unsubscribe links stay working."""
+    """Delete a finished or cancelled ask (409 ``ask_sending`` while it is queued or sends: cancel first). A cancelled
+    ask's job still running writes nothing to it once deleted (every count, settle and finish is conditional on the
+    rows existing), the token of an email it was sending attributes nothing (``live_response``), and that one email
+    is logged (the job's warning: in no recipient row). See
+    ``participants_asks.delete_ask``: the unsubscribe links stay working."""
     ask = _own_ask(ask_id)
+    if ask.get('status') in CANCELLABLE:
+        raise ConflictError('ask_sending')
     table = _table()
     rows = recipient_rows(table, ask_id, limit=MAX_RECIPIENTS + 1)
-    if ask.get('status') in CANCELLABLE or not settled_or_stale(ask, rows, datetime.now(UTC)):
-        raise ConflictError('ask_sending')
     recipients = delete_ask(table, ask, rows, actor_from_event(_event()))
     logger.info('Ask deleted', extra={'ask_id': ask_id, 'recipients': recipients})
     return {'success': True}

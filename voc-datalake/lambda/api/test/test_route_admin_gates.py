@@ -62,8 +62,12 @@ BOARD_GATE = '_require_board_admin'
 # `require_participants_reader` (``shared.participants_access``, the privacy fix, 12-02): the participants' reads, a
 # deployment administrator only (an `if not api.is_admin(...): raise AuthorizationError`, pinned below).
 PARTICIPANTS_GATE = 'require_participants_reader'
+# `require_person_ids_reader` (the same module, the email probes): a write by a person id in its path, a deployment
+# administrator only (the same shape, pinned below).
+PERSON_IDS_GATE = 'require_person_ids_reader'
 GATE_PRIMITIVES = frozenset({GATE_PRIMITIVE, 'require_admin_caller', 'require_board_admin', 'require_settings_admin',
-                             TWO_PATH_GATE, ERASURE_GATE, AGENTS_GATE, BOARD_GATE, PARTICIPANTS_GATE})
+                             TWO_PATH_GATE, ERASURE_GATE, AGENTS_GATE, BOARD_GATE, PARTICIPANTS_GATE,
+                             PERSON_IDS_GATE})
 SHARED_DIR = API_DIR.parent / 'shared'
 MUTATING_METHODS = frozenset({'post', 'put', 'patch', 'delete'})
 # Top-level statements whose `.value` call runs unconditionally: `f()`, `x = f()`, `x: T = f()`, `return f()`.
@@ -229,9 +233,11 @@ ADMIN_ONLY: dict[str, frozenset[str]] = {
         'POST /scrapers/manual/parse', 'POST /scrapers/manual/confirm',
         'POST /scrapers/manual/csv-upload', 'POST /scrapers/manual/json-upload', 'POST /scrapers/manual/detect',
     }),
-    # Participants (docs/participants.md): engagement settings, deleting a list, erasing a person.
+    # Participants (docs/participants.md): engagement settings, deleting a list, erasing a person; and (the email
+    # probes) a member's removal and a person's edit by id.
     'participants_routes.py': frozenset({
         'PUT /participants/settings', 'DELETE /participants/lists/<list_id>', 'DELETE /participants/people/<person_id>',
+        'DELETE /participants/lists/<list_id>/members/<person_id>', 'PUT /participants/people/<person_id>',
     }),
     'projects_handler.py': frozenset({
         'DELETE /projects/prioritization/rows/<row_id>',
@@ -371,8 +377,7 @@ OPEN_BY_DECISION: tuple[OpenGroup, ...] = (
           'PUT /feedback/<feedback_id>/dimensions'),
     _open('participants: every signed-in app user manages lists and people (engagement brief, 5.33)',
           'participants_routes.py', 'POST /participants/lists', 'PUT /participants/lists/<list_id>',
-          'POST /participants/lists/<list_id>/members', 'DELETE /participants/lists/<list_id>/members/<person_id>',
-          'POST /participants/people', 'PUT /participants/people/<person_id>'),
+          'POST /participants/lists/<list_id>/members', 'POST /participants/people'),
     _open('participant project links and project asks: edit on the project (shared/project_access.py)',
           'participants_ask_routes.py', 'POST /participants/projects/<project_id>',
           'DELETE /participants/projects/<project_id>/lists/<list_id>',
@@ -1422,6 +1427,7 @@ def test_every_shared_gate_primitive_is_an_admin_check():
     assert _is_admin_check(board['require_board_admin'])
     participants = _module_functions(ast.parse((SHARED_DIR / 'participants_access.py').read_text(encoding='utf-8')))
     assert _is_admin_check(participants[PARTICIPANTS_GATE])
+    assert _is_admin_check(participants[PERSON_IDS_GATE])
     api_functions = _module_functions(ast.parse((SHARED_DIR / 'api.py').read_text(encoding='utf-8')))
     require_admin = api_functions[GATE_PRIMITIVE]
     assert any(isinstance(stmt, ast.If) and _raises_authorization_error(stmt.body) for stmt in require_admin.body)

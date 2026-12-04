@@ -46,11 +46,11 @@ the project read is an administrator's.
 | PUT | `/participants/lists/{list_id}` | any | `{name?, description?, kind?}` → `{list}` (an administrator's: the stored list; anyone else's: `list_id` and the fields sent) |
 | DELETE | `/participants/lists/{list_id}` | **admin** | the list, its memberships and project links. The people stay. |
 | POST | `/participants/lists/{list_id}/members` | any | `{person_ids? (an administrator's), people?: [{email, name?, company?, title?, tags?}], origin?: 'manual' \| 'assistant'}` (≤ 200; `origin` of the people it creates, default `manual`, the assistant's card sends `assistant`, anything else 400 — `feature_request` is set by the board only) → an administrator's `{added, already, created, rejected: [{email, reason}]}`; anyone else's `{accepted, rejected}` (the email probes, below) |
-| DELETE | `/participants/lists/{list_id}/members/{person_id}` | any | `{success: true}` |
+| DELETE | `/participants/lists/{list_id}/members/{person_id}` | **admin** (by id: the email probes) | `{success: true}` |
 | GET | `/participants/people?q=&list_id=` | **admin** (read) | `{people}` (≤ 500; `q` matches email, name, company) |
 | POST | `/participants/people` | any | `{email, name?, company?, title?, notes?, tags?, list_ids?}` → an administrator's 201 `{person}` or 409 for a known email; anyone else's 201 `{person: {email, the fields sent, list_ids}}` either way, a known person joining the lists named, their stored fields untouched (the email probes, below); 400 `external_not_allowed` |
 | GET | `/participants/people/{person_id}` | **admin** (read) | `{person, lists, asks}` |
-| PUT | `/participants/people/{person_id}` | any | `{name?, company?, title?, notes?, tags?}` → `{person}` (an administrator's: the stored person; anyone else's: `person_id` and the fields sent). The email cannot change. |
+| PUT | `/participants/people/{person_id}` | **admin** (by id: the email probes) | `{name?, company?, title?, notes?, tags?}` → `{person}`. The email cannot change. |
 | DELETE | `/participants/people/{person_id}` | **admin** | erasure (below) |
 | GET | `/participants/projects/{project_id}` | **admin** (read) | `{lists, people, reach}`. `reach` = distinct active people across the linked lists and people. |
 | POST | `/participants/projects/{project_id}` | edit | `{list_ids?, person_ids? (an administrator's), people?}` → an administrator's: the GET shape + `created`, `rejected`; anyone else's `{accepted, rejected}` (the email probes, below) |
@@ -59,7 +59,7 @@ the project read is an administrator's.
 | GET | `/participants/asks?project_id=` | **admin** (read) | `{asks}` (newest first, ≤ 200) |
 | GET | `/participants/asks/{ask_id}` | **admin** (read) | `{ask, recipients: [{person_id, email, name, status, sent_at, responded_at, error}]}` |
 | POST | `/participants/asks/{ask_id}/cancel` | its sender or an admin (anyone else: 404, as for an unknown ask) | while `queued` or `sending` → `{ask}` (`cancelled`; without `counts` to anyone but an administrator); `409 ask_finished` after |
-| DELETE | `/participants/asks/{ask_id}` | its sender or an admin (anyone else: 404) | once finished or cancelled → `{success: true}`: the ask, its recipients, their mirrors and response tokens go, the unsubscribe tokens stay, and its `AUDIT#delete` record keeps who deleted it, when, who sent it and its counts; `409 ask_sending` while it sends |
+| DELETE | `/participants/asks/{ask_id}` | its sender or an admin (anyone else: 404) | once finished or cancelled → `{success: true}`: the ask, its recipients, their mirrors and response tokens go, the unsubscribe tokens stay, and its `AUDIT#delete` record keeps who deleted it, when, who sent it and its counts; `409 ask_sending` while it is queued or sends |
 | POST | `/unsubscribe` | **public** | `{token}` or `?t=` → always 200 `{success: true}` |
 
 Every Person carries `list_ids`. `rejected` / `skipped` reasons: `invalid_email`, `external_not_allowed`. An address that is already known
@@ -77,7 +77,7 @@ of the deployment's people. A known address and a new one get the same status an
 - an ask naming lists answers no recipients' count, and anyone else's ask is refused (`no_recipients`) and capped
   (`sender_daily_cap`, `daily_cap`) on the people it names, active or not, so a list holding one known, unsubscribed
   address answers as one holding a new address (the send still skips the unsubscribed, and charges the sender's own
-  daily count for the skip as for a send, so that count never tells who was skipped);
+  and the deployment's daily counts for the skip as for a send, so neither count tells who was skipped);
 - an ask may name only the lists its sender made: another's list is answered as an unknown one (`404`), so its size
   cannot be measured through `too_many_recipients` (a project's editor who is not an administrator asks a linked
   list they did not make the same way);
@@ -90,17 +90,19 @@ of the deployment's people. A known address and a new one get the same status an
 An administrator's answers are unchanged. Left as they are, written down: an ask naming only empty lists is refused
 (`no_recipients`), which tells a sender that the lists they named are empty, not whether an email is known; and a
 request that races an erasure or a concurrent create, or the time a write takes, can still differ; and the
-deployment's own daily count (`SENDCOUNT#{day}`) counts only what was sent. Decided, for the next releases: on a
-quiet day near the deployment's cap, that count can still tell a skip from a send through `daily_cap` (charging the
-deployment's count for a non-administrator's skip too would close it). A list's members and an ask's recipients
+deployment's own daily count (`SENDCOUNT#{day}`) is charged for a non-administrator's skip as for a send, as their
+own count is, through the same claim (both counts or neither), so `daily_cap` tells a skip from a send no more
+(an administrator's ask is charged only what it sends). A list's members and an ask's recipients
 merge a `person_id` with that person's own address, but `person_ids` from anyone but an administrator are refused
-since 7.285.00 (above). And a skip is charged to its sender even when the deployment's cap then refuses the send,
-where a refused send gives the sender's claim back (only when the deployment's cap fills between the ask and its
-send).
-Still open, for a decision: a member's removal by id (`DELETE /participants/lists/{list_id}/members/{person_id}`)
-is anyone's, on any list, so a held id can still be tested against an address on the caller's own list (the id
-removed or not, then an ask on it); and a person's edit by id (`PUT /participants/people/{person_id}`) is
-anyone's too, answering whether the id exists. Refusing both by id outside an administrator closes them.
+since 7.285.00 (above).
+A member's removal by id (`DELETE /participants/lists/{list_id}/members/{person_id}`) and a person's edit by id
+(`PUT /participants/people/{person_id}`) are an administrator's too (a 403, "…only an administrator can remove or
+edit people by their id.", `require_person_ids_reader`): a removal then an ask on the caller's own list would have
+tested a held id, and an edit answered whether one exists. A project's unlink of a person by id stays its editors'
+(`DELETE /participants/projects/{project_id}/people/{person_id}`): it answers the same whether the id is linked,
+exists or not, and an ask never reads a project's links. Still to do, for anyone but an administrator: a list they
+name or change must be their own (a members add, the people POST, a project link, the list's own edit), as an
+ask's already must: today anyone can add addresses to another's list, which its owner then emails, and rename it.
 
 Ask refusals: `404 List not found` (an unknown list, or for anyone but an administrator, another's),
 `409 email_not_configured`, `400 no_recipients` (nobody active; for anyone but an
@@ -146,11 +148,13 @@ its status) before each queued recipient, so a cancel stops the send before the 
 handed to SES is sent, and an administrator's answer counts it. What is still queued settles `cancelled` when the job
 meets the cancel (at its next send, or at its next invocation); there is no `cancelled` count, the recipients' own
 status says it (the five counts stay as every reader knows them). The cancel records who and when (`cancelled_by`,
-not shown; `cancelled_at`). Load: one more read per queued recipient (at most 500 an ask, 10 a second). A delete
-waits while a cancelled ask's job may still be settling (`409 ask_sending`): until nothing is queued, or 15 minutes
-after the cancel (a Lambda's longest run), so an ask whose job never ran can still be deleted. The job's count and
-finish never write to a deleted ask (both conditional on it existing), and the delete's `AUDIT#delete` record is
-written first and once.
+not shown; `cancelled_at`). Load: one more read per queued recipient (at most 500 an ask, 10 a second). A cancelled
+ask can be deleted at once: its job, if still running, writes nothing to it afterwards (each count, settle, token
+mark and finish is conditional on its row existing), and a response token it minted while the delete ran is left
+but attributes no answer (the form's attribution reads the token's recipient row too: one more GetItem per
+attributed answer). One email may still go: the one whose check came just before the delete, as with a cancel; it is
+in no recipient row and in no count but the day's, and the job logs it ("Ask email sent to a recipient no longer
+queued", ids only). The delete's `AUDIT#delete` record is written first and once.
 An email already sent keeps a working unsubscribe link: a delete never removes an unsubscribe token. Answers already
 submitted are feedback data: a delete leaves them. A sender's delete also removes the deployment's record of whom
 the ask emailed, by design (its `AUDIT#delete` record keeps who sent it and the counts). An administrator may cancel or delete any ask, one the

@@ -41,9 +41,8 @@ class Intake:
     person_ids: list[str] = field(default_factory=list)
     created: int = 0
     rejected: list[dict[str, str]] = field(default_factory=list)
-    #: What went ahead as the caller sent it (the email probes, anyone but an administrator's answer): the distinct
-    #: addresses taken (their ``person_ids`` are refused before the intake), never merged with an id the way
-    #: ``person_ids`` merges them.
+    #: What went ahead as anyone but an administrator is answered it (the email probes): the distinct addresses
+    #: taken. Their ``person_ids`` are refused before the intake (7.285.00).
     accepted: int = 0
 
 
@@ -80,9 +79,9 @@ def client_origin(body: Mapping[str, Any]) -> str:
 
 
 def collect_people(table: Any, settings: Mapping[str, Any], body: Mapping[str, Any], *, created_by: str,
-                   workspace: WorkspaceScope | None, known_first: bool = True) -> Intake:
+                   workspace: WorkspaceScope | None, reader: bool = True) -> Intake:
     """Resolve ``person_ids`` (404 for an unknown one) and ``people`` (created as needed, with the body's
-    ``origin``), de-duplicated; in ``workspace`` when given (the people of that workspace only). ``known_first`` False
+    ``origin``), de-duplicated; in ``workspace`` when given (the people of that workspace only). ``reader`` False
     (anyone but an administrator, the email probes): each new entry is checked before its address is looked up
     (``_checked_before_lookup``)."""
     origin = client_origin(body)
@@ -96,7 +95,7 @@ def collect_people(table: Any, settings: Mapping[str, Any], body: Mapping[str, A
     taken: set[str] = set()
     for entry in new_people:
         try:
-            if not known_first:
+            if not reader:
                 _checked_before_lookup(settings, entry)
             person_id, created = upsert_person(table, settings, entry, origin=origin, created_by=created_by,
                                                workspace=workspace)
@@ -107,5 +106,5 @@ def collect_people(table: Any, settings: Mapping[str, Any], body: Mapping[str, A
         taken.add(normalize_email(entry.get('email'))[1])
         if person_id not in intake.person_ids:
             intake.person_ids.append(person_id)
-    intake.accepted = len(set(person_ids)) + len(taken)
+    intake.accepted = len(taken)
     return intake

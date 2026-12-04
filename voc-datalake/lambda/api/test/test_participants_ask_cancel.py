@@ -12,7 +12,6 @@ the API, for a mistake or for erasure; voc-lead's yes to the shape, 09:50).
 from __future__ import annotations
 
 import os
-from datetime import UTC, datetime
 from typing import Any
 from unittest.mock import patch
 
@@ -45,6 +44,11 @@ def _ask_to(ctx: Any, *emails: str, claims: dict | None = None) -> str:
     return ok(ctx, 'POST', '/participants/asks', 202, body={**ASK, 'list_ids': [list_id]}, claims=who)['ask']['ask_id']
 
 
+def _hash(token: str) -> str:
+    from shared.digests import sha256_hex
+    return sha256_hex(token)
+
+
 def _token(world: Any, token_hash: str, kind: str) -> dict | None:
     return world.participants.get_item(Key={'pk': f'TOKEN#{token_hash}', 'sk': kind}).get('Item')
 
@@ -53,14 +57,19 @@ def _statuses(ctx: Any, ask_id: str) -> list[str]:
     return sorted(row['status'] for row in ok(ctx, 'GET', f'/participants/asks/{ask_id}')['recipients'])
 
 
+def _nothing_sent_and_all_cancelled(world: Any, ctx: Any, ask_id: str) -> None:
+    """No email went, and the ask and its three recipients read cancelled."""
+    assert world.ses.send_email.call_count == 0
+    assert _statuses(ctx, ask_id) == ['cancelled'] * 3
+    assert ok(ctx, 'GET', f'/participants/asks/{ask_id}')['ask']['status'] == 'cancelled'
+
+
 def test_a_cancel_before_the_send_sends_nothing(world: Any, lambda_context: Any) -> None:
     ask_id = _ask_to(lambda_context, *EMAILS, claims=USER)
     answer = ok(lambda_context, 'POST', f'/participants/asks/{ask_id}/cancel', claims=USER)
     assert answer['ask']['status'] == 'cancelled'
     run_send_job(lambda_context, world)
-    assert world.ses.send_email.call_count == 0
-    assert _statuses(lambda_context, ask_id) == ['cancelled'] * 3
-    assert ok(lambda_context, 'GET', f'/participants/asks/{ask_id}')['ask']['status'] == 'cancelled'
+    _nothing_sent_and_all_cancelled(world, lambda_context, ask_id)
 
 
 def test_a_cancel_mid_send_stops_before_the_next_email_and_stands(world: Any, lambda_context: Any) -> None:
@@ -91,10 +100,15 @@ def test_only_the_sender_or_an_administrator_may_cancel_or_delete(lambda_context
     assert ok(lambda_context, 'POST', f'/participants/asks/{ask_id}/cancel')['ask']['status'] == 'cancelled'
 
 
-def test_a_finished_ask_cannot_be_cancelled_and_a_sending_one_cannot_be_deleted(world: Any, lambda_context: Any) -> None:
+def test_a_queued_or_sending_ask_cannot_be_deleted_and_a_finished_one_cannot_be_cancelled(
+        world: Any, lambda_context: Any) -> None:
+    from shared.participants_asks import finish_ask
     ask_id = _ask_to(lambda_context, *EMAILS)
-    deleted = call(lambda_context, 'DELETE', f'/participants/asks/{ask_id}')
-    assert (deleted[0], deleted[1]['error']) == (409, 'ask_sending')
+    queued = call(lambda_context, 'DELETE', f'/participants/asks/{ask_id}')
+    assert (queued[0], queued[1]['error']) == (409, 'ask_sending')
+    assert finish_ask(world.participants, ask_id, 'sending') is True
+    sending = call(lambda_context, 'DELETE', f'/participants/asks/{ask_id}')
+    assert (sending[0], sending[1]['error']) == (409, 'ask_sending')
     run_send_job(lambda_context, world)
     cancelled = call(lambda_context, 'POST', f'/participants/asks/{ask_id}/cancel')
     assert (cancelled[0], cancelled[1]['error']) == (409, 'ask_finished')
@@ -124,21 +138,73 @@ def test_the_sender_deletes_their_own_cancelled_ask(world: Any, lambda_context: 
     ok(lambda_context, 'POST', f'/participants/asks/{ask_id}/cancel', claims=USER)
     run_send_job(lambda_context, world)
     assert ok(lambda_context, 'DELETE', f'/participants/asks/{ask_id}', claims=USER) == {'success': True}
-    [record] = _ask_delete_records(world, ask_id)
+    records = _ask_delete_records(world, ask_id)
+    assert len(records) == 1, records
+    record = records[0]
     assert (record['actor']['sub'], record['target']['created_by']) == (USER['sub'], USER['sub'])
 
 
-def test_a_cancelled_ask_whose_job_never_ran_is_deletable_once_its_job_cannot_be_settling(
-        world: Any, lambda_context: Any) -> None:
-    # (a job that never ran, or died after its retries, settles nothing: the delete waits CANCEL_SETTLES_WITHIN)
+def test_a_cancelled_ask_is_deletable_at_once_and_its_job_then_writes_nothing(world: Any, lambda_context: Any) -> None:
+    # (voc-lead's f2: no settle window; its job, run after the delete, finds no ask and recreates no row; a job
+    # running at the delete: test_a_delete_during_a_send_lets_one_email_go_logs_it_and_recreates_nothing)
     ask_id = _ask_to(lambda_context, *EMAILS)
     ok(lambda_context, 'POST', f'/participants/asks/{ask_id}/cancel')
-    waiting = call(lambda_context, 'DELETE', f'/participants/asks/{ask_id}')
-    assert (waiting[0], waiting[1]['error']) == (409, 'ask_sending')
-    world.participants.update_item(Key={'pk': f'ASK#{ask_id}', 'sk': 'META'}, UpdateExpression='SET cancelled_at = :t',
-                                   ExpressionAttributeValues={':t': '2026-01-01T00:00:00Z'})
     assert ok(lambda_context, 'DELETE', f'/participants/asks/{ask_id}') == {'success': True}
+    run_send_job(lambda_context, world)
     assert world.ses.send_email.call_count == 0
+    left = world.participants.query(KeyConditionExpression='pk = :p',
+                                    ExpressionAttributeValues={':p': f'ASK#{ask_id}'})['Items']
+    assert left == []
+
+
+def test_a_delete_during_a_send_lets_one_email_go_logs_it_and_recreates_nothing(world: Any, lambda_context: Any) -> None:
+    # (the job checked the ask, then the delete ran while that email went: the next check finds the ask gone)
+    from shared.participants_asks import delete_ask, get_ask, recipient_rows
+    from shared.participants_send import logger as send_logger
+    ask_id = _ask_to(lambda_context, *EMAILS)
+    ask = get_ask(world.participants, ask_id)
+    assert ask is not None
+    rows = recipient_rows(world.participants, ask_id)
+
+    def delete_while_sending(**_: Any) -> dict[str, str]:
+        if world.ses.send_email.call_count == 1:
+            delete_ask(world.participants, ask, rows, {'sub': 'admin-sub', 'kind': 'user'})
+        return {'MessageId': 'm-1'}
+
+    world.ses.send_email.side_effect = delete_while_sending
+    with patch.object(send_logger, 'warning') as warned:
+        run_send_job(lambda_context, world)
+    assert world.ses.send_email.call_count == 1
+    left = world.participants.query(KeyConditionExpression='pk = :p',
+                                    ExpressionAttributeValues={':p': f'ASK#{ask_id}'})['Items']
+    assert left == []
+    assert [c.args[0] for c in warned.call_args_list] == ['Ask email sent to a recipient no longer queued (settled meanwhile, or its ask deleted)']
+    assert EMAILS[0] not in str(warned.call_args_list)
+
+
+def test_a_response_token_its_job_minted_while_the_ask_was_deleted_attributes_nothing(
+        world: Any, lambda_context: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    # (a delete removes the tokens its recipient rows named when it read them: one put after that read outlives the
+    # ask, and must attribute no answer to it)
+    from shared import feedback_form_participants
+    from shared.participants_asks import delete_ask, get_ask, mint_response_token, recipient_rows
+    monkeypatch.setattr(feedback_form_participants, '_participants_table', lambda: world.participants)
+    ask_id = _ask_to(lambda_context, EMAILS[0])
+    ok(lambda_context, 'POST', f'/participants/asks/{ask_id}/cancel')
+    ask = get_ask(world.participants, ask_id)
+    assert ask is not None
+    [row] = recipient_rows(world.participants, ask_id)
+    live = mint_response_token(world.participants, ask, str(row['person_id']))
+    assert feedback_form_participants.resolve_participant({'participant_token': live}) is not None
+    # (the delete read the rows first; the job minted the token, then the delete ran on what it had read)
+    delete_ask(world.participants, ask, [dict(row)], {'sub': 'admin-sub', 'kind': 'user'})
+    late = mint_response_token(world.participants, ask, str(row['person_id']))
+    assert _token(world, _hash(late), 'RESPONSE') is not None
+    # (both outlive the ask, the one minted between the delete's read and its run and the one minted after it, and
+    # neither attributes an answer)
+    assert _token(world, _hash(live), 'RESPONSE') is not None
+    for token in (live, late):
+        assert feedback_form_participants.resolve_participant({'participant_token': token}) is None
 
 
 def test_a_delete_removes_the_ask_and_its_response_tokens_and_keeps_the_unsubscribe_link(
@@ -155,7 +221,9 @@ def test_a_delete_removes_the_ask_and_its_response_tokens_and_keeps_the_unsubscr
     left = world.participants.query(KeyConditionExpression='pk = :p',
                                     ExpressionAttributeValues={':p': f'ASK#{ask_id}'})['Items']
     assert left == []
-    [record] = _ask_delete_records(world, ask_id)
+    records = _ask_delete_records(world, ask_id)
+    assert len(records) == 1, records
+    record = records[0]
     assert (record['kind'], record['actor']['sub'], record['target']['ask_id']) == ('participant_ask', 'admin-sub', ask_id)
     assert EMAILS[0] not in str(record)
     assert ok(lambda_context, 'GET', f'/participants/people/{person_id}')['asks'] == []
@@ -193,25 +261,6 @@ def test_a_non_administrators_dry_run_is_refused_and_writes_nothing(world: Any, 
     assert not [row for row in world.participants.scan()['Items'] if row['pk'].startswith('ASK#')]
 
 
-@pytest.mark.parametrize(('status', 'queued', 'cancelled_at', 'deletable'), [
-    ('sent', True, None, True),
-    ('failed', True, None, True),
-    ('cancelled', False, '2026-12-04T10:00:00+00:00', True),
-    ('cancelled', True, '2026-12-04T10:00:00+00:00', False),
-    ('cancelled', True, '2026-12-04T09:44:59+00:00', True),
-    ('cancelled', True, '2026-12-04T09:45:00+00:00', False),
-    ('cancelled', True, 'not a time', False),
-    ('cancelled', True, None, False),
-], ids=['sent', 'failed', 'cancelled-settled', 'cancelled-settling', 'cancelled-past-15-min', 'cancelled-at-15-min',
-        'cancelled-bad-time', 'cancelled-no-time'])
-def test_whether_a_finished_or_cancelled_ask_may_be_deleted(status: str, queued: bool, cancelled_at: str | None,
-                                                            deletable: bool) -> None:
-    from shared.participants_asks import settled_or_stale
-    ask = {'status': status, **({'cancelled_at': cancelled_at} if cancelled_at else {})}
-    rows = [{'status': 'queued' if queued else 'cancelled'}, {'status': 'sent'}]
-    assert settled_or_stale(ask, rows, datetime(2026, 12, 4, 10, 0, tzinfo=UTC)) is deletable
-
-
 def test_nothing_writes_to_a_deleted_ask_and_a_retried_delete_keeps_the_first_tombstone(
         world: Any, lambda_context: Any) -> None:
     from shared.participants_asks import bump_count, delete_ask, finish_ask, get_ask, recipient_rows
@@ -225,24 +274,40 @@ def test_nothing_writes_to_a_deleted_ask_and_a_retried_delete_keeps_the_first_to
     assert finish_ask(world.participants, ask_id, 'sent') is False
     assert get_ask(world.participants, ask_id) is None
     delete_ask(world.participants, ask, rows, {'sub': 'second-sub', 'kind': 'user'})
-    [record] = _ask_delete_records(world, ask_id)
+    records = _ask_delete_records(world, ask_id)
+    assert len(records) == 1, records
+    record = records[0]
     assert record['actor']['sub'] == 'first-sub'
 
 
-def test_a_cancel_between_the_jobs_read_and_its_sending_stands(world: Any, lambda_context: Any) -> None:
-    from shared.participants_asks import cancel_ask, get_ask, mark_sending
-    ask_id = _ask_to(lambda_context, EMAILS[0])
-    assert cancel_ask(world.participants, ask_id, 'admin-sub') is True
-    assert mark_sending(world.participants, ask_id) is False
-    assert (get_ask(world.participants, ask_id) or {}).get('status') == 'cancelled'
+def _cancelled_after_the_jobs_read(world: Any, ask_id: str) -> Any:
+    """The send job's ``get_ask``, cancelling the ask right after the job's first read of it (a cancel between that
+    read and the job's next write)."""
+    from shared import participants_send
+    from shared.participants_asks import cancel_ask
+    real = participants_send.get_ask
 
-
-def test_a_cancel_stands_when_the_job_runs_with_email_off(lambda_context: Any) -> None:
-    with engagement_world() as world:
-        ask_id = _ask_to(lambda_context, EMAILS[0])
-        from shared.participants_asks import cancel_ask
+    def read_then_cancel(table: Any, wanted: str) -> dict[str, Any] | None:
+        ask = real(table, wanted)
         cancel_ask(world.participants, ask_id, 'admin-sub')
-        with patch.dict(os.environ, {'EMAIL_FROM': ''}):
-            run_send_job(lambda_context, world)
-        assert ok(lambda_context, 'GET', f'/participants/asks/{ask_id}')['ask']['status'] == 'cancelled'
-        assert world.ses.send_email.call_count == 0
+        return ask
+
+    return patch.object(participants_send, 'get_ask', read_then_cancel)
+
+
+def test_a_cancel_between_the_jobs_read_and_its_sending_stands(world: Any, lambda_context: Any) -> None:
+    ask_id = _ask_to(lambda_context, *EMAILS)
+    with _cancelled_after_the_jobs_read(world, ask_id):
+        run_send_job(lambda_context, world)
+    _nothing_sent_and_all_cancelled(world, lambda_context, ask_id)
+
+
+def test_a_cancel_stands_when_the_job_runs_with_email_off(world: Any, lambda_context: Any) -> None:
+    # (voc-eval's 11:50 note: the cancel comes between the job's read and its email-off check, so it reaches that
+    # branch; what is still queued settles cancelled there too)
+    ask_id = _ask_to(lambda_context, *EMAILS)
+    with patch.dict(os.environ, {'EMAIL_FROM': ''}), _cancelled_after_the_jobs_read(world, ask_id):
+        run_send_job(lambda_context, world)
+    assert ok(lambda_context, 'GET', f'/participants/asks/{ask_id}')['ask']['status'] == 'cancelled'
+    assert world.ses.send_email.call_count == 0
+    assert _statuses(lambda_context, ask_id) == ['cancelled'] * 3

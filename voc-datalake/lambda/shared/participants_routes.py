@@ -2,9 +2,9 @@
 
 Included by ``api/engagement_handler.py`` (voc-engagement-api). Every route is behind
 the main Cognito authorizer: any signed-in app user, except the ADMIN routes
-(settings write, list delete, person erasure) and the reads of lists and people (shared/participants_access.py:
-the deployment's participants are its administrators' to read; part 2 gates the asks' and a project's reads); a
-list's or a person's edit answers the stored row to an administrator only. The resolver below is a Powertools
+(settings write, list delete, person erasure, and by id a member's removal and a person's edit) and the reads of
+lists and people (shared/participants_access.py: the deployment's participants are its administrators' to read;
+part 2 gates the asks' and a project's reads); a list's edit answers the stored row to an administrator only. The resolver below is a Powertools
 ``Router`` named ``app`` so the route tooling (the admin-gate inventory, vulture's
 registered-decorator list) reads it like a handler's own routes.
 """
@@ -21,7 +21,12 @@ from shared.engagement_common import created, id_list, is_id, normalize_email
 from shared.exceptions import NotFoundError, ValidationError
 from shared.legal_basis import required_legal_basis
 from shared.logging import logger, tracer
-from shared.participants_access import may_read_participants, refuse_person_ids, require_participants_reader
+from shared.participants_access import (
+    may_read_participants,
+    refuse_person_ids,
+    require_participants_reader,
+    require_person_ids_reader,
+)
 from shared.participants_asks import asks_of_person
 from shared.participants_erasure import erase_person
 from shared.participants_intake import collect_people
@@ -193,7 +198,7 @@ def post_members(list_id: str):
     admin = may_read_participants(_event())
     body = json_object_body(app)
     refuse_person_ids(_event(), body)
-    intake = collect_people(table, _settings(table), body, created_by=sub, workspace=None, known_first=admin)
+    intake = collect_people(table, _settings(table), body, created_by=sub, workspace=None, reader=admin)
     added = sum(add_member(table, list_id, person_id, sub, workspace=None) for person_id in intake.person_ids)
     logger.info('List members added', extra={'list_id': list_id, 'added': added, 'people_created': intake.created,
                                              'rejected': len(intake.rejected)})
@@ -207,6 +212,8 @@ def post_members(list_id: str):
 @app.delete('/participants/lists/<list_id>/members/<person_id>')
 @tracer.capture_method
 def delete_member(list_id: str, person_id: str):
+    # (the email probes: a removal by a held id, then an ask on the list, would test that id against an address)
+    require_person_ids_reader(_event())
     table = _table()
     require_list(table, _list_id(list_id), workspace=None)
     if remove_member(table, list_id, _person_id(person_id), workspace=None):
@@ -288,6 +295,8 @@ def get_person_route(person_id: str):
 @app.put('/participants/people/<person_id>')
 @tracer.capture_method
 def put_person(person_id: str):
+    # (the email probes: an edit by a held id answered whether it exists, and wrote the deployment's person)
+    require_person_ids_reader(_event())
     body = json_object_body(app)
     if 'email' in body:
         raise ValidationError('email cannot be changed: add the new address as a new person')
@@ -295,11 +304,7 @@ def put_person(person_id: str):
     if not fields:
         raise ValidationError('Nothing to update: send name, company, title, notes or tags')
     item = update_person(_table(), _person_id(person_id), fields, workspace=None)
-    # (the privacy fix, round 1: the stored person, its email and notes among them, is an administrator's to read;
-    # anyone else is answered only what they sent)
-    if may_read_participants(_event()):
-        return {'person': person_view(item)}
-    return {'person': {'person_id': item['person_id'], **fields}}
+    return {'person': person_view(item)}
 
 
 @app.delete('/participants/people/<person_id>')

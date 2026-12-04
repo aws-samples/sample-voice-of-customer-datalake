@@ -70,9 +70,6 @@ ASK_CANCELLED: Final = 'cancelled'
 RCPT_CANCELLED: Final = 'cancelled'
 #: The statuses a cancel may stop; any other is finished.
 CANCELLABLE: Final = frozenset({ASK_QUEUED, ASK_SENDING})
-#: How long a cancelled ask's job may still be settling (a Lambda's longest run): past it, a delete takes the ask
-#: whatever is still queued (a job that never ran, or died after its retries, settles nothing).
-CANCEL_SETTLES_WITHIN: Final = timedelta(minutes=15)
 #: The kind of a deleted ask's ``AUDIT#delete`` record (``delete_audit.record_delete_once``): who deleted it, when,
 #: who sent it and its counts; nothing it said or to whom.
 ASK_DELETE_KIND: Final = 'participant_ask'
@@ -196,20 +193,6 @@ def cancel_ask(table: Any, ask_id: str, cancelled_by: str) -> bool:
                                    ':by': cancelled_by})
 
 
-def settled_or_stale(ask: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], now: datetime) -> bool:
-    """Whether a finished or cancelled ask may be deleted: a sent or failed one always (its job is done), a cancelled
-    one once nothing is still queued, or once its job can no longer be settling (``CANCEL_SETTLES_WITHIN``)."""
-    if ask.get('status') != ASK_CANCELLED:
-        return True
-    if not any(row.get('status') == RCPT_QUEUED for row in rows):
-        return True
-    cancelled_at = str(ask.get('cancelled_at') or '')
-    try:
-        return now - datetime.fromisoformat(cancelled_at.replace('Z', '+00:00')) > CANCEL_SETTLES_WITHIN
-    except ValueError:
-        return False
-
-
 def is_cancelled(table: Any, ask_id: str) -> bool:
     """Whether the ask was cancelled (or is gone), read strongly consistent: the send job asks before each email, and
     stops for either."""
@@ -226,15 +209,9 @@ def cancel_queued(table: Any, ask_id: str) -> int:
                for row in rows if row.get('status') == RCPT_QUEUED)
 
 
-def mark_sending(table: Any, ask_id: str) -> bool:
-    """Mark an ask ``sending`` unless it was cancelled meanwhile (a cancel between the job's read and this write must
-    stand); False then."""
-    return finish_ask(table, ask_id, ASK_SENDING)
-
-
 def finish_ask(table: Any, ask_id: str, status: str) -> bool:
     """Set the ask's ``status`` (the job's ``sending``, or a sent ask's final one) unless it was cancelled meanwhile (a
-    cancel always stands); False then."""
+    cancel between the job's read and this write, or after its last send, always stands) or deleted; False then."""
     return conditional_write(table.update_item, Key=ask_key(ask_id), UpdateExpression='SET #s = :s, updated_at = :now',
                              ConditionExpression='attribute_exists(pk) AND #s <> :c',
                              ExpressionAttributeNames={'#s': 'status'},
@@ -244,7 +221,8 @@ def finish_ask(table: Any, ask_id: str, status: str) -> bool:
 def delete_ask(table: Any, ask: Mapping[str, Any], rows: Sequence[Mapping[str, Any]],
                actor: Mapping[str, str]) -> int:
     """Delete a finished or cancelled ask: its META, every recipient row, each recipient's mirror and each recipient's
-    RESPONSE token (so a later form answer is no longer attributed to it), after its record in ``AUDIT#delete``
+    RESPONSE token (so a later form answer is no longer attributed to it; a token a cancelled ask's job minted after
+    ``rows`` were read is left, and attributes nothing: ``live_response``), after its record in ``AUDIT#delete``
     (``delete_audit.record_delete_once``, kind ``participant_ask``: who deleted it, when, who sent it, when and for
     which project, and its counts; the audit-row guard keeps it). Every UNSUB token stays: an unsubscribe link already
     sent keeps working. ``rows`` are its recipient rows. The record is written first and only once, so a delete is
@@ -299,6 +277,15 @@ def mint_response_token(table: Any, ask: Mapping[str, Any], person_id: str) -> s
                       ExpressionAttributeValues={':h': token_hash})
     remember_token(table, person_id, token_hash, unsubscribe=False, workspace=None)
     return token
+
+
+def live_response(table: Any, row: Mapping[str, Any]) -> bool:
+    """Whether a RESPONSE token's recipient row is still there (read strongly consistent): a deleted ask's token
+    attributes nothing, also one its job minted while the delete ran (the delete removes the tokens its recipient rows
+    named when it read them, so one put after that read outlives the ask)."""
+    item = table.get_item(Key=recipient_key(str(row['ask_id']), str(row['person_id'])), ConsistentRead=True,
+                          ProjectionExpression='pk').get('Item')
+    return isinstance(item, dict)
 
 
 def mint_unsubscribe_token(table: Any, person_id: str) -> str:
@@ -401,14 +388,15 @@ def claim_send(table: Any, cap: int, sender: str) -> str | None:
     return DAILY_CAP_REFUSAL
 
 
-def charge_sender(table: Any, sender: str) -> None:
-    """Count one recipient against ``sender``'s own cap without sending (the email probes): a capped sender's skipped
-    recipient (an unsubscribed person) is charged as an emailed one is, so the sender's own count, which their next
-    ask meets as ``sender_daily_cap``, never tells who on their list is unsubscribed. The deployment's count is left
-    alone (nothing was sent). At the cap it counts nothing more, as a refused send does."""
+def charge_sender(table: Any, sender: str, cap: int) -> None:
+    """Count one recipient against ``sender``'s own cap and the deployment's ``cap`` without sending (the email
+    probes): a capped sender's skipped recipient (an unsubscribed person) is charged as an emailed one is, so neither
+    count, which their next ask meets as ``sender_daily_cap`` or ``daily_cap``, tells who on their list is
+    unsubscribed. An administrator's ask (no capped sender) is charged nothing: an administrator reads the people. At
+    a cap that count counts nothing more, as a refused send does."""
     if sender:
-        now = _today()
-        _claim(table, _sender_count_key(now.date().isoformat(), sender), PER_SENDER_DAILY_CAP, now)
+        # (the very claim a send makes: both counts or neither, so a refused skip leaves them as a refused send does)
+        claim_send(table, cap, sender)
 
 
 def _give_back(table: Any, sender_key: Mapping[str, str]) -> None:

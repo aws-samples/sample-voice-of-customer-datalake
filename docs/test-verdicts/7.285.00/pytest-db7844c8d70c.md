@@ -1,12 +1,12 @@
 ---
 item: 7.285.00
 test: voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_refused_person_id_writes_nothing_beside_it
-digest: 0d70b577a756b97c926d0db0625f11d668a76f401c67f41997cc2a9a38d57fde
+digest: 169b28fd9e486cc3c6f55675752e96f85263aca5b5a819b810ffdf81be72093d
 verdict: ACCEPT
-evaluator: voc-eval/206
+evaluator: voc-eval/212
 author: voc-lead-3h/b4wland
-sha: 5a0546dd9
-tree: a42ed61be26a1b0d61b5385504a1afbfaf73b617
+sha: d3f02b10e
+tree: 97b4b770cc4a60d89caf9c7f60c896eb9e47d0fb
 checks:
   tests_item: true
   real_path: true
@@ -30,18 +30,18 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-A list's members add refuses person ids only after it has taken the people beside them.
+A members add's person ids are refused only after its members were added.
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/participants_routes.py b/voc-datalake/lambda/shared/participants_routes.py
 --- a/voc-datalake/lambda/shared/participants_routes.py
 +++ b/voc-datalake/lambda/shared/participants_routes.py
-@@ -192,9 +192,9 @@
+@@ -197,9 +197,9 @@
      sub = _sub()
      admin = may_read_participants(_event())
      body = json_object_body(app)
 -    refuse_person_ids(_event(), body)
-     intake = collect_people(table, _settings(table), body, created_by=sub, workspace=None, known_first=admin)
+     intake = collect_people(table, _settings(table), body, created_by=sub, workspace=None, reader=admin)
      added = sum(add_member(table, list_id, person_id, sub, workspace=None) for person_id in intake.person_ids)
 +    refuse_person_ids(_event(), body)
      logger.info('List members added', extra={'list_id': list_id, 'added': added, 'people_created': intake.created,
@@ -54,13 +54,13 @@ diff --git a/voc-datalake/lambda/shared/participants_routes.py b/voc-datalake/la
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py F         [100%]
-voc-datalake/lambda/api/test/test_participants_email_probes.py:214: in test_a_refused_person_id_writes_nothing_beside_it
+voc-datalake/lambda/api/test/test_participants_email_probes.py:210: in test_a_refused_person_id_writes_nothing_beside_it
 E   AssertionError: assert ({'pat@exampl...'', ...}], []) == ({'pat@example.com'}, [], [])
 E     
 E     At index 0 diff: {'sam@example.com', 'pat@example.com'} != {'pat@example.com'}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_refused_person_id_writes_nothing_beside_it
-========================= 1 failed, 1 warning in 0.78s =========================
+========================= 1 failed, 1 warning in 0.75s =========================
 ```
 
 ## Green
@@ -70,19 +70,19 @@ After `participants_routes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.66s =========================
+========================= 1 passed, 1 warning in 0.72s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.67s =========================
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.66s =========================
+========================= 1 passed, 1 warning in 0.69s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,7 +92,9 @@ voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
 - **Tests the item.** A refused person id writes nothing beside it.
 - **Real path.** The real participants routes and the access rule (`participants_access.refuse_person_ids`) through the API handler, the intake and the store, over the suite's in-memory tables; nothing of the rule under test mocked.
 - **Not a tautology.** The expected people, members and links are the test's literals, not values computed.
-- **Fails on the break.** With the break (a list's members add refuses person ids only after it has taken the people beside them), the test fails at its own assertion.
+- **Fails on the break.** With the break (a members add's person ids are refused only after its members were added), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/206 on 7.285.00's landing tree a42ed61b (at 5a0546dd9), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/211 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 738d33ed, at d3f02b10e): its file or one it imports changed (the participants routes, asks and send job of the follow-ups), which moved its digest. The code its earlier break changed moved, so the break is on the same rule at the code's new place. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/212 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 97b4b770, at d3f02b10e): its file changed with voc-lead's landing lint fixes, which moved its digest. The Break, Red and Green above are this run's.

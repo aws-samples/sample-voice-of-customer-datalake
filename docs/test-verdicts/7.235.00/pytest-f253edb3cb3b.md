@@ -1,12 +1,12 @@
 ---
 item: 7.235.00
 test: voc-datalake/lambda/api/test/test_participants_read_gate.py::test_a_persons_edit_answers_the_stored_person_to_an_administrator_only
-digest: 95eabe886329901f783ef66150cb7aa3ebf5eda7d26ec8dece9dd99fcbf490da
+digest: ffc7a7a202cec883e61f1f4dcce2e27d221641ceaf6b149324b01296e4911f8e
 verdict: ACCEPT
-evaluator: voc-eval/208
+evaluator: voc-eval/211
 author: voc-mp-b/author
-sha: 8c628a660
-tree: 98e55fcb20a621bb151551fb3f5bd5656bb1034c
+sha: d3f02b10e
+tree: 738d33edf31b8cb9e9bdf1ca5fad36dcaacad0e5
 checks:
   tests_item: true
   real_path: true
@@ -30,21 +30,20 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-A person's edit answers the stored person to anyone.
+Anyone may edit a person by id (the edit's administrator check dropped).
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/participants_routes.py b/voc-datalake/lambda/shared/participants_routes.py
 --- a/voc-datalake/lambda/shared/participants_routes.py
 +++ b/voc-datalake/lambda/shared/participants_routes.py
-@@ -297,7 +297,7 @@
-     item = update_person(_table(), _person_id(person_id), fields, workspace=None)
-     # (the privacy fix, round 1: the stored person, its email and notes among them, is an administrator's to read;
-     # anyone else is answered only what they sent)
--    if may_read_participants(_event()):
-+    if True:
-         return {'person': person_view(item)}
-     return {'person': {'person_id': item['person_id'], **fields}}
- 
+@@ -296,7 +296,6 @@
+ @tracer.capture_method
+ def put_person(person_id: str):
+     # (the email probes: an edit by a held id answered whether it exists, and wrote the deployment's person)
+-    require_person_ids_reader(_event())
+     body = json_object_body(app)
+     if 'email' in body:
+         raise ValidationError('email cannot be changed: add the new address as a new person')
 ```
 
 ## Red
@@ -52,16 +51,13 @@ diff --git a/voc-datalake/lambda/shared/participants_routes.py b/voc-datalake/la
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_read_gate.py F            [100%]
-voc-datalake/lambda/api/test/test_participants_read_gate.py:144: in test_a_persons_edit_answers_the_stored_person_to_an_administrator_only
-E   AssertionError: assert {'person_id':...ple Air', ...} == {'person_id':...'Example Air'}
+voc-datalake/lambda/api/test/test_participants_read_gate.py:145: in test_a_persons_edit_answers_the_stored_person_to_an_administrator_only
+E   AssertionError: assert (200, None) == (403, 'Partic...by their id.')
 E     
-E     Omitting 2 identical items, use -vv to show
-E     Left contains 11 more items:
-E     {'created_at': '2026-12-04T12:00:00.764986+00:00',
-E      'created_by': 'admin-sub',
-E      'email': 'pat@example.com',
-E      'list_ids': [],...
+E     At index 0 diff: 200 != 403
+E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_participants_read_gate.py::test_a_persons_edit_answers_the_stored_person_to_an_administrator_only
+========================= 1 failed, 1 warning in 0.77s =========================
 ```
 
 ## Green
@@ -71,19 +67,19 @@ After `participants_routes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
+========================= 1 passed, 1 warning in 0.72s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
-========================= 1 passed, 1 warning in 0.76s =========================
+========================= 1 passed, 1 warning in 0.72s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,9 +89,10 @@ voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
 - **Tests the item.** A persons edit answers the stored person to an administrator only.
 - **Real path.** The real engagement handler (`engagement_handler.lambda_handler` and the suite's `call`) over the moto world of the engagement fixtures, with the real participants routes and the real gate; the AST tests read the repository's own route files; nothing of the gate mocked.
 - **Not a tautology.** The expected statuses, refusal and stored rows are the test's literals and the gate's own constant, not values computed.
-- **Fails on the break.** With the break (a person's edit answers the stored person to anyone), the test fails at its own assertion.
+- **Fails on the break.** With the break (anyone may edit a person by id (the edit's administrator check dropped)), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/143 on voc-lead's carry of voc-mp-b's 8b1d68020 as 7.235.00 (tree 30c36c4a, at 1d3340636), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/194 on voc-lead's carry of the email probes as 7.276.00 (tree 74215924, at 33fa45225): its file or one it imports changed (the participants routes' non-administrator answers, and the guard's ratchet for participants_routes.py 25 -> 26), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/208 on voc-lead's carry of voc-mp-e's ask cancel, delete and dry run as 7.287.00 (tree 98e55fcb, at 8c628a660): its file or one it imports changed (the asks' new routes and the guard's ratchets), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/211 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 738d33ed, at d3f02b10e): its file or one it imports changed (the participants routes, asks and send job of the follow-ups), which moved its digest. The code its earlier break changed moved, so the break is on the same rule at the code's new place. The Break, Red and Green above are this run's.

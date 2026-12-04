@@ -1,12 +1,12 @@
 ---
 item: 7.276.00
 test: voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_repeated_address_counts_once_known_or_new
-digest: 0d70b577a756b97c926d0db0625f11d668a76f401c67f41997cc2a9a38d57fde
+digest: 169b28fd9e486cc3c6f55675752e96f85263aca5b5a819b810ffdf81be72093d
 verdict: ACCEPT
-evaluator: voc-eval/206
+evaluator: voc-eval/212
 author: voc-mp-e/author
-sha: 5a0546dd9
-tree: a42ed61be26a1b0d61b5385504a1afbfaf73b617
+sha: d3f02b10e
+tree: 97b4b770cc4a60d89caf9c7f60c896eb9e47d0fb
 checks:
   tests_item: true
   real_path: true
@@ -30,18 +30,18 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-`accepted` counts each mention of an address, a repeated one too.
+`accepted` counts every address sent, a repeated one too, not the distinct ones taken.
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/participants_intake.py b/voc-datalake/lambda/shared/participants_intake.py
 --- a/voc-datalake/lambda/shared/participants_intake.py
 +++ b/voc-datalake/lambda/shared/participants_intake.py
-@@ -107,5 +107,5 @@
+@@ -106,5 +106,5 @@
          taken.add(normalize_email(entry.get('email'))[1])
          if person_id not in intake.person_ids:
              intake.person_ids.append(person_id)
--    intake.accepted = len(set(person_ids)) + len(taken)
-+    intake.accepted = len(set(person_ids)) + len(new_people)
+-    intake.accepted = len(taken)
++    intake.accepted = len(new_people)
      return intake
 ```
 
@@ -50,13 +50,13 @@ diff --git a/voc-datalake/lambda/shared/participants_intake.py b/voc-datalake/la
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py F         [100%]
-voc-datalake/lambda/api/test/test_participants_email_probes.py:89: in test_a_repeated_address_counts_once_known_or_new
+voc-datalake/lambda/api/test/test_participants_email_probes.py:92: in test_a_repeated_address_counts_once_known_or_new
 E   AssertionError: assert (200, {'accep...ejected': []}) == (200, {'accep...ejected': []})
 E     
 E     At index 1 diff: {'accepted': 2, 'rejected': []} != {'accepted': 1, 'rejected': []}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_repeated_address_counts_once_known_or_new
-========================= 1 failed, 1 warning in 0.70s =========================
+========================= 1 failed, 1 warning in 0.73s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `participants_intake.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.67s =========================
+========================= 1 passed, 1 warning in 0.69s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 1.26s =========================
+========================= 1 passed, 1 warning in 0.69s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.76s =========================
+========================= 1 passed, 1 warning in 0.68s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -88,10 +88,12 @@ voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
 - **Tests the item.** A repeated address counts once known or new.
 - **Real path.** The real participants routes (`shared/participants_routes.py`, `participants_ask_routes.py`), the intake, the store and the send's charge through the API handler, over the suite's in-memory tables; nothing of the rule under test mocked.
 - **Not a tautology.** The expected statuses and bodies are the test's literals over its own fixtures (a known and a new address), not values computed.
-- **Fails on the break.** With the break (`accepted` counts each mention of an address, a repeated one too), the test fails at its own assertion.
+- **Fails on the break.** With the break (`accepted` counts every address sent, a repeated one too, not the distinct ones taken), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Re-recorded** by voc-eval/201 on voc-lead's carry of voc-mp-e's 7.276.00 follow-ups as 7.281.00 (tree 02093e81, at 1f718b081): its file and the rules it holds moved (the follow-ups moved the checks before the lookup into the intake). The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/201 on voc-lead's carry of voc-mp-e's 7.276.00 follow-ups as 7.281.00 (tree a27be7a5, at 1f718b081): its file and the rules it holds moved (the follow-ups moved the checks before the lookup into the intake). The Break, Red and Green above are this run's. Recorded again on a27be7a5 after the landing lint fixes in its file (the same breaks).
 - **Re-recorded** by voc-eval/205 on voc-lead's carry of voc-mp-e's person-id refusal as 7.285.00 (tree c4cf51c0, at 5a0546dd9): its file changed (a person id refused to anyone but an administrator), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/206 on 7.285.00's landing tree a42ed61b (at 5a0546dd9): its file changed (the landing review's new test beside it), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/211 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 738d33ed, at d3f02b10e): its file or one it imports changed (the participants routes, asks and send job of the follow-ups), which moved its digest. The code its earlier break changed moved, so the break is on the same rule at the code's new place. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/212 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 97b4b770, at d3f02b10e): its file changed with voc-lead's landing lint fixes, which moved its digest. The Break, Red and Green above are this run's.

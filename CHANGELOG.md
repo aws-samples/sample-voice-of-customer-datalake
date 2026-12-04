@@ -18,6 +18,108 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.289.00] - 2026-12-04
+
+The follow-ups of 7.281.00, 7.282.00, 7.285.00 and 7.287.00: the last two participants routes that took a person id
+from anyone are an administrator's, a non-administrator's skip is charged on the deployment's daily count too, a
+cancelled ask can be deleted at once, and what those releases left behind is taken out.
+
+### Fixed
+
+- **A member's removal and a person's edit by id are an administrator's** (`lambda/shared/participants_routes.py`
+  `delete_member`, `put_person`; `participants_access.py` `require_person_ids_reader`, `PERSON_ID_WRITES_ADMIN_ONLY`):
+  anyone else gets a 403, "…only an administrator can remove or edit people by their id.". A removal by a held id, then
+  an ask on the caller's own list, tested that id against an address; an edit by id answered whether it exists and
+  wrote the deployment's person. No page or tool of a non-administrator calls either (the Participants page's list
+  and person modals are an administrator's). The route inventory reads the new gate (`PERSON_IDS_GATE`) and lists both
+  routes under `ADMIN_ONLY`.
+- **A cancelled ask can be deleted at once** (7.287.00's first-principles f2; `participants_asks.py`
+  `live_response`, `shared/feedback_form_participants.py`): the 15-minute settle window (`CANCEL_SETTLES_WITHIN`,
+  `settled_or_stale`) is gone. A job still running after the delete writes nothing to the ask (every count, settle,
+  token mark and finish was already conditional on its row), and the one write that could still attribute to it, a
+  response token minted while the delete ran, now attributes nothing: a form answer's attribution also reads the token's
+  recipient row (a strongly consistent GetItem, the form's grant already holds it) and drops a token whose row is gone.
+  On the read side, not with a condition on the token's put as first proposed: the delete removes the tokens its
+  recipient rows named when it read them, so a token put after that read outlives the ask whatever the put checks;
+  the token row stays (no address; the person's erasure reaches it through `token_hashes`). One email may still go:
+  the one whose check came just before the delete, as with a cancel; it is in no recipient row and no count but the
+  day's, and the job logs it (`Ask email sent to a recipient no longer queued`, ids only). A queued or sending ask
+  still answers `409 ask_sending` (the route now refuses before reading the recipients).
+- **The job's email-off branch settles a cancel's queued recipients** (7.287.00's q2): a cancel between the job's
+  read and its email-off check stood, but left what was queued `queued`; it settles `cancelled`, as every other branch
+  that meets a cancel does.
+- **A non-administrator's skip is charged on the deployment's count too** (`participants_asks.py` `charge_sender`):
+  on a quiet day near the deployment's cap, `daily_cap` told a skip from a send. The skip makes the very claim a send
+  makes (`claim_send`: both counts or neither), which also ends a skip charged to its sender when the deployment's
+  cap refused it. An administrator's ask is charged only what it sends.
+
+### Changed
+
+- 7.287.00's f4: `participants_send.CANCELLED` (another name of `ASK_CANCELLED`) and `participants_asks.mark_sending`
+  (`finish_ask(…, ASK_SENDING)` by another name) are gone; the job names what they named.
+- 7.285.00's leftovers: `Intake.accepted` counts the addresses taken alone (a non-administrator's ids are refused
+  before the intake), and its docstrings say so; `test_a_person_id_beside_its_own_address_counts_as_beside_another`
+  is deleted, the new refusal test covering it (its entry, accepted and never rejected, leaves the registry with it).
+- 7.281.00's leftovers: the intake's `known_first` is named `reader` (the caller may read the deployment's people),
+  and the list modal holds the administrator's answer type (`AdminAddMembersResult`).
+- 7.282.00's subtraction: the chat never asks the e2e profile (`runtime/run.ts` resolves its model directly,
+  `runtime/loop.ts` asks no profiled fallback), so `UNPROFILED_SURFACES`, `profileForSurface` and `CHAT_SURFACE` are
+  gone. Behaviour-neutral: an e2e user's chat runs on the deployment's model as before. `fallbackChain`'s profile
+  branch stays: its `HAIKU45` is what `lib/test-support/bedrock-grants.ts` reads for the Python surfaces' fallback
+  grant (a follow-up moves that read to `model_config.py`).
+- `docs/participants.md` says so.
+
+### Tests
+
+- Red on d3b11c956 (7.287.00) at their own assertions (for the evaluator to run),
+  `api/test/test_participants_ask_cancel.py`: a cancelled ask deletable at once, its job then writing nothing
+  (`test_a_cancelled_ask_is_deletable_at_once_and_its_job_then_writes_nothing`); a response token minted while its ask
+  was deleted attributing nothing (both the one minted between the delete's read and its run and one after); a
+  delete during a send letting one email go, logged, nothing recreated
+  (`test_a_delete_during_a_send_lets_one_email_go_logs_it_and_recreates_nothing`, red at its log assertion); a cancel
+  between the job's read and its email-off check reaching that branch and settling the queued recipients `cancelled`
+  (voc-eval's 11:50 note; it was never reached; its unaccepted 7.287.00 entry is replaced, registered again).
+- Red on d3b11c956 too, at their own assertions,
+  `api/test/test_participants_email_probes.py`: a member's removal and a person's edit by id refused to anyone but an
+  administrator, an administrator's unchanged; a skipped recipient charged once however often the job meets it (its
+  deployment count included); a skip at the deployment's cap counting nothing, as a refused send
+  (`test_a_skip_at_the_deployments_cap_counts_nothing_as_a_refused_send`: at the sender's cap the old charge counted
+  nothing either, so that case is no red test); the skip test's
+  deployment count.
+- Changed to follow: `test_engagement_participants.py`'s member removal is the administrator's; the route inventory
+  (`test_route_admin_gates.py`) pins the new gate primitive as an admin check; `run.model-profile.test.ts`'s chat case
+  is a run's (green on the base too: part 4 changes no behaviour).
+- `test_participants_ask_cancel.py`, changed to follow: `_ask_delete_records` callers assert its length (a missing
+  or doubled record fails at an assertion: voc-eval's 12:42 note); the cancel between the job's read and its
+  `sending` runs through the job (green before and after: a pin of the branch, mark_sending gone); `a finished ask
+  cannot be cancelled and a sending one cannot be deleted` is retitled
+  `test_a_queued_or_sending_ask_cannot_be_deleted_and_a_finished_one_cannot_be_cancelled` and now tests a sending
+  ask too (q3: it only tested a queued one; green before and after, registered as a pin of both). Their entries,
+  accepted and never rejected, leave the registry with them in this patch, as the s5 entry does: that old title,
+  `test_a_cancelled_ask_whose_job_never_ran_is_deletable_once_its_job_cannot_be_settling` (its meaning flipped: no
+  wait) and `test_whether_a_finished_or_cancelled_ask_may_be_deleted[sent]` (its function is gone).
+- For the evaluator to re-record (their files changed): `test_participants_ask_cancel.py`'s other accepted entries
+  (7.287.00); `test_participants_email_probes.py`'s accepted entries
+  (7.276.00, 7.281.00, 7.285.00), `test_participants_read_gate.py`'s (7.235.00) and `run.model-profile.test.ts`'s
+  (7.282.00). Four of them now assert something else, so their breaks move with them: 7.281.00's skip test (the
+  deployment count 1 → 2), 7.282.00's "leaves the chat…" (a run), 7.235.00's
+  `test_a_persons_edit_answers_the_stored_person_to_an_administrator_only` (anyone else's edit is now a 403 and
+  writes nothing) and 7.287.00's `test_a_cancel_between_the_jobs_read_and_its_sending_stands` (through the job:
+  `mark_sending` is gone).
+
+### Follow-ups
+
+- For anyone but an administrator, a list they name or change must be their own: a members add, the people POST, a
+  project link and the list's own edit (`PUT /participants/lists/{list_id}`), as an ask's already must. Today any
+  signed-in user can add addresses to another's list, which its owner then emails, and rename it: an integrity
+  gap, not only a probe. Its own release next: it moves about ten tests' setup.
+- `fallbackChain`'s profile branch and `PROFILE_FALLBACKS`, once the grant check reads the fallback from
+  `model_config.py`.
+
+**What it is not:** no change to an administrator's routes or answers, or to an e2e user's chat model.
+
+Tenets touched: 1, 4, 6 (TENETS.md).
+
 ## [7.288.00] - 2026-12-04
 
 A mapper whose notes were refused no longer finishes as if it wrote them, a cited path with a leading `/` is read as

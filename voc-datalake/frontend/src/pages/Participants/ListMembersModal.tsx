@@ -15,7 +15,7 @@ import LoadFailed from '../../components/LoadFailed/LoadFailed'
 import { openAssistant } from '../../assistant/store/openAssistant'
 import { participantsApi, participantsKeys } from '../../api/participantsApi'
 import type { NewPersonInput } from '../../api/participantsApi'
-import type { AddMembersResult, ParticipantList, Person } from '../../api/participantsSchema'
+import type { AdminAddMembersResult, ParticipantList, Person } from '../../api/participantsSchema'
 import AddPersonForm from './AddPersonForm'
 import { KindBadge } from './ParticipantBadges'
 import { participantErrorMessage } from './participantErrors'
@@ -72,10 +72,11 @@ export default function ListMembersModal({ list, onClose }: Readonly<{ list: Par
   const { t } = useTranslation('participants')
   const titleId = useId()
   const queryClient = useQueryClient()
-  const [result, setResult] = useState<AddMembersResult | null>(null)
+  // (the page is an administrator's: its answer always carries added / already / created)
+  const [result, setResult] = useState<AdminAddMembersResult | null>(null)
   const add = useMutation({
     mutationFn: (person: NewPersonInput) => participantsApi.addMembers(list.list_id, { people: [person] }),
-    onSuccess: (answer) => setResult(answer),
+    onSuccess: (answer) => setResult('accepted' in answer ? null : answer),
     onSettled: () => queryClient.invalidateQueries({ queryKey: participantsKeys.all() }),
   })
   const addOne = async (person: NewPersonInput): Promise<boolean> => {
@@ -109,8 +110,7 @@ export default function ListMembersModal({ list, onClose }: Readonly<{ list: Par
           <h3 className="text-sm font-medium text-text">{t('lists.addOne')}</h3>
           <AddPersonForm onAdd={addOne} isPending={add.isPending} submitLabel={t('lists.addMember')} />
           {add.isError ? <p role="alert" className="text-sm text-danger">{participantErrorMessage(add.error, t)}</p> : null}
-          {/* (the page is an administrator's, whose answer always carries `added`: anyone else's is never shown here) */}
-          {result === null || 'accepted' in result ? null : <AddResultNotice result={result} />}
+          {result === null ? null : <AddResultNotice result={result} />}
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <button type="button" onClick={askAssistant} className="btn btn-secondary btn-sm">
               <Sparkles size={14} aria-hidden /> {t('lists.addManyAssistant')}

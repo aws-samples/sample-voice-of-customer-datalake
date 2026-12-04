@@ -96,7 +96,8 @@ def test_list_lifecycle_with_members(lambda_context):
     detail = ok(lambda_context, 'GET', f'/participants/lists/{list_id}')
     assert detail['list']['member_count'] == 2
     assert [m['email'] for m in detail['members']] == ['new@acme.example', 'Pat@Example.com']
-    ok(lambda_context, 'DELETE', f'/participants/lists/{list_id}/members/{person["person_id"]}', claims=USER)
+    # (a removal by id is an administrator's: the email probes)
+    ok(lambda_context, 'DELETE', f'/participants/lists/{list_id}/members/{person["person_id"]}')
     assert ok(lambda_context, 'GET', f'/participants/lists/{list_id}')['list']['member_count'] == 1
     renamed = ok(lambda_context, 'PUT', f'/participants/lists/{list_id}', claims=USER, body={'name': 'Paid panel'})
     assert renamed['list']['name'] == 'Paid panel'

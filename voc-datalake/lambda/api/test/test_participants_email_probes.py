@@ -14,7 +14,7 @@ For anyone but a deployment administrator, a known address and a new one get the
   as an emailed one does;
 - a person id is an administrator's to send (a 403 that says so, on a members add, a project link and an ask):
   a list's members and an ask's recipients merge an id with its own address, so a held id would test one;
-- ``accepted`` counts the distinct addresses taken, never merged with each other.
+- ``accepted`` counts the distinct addresses taken.
 An administrator's answers are unchanged: the 409, ``added``/``already``/``created``, the counts.
 """
 from __future__ import annotations
@@ -29,6 +29,9 @@ KNOWN, NEW = 'pat@example.com', 'sam@example.com'
 #: What anyone but an administrator is told for a person id (shared/participants_access.py, word for word).
 IDS_REFUSED = ('Participants are shared across the deployment, so only an administrator can name people by '
                'their id: add them by email instead.')
+#: What anyone but an administrator is told for a member's removal or a person's edit by id (word for word).
+ID_WRITES_REFUSED = ('Participants are shared across the deployment, so only an administrator can remove or edit people by '
+                 'their id.')
 #: An ask's body but for its recipients.
 ASK = {'subject': 'Your opinion', 'message': 'Tell us more.', 'link': {'kind': 'form', 'form_id': 'form-1'}}
 
@@ -115,6 +118,12 @@ def _unsubscribed_pat(world: Any, ctx: Any) -> None:
     world.participants.put_item(Item={**row, 'status': 'unsubscribed'})
 
 
+def _send_counts(world: Any) -> dict[str, int]:
+    """Today's send counts: the deployment's (``COUNT``) and each sender's (``SENDER#{sub}``)."""
+    return {row['sk']: int(row['count']) for row in world.participants.scan()['Items']
+            if row['pk'].startswith('SENDCOUNT#')}
+
+
 def _own_list(ctx: Any, email: str) -> str:
     """The user's own list holding ``email``."""
     mine = ok(ctx, 'POST', '/participants/lists', 201, claims=USER,
@@ -169,19 +178,6 @@ def test_an_ask_naming_another_users_list_is_answered_as_an_unknown_list(lambda_
 
 
 @pytest.mark.usefixtures('world')
-def test_a_person_id_beside_its_own_address_counts_as_beside_another(lambda_context: Any) -> None:
-    # (s5: `accepted` merged an id sent with its own address, so one id and one address told whether they matched)
-    list_id = _known(lambda_context)
-    person_id = ok(lambda_context, 'GET', '/participants/people')['people'][0]['person_id']
-    path = f'/participants/lists/{list_id}/members'
-    own, other = (call(lambda_context, 'POST', path, claims=USER,
-                       body={'person_ids': [person_id], 'people': [{'email': email}]}) for email in (KNOWN, NEW))
-    # (since the person-id refusal, both are its 403, whatever address is beside the id)
-    assert own == other
-    assert own[0] == 403
-
-
-@pytest.mark.usefixtures('world')
 def test_a_person_id_is_refused_to_anyone_but_an_administrator_and_says_why(lambda_context: Any) -> None:
     # (a held id let a caller test an address against it: a list's members and an ask's recipients merge the two)
     list_id = _known(lambda_context)
@@ -221,9 +217,65 @@ def test_a_skipped_recipient_counts_on_the_senders_cap_as_an_emailed_one(world: 
         ok(lambda_context, 'POST', '/participants/asks', 202, claims=USER,
            body={**ASK, 'list_ids': [_own_list(lambda_context, email)]})
     run_send_job(lambda_context, world)
-    counts = {row['sk']: int(row['count']) for row in world.participants.scan()['Items']
-              if row['pk'].startswith('SENDCOUNT#')}
-    assert counts == {'COUNT': 1, f'SENDER#{USER["sub"]}': 2}
+    # (and the deployment's count too, so on a quiet day near its cap `daily_cap` tells a skip from a send no more)
+    assert _send_counts(world) == {'COUNT': 2, f'SENDER#{USER["sub"]}': 2}
+
+
+def _an_ask_to_unsubscribed_pat(world: Any, ctx: Any) -> None:
+    """``_unsubscribed_pat``, then the user's ask to their own list holding Pat."""
+    _unsubscribed_pat(world, ctx)
+    ok(ctx, 'POST', '/participants/asks', 202, claims=USER, body={**ASK, 'list_ids': [_own_list(ctx, KNOWN)]})
+
+
+def test_a_skipped_recipient_is_charged_once_however_often_the_job_meets_it(world: Any, lambda_context: Any) -> None:
+    # (a re-delivered send event runs again over the same recipient: the charge follows the settle, which holds once)
+    from shared.participants_asks import get_ask, recipient_rows
+    from shared.participants_send import Pacer, _send_one
+    _an_ask_to_unsubscribed_pat(world, lambda_context)
+    ask_id = ok(lambda_context, 'GET', '/participants/asks')['asks'][0]['ask_id']
+    ask = get_ask(world.participants, ask_id)
+    assert ask is not None
+    [row] = recipient_rows(world.participants, ask_id)
+    person = world.participants.get_item(Key={'pk': f'PERSON#{row["person_id"]}', 'sk': 'META'})['Item']
+    settings = {'daily_send_cap': 500, 'sender_name': 'Example Air'}
+    for _ in range(2):
+        _send_one(world.participants, ask, row, person, settings, Pacer(10))
+    assert _send_counts(world) == {'COUNT': 1, f'SENDER#{USER["sub"]}': 1}
+
+
+def test_a_skip_at_the_deployments_cap_counts_nothing_as_a_refused_send(world: Any, lambda_context: Any) -> None:
+    # (a skip makes the very claim a send makes: at the deployment's cap neither count moves, as for a refused send;
+    # a skip charged to its sender alone would move the sender's, telling the skip from a refused send)
+    from datetime import UTC, datetime
+
+    from shared.participants_settings import DEFAULT_DAILY_CAP
+    _an_ask_to_unsubscribed_pat(world, lambda_context)
+    day = datetime.now(UTC).date().isoformat()
+    world.participants.put_item(Item={'pk': f'SENDCOUNT#{day}', 'sk': 'COUNT', 'count': DEFAULT_DAILY_CAP})
+    run_send_job(lambda_context, world)
+    # (the sender's claim, given back when the deployment's cap refused it, leaves its row at 0)
+    assert _send_counts(world) == {'COUNT': DEFAULT_DAILY_CAP, f'SENDER#{USER["sub"]}': 0}
+
+
+@pytest.mark.usefixtures('world')
+def test_a_members_removal_and_a_persons_edit_by_id_are_refused_to_anyone_but_an_administrator(
+        lambda_context: Any) -> None:
+    # (a held id was still testable: removed or not from the caller's own list, then an ask on it; and an edit by id
+    # answered whether it exists, writing the deployment's person)
+    list_id = _known(lambda_context)
+    person_id = ok(lambda_context, 'GET', '/participants/people')['people'][0]['person_id']
+    ok(lambda_context, 'POST', f'/participants/lists/{list_id}/members', body={'person_ids': [person_id]})
+    writes = [('DELETE', f'/participants/lists/{list_id}/members/{person_id}', None),
+              ('PUT', f'/participants/people/{person_id}', {'name': 'Someone'}),
+              ('PUT', '/participants/people/per_0000000000000000', {'name': 'Someone'})]
+    for method, path, body in writes:
+        status, answer = call(lambda_context, method, path, claims=USER, **({'body': body} if body else {}))
+        assert (status, answer.get('error')) == (403, ID_WRITES_REFUSED), path
+    detail = ok(lambda_context, 'GET', f'/participants/people/{person_id}')
+    assert (detail['person']['name'], [entry['list_id'] for entry in detail['lists']]) == ('Pat', [list_id])
+    # (an administrator's are unchanged)
+    assert ok(lambda_context, 'PUT', f'/participants/people/{person_id}', body={'name': 'Pat B'})['person']['name'] == 'Pat B'
+    assert ok(lambda_context, 'DELETE', f'/participants/lists/{list_id}/members/{person_id}') == {'success': True}
 
 
 @pytest.mark.usefixtures('world')

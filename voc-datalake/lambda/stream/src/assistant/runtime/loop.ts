@@ -27,7 +27,6 @@ import {
   orderForAttempt,
   recordFallback,
 } from '../../bedrock/model-fallback.js';
-import { CHAT_SURFACE, profileForSurface } from '../../bedrock/model-profile.js';
 import { events, type Emitter } from './emitter.js';
 import { encodeReasoning } from './reasoning.js';
 import { runToolCalls, type PendingApproval } from './tool-calls.js';
@@ -202,11 +201,8 @@ function switchModel(input: LoopInput, models: ModelSelection, modelId: string):
  * model fails, the first model's error is thrown.
  */
 async function runTurn(request: TurnRequest, allowFallback: boolean, models: ModelSelection): Promise<TurnOutcome> {
-  // The e2e profile (bedrock/model-profile.ts) keeps a profiled fallback on its own models. The chat is not
-  // profiled (the owner, 2026-12-04), so this is always none and an e2e user's chat falls back as anyone's does;
-  // it asks the profile's own rule rather than dropping the argument, so the rule lives in one place.
-  const profile = profileForSurface(request.input.ctx.claims['cognito:groups'], CHAT_SURFACE);
-  const ordered = orderForAttempt(fallbackChain(models.modelId, profile));
+  // (the chat is not profiled, the owner 2026-12-04: an e2e user's chat falls back as anyone's does)
+  const ordered = orderForAttempt(fallbackChain(models.modelId));
   const head = ordered.at(0) ?? models.modelId;
   if (head !== models.modelId) recordFallback(models.modelId, head, 'cooldown');
   const failures: Error[] = [];

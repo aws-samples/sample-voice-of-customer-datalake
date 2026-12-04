@@ -49,16 +49,17 @@ describe('the profile model', () => {
     expect(fallbackChain(OPUS55)).toContain(SONNET55);
   });
 
-  it('leaves the chat on the deployment\'s model, and keeps every other surface on Haiku 5.5', () => {
-    // (the surfaces by their literal names: run.ts's 'chat', the plan step's 'agent_worker')
-    expect(profiledModelId(OPUS55, 'e2e', 'chat')).toBe(OPUS55);
+  it('leaves the chat on the deployment\'s model, and keeps every other surface on Haiku 5.5', async () => {
+    // (the chat never asks the profile: its run is on the admin's model; the plan step's surface is profiled)
+    const h = adminPinnedOpus();
+    await run(runBody(), h, claimsWith('e2e'));
+    expect(firstCall(h).modelId).toBe(OPUS55);
     expect(profiledModelId(OPUS55, 'e2e', 'agent_worker')).toBe(HAIKU55);
   });
 
   it('logs one structured line only when a profile applies', () => {
     vi.mocked(console.log).mockClear();
-    expect([profiledModelId(OPUS55, 'users', 'agent_worker'), profiledModelId(OPUS55, 'e2e', 'chat')])
-      .toStrictEqual([OPUS55, OPUS55]);
+    expect(profiledModelId(OPUS55, 'users', 'agent_worker')).toBe(OPUS55);
     expect(console.log).not.toHaveBeenCalled();
     expect(profiledModelId(OPUS55, 'e2e', 'agent_worker')).toBe(HAIKU55);
     expect(console.log).toHaveBeenCalledWith(expect.stringContaining('"model_profile":"e2e"'));

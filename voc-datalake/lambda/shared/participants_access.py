@@ -12,7 +12,8 @@ A write's ``person_ids`` are an administrator's too (``refuse_person_ids``, the 
 deployment's people's, so anyone else names people by their address.
 
 The participants routes call ``require_participants_reader`` as their first statement (shared/participants_routes.py,
-shared/participants_ask_routes.py); its shape is an admin check the route-gate inventory reads
+shared/participants_ask_routes.py), and the two writes by id (a member's removal, a person's edit)
+``require_person_ids_reader``; their shape is an admin check the route-gate inventory reads
 (api/test/test_route_admin_gates.py ``_is_admin_check``, pinned by api/test/test_participants_read_gate.py).
 """
 from __future__ import annotations
@@ -37,6 +38,12 @@ PERSON_IDS_ADMIN_ONLY: Final = (
 )
 
 
+#: What anyone else is told for a member's removal or a person's edit by id (the email probes).
+PERSON_ID_WRITES_ADMIN_ONLY: Final = (
+    'Participants are shared across the deployment, so only an administrator can remove or edit people by their id.'
+)
+
+
 def may_read_participants(event: dict[str, Any]) -> bool:
     """Whether the caller may read the deployment's participants: a deployment administrator."""
     return api.is_admin(event)
@@ -47,6 +54,14 @@ def require_participants_reader(event: dict[str, Any]) -> None:
     (``AuthorizationError``, a 403 with ``PARTICIPANTS_ADMIN_ONLY``)."""
     if not api.is_admin(event):
         raise AuthorizationError(PARTICIPANTS_ADMIN_ONLY)
+
+
+def require_person_ids_reader(event: dict[str, Any]) -> None:
+    """Refuse a write by person id (the id in its path) from anyone but a deployment administrator, with
+    ``PERSON_ID_WRITES_ADMIN_ONLY`` (a 403): a member's removal and a person's edit, whose answers would test a held id. Its
+    shape is an admin check the route-gate inventory reads, as ``require_participants_reader``'s is."""
+    if not api.is_admin(event):
+        raise AuthorizationError(PERSON_ID_WRITES_ADMIN_ONLY)
 
 
 def refuse_person_ids(event: dict[str, Any], body: Mapping[str, Any]) -> None:

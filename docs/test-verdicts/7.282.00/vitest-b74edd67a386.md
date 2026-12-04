@@ -1,12 +1,12 @@
 ---
 item: 7.282.00
 test: voc-datalake/lambda/stream/src/assistant/runtime/run.model-profile.test.ts::the profile model > leaves the chat on the deployment's model, and keeps every other surface on Haiku 5.5
-digest: 1a2020b3fba6def3ddc4eb73c02bec1b5dc4c424a0fe396dc9914973dec9ea0d
+digest: 84b7da54ba2b8d1545231ca03c33351c7d4f6e6cd543996f34aa3d017e3de640
 verdict: ACCEPT
-evaluator: voc-eval/202
+evaluator: voc-eval/211
 author: voc-mp-e/author
-sha: 87d34be8c
-tree: 7afc98981dce3cfc6e60532e652d0d8a78173dc4
+sha: d3f02b10e
+tree: 738d33edf31b8cb9e9bdf1ca5fad36dcaacad0e5
 checks:
   tests_item: true
   real_path: true
@@ -30,56 +30,56 @@ Every run below is this command (the three green runs with `--reporter=verbose` 
 
 ## Break
 
-No surface is profiled: every e2e surface runs on the deployment's models.
+An e2e user's chat runs on the profile's Haiku 5.5.
 
 ```diff
-diff --git a/voc-datalake/lambda/stream/src/bedrock/model-profile.ts b/voc-datalake/lambda/stream/src/bedrock/model-profile.ts
---- a/voc-datalake/lambda/stream/src/bedrock/model-profile.ts
-+++ b/voc-datalake/lambda/stream/src/bedrock/model-profile.ts
-@@ -38,7 +38,7 @@
- 
- /** The profile of that caller on `surface`: none on a surface the profile leaves alone. */
- export function profileForSurface(groups: string | undefined, surface: string): ModelProfile | undefined {
--  return UNPROFILED_SURFACES.has(surface) ? undefined : profileForGroups(groups);
-+  return undefined;
- }
- 
- /** `modelId`, or the profile's model when a profile applies. */
+diff --git a/voc-datalake/lambda/stream/src/assistant/runtime/run.ts b/voc-datalake/lambda/stream/src/assistant/runtime/run.ts
+--- a/voc-datalake/lambda/stream/src/assistant/runtime/run.ts
++++ b/voc-datalake/lambda/stream/src/assistant/runtime/run.ts
+@@ -312,7 +312,7 @@
+   // The chat is not profiled (bedrock/model-profile.ts, the owner 2026-12-04): an e2e test user's chat runs on the
+   // deployment's chat model, as anyone's.
+   const modelId = chatModelForAttachments(
+-    resolveChatModelId(await deps.resolveModel()),
++    String(claims['cognito:groups'] ?? '').includes('e2e') ? 'global.anthropic.claude-haiku-5-5' : resolveChatModelId(await deps.resolveModel()),
+     partsOf(split.user.content).some((part) => part.type !== 'text'));
+   // Packs never change below (only project write tools can be dropped), so the context event goes out first.
+   // (an imported custom model is named by its key, never its ARN: bedrock/custom-models.ts shownModelId)
 ```
 
 ## Red
 
 ```
-     × leaves the chat on the deployment's model, and keeps every other surface on Haiku 5.5 5ms
+     × leaves the chat on the deployment's model, and keeps every other surface on Haiku 5.5 14ms
  Test Files  1 failed (1)
       Tests  1 failed | 17 skipped (18)
  FAIL  src/assistant/runtime/run.model-profile.test.ts > the profile model > leaves the chat on the deployment's model, and keeps every other surface on Haiku 5.5
-AssertionError: expected 'global.anthropic.claude-opus-5-5' to be 'global.anthropic.claude-haiku-5-5' // Object.is equality
-Expected: "global.anthropic.claude-haiku-5-5"
-Received: "global.anthropic.claude-opus-5-5"
- ❯ src/assistant/runtime/run.model-profile.test.ts:55:60
+AssertionError: expected 'global.anthropic.claude-haiku-5-5' to be 'global.anthropic.claude-opus-5-5' // Object.is equality
+Expected: "global.anthropic.claude-opus-5-5"
+Received: "global.anthropic.claude-haiku-5-5"
+ ❯ src/assistant/runtime/run.model-profile.test.ts:56:34
 ```
 
 The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `model-profile.ts` was copied back and compared byte-identical to the staged file:
+After `run.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/assistant/runtime/run.model-profile.test.ts > the profile model > leaves the chat on the deployment's model, and keeps every other surface on Haiku 5.5 2ms
+ ✓ src/assistant/runtime/run.model-profile.test.ts > the profile model > leaves the chat on the deployment's model, and keeps every other surface on Haiku 5.5 12ms
  Test Files  1 passed (1)
       Tests  1 passed | 17 skipped (18)
 ```
 
 ```
- ✓ src/assistant/runtime/run.model-profile.test.ts > the profile model > leaves the chat on the deployment's model, and keeps every other surface on Haiku 5.5 2ms
+ ✓ src/assistant/runtime/run.model-profile.test.ts > the profile model > leaves the chat on the deployment's model, and keeps every other surface on Haiku 5.5 10ms
  Test Files  1 passed (1)
       Tests  1 passed | 17 skipped (18)
 ```
 
 ```
- ✓ src/assistant/runtime/run.model-profile.test.ts > the profile model > leaves the chat on the deployment's model, and keeps every other surface on Haiku 5.5 2ms
+ ✓ src/assistant/runtime/run.model-profile.test.ts > the profile model > leaves the chat on the deployment's model, and keeps every other surface on Haiku 5.5 10ms
  Test Files  1 passed (1)
       Tests  1 passed | 17 skipped (18)
 ```
@@ -90,6 +90,6 @@ After `model-profile.ts` was copied back and compared byte-identical to the stag
 - **Real path.** The real model profile (`bedrock/model-profile.ts`) and the chat runtime (`runtime/run.ts`, `runtime/loop.ts`) over the suite's fake model chain and claims; nothing of the rule under test mocked.
 - **Not a tautology.** The expected texts and states are literals of the test, read from the DOM or the rules'
   answer, not values the code under test computed.
-- **Fails on the break.** With the break (no surface is profiled: every e2e surface runs on the deployment's models), the test fails at its own assertion.
+- **Fails on the break.** With the break (an e2e user's chat runs on the profile's Haiku 5.5), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.

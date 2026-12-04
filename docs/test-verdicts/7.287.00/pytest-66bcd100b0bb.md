@@ -1,12 +1,12 @@
 ---
 item: 7.287.00
 test: voc-datalake/lambda/api/test/test_participants_ask_cancel.py::test_a_cancel_before_the_send_sends_nothing
-digest: 73a24a8525c9a96952642021f907b136a067940b7d3194e25ffcf18079212311
+digest: cf05e6a227d0fb5913db88002b92735e68081ac154277990a75d0edad2bf51bc
 verdict: ACCEPT
-evaluator: voc-eval/209
+evaluator: voc-eval/212
 author: voc-mp-e/author
-sha: 8c628a660
-tree: f94880710f787d8b2a1a597283aa2052781fbc1d
+sha: d3f02b10e
+tree: 97b4b770cc4a60d89caf9c7f60c896eb9e47d0fb
 checks:
   tests_item: true
   real_path: true
@@ -36,14 +36,14 @@ A cancelled ask's job stops without settling its queued recipients cancelled.
 diff --git a/voc-datalake/lambda/shared/participants_send.py b/voc-datalake/lambda/shared/participants_send.py
 --- a/voc-datalake/lambda/shared/participants_send.py
 +++ b/voc-datalake/lambda/shared/participants_send.py
-@@ -210,7 +210,6 @@
+@@ -212,7 +212,6 @@
          return {'status': 'ignored'}
      if ask.get('status') == ASK_CANCELLED:
          # (cancelled before this invocation: whatever is still queued settles cancelled, nothing is sent)
 -        cancel_queued(table, ask_id)
          return {'status': ASK_CANCELLED}
-     if not engagement_config.email_from():
-         # (a cancel meanwhile stands)
+     email_on = bool(engagement_config.email_from())
+     if not finish_ask(table, ask_id, ASK_SENDING if email_on else ASK_FAILED):
 ```
 
 ## Red
@@ -51,13 +51,14 @@ diff --git a/voc-datalake/lambda/shared/participants_send.py b/voc-datalake/lamb
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py F           [100%]
-voc-datalake/lambda/api/test/test_participants_ask_cancel.py:62: in test_a_cancel_before_the_send_sends_nothing
+voc-datalake/lambda/api/test/test_participants_ask_cancel.py:72: in test_a_cancel_before_the_send_sends_nothing
+voc-datalake/lambda/api/test/test_participants_ask_cancel.py:63: in _nothing_sent_and_all_cancelled
 E   AssertionError: assert ['queued', 'queued', 'queued'] == ['cancelled',..., 'cancelled']
 E     
 E     At index 0 diff: 'queued' != 'cancelled'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_participants_ask_cancel.py::test_a_cancel_before_the_send_sends_nothing
-========================= 1 failed, 1 warning in 0.78s =========================
+========================= 1 failed, 1 warning in 0.79s =========================
 ```
 
 ## Green
@@ -67,19 +68,19 @@ After `participants_send.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
-========================= 1 passed, 1 warning in 0.82s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
 ========================= 1 passed, 1 warning in 0.77s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
+========================= 1 passed, 1 warning in 0.75s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
+========================= 1 passed, 1 warning in 0.75s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +94,5 @@ voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/209 on voc-lead's carry of voc-mp-e's ask cancel, delete and dry run as 7.287.00 (tree f9488071, at 8c628a660), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/211 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 738d33ed, at d3f02b10e): its file or one it imports changed (the participants routes, asks and send job of the follow-ups), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/212 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 97b4b770, at d3f02b10e): its file changed with voc-lead's landing lint fixes, which moved its digest. The Break, Red and Green above are this run's.
