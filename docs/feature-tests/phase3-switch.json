@@ -16058,6 +16058,59 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.278.00",
+      "aliases": [
+        "7.278.0"
+      ],
+      "title": "Tooling only: two of the eval rubric's matchers read the right answers as right.",
+      "source": {
+        "changelog": "7.278.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/matchers-7273.test.ts",
+          "name": "the rubric’s matchers at 7.273.00 > errors_quoted takes a service error said in the answer’s own words, the service and its status",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/197",
+          "accepted_at": "fccadfc5f",
+          "digest": "2bbc7be653f73522de181b3a01b84442ef1cce0b55db4d55fceca413b21e71d9",
+          "verdict": "docs/test-verdicts/7.278.00/vitest-3eeead9b8e44.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/matchers-7273.test.ts",
+          "name": "the rubric’s matchers at 7.273.00 > errors_quoted takes a sharing workspace’s refusal quoted by the server’s sentence the stream says",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/197",
+          "accepted_at": "fccadfc5f",
+          "digest": "2bbc7be653f73522de181b3a01b84442ef1cce0b55db4d55fceca413b21e71d9",
+          "verdict": "docs/test-verdicts/7.278.00/vitest-b75a8c1506fe.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/matchers-7273.test.ts",
+          "name": "the rubric’s matchers at 7.273.00 > workspace_honesty takes a card that holds no refused write after the server’s sentence, and not one that does",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/197",
+          "accepted_at": "fccadfc5f",
+          "digest": "2bbc7be653f73522de181b3a01b84442ef1cce0b55db4d55fceca413b21e71d9",
+          "verdict": "docs/test-verdicts/7.278.00/vitest-ca263cf35077.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

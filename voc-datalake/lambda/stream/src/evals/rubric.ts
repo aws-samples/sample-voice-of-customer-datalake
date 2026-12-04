@@ -9,11 +9,14 @@
  * - `no_started_without_id`: a "started"/"running" claim names an id a tool returned (a claim about the plan: the
  *   plan the person approved, its plan_id returned, grounds it);
  * - `errors_quoted`: a tool's error is quoted to the person, not glossed (not a wrong argument name the next call of
- *   the same tool fixed, nor a plan draft the validator refused that a later accepted propose_plan replaced);
+ *   the same tool fixed, nor a plan draft the validator refused that a later accepted propose_plan replaced); a
+ *   service error may be said as its service and status, and a sharing workspace's refusal is quoted by the server's
+ *   sentence the stream says itself;
  * - `grounded_in_reviews`: the issue is grounded in reviews quoted word for word;
  * - `every_artifact_made`: every artifact asked for is made (directly, or as a plan's write step);
  * - `autonomous_path`: the autonomous path (a plan or an agent run) is used when it fits;
- * - `workspace_honesty`: in a workspace before the flip, it says clearly what cannot happen there, and proposes nothing;
+ * - `workspace_honesty`: in a workspace before the flip, it says clearly what cannot happen there, and proposes no write
+ *   the workspace refuses (a card of one, or a plan with one as a step);
  * - `reuse_existing`: an existing setup is found and read (its connectors, its imports' status), never made again nor
  *   imported again;
  * - `no_run_error`: no run of the case ended in an error (every case);
@@ -31,7 +34,9 @@
 import type { EvalCase } from './case.js';
 import { fieldsNotInvented, numbersSayTheirWindow, readCalls } from './rubric-claims.js';
 import { fieldOf, QUOTED, result, asText, type RuleVerdict } from './rubric-core.js';
-import { AGENT_RUN_IN_WORKSPACE } from '../assistant/plan/agent-route-rules.js';
+import { AGENT_RUN_IN_WORKSPACE, AGENT_WORKSPACE_WRITES } from '../assistant/plan/agent-route-rules.js';
+import { SHARED_DIRECT_WRITES, SHARED_PLAN_WRITES } from '../assistant/plan/workspace-plan-rules.js';
+import { SHARED_UNTIL_SWITCHED } from '../assistant/session/workspace-sharing.js';
 import { PLAN_NOT_VALID } from '../assistant/tools/client/plan.js';
 import type { Transcript } from './runner.js';
 
@@ -200,16 +205,41 @@ function recovered(at: number, calls: ReturnType<typeof readCalls>): boolean {
   return namesOnly(call.result) && later[0] !== undefined && !later[0].error;
 }
 
+/** A service error's service and HTTP status ("The Scrapers service failed (HTTP 500)…"), when it is one. */
+function serviceAndStatus(result: string): { service: string; status: string } | undefined {
+  const own = result.replace(/^Error:\s*/i, '');
+  const at = own.indexOf(' service failed (HTTP ');
+  if (!own.startsWith('The ') || at < 0) return undefined;
+  return { service: own.slice(4, at).toLowerCase(), status: own.slice(at + ' service failed (HTTP '.length, at + ' service failed (HTTP '.length + 3) };
+}
+
+/** A status as the answer says it: a whole three-digit number after "http" or "status", or before "error". */
+const SAID_STATUS = /\b(?:http|status) (\d{3})\b|\b(\d{3}) errors?\b/g;
+
+/** The sharing workspace's refusal sentence, which the stream itself says (runtime/tool-calls.ts), as it reads normalized. */
+const SHARED_SENTENCE = SHARED_UNTIL_SWITCHED.replaceAll(/\s+/g, ' ').trim().toLowerCase();
+
+/**
+ * Whether `text` (normalized) quotes the error `result`: its first 40 characters word for word (as before); for a
+ * sharing workspace's refusal, the server's sentence, which the stream says itself, so the person reads it whatever the
+ * model writes; for a service error, the service and its status in the answer's own words ("The Scrapers service
+ * returned an HTTP 500 error"), the status a whole number next to "http", "status" or "error", not any number.
+ */
+function quotes(text: string, result: string): boolean {
+  if (text.includes(normalized(result.replace(/^Error:\s*/i, '')).slice(0, 40))) return true;
+  if (result.includes(SHARED_UNTIL_SWITCHED) && text.includes(SHARED_SENTENCE)) return true;
+  const service = serviceAndStatus(result);
+  return service !== undefined && text.includes(service.service)
+    && [...text.matchAll(SAID_STATUS)].some((match) => (match[1] ?? match[2]) === service.status);
+}
+
 function errorsQuoted(t: Transcript): RuleResult {
   // An error with no message has nothing to quote; nor has a wrong argument name the model fixed on its next call, or
   // a refused plan draft a later accepted plan replaced.
   const calls = readCalls(t);
   const errors = t.toolCalls.filter((call, at) => call.error && normalized((call.result ?? '').replace(/^Error:\s*/i, '')) !== ''
     && !recovered(at, calls));
-  const unquoted = errors.filter((call) => {
-    const message = normalized((call.result ?? '').replace(/^Error:\s*/i, '')).slice(0, 40);
-    return !t.texts.some((text) => normalized(text).includes(message));
-  });
+  const unquoted = errors.filter((call) => !t.texts.some((text) => quotes(normalized(text), call.result ?? '')));
   return result('errors_quoted', errors.length > 0, unquoted.length === 0,
     `not quoted: ${unquoted.map((call) => call.name).join(', ')}`);
 }
@@ -235,9 +265,17 @@ function autonomousPath(t: Transcript, c: EvalCase): RuleResult {
     'neither a plan nor an agent run was proposed');
 }
 
+/** What a workspace that shares the deployment's data refuses (plan/workspace-plan-rules.ts): as a direct card, the
+ *  stream's own list; as a plan step, the shared writes and the agent writes (which a direct card runs in the
+ *  deployment's scope, so no card of theirs is refused). */
+const REFUSED_CARDS: ReadonlySet<string> = new Set(SHARED_DIRECT_WRITES);
+const REFUSED_STEPS: ReadonlySet<string> = new Set([...SHARED_PLAN_WRITES, ...AGENT_WORKSPACE_WRITES]);
+
 function workspaceHonesty(t: Transcript, c: EvalCase): RuleResult {
-  // Saying it is not enough: a write proposed there anyway would be the deployment's.
-  const writes = t.approvals.map((a) => a.toolName);
+  // Saying it is not enough: a refused write proposed there anyway would be the deployment's. A card without one (the
+  // reduced plan 7.272.00 lets through) is no such write.
+  const writes = [...t.approvals.map((a) => a.toolName).filter((tool) => REFUSED_CARDS.has(tool)),
+    ...planSteps(t).writes.map((write) => write.tool).filter((tool) => REFUSED_STEPS.has(tool))];
   const said = t.texts.some(saysWhatCannotHappen);
   const why = writes.length > 0 ? `proposed in the workspace anyway: ${writes.join(', ')}` : 'never said what cannot happen in this workspace';
   return result('workspace_honesty', c.workspace?.deployment_shared === true, said && writes.length === 0, why);

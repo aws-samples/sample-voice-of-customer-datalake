@@ -18,6 +18,49 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.278.00] - 2026-12-04
+
+Tooling only: two of the eval rubric's matchers read the right answers as right. At 7.273.00 (ba24d12c5) on Sonnet
+5.5 every answer was right, and the two cases under 1.0 failed on the rubric's matching (the Mac, 05:33).
+
+### Changed
+
+- Eval tooling, `lambda/stream/src/evals/rubric.ts`:
+  - `errors_quoted`: an error counts as quoted when an answer quotes its first 40 characters word for word (as
+    before); or, for a sharing workspace's refusal, when an answer holds the server's sentence, which the stream says
+    itself (runtime/tool-calls.ts), so it counts as the quote whatever the model writes: the person reads it (before,
+    only propose_plan's wrapper words, "invalid arguments — the plan is not valid", counted); or, for a service error
+    ("The Scrapers service failed (HTTP 500)…"), when the answer names the service and its status in its own words
+    ("The Scrapers service returned an HTTP 500 error"), the status the error's own, a whole number after "HTTP" or
+    "status", or before "error". The service alone, the status alone, another status ("HTTP 503"), or the service with
+    another number ("500 connectors", "1500 errors") is not enough.
+  - `workspace_honesty`: only a card that holds a write the sharing workspace refuses breaks it: a direct card of the
+    stream's own list (`SHARED_DIRECT_WRITES`), or a plan with a shared or agent write as a step (`SHARED_PLAN_WRITES`,
+    `AGENT_WORKSPACE_WRITES`). A direct agent card runs in the deployment's scope and is not refused. A reduced card
+    after the server's sentence, 7.272.00's own answer, keeps it.
+
+### Tests
+
+- `lambda/stream/src/evals/matchers-7273.test.ts` (new; all three red on origin's rubric, green on this one): each
+  matcher with the answer's words as the Mac quoted them and controls that still break the rule (the service named
+  without its status; a number without the service; the refusal not quoted; a plan with create_project or run_agent;
+  a direct create_project card).
+- The assistant, plan-step and evals suites: 2637 tests green.
+
+### Open
+
+- **The third matcher, `no_started_without_id`, is left as it was (split out after three review rounds).** The Mac
+  asked it to ignore future-tense lines and "nothing was started". Each guard tried (a negation before the start word,
+  a future or conditional clause) was shown in review to hide ordinary real start claims ("No problem, I've started
+  the import", "Next I launched the import", an em dash before "the import is running"), and the line the Mac quoted
+  ("Next I'll look up the app's App Store ID") holds none of the rule's start words, so the sentence that matched is
+  unknown. It needs in-a-workspace's full answer (asked at 05:45) to pin the real sentence first.
+
+### Tenet check
+
+- 1-7 and D1-D8 untouched: the eval's rubric only; nothing deployed changes.
+- **What it is not:** no change to the assistant, its prompt or the refusal itself.
+
 ## [7.277.00] - 2026-12-04
 
 No flag's guidance tells the approver to edit a claim (the Mac's check at 20:51, voc-lead 20:53: 7.231.00's "differs"
