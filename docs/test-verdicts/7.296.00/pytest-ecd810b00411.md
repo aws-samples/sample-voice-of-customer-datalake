@@ -1,12 +1,12 @@
 ---
 item: 7.296.00
 test: voc-datalake/lambda/api/test/test_validation_routes_workspace.py::test_a_prd_only_b_holds_is_refused_in_a_as_one_that_exists_nowhere
-digest: 13deb85b8d809a54843ed75cea80ad0471974aa10812edf97a6e03a7366f4138
+digest: 000fe1dc34ed118c1d2118ccffe175883c9db83ecccf4383cb13854a59ac2851
 verdict: ACCEPT
-evaluator: voc-eval/222
+evaluator: voc-eval/225
 author: voc-mp-h/author
-sha: 5ab4a9878
-tree: 1b1d6f80e7f58a0fa0869cabc8b8083abe34a2af
+sha: dd26f0997
+tree: 65319a228d7b03d2917e76c9ae9bd02d8ce6e3ad
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A named PRD is not looked up before the criteria job starts (any id is taken).
 diff --git a/voc-datalake/lambda/shared/project_validation_routes.py b/voc-datalake/lambda/shared/project_validation_routes.py
 --- a/voc-datalake/lambda/shared/project_validation_routes.py
 +++ b/voc-datalake/lambda/shared/project_validation_routes.py
-@@ -278,7 +278,7 @@
+@@ -273,7 +273,7 @@
      if prd_id is not None:
          if not isinstance(prd_id, str):
              raise ValidationError('prd_document_id must be a document id')
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/shared/project_validation_routes.py b/voc-datal
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_validation_routes_workspace.py F       [100%]
-voc-datalake/lambda/api/test/test_validation_routes_workspace.py:191: in test_a_prd_only_b_holds_is_refused_in_a_as_one_that_exists_nowhere
+voc-datalake/lambda/api/test/test_validation_routes_workspace.py:193: in test_a_prd_only_b_holds_is_refused_in_a_as_one_that_exists_nowhere
 E   AssertionError: assert (202, (202, {...: 'pending'})) == (404, (202, {...: 'pending'}))
 E     
 E     At index 0 diff: 202 != 404
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_validation_routes_workspace.py::test_a_prd_only_b_holds_is_refused_in_a_as_one_that_exists_nowhere
-========================= 1 failed, 1 warning in 1.01s =========================
+========================= 1 failed, 1 warning in 1.07s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `project_validation_routes.py` was copied back and compared byte-identical
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_validation_routes_workspace.py .       [100%]
-========================= 1 passed, 1 warning in 0.94s =========================
+========================= 1 passed, 1 warning in 1.01s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_validation_routes_workspace.py .       [100%]
-========================= 1 passed, 1 warning in 0.89s =========================
+========================= 1 passed, 1 warning in 1.02s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_validation_routes_workspace.py .       [100%]
-========================= 1 passed, 1 warning in 0.90s =========================
+========================= 1 passed, 1 warning in 1.02s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,5 @@ voc-datalake/lambda/api/test/test_validation_routes_workspace.py .       [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/222 on voc-lead's carry of voc-mp-h's 3h-S3c slices as 7.296.00 (tree 1b1d6f80, at 5ab4a9878), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/224 on voc-lead's carry of voc-mp-g's 3h-S7 slices (7.297.00-7.299.00; tree 7074298d, at dd26f0997): its file changed (the prototypes' pins, store and delete take their workspace; the ratchets' counts), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/225 on voc-lead's carry of voc-mp-g's 3h-S7 slices (7.297.00-7.299.00; tree 65319a22, at dd26f0997): its file changed (the prototypes' pins, store and delete take their workspace; the ratchets' counts), which moved its digest. The Break, Red and Green above are this run's.

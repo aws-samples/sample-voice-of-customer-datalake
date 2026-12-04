@@ -297,7 +297,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # persona generation, its part later, and the avatars' assist, 3h-S6) name None where the wrapper did before.
     # 3h-S8, the second half of part 5: -2 accessor calls, the persona generation's (its names-to-avoid read and its
     # avatar) take its job's scope.
-    'lambda/api/projects.py': (3, {'batch': 3, 'copy_object': 1, 'get_aggregates_table': 1, 'get_feedback_table': 1, 'get_jobs_table': 1, 'get_projects_table': 1, 'meta.client': 2, 'project accessor(workspace=None)': 10, 'transact': 2}),
+    # 3h-S7 part 2b (7.299.00): -1 accessor call, a prototype's delete takes its workspace.
+    'lambda/api/projects.py': (3, {'batch': 3, 'copy_object': 1, 'get_aggregates_table': 1, 'get_feedback_table': 1, 'get_jobs_table': 1, 'get_projects_table': 1, 'meta.client': 2, 'project accessor(workspace=None)': 9, 'transact': 2}),
     # 3h-S1b: +2 accessor calls, the job row (`create_job` in `_started_job`) and the project assist
     # (`assist_jobs.start`). 3h-S8, part 1: -1, the job row (`create_job`) takes the request's scope; part 2: -1,
     # the project assist's start (`assist_jobs.start`) takes it too; part 3: -2, a document's persona review and

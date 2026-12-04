@@ -4,8 +4,8 @@
 ``DELETE /projects/{id}/documents/{document_id}`` and ``DELETE /projects/{id}/personas/{persona_id}`` take the
 request's scope from the projects API's middleware and pass its workspace to api/projects.py ``delete_document`` and
 ``delete_persona``: the row, the project's counter, an unmanaged document's saved revisions, the persona's avatar
-objects, the documents that cited what went and the ``AUDIT#delete`` row are the workspace's. A prototype's delete
-stays refused in a workspace by name until the prototype builder moves (3h-S7). Until the flip (3h-S12) ``RESOLVE`` is
+objects, the documents that cited what went and the ``AUDIT#delete`` row are the workspace's; a prototype's HTML
+object too, under ``ws/{ws}/`` (since 3h-S7's part 2b). Until the flip (3h-S12) ``RESOLVE`` is
 off, so every delete is the deployment's, exactly as before (pinned below).
 
 The cases build on test_decision_routes_workspace.py's world: two workspaces, A and B, each with a project holding
@@ -184,16 +184,28 @@ def test_a_members_persona_delete_removes_their_workspaces_persona_and_avatar_on
     assert [_item(world, pk, sk) for pk in (PK_B, PK_DEP) for sk in ('PERSONA#pe1', 'DOC#cites', 'META')] == others
 
 
-def test_a_prototypes_delete_is_refused_in_a_workspace_by_name_and_deletes_nothing(world):
-    """A prototype's HTML is the prototype builder's (3h-S7): its delete stays refused in a workspace."""
-    world.table.put_item(Item={'pk': PK_A, 'sk': 'PROTOTYPE#pr1', 'document_id': 'pr1', 'document_type': 'prototype',
-                               'title': 'Proto v1', 'base_title': 'Proto', 'version': 1})
-    before = _rows(world.table)
-    with patch('projects_handler.logger') as log:
-        status, _answer = world('DELETE', f'/projects/{P_A}/documents/pr1', ED, ws=WS_A)
-    assert status == 500
-    assert 'Prototype builder is not per workspace yet' in str(log.exception.call_args)
-    assert _rows(world.table) == before
+def test_a_prototypes_delete_in_a_workspace_removes_its_row_and_its_own_object_only(world, bucket):
+    """3h-S7 part 2b: A's prototype and its HTML under ``ws/{A}/`` go, and the delete's record names A; A's other
+    prototype and its object, and the deployment's prototype of the same ids (its row under A's project id and its
+    unscoped object), stay."""
+    for pk, prefix in ((PK_A, f'ws/{WS_A}/'), (f'PROJECT#{P_A}', '')):
+        world.table.put_item(Item={'pk': pk, 'sk': 'PROTOTYPE#pr1', 'document_id': 'pr1', 'document_type': 'prototype',
+                                   'title': 'Proto v1', 'base_title': 'Proto', 'version': 1})
+        bucket.put_object(Bucket=BUCKET, Key=f'{prefix}prototypes/{P_A}/pr1.html', Body=b'<html></html>')
+    world.table.put_item(Item={'pk': PK_A, 'sk': 'PROTOTYPE#pr0', 'document_id': 'pr0', 'document_type': 'prototype',
+                               'title': 'Other v1', 'base_title': 'Other', 'version': 1})
+    bucket.put_object(Bucket=BUCKET, Key=f'ws/{WS_A}/prototypes/{P_A}/pr0.html', Body=b'<html></html>')
+    status, _answer = world('DELETE', f'/projects/{P_A}/documents/pr1', ED, ws=WS_A)
+    assert status == 200
+    assert _item(world, PK_A, 'PROTOTYPE#pr1') is None
+    assert _item(world, PK_A, 'PROTOTYPE#pr0') is not None
+    assert _item(world, f'PROJECT#{P_A}', 'PROTOTYPE#pr1') is not None
+    keys = [o['Key'] for o in bucket.list_objects_v2(Bucket=BUCKET).get('Contents', [])]
+    assert f'ws/{WS_A}/prototypes/{P_A}/pr1.html' not in keys
+    assert f'ws/{WS_A}/prototypes/{P_A}/pr0.html' in keys
+    assert f'prototypes/{P_A}/pr1.html' in keys
+    assert [(row['kind'], row['target'].get('workspace'), row['target'].get('document_id'))
+            for row in _audit_rows(world)] == [('document', WS_A, 'pr1')]
 
 
 # ── The seam off: production, unchanged ──────────────────────────────────────────────────────────────────────────

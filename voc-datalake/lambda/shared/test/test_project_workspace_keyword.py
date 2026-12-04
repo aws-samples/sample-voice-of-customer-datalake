@@ -250,7 +250,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # `get_project`, its feedback, labels, keys and counted create).
     # -2 net (3h-S7, part 2): the prototype store, the prototype row's read and the signed row take their caller's scope
     # (`prototype_store`, `prototype_document`, `signed_prototype_document`).
-    'lambda/api/projects.py': 16,
+    # -1 (3h-S7, part 2b): a prototype's delete removes its own scope's HTML object (`_delete_prototype_html`).
+    'lambda/api/projects.py': 15,
     # +6 -4 (3h-S1b): the job row (`create_job` in `_started_job`), the project assist (`assist_jobs.start`) and the
     # four decision routes name the deployment; the four `version_html` calls pass their PrototypeStore's
     # `store.workspace` (the S1 follow-up).

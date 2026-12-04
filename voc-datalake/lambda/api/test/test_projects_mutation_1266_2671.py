@@ -1663,7 +1663,8 @@ class TestDeleteDocument:
         persist.assert_called_once_with(table, 'proj-1', [document, OTHER_DOC], workspace=None)
         preserve.assert_not_called()
         # The prototype's HTML clean-up (stood in: it reaches S3) follows a prototype's delete only.
-        assert html.call_args_list == ([call('proj-1', 'd1')] if document['sk'].startswith('PROTOTYPE#') else [])
+        assert html.call_args_list == ([call('proj-1', 'd1', workspace=None)] if document['sk'].startswith('PROTOTYPE#')
+                                       else [])
 
     @pytest.mark.parametrize(('allocation_id', 'preserved'), [
         ('allocation-7', True), ('', False), (7, False),

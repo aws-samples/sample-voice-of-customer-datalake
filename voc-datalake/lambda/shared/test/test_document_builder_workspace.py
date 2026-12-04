@@ -165,9 +165,9 @@ def test_a_workspace_stores_version_lives_under_its_own_keys(table):
     item = prototype_versions.version_from_html(store, PROJECT, source, '<!DOCTYPE html><html><body>A</body></html>',
                                                 allocation_id='job_2', now=STAMP, provenance={'edit_kind': 'edit'})
     own = prototype_pins.scoped_pin_form_id(item['document_id'], workspace=A)
-    assert (item['pk'], item['version'], item[prototype_pins.PIN_FORM_FIELD]) == (project_pk(PROJECT, workspace=A), 2,
-                                                                                  own)
-    keys = [o['Key'] for o in s3.list_objects_v2(Bucket=STORE_BUCKET)['Contents']]
+    row = dict(item)
+    assert (row['pk'], row['version'], row[prototype_pins.PIN_FORM_FIELD]) == (project_pk(PROJECT, workspace=A), 2, own)
+    keys = [o.get('Key') for o in s3.list_objects_v2(Bucket=STORE_BUCKET).get('Contents', [])]
     assert keys == [f'ws/{A.ws}/prototypes/{PROJECT}/{item["document_id"]}.html']
     assert [(row['pk'], row['sk']) for row in pins.scan()['Items']] == [(f'WS#{A.ws}#FEEDBACK_FORM', f'FORM#{own}')]
     assert own in prototype_versions.version_html(s3, STORE_BUCKET, PROJECT, item, workspace=A)

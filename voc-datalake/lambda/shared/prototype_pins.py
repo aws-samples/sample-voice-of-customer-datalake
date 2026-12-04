@@ -135,7 +135,9 @@ def form_id_of(row: Mapping[str, Any]) -> str:
     """A prototype row's pin form id: the one it stores, else (a row made before 3h-S7's store) the deployment's
     ``pin_form_id`` of its document id. Every reader takes it from here, never by recomputing it."""
     stored = row.get(PIN_FORM_FIELD)
-    return stored if is_pin_form_id(stored) else pin_form_id(str(row.get('document_id') or ''))
+    if isinstance(stored, str) and is_pin_form_id(stored):
+        return stored
+    return pin_form_id(str(row.get('document_id') or ''))
 
 
 def is_pin_form_id(value: object) -> bool:

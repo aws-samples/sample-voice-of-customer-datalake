@@ -1,12 +1,12 @@
 ---
 item: 7.126.00
 test: voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_members_document_delete_removes_their_workspaces_document_only
-digest: 6e41c82ae0113f0a0d1a4e822f434b5ef90dca764a5940f310db666ece8216c6
+digest: c13b578175a046187e79ec81f5dc1f77c973c669f8c3ef4b63bb98a48449d896
 verdict: ACCEPT
-evaluator: voc-eval/221
+evaluator: voc-eval/225
 author: voc-mp-d/author
-sha: 2c21dbb4c
-tree: 70fee7cb4fa23d12dc33750fe590d17aa5af61b4
+sha: dd26f0997
+tree: 65319a228d7b03d2917e76c9ae9bd02d8ce6e3ad
 checks:
   tests_item: true
   real_path: true
@@ -38,7 +38,7 @@ The document delete's project key is the deployment's again.
 diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/projects.py
 --- a/voc-datalake/lambda/api/projects.py
 +++ b/voc-datalake/lambda/api/projects.py
-@@ -3465,7 +3465,7 @@
+@@ -3463,7 +3463,7 @@
      if not projects_table:
          raise ConfigurationError('Projects table not configured')
  
@@ -60,7 +60,7 @@ E
 E     At index 0 diff: 404 != 200
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_members_document_delete_removes_their_workspaces_document_only
-========================= 1 failed, 1 warning in 1.14s =========================
+========================= 1 failed, 1 warning in 0.99s =========================
 ```
 
 ## Green
@@ -70,19 +70,19 @@ After `projects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 1.10s =========================
+========================= 1 passed, 1 warning in 0.97s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 1.07s =========================
+========================= 1 passed, 1 warning in 1.01s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 1.04s =========================
+========================= 1 passed, 1 warning in 1.00s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -101,3 +101,5 @@ voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/220 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 8aeb3bca, at 2c21dbb4c): its file or one it imports changed (the projects' switch: the request scope and its fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c): its file or one it imports changed (the projects' switch and its landing fix: the request scope, its refusal's sentence and fixtures), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/224 on voc-lead's carry of voc-mp-g's 3h-S7 slices (7.297.00-7.299.00; tree 7074298d, at dd26f0997): its file changed (the prototypes' pins, store and delete take their workspace; the ratchets' counts), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/225 on voc-lead's carry of voc-mp-g's 3h-S7 slices (7.297.00-7.299.00; tree 65319a22, at dd26f0997): its file changed (the prototypes' pins, store and delete take their workspace; the ratchets' counts), which moved its digest. The Break, Red and Green above are this run's.

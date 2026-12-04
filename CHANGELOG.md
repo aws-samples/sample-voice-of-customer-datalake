@@ -18,6 +18,46 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.299.00] - 2026-12-04
+
+A prototype's delete in a workspace (part 2b of slice 3h-S7 of docs/multi-workspace.md's project plan; no behaviour
+change with the projects' switch off): with the seam's `RESOLVE` off, as in every deployment not built with `-c
+workspacesNative=true` (7.294.00), every delete is the deployment's exactly as before; with it on, a workspace
+prototype's delete removes its own row and HTML object (the grant in Open).
+
+### Changed
+
+- **A prototype's delete is no longer refused in a workspace** (`DELETE /projects/{id}/documents/{document_id}`, a
+  threaded route since 7.126.00): `api/projects.py` `delete_document` deletes the prototype's row in the workspace's
+  project partition, and `_delete_prototype_html` (now with a required `workspace`) every version of its HTML object
+  under `ws/{ws}/prototypes/…`; the deployment's prototype of the same ids, its row and its unscoped object, stay. The
+  pin form stays, as the deployment's does (only the forms page deletes one).
+- Still refused in a workspace: a prototype's Back to vN and duplicate (they move together, with the core routes'
+  suite), the drafts, the walkthrough draft and the build.
+
+### Open
+
+- **Before the switch is turned on for people: the projects role's grant on one workspace id's `ws/{id}/prototypes/*`** (read, write, every
+  version's delete: `lib/stacks/api-projects-lambda.ts` `grantWorkspaceObjects`, `lib/utils/workspace-object-deletes.ts`
+  `TENANT_PREFIXES`, pinned in `customer-data-deletes.test.ts`). Without it a workspace prototype's HTML cannot be
+  written (7.298.00's save) or deleted (this delete leaves it behind, logged; best effort, as a deployment object
+  whose delete fails): a CDK slice of its own, with 3h-S6's serving grants.
+
+### Upgrade notes
+
+- Nothing to do with the projects' switch off (the default): no workspace reaches this route's prototype path. With
+  it on, a workspace prototype's delete needs the grant above (Open): without it the HTML stays, logged.
+
+### Tests
+
+- `lambda/api/test/test_deletes_workspace.py`: the prototype delete's refusal case becomes the case of its delete in A
+  (A's row and A's object go and its record names A; A's other prototype and the deployment's prototype under A's
+  project id, with their objects, stay); red with
+  the refusal put back (500) and with the object deleted in the deployment's scope (A's object left, the deployment's
+  gone); the old case (accepted for 7.126.00) leaves through a retire record. `test_projects_mutation_1266_2671.py`:
+  the HTML delete's call names its scope.
+- The ratchet moves: `LITERAL_NONE` for `api/projects.py` 16 to 15.
+
 ## [7.298.00] - 2026-12-04
 
 A prototype's outline and walkthrough take their workspace, and the prototype store keeps its own (the second part of

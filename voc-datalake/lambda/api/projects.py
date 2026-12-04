@@ -129,6 +129,7 @@ from shared.project_keys import (
     version_partition_key,
 )
 from shared.project_request_scope import is_workspace_member, workspace_members, workspace_role
+from shared.project_rows import project_row
 from shared.project_validation import RUN_TYPE as VALIDATION_RUN_TYPE
 from shared.project_writes import (
     NEW_ROW_CONDITION,
@@ -3413,12 +3414,7 @@ def prototype_document(project_id: str, document_id: str, *, workspace: Workspac
     scope's row of the same ids included)."""
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
-    item = projects_table.get_item(
-        Key={'pk': project_pk(project_id, workspace=workspace), 'sk': f'PROTOTYPE#{document_id}'}, ConsistentRead=True,
-    ).get('Item')
-    if not item:
-        raise NotFoundError('Prototype not found')
-    return item
+    return project_row(projects_table, project_id, f'PROTOTYPE#{document_id}', 'Prototype not found', workspace=workspace)
 
 
 def signed_prototype_document(item: dict, project_id: str, *, workspace: WorkspaceScope | None) -> dict:
@@ -3435,7 +3431,7 @@ def restore_document(project_id: str, document_id: str, version_id: str, body: d
     A prototype's is Back to vN (docs/prototype-builder.md): vN's HTML as a new version
     with its own pin form (shared/prototype_versions.py; the pin forms live in the
     aggregates table), recorded ``edited_by`` ``actor``; refused in a workspace until 3h-S7 moves it with a
-    prototype's delete and duplicate (the store itself is ready since 3h-S7's part 2).
+    prototype's duplicate (the store itself is ready since 3h-S7's part 2).
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
@@ -3459,10 +3455,10 @@ def delete_document(
     """Delete one document of ``workspace``'s project (None: the deployment's) without discarding version-allocation
     history.
 
-    An unmanaged document's saved revisions and a prototype's HTML (every version)
-    go with it; the delete is recorded and the documents that cited it say so
-    (``_after_document_deleted``). A prototype's delete is refused in a workspace before anything is written: its
-    HTML is the prototype builder's (``PROTOTYPE_BUILDER_STORE``, 3h-S7).
+    An unmanaged document's saved revisions and a prototype's HTML (every version, ``workspace``'s object under
+    ``ws/{ws}/`` since 3h-S7's part 2b) go with it; the delete is recorded and the documents that cited it say so
+    (``_after_document_deleted``). A prototype's pin form stays, as the deployment's does (only the forms page
+    deletes one).
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
@@ -3477,8 +3473,6 @@ def delete_document(
         None,
     ))
     sk = _stored_document_sort_key(document)
-    if sk.startswith('PROTOTYPE#'):
-        require_deployment(workspace, PROTOTYPE_BUILDER_STORE)
 
     project_documents = [
         item for item in items
@@ -3599,14 +3593,14 @@ def delete_document(
     return {'success': True}
 
 
-def _delete_prototype_html(project_id: str, document_id: str) -> None:
-    """Best effort: every version of a deleted prototype's HTML object."""
+def _delete_prototype_html(project_id: str, document_id: str, *, workspace: WorkspaceScope | None) -> None:
+    """Best effort: every version of a deleted prototype's HTML object, ``workspace``'s (under ``ws/{ws}/``)."""
     bucket = os.environ.get('RAW_DATA_BUCKET', '')
     if not bucket:
         return
     try:
         refused = delete_every_version(get_s3_client(), bucket,
-                                       prototype_s3_key(project_id, document_id, workspace=None), exact=True)
+                                       prototype_s3_key(project_id, document_id, workspace=workspace), exact=True)
     except Exception:
         logger.exception('Could not delete the HTML of a deleted prototype',
                          extra={'project_id': project_id, 'document_id': document_id})
@@ -3618,10 +3612,10 @@ def _after_document_deleted(
     project_id: str, document_id: str, sort_key: str, *, actor: Mapping[str, str] | None, revisions: bool,
     workspace: WorkspaceScope | None,
 ) -> None:
-    """What follows a committed document delete: its prototype HTML (the deployment's only: refused in a workspace
-    before the delete), the record (naming ``workspace``), the citing documents (``workspace``'s)."""
+    """What follows a committed document delete: its prototype HTML (``workspace``'s object), the record (naming
+    ``workspace``), the citing documents (``workspace``'s)."""
     if sort_key.startswith('PROTOTYPE#'):
-        _delete_prototype_html(project_id, document_id)
+        _delete_prototype_html(project_id, document_id, workspace=workspace)
     target = delete_target(workspace, project_id=project_id, document_id=document_id)
     record_delete(projects_table, kind='document', target=target, actor=actor)
     if revisions:

@@ -54,6 +54,7 @@ from shared.dynamo_values import plain
 from shared.exceptions import ConflictError, NotFoundError, ValidationError
 from shared.logging import tracer
 from shared.project_keys import PROTOTYPE_BUILDER_STORE, project_pk, require_deployment
+from shared.project_rows import project_row
 from shared.project_tables import iter_project_rows
 from shared.prototype_outline import outline_of
 from shared.prototype_pins import pin_form_id
@@ -121,13 +122,7 @@ def _newest(rows: Sequence[Mapping[str, Any]], prefix: str) -> str | None:
     return str(newest['document_id']) if newest else None
 
 
-def _row(table: Any, project_id: str, sort_key: str, missing: str, *, workspace: WorkspaceScope | None
-         ) -> dict[str, Any]:
-    item = table.get_item(Key={'pk': project_pk(project_id, workspace=workspace), 'sk': sort_key},
-                          ConsistentRead=True).get('Item')
-    if not item:
-        raise NotFoundError(missing)
-    return item
+_row = project_row
 
 
 def _personas(rows: Sequence[Mapping[str, Any]], wanted: object) -> list[str]:

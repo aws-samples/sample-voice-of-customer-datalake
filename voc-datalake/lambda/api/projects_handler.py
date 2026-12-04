@@ -310,8 +310,8 @@ BOARD_ROUTES: Final = frozenset({
 
 #: A document's and a persona's delete (3h-S4, part 1): api/projects.py ``delete_document`` and ``delete_persona`` in
 #: the request's scope (the row, the counter, the saved revisions, the avatar objects, the citing documents, the
-#: ``AUDIT#delete`` row naming the workspace). A prototype's delete stays refused in a workspace (3h-S7); the project's
-#: delete waits for its links and jobs (3h-S4, part 2).
+#: ``AUDIT#delete`` row naming the workspace; a prototype's HTML object under ``ws/{ws}/`` since 3h-S7's part 2b). The
+#: project's delete waits for its links and jobs (3h-S4, part 2).
 DELETE_ROUTES: Final = frozenset({('DELETE', _DOC), ('DELETE', _PERSONA)})
 #: A document's comment threads (3h-S5, part 1): the list, a new thread, a reply, resolve and reopen, the marks of
 #: what a saved version addressed and a thread's delete (shared/document_review_routes.py) read and write the series'
