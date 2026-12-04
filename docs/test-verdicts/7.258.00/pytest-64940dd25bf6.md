@@ -1,12 +1,12 @@
 ---
 item: 7.258.00
 test: voc-datalake/lambda/api/test/test_plan_step_shared_rule.py::test_its_flip_is_the_servers
-digest: f627a2be7eece4ec5846cb06e498e15417efd05121a2616e6ad2ac1c993a5b19
+digest: c4d2f425f6939b22094e79e3c9ae4bd113f5e384466b38c38da8da909effed8d
 verdict: ACCEPT
-evaluator: voc-eval/187
+evaluator: voc-eval/220
 author: voc-mp-d/author
-sha: f1af504ab
-tree: 4ae161e0a77cc96d290e0cc6abaebb783a108cf8
+sha: 2c21dbb4c
+tree: 8aeb3bcae0bf64573166ed6c191eedf2101fe1ff
 checks:
   tests_item: true
   real_path: true
@@ -36,15 +36,15 @@ The chat's and the plan step's flip says the deployment is split already (true),
 diff --git a/voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.ts b/voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.ts
 --- a/voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.ts
-@@ -14,7 +14,7 @@
- 
- /** Whether the deployment's rows are split into workspaces yet: LOCKSTEP with lambda/shared/project_request_scope.py
-  *  `RESOLVE` (false until the flip, 3h-S12; the flip changes both in one commit). */
+@@ -15,7 +15,7 @@
+ /** Whether the deployment's shared stores (the people, a board's Promote, the automations) are split into workspaces
+  *  yet: LOCKSTEP with lambda/shared/project_request_scope.py `SHARED_STORES_SPLIT` (false until their own slices; the
+  *  projects' switch, `RESOLVE`, never turns it). */
 -const DEPLOYMENT_RESOLVED = false;
 +const DEPLOYMENT_RESOLVED = true;
  
- /** LOCKSTEP with lambda/shared/workspace_ids.py `DEFAULT_WORKSPACE_SLUG`. */
- const DEFAULT_WORKSPACE_SLUG = 'default';
+ /** Whether the projects are split into workspaces (3h-S12a-1): the deployment's switch, read once at start as
+  *  lambda/shared/project_request_scope.py `RESOLVE` reads it (LOCKSTEP). With it on, a project's create is no shared
 ```
 
 ## Red
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_plan_step_shared_rule.py F             [100%]
-voc-datalake/lambda/api/test/test_plan_step_shared_rule.py:34: in test_its_flip_is_the_servers
+voc-datalake/lambda/api/test/test_plan_step_shared_rule.py:37: in test_its_flip_is_the_servers
 E   AssertionError: assert 'true' == 'false'
 E     
 E     - false
 E     + true
 FAILED voc-datalake/lambda/api/test/test_plan_step_shared_rule.py::test_its_flip_is_the_servers
-========================= 1 failed, 1 warning in 0.40s =========================
+========================= 1 failed, 1 warning in 0.46s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `workspace-sharing.ts` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_plan_step_shared_rule.py .             [100%]
-========================= 1 passed, 1 warning in 0.37s =========================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_plan_step_shared_rule.py .             [100%]
-========================= 1 passed, 1 warning in 0.37s =========================
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_plan_step_shared_rule.py .             [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/api/test/test_plan_step_shared_rule.py .             [100%]
 - **Judged** by voc-eval/172 on voc-lead's carry of voc-mp-d's 61ed27226 + 98c58471e as 7.258.00 (tree 6d907a1f, at c1234825a), the first record of this test.
 - **Re-recorded** by voc-eval/185 on voc-lead's carry of voc-mp-e's 575c6c88f as 7.271.00 (tree a5c8783a, at e6235f5dd): the rule it reads moved to assistant/session/workspace-sharing.ts, so its file changed and its break moved with the constant. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/187 on voc-lead's carry of the workspace release (voc-mp-e's 575c6c88f with its fix) as 7.272.00 (tree 4ae161e0, at f1af504ab): the rule it reads moved to assistant/session/workspace-sharing.ts, so its file changed and its break moved with the constant. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/220 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 8aeb3bca, at 2c21dbb4c): its file or one it imports changed (the projects' switch: the request scope and its fixtures), which moved its digest. The Break, Red and Green above are this run's.

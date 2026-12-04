@@ -1,12 +1,12 @@
 ---
 item: 7.121.00
 test: voc-datalake/lambda/api/test/test_persona_grounding_workspace.py::test_with_the_seam_off_the_pack_is_the_deployments_whatever_the_header
-digest: cc6e22b087b3f17e523f7ecb22601c47794497f2181db6ed09518696c9b27ed3
+digest: c76a32c22f84f37d187d37e6b3fbc5432b82aa241c9680a4808426568e6c06bb
 verdict: ACCEPT
-evaluator: voc-eval/145
+evaluator: voc-eval/221
 author: voc-mp-d/author
-sha: cf863f02f
-tree: 9f0816e9a3b3ec1f07bdce707763b8e956897b28
+sha: 2c21dbb4c
+tree: 70fee7cb4fa23d12dc33750fe590d17aa5af61b4
 checks:
   tests_item: true
   real_path: true
@@ -37,7 +37,7 @@ of the change (tree 0c65aa10 on 6df974e61, `git show :PATH`), on Python 3.15.2. 
 diff --git a/voc-datalake/lambda/shared/project_request_scope.py b/voc-datalake/lambda/shared/project_request_scope.py
 --- a/voc-datalake/lambda/shared/project_request_scope.py
 +++ b/voc-datalake/lambda/shared/project_request_scope.py
-@@ -70,8 +70,6 @@
+@@ -106,8 +106,6 @@
  def project_scope(event: Mapping[str, Any], *, fresh: bool) -> ProjectScope:
      """The request's ``ProjectScope``: ``DEPLOYMENT`` while ``RESOLVE`` is off (today) or the request names no
      workspace; else its resolved workspace and the caller's membership (see the module docstring)."""
@@ -59,7 +59,7 @@ E
 E     At index 0 diff: 404 != 200
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_persona_grounding_workspace.py::test_with_the_seam_off_the_pack_is_the_deployments_whatever_the_header
-========================= 1 failed, 1 warning in 1.07s =========================
+========================= 1 failed, 1 warning in 0.89s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `project_request_scope.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_persona_grounding_workspace.py .       [100%]
-========================= 1 passed, 1 warning in 1.06s =========================
+========================= 1 passed, 1 warning in 0.83s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_persona_grounding_workspace.py .       [100%]
-========================= 1 passed, 1 warning in 1.02s =========================
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_persona_grounding_workspace.py .       [100%]
-========================= 1 passed, 1 warning in 1.03s =========================
+========================= 1 passed, 1 warning in 0.99s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -99,3 +99,5 @@ voc-datalake/lambda/api/test/test_persona_grounding_workspace.py .       [100%]
 - **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/127 on voc-lead's carry of voc-mp-e's c81839e23 as 7.220.00 (tree 88ca6bd6, at 24f3a1e74): its file or one it imports changed (S8-4's suites and fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/220 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 8aeb3bca, at 2c21dbb4c): its file or one it imports changed (the projects' switch: the request scope and its fixtures), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c): its file or one it imports changed (the projects' switch and its landing fix: the request scope, its refusal's sentence and fixtures), which moved its digest. The Break, Red and Green above are this run's.

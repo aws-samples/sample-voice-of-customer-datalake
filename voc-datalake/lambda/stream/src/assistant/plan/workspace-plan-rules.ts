@@ -18,21 +18,25 @@
  * @module assistant/plan/workspace-plan-rules
  */
 import { DEPLOYMENT_AUTOMATION_CREATES } from '../../plan-step/deployment-shared.js';
-import { SHARED_UNTIL_SWITCHED } from '../session/workspace-sharing.js';
+import { PROJECTS_RESOLVED, SHARED_SENTENCE } from '../session/workspace-sharing.js';
 import type { AssistantRunContext } from '../types.js';
 import { workspaceAgentErrors } from './agent-route-rules.js';
 import type { VocPlan } from './schema.js';
 
-/** The plan writes a sharing workspace refuses (each a plan write tool): a project's create, and the automation creates
- *  the plan step refuses at run time (plan-step/deployment-shared.ts, the one list). */
-export const SHARED_PLAN_WRITES: readonly string[] = ['create_project', ...DEPLOYMENT_AUTOMATION_CREATES];
+/** The plan writes a sharing workspace refuses (each a plan write tool): a project's create while the projects' switch
+ *  is off (3h-S12a-1: on, the project is the workspace's), and the automation creates the plan step refuses at run
+ *  time (plan-step/deployment-shared.ts, the one list). */
+export function sharedPlanWrites(projects: boolean): readonly string[] {
+  return [...(projects ? [] : ['create_project']), ...DEPLOYMENT_AUTOMATION_CREATES];
+}
+export const SHARED_PLAN_WRITES: readonly string[] = sharedPlanWrites(PROJECTS_RESOLVED);
 
 /** The direct (card) writes it refuses: the plan's, and the participant writes that are never plan steps. */
 export const SHARED_DIRECT_WRITES: readonly string[] = [...SHARED_PLAN_WRITES, 'create_participant_list', 'add_participants'];
 
 /** What the model reads for a refused step or write: the server's sentence, then what to say. (The stream also says
  *  the sentence itself to the user, once a run, and a later card carries it: runtime/tool-calls.ts.) */
-export const SHARED_REFUSAL = `${SHARED_UNTIL_SWITCHED} Tell the user that this cannot be done in this workspace, and why, `
+export const SHARED_REFUSAL = `${SHARED_SENTENCE} Tell the user that this cannot be done in this workspace, and why, `
   + 'in those words; do not propose it again here.';
 
 /** An agent step's or write's reason in a workspace that shares: the agent rule's, without its fallback (whose project

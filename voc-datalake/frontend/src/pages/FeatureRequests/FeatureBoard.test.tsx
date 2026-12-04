@@ -2,11 +2,15 @@
  * The shared feature-request board: the list and its controls, the new-request form, +1, the
  * deep-linked detail, and who sees the admin controls.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ApiError } from '../../lib/errors'
 import { ADMIN, APP_USER, BOARD_USER, fakeBoard, fixtureRequest, fixtureSupport, renderBoard } from './feature-board-fixtures'
+import { workspacesApi } from '../../api/workspacesApi'
+import type { ServerWorkspace } from '../../api/workspacesApi'
+import { setCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { ACME } from '../../test/workspaceFixtures'
 
 vi.mock('../../api/projectsApi', () => ({
   projectsApi: {
@@ -285,6 +289,30 @@ describe('promoting a request to a project', () => {
 
     await waitFor(() => expect(board.api.promote).toHaveBeenCalledWith('fr_1', 'proj_new'))
     expect(projectsApi.createProject).toHaveBeenCalledWith({ name: 'Single sign-on' })
+  })
+
+  describe('in a workspace that still shares the deployment\'s people (3h-S12a-1: even with its projects split)', () => {
+    beforeEach(() => {
+      setCurrentWorkspace(ACME)
+      const shared: ServerWorkspace = { ...ACME, trial: null, playbook: null, deployment_shared: true,
+        projects_shared: false }
+      vi.spyOn(workspacesApi, 'current').mockResolvedValue(shared)
+    })
+    afterEach(() => {
+      setCurrentWorkspace(null)
+      vi.restoreAllMocks()
+    })
+
+    it('says why up front and keeps Promote off, so no project is made for a Promote the server refuses', async () => {
+      const { user, board, panel } = await openPromotePanel()
+      // (the switch on: every workspace is refused, default too, so the note sends no one there)
+      expect(await panel.findByRole('note')).toHaveTextContent(
+        /^People and agents are shared across the deployment until workspaces are switched on: do this outside a workspace\.$/)
+      await user.selectOptions(panel.getByLabelText('Project'), '__new__')
+      expect(panel.getByRole('button', { name: 'Promote' })).toBeDisabled()
+      expect(projectsApi.createProject).not.toHaveBeenCalled()
+      expect(board.api.promote).not.toHaveBeenCalled()
+    })
   })
 })
 

@@ -1,12 +1,12 @@
 ---
 item: 7.126.00
 test: voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_prototypes_delete_is_refused_in_a_workspace_by_name_and_deletes_nothing
-digest: a920d4c046b65a13dddd630af21e3a877db3d3dc044a236e87e163d18e9feabf
+digest: 6e41c82ae0113f0a0d1a4e822f434b5ef90dca764a5940f310db666ece8216c6
 verdict: ACCEPT
-evaluator: voc-eval/145
+evaluator: voc-eval/221
 author: voc-mp-d/author
-sha: cf863f02f
-tree: 9f0816e9a3b3ec1f07bdce707763b8e956897b28
+sha: 2c21dbb4c
+tree: 70fee7cb4fa23d12dc33750fe590d17aa5af61b4
 checks:
   tests_item: true
   real_path: true
@@ -38,7 +38,7 @@ A prototype's delete is no longer refused in a workspace.
 diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/projects.py
 --- a/voc-datalake/lambda/api/projects.py
 +++ b/voc-datalake/lambda/api/projects.py
-@@ -3473,7 +3473,7 @@
+@@ -3476,7 +3476,7 @@
      ))
      sk = _stored_document_sort_key(document)
      if sk.startswith('PROTOTYPE#'):
@@ -57,7 +57,7 @@ voc-datalake/lambda/api/test/test_deletes_workspace.py F                 [100%]
 voc-datalake/lambda/api/test/test_deletes_workspace.py:194: in test_a_prototypes_delete_is_refused_in_a_workspace_by_name_and_deletes_nothing
 E   assert 200 == 500
 FAILED voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_prototypes_delete_is_refused_in_a_workspace_by_name_and_deletes_nothing
-========================= 1 failed, 1 warning in 1.04s =========================
+========================= 1 failed, 1 warning in 1.13s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `projects.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 0.99s =========================
+========================= 1 passed, 1 warning in 1.00s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 0.99s =========================
+========================= 1 passed, 1 warning in 1.06s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 0.97s =========================
+========================= 1 passed, 1 warning in 1.06s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,5 @@ voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
 - **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/127 on voc-lead's carry of voc-mp-e's c81839e23 as 7.220.00 (tree 88ca6bd6, at 24f3a1e74): its file or one it imports changed (S8-4's suites and fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/220 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 8aeb3bca, at 2c21dbb4c): its file or one it imports changed (the projects' switch: the request scope and its fixtures), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c): its file or one it imports changed (the projects' switch and its landing fix: the request scope, its refusal's sentence and fixtures), which moved its digest. The Break, Red and Green above are this run's.

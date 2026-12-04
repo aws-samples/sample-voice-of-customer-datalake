@@ -18,6 +18,126 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.294.00] - 2026-12-04
+
+3h-S12a-1, the projects' switch: `-c workspacesNative=true` turns the projects seam on for a deployment, off by
+default; a project route not per workspace yet answers a 409 that says so instead of a 500; and the deployment's other
+shared stores keep their own guard, whatever the switch says.
+
+### Added
+
+- **The switch** (`lib/utils/workspaces-native.ts`, applied by `lib/utils/app-aspects.ts`): with
+  `-c workspacesNative=true`, `PROJECTS_RESOLVE=true` on every Lambda, Python and Node alike (a missed reader would
+  stay on the deployment's rows while the others split); off (the default, `false`, absent or empty) it sets nothing,
+  so no deployed template moves; any other value fails the synth, named. `shared/project_request_scope.py` `RESOLVE`
+  is now `resolve_switch(os.environ)`, read once at start: on only for `PROJECTS_RESOLVE` exactly `true` (a typo keeps
+  a deployment on its shared rows). Its readers follow: the projects API, the MCP pin, the boards' room votes, the
+  conductor's plan waits, and the workspaces API's new `projects_shared`. For a deployment born on workspaces or a
+  test deployment (b-) while S12a is built; a deployment that already holds its own projects turns it on only through
+  the migration's cut-over (S12b), which sets the same flag. Give it on every later deploy: one without it turns the
+  seam off again.
+- **The shared stores' own flag** (`project_request_scope.py` `SHARED_STORES_SPLIT`, False): the participants (a new
+  list, adding people, linking them to a project), a board request's Promote and the automations (their calls carry no
+  workspace header until 3g3-ui-agents) are still the deployment's, so their guard no longer reads `RESOLVE`.
+  `refuse_deployment_write_in_workspace` reads `SHARED_STORES_SPLIT`, and so do the workspaces API's
+  `deployment_shared` (the banner, a new automation's refusal) and the stream's copy
+  (`assistant/session/workspace-sharing.ts` `DEPLOYMENT_RESOLVED`, still `false`, LOCKSTEP). A project's create asks
+  that refusal only while `RESOLVE` is off (`api/projects_handler.py`). With the switch on the refusal covers default
+  too (its projects are its own then, and a Promote or a project's participants read the deployment's projects), and
+  `deployment_shared` says so for default. Before, every one of them read `RESOLVE`, so the switch would have let a
+  workspace write people's addresses and automations into the deployment's shared rows.
+- **The assistant follows** (`assistant/session/workspace-sharing.ts` `PROJECTS_RESOLVED`, the same variable and value,
+  LOCKSTEP; `slugSharesDeployment`'s third argument; `assistant/plan/workspace-plan-rules.ts` `sharedPlanWrites`):
+  with the switch on a project's create is no shared write for the chat and the plan step either, and default shares
+  the other stores, as the server says.
+- **`projects_shared`** on `GET /me/workspaces/current` (`workspaces_handler.py`): whether a workspace still shows and
+  writes the deployment's projects (`not RESOLVE` and not default). The web app's new project and its visibility read it
+  (`frontend/src/workspace/sharedUntilSwitched.ts` `useProjectsShared`, `useProjectWriteRefused`; `Projects.tsx`,
+  `EditProjectModal.tsx`, `ProjectSharingModal.tsx`), falling back to `deployment_shared` from a server that does not
+  say. The banner keeps `deployment_shared`: with the switch on, a workspace still shares its people, agents and brief
+  (its words name the projects too: a follow-up). A board request's Promote (`PromotePanel.tsx`) is refused up front
+  where a shared store's write is (`useSharedStoreWriteRefused`, renamed from `useDeploymentWriteRefused`), so a new
+  project is never made for a Promote the server then refuses (its note once the answer says the workspace shares;
+  Promote off while it is coming); a rename keeps the cached `projects_shared` (`WorkspaceNameCard.tsx`).
+
+### Changed
+
+- **A project route not per workspace yet, asked in a workspace** (`api/projects_handler.py` `_request_scope_of`,
+  `not_per_workspace_yet`, `NOT_PER_WORKSPACE_YET_CODE`): a `409` with code `not_per_workspace_yet`, "The projects
+  route {method} {template} is not available inside a workspace yet: it comes with {its slice}." (the slice that
+  brings it, as the lead asked), before anything is
+  read, instead of the `NotPerWorkspaceError` 500. Unreachable with the switch off (no request resolves a workspace),
+  as before; with it on a member reaches the 46 `NOT_YET` routes (3h-S3c, S4, S6, S7) until their slices land. Still a
+  500 with the switch on: a store's own refusal inside a threaded route (a focus group's transcript, a prototype's
+  restore, duplicate or delete: S7) and the boards' API, which refuses any request naming a workspace, its public
+  ballot routes included (`ballots_handler.py` `refuse_a_workspace_middleware`: 3h-S3c, the room votes).
+- **The shared stores' refusal with the switch on** (`project_request_scope.py` `SHARED_IN_EVERY_WORKSPACE`,
+  code `shared_in_every_workspace`; the stream's copy, LOCKSTEP; the web app's `workspaces.sharedInEveryWorkspace` in
+  its nine languages, picked by the code or, up front, by the server's answer): "People and agents are shared across
+  the deployment until workspaces are switched on: do this outside a workspace." Every workspace is refused then,
+  default too, so the switch-off sentence ("... or in the default workspace") would send the person where they
+  already are. With the switch off nothing changes.
+- `docs/deployment.md` (the flag) and `docs/multi-workspace.md` say so.
+
+### Tests
+
+- Red on 7.291.00 (the patch's base) at their own assertions:
+  - `api/test/test_project_routes_workspace.py`: `test_the_switch_is_on_only_for_the_deployments_exact_value` (six
+    cases; at the missing `resolve_switch`), `test_the_switch_is_read_from_the_environment_at_start`, and, changed,
+    `test_a_route_not_threaded_yet_is_refused_in_a_workspace_by_its_slice_and_reads_nothing` (each of the 46 routes:
+    the 409, its code and its words, nothing read or written) and
+    `test_a_company_persona_called_library_is_no_documents_library_route` (the 409);
+  - `api/test/test_shared_until_switched.py`: `test_the_projects_switch_alone_still_refuses_a_shared_stores_write`, and
+    each engagement write refused from a workspace other than default with the switch on too (`[…-switch-on]`), and
+    default refused with it on;
+  - `api/test/test_workspaces_handler.py`: the current workspace's `deployment_shared` and `projects_shared` (five
+    cases, the switch on, default with it on, and the stores split);
+  - `api/test/test_plan_step_shared_rule.py` `test_its_projects_switch_is_the_servers` (new, LOCKSTEP);
+    `stream/src/assistant/plan/workspace-plan-rules.test.ts` (the shared writes without a project's create once the
+    switch is on) and `plan-step/deployment-shared.test.ts` (default shares with it on; the stores' split still ends
+    it);
+  - `frontend/src/pages/FeatureRequests/FeatureBoard.test.tsx`: Promote refused up front in a workspace that shares
+    (no project made, no Promote sent); and, changed, the mock e2e `frontend/e2e/tests/promote-refused.spec.ts` (the
+    note and the button off, the request unmoved);
+  - the switch-on sentence: `test_shared_until_switched.py` (its code and words, default included, and each
+    engagement write's answer), `test_plan_step_shared_rule.py` `test_its_switch_on_sentence_is_the_servers` (new,
+    LOCKSTEP), the web app's `safeError.test.ts` (new case) and the board's note in `FeatureBoard.test.tsx`;
+  - `lib/utils/workspaces-native.test.ts` (new): the flag parsed strictly (off, on, refused and named), every function
+    given the variable with it on and none off, its name and value the Python runtime's (LOCKSTEP);
+    `lib/app-workspaces-native.test.ts` (new): the whole app's synth with the flag, every Lambda of every stack
+    given it.
+- Pins, green before and after: a project's create with the switch on is not refused as shared; the Documents
+  Library and the reviewer routes answer no `not_per_workspace_yet`; the stream copy's lockstep now with
+  `SHARED_STORES_SPLIT`; `test_cross_workspace_routes.py`'s seams-off check also reads the default
+  (`resolve_switch({})`).
+- Re-recorded (their files changed): the accepted entries of `test_project_routes_workspace.py`,
+  `test_shared_until_switched.py`, `test_workspaces_handler.py`, `test_plan_step_shared_rule.py` and
+  `test_cross_workspace_routes.py`. Changed in meaning: the two refusals above (409, not 500), the after-the-flip case
+  (now the shared stores' flag), the current workspace's cases (both fields) and the flip's lockstep (the shared stores'
+  flag).
+- For voc-mp-d: `shared/test/test_migrate_default_script.py`'s `RESOLVE is False` and `migrate_default.py`'s S12a
+  text ("RESOLVE, is still off") no longer witness S12a: the seam can be on. The blocker stays (S12a-2 builds the rest);
+  its witness wants pointing at S12a-2's.
+
+### Follow-ups
+
+- The banner's words (`workspaces.deploymentShared`, `sharedUntilSwitched`) name the projects, which the switch splits.
+- The assistant's evals (`stream/src/evals/rubric.ts`) read the shared writes from the runner's own environment: an
+  eval against a deployment with the switch on still expects a project's create refused.
+- `createWorkspaceSharing`'s answer with the switch on is tested through `slugSharesDeployment` only.
+
+### Upgrade notes
+
+- Nothing to do: off by default, no template changes. To try it on a test deployment, deploy with
+  `-c workspacesNative=true`, and keep it on every later deploy; never on a deployment that holds its own projects
+  before the migration (S12b).
+
+**What it is not:** no route threaded, no row moved, no shared store split (people, a Promote, the automations stay
+the deployment's, refused from a workspace other than default), no deployment born on workspaces yet (S12a-2: its
+first workspace, M0c's empty defaults row, no deployment branch), no migration step.
+
+Tenets touched: 1, 4, 6 (TENETS.md).
+
 ## [7.293.00] - 2026-12-04
 
 Slice 3h-M1b-1 of the migration into `default` (docs/multi-workspace.md): **the migration's dry run counts the row

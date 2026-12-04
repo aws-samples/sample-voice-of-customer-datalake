@@ -45,7 +45,7 @@ import { useRunsNeedingYou, useSkillsToReview } from './orchestrationCounts'
 import type { AgentsView } from './agentsPaths'
 import type { LucideIcon } from 'lucide-react'
 import DeploymentDataNotice from '../../workspace/DeploymentDataNotice'
-import { sharedUntilSwitchedText, useAutomationRefused } from '../../workspace/sharedUntilSwitched'
+import { useAutomationRefused, useSharedRefusalText } from '../../workspace/sharedUntilSwitched'
 
 const VIEW_ICONS: Readonly<Record<AgentsView, LucideIcon>> = {
   agents: Bot, runs: History, skills: GraduationCap, spend: CircleDollarSign, workflows: Workflow, registry: Boxes,
@@ -72,6 +72,7 @@ function CreateAutomationDialog({ onClose }: Readonly<{ onClose: () => void }>) 
   // In a workspace that still shares the deployment's data, a new automation would be the deployment's: refused here
   // (its calls carry no workspace for the server to read until 3g3-ui-agents), said on open, nothing sent.
   const refused = useAutomationRefused()
+  const refusedText = useSharedRefusalText()
   const failed = create.isError ? t('list.createFailed') : undefined
   const submit = (name: string, description: string) => {
     if (refused) return
@@ -87,7 +88,7 @@ function CreateAutomationDialog({ onClose }: Readonly<{ onClose: () => void }>) 
       label={t('fields.name')} maxLength={API_AGENT_LIMITS.maxNameChars}
       description={{ label: t('fields.description'), maxLength: API_AGENT_LIMITS.maxDescriptionChars }}
       saving={create.isPending} blocked={refused}
-      error={refused ? sharedUntilSwitchedText() : failed}
+      error={refused ? refusedText : failed}
       onSave={submit} onClose={onClose} />
   )
 }

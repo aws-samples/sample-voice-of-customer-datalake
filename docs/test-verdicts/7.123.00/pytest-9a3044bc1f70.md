@@ -1,12 +1,12 @@
 ---
 item: 7.123.00
 test: voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_workspace_rows_delete_never_closes_the_deployments_room_vote
-digest: 2ae0c346cb3f3cb87f08a6ba1787b0652775aa65f232552f5629dd9ca7d41dbd
+digest: 703368a3e44b2550e4ea802916ea0996174bc56eb42e2b78012f618c5fded908
 verdict: ACCEPT
-evaluator: voc-eval/145
+evaluator: voc-eval/221
 author: voc-mp-d/author
-sha: cf863f02f
-tree: 9f0816e9a3b3ec1f07bdce707763b8e956897b28
+sha: 2c21dbb4c
+tree: 70fee7cb4fa23d12dc33750fe590d17aa5af61b4
 checks:
   tests_item: true
   real_path: true
@@ -38,7 +38,7 @@ A row's delete closes its room vote in every scope again.
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -4040,7 +4040,7 @@
+@@ -4065,7 +4065,7 @@
      # Its open room vote ends with it (best effort, `shared.voting_session_close`). The room votes are the deployment's
      # (api/ballots_handler.py refuses a request naming a workspace, `ROOM_VOTES_STORE`): a workspace's row has none, and its id must
      # never close the deployment's vote of the same id.
@@ -60,7 +60,7 @@ E
 E     - open
 E     + closed
 FAILED voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_workspace_rows_delete_never_closes_the_deployments_room_vote
-========================= 1 failed, 1 warning in 0.91s =========================
+========================= 1 failed, 1 warning in 1.14s =========================
 ```
 
 ## Green
@@ -70,19 +70,19 @@ After `projects_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.87s =========================
+========================= 1 passed, 1 warning in 1.07s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.88s =========================
+========================= 1 passed, 1 warning in 2.05s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.89s =========================
+========================= 1 passed, 1 warning in 1.11s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -99,3 +99,5 @@ voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
 - **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/127 on voc-lead's carry of voc-mp-e's c81839e23 as 7.220.00 (tree 88ca6bd6, at 24f3a1e74): its file or one it imports changed (S8-4's suites and fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/220 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 8aeb3bca, at 2c21dbb4c): its file or one it imports changed (the projects' switch: the request scope and its fixtures), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c): its file or one it imports changed (the projects' switch and its landing fix: the request scope, its refusal's sentence and fixtures), which moved its digest. The Break, Red and Green above are this run's.

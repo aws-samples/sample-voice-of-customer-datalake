@@ -17,7 +17,7 @@ import {
 } from './editProject'
 import ProjectFormFields from './ProjectFormFields'
 import type { Project } from '../../api/projectTypes'
-import { useDeploymentShared } from '../../workspace/sharedUntilSwitched'
+import { useProjectsShared } from '../../workspace/sharedUntilSwitched'
 
 interface EditProjectModalProps {
   readonly project: Project
@@ -32,7 +32,7 @@ function nameError(draft: EditProjectDraft): string | null {
 
 export default function EditProjectModal({ project, onClose }: EditProjectModalProps) {
   const { t } = useTranslation('projects')
-  const deploymentShared = useDeploymentShared()
+  const deploymentShared = useProjectsShared()
   const titleId = useId()
   const [draft, setDraft] = useState<EditProjectDraft>(() => draftFrom(project))
   const canManage = project.access?.can_manage === true

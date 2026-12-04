@@ -15,6 +15,8 @@
  *      models, but a Claude-only role's (custom-models.ts; a no-op without the key);
  *      then `APP_VERSION` on every Lambda that names voc-aggregates (app-version-env.ts, 7.133.00: the retention
  *      windows' upgrade step reads it);
+ *      then `-c workspacesNative=true`: `PROJECTS_RESOLVE=true` on every Lambda, the projects' switch
+ *      (workspaces-native.ts, 3h-S12a-1; a no-op when off);
  *   4. CDK grant wildcards become the exact actions and index ARNs (exact-grants.ts). Not an aspect: it wraps
  *      the policies that exist when it is called, so call this once, after every stack is built.
  *
@@ -30,6 +32,7 @@ import { applyExactGrants } from './exact-grants';
 import { applyAppVersionEnv } from './app-version-env';
 import { applyInferenceScopeEnv } from './inference-scope';
 import { applyLambdaLogRetention, applyProtectedLogRetention } from './log-retention';
+import { applyWorkspacesNativeEnv } from './workspaces-native';
 
 /** The scopes the rewrites were applied to: a second application over the same constructs would double-wrap. */
 const applied = new WeakSet<IConstruct>();
@@ -56,5 +59,6 @@ export function applyAppAspects(scope: IConstruct, { auditRowTables }: AppAspect
   applyInferenceScopeEnv(scope);
   applyCustomModelsEnv(scope);
   applyAppVersionEnv(scope);
+  applyWorkspacesNativeEnv(scope);
   applyExactGrants(scope);
 }

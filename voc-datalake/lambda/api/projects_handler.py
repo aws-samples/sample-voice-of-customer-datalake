@@ -176,7 +176,6 @@ from shared.project_keys import (
     PROTOTYPE_SK_PREFIX,
     project_id_of,
     project_pk,
-    require_deployment,
 )
 from shared.project_request_scope import DEPLOYMENT, ProjectScope, refuse_deployment_write_in_workspace
 from shared.project_writes import (
@@ -413,7 +412,7 @@ def _family(slice_id: str, *routes: tuple[str, str]) -> dict[tuple[str, str], st
 
 
 #: Every other route of this API, by the 3h slice that moves it (docs/multi-workspace.md, "3h, the switch"). In a
-#: workspace each is refused by name before anything is read (``_request_scope_of``), never served from the
+#: workspace each is refused by name before any project row is read (``_request_scope_of``), never served from the
 #: deployment's rows; the flip (3h-S12) needs this map empty.
 NOT_YET: Final[dict[tuple[str, str], str]] = {
     # The company persona library, the persona copy, the validation and voice.
@@ -476,10 +475,22 @@ def _resolves_its_own_scope(path: str) -> bool:
     return segments[:2] == ['projects', 'library'] or segments[:1] == ['review']
 
 
+#: The 409 of a route not per workspace yet, asked in a workspace (3h-S12a-1): its code, and the answer naming the
+#: route and the slice that brings it.
+NOT_PER_WORKSPACE_YET_CODE: Final = 'not_per_workspace_yet'
+
+
+def not_per_workspace_yet(method: str, template: str) -> str:
+    """The refusal's text for ``(method, template)``: the route and the slice that brings it to a workspace."""
+    return (f'The projects route {method} {template or "(none matched)"} is not available inside a workspace yet: '
+            f'it comes with {NOT_YET.get((method, template), "a later release")}.')
+
+
 def _request_scope_of(raw_event: dict, method: str, path: str, template: str) -> ProjectScope:
-    """The request's scope (shared/project_request_scope.py; the deployment's until the flip, 3h-S12), never resolved
+    """The request's scope (shared/project_request_scope.py; the deployment's while the switch is off), never resolved
     for a route that resolves its own (``_resolves_its_own_scope``). In a workspace a route not in ``THREADED_ROUTES``
-    is refused by name, with its slice (``NotPerWorkspaceError``, a 500), before the gate reads anything."""
+    is refused by name, with its slice (a 409 ``not_per_workspace_yet``, since 3h-S12a-1: the switch can now be on,
+    so a member can reach it), before the gate reads anything."""
     if _resolves_its_own_scope(path):
         return DEPLOYMENT
     key = (method, template)
@@ -487,8 +498,7 @@ def _request_scope_of(raw_event: dict, method: str, path: str, template: str) ->
     fresh = (method not in ('GET', 'HEAD') and key not in _POSTED_READS) or key in _FRESH_READS
     scope = project_request_scope.project_scope(raw_event, fresh=fresh)
     if scope.workspace is not None and key not in THREADED_ROUTES:
-        require_deployment(scope.workspace,
-                           f'The projects route {method} {template or "(none matched)"} ({NOT_YET.get(key, "no slice")})')
+        raise ConflictError(not_per_workspace_yet(method, template), code=NOT_PER_WORKSPACE_YET_CODE)
     return scope
 
 
@@ -894,7 +904,9 @@ def api_list_projects():
 def api_create_project():
     """Create a project in the request's scope (in a workspace ``create_project`` refuses a viewer and an agent).
     Before the flip one asked from a workspace other than default is refused: it would be the deployment's."""
-    refuse_deployment_write_in_workspace(app.current_event.raw_event)
+    if not project_request_scope.RESOLVE:
+        # (the projects' switch off: a workspace's project would land in the deployment's rows)
+        refuse_deployment_write_in_workspace(app.current_event.raw_event)
     scope = _request_scope()
     return create_project(json_object_body(app), _request_caller(), workspace=scope.workspace,
                           membership=scope.membership)

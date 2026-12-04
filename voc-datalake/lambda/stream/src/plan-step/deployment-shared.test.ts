@@ -164,6 +164,9 @@ describe('the sharing read', () => {
 
   it.each(['acme', 'default', undefined])('after the flip no workspace shares (slug %j)', (slug) => {
     expect(slugSharesDeployment(slug, true)).toBe(false);
+    // (3h-S12a-1: the projects' switch on, default shares the other stores too; their split still ends it)
+    expect(slugSharesDeployment(slug, false, true)).toBe(true);
+    expect(slugSharesDeployment(slug, true, true)).toBe(false);
   });
 
   it("reads the META's slug alone, strongly consistent", async () => {

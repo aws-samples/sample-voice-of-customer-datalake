@@ -13,6 +13,11 @@ describe('safeErrorMessage', () => {
       /^Projects, people and agents are shared across the deployment until workspaces are switched on: do this/)
   })
 
+  it("says the switch-on refusal without sending anyone to default (3h-S12a-1: every workspace is refused then)", () => {
+    expect(safeErrorMessage(new ApiError(400, 'server text', 'shared_in_every_workspace'))).toBe(
+      'People and agents are shared across the deployment until workspaces are switched on: do this outside a workspace.')
+  })
+
   it('keeps any other 400 generic, never the server text', () => {
     expect(safeErrorMessage(new ApiError(400, 'server text', 'something_else'))).toBe('The request was rejected as invalid.')
   })

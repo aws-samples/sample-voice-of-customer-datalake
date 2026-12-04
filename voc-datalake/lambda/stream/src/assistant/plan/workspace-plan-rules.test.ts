@@ -13,7 +13,7 @@ import { PLAN_FIXTURES } from './plan-fixtures.js';
 import { planWriteTools, type VocPlan } from './schema.js';
 import { validatePlan } from './validate.js';
 import {
-  AGENT_IN_SHARED_WORKSPACE, SHARED_DIRECT_WRITES, SHARED_PLAN_WRITES, SHARED_REFUSAL,
+  AGENT_IN_SHARED_WORKSPACE, SHARED_DIRECT_WRITES, SHARED_PLAN_WRITES, SHARED_REFUSAL, sharedPlanWrites,
   workspacePlanErrors, workspaceWriteRefusal,
 } from './workspace-plan-rules.js';
 
@@ -93,5 +93,14 @@ describe('a direct write in a workspace', () => {
     const plan: VocPlan = { schema: 'voc-plan/1', goal: 'g', steps: [enable, cancel] };
     expect([workspacePlanErrors(plan, inWorkspace(false)), workspacePlanErrors(plan, inWorkspace(true))].map((errors) => errors.map((e) => [e.step, e.message])))
       .toStrictEqual([[['s1', AGENT_RUN_IN_WORKSPACE], ['s2', AGENT_RUN_IN_WORKSPACE]], [['s1', AGENT_IN_SHARED_WORKSPACE], ['s2', AGENT_IN_SHARED_WORKSPACE]]]);
+  });
+});
+
+describe('the projects\' switch (3h-S12a-1)', () => {
+  it('leaves a project\'s create out of the shared writes once on, and keeps every automation create', () => {
+    expect(sharedPlanWrites(false)).toContain('create_project');
+    expect(sharedPlanWrites(true)).toStrictEqual(sharedPlanWrites(false).filter((tool) => tool !== 'create_project'));
+    // (off, as in every deployment today and in this test run, the module's own list is the switch-off one)
+    expect(SHARED_PLAN_WRITES).toStrictEqual(sharedPlanWrites(false));
   });
 });

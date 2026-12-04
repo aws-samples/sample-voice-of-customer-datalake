@@ -37,10 +37,12 @@ function useRenameWorkspace(workspaceId: string) {
   return useMutation({
     mutationFn: (name: string) => workspacesApi.rename(name),
     onSuccess: (renamed) => {
-      // The rename answers no trial, suggested playbook (7.71.00) or deployment_shared (7.240.00): the cached ones stay.
+      // The rename answers no trial, suggested playbook (7.71.00), deployment_shared (7.240.00) or projects_shared
+      // (3h-S12a-1): the cached ones stay.
       queryClient.setQueryData<ServerWorkspace>(currentWorkspaceKey(workspaceId), (old) =>
         old === undefined ? renamed
-          : { ...renamed, trial: old.trial, playbook: old.playbook, deployment_shared: old.deployment_shared })
+          : { ...renamed, trial: old.trial, playbook: old.playbook, deployment_shared: old.deployment_shared,
+            ...(old.projects_shared === undefined ? {} : { projects_shared: old.projects_shared }) })
       queryClient.setQueryData<CurrentWorkspace[]>(myWorkspacesKey(), (old) =>
         old?.map((row) => (row.id === renamed.id ? { ...row, name: renamed.name } : row)))
       // The platform console's list (Administration) names it too: read again when it is next shown.

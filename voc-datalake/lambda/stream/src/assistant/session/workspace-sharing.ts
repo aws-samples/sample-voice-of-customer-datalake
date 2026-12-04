@@ -12,9 +12,15 @@
  */
 import { readWorkspaceRow, type StatusDocClient } from './workspace-status.js';
 
-/** Whether the deployment's rows are split into workspaces yet: LOCKSTEP with lambda/shared/project_request_scope.py
- *  `RESOLVE` (false until the flip, 3h-S12; the flip changes both in one commit). */
+/** Whether the deployment's shared stores (the people, a board's Promote, the automations) are split into workspaces
+ *  yet: LOCKSTEP with lambda/shared/project_request_scope.py `SHARED_STORES_SPLIT` (false until their own slices; the
+ *  projects' switch, `RESOLVE`, never turns it). */
 const DEPLOYMENT_RESOLVED = false;
+
+/** Whether the projects are split into workspaces (3h-S12a-1): the deployment's switch, read once at start as
+ *  lambda/shared/project_request_scope.py `RESOLVE` reads it (LOCKSTEP). With it on, a project's create is no shared
+ *  write, and default shares the other stores too (its projects are its own then). */
+export const PROJECTS_RESOLVED = process.env['PROJECTS_RESOLVE'] === 'true';
 
 /** LOCKSTEP with lambda/shared/workspace_ids.py `DEFAULT_WORKSPACE_SLUG`. */
 const DEFAULT_WORKSPACE_SLUG = 'default';
@@ -23,6 +29,14 @@ const DEFAULT_WORKSPACE_SLUG = 'default';
  *  web app give. */
 export const SHARED_UNTIL_SWITCHED = 'Projects, people and agents are shared across the deployment until workspaces are '
   + 'switched on: do this outside a workspace or in the default workspace.';
+
+/** The same refusal with the projects' switch on: every workspace is refused then, default too, so it names only the
+ *  deployment (LOCKSTEP with lambda/shared/project_request_scope.py `SHARED_IN_EVERY_WORKSPACE`). */
+const SHARED_IN_EVERY_WORKSPACE = 'People and agents are shared across the deployment until workspaces are '
+  + 'switched on: do this outside a workspace.';
+
+/** The refusal's sentence on this deployment, as the server gives it ({@link PROJECTS_RESOLVED}). */
+export const SHARED_SENTENCE = PROJECTS_RESOLVED ? SHARED_IN_EVERY_WORKSPACE : SHARED_UNTIL_SWITCHED;
 
 /** What the slug read names: a subset of lambda/shared/workspace.py `META_READ_ATTRIBUTES`, and exactly the grant's
  *  (lib/utils/workspace-resolution-grants.ts `WORKSPACE_SLUG_ATTRIBUTES`, LOCKSTEP). A read of its own, beside the
@@ -36,8 +50,9 @@ export interface WorkspaceSharing {
 
 /** The server's rule over a workspace's slug (`resolved`: the flip, {@link DEPLOYMENT_RESOLVED}): a missing slug is
  *  not default, so it is refused (fail closed). */
-export function slugSharesDeployment(slug: unknown, resolved: boolean = DEPLOYMENT_RESOLVED): boolean {
-  return !resolved && slug !== DEFAULT_WORKSPACE_SLUG;
+export function slugSharesDeployment(slug: unknown, resolved: boolean = DEPLOYMENT_RESOLVED,
+  projects: boolean = PROJECTS_RESOLVED): boolean {
+  return !resolved && (projects || slug !== DEFAULT_WORKSPACE_SLUG);
 }
 
 /** The sharing read over voc-workspaces (`resolved`: the flip, for the tests; the deployment's constant otherwise). */

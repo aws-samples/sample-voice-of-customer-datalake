@@ -544,7 +544,9 @@ def test_every_seam_the_scan_skips_is_off():
     for (module, function), flag in SEAMS_OFF.items():
         seam = importlib.import_module(module)
         assert callable(getattr(seam, function)), f'{module}.{function} is gone: drop it from SEAMS_OFF'
+        # (3h-S12a-1: RESOLVE can be on in a deployment; it is off by default, which is what the scan judges)
         assert getattr(seam, flag) is False, f'{module}.{flag} is on: drop the seam from SEAMS_OFF and classify its routes'
+        assert seam.resolve_switch({}) is False
         # Off means it resolves nothing: a request naming a workspace, the resolver made to fail, is the deployment's.
         event = {'httpMethod': 'GET', 'path': '/projects', 'headers': {'X-Workspace-Id': WS_A},
                  'requestContext': {'authorizer': {'claims': {'sub': 'sub-ada'}}}}

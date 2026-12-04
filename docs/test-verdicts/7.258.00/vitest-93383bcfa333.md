@@ -1,12 +1,12 @@
 ---
 item: 7.258.00
 test: voc-datalake/lambda/stream/src/plan-step/deployment-shared.test.ts::a plan's automation create from a workspace that still shares the deployment's data > create_agent from a workspace other than default before the flip: refused, final, nothing sent
-digest: bd8716ee676fc73d50b2361e796c82616b5ad0a729ae04d60152b7d395040b5d
+digest: 72437fa7a1a9187504b94854b9de3bc8f9dd20fa65960e2da63e521df539f44f
 verdict: ACCEPT
-evaluator: voc-eval/187
+evaluator: voc-eval/220
 author: voc-mp-d/author
-sha: f1af504ab
-tree: 4ae161e0a77cc96d290e0cc6abaebb783a108cf8
+sha: 2c21dbb4c
+tree: 8aeb3bcae0bf64573166ed6c191eedf2101fe1ff
 checks:
   tests_item: true
   real_path: true
@@ -36,12 +36,12 @@ A plan's create_agent is not refused.
 diff --git a/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts b/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts
 --- a/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts
 +++ b/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts
-@@ -28,7 +28,7 @@
- /** The plan writes that create an automation the deployment owns (the agents API, called without a workspace): an
+@@ -29,7 +29,7 @@
   *  agent, a flow, and a flow's copy (`POST /workflows/{id}/duplicate`, a new flow). The writes that change one
-  *  already there (update, enable, run, cancel) are not creates, as in the web app. */
--const DEPLOYMENT_AUTOMATION_CREATES: ReadonlySet<string> = new Set(['create_agent', 'create_workflow', 'duplicate_workflow']);
-+const DEPLOYMENT_AUTOMATION_CREATES: ReadonlySet<string> = new Set(['create_workflow', 'duplicate_workflow']);
+  *  already there (update, enable, run, cancel) are not creates, as in the web app. The chat refuses the same ones
+  *  before their card (assistant/plan/workspace-plan-rules.ts `SHARED_PLAN_WRITES`, built from this set). */
+-export const DEPLOYMENT_AUTOMATION_CREATES: ReadonlySet<string> = new Set(['create_agent', 'create_workflow', 'duplicate_workflow']);
++export const DEPLOYMENT_AUTOMATION_CREATES: ReadonlySet<string> = new Set(['create_workflow', 'duplicate_workflow']);
  
  /** What the refusal needs: the approver's membership (slice 1's check) and the sharing read; either absent fails
   *  closed for a named workspace. */
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts b/voc
 ## Red
 
 ```
-     × create_agent from a workspace other than default before the flip: refused, final, nothing sent 14ms
+     × create_agent from a workspace other than default before the flip: refused, final, nothing sent 16ms
  Test Files  1 failed (1)
       Tests  1 failed | 22 skipped (23)
  FAIL  src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > create_agent from a workspace other than default before the flip: refused, final, nothing sent
@@ -83,19 +83,19 @@ The failure is the test's own expectation, shown above.
 After `deployment-shared.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > create_agent from a workspace other than default before the flip: refused, final, nothing sent 8ms
+ ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > create_agent from a workspace other than default before the flip: refused, final, nothing sent 9ms
  Test Files  1 passed (1)
       Tests  1 passed | 22 skipped (23)
 ```
 
 ```
- ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > create_agent from a workspace other than default before the flip: refused, final, nothing sent 8ms
+ ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > create_agent from a workspace other than default before the flip: refused, final, nothing sent 9ms
  Test Files  1 passed (1)
       Tests  1 passed | 22 skipped (23)
 ```
 
 ```
- ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > create_agent from a workspace other than default before the flip: refused, final, nothing sent 8ms
+ ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > create_agent from a workspace other than default before the flip: refused, final, nothing sent 9ms
  Test Files  1 passed (1)
       Tests  1 passed | 22 skipped (23)
 ```

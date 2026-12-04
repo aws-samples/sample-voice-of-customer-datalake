@@ -406,22 +406,50 @@ REFUSED = sorted(key for key in projects_handler.NOT_YET if not key[1].startswit
 
 @pytest.mark.parametrize('route', REFUSED, ids=lambda route: f'{route[0]} {route[1]}')
 def test_a_route_not_threaded_yet_is_refused_in_a_workspace_by_its_slice_and_reads_nothing(world, route):
+    # (3h-S12a-1: the switch can be on, so a member reaches these: a 409 that names the route and its slice, never
+    # the 500 of a store's refusal)
     method, template = route
     before = _rows(world.table)
-    with patch('projects_handler.project_gate.read_gate_meta', side_effect=AssertionError('read')), \
-            patch('projects_handler.logger') as log:
-        assert world(method, _filled(template), ED, ws=WS_A, body={})[0] == 500
-    refusal = str(log.exception.call_args)
-    assert f'The projects route {method} {template} ({projects_handler.NOT_YET[route]}) is not per workspace yet' \
-        in refusal
+    with patch('projects_handler.project_gate.read_gate_meta', side_effect=AssertionError('read')):
+        status, answer = world(method, _filled(template), ED, ws=WS_A, body={})
+    assert (status, answer.get('code')) == (409, 'not_per_workspace_yet')
+    assert answer.get('error') == (f'The projects route {method} {template} is not available inside a workspace yet: '
+                                   f'it comes with {projects_handler.NOT_YET[route]}.')
     assert _rows(world.table) == before
 
 
 def test_a_company_persona_called_library_is_no_documents_library_route(world):
     """Only ``/projects/library`` and below resolve their own scope: ``/company-personas/library`` is refused (3h-S3c)."""
-    with patch('projects_handler.logger') as log:
-        assert world('PUT', '/company-personas/library', ED, ws=WS_A, body={'name': 'x'})[0] == 500
-    assert 'PUT /company-personas/<persona_id> (3h-S3c) is not per workspace yet' in str(log.exception.call_args)
+    status, answer = world('PUT', '/company-personas/library', ED, ws=WS_A, body={'name': 'x'})
+    assert (status, answer.get('code')) == (409, 'not_per_workspace_yet')
+    assert answer.get('error', '').startswith('The projects route PUT /company-personas/<persona_id> is not available '
+                                              'inside a workspace yet: it comes with 3h-S3c')
+
+
+@pytest.mark.parametrize(('env', 'on'), [
+    ({'PROJECTS_RESOLVE': 'true'}, True), ({}, False), ({'PROJECTS_RESOLVE': ''}, False),
+    ({'PROJECTS_RESOLVE': 'false'}, False), ({'PROJECTS_RESOLVE': 'True'}, False), ({'PROJECTS_RESOLVE': '1'}, False),
+], ids=['true', 'absent', 'empty', 'false', 'capitalised', 'one'])
+def test_the_switch_is_on_only_for_the_deployments_exact_value(env, on):
+    """3h-S12a-1: ``RESOLVE`` is read from ``PROJECTS_RESOLVE`` (lib/utils/workspaces-native.ts sets it on every Lambda
+    with ``-c workspacesNative=true``); anything but ``true`` keeps the deployment on its shared rows."""
+    from shared import project_request_scope
+    assert project_request_scope.resolve_switch(env) is on
+
+
+def test_the_switch_is_read_from_the_environment_at_start(monkeypatch):
+    """A fresh import under ``PROJECTS_RESOLVE=true`` resolves the header; the test process's own (unset) does not."""
+    import importlib.util
+
+    from shared import project_request_scope
+    assert project_request_scope.RESOLVE is False
+    monkeypatch.setenv('PROJECTS_RESOLVE', 'true')
+    spec = importlib.util.find_spec('shared.project_request_scope')
+    assert spec is not None
+    assert spec.loader is not None
+    fresh = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fresh)
+    assert fresh.RESOLVE is True
 
 
 @pytest.mark.parametrize(('method', 'path'), [('GET', '/review/library'), ('GET', '/review/share_x1'),
@@ -433,8 +461,9 @@ def test_the_reviewer_routes_never_resolve_a_workspace(world, method, path):
 
     with patch.object(project_request_scope, 'request_workspace', side_effect=AssertionError('resolved')), \
             patch('projects_handler.logger') as log:
-        world(method, path, ED, ws=WS_A, body={})
+        status, answer = world(method, path, ED, ws=WS_A, body={})
     assert 'is not per workspace yet' not in str(log.exception.call_args)
+    assert (status, answer.get('code') if isinstance(answer, dict) else None) != (409, 'not_per_workspace_yet')
     assert 'resolved' not in str(log.exception.call_args)
 
 
@@ -443,9 +472,9 @@ def test_the_documents_library_resolves_its_own_scope(world):
 
     with patch.object(project_request_scope, 'request_workspace', side_effect=AssertionError('resolved')), \
             patch('projects_handler.logger') as log:
-        world('GET', '/projects/library', ED, ws=WS_A)
+        status, answer = world('GET', '/projects/library', ED, ws=WS_A)
     assert 'resolved' not in str(log.exception.call_args)
-    assert 'is not per workspace yet' not in str(log.exception.call_args)
+    assert (status, answer.get('code') if isinstance(answer, dict) else None) != (409, 'not_per_workspace_yet')
 
 
 def test_a_threaded_route_reaching_another_slices_store_refuses_it_by_name(world):

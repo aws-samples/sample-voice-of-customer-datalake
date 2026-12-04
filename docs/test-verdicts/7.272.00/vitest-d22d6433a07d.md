@@ -1,12 +1,12 @@
 ---
 item: 7.272.00
 test: voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.test.ts::a direct write in a workspace > leaves a direct agent write to its card in any workspace: its card calls the agents API in the deployment's scope
-digest: 24d0bf004f6b0fe4d80b8ffe972c5f5560b2078cf2d37de114f46d05d4c407ca
+digest: 20d0bcfe5c61506e163669d575fe11112ad13f42db26adf54ed9336ba2ded9a5
 verdict: ACCEPT
-evaluator: voc-eval/192
+evaluator: voc-eval/220
 author: voc-mp-e/author
-sha: ba24d12c5
-tree: 8faf90386c3cb16adfcca527f650e177239a9d2b
+sha: 2c21dbb4c
+tree: 8aeb3bcae0bf64573166ed6c191eedf2101fe1ff
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A direct agent write (run, enable, cancel) is refused before its card again.
 diff --git a/voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts b/voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts
 --- a/voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.ts
-@@ -69,5 +69,5 @@
+@@ -73,5 +73,5 @@
  /** A direct write's refusal in the run's workspace, or undefined to go on to its card. An agent write is never refused
   *  here: its card calls the agents API in the deployment's scope, which accepts it in any workspace. */
  export function workspaceWriteRefusal(tool: string, ctx: WorkspaceContext): string | undefined {
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/plan/workspace-plan-rules.
 ```
      × leaves a direct agent write to its card in any workspace: its card calls the agents API in the deployment's scope 6ms
  Test Files  1 failed (1)
-      Tests  1 failed | 7 skipped (8)
+      Tests  1 failed | 8 skipped (9)
  FAIL  src/assistant/plan/workspace-plan-rules.test.ts > a direct write in a workspace > leaves a direct agent write to its card in any workspace: its card calls the agents API in the deployment's scope
 AssertionError: expected [ [ …(4) ], [ …(4) ], [ …(4) ] ] to strictly equal [ Array(3) ]
 - Expected
@@ -91,19 +91,19 @@ After `workspace-plan-rules.ts` was copied back and compared byte-identical to t
 ```
  ✓ src/assistant/plan/workspace-plan-rules.test.ts > a direct write in a workspace > leaves a direct agent write to its card in any workspace: its card calls the agents API in the deployment's scope 1ms
  Test Files  1 passed (1)
-      Tests  1 passed | 7 skipped (8)
+      Tests  1 passed | 8 skipped (9)
 ```
 
 ```
  ✓ src/assistant/plan/workspace-plan-rules.test.ts > a direct write in a workspace > leaves a direct agent write to its card in any workspace: its card calls the agents API in the deployment's scope 1ms
  Test Files  1 passed (1)
-      Tests  1 passed | 7 skipped (8)
+      Tests  1 passed | 8 skipped (9)
 ```
 
 ```
  ✓ src/assistant/plan/workspace-plan-rules.test.ts > a direct write in a workspace > leaves a direct agent write to its card in any workspace: its card calls the agents API in the deployment's scope 1ms
  Test Files  1 passed (1)
-      Tests  1 passed | 7 skipped (8)
+      Tests  1 passed | 8 skipped (9)
 ```
 
 ## Reasons

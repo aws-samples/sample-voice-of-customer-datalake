@@ -34,7 +34,7 @@ import type { ProjectListView } from './projectListFilter'
 import type { CreateProjectBody, Project } from '../../api/projectTypes'
 import DeploymentDataNotice from '../../workspace/DeploymentDataNotice'
 import {
-  sharedUntilSwitchedMessage, sharedUntilSwitchedText, useDeploymentShared, useDeploymentWriteRefused, useWorkspaceCheckFailed,
+  sharedUntilSwitchedMessage, sharedUntilSwitchedText, useProjectWriteRefused, useProjectsShared, useWorkspaceCheckFailed,
 } from '../../workspace/sharedUntilSwitched'
 
 interface CreateProjectModalProps {
@@ -171,8 +171,8 @@ export default function Projects() {
   })
 
   // Before the flip, a workspace other than default refuses a new project (the server too): said as the dialog opens.
-  const refused = useDeploymentWriteRefused()
-  const deploymentShared = useDeploymentShared()
+  const refused = useProjectWriteRefused()
+  const deploymentShared = useProjectsShared()
   // Said only for what the server answered: shared (the refusal), the read failed (that), or, after a create, the
   // server's refusal; while the answer is coming, Create is simply off.
   const checkFailed = useWorkspaceCheckFailed()

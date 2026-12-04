@@ -1,12 +1,12 @@
 ---
 item: 7.258.00
 test: voc-datalake/lambda/stream/src/plan-step/deployment-shared.test.ts::a plan's automation create from a workspace that still shares the deployment's data > create_agent outside any workspace goes on, with no workspace read
-digest: bd8716ee676fc73d50b2361e796c82616b5ad0a729ae04d60152b7d395040b5d
+digest: 72437fa7a1a9187504b94854b9de3bc8f9dd20fa65960e2da63e521df539f44f
 verdict: ACCEPT
-evaluator: voc-eval/187
+evaluator: voc-eval/220
 author: voc-mp-d/author
-sha: f1af504ab
-tree: 4ae161e0a77cc96d290e0cc6abaebb783a108cf8
+sha: 2c21dbb4c
+tree: 8aeb3bcae0bf64573166ed6c191eedf2101fe1ff
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A create outside any workspace is refused.
 diff --git a/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts b/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts
 --- a/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts
 +++ b/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts
-@@ -46,7 +46,7 @@
+@@ -47,7 +47,7 @@
  export async function sharedAutomationRefusal(deps: SharedRefusalDeps, claims: CallerClaims, tool: string): Promise<string | undefined> {
    if (!DEPLOYMENT_AUTOMATION_CREATES.has(tool)) return undefined;
    const scope = await verifyReadScope(deps.membership, claims);
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts b/voc
 ## Red
 
 ```
-     × create_agent outside any workspace goes on, with no workspace read 23ms
+     × create_agent outside any workspace goes on, with no workspace read 14ms
  Test Files  1 failed (1)
       Tests  1 failed | 22 skipped (23)
  FAIL  src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > create_agent outside any workspace goes on, with no workspace read
@@ -74,19 +74,19 @@ The failure is the test's own expectation, shown above.
 After `deployment-shared.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > create_agent outside any workspace goes on, with no workspace read 21ms
+ ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > create_agent outside any workspace goes on, with no workspace read 11ms
  Test Files  1 passed (1)
       Tests  1 passed | 22 skipped (23)
 ```
 
 ```
- ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > create_agent outside any workspace goes on, with no workspace read 9ms
+ ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > create_agent outside any workspace goes on, with no workspace read 10ms
  Test Files  1 passed (1)
       Tests  1 passed | 22 skipped (23)
 ```
 
 ```
- ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > create_agent outside any workspace goes on, with no workspace read 9ms
+ ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > create_agent outside any workspace goes on, with no workspace read 11ms
  Test Files  1 passed (1)
       Tests  1 passed | 22 skipped (23)
 ```

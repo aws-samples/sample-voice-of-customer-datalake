@@ -55,11 +55,15 @@ const ServerWorkspaceSchema = WorkspaceSchema.extend({
   trial: TrialSummarySchema.nullable().catch(null),
   playbook: z.enum(PLAYBOOK_ROLES).nullable().catch(null),
   deployment_shared: z.boolean().catch(false),
+  /** 3h-S12a-1: whether it still shows and writes the deployment's projects (the projects' switch off); absent from an
+   *  older server, read as `deployment_shared`. */
+  projects_shared: z.boolean().optional().catch(undefined),
 })
 export interface ServerWorkspace extends CurrentWorkspace {
   readonly trial: TrialSummary | null
   readonly playbook: PlaybookRole | null
   readonly deployment_shared: boolean
+  readonly projects_shared?: boolean
 }
 
 const ListSchema = z.object({ workspaces: z.array(z.unknown()) })

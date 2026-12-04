@@ -1,12 +1,12 @@
 ---
 item: 7.258.00
 test: voc-datalake/lambda/stream/src/plan-step/deployment-shared.test.ts::a plan's automation create from a workspace that still shares the deployment's data > after the flip (the workspace no longer shares) the create goes on
-digest: bd8716ee676fc73d50b2361e796c82616b5ad0a729ae04d60152b7d395040b5d
+digest: 72437fa7a1a9187504b94854b9de3bc8f9dd20fa65960e2da63e521df539f44f
 verdict: ACCEPT
-evaluator: voc-eval/187
+evaluator: voc-eval/220
 author: voc-mp-d/author
-sha: f1af504ab
-tree: 4ae161e0a77cc96d290e0cc6abaebb783a108cf8
+sha: 2c21dbb4c
+tree: 8aeb3bcae0bf64573166ed6c191eedf2101fe1ff
 checks:
   tests_item: true
   real_path: true
@@ -30,18 +30,18 @@ Every run below is this command (the three green runs with `--reporter=verbose` 
 
 ## Break
 
-The sharing rule ignores the flip (a workspace other than default shares after it too).
+The flip is ignored: a workspace other than default still shares once the stores are split.
 
 ```diff
 diff --git a/voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.ts b/voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.ts
 --- a/voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.ts
-@@ -37,7 +37,7 @@
- /** The server's rule over a workspace's slug (`resolved`: the flip, {@link DEPLOYMENT_RESOLVED}): a missing slug is
+@@ -44,7 +44,7 @@
   *  not default, so it is refused (fail closed). */
- export function slugSharesDeployment(slug: unknown, resolved: boolean = DEPLOYMENT_RESOLVED): boolean {
--  return !resolved && slug !== DEFAULT_WORKSPACE_SLUG;
-+  return slug !== DEFAULT_WORKSPACE_SLUG;
+ export function slugSharesDeployment(slug: unknown, resolved: boolean = DEPLOYMENT_RESOLVED,
+   projects: boolean = PROJECTS_RESOLVED): boolean {
+-  return !resolved && (projects || slug !== DEFAULT_WORKSPACE_SLUG);
++  return projects || slug !== DEFAULT_WORKSPACE_SLUG;
  }
  
  /** The sharing read over voc-workspaces (`resolved`: the flip, for the tests; the deployment's constant otherwise). */
@@ -50,7 +50,7 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.
 ## Red
 
 ```
-     × after the flip (the workspace no longer shares) the create goes on 13ms
+     × after the flip (the workspace no longer shares) the create goes on 14ms
  Test Files  1 failed (1)
       Tests  1 failed | 22 skipped (23)
  FAIL  src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > after the flip (the workspace no longer shares) the create goes on
@@ -74,13 +74,13 @@ The failure is the test's own expectation, shown above.
 After `workspace-sharing.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > after the flip (the workspace no longer shares) the create goes on 10ms
+ ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > after the flip (the workspace no longer shares) the create goes on 11ms
  Test Files  1 passed (1)
       Tests  1 passed | 22 skipped (23)
 ```
 
 ```
- ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > after the flip (the workspace no longer shares) the create goes on 10ms
+ ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > after the flip (the workspace no longer shares) the create goes on 11ms
  Test Files  1 passed (1)
       Tests  1 passed | 22 skipped (23)
 ```
@@ -97,6 +97,6 @@ After `workspace-sharing.ts` was copied back and compared byte-identical to the 
 - **Real path.** The real plan step (`plan-step/deployment-shared.ts`, `write-step.ts`) through runPlanStep and the real sharing read, the CDK stack synthesised, and the server's constants; nothing of the refusal under test mocked.
 - **Not a tautology.** The expected texts and states are literals of the test, read from the DOM or the rules'
   answer, not values the code under test computed.
-- **Fails on the break.** With the break (the sharing rule ignores the flip (a workspace other than default shares after it too)), the test fails at its own assertion.
+- **Fails on the break.** With the break (the flip is ignored: a workspace other than default still shares once the stores are split), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.

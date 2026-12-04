@@ -45,8 +45,9 @@ test.describe('Promote in a workspace that shares the deployment\'s data', () =>
     await expect(project.locator('option', { hasText: PROJECT })).toHaveCount(1)
     await project.selectOption({ label: PROJECT })
     await expect(project).not.toHaveValue('__new__')
-    await promote.getByRole('button', { name: 'Promote' }).click()
-    await expect(promote.getByRole('alert')).toHaveText(REFUSAL)
+    // (3h-S12a-1: refused up front, as a new project's dialog is: the panel says why and keeps Promote off)
+    await expect(promote.getByRole('note')).toHaveText(REFUSAL)
+    await expect(promote.getByRole('button', { name: 'Promote' })).toBeDisabled()
     // The request did not move: still under review, linked to no project.
     const answer = await apiCall('admin', 'GET', `/feature-requests/${SEEDED.id}`)
     const request: unknown = Reflect.get(Object(answer.body), 'request')

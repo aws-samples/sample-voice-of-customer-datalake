@@ -13,7 +13,7 @@ from test_shared_until_switched import (
 
 def _refused(lambda_context, method: str, path: str, body: object) -> None:
     assert (method, path, body) in ENGAGEMENT_WRITES
-    _refused_writing_nothing(lambda_context, method, path, body)
+    _refused_writing_nothing(lambda_context, method, path, body, switch=False)
 
 
 def test_a_new_list_is_refused_from_a_workspace_other_than_default(lambda_context):

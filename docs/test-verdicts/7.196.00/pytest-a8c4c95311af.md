@@ -1,12 +1,12 @@
 ---
 item: 7.196.00
 test: voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_a_workspace_viewer_starts_no_document_assist[review]
-digest: 5ffbb8d945764ee527fce1cad79e8a58265064e142520fda6bbe61a18c40b8ff
+digest: 5060bd4059aecf0b4094fd32c099cd18867e9a5ff58e0f2b299cf8518ef4cea2
 verdict: ACCEPT
-evaluator: voc-eval/145
+evaluator: voc-eval/221
 author: voc-mp-d/author
-sha: cf863f02f
-tree: 9f0816e9a3b3ec1f07bdce707763b8e956897b28
+sha: 2c21dbb4c
+tree: 70fee7cb4fa23d12dc33750fe590d17aa5af61b4
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The project gate no longer holds a POST to the editor level (`required_level` an
 diff --git a/voc-datalake/lambda/shared/project_access.py b/voc-datalake/lambda/shared/project_access.py
 --- a/voc-datalake/lambda/shared/project_access.py
 +++ b/voc-datalake/lambda/shared/project_access.py
-@@ -650,4 +650,4 @@
+@@ -730,4 +730,4 @@
              want in ('*', got) for want, got in zip(pattern, rest, strict=True)  # pragma: no mutate
          ):
              return level
@@ -55,7 +55,7 @@ E
 E     At index 0 diff: 202 != 403
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_a_workspace_viewer_starts_no_document_assist[review]
-========================= 1 failed, 1 warning in 3.42s =========================
+========================= 1 failed, 1 warning in 0.88s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `project_access.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 2.88s =========================
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 1.73s =========================
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 1.10s =========================
+========================= 1 passed, 1 warning in 0.85s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,5 @@ voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval/45 after the author reshaped this suite for pyright and jscpd (its own world dataclass, the fixture's patches in a loop, five cases reworded with the same checks), so the digest moved: the Break is the same, and the Red and Green above are this run's.
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/220 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 8aeb3bca, at 2c21dbb4c): its file or one it imports changed (the projects' switch: the request scope and its fixtures), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c): its file or one it imports changed (the projects' switch and its landing fix: the request scope, its refusal's sentence and fixtures), which moved its digest. The Break, Red and Green above are this run's.

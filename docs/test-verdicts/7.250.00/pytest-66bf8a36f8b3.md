@@ -1,12 +1,12 @@
 ---
 item: 7.250.00
 test: voc-datalake/lambda/api/test/test_shared_until_switched_routes.py::test_linking_a_projects_participants_is_refused_from_a_workspace_other_than_default
-digest: 78be3002c1dc050084e892ea1aff41275849d15904f7b5c87ee8a22f62dfb280
+digest: 1536ab8af787782cf60358f8def2906da8bf543745a449d3a727c7efe1b56df6
 verdict: ACCEPT
-evaluator: voc-eval/161
+evaluator: voc-eval/221
 author: voc-mp-c/author
-sha: bc32924cd
-tree: 226e963e0158d6e9a0e44c4aad44ec4f19647f0c
+sha: 2c21dbb4c
+tree: 70fee7cb4fa23d12dc33750fe590d17aa5af61b4
 checks:
   tests_item: true
   real_path: true
@@ -36,14 +36,14 @@ Linking a project's participants is not refused from a workspace other than defa
 diff --git a/voc-datalake/lambda/shared/participants_ask_routes.py b/voc-datalake/lambda/shared/participants_ask_routes.py
 --- a/voc-datalake/lambda/shared/participants_ask_routes.py
 +++ b/voc-datalake/lambda/shared/participants_ask_routes.py
-@@ -115,7 +115,6 @@
+@@ -125,7 +125,6 @@
  def post_project_participants(project_id: str):
      """Edit: link lists and people (existing ids, or new people by email) to the project. Refused first from a
      workspace other than default before the flip: the project and its participants are the deployment's."""
 -    refuse_deployment_write_in_workspace(_event())
      project_id = require_project_access(_event(), project_id, LEVEL_EDIT, workspace=None)
      body = json_object_body(app)
-     table = _table()
+     refuse_person_ids(_event(), body)
 ```
 
 ## Red
@@ -53,13 +53,13 @@ collected 1 item
 voc-datalake/lambda/api/test/test_shared_until_switched_routes.py F      [100%]
 voc-datalake/lambda/api/test/test_shared_until_switched_routes.py:32: in test_linking_a_projects_participants_is_refused_from_a_workspace_other_than_default
 voc-datalake/lambda/api/test/test_shared_until_switched_routes.py:16: in _refused
-voc-datalake/lambda/api/test/test_shared_until_switched.py:90: in test_each_engagement_write_is_refused_from_a_workspace_other_than_default
+voc-datalake/lambda/api/test/test_shared_until_switched.py:108: in test_each_engagement_write_is_refused_from_a_workspace_other_than_default
 E   AssertionError: assert (404, {'succe...t not found'}) == (400, {'succe...switched_on'})
 E     
 E     At index 0 diff: 404 != 400
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_shared_until_switched_routes.py::test_linking_a_projects_participants_is_refused_from_a_workspace_other_than_default
-========================= 1 failed, 1 warning in 0.79s =========================
+========================= 1 failed, 1 warning in 0.98s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `participants_ask_routes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_shared_until_switched_routes.py .      [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+========================= 1 passed, 1 warning in 0.96s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_shared_until_switched_routes.py .      [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+========================= 1 passed, 1 warning in 2.53s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_shared_until_switched_routes.py .      [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+========================= 1 passed, 1 warning in 0.87s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/api/test/test_shared_until_switched_routes.py .      [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/161 on voc-lead's carry of voc-mp-c's 7413ce394 as 7.250.00 (tree 226e963e, at bc32924cd), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c): its file or one it imports changed (the projects' switch and its landing fix: the request scope, its refusal's sentence and fixtures), which moved its digest. The Break, Red and Green above are this run's.

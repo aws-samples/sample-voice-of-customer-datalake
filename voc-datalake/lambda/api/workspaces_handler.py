@@ -314,19 +314,29 @@ def current_workspace() -> dict:
     return {'workspace': {
         'id': context.ws, 'name': context.name, 'slug': context.slug, 'role': context.role,
         'platform_admin': context.platform_admin, 'trial': trial, 'playbook': playbook,
-        'deployment_shared': deployment_shared(context.slug),
+        'deployment_shared': deployment_shared(context.slug), 'projects_shared': projects_shared(context.slug),
     }}
 
 
+def projects_shared(slug: str) -> bool:
+    """Whether a workspace still shows and writes the deployment's projects: every one but default while the projects'
+    switch is off (shared/project_request_scope.py ``RESOLVE``, 3h-S12a-1), none once it is on. The web app's project
+    create and visibility read it (frontend/src/workspace/sharedUntilSwitched.ts ``useProjectsShared``)."""
+    return not project_request_scope.RESOLVE and slug != DEFAULT_WORKSPACE_SLUG
+
+
 def deployment_shared(slug: str) -> bool:
-    """Whether a workspace still shows and writes the deployment's projects, people, agents and brief: every one but
-    default until the flip (shared/project_request_scope.py ``RESOLVE``, 3h-S12), none after. The web app's banner
-    (frontend/src/workspace/DeploymentDataNotice.tsx) reads it, so the rule lives here once. It flips with ``RESOLVE``
-    (one code change and deploy, so every API Lambda answers alike). A workspace that took the slug ``default``
+    """Whether a workspace still shows and writes the deployment's shared stores (its people, a board's Promote, its
+    agents and brief): until those stores are split (shared/project_request_scope.py ``SHARED_STORES_SPLIT``), every
+    workspace but default, and default too while the projects' switch is on (its projects are its own then). The web app's banner
+    (frontend/src/workspace/DeploymentDataNotice.tsx) and a new automation's refusal read it, so the rule lives here
+    once. A workspace that took the slug ``default``
     before it was reserved (7.110.00, shared/workspace_ids.py) reads as default and shows no note: only a missing
     warning, never a read or a write elsewhere (where data lands is project_request_scope's), until default has a
     known id to compare."""
-    return not project_request_scope.RESOLVE and slug != DEFAULT_WORKSPACE_SLUG
+    # (with the projects' switch on, default too: its projects are its own, these stores the deployment's)
+    return not project_request_scope.SHARED_STORES_SPLIT and (project_request_scope.RESOLVE
+                                                              or slug != DEFAULT_WORKSPACE_SLUG)
 
 
 @app.put('/me/workspaces/current')

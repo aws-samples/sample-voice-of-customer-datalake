@@ -3,15 +3,20 @@
 
 ``project_scope(event, fresh=…)`` answers a ``ProjectScope``: the request's workspace (a ``WorkspaceScope``) and the
 caller's membership there (shared/workspace.py ``membership_of``, the gate's ``WorkspaceMembership``), or
-``DEPLOYMENT`` (both None), the deployment's projects as before. Until the flip slice (3h-S12) it ALWAYS answers
-``DEPLOYMENT``: the projects API keeps ignoring ``X-Workspace-Id``, as it always has, so nothing a route does changes.
+``DEPLOYMENT`` (both None), the deployment's projects as before. While the deployment's switch is off (every
+deployment today) it ALWAYS answers ``DEPLOYMENT``: the projects API keeps ignoring ``X-Workspace-Id``, as it always
+has, so nothing a route does changes.
 
 Why projects have a seam of their own, where the other domain APIs honour the header as soon as they move: a
 workspace's projects may exist only once the switch's upgrade check has passed (shared/project_scope.py
 ``projects_switched``), and every project route must start honouring it in the same release, so one flag turns them
 all on together.
 
-The flip is one change: ``RESOLVE`` turns on, together with the switch's reader. Then a request that names a
+The switch (3h-S12a-1): ``RESOLVE`` is read once, at start, from the deployment's configuration, ``PROJECTS_RESOLVE``
+exactly ``true`` (``-c workspacesNative=true``, lib/utils/workspaces-native.ts, which sets it on every Lambda).
+Anything else, absent included, is off: a typo keeps a deployment on its shared rows, the safe side. It splits the
+projects only: the other shared stores keep their own flag, ``SHARED_STORES_SPLIT`` (below). A deployment born on workspaces turns it on from its
+first deploy (S12a); an existing one only through the migration's cut-over (S12b), once its rows are in default. Then a request that names a
 workspace is resolved by shared/request_workspace.py ``request_workspace`` (its answers: the one 404 for a malformed
 id, an unknown or deleting workspace and a caller who is not a member; from the table, never the warm cache, when
 ``fresh``), with ``elevate=False``: the projects role has no live platform-admin check, so a platform admin who is not
@@ -30,6 +35,7 @@ the request resolved, never a field a caller sent.
 """
 from __future__ import annotations
 
+import os
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final
@@ -47,14 +53,38 @@ __all__ = ['DEPLOYMENT', 'SCOPE_CONTEXT_KEY', 'ProjectScope', 'held_scope', 'is_
 #: Where the projects API's middleware keeps the request's ``ProjectScope`` in the resolver's context.
 SCOPE_CONTEXT_KEY: Final = 'project_scope'
 
-#: Whether the projects API resolves ``X-Workspace-Id`` at all: False until the flip (3h-S12), which turns it on in the
-#: same change as the switch's reader. Never set anywhere else in production code.
-RESOLVE: bool = False
+#: The deployment's switch (lib/utils/workspaces-native.ts ``PROJECTS_RESOLVE_ENV`` and its one value, LOCKSTEP).
+RESOLVE_ENV: Final = 'PROJECTS_RESOLVE'
+RESOLVE_ON: Final = 'true'
+
+
+def resolve_switch(env: Mapping[str, str]) -> bool:
+    """Whether ``env`` turns the projects seam on: ``PROJECTS_RESOLVE`` exactly ``true``; anything else is off."""
+    return env.get(RESOLVE_ENV) == RESOLVE_ON
+
+
+#: Whether the projects API resolves ``X-Workspace-Id`` at all: the deployment's switch, read once at start (off in
+#: every deployment today). Never set anywhere else in production code; tests turn it on.
+RESOLVE: bool = resolve_switch(os.environ)
+
+#: Whether the deployment's other shared stores are split into workspaces: the participants (a new list, adding people,
+#: linking them to a project), a board request's Promote and the automations (their calls carry no workspace header
+#: until 3g3-ui-agents). False until their own slices: the projects' switch (``RESOLVE``) never turns it, so with the
+#: switch on every workspace (default too, its projects being its own) is still refused a write that would land in
+#: those stores' shared rows.
+#: LOCKSTEP with the stream's copy (assistant/session/workspace-sharing.ts ``DEPLOYMENT_RESOLVED``).
+SHARED_STORES_SPLIT: Final = False
 
 #: The 400 of a deployment write made from a workspace other than default before the flip (the owner's item A).
 SHARED_UNTIL_SWITCHED: Final = ('Projects, people and agents are shared across the deployment until workspaces are '
                                 'switched on: do this outside a workspace or in the default workspace.')
+#: The same refusal with the projects' switch on (``RESOLVE``): every workspace is refused then, default too, so it
+#: names only the deployment; and a project's create is no longer one of them.
+#: LOCKSTEP with the stream's copy and the web app's ``workspaces.sharedInEveryWorkspace``.
+SHARED_IN_EVERY_WORKSPACE: Final = ('People and agents are shared across the deployment until workspaces are '
+                                    'switched on: do this outside a workspace.')
 SHARED_UNTIL_SWITCHED_CODE: Final = 'shared_until_switched_on'
+SHARED_IN_EVERY_WORKSPACE_CODE: Final = 'shared_in_every_workspace'
 
 
 @dataclass(frozen=True)
@@ -86,18 +116,24 @@ def project_scope(event: Mapping[str, Any], *, fresh: bool) -> ProjectScope:
 
 
 def refuse_deployment_write_in_workspace(event: Mapping[str, Any]) -> None:
-    """Refuse (``SHARED_UNTIL_SWITCHED``, a 400) a write that lands in the deployment's shared rows when the request
-    names a workspace other than default, before the flip: a project's create, a Promote, a new list, adding people
-    or linking them to a project. Called first in each route (before its own checks: a non-admin in such a workspace
-    reads this 400, not the route's 403). Such a person would write the deployment's data without knowing it (the
-    pages' note says so; frontend/src/workspace/DeploymentDataNotice.tsx). Not a security boundary: the same person
-    may make it outside a workspace or in default, where it goes on as before; after the flip (``RESOLVE``) nothing
-    is refused or resolved here. The workspace is resolved as the request names it (the one 404 for one it may not
-    enter); a workspace that took the slug ``default`` before it was reserved reads as default."""
-    if RESOLVE:
+    """Refuse (``SHARED_UNTIL_SWITCHED``, with the switch on ``SHARED_IN_EVERY_WORKSPACE``; a 400) a write that
+    lands in the deployment's shared rows when the request
+    names a workspace other than default, while its store is shared: a Promote, a new list, adding people or linking
+    them to a project (``SHARED_STORES_SPLIT``), and a project's create while the projects' switch is off (its route
+    asks only then: api/projects_handler.py). Called first in each route (before its own checks: a non-admin in such a
+    workspace reads this 400, not the route's 403). Such a person would write the deployment's data without knowing it
+    (the pages' note says so; frontend/src/workspace/DeploymentDataNotice.tsx). Not a security boundary: the same
+    person may make it outside a workspace or (the projects' switch off) in default, where it goes on as before; with
+    the switch on default is refused too, its projects being its own; once those stores are split nothing is refused
+    or resolved here. The workspace is resolved as the request names it (the one 404 for one it may
+    not enter); a workspace that took the slug ``default`` before it was reserved reads as default."""
+    if SHARED_STORES_SPLIT:
         return
     context = request_workspace(dict(event), WORKSPACE_FAULT, elevate=False)
-    if context is not None and context.slug != DEFAULT_WORKSPACE_SLUG:
+    # (with the projects' switch on, default too: its projects are its own then, and these stores read the deployment's)
+    if context is not None and (RESOLVE or context.slug != DEFAULT_WORKSPACE_SLUG):
+        if RESOLVE:
+            raise ValidationError(SHARED_IN_EVERY_WORKSPACE, code=SHARED_IN_EVERY_WORKSPACE_CODE)
         raise ValidationError(SHARED_UNTIL_SWITCHED, code=SHARED_UNTIL_SWITCHED_CODE)
 
 

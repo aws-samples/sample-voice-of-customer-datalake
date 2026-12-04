@@ -17,6 +17,8 @@ from engagement_fixtures import ADMIN, engagement_world, event
 from shared import project_request_scope
 from shared.exceptions import ValidationError
 from shared.project_request_scope import (
+    SHARED_IN_EVERY_WORKSPACE,
+    SHARED_IN_EVERY_WORKSPACE_CODE,
     SHARED_UNTIL_SWITCHED,
     SHARED_UNTIL_SWITCHED_CODE,
     refuse_deployment_write_in_workspace,
@@ -24,6 +26,9 @@ from shared.project_request_scope import (
 
 WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 REFUSED = (400, {'success': False, 'error': SHARED_UNTIL_SWITCHED, 'code': SHARED_UNTIL_SWITCHED_CODE})
+#: With the projects' switch on: every workspace is refused, so the sentence names only the deployment.
+REFUSED_IN_EVERY_WORKSPACE = (400, {'success': False, 'error': SHARED_IN_EVERY_WORKSPACE,
+                                    'code': SHARED_IN_EVERY_WORKSPACE_CODE})
 
 
 def _resolved(slug: str | None):
@@ -52,10 +57,21 @@ class TestTheRefusal:
             refuse_deployment_write_in_workspace(request)
         assert request == before
 
-    def test_after_the_flip_nothing_is_refused_or_resolved(self):
-        with patch.object(project_request_scope, 'RESOLVE', True), _resolved('acme') as resolve:
+    def test_once_the_shared_stores_are_split_nothing_is_refused_or_resolved(self):
+        with patch.object(project_request_scope, 'SHARED_STORES_SPLIT', True), _resolved('acme') as resolve:
             assert refuse_deployment_write_in_workspace({'headers': {'X-Workspace-Id': WS}}) is None
         resolve.assert_not_called()
+
+    def test_the_projects_switch_alone_still_refuses_a_shared_stores_write(self):
+        # (3h-S12a-1: the switch splits the projects, never the people, a Promote or the automations)
+        # (default too: its projects are its own then, and these stores read the deployment's; so the sentence sends
+        # no one to default)
+        for slug in ('acme', 'default'):
+            with patch.object(project_request_scope, 'RESOLVE', True), _resolved(slug), \
+                    pytest.raises(ValidationError) as raised:
+                refuse_deployment_write_in_workspace({'headers': {'X-Workspace-Id': WS}})
+            assert (raised.value.code, str(raised.value)) == (SHARED_IN_EVERY_WORKSPACE_CODE, SHARED_IN_EVERY_WORKSPACE)
+        assert 'default' not in SHARED_IN_EVERY_WORKSPACE
 
     def test_the_message_says_why_and_where_to_go(self):
         assert SHARED_UNTIL_SWITCHED.startswith(
@@ -82,12 +98,15 @@ ENGAGEMENT_WRITES = [
 ]
 
 
+@pytest.mark.parametrize('switch', [False, True], ids=['switch-off', 'switch-on'])
 @pytest.mark.parametrize(('method', 'path', 'body'), ENGAGEMENT_WRITES,
                          ids=['new-list', 'promote', 'list-members', 'new-person', 'project-participants'])
-def test_each_engagement_write_is_refused_from_a_workspace_other_than_default(lambda_context, method, path, body):
-    with engagement_world() as world:
+def test_each_engagement_write_is_refused_from_a_workspace_other_than_default(lambda_context, method, path, body, switch):
+    # (with the projects' switch on too, 3h-S12a-1: the people and a Promote are still the deployment's)
+    with engagement_world() as world, patch.object(project_request_scope, 'RESOLVE', switch):
         before = world.participants.scan()['Items']
-        assert _engagement(lambda_context, method, path, body, 'acme') == REFUSED
+        assert _engagement(lambda_context, method, path, body, 'acme') == (REFUSED_IN_EVERY_WORKSPACE if switch
+                                                                           else REFUSED)
         # Nothing written.
         assert world.participants.scan()['Items'] == before
 
@@ -120,6 +139,15 @@ def _create_project(api_gateway_event, lambda_context, slug: str | None) -> tupl
 def test_a_projects_create_is_refused_from_a_workspace_other_than_default(api_gateway_event, lambda_context):
     status, seen = _create_project(api_gateway_event, lambda_context, 'acme')
     assert ((status, seen['body']), seen['created']) == (REFUSED, 0)
+
+
+def test_with_the_projects_switch_on_a_projects_create_is_not_refused_as_shared(api_gateway_event, lambda_context):
+    # (3h-S12a-1: the project lands in the workspace, so the shared refusal is not asked; the route's own checks go on)
+    with patch.object(project_request_scope, 'RESOLVE', True), \
+            patch.object(project_request_scope, 'project_scope', return_value=project_request_scope.DEPLOYMENT):
+        status, seen = _create_project(api_gateway_event, lambda_context, 'acme')
+    assert not (isinstance(seen['body'], dict) and seen['body'].get('code') == SHARED_UNTIL_SWITCHED_CODE), seen
+    assert (status, seen['created']) == (200, 1)
 
 
 @pytest.mark.parametrize('slug', ['default', None], ids=['default', 'no-workspace'])

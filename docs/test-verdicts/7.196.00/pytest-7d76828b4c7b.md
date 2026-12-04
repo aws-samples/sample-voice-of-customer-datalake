@@ -1,12 +1,12 @@
 ---
 item: 7.196.00
 test: voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_a_members_document_assist_starts_its_job_in_their_workspace[revise]
-digest: 5ffbb8d945764ee527fce1cad79e8a58265064e142520fda6bbe61a18c40b8ff
+digest: 5060bd4059aecf0b4094fd32c099cd18867e9a5ff58e0f2b299cf8518ef4cea2
 verdict: ACCEPT
-evaluator: voc-eval/145
+evaluator: voc-eval/221
 author: voc-mp-d/author
-sha: cf863f02f
-tree: 9f0816e9a3b3ec1f07bdce707763b8e956897b28
+sha: 2c21dbb4c
+tree: 70fee7cb4fa23d12dc33750fe590d17aa5af61b4
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The assist's worker event names no workspace (`workspace=None` where the start h
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -809,7 +809,7 @@
+@@ -824,7 +824,7 @@
      started = assist_jobs.start(
          project_pk(project_id, workspace=scope.workspace), job_type, config,
          worker_function=assist_jobs.worker_function(),
@@ -53,12 +53,12 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 collected 1 item
 voc-datalake/lambda/api/test/test_document_assists_workspace.py F        [100%]
 voc-datalake/lambda/api/test/test_document_assists_workspace.py:186: in test_a_members_document_assist_starts_its_job_in_their_workspace
-E   AssertionError: assert (202, [('WS#w...ed')], [None]) == (202, [('WS#w...2Y4A5B6C7D8'])
+E   AssertionError: assert (202, [('WS#w...00')], [None]) == (202, [('WS#w...2Y4A5B6C7D8'])
 E     
 E     At index 2 diff: [None] != ['ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8']
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_document_assists_workspace.py::test_a_members_document_assist_starts_its_job_in_their_workspace[revise]
-========================= 1 failed, 1 warning in 1.19s =========================
+========================= 1 failed, 1 warning in 0.88s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `projects_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 1.18s =========================
+========================= 1 passed, 1 warning in 0.90s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 2.27s =========================
+========================= 1 passed, 1 warning in 0.87s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 1.15s =========================
+========================= 1 passed, 1 warning in 0.92s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,5 @@ voc-datalake/lambda/api/test/test_document_assists_workspace.py .        [100%]
 - **Judged again** by voc-eval/45 after the author reshaped this suite for pyright and jscpd (its own world dataclass, the fixture's patches in a loop, five cases reworded with the same checks), so the digest moved: the Break is the same, and the Red and Green above are this run's.
 - **Judged again** by voc-eval/45 after the author reshaped this suite (pyright, jscpd). The reworded test reads `answer["job_id"]` inside its expected tuple, so the first break (the job row written in the deployment's partition) is now red only as a KeyError when the start fails, before the comparison. This break lets the start succeed and is red at the test's own assertion; the Break, Red and Green above are this run's. A nit for the author: `answer.get("job_id")` would let a failing start count too.
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/220 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 8aeb3bca, at 2c21dbb4c): its file or one it imports changed (the projects' switch: the request scope and its fixtures), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c): its file or one it imports changed (the projects' switch and its landing fix: the request scope, its refusal's sentence and fixtures), which moved its digest. The Break, Red and Green above are this run's.
