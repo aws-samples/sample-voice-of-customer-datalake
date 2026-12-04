@@ -106,7 +106,9 @@ FIRST_IDS: Final = 10
 #: The preconditions this part cannot check, each refusing until the slice that builds it removes it (the tests hold
 #: each to what shows it unbuilt): (precondition, name, why).
 DECLARED: Final = (
-    (2, 's1c_remaining', "S1c: Radar's and the categories' readers the guard does not reach yet (a later slice)"),
+    (2, 'family_forms', ('not every family the deployment holds rows of has its workspace form yet (Radar\'s '
+                         "reviews' write path until R1, the engineering agents' until 3g3-c); S1c's readers are "
+                         'guarded since 7.305.00')),
     (3, 's12a', "S12a's code is not in the release (the projects' seam, RESOLVE, is still off)"),
     (7, 'migration_lock', "the migration lock is not built (M2's own work item, addition 1)"),
     (8, 'erasure_migrating', "the erasure does not treat a 'migrating' workspace as active yet (addition 1)"),

@@ -324,7 +324,7 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     # member's owner row whose objectives row is already gone.
     'my_context_key': _my_context,
     'user_context_owners_pk': lambda w: _aggregate(w, user_context_owners_pk(SCOPE), 'sub-former'),
-    'SETTINGS#radar': lambda w: _put(w, 'radar', {**radar_settings_key('brands', SCOPE), 'brands': []}),
+    'SETTINGS#radar': lambda w: _put(w, 'radar', {**radar_settings_key('brands', workspace=SCOPE), 'brands': []}),
     # shared/memory_store.py's own spellings of the memory partitions.
     'company_pk': lambda w: _memory(w, company_pk(workspace=SCOPE), 'MEM#mem_fam_c2', memory_id='mem_fam_c2',
                                     scope='company', status='active'),
@@ -421,7 +421,7 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     'release_pk': lambda w: _radar(w, 'RELEASE#fam', '2026-11-20#r1'),
     'brand_state_key': lambda w: _radar(w, 'RADARSCAN#fam', 'STATE'),
     'RADAR_OWNED': lambda w: _put(w, 'radar', owned_row(SCOPE, SCOPE.key('RELEASE#fam-gone'))),
-    'scan_key': lambda w: _put(w, 'radar', {**scan_key('LAST', SCOPE), 'status': 'completed'}),
+    'scan_key': lambda w: _put(w, 'radar', {**scan_key('LAST', workspace=SCOPE), 'status': 'completed'}),
 }
 
 

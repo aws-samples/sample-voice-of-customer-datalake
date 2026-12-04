@@ -187,6 +187,6 @@ def test_the_releases_are_each_workspaces_own(table):
     assert count_releases(table, 'acme', START, workspace=A) == 1
     assert count_releases(table, 'acme', START, workspace=B) == 0
     brand = RadarBrand(key='acme', label='Acme', domains=(), sources=())
-    view = all_brands_view(table, [brand], UNRESTRICTED, 61, END, A)
+    view = all_brands_view(table, [brand], UNRESTRICTED, 61, END, workspace=A)
     assert [row['feature'] for row in view['releases']] == ['Workspace feature']
     assert view['brands'][0]['total'] == 2

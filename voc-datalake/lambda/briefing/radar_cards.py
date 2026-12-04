@@ -82,7 +82,7 @@ def effective_brands(aggregates_table: Any, radar_table: Any,
     fail the whole brief: it reads as empty, so only the legacy brands remain.
     """
     try:
-        listed = load_brand_list(radar_table, scope)
+        listed = load_brand_list(radar_table, workspace=scope)
     except ValueError:
         logger.warning('The stored Radar brand list is malformed; the brief uses the legacy profile brands only')
         listed = []
@@ -250,7 +250,7 @@ def complaint_cards(ctx: BriefContext) -> list[BriefCard]:
         return []
     top = max(shifts, key=lambda s: s.shift)
     complaint = _top_complaint(read, top.brand.key, today, ctx.scope,
-                               get_raw_categories_config(ctx.aggregates_table))
+                               get_raw_categories_config(ctx.aggregates_table, workspace=None))
     facts: dict[str, Any] = {
         'brand': top.brand.label, 'brand_key': top.brand.key, 'window_days': COMPLAINT_WINDOW_DAYS,
         'reviews': top.current, 'previous_reviews': top.previous,
@@ -304,7 +304,7 @@ def beats_us_cards(ctx: BriefContext) -> list[BriefCard]:
         return []
     today = _today(ctx)
     start = today - timedelta(days=COMPARE_DAYS - 1)
-    config = get_raw_categories_config(ctx.aggregates_table)
+    config = get_raw_categories_config(ctx.aggregates_table, workspace=None)
     categories = configured_category_names(config)
     best: tuple[Decimal, RadarBrand, list[Mapping[str, Any]]] | None = None
     for brand in _busiest(read, start, today):

@@ -109,7 +109,7 @@ def _review_counts(ctx: BriefContext, reader: Reader, table: Any) -> tuple[int, 
         company = sum(memory_store.count_status(table, memory_policy.SCOPE_COMPANY, status, workspace=None)
                       for status in _REVIEW_STATUSES) if reader.is_curator else 0
         return company, len(personal)
-    hidden = hidden_names_for(ctx.scope, ctx.aggregates_table)
+    hidden = hidden_names_for(ctx.scope, ctx.aggregates_table, workspace=None)
     company_rows = [row for status in _REVIEW_STATUSES
                     for row in _waiting(table, memory_policy.SCOPE_COMPANY, status, reader)] if reader.is_curator else []
     visible = [row for row in (*company_rows, *personal) if memory_store.visible_to(ctx.scope, row, hidden)]

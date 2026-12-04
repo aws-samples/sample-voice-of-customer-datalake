@@ -19,7 +19,7 @@ def acme_world(brand: dict[str, Any]) -> Generator[Any, None, None]:
     with mock_aws():
         radar = radar_pk_sk_table('radar')
         radar_pk_sk_table('aggregates')
-        radar.put_item(Item={**radar_settings_key('brands'), 'brands': [brand]})
+        radar.put_item(Item={**radar_settings_key('brands', workspace=None), 'brands': [brand]})
         with patch.object(handler, 'RADAR_TABLE', 'radar'), patch.object(handler, 'AGGREGATES_TABLE', 'aggregates'):
             yield radar
 

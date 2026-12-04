@@ -38,7 +38,7 @@ def load_prompt_labels(aggregates_table: Any = None, *, workspace: WorkspaceScop
         table = _aggregates_table(aggregates_table)
         if table is None:
             return PromptLabels()
-        return PromptLabels(categories=tuple(get_raw_categories_config(table, workspace) or ()),
+        return PromptLabels(categories=tuple(get_raw_categories_config(table, workspace=workspace) or ()),
                             profiles=tuple(load_source_profiles(table, workspace)))
     except Exception:
         # A label lookup must never fail a generation: the humanised ids are still names.

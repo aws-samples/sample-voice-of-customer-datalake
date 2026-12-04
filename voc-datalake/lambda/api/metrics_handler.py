@@ -1405,7 +1405,7 @@ def get_entities():
     # PERSONA_PREFIX, shared with the aggregator that BUILT this pk: two Lambdas
     # that cannot import each other must strip exactly what the other prepended,
     # or the bucket names come back mangled.
-    configured = get_configured_categories(aggregates_table, _ws_scope())
+    configured = get_configured_categories(aggregates_table, workspace=_ws_scope())
     (category_totals, is_partial), (source_totals, sources_partial), (persona_counts, personas_partial), \
         (total_window, total_truncated) = concurrently(
             lambda: _metric_window_totals(CATEGORY_PREFIX, configured, days, current_date),
@@ -1773,7 +1773,7 @@ def _metric_request() -> _MetricRequest:
 
 def _configured_category_names() -> list[str]:
     """The configured category names (or the defaults), in config order."""
-    return get_configured_categories(aggregates_table, _ws_scope()) or DEFAULT_CATEGORIES
+    return get_configured_categories(aggregates_table, workspace=_ws_scope()) or DEFAULT_CATEGORIES
 
 
 def _visible_category_names(scope: CategoryScope) -> list[str]:

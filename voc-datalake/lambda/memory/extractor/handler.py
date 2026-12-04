@@ -141,7 +141,7 @@ def categories_config(*, workspace: WorkspaceScope | None) -> tuple[Mapping[str,
     """The configured feedback categories of ``workspace`` (the deployment's without one; 5-minute cache per workspace
     in ``shared.api``); () when none. A workspace's memories are tagged with its own categories (D8), never the
     deployment's."""
-    return config_entries(get_raw_categories_config(get_aggregates_table(), workspace))
+    return config_entries(get_raw_categories_config(get_aggregates_table(), workspace=workspace))
 
 
 # ── Prompt + parsing ─────────────────────────────────────────────────────────

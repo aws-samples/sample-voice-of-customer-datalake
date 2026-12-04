@@ -1,12 +1,12 @@
 ---
 item: 7.293.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_table_read_in_exactly_its_cap_of_pages_is_counted_and_one_more_refuses
-digest: 288ae7714a69dbf86f3bf0f8b88d32be27233b36d8f625cb3339fd5ef41b92ac
+digest: 39aaf1c5a49fe0228184d9c78bf167983664ceff1f38f1b110ca49d31c296429
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: d1d9b550a
-tree: 5043985a66c47beb650a4f8e7efbb2b76cb0cada
+sha: 0d60b9682
+tree: a37d6d195ad83e37ce2a2de6e2b0e2a10a672f05
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A table is read one page past its cap before refusing.
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -418,7 +418,7 @@
+@@ -420,7 +420,7 @@
          key, sort_key = keys[0], keys[1] if len(keys) > 1 else None
          aliases = {f'#a{index}': name for index, name in enumerate(attributes)}
          table, start = dynamodb.Table(physical), None
@@ -51,12 +51,12 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 
 ```
 _ test_a_table_read_in_exactly_its_cap_of_pages_is_counted_and_one_more_refuses _
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:758: in test_a_table_read_in_exactly_its_cap_of_pages_is_counted_and_one_more_refuses
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:761: in test_a_table_read_in_exactly_its_cap_of_pages_is_counted_and_one_more_refuses
     with pytest.raises(script.PageCapReached, match='more than 2 pages of voc-memory'):
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE PageCapReached
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_table_read_in_exactly_its_cap_of_pages_is_counted_and_one_more_refuses
-============================== 1 failed in 0.45s ===============================
+============================== 1 failed in 0.41s ===============================
 ```
 
 ## Green
@@ -65,15 +65,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_table_read_in_exactly_its_cap_of_pages_is_counted_and_one_more_refuses
-============================== 1 passed in 0.41s ===============================
+============================== 1 passed in 0.55s ===============================
 ```
 
 ```
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 0.37s ===============================
 ```
 
 ```
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 0.37s ===============================
 ```
 
 ## Reasons
@@ -85,4 +85,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/219 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 58847d32, at 3682cac03), the first record of this test: the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 5043985a at d1d9b550a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a37d6d19 at 0d60b9682 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

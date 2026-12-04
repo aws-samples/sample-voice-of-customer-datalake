@@ -505,7 +505,7 @@ def run_heartbeat(context: Any, now: datetime | None = None) -> dict[str, Any]:
     resource = get_dynamodb_resource()
     aggregates = resource.Table(AGGREGATES_TABLE)
     agents = store.list_agents(table, workspace=None)
-    ctx = Context(resource.Table(FEEDBACK_TABLE), aggregates, list(get_raw_categories_config(aggregates)), now,
+    ctx = Context(resource.Table(FEEDBACK_TABLE), aggregates, list(get_raw_categories_config(aggregates, workspace=None)), now,
                   remaining_ms=context.get_remaining_time_in_millis,
                   triage_connections=issues.triage_connections(agents))
     outcomes: dict[str, int] = {}

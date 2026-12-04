@@ -86,12 +86,12 @@ class TestSettings:
     def test_a_stored_row_reads_back_with_its_decimals(self):
         table = MagicMock()
         table.get_item.return_value = {'Item': {'cadence': 'monthly', 'max_brands': Decimal(4), 'query_cap': Decimal(12)}}
-        assert load_settings(table) == {'cadence': 'monthly', 'max_brands': 4, 'query_cap': 12}
+        assert load_settings(table, workspace=None) == {'cadence': 'monthly', 'max_brands': 4, 'query_cap': 12}
 
     def test_a_corrupt_row_falls_back_to_the_defaults(self):
         table = MagicMock()
         table.get_item.return_value = {'Item': {'cadence': 'never'}}
-        assert load_settings(table) == DEFAULT_SETTINGS
+        assert load_settings(table, workspace=None) == DEFAULT_SETTINGS
 
     def test_cadence_and_query_share(self):
         assert cadence_interval('weekly') == timedelta(days=7) - timedelta(hours=1)

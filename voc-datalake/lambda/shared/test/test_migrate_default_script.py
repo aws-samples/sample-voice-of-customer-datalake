@@ -301,11 +301,14 @@ def test_each_declared_blocker_is_still_unbuilt(script, monkeypatch):
     from shared.ws_repo import WorkspaceScope
 
     assert {name for _number, name, _why in script.DECLARED} == {
-        's1c_remaining', 's12a', 'migration_lock', 'erasure_migrating'}
-    # 2: the design's own record of S1c's remaining readers (no code lists them yet: the slice that builds the guard
-    # for them rewrites that paragraph).
-    design = (repo_root().parent / 'docs' / 'multi-workspace.md').read_text('utf-8')
-    assert "Left of S1c-c's guard" in design
+        'family_forms', 's12a', 'migration_lock', 'erasure_migrating'}
+    # 2: a family without its workspace form: Radar's reviews are written for the deployment only until R1 (its
+    # write path takes no workspace), and the engineering agents and flows are the deployment's until 3g3-c (S1c's
+    # readers are guarded since 7.305.00: test_s1cc_readers_guarded.py).
+    import inspect
+
+    from shared import radar_store
+    assert 'workspace' not in inspect.signature(radar_store.store_item).parameters
     assert project_request_scope.RESOLVE is False  # 3: S12a turns the projects' seam on
     assert not (repo_root() / 'lambda' / 'shared' / 'migration_lock.py').exists()  # 7
     # 8: the erasure's exports step (jobs/retention/exports.py, the design's named one) reads a 'migrating'

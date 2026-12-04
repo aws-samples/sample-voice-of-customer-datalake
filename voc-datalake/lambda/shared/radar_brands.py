@@ -235,10 +235,10 @@ def validate_brand_list(body: object) -> list[dict[str, Any]]:
     return out
 
 
-def load_brand_list(table: Any, scope: WorkspaceScope | None = None) -> list[dict[str, Any]]:
-    """The stored brand list of ``scope``'s workspace (the deployment's without one, shared/radar_keys.py; ``[]``
+def load_brand_list(table: Any, *, workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
+    """The stored brand list of ``workspace`` (the deployment's without one, shared/radar_keys.py; ``[]``
     when none is saved); ValueError when the stored row is malformed."""
-    item = get_scoped_item(table, radar_settings_key('brands', scope), scope)
+    item = get_scoped_item(table, radar_settings_key('brands', workspace=workspace), workspace)
     if not item:
         return []
     return validate_brand_list({'brands': item.get('brands', [])})

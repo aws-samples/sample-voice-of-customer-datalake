@@ -60,10 +60,10 @@ def validate_settings(body: object) -> dict[str, Any]:
     }
 
 
-def load_settings(table: Any, scope: WorkspaceScope | None = None) -> dict[str, Any]:
-    """The stored settings of ``scope``'s workspace (the deployment's without one, shared/radar_keys.py), or the
+def load_settings(table: Any, *, workspace: WorkspaceScope | None) -> dict[str, Any]:
+    """The stored settings of ``workspace`` (the deployment's without one, shared/radar_keys.py), or the
     defaults; a corrupt row falls back to the defaults too."""
-    item = get_scoped_item(table, radar_settings_key('config', scope), scope)
+    item = get_scoped_item(table, radar_settings_key('config', workspace=workspace), workspace)
     try:
         return validate_settings({key: item[key] for key in DEFAULT_SETTINGS if key in item})
     except ValueError:

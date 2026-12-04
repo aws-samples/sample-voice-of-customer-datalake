@@ -1106,7 +1106,7 @@ def radar_brand_for(raw_record: dict) -> str | None:
     if key:
         if radar_table is None:
             raise RadarTableUnavailableError('RADAR_TABLE is not configured for a Radar brand')
-        return radar_brand_labels.label(radar_table, profiles, str(key))
+        return radar_brand_labels.label(radar_table, profiles, str(key), workspace=None)   # (the deployment's ingest)
     # The Radar brand only: no PII is read here, so the stored default is not needed.
     brand = profile_for(profiles, raw_record.get('source_platform', 'unknown'), default_pii=None).get('radar_brand')
     return brand if isinstance(brand, str) and brand else None

@@ -627,7 +627,7 @@ def _category_change(item: dict, data: dict, scope: WorkspaceScope | None = None
     aggregates_table = get_aggregates_table()
     if not aggregates_table:
         raise ConfigurationError('Aggregates table not configured')
-    validate_target(categories_config(aggregates_table, scope), category, subcategory)
+    validate_target(categories_config(aggregates_table, workspace=scope), category, subcategory)
     caller = caller_from_event(app.current_event.raw_event)
     return category_change(item, category, subcategory, override_record(item, caller), scope)
 

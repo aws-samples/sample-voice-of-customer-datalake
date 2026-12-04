@@ -18,6 +18,76 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.305.00] - 2026-12-04
+
+Phase 3's switch, the rest of slice S1c-c's guard (docs/multi-workspace.md; plumbing, no behaviour change): **Radar's
+and the categories' remaining readers name their scope**, the guard half of the migration's precondition 2 (the
+owner's 2026-12-04 per-workspace isolation; the Mac's area 4).
+
+### Changed
+
+- **The readers take `workspace` keyword-only with no default** (their scope was a defaulted `scope`, renamed where it
+  was the workspace): `shared/radar_keys.py` `radar_settings_key`, `scan_key`, `brand_state_key`;
+  `radar_settings.load_settings`; `radar_brands.load_brand_list`; `radar_routing.BrandLabels.label`; `shared/api.py`
+  `get_raw_categories_config`, `get_configured_categories`; and the wrappers that defaulted `workspace` and passed it
+  on: `radar_all.all_brands_view`, `radar_exa_routes.settings_view`, `scope_names.hidden_names_for`,
+  `feedback_category.categories_config`. A call that leaves the scope out now fails at once, never reading the
+  deployment's rows by default.
+- **Their nine modules join `GUARDED`** (`shared/test/test_project_workspace_keyword.py`), so every caller is held to
+  naming its scope (`BrandLabels.label`, a method on an instance the guard does not see, by its signature alone): the
+  Radar API, the scan and the workspace delete sweep pass the request's or the run's; the brief (its providers,
+  signals, Radar cards and to-dos), the agents' heartbeat, the Radar version key and the
+  processor's brand labels name the deployment (`workspace=None`; the briefing's signals marked `# deployment:`, its
+  scope being a category scope). No route's answer and no stored key changes.
+- **The ratchet** (`LITERAL_NONE`) rises once, by 7 in 6 modules, each module's calls in its note.
+- **The migration's dry run keeps precondition 2 declared**, renamed `s1c_remaining` → `family_forms`
+  (`scripts/workspaces/migrate_default.py` `DECLARED`): S1c's readers are guarded, but not every family the
+  deployment holds rows of has its workspace form yet (Radar's reviews' write path until R1, the engineering agents'
+  until 3g3-c); its test holds the declaration to `radar_store.store_item` taking no workspace yet.
+- docs/multi-workspace.md: S1c-c's open paragraph closed, the release row, the S1c row.
+
+### Upgrade notes
+
+- None: no stored key, route or grant changes.
+
+### Tests
+
+- `lambda/shared/test/test_s1cc_readers_guarded.py` (new):
+  `test_each_reader_takes_its_workspace_by_name_with_no_default` (11 cases),
+  `test_the_brand_labels_take_their_workspace_by_name_with_no_default`, `test_no_reader_keeps_a_defaulted_scope`.
+  (A test of the modules' membership of `GUARDED` was dropped at evaluation: it read a test file's constant, which no
+  product break can redden; the keyword guard itself holds the callers.)
+- Each of 12 rules is reddened by a one-part break (the old defaulted scope of each of the 12 readers, one break each),
+  bytecode off.
+- **Changed, to name the scope** (no assertion's meaning changes; voc-eval re-records): the readers' and the brand
+  labels' calls in 16 test files (two of them helpers; about 100 calls: the readers' by an import-resolving rewrite, the brand labels' 19
+  in `test_radar_brand_list.py` and `test_radar_keys.py`, one of which now reads the scope as `kwargs['workspace']`),
+  two mocks' expected calls (`test_heartbeat_handler_mutation.py`, `test_extractor_handler_mutation.py`), and
+  `test_migrate_default_script.py`'s declared blocker (`family_forms`, held to `radar_store.store_item` taking no
+  workspace yet). `lib/test-support/baseline.json` regenerated (the version).
+- The keyword guard, the readers' test folders (shared, api, briefing, Radar's scan, processor, heartbeat, memory, the
+  workspace delete) and the dry run's tests pass.
+- No e2e: nothing a person sees changes.
+
+### Open
+
+- The processor's Radar write path (`radar_store.is_stored`, `store_item`) takes its workspace with Radar's brand
+  claims in a workspace (voc-mp-k's R1).
+- S1c-c's access part stays the maintainers' decision: in a workspace the caller's access row and the admin shortcut
+  are still the deployment's.
+- Precondition 2's other half: every family's workspace form (3g3-c the last named).
+
+### Tenet check
+
+- **Advanced:** D8 (each workspace is its own boundary: a reader can no longer fall back to the deployment's rows by
+  leaving its scope out); 6 (built as a service: the migration's precondition is enforced by the guard, not by
+  review).
+- **Trust:** no new access; no read or write changes; a missing scope now fails loudly instead of reading the
+  deployment's.
+- **Scale:** untouched (no new read, key or route).
+- 1-5, 7, D1-D7 untouched.
+- **What it is not:** no route moved into a workspace, no access rule decided, no data copied.
+
 ## [7.304.00] - 2026-12-04
 
 A workspace's persona avatars are made, served and regenerated in that workspace (slice 3h-S6 of

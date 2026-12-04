@@ -56,7 +56,7 @@ class BrandLabels:
         cached = self._listed.get(ws)
         if fresh or cached is None or now - cached[1] >= self._ttl:
             try:
-                listed = load_brand_list(table, scope)
+                listed = load_brand_list(table, workspace=scope)
             except (ClientError, BotoCoreError, ValueError) as exc:
                 self._listed.pop(ws, None)
                 raise RadarBrandListUnavailableError('The Radar brand list could not be read') from exc
@@ -68,13 +68,13 @@ class BrandLabels:
         listed = self._brand_list(table, scope, fresh=fresh)
         return {brand.key: brand.label for brand in effective_brands(listed, profiles)}
 
-    def label(self, table: Any, profiles: list[Mapping[str, Any]], key: str,
-              scope: WorkspaceScope | None = None) -> str:
-        """The label of brand ``key`` in ``scope``'s workspace (the deployment's without one; ``profiles`` must be
+    def label(self, table: Any, profiles: list[Mapping[str, Any]], key: str, *,
+              workspace: WorkspaceScope | None) -> str:
+        """The label of brand ``key`` in ``workspace`` (the deployment's without one; ``profiles`` must be
         the same workspace's); ``UnknownRadarBrandError`` / ``RadarBrandListUnavailableError`` otherwise."""
-        labels = self._labels(table, profiles, scope, fresh=False)
+        labels = self._labels(table, profiles, workspace, fresh=False)
         if key not in labels:
-            labels = self._labels(table, profiles, scope, fresh=True)
+            labels = self._labels(table, profiles, workspace, fresh=True)
         if key not in labels:
             raise UnknownRadarBrandError(f'No Radar brand has the key {key!r}')
         return labels[key]

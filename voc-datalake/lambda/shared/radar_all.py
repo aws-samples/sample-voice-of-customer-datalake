@@ -45,7 +45,7 @@ def _brand_row(table: Any, brand: RadarBrand, start: date, end: date, scope: Cat
 
 
 def all_brands_view(table: Any, brands: Iterable[RadarBrand], scope: CategoryScope, days: int,
-                    today: date, workspace: WorkspaceScope | None = None) -> dict[str, Any]:
+                    today: date, *, workspace: WorkspaceScope | None) -> dict[str, Any]:
     """The All view over ``days`` for ``brands`` (already narrowed to what the caller may see, in order;
     ``workspace``'s rows with one)."""
     start, end = window(days, today)

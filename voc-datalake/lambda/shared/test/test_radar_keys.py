@@ -27,98 +27,98 @@ def table():
 
 
 def test_the_deployments_keys_are_unchanged():
-    assert radar_settings_key('config') == {'pk': 'SETTINGS#radar', 'sk': 'config'}
-    assert radar_settings_key('brands') == {'pk': 'SETTINGS#radar', 'sk': 'brands'}
+    assert radar_settings_key('config', workspace=None) == {'pk': 'SETTINGS#radar', 'sk': 'config'}
+    assert radar_settings_key('brands', workspace=None) == {'pk': 'SETTINGS#radar', 'sk': 'brands'}
     assert RADAR_VERSION_KEY == {'pk': 'SETTINGS#radar', 'sk': 'version'}
 
 
 def test_a_workspaces_keys_are_in_its_own_partitions():
-    assert radar_settings_key('config', A) == {'pk': f'WS#{A.ws}#SETTINGS#radar', 'sk': 'config'}
-    assert radar_settings_key('brands', A) == {'pk': f'WS#{A.ws}#SETTINGS#radar', 'sk': 'brands'}
-    assert A.owns(radar_settings_key('config', A)['pk'])
-    assert not B.owns(radar_settings_key('config', A)['pk'])
+    assert radar_settings_key('config', workspace=A) == {'pk': f'WS#{A.ws}#SETTINGS#radar', 'sk': 'config'}
+    assert radar_settings_key('brands', workspace=A) == {'pk': f'WS#{A.ws}#SETTINGS#radar', 'sk': 'brands'}
+    assert A.owns(radar_settings_key('config', workspace=A)['pk'])
+    assert not B.owns(radar_settings_key('config', workspace=A)['pk'])
 
 
 def test_a_workspace_has_its_own_version_row_and_no_other_kind():
-    assert radar_settings_key('version', A) == {'pk': f'WS#{A.ws}#SETTINGS#radar', 'sk': 'version'}
+    assert radar_settings_key('version', workspace=A) == {'pk': f'WS#{A.ws}#SETTINGS#radar', 'sk': 'version'}
     with pytest.raises(ValueError, match='lock'):
-        radar_settings_key('lock', A)
+        radar_settings_key('lock', workspace=A)
 
 
 def test_a_key_outside_the_workspace_never_reaches_dynamodb(table):
     with patch.object(table, 'get_item') as get_item, pytest.raises(OutOfScopeError):
-        get_scoped_item(table, radar_settings_key('config', B), A)
+        get_scoped_item(table, radar_settings_key('config', workspace=B), A)
     with pytest.raises(OutOfScopeError):
-        get_scoped_item(table, radar_settings_key('config'), A)
+        get_scoped_item(table, radar_settings_key('config', workspace=None), A)
     get_item.assert_not_called()
 
 
 def test_the_settings_are_each_workspaces_own(table):
-    table.put_item(Item={**radar_settings_key('config'), 'cadence': 'daily', 'max_brands': 3, 'query_cap': 9})
-    table.put_item(Item={**radar_settings_key('config', A), 'cadence': 'monthly', 'max_brands': 5, 'query_cap': 7})
-    assert load_settings(table) == {'cadence': 'daily', 'max_brands': 3, 'query_cap': 9}
-    assert load_settings(table, A) == {'cadence': 'monthly', 'max_brands': 5, 'query_cap': 7}
+    table.put_item(Item={**radar_settings_key('config', workspace=None), 'cadence': 'daily', 'max_brands': 3, 'query_cap': 9})
+    table.put_item(Item={**radar_settings_key('config', workspace=A), 'cadence': 'monthly', 'max_brands': 5, 'query_cap': 7})
+    assert load_settings(table, workspace=None) == {'cadence': 'daily', 'max_brands': 3, 'query_cap': 9}
+    assert load_settings(table, workspace=A) == {'cadence': 'monthly', 'max_brands': 5, 'query_cap': 7}
     # A workspace with no row of its own has the defaults, never the deployment's settings.
-    assert load_settings(table, B) == DEFAULT_SETTINGS
+    assert load_settings(table, workspace=B) == DEFAULT_SETTINGS
 
 
 def test_the_brand_list_is_each_workspaces_own(table):
-    table.put_item(Item={**radar_settings_key('brands'), 'brands': [{'label': 'Northwind', 'domains': ['northwind.example']}]})
-    table.put_item(Item={**radar_settings_key('brands', A),
+    table.put_item(Item={**radar_settings_key('brands', workspace=None), 'brands': [{'label': 'Northwind', 'domains': ['northwind.example']}]})
+    table.put_item(Item={**radar_settings_key('brands', workspace=A),
                          'brands': [{'label': 'Contoso', 'domains': ['contoso.example']}]})
-    assert [brand['label'] for brand in load_brand_list(table)] == ['Northwind']
-    assert [brand['label'] for brand in load_brand_list(table, A)] == ['Contoso']
-    assert load_brand_list(table, B) == []
+    assert [brand['label'] for brand in load_brand_list(table, workspace=None)] == ['Northwind']
+    assert [brand['label'] for brand in load_brand_list(table, workspace=A)] == ['Contoso']
+    assert load_brand_list(table, workspace=B) == []
 
 
 class TestBrandLabels:
     def _lists(self, table):
-        table.put_item(Item={**radar_settings_key('brands'), 'brands': [{'label': 'Northwind', 'domains': ['northwind.example']}]})
-        table.put_item(Item={**radar_settings_key('brands', A),
+        table.put_item(Item={**radar_settings_key('brands', workspace=None), 'brands': [{'label': 'Northwind', 'domains': ['northwind.example']}]})
+        table.put_item(Item={**radar_settings_key('brands', workspace=A),
                              'brands': [{'label': 'Contoso', 'domains': ['contoso.example']}]})
 
     def test_each_workspace_resolves_only_its_own_brands(self, table):
         self._lists(table)
         labels = BrandLabels()
-        assert labels.label(table, [], 'contoso', A) == 'Contoso'
-        assert labels.label(table, [], 'northwind') == 'Northwind'
+        assert labels.label(table, [], 'contoso', workspace=A) == 'Contoso'
+        assert labels.label(table, [], 'northwind', workspace=None) == 'Northwind'
         with pytest.raises(UnknownRadarBrandError):
-            labels.label(table, [], 'northwind', A)
+            labels.label(table, [], 'northwind', workspace=A)
         with pytest.raises(UnknownRadarBrandError):
-            labels.label(table, [], 'contoso')
+            labels.label(table, [], 'contoso', workspace=None)
         with pytest.raises(UnknownRadarBrandError):
-            labels.label(table, [], 'contoso', B)
+            labels.label(table, [], 'contoso', workspace=B)
 
     def test_the_cache_is_kept_per_workspace(self, table):
         self._lists(table)
         now = [0.0]
         labels = BrandLabels(ttl=60.0, clock=lambda: now[0])
-        labels.label(table, [], 'contoso', A)
-        labels.label(table, [], 'northwind')
+        labels.label(table, [], 'contoso', workspace=A)
+        labels.label(table, [], 'northwind', workspace=None)
         with patch('shared.radar_routing.load_brand_list', wraps=load_brand_list) as reads:
             now[0] = 30.0
-            assert labels.label(table, [], 'contoso', A) == 'Contoso'
-            assert labels.label(table, [], 'northwind') == 'Northwind'
+            assert labels.label(table, [], 'contoso', workspace=A) == 'Contoso'
+            assert labels.label(table, [], 'northwind', workspace=None) == 'Northwind'
             assert reads.call_count == 0
             now[0] = 61.0
-            labels.label(table, [], 'contoso', A)
-            assert [call.args[1] for call in reads.call_args_list] == [A]
+            labels.label(table, [], 'contoso', workspace=A)
+            assert [call.kwargs['workspace'] for call in reads.call_args_list] == [A]
 
     def test_a_list_that_cannot_be_read_forgets_only_that_workspaces_copy(self, table):
         self._lists(table)
         labels = BrandLabels()
-        labels.label(table, [], 'contoso', A)
-        labels.label(table, [], 'northwind')
-        table.put_item(Item={**radar_settings_key('brands', A), 'brands': 'not a list'})
+        labels.label(table, [], 'contoso', workspace=A)
+        labels.label(table, [], 'northwind', workspace=None)
+        table.put_item(Item={**radar_settings_key('brands', workspace=A), 'brands': 'not a list'})
         with pytest.raises(RadarBrandListUnavailableError):
-            labels.label(table, [], 'missing', A)
+            labels.label(table, [], 'missing', workspace=A)
         with patch('shared.radar_routing.load_brand_list') as reads:
-            assert labels.label(table, [], 'northwind') == 'Northwind'
+            assert labels.label(table, [], 'northwind', workspace=None) == 'Northwind'
             reads.assert_not_called()
 
 
 def test_the_brief_reads_the_workspaces_brand_list_and_profiles(table):
-    table.put_item(Item={**radar_settings_key('brands', A),
+    table.put_item(Item={**radar_settings_key('brands', workspace=A),
                          'brands': [{'label': 'Contoso', 'domains': ['contoso.example']}]})
     with patch.object(radar_cards, 'load_source_profiles', return_value=[]) as profiles:
         brands = radar_cards.effective_brands('aggregates', table, A)

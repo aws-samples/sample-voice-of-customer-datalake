@@ -1,12 +1,12 @@
 ---
 item: 7.267.00
 test: voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_every_call_passes_its_workspace
-digest: 34797fdd5d266bb42cb92fcfb8dc4cd8a791cdc030572caaf57365b9920d0b33
+digest: d9beed474536810ae6c1006639943ffb1df4427d73499fb5fe8b773f57ae5cab
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: bd21202f1
-tree: 3ae5d0e2a8d959c2621b13a0e28d46780a93aae7
+sha: 0d60b9682
+tree: a37d6d195ad83e37ce2a2de6e2b0e2a10a672f05
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The Radar review route's `stored_review` call names no `workspace`.
 diff --git a/voc-datalake/lambda/api/radar_handler.py b/voc-datalake/lambda/api/radar_handler.py
 --- a/voc-datalake/lambda/api/radar_handler.py
 +++ b/voc-datalake/lambda/api/radar_handler.py
-@@ -389,7 +389,7 @@
+@@ -387,7 +387,7 @@
      """One review of the brand, with its enrichment (the review modal); 404 when absent or out of scope."""
      scope = _scope()
      brand = _brand(scope, brand_key)
@@ -51,13 +51,13 @@ diff --git a/voc-datalake/lambda/api/radar_handler.py b/voc-datalake/lambda/api/
 
 ```
 _____________________ test_every_call_passes_its_workspace _____________________
-<scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:757: in test_every_call_passes_its_workspace
+<scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:773: in test_every_call_passes_its_workspace
     assert not findings, ('a project store is called without its scope: pass `workspace=` (None for the '
 E   AssertionError: a project store is called without its scope: pass `workspace=` (None for the deployment, the resolved scope in a workspace): 1 calls
-E     lambda/api/radar_handler.py:392: shared.radar_reviews.stored_review is called without workspace=
-E   assert not ['lambda/api/radar_handler.py:392: shared.radar_reviews.stored_review is called without workspace=']
+E     lambda/api/radar_handler.py:390: shared.radar_reviews.stored_review is called without workspace=
+E   assert not ['lambda/api/radar_handler.py:390: shared.radar_reviews.stored_review is called without workspace=']
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_every_call_passes_its_workspace
-============================== 1 failed in 7.91s ===============================
+============================== 1 failed in 7.44s ===============================
 ```
 
 ## Green
@@ -66,15 +66,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_every_call_passes_its_workspace
-============================== 1 passed in 7.89s ===============================
+============================== 1 passed in 7.58s ===============================
 ```
 
 ```
-============================== 1 passed in 7.69s ===============================
+============================== 1 passed in 7.62s ===============================
 ```
 
 ```
-============================== 1 passed in 7.84s ===============================
+============================== 1 passed in 7.66s ===============================
 ```
 
 ## Reasons
@@ -93,4 +93,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.
 - **Re-recorded** by voc-eval/222 on voc-lead's carry of voc-mp-h's voice and Validate slices (7.295.00, 7.296.00; tree 1b1d6f80, at 5ab4a9878): its file changed (the ratchet's counts for the voice and Validate modules), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/224 on voc-lead's carry of voc-mp-g's 3h-S7 slices (7.297.00-7.299.00; tree 7074298d, at dd26f0997): its file changed (the prototypes' pins, store and delete take their workspace; the ratchets' counts), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/225 on voc-lead's carry of voc-mp-g's 3h-S7 slices (7.297.00-7.299.00; tree 65319a22, at dd26f0997): its file changed (the prototypes' pins, store and delete take their workspace; the ratchets' counts), which moved its digest. The Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a37d6d19 at 0d60b9682 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

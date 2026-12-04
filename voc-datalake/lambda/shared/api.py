@@ -523,9 +523,9 @@ _categories_cache: dict[str | None, tuple[list, float]] = {}
 CATEGORIES_CACHE_TTL = 300  # 5 minutes
 
 
-def get_raw_categories_config(aggregates_table, scope: WorkspaceScope | None = None) -> list[dict]:
+def get_raw_categories_config(aggregates_table, *, workspace: WorkspaceScope | None) -> list[dict]:
     """
-    Fetch raw categories config objects of ``scope``'s workspace (the deployment's without one) from DynamoDB
+    Fetch raw categories config objects of ``workspace`` (the deployment's without one) from DynamoDB
     settings, cached per workspace for ``CATEGORIES_CACHE_TTL`` seconds.
 
     Returns list of category dicts (with name, description, subcategories).
@@ -535,13 +535,13 @@ def get_raw_categories_config(aggregates_table, scope: WorkspaceScope | None = N
         return []
 
     now = datetime.now(UTC).timestamp()
-    cache_key = None if scope is None else scope.ws
+    cache_key = None if workspace is None else workspace.ws
     cached = _categories_cache.get(cache_key)
     if cached is not None and (now - cached[1]) < CATEGORIES_CACHE_TTL:
         return cached[0]
 
     try:
-        item = get_config_item(aggregates_table, 'categories', CATEGORIES_SETTINGS_KEY, scope, consistent=False)
+        item = get_config_item(aggregates_table, 'categories', CATEGORIES_SETTINGS_KEY, workspace, consistent=False)
         categories = item.get('categories')
         if categories:
             _categories_cache[cache_key] = (categories, now)
@@ -554,14 +554,14 @@ def get_raw_categories_config(aggregates_table, scope: WorkspaceScope | None = N
     return []
 
 
-def get_configured_categories(aggregates_table, scope: WorkspaceScope | None = None) -> list:
+def get_configured_categories(aggregates_table, *, workspace: WorkspaceScope | None) -> list:
     """
-    Fetch configured category names of ``scope``'s workspace (the deployment's without one) from DynamoDB settings
+    Fetch configured category names of ``workspace`` (the deployment's without one) from DynamoDB settings
     with caching.
 
     Returns list of category name strings, falling back to DEFAULT_CATEGORIES.
     """
-    raw = get_raw_categories_config(aggregates_table, scope)
+    raw = get_raw_categories_config(aggregates_table, workspace=workspace)
     if raw:
         return [cat.get('name') for cat in raw if cat.get('name')]
     return DEFAULT_CATEGORIES

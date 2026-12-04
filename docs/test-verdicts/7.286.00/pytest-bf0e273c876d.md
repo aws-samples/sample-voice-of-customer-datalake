@@ -1,12 +1,12 @@
 ---
 item: 7.286.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_it_is_ready_only_when_every_check_passed_and_none_is_left_unbuilt
-digest: 288ae7714a69dbf86f3bf0f8b88d32be27233b36d8f625cb3339fd5ef41b92ac
+digest: 39aaf1c5a49fe0228184d9c78bf167983664ceff1f38f1b110ca49d31c296429
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: d1d9b550a
-tree: 5043985a66c47beb650a4f8e7efbb2b76cb0cada
+sha: 0d60b9682
+tree: a37d6d195ad83e37ce2a2de6e2b0e2a10a672f05
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The dry run is never ready, whatever its checks say.
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -344,7 +344,7 @@
+@@ -346,7 +346,7 @@
          checks += [*family_checks(counts, why), *declared_checks(), *not_built_checks()]
      except (ClientError, BotoCoreError, RuntimeError, ValueError) as error:  # S0's own errors, as run_check maps them
          return report(ERROR, [], error_code=s0.error_code(error))
@@ -58,7 +58,7 @@ E
 E     At index 0 diff: 'refused' != 'ready'
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_it_is_ready_only_when_every_check_passed_and_none_is_left_unbuilt
-============================== 1 failed in 0.48s ===============================
+============================== 1 failed in 0.49s ===============================
 ```
 
 ## Green
@@ -67,15 +67,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_it_is_ready_only_when_every_check_passed_and_none_is_left_unbuilt
-============================== 1 passed in 0.44s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ```
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.40s ===============================
 ```
 
 ```
-============================== 1 passed in 0.90s ===============================
+============================== 1 passed in 0.39s ===============================
 ```
 
 ## Reasons
@@ -89,4 +89,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:
 - **Judged** by voc-eval/207 on voc-lead's carry of voc-mp-d's e557e2650 as 7.286.00 (tree 1b965fca, at 44ba4ee03), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/218 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 4a9f68d6, at 3682cac03): its file changed (the families' tests and the readers' new family reader), which moved its digest. Its earlier break's line now also passes the families' block, so the break is on the same rule there. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/219 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 58847d32, at 3682cac03): its file changed (the families' tests and the readers' new family reader), which moved its digest; recorded on the tree with voc-lead's landing fix to migration_families.py. Its earlier break's line now also passes the families' block, so the break is on the same rule there. The Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 5043985a at d1d9b550a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a37d6d19 at 0d60b9682 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

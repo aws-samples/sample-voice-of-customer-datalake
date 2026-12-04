@@ -130,7 +130,7 @@ def hidden_names(scope: CategoryScope | None, categories_config: object) -> Hidd
 
 
 def hidden_names_for(scope: CategoryScope | None, aggregates_table: Any,
-                     workspace: WorkspaceScope | None = None) -> HiddenNames | None:
+                     *, workspace: WorkspaceScope | None) -> HiddenNames | None:
     """``hidden_names`` against the stored categories config of ``workspace`` (the deployment's without one), read
     strongly.
 

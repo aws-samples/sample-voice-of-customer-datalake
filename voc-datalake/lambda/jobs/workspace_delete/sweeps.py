@@ -1233,7 +1233,7 @@ def _radar_partitions(ctx: Context) -> list[str]:
     owned = radar_owned_pk(ctx.scope)
     listed = sorted({str(row['sk']) for row in ctx.radar.iter_query('pk', owned, **KEYS_ONLY)
                      if ctx.scope.owns(str(row.get('sk') or '')) and row['sk'] != owned})
-    return [radar_settings_key('config', ctx.scope)['pk'], scan_key('LAST', ctx.scope)['pk'], *listed, owned]
+    return [radar_settings_key('config', workspace=ctx.scope)['pk'], scan_key('LAST', workspace=ctx.scope)['pk'], *listed, owned]
 
 
 #: The aggregates families swept partition by partition (``_partitions_sweep``), in order, with how each finds its

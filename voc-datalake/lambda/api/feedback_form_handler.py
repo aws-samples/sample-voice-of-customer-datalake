@@ -173,7 +173,7 @@ def _preset_routing(routing: Mapping[str, Any], scope: WorkspaceScope | None = N
     subcategory = str(routing.get('subcategory') or '')
     if not category:
         return '', subcategory
-    return feedback_category.routed_names(get_raw_categories_config(aggregates_table, scope), category, subcategory)
+    return feedback_category.routed_names(get_raw_categories_config(aggregates_table, workspace=scope), category, subcategory)
 
 def _forms_table() -> 'Table':
     """The aggregates table, where form configs live; ConfigurationError when unset."""

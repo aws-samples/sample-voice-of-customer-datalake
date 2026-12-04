@@ -653,7 +653,7 @@ class TestRunHeartbeat:
         agents = [_agent(enabled=1), _agent(status='archived'), _agent(agent_id='nope'), eligible]
         with _tick(agents, ['started']) as tick:
             summary = hb.run_heartbeat(_context(), now=NOW)
-        tick.categories.assert_called_once_with(tick.aggregates)
+        tick.categories.assert_called_once_with(tick.aggregates, workspace=None)
         tick.process.assert_called_once_with(tick.table, eligible, hb.Context(
             tick.feedback, tick.aggregates, CONFIG, NOW))
         assert summary == {'evaluated': 1, 'started': 1, 'outcomes': {'started': 1}}

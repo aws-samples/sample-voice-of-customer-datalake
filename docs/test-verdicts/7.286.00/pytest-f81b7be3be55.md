@@ -1,12 +1,12 @@
 ---
 item: 7.286.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_main_reaches_s0s_write_path_as_a_dry_run_and_s0_passes_without_writing
-digest: 288ae7714a69dbf86f3bf0f8b88d32be27233b36d8f625cb3339fd5ef41b92ac
+digest: 39aaf1c5a49fe0228184d9c78bf167983664ceff1f38f1b110ca49d31c296429
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: d1d9b550a
-tree: 5043985a66c47beb650a4f8e7efbb2b76cb0cada
+sha: 0d60b9682
+tree: a37d6d195ad83e37ce2a2de6e2b0e2a10a672f05
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The dry run runs S0's check with apply=True (its write path for real).
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -508,7 +508,7 @@
+@@ -510,7 +510,7 @@
      projects = dynamodb.Table(tables['projects'])
      return Readers(
          s0_outcome=lambda: s0.run_check(
@@ -51,13 +51,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 
 ```
 _ test_main_reaches_s0s_write_path_as_a_dry_run_and_s0_passes_without_writing __
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:546: in test_main_reaches_s0s_write_path_as_a_dry_run_and_s0_passes_without_writing
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:549: in test_main_reaches_s0s_write_path_as_a_dry_run_and_s0_passes_without_writing
     assert script.main(['--prefix', 'b', '--report', str(report_path)]) == 1
 E   AssertionError: assert 2 == 1
-E    +  where 2 = <function main at 0xeccbd69064b0>(['--prefix', 'b', '--report', '<tmp>'])
-E    +    where <function main at 0xeccbd69064b0> = <module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>.main
+E    +  where 2 = <function main at 0xf14d5bc066c0>(['--prefix', 'b', '--report', '<tmp>'])
+E    +    where <function main at 0xf14d5bc066c0> = <module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>.main
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_main_reaches_s0s_write_path_as_a_dry_run_and_s0_passes_without_writing
-============================== 1 failed in 0.73s ===============================
+============================== 1 failed in 0.66s ===============================
 ```
 
 ## Green
@@ -66,15 +66,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_main_reaches_s0s_write_path_as_a_dry_run_and_s0_passes_without_writing
-============================== 1 passed in 0.72s ===============================
+============================== 1 passed in 0.61s ===============================
 ```
 
 ```
-============================== 1 passed in 0.72s ===============================
+============================== 1 passed in 0.59s ===============================
 ```
 
 ```
-============================== 1 passed in 0.72s ===============================
+============================== 1 passed in 0.59s ===============================
 ```
 
 ## Reasons
@@ -88,4 +88,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:
 - **Judged** by voc-eval/207 on voc-lead's carry of voc-mp-d's e557e2650 as 7.286.00 (tree 1b965fca, at 44ba4ee03), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/218 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 4a9f68d6, at 3682cac03): its file changed (the families' tests and the readers' new family reader), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/219 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 58847d32, at 3682cac03): its file changed (the families' tests and the readers' new family reader), which moved its digest; recorded on the tree with voc-lead's landing fix to migration_families.py. The Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 5043985a at d1d9b550a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a37d6d19 at 0d60b9682 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

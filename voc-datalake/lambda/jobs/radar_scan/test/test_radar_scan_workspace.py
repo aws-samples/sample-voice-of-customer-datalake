@@ -40,7 +40,7 @@ def world():
     with mock_aws():
         radar, aggregates = radar_pk_sk_table('radar'), radar_pk_sk_table('aggregates')
         # A's own brand list; the deployment has none (so a scan that read the deployment's would skip).
-        radar.put_item(Item={**radar_settings_key('brands', A), 'brands': [
+        radar.put_item(Item={**radar_settings_key('brands', workspace=A), 'brands': [
             {'label': 'Acme', 'domains': ['acme.com']}]})
         answer = {'releases': [{'feature': 'Dark mode', 'release_date': None, 'summary': 'Acme shipped dark mode.',
                                 'sources': [1]}]}
@@ -74,21 +74,21 @@ def test_a_workspace_scan_files_its_releases_and_state_in_the_workspace_only(wor
     releases = list_releases(radar, 'acme', _today() - timedelta(days=1), 10, workspace=A)
     assert [r['feature'] for r in releases] == ['Dark mode']
     assert list_releases(radar, 'acme', _today() - timedelta(days=1), 10, workspace=None) == []
-    assert radar.get_item(Key=scan_key('LAST', A))['Item']['status'] == 'completed'
-    assert 'Item' in radar.get_item(Key=brand_state_key('acme', A))
-    assert radar.get_item(Key=radar_settings_key('version', A))['Item']['v'] == 1
+    assert radar.get_item(Key=scan_key('LAST', workspace=A))['Item']['status'] == 'completed'
+    assert 'Item' in radar.get_item(Key=brand_state_key('acme', workspace=A))
+    assert radar.get_item(Key=radar_settings_key('version', workspace=A))['Item']['v'] == 1
     assert not any(pk.startswith(('RELEASE#', 'RADARSCAN')) for pk in _pks(radar))
     # A workspace keeps no Exa key yet: its scan never reads the deployment's.
     exa.assert_not_called()
     # Each per-brand partition it wrote is named first in A's owner list, for its hard delete.
     owned = {row['sk'] for row in radar.query(KeyConditionExpression='pk = :p', ExpressionAttributeValues={
         ':p': f'WS#{A.ws}#RADAR_OWNED'})['Items']}
-    assert owned == {f'WS#{A.ws}#RELEASE#acme', brand_state_key('acme', A)['pk']}
+    assert owned == {f'WS#{A.ws}#RELEASE#acme', brand_state_key('acme', workspace=A)['pk']}
 
 
 def test_without_its_own_brands_a_workspace_scans_nothing_the_deployments_brands_included(world):
     radar, _, search, _ = world
-    radar.put_item(Item={**radar_settings_key('brands'), 'brands': [{'label': 'Globex', 'domains': ['globex.com']}]})
+    radar.put_item(Item={**radar_settings_key('brands', workspace=None), 'brands': [{'label': 'Globex', 'domains': ['globex.com']}]})
     assert handler.handle_event({'mode': 'manual', 'workspace_id': B}, _context()) == {
         'status': 'skipped', 'reason': 'no_brands'}
     search.assert_not_called()
@@ -97,11 +97,11 @@ def test_without_its_own_brands_a_workspace_scans_nothing_the_deployments_brands
 def test_each_workspace_has_its_own_lock_and_cadence(world):
     radar, _, search, _ = world
     now = int(datetime.now(UTC).timestamp())
-    radar.put_item(Item={**scan_key('LOCK'), 'expires_at': now + 600})
-    radar.put_item(Item={**scan_key('LAST'), 'finished_at': datetime.now(UTC).isoformat()})
+    radar.put_item(Item={**scan_key('LOCK', workspace=None), 'expires_at': now + 600})
+    radar.put_item(Item={**scan_key('LAST', workspace=None), 'finished_at': datetime.now(UTC).isoformat()})
     # The deployment's running scan and recent finish do not hold A's.
     assert handler.handle_event({'mode': 'scheduled', 'workspace_id': A.ws}, _context())['status'] == 'completed'
-    radar.put_item(Item={**scan_key('LOCK', A), 'expires_at': now + 600})
+    radar.put_item(Item={**scan_key('LOCK', workspace=A), 'expires_at': now + 600})
     assert handler.handle_event({'mode': 'manual', 'workspace_id': A.ws}, _context())['reason'] == 'already_running'
     assert search.call_count >= 1
 
@@ -109,7 +109,7 @@ def test_each_workspace_has_its_own_lock_and_cadence(world):
 @pytest.mark.parametrize('named', ['', 'ws_short', 42, f'WS#{A.ws}'])
 def test_an_event_naming_no_valid_workspace_is_refused_never_scanned_as_the_deployments(world, named):
     radar, _, search, _ = world
-    radar.put_item(Item={**radar_settings_key('brands'), 'brands': [{'label': 'Globex', 'domains': ['globex.com']}]})
+    radar.put_item(Item={**radar_settings_key('brands', workspace=None), 'brands': [{'label': 'Globex', 'domains': ['globex.com']}]})
     assert handler.handle_event({'mode': 'manual', 'workspace_id': named}, _context()) == {
         'status': 'refused', 'reason': 'invalid_workspace'}
     search.assert_not_called()
@@ -189,6 +189,6 @@ def test_a_workspace_that_stops_being_active_mid_scan_gets_nothing_more(world, m
     assert handler.handle_event({'mode': 'manual', 'workspace_id': A.ws}, _context()) == {
         'status': 'stopped', 'reason': 'workspace_not_active'}
     # The lock it took expires by itself; no outcome, no owner list, no release, no released lock written.
-    assert 'Item' not in radar.get_item(Key=scan_key('LAST', A))
+    assert 'Item' not in radar.get_item(Key=scan_key('LAST', workspace=A))
     assert not any(pk.endswith(('RADAR_OWNED', '#RELEASE#acme')) for pk in _pks(radar))
-    assert radar.get_item(Key=scan_key('LOCK', A))['Item']['expires_at'] > 0
+    assert radar.get_item(Key=scan_key('LOCK', workspace=A))['Item']['expires_at'] > 0

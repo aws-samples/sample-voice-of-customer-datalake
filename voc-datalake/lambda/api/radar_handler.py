@@ -189,8 +189,7 @@ def _visible_brands(scope: CategoryScope, brands: list[RadarBrand] | None = None
 def _effective_brands() -> list[RadarBrand]:
     try:
         workspace = _workspace()
-        listed = load_brand_list(get_radar_table()) if workspace is None else load_brand_list(get_radar_table(),
-                                                                                              workspace)
+        listed = load_brand_list(get_radar_table(), workspace=workspace)
     except ValueError as exc:
         raise ServiceError('The Radar brand list is invalid. Ask an admin to save it again.') from exc
     return effective_brands(listed, _profiles())
@@ -210,7 +209,7 @@ def _days(default: int = DEFAULT_DAYS) -> int:
 
 def _last_scan(table: Any) -> dict[str, Any] | None:
     workspace = _workspace()
-    if not (item := get_scoped_item(table, scan_key('LAST', workspace), workspace)):
+    if not (item := get_scoped_item(table, scan_key('LAST', workspace=workspace), workspace)):
         return None
     view: dict[str, Any] = {key: str(item[key]) for key in _SCAN_TEXT_FIELDS if key in item}
     view.update({key: int(item[key]) for key in _SCAN_COUNT_FIELDS if key in item})
@@ -284,7 +283,7 @@ def list_brands():
 def put_brands():
     """Admin: replace the brand list (Administration -> Sources -> Radar). Stored reviews are never deleted."""
     brands = _admin_body(validate_brand_list)
-    _put_signed({**radar_settings_key('brands', _workspace()), 'brands': brands})
+    _put_signed({**radar_settings_key('brands', workspace=_workspace()), 'brands': brands})
     _bump()
     logger.info('Radar brand list saved', extra={'brands': len(brands)})
     return {'success': True, **list_brands()}
@@ -312,8 +311,7 @@ def _compare_body(scope: CategoryScope, brands: list[RadarBrand], brand: RadarBr
     start, end = window(days, datetime.now(UTC).date())
     aggregates = _aggregates()
     workspace = _workspace()
-    raw = get_raw_categories_config(aggregates) if workspace is None else get_raw_categories_config(aggregates,
-                                                                                                   workspace)
+    raw = get_raw_categories_config(aggregates, workspace=workspace)
     categories = configured_category_names(raw)
     radar_sources = [source for each in brands for source in each.sources]
     return {'brand': brand_view(brand), 'days': days,
@@ -406,7 +404,7 @@ def get_settings():
 def put_settings():
     """Admin: cadence, max_brands, query_cap (Settings -> Radar)."""
     settings = _admin_body(validate_settings)
-    _put_signed({**radar_settings_key('config', _workspace()), **settings})
+    _put_signed({**radar_settings_key('config', workspace=_workspace()), **settings})
     _bump()
     return {'success': True, 'settings': settings}
 

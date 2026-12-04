@@ -54,11 +54,11 @@ NO_WORKSPACE_KEY = ('A workspace has no Exa key of its own yet: its Radar scans 
 FAILED_WORKSPACE = 'Failed to open Radar'
 
 
-def settings_view(table: Any, workspace: WorkspaceScope | None = None) -> dict[str, Any]:
+def settings_view(table: Any, *, workspace: WorkspaceScope | None) -> dict[str, Any]:
     """The scan settings (``workspace``'s with one) and whether an Exa key is stored (never inside a workspace)."""
     if workspace is None:
-        return {**load_settings(table), 'exa_configured': exa_key_configured()}
-    return {**load_settings(table, workspace), 'exa_configured': False}
+        return {**load_settings(table, workspace=workspace), 'exa_configured': exa_key_configured()}
+    return {**load_settings(table, workspace=workspace), 'exa_configured': False}
 
 
 def _deployment_only() -> None:

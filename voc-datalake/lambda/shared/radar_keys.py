@@ -33,22 +33,22 @@ _SCAN_PARTITION: Final = 'RADARSCAN'
 _SCAN_SORT_KEYS: Final = frozenset({'LOCK', 'LAST'})
 
 
-def radar_settings_key(sort_key: str, scope: WorkspaceScope | None = None) -> dict[str, str]:
-    """``SETTINGS#radar`` / ``sort_key``, or the workspace's: ``config``, ``brands`` and ``version``
+def radar_settings_key(sort_key: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
+    """``SETTINGS#radar`` / ``sort_key``, or ``workspace``'s: ``config``, ``brands`` and ``version``
     (shared/data_version.py) have one in each workspace (ValueError for any other)."""
-    if scope is not None and sort_key not in _WORKSPACE_SORT_KEYS:
+    if workspace is not None and sort_key not in _WORKSPACE_SORT_KEYS:
         raise ValueError(f'a workspace has no Radar {sort_key!r} row')
     # A workspace's partition is built where every workspace settings key is (shared/workspace_settings.py).
-    pk = _SETTINGS_PARTITION if scope is None else settings_key(scope.ws, 'radar')['pk']
+    pk = _SETTINGS_PARTITION if workspace is None else settings_key(workspace.ws, 'radar')['pk']
     return {'pk': pk, 'sk': sort_key}
 
 
-def scan_key(sort_key: str, scope: WorkspaceScope | None = None) -> dict[str, str]:
+def scan_key(sort_key: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
     """``RADARSCAN`` / ``LOCK`` (the running scan's claim) or ``LAST`` (the latest scan's outcome): the deployment's,
     or the workspace's ``WS#{ws}#RADARSCAN`` (ValueError for any other row)."""
     if sort_key not in _SCAN_SORT_KEYS:
         raise ValueError(f'no Radar scan row {sort_key!r}')
-    return {'pk': scoped_pk(scope, _SCAN_PARTITION), 'sk': sort_key}
+    return {'pk': scoped_pk(workspace, _SCAN_PARTITION), 'sk': sort_key}
 
 
 def radar_owned_pk(scope: WorkspaceScope) -> str:
@@ -63,6 +63,6 @@ def owned_row(scope: WorkspaceScope, partition: str) -> dict[str, str]:
     return {'pk': radar_owned_pk(scope), 'sk': partition}
 
 
-def brand_state_key(brand_key: str, scope: WorkspaceScope | None = None) -> dict[str, str]:
+def brand_state_key(brand_key: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
     """``RADARSCAN#{brand}`` / ``STATE`` (where the brand's searches resume): the deployment's or the workspace's."""
-    return {'pk': scoped_pk(scope, f'{_SCAN_PARTITION}#{brand_key}'), 'sk': 'STATE'}
+    return {'pk': scoped_pk(workspace, f'{_SCAN_PARTITION}#{brand_key}'), 'sk': 'STATE'}

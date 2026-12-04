@@ -124,6 +124,13 @@ GUARDED: Final = (
     # decision, docs/multi-workspace.md).
     'shared.radar_store', 'shared.radar_releases', 'shared.radar_reviews', 'shared.radar_views', 'shared.radar_counts',
     'jobs.radar_scan.handler', 'jobs.radar_scan.scan', 'shared.category_gate',
+    # Since 7.305.00 (S1c-c, the rest of its guard; precondition 2 of the migration into default): Radar's and the
+    # categories' readers whose scope was a defaulted ``scope`` (Radar's keys, its settings and brand list, the
+    # brand labels, the categories' raw and named config) and the wrappers that defaulted ``workspace`` and passed
+    # it on (the All view, the scan settings view, the hidden names, the categories config). The processor's Radar
+    # write path takes its workspace with Radar's brand claims in a workspace (voc-mp-k's R1).
+    'shared.radar_keys', 'shared.radar_settings', 'shared.radar_brands', 'shared.radar_routing', 'shared.api',
+    'shared.radar_all', 'shared.radar_exa_routes', 'shared.scope_names', 'shared.feedback_category',
 )
 #: The modules that read projects outside the API (docs/multi-workspace.md, 3h): each must be in the scan.
 NON_API_READERS: Final = ('lambda/auth/board_triggers.py', 'lambda/jobs/retention')
@@ -310,9 +317,14 @@ LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/design_capture/logo_job.py': 1,
     # +1 (S1c-c): the reader's category scope; the brief is the deployment's (marked).
     'lambda/briefing/build.py': 1,
+    # +1 (S1c-c's readers, 7.294.00): the brief's providers label a category from the deployment's categories config.
+    'lambda/briefing/providers.py': 1,
+    # +1 (S1c-c's readers, 7.294.00): the brief's signals list the deployment's categories (marked: its scope is a category scope).
+    'lambda/briefing/signals.py': 1,
     # +4 (S1c-c): the brief's Radar cards read the deployment's Radar (the new releases, a counter, the top
     # complaint's themes, marked, and the comparison).
-    'lambda/briefing/radar_cards.py': 4,
+    # +2 (S1c-c's readers, 7.294.00): the brief's Radar cards label the deployment's categories (`get_raw_categories_config`, twice).
+    'lambda/briefing/radar_cards.py': 6,
     # +5 (3h-S1b): the chain's job progress and outcome (`JobContext`, `update_job_status`): its steps are the
     # deployment's (the error step alone passes the run's scope).
     # +2 (3h-S8, part 2): the product-context block's and the feedback window's keywords name the deployment for the
@@ -343,6 +355,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +1 (7.200.00): a deployment project's delete removes its series' comment partitions (`comments_pk`); a
     # workspace's go through its hard delete.
     'lambda/shared/comment_series_delete.py': 1,
+    # +1 (S1c-c's readers, 7.294.00): the deployment's Radar version key (`RADAR_VERSION_KEY`, a module constant).
+    'lambda/shared/data_version.py': 1,
     # +2 (7.200.00): a deployment thread's put checks its project's META (no delete begun) in one transaction; a
     # workspace's thread keeps its scoped put (marked on the lines).
     'lambda/shared/document_comments.py': 2,
@@ -406,7 +420,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +1: the engineering heartbeat's workflow read.
     'lambda/agents/heartbeat/engineering.py': 1,
     # +3: the heartbeat's run, workflow and agents reads.
-    'lambda/agents/heartbeat/handler.py': 3,
+    # +1 (S1c-c's readers, 7.294.00): an agent's prompt labels the deployment's categories (`get_raw_categories_config`).
+    'lambda/agents/heartbeat/handler.py': 4,
     # +8: the conductor store's run keys.
     'lambda/agents/store.py': 8,
     # +3: the agents API's helpers that take no request context (an agent, a run, the agents list).
@@ -414,7 +429,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/api/agents_handler.py': 4,
     # +4: the briefing's agent list and memory reads (`count_status`; `query_status` and `list_personal`, marked:
     # their `scope` is the memory scope, not a workspace).
-    'lambda/briefing/todos.py': 4,
+    # +1 (S1c-c's readers, 7.294.00): the briefing's to-dos hide the deployment's restricted category names (`hidden_names_for`).
+    'lambda/briefing/todos.py': 5,
     # +5: a run's resume (its agent and run keys, the run read); -1 at the landing: the last-run-status write's agent
     # key moved into shared/agents_store.py's write_last_run_status (a jscpd/clones_struct dedupe).
     'lambda/shared/agent_run_resume.py': 4,

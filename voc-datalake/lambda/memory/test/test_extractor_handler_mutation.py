@@ -868,7 +868,7 @@ class TestCategoryLabelsAndIds:
         assert args[1][0].categories == ['software_firmware']
 
     def test_a_malformed_config_reads_as_none(self, monkeypatch):
-        monkeypatch.setattr(extractor, 'get_raw_categories_config', lambda _table, _workspace=None: 'junk')
+        monkeypatch.setattr(extractor, 'get_raw_categories_config', lambda _table, **_scope: 'junk')
         assert extractor.categories_config(workspace=None) == ()
 
     def test_a_workspace_session_is_tagged_with_that_workspaces_categories(self, seams, monkeypatch):

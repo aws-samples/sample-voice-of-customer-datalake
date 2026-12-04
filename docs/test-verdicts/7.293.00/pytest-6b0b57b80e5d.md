@@ -1,12 +1,12 @@
 ---
 item: 7.293.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_family_counts_past_a_page_cap_refuse_both_checks_never_count_part
-digest: 288ae7714a69dbf86f3bf0f8b88d32be27233b36d8f625cb3339fd5ef41b92ac
+digest: 39aaf1c5a49fe0228184d9c78bf167983664ceff1f38f1b110ca49d31c296429
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: d1d9b550a
-tree: 5043985a66c47beb650a4f8e7efbb2b76cb0cada
+sha: 0d60b9682
+tree: a37d6d195ad83e37ce2a2de6e2b0e2a10a672f05
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A page cap reached is counted as no rows (an empty count), not refused.
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -283,8 +283,8 @@
+@@ -285,8 +285,8 @@
      reached (never a partial count)."""
      try:
          return families.count(rows(max_pages)), ''
@@ -53,11 +53,11 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 
 ```
 __ test_the_family_counts_past_a_page_cap_refuse_both_checks_never_count_part __
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:697: in test_the_family_counts_past_a_page_cap_refuse_both_checks_never_count_part
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:700: in test_the_family_counts_past_a_page_cap_refuse_both_checks_never_count_part
     assert counts is None
 E   assert {} is None
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_family_counts_past_a_page_cap_refuse_both_checks_never_count_part
-============================== 1 failed in 0.45s ===============================
+============================== 1 failed in 0.41s ===============================
 ```
 
 ## Green
@@ -66,15 +66,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_family_counts_past_a_page_cap_refuse_both_checks_never_count_part
-============================== 1 passed in 0.42s ===============================
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
-============================== 1 passed in 0.40s ===============================
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
-============================== 1 passed in 0.40s ===============================
+============================== 1 passed in 0.37s ===============================
 ```
 
 ## Reasons
@@ -86,4 +86,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/219 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 58847d32, at 3682cac03), the first record of this test: the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 5043985a at d1d9b550a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a37d6d19 at 0d60b9682 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

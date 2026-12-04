@@ -1,12 +1,12 @@
 ---
 item: 7.293.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_family_with_no_workspace_form_holding_rows_refuses_precondition_2
-digest: 288ae7714a69dbf86f3bf0f8b88d32be27233b36d8f625cb3339fd5ef41b92ac
+digest: 39aaf1c5a49fe0228184d9c78bf167983664ceff1f38f1b110ca49d31c296429
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: d1d9b550a
-tree: 5043985a66c47beb650a4f8e7efbb2b76cb0cada
+sha: 0d60b9682
+tree: a37d6d195ad83e37ce2a2de6e2b0e2a10a672f05
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ Precondition 2 passes whatever families with no workspace form hold rows.
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -299,7 +299,7 @@
+@@ -301,7 +301,7 @@
      forms = ('none' if not blocked else 'rows of families with no workspace form yet: ' + ', '.join(
          f'{name} ({entry.rows} rows, {entry.personal} may hold a person\'s data)' for name, entry in blocked.items()))
      return [Check(0, 'families_placed', not unplaced, placed),
@@ -51,7 +51,7 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 
 ```
 ___ test_a_family_with_no_workspace_form_holding_rows_refuses_precondition_2 ___
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:684: in test_a_family_with_no_workspace_form_holding_rows_refuses_precondition_2
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:687: in test_a_family_with_no_workspace_form_holding_rows_refuses_precondition_2
     assert forms == script.Check(2, 'families_have_workspace_forms', False,
 E   assert Check(precond...rson's data)") == Check(precond...rson's data)")
 E     
@@ -62,7 +62,7 @@ E
 E     Drill down into differing attribute passed:
 E       passed: True != False
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_family_with_no_workspace_form_holding_rows_refuses_precondition_2
-============================== 1 failed in 0.48s ===============================
+============================== 1 failed in 0.42s ===============================
 ```
 
 ## Green
@@ -71,15 +71,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_family_with_no_workspace_form_holding_rows_refuses_precondition_2
-============================== 1 passed in 0.58s ===============================
+============================== 1 passed in 0.38s ===============================
 ```
 
 ```
-============================== 1 passed in 0.42s ===============================
+============================== 1 passed in 0.73s ===============================
 ```
 
 ```
-============================== 1 passed in 0.46s ===============================
+============================== 1 passed in 0.38s ===============================
 ```
 
 ## Reasons
@@ -91,4 +91,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/219 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 58847d32, at 3682cac03), the first record of this test: the Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 5043985a at d1d9b550a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a37d6d19 at 0d60b9682 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

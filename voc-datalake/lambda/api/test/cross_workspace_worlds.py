@@ -662,7 +662,7 @@ def radar_world(lambda_context: Any) -> Generator[World]:
                                       ('B', WorkspaceScope(WS_B), B_MARK)):
             ids, label = _RADAR_IDS[side], _RADAR_LABELS[side]
             brand = ids['brand_key']
-            radar.put_item(Item={**radar_settings_key('brands', workspace), 'brands': [
+            radar.put_item(Item={**radar_settings_key('brands', workspace=workspace), 'brands': [
                 {'label': label, 'domains': [f'{brand}.example']}]})
             review = {'feedback_id': ids['feedback_id'], 'date': today, 'source_created_at': today,
                       'category': 'delivery', 'sentiment_label': 'negative', 'original_text': f'{mark} parcel late'}

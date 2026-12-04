@@ -77,8 +77,8 @@ class TestFeedUrls:
 class TestStoredAndViewed:
     def test_a_list_saved_before_the_fields_still_loads_and_views_as_auto_without_feeds(self):
         table = MagicMock()
-        table.get_item.return_value = {'Item': {**radar_settings_key('brands'), 'brands': [{'label': 'Acme', 'domains': ['acme.cz']}]}}
-        [brand] = effective_brands(load_brand_list(table), [])
+        table.get_item.return_value = {'Item': {**radar_settings_key('brands', workspace=None), 'brands': [{'label': 'Acme', 'domains': ['acme.cz']}]}}
+        [brand] = effective_brands(load_brand_list(table, workspace=None), [])
         view = brand_view(brand)
         assert (view['language'], view['effective_language'], view['feed_urls']) == (None, 'cs', [])
 

@@ -36,7 +36,7 @@ def all_tables():
     """Acme (visible: 2 reviews today, 1 forty days ago; 2 releases), Globex (restricted; 1 release),
     Initech (listed, no reviews, no releases)."""
     with radar_tables() as (radar, aggregates):
-        radar.put_item(Item={**radar_settings_key('brands'), 'brands': [{'label': 'Initech', 'domains': []}]})
+        radar.put_item(Item={**radar_settings_key('brands', workspace=None), 'brands': [{'label': 'Initech', 'domains': []}]})
         for n, label in enumerate(('positive', 'negative')):
             store_item(radar, 'acme', radar_item(_review(n, label, 'delivery', f'Quote {n}'), 'acme', 'Acme'))
         old = {**_review(5, 'positive', 'billing', 'Old quote'), 'date': _ago(40)}

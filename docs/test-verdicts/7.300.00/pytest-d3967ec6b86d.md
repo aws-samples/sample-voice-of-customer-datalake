@@ -1,12 +1,12 @@
 ---
 item: 7.300.00
 test: voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_design_object_route_is_refused_by_name_in_a_workspace[/settings/design-system/references/{ref}]
-digest: f4fd76d8ef345021d75504c62550c8da989a2895901cea15309629ff54ebd334
+digest: a311f1ed7cc7248ab5dbeff28ebd10abcd245d15cf945f2a563e8cc7a0563f9f
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: d1d9b550a
-tree: 5043985a66c47beb650a4f8e7efbb2b76cb0cada
+sha: 0d60b9682
+tree: a37d6d195ad83e37ce2a2de6e2b0e2a10a672f05
 checks:
   tests_item: true
   real_path: true
@@ -69,7 +69,7 @@ E
 E     At index 0 diff: 404 != 409
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_design_object_route_is_refused_by_name_in_a_workspace[/settings/design-system/references/{ref}]
-============================== 1 failed in 1.27s ===============================
+============================== 1 failed in 0.98s ===============================
 ```
 
 ## Green
@@ -78,15 +78,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_design_object_route_is_refused_by_name_in_a_workspace[/settings/design-system/references/{ref}]
-============================== 1 passed in 1.63s ===============================
+============================== 1 passed in 1.02s ===============================
 ```
 
 ```
-============================== 1 passed in 1.57s ===============================
+============================== 1 passed in 1.01s ===============================
 ```
 
 ```
-============================== 1 passed in 1.12s ===============================
+============================== 1 passed in 1.16s ===============================
 ```
 
 ## Reasons
@@ -98,4 +98,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:
   names its scope) or rows read back from the tables, not values the handler computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree 5043985a at d1d9b550a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a37d6d19 at 0d60b9682 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -66,7 +66,7 @@ DATA_VERSION_SK: Final = 'data_version'
 DATA_VERSION_KEY: Final = {'pk': METRIC_META_PK, 'sk': DATA_VERSION_SK}
 CONFIG_VERSION_SK: Final = 'config_version'
 CONFIG_VERSION_KEY: Final = {'pk': METRIC_META_PK, 'sk': CONFIG_VERSION_SK}
-RADAR_VERSION_KEY: Final = radar_settings_key('version')
+RADAR_VERSION_KEY: Final = radar_settings_key('version', workspace=None)
 VERSION_ATTRIBUTE: Final = 'v'
 
 _AWS_ERRORS: Final = (ClientError, BotoCoreError)
@@ -121,7 +121,7 @@ def bump_config_version(aggregates_table: Any, scope: WorkspaceScope | None = No
 def radar_version_key(scope: WorkspaceScope | None = None) -> dict[str, str]:
     """The Radar counter's row: the deployment's (``RADAR_VERSION_KEY``) or the workspace's
     (``WS#{ws}#SETTINGS#radar`` / ``version``)."""
-    return dict(RADAR_VERSION_KEY) if scope is None else radar_settings_key('version', scope)
+    return dict(RADAR_VERSION_KEY) if scope is None else radar_settings_key('version', workspace=scope)
 
 
 def bump_radar_version(radar_table: Any, scope: WorkspaceScope | None = None) -> bool:

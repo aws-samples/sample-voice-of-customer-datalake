@@ -21,7 +21,7 @@ from shared.web_review_targets import TargetError, validated_target
 
 def _table(brands):
     table = MagicMock()
-    table.get_item.return_value = {'Item': {**radar_settings_key('brands'), 'brands': brands}} if brands is not None else {}
+    table.get_item.return_value = {'Item': {**radar_settings_key('brands', workspace=None), 'brands': brands}} if brands is not None else {}
     return table
 
 
@@ -44,9 +44,9 @@ class TestBrandList:
             validate_brand_list(body)
 
     def test_no_saved_list_is_empty_and_a_corrupt_one_raises(self):
-        assert load_brand_list(_table(None)) == []
+        assert load_brand_list(_table(None), workspace=None) == []
         with pytest.raises(ValueError, match='must be a list'):
-            load_brand_list(_table('corrupt'))
+            load_brand_list(_table('corrupt'), workspace=None)
 
 
 LEGACY_PROFILES = ({'id': 'rival', 'radar_brand': 'ACME', 'radar_domains': ['acme.com']},
@@ -118,26 +118,26 @@ class TestBrandLabels:
     def test_the_list_is_read_once_per_ttl(self):
         table = _table([{'label': 'Initech', 'domains': []}])
         labels = BrandLabels(ttl=60, clock=lambda: 0.0)
-        assert [labels.label(table, [], 'initech') for _ in range(3)] == ['Initech'] * 3
+        assert [labels.label(table, [], 'initech', workspace=None) for _ in range(3)] == ['Initech'] * 3
         assert table.get_item.call_count == 1
 
     def test_a_miss_reads_once_more_then_refuses(self):
         table = _table([{'label': 'Initech', 'domains': []}])
         labels = BrandLabels(clock=lambda: 0.0)
         with pytest.raises(UnknownRadarBrandError):
-            labels.label(table, [], 'nope')
+            labels.label(table, [], 'nope', workspace=None)
         assert table.get_item.call_count == 2
 
     def test_a_legacy_profile_brand_resolves(self):
         labels = BrandLabels()
-        assert labels.label(_table(None), [{'id': 'radar_example_air', 'radar_brand': 'Example Air'}], 'example-air') == 'Example Air'
+        assert labels.label(_table(None), [{'id': 'radar_example_air', 'radar_brand': 'Example Air'}], 'example-air', workspace=None) == 'Example Air'
 
     def test_an_unreadable_list_raises_and_is_not_cached(self):
         table = MagicMock()
         table.get_item.side_effect = ClientError({'Error': {'Code': 'Throttling'}}, 'GetItem')
         labels = BrandLabels()
         with pytest.raises(RadarBrandListUnavailableError):
-            labels.label(table, [], 'initech')
+            labels.label(table, [], 'initech', workspace=None)
         table.get_item.side_effect = None
         table.get_item.return_value = {'Item': {'brands': [{'label': 'Initech'}]}}
-        assert labels.label(table, [], 'initech') == 'Initech'
+        assert labels.label(table, [], 'initech', workspace=None) == 'Initech'

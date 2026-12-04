@@ -374,53 +374,53 @@ class TestCategoriesCache:
 
     def test_reads_the_settings_row_by_its_exact_key(self):
         table = _table_with([{'name': 'a'}])
-        get_raw_categories_config(table)
+        get_raw_categories_config(table, workspace=None)
         table.get_item.assert_called_once_with(Key={'pk': 'SETTINGS#categories', 'sk': 'config'})
 
     def test_a_load_is_logged_with_its_count(self):
         with patch('shared.api.logger') as logger:
-            get_raw_categories_config(_table_with([{'name': 'a'}, {'name': 'b'}, {'name': 'c'}]))
+            get_raw_categories_config(_table_with([{'name': 'a'}, {'name': 'b'}, {'name': 'c'}]), workspace=None)
         logger.info.assert_called_once_with('Loaded 3 categories from settings')
 
     def test_a_failure_is_logged_with_its_text(self):
         table = MagicMock()
         table.get_item.side_effect = RuntimeError('DynamoDB error')
         with patch('shared.api.logger') as logger:
-            assert get_raw_categories_config(table) == []
+            assert get_raw_categories_config(table, workspace=None) == []
         logger.exception.assert_called_once_with('Could not fetch categories from settings: DynamoDB error')
 
     def test_an_empty_result_is_cached_too(self):
         table = _table_with(None)
-        assert get_configured_categories(table) == DEFAULT_CATEGORIES
-        assert get_configured_categories(table) == DEFAULT_CATEGORIES
+        assert get_configured_categories(table, workspace=None) == DEFAULT_CATEGORIES
+        assert get_configured_categories(table, workspace=None) == DEFAULT_CATEGORIES
         assert table.get_item.call_count == 1
 
     def test_the_cache_is_fresh_just_under_the_ttl_and_stale_at_it(self, clock):
         table = _table_with([{'name': 'a'}])
-        get_raw_categories_config(table)
+        get_raw_categories_config(table, workspace=None)
         clock.return_value = 1_000.0 + CATEGORIES_CACHE_TTL - 0.001
-        get_raw_categories_config(table)
+        get_raw_categories_config(table, workspace=None)
         assert table.get_item.call_count == 1
         clock.return_value = 1_000.0 + CATEGORIES_CACHE_TTL
-        get_raw_categories_config(table)
+        get_raw_categories_config(table, workspace=None)
         assert table.get_item.call_count == 2
 
     def test_an_expired_empty_cache_picks_up_newly_saved_categories(self, clock):
         table = _table_with(None)
-        assert get_configured_categories(table) == DEFAULT_CATEGORIES
+        assert get_configured_categories(table, workspace=None) == DEFAULT_CATEGORIES
         table.get_item.return_value = {'Item': {'categories': [{'name': 'fresh'}]}}
         clock.return_value = 1_000.0 + CATEGORIES_CACHE_TTL
-        assert get_configured_categories(table) == ['fresh']
+        assert get_configured_categories(table, workspace=None) == ['fresh']
         assert table.get_item.call_count == 2
 
     def test_clearing_empties_every_workspace_s_entry(self):
-        get_raw_categories_config(_table_with([{'name': 'a'}]))
+        get_raw_categories_config(_table_with([{'name': 'a'}]), workspace=None)
         assert api_module._categories_cache != {}
         clear_categories_cache()
         assert api_module._categories_cache == {}
 
     def test_a_fresh_import_starts_with_an_empty_cache(self):
-        get_raw_categories_config(_table_with([{'name': 'a'}]))
+        get_raw_categories_config(_table_with([{'name': 'a'}]), workspace=None)
         importlib.reload(api_module)
         assert api_module._categories_cache == {}
 
@@ -429,8 +429,8 @@ class TestCategoriesCache:
 
         ws = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
         table = _table_with([{'name': 'a'}])
-        get_raw_categories_config(table)
-        get_raw_categories_config(table, WorkspaceScope(ws))
-        get_raw_categories_config(table, WorkspaceScope(ws))
+        get_raw_categories_config(table, workspace=None)
+        get_raw_categories_config(table, workspace=WorkspaceScope(ws))
+        get_raw_categories_config(table, workspace=WorkspaceScope(ws))
         assert [call.kwargs['Key'] for call in table.get_item.call_args_list] == [
             {'pk': 'SETTINGS#categories', 'sk': 'config'}, {'pk': f'WS#{ws}#SETTINGS#categories', 'sk': 'config'}]

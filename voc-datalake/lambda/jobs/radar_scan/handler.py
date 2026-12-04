@@ -90,7 +90,7 @@ def _put_scan_row(table: Any, item: dict[str, Any], workspace: WorkspaceScope | 
 
 def _claim_lock(table: Any, now: datetime, workspace: WorkspaceScope | None) -> bool:
     try:
-        _put_scan_row(table, {**scan_key('LOCK', workspace), 'expires_at': int(now.timestamp()) + LOCK_SECONDS}, workspace,
+        _put_scan_row(table, {**scan_key('LOCK', workspace=workspace), 'expires_at': int(now.timestamp()) + LOCK_SECONDS}, workspace,
              ConditionExpression='attribute_not_exists(pk) OR expires_at < :now',
              ExpressionAttributeValues={':now': int(now.timestamp())})
     except ClientError as e:
@@ -101,7 +101,7 @@ def _claim_lock(table: Any, now: datetime, workspace: WorkspaceScope | None) -> 
 
 
 def _due(table: Any, cadence: str, now: datetime, workspace: WorkspaceScope | None) -> bool:
-    last = get_scoped_item(table, scan_key('LAST', workspace), workspace)
+    last = get_scoped_item(table, scan_key('LAST', workspace=workspace), workspace)
     finished = str(last.get('finished_at') or '')
     if not finished:
         return True
@@ -110,13 +110,13 @@ def _due(table: Any, cadence: str, now: datetime, workspace: WorkspaceScope | No
 
 def _window(table: Any, brand: RadarBrand, now: datetime, workspace: WorkspaceScope | None) -> BrandWindow:
     """How far back each of the brand's searches looks and where its plan resumes (``windows.py``)."""
-    return brand_window(get_scoped_item(table, brand_state_key(brand.key, workspace), workspace), now.date())
+    return brand_window(get_scoped_item(table, brand_state_key(brand.key, workspace=workspace), workspace), now.date())
 
 
 def _record(table: Any, outcome: dict[str, Any], workspace: WorkspaceScope | None) -> dict[str, Any]:
     """Store the scan's outcome, then bump the Radar version once: its releases and the
     page's "last scan" line are new to the cached Radar reads (docs/caching.md); the workspace's own with one."""
-    _put_scan_row(table, {**scan_key('LAST', workspace), **outcome}, workspace)
+    _put_scan_row(table, {**scan_key('LAST', workspace=workspace), **outcome}, workspace)
     if workspace is None:
         bump_radar_version(table)
     else:
@@ -149,11 +149,11 @@ def _scan(event: dict[str, Any], context: Any, table: Any, brands: list[RadarBra
             if not _workspace_active(workspace):
                 raise _WorkspaceGone
             _list_owned(table, workspace, [release_pk(brand.key, workspace=workspace),
-                                           brand_state_key(brand.key, workspace)['pk']])
+                                           brand_state_key(brand.key, workspace=workspace)['pk']])
         window = _window(table, brand, now, workspace)
         stats = scan_brand(brand, window=window, budget=Budget(share), ctx=ctx, table=table,
                            now_iso=now_iso, sources=sources, workspace=workspace)
-        _put_scan_row(table, {**brand_state_key(brand.key, workspace), 'last_scan_at': now_iso, 'query_cursor': stats.cursor,
+        _put_scan_row(table, {**brand_state_key(brand.key, workspace=workspace), 'last_scan_at': now_iso, 'query_cursor': stats.cursor,
                      'since_by_step': next_state(window, stats.ran_steps, now.date())}, workspace)
         for key in ('queries', 'added', 'merged'):
             totals[key] += getattr(stats, key)
@@ -246,10 +246,10 @@ def _scan_in(event: dict[str, Any], context: Any, mode: str, workspace: Workspac
     if workspace is not None and not _workspace_active(workspace):
         return {'status': 'skipped', 'reason': 'workspace_not_active'}
     table, aggregates = _tables()
-    brands = effective_brands(load_brand_list(table, workspace), load_source_profiles(aggregates, workspace))
+    brands = effective_brands(load_brand_list(table, workspace=workspace), load_source_profiles(aggregates, workspace))
     if not brands:
         return {'status': 'skipped', 'reason': 'no_brands'}
-    settings = load_settings(table, workspace)
+    settings = load_settings(table, workspace=workspace)
     now = datetime.now(UTC)
     if mode == 'scheduled' and not _due(table, settings['cadence'], now, workspace):
         return {'status': 'skipped', 'reason': 'not_due'}
@@ -276,7 +276,7 @@ def _scan_in(event: dict[str, Any], context: Any, mode: str, workspace: Workspac
     finally:
         if not gone:
             # Released by expiring it (no DeleteItem grant on the table).
-            _put_scan_row(table, {**scan_key('LOCK', workspace), 'expires_at': 0}, workspace)
+            _put_scan_row(table, {**scan_key('LOCK', workspace=workspace), 'expires_at': 0}, workspace)
 
 
 # Build the AWS clients during INIT, not on the first request (shared/warm_init.py).

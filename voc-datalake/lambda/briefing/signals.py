@@ -87,7 +87,8 @@ def _partition(table: Any, pk: str, first: str, last: str) -> dict[str, int]:
 
 def visible_category_names(aggregates_table: Any, scope: CategoryScope) -> list[str]:
     """The configured categories (plus the ``other`` fallback) the scope admits."""
-    names = [str(c['name']) for c in get_raw_categories_config(aggregates_table) if isinstance(c.get('name'), str)]
+    configured = get_raw_categories_config(aggregates_table, workspace=None)   # deployment: the brief's own (its scope is a category scope)
+    names = [str(c['name']) for c in configured if isinstance(c.get('name'), str)]
     if category_access.FALLBACK_CATEGORY not in names:
         names.append(category_access.FALLBACK_CATEGORY)
     return category_access.visible_categories(scope, names)

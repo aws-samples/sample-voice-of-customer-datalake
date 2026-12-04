@@ -158,7 +158,7 @@ def _reader(caller: Caller) -> tuple[CategoryScope, HiddenNames | None]:
     read (a memory naming one is withheld even without category tags — owner rule 2026-10-21).
     The config read is strong and fails closed (500)."""
     scope = _category_scope(caller)
-    return scope, hidden_names_for(scope, get_aggregates_table(), _workspace())
+    return scope, hidden_names_for(scope, get_aggregates_table(), workspace=_workspace())
 
 
 def _visible(rows: list[dict], reader: tuple[CategoryScope, HiddenNames | None]) -> list[dict]:

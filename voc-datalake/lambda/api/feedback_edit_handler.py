@@ -176,7 +176,7 @@ def set_feedback_category(feedback_id: str):
     scope = scope_for_caller(caller, aggregates_table, workspace=workspace)
     item = _current_item(feedback_table, feedback_id, workspace)
     _require_visible(scope, item, category)
-    validate_target(categories_config(aggregates_table, workspace), category, subcategory)
+    validate_target(categories_config(aggregates_table, workspace=workspace), category, subcategory)
 
     override = override_record(item, caller)
     edit = _edit(event, REASON_CATEGORY_EDIT)

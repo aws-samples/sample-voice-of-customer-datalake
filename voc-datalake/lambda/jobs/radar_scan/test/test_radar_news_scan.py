@@ -232,7 +232,7 @@ class TestHandler:
         assert (int(first), int(second)) == (2, 4)  # 4 = 1 feed + 1 news + 1 own domain + 1 more news, twice
 
     def test_with_no_source_at_all_the_scan_records_why(self, world):
-        world.put_item(Item={**radar_settings_key('brands'), 'brands': [{'label': 'Acme'}]})
+        world.put_item(Item={**radar_settings_key('brands', workspace=None), 'brands': [{'label': 'Acme'}]})
         with patch.object(handler, 'is_web_search_configured', return_value=False), \
              patch.object(handler, 'load_exa_key', return_value=None):
             assert handler.handle_event({'mode': 'manual'}, self._context())['reason'] == 'web_search_unavailable'

@@ -122,7 +122,7 @@ def _hidden_for(scope: CategoryScope | None, aggregates_table: Any, *,
     if aggregates_table is None:
         return None if scope is None or scope.categories_all else HIDE_ALL
     try:
-        return hidden_names_for(scope, aggregates_table, workspace)
+        return hidden_names_for(scope, aggregates_table, workspace=workspace)
     except ServiceError:
         return HIDE_ALL
 

@@ -107,7 +107,7 @@ def scope_for_caller(caller: Caller, aggregates_table: Any, *, workspace: Worksp
     # The categories config (cached up to 5 min by shared.api) is read only when
     # owner grants can matter, so an owner change reaches readers within that TTL.
     config = (
-        get_raw_categories_config(aggregates_table, workspace)
+        get_raw_categories_config(aggregates_table, workspace=workspace)
         if category_access.needs_categories_config(caller, row) else ()
     )
     # The restricted source ids matter only to a caller without an explicit
