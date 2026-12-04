@@ -1,12 +1,12 @@
 ---
 item: 7.256.00
 test: voc-datalake/lambda/stream/src/evals/rubric-rules.test.ts::the count is the sentence's, the exemptions the window's own clause's > keeps the page's window by its prompt words, a negation with n't or never, and a question split by a comma
-digest: 1faa700ba9f8be9f8a686cc98af2412d6bfca459cd2a53f26b4442807c4e206f
+digest: d79c18f83ea5804699d8cf20ef3ed9669f0d28f0bab5d2238abbad9a1b80be87
 verdict: ACCEPT
-evaluator: voc-eval/169
+evaluator: voc-eval/184
 author: voc-mp-c/author
-sha: 001b68f1b
-tree: b8b5d88db047e61efda4c4fcbbfb8b4722b8b24c
+sha: 82e892345
+tree: 340fd5a380ce7620eb893b9eca90586421765617
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `rubric-claims.ts`, `return last === 'not' || last === 'never' || last.endsWi
 diff --git a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts b/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
 --- a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
 +++ b/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
-@@ -163,7 +163,7 @@
+@@ -164,7 +164,7 @@
    const kept = words.slice(0, words.length - [...words].reverse().findIndex((w) => !FILLERS.has(w)));
    const [last = '', previous = ''] = [...kept].reverse();
    const pair = `${previous} ${last}`;
@@ -50,16 +50,16 @@ diff --git a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts b/voc-datalak
 ## Red
 
 ```
-     × keeps the page's window by its prompt words, a negation with n't or never, and a question split by a comma 9ms
+     × keeps the page's window by its prompt words, a negation with n't or never, and a question split by a comma 30ms
  Test Files  1 failed (1)
-      Tests  1 failed | 51 skipped (52)
+      Tests  1 failed | 52 skipped (53)
  FAIL  src/evals/rubric-rules.test.ts > the count is the sentence's, the exemptions the window's own clause's > keeps the page's window by its prompt words, a negation with n't or never, and a question split by a comma
 AssertionError: expected [ true, true, true, false, true, …(2) ] to strictly equal [ true, true, true, true, true, …(2) ]
 - Expected
 + Received
 -   true,
 +   false,
- ❯ src/evals/rubric-rules.test.ts:423:8
+ ❯ src/evals/rubric-rules.test.ts:435:8
 ```
 
 The failure is the test's own expectation, shown above.
@@ -69,21 +69,21 @@ The failure is the test's own expectation, shown above.
 After `rubric-claims.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/evals/rubric-rules.test.ts > the count is the sentence's, the exemptions the window's own clause's > keeps the page's window by its prompt words, a negation with n't or never, and a question split by a comma 5ms
+ ✓ src/evals/rubric-rules.test.ts > the count is the sentence's, the exemptions the window's own clause's > keeps the page's window by its prompt words, a negation with n't or never, and a question split by a comma 6ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ```
- ✓ src/evals/rubric-rules.test.ts > the count is the sentence's, the exemptions the window's own clause's > keeps the page's window by its prompt words, a negation with n't or never, and a question split by a comma 5ms
+ ✓ src/evals/rubric-rules.test.ts > the count is the sentence's, the exemptions the window's own clause's > keeps the page's window by its prompt words, a negation with n't or never, and a question split by a comma 13ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ```
- ✓ src/evals/rubric-rules.test.ts > the count is the sentence's, the exemptions the window's own clause's > keeps the page's window by its prompt words, a negation with n't or never, and a question split by a comma 5ms
+ ✓ src/evals/rubric-rules.test.ts > the count is the sentence's, the exemptions the window's own clause's > keeps the page's window by its prompt words, a negation with n't or never, and a question split by a comma 7ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ## Reasons

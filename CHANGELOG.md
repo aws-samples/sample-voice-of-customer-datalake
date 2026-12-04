@@ -18,6 +18,32 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.270.00] - 2026-12-04
+
+Tests and the eval only, no behaviour change: 7.266.00's review follow-ups. The eval scores a run with no page window
+on the stream's own default (14 days), the search engine's fallback to it is pinned, and the browser's half of
+7.266.00 is registered.
+
+### Tests
+
+- **The eval's window rule uses the stream's default** (`stream/src/evals/rubric-claims.ts`): `DEFAULT_TOOL_WINDOW`,
+  the window a read with no page window is scored on, imports `DEFAULT_WINDOW_DAYS` instead of its own 30. A run
+  claiming "the last 30 days" over a read with no window now fails `numbers_say_their_window`, as the tools read 14.
+  It changes how a transcript with no page window is scored (a saved or fixture run): the live runner always sends
+  14. Red at its own assertion on the old 30 (`rubric-rules.test.ts`). Three accepted 7.256.00 tests there follow the
+  new default in their bodies: "keeps a window a tool call read, by its days or by its default (30 with none)" and
+  "credits the page window the run sent … the tools' 30 only when it sent none", whose titles still name 30, and
+  "credits only a window a tool could read …", still true to its title. The two titles' retitle is the evaluator's (an
+  accepted test leaves only through a reviewed retire). The file is digested whole, so its every accepted entry needs
+  re-recording.
+- **The search engine's own fallback is pinned** (`stream/src/tools/search-feedback-window.test.ts`): a search naming
+  no window walks the same days as one naming `DEFAULT_WINDOW_DAYS`, not 30; red at its own assertion on a fallback
+  of 30. core.ts always passes a window, so this holds the engine for any other caller.
+- **`frontend/src/store/defaultTimeRange.test.ts`** (the browser's default equals `DEFAULT_WINDOW_DAYS`) is registered
+  under 7.266.00, whose browser half it holds.
+
+Tenets touched: 1 (TENETS.md).
+
 ## [7.269.00] - 2026-12-03
 
 The plan catalogue now writes each tool as the call it is and shows one complete choosing plan, and the eval reads

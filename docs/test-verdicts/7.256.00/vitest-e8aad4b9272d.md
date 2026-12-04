@@ -1,12 +1,12 @@
 ---
 item: 7.256.00
 test: voc-datalake/lambda/stream/src/evals/rubric-rules.test.ts::the page window the runner sends > is the browser's default (14 days, by import date): the prompt says it and the transcript records it
-digest: 1faa700ba9f8be9f8a686cc98af2412d6bfca459cd2a53f26b4442807c4e206f
+digest: d79c18f83ea5804699d8cf20ef3ed9669f0d28f0bab5d2238abbad9a1b80be87
 verdict: ACCEPT
-evaluator: voc-eval/169
+evaluator: voc-eval/184
 author: voc-mp-c/author
-sha: 001b68f1b
-tree: b8b5d88db047e61efda4c4fcbbfb8b4722b8b24c
+sha: 82e892345
+tree: 340fd5a380ce7620eb893b9eca90586421765617
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `runner.ts`, `const PAGE_WINDOW_DAYS = 14;` becomes `const PAGE_WINDOW_DAYS =
 diff --git a/voc-datalake/lambda/stream/src/evals/runner.ts b/voc-datalake/lambda/stream/src/evals/runner.ts
 --- a/voc-datalake/lambda/stream/src/evals/runner.ts
 +++ b/voc-datalake/lambda/stream/src/evals/runner.ts
-@@ -96,7 +96,7 @@
+@@ -100,7 +100,7 @@
  
  /** The window the browser sends a person who has not picked one (frontend/src/store/timeRanges.ts DEFAULT_TIME_RANGE,
   *  '14d', by import date as it sends it): with none, the prompt would say 7 days while the tools read 30. */
@@ -50,9 +50,9 @@ diff --git a/voc-datalake/lambda/stream/src/evals/runner.ts b/voc-datalake/lambd
 ## Red
 
 ```
-     × is the browser's default (14 days, by import date): the prompt says it and the transcript records it 19ms
+     × is the browser's default (14 days, by import date): the prompt says it and the transcript records it 24ms
  Test Files  1 failed (1)
-      Tests  1 failed | 51 skipped (52)
+      Tests  1 failed | 52 skipped (53)
  FAIL  src/evals/rubric-rules.test.ts > the page window the runner sends > is the browser's default (14 days, by import date): the prompt says it and the transcript records it
 AssertionError: expected [ 7, false ] to strictly equal [ 14, true ]
 - Expected
@@ -61,7 +61,7 @@ AssertionError: expected [ 7, false ] to strictly equal [ 14, true ]
 -   true,
 +   7,
 +   false,
- ❯ src/evals/rubric-rules.test.ts:396:8
+ ❯ src/evals/rubric-rules.test.ts:408:8
 ```
 
 The failure is the test's own expectation, shown above.
@@ -71,21 +71,21 @@ The failure is the test's own expectation, shown above.
 After `runner.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/evals/rubric-rules.test.ts > the page window the runner sends > is the browser's default (14 days, by import date): the prompt says it and the transcript records it 14ms
+ ✓ src/evals/rubric-rules.test.ts > the page window the runner sends > is the browser's default (14 days, by import date): the prompt says it and the transcript records it 21ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ```
- ✓ src/evals/rubric-rules.test.ts > the page window the runner sends > is the browser's default (14 days, by import date): the prompt says it and the transcript records it 14ms
+ ✓ src/evals/rubric-rules.test.ts > the page window the runner sends > is the browser's default (14 days, by import date): the prompt says it and the transcript records it 17ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ```
- ✓ src/evals/rubric-rules.test.ts > the page window the runner sends > is the browser's default (14 days, by import date): the prompt says it and the transcript records it 14ms
+ ✓ src/evals/rubric-rules.test.ts > the page window the runner sends > is the browser's default (14 days, by import date): the prompt says it and the transcript records it 18ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ## Reasons

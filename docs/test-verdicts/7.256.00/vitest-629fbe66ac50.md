@@ -1,12 +1,12 @@
 ---
 item: 7.256.00
 test: voc-datalake/lambda/stream/src/evals/rubric-rules.test.ts::the page window, a table before a question, and the forms in their common dress > reads a fractional days by its whole days, as the tool does
-digest: 1faa700ba9f8be9f8a686cc98af2412d6bfca459cd2a53f26b4442807c4e206f
+digest: d79c18f83ea5804699d8cf20ef3ed9669f0d28f0bab5d2238abbad9a1b80be87
 verdict: ACCEPT
-evaluator: voc-eval/169
+evaluator: voc-eval/184
 author: voc-mp-c/author
-sha: 001b68f1b
-tree: b8b5d88db047e61efda4c4fcbbfb8b4722b8b24c
+sha: 82e892345
+tree: 340fd5a380ce7620eb893b9eca90586421765617
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `rubric-claims.ts`, `get_metrics: (days, args, page) => (days === 0 ? [] : [{
 diff --git a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts b/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
 --- a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
 +++ b/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
-@@ -47,7 +47,7 @@
+@@ -48,7 +48,7 @@
   *  all-time one, `days: 0`, credits none: its totals are all time); search_feedback reads at most its lookback (tools/feedback-scan.ts MAX_LOOKBACK_DAYS,
   *  as its spec tells the model); search_feature_requests with none (or 0) reads all time. */
  const WINDOWS_OF: Readonly<Record<string, (days: number | undefined, args: unknown, page: number) => WindowRead[]>> = {
@@ -52,14 +52,14 @@ diff --git a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts b/voc-datalak
 ```
      × reads a fractional days by its whole days, as the tool does 7ms
  Test Files  1 failed (1)
-      Tests  1 failed | 51 skipped (52)
+      Tests  1 failed | 52 skipped (53)
  FAIL  src/evals/rubric-rules.test.ts > the page window, a table before a question, and the forms in their common dress > reads a fractional days by its whole days, as the tool does
 AssertionError: expected false to be true // Object.is equality
 - Expected
 + Received
 - true
 + false
- ❯ src/evals/rubric-rules.test.ts:201:119
+ ❯ src/evals/rubric-rules.test.ts:211:119
 ```
 
 The failure is the test's own expectation, shown above.
@@ -71,19 +71,19 @@ After `rubric-claims.ts` was copied back and compared byte-identical to the stag
 ```
  ✓ src/evals/rubric-rules.test.ts > the page window, a table before a question, and the forms in their common dress > reads a fractional days by its whole days, as the tool does 3ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ```
  ✓ src/evals/rubric-rules.test.ts > the page window, a table before a question, and the forms in their common dress > reads a fractional days by its whole days, as the tool does 3ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ```
  ✓ src/evals/rubric-rules.test.ts > the page window, a table before a question, and the forms in their common dress > reads a fractional days by its whole days, as the tool does 3ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ## Reasons

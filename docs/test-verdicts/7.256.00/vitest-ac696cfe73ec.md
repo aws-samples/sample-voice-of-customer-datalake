@@ -1,12 +1,12 @@
 ---
 item: 7.256.00
 test: voc-datalake/lambda/stream/src/evals/rubric-rules.test.ts::numbers_say_their_window > catches a window no tool read (all-time counts called "the last 400 days"), plan_lookup read too
-digest: 1faa700ba9f8be9f8a686cc98af2412d6bfca459cd2a53f26b4442807c4e206f
+digest: d79c18f83ea5804699d8cf20ef3ed9669f0d28f0bab5d2238abbad9a1b80be87
 verdict: ACCEPT
-evaluator: voc-eval/169
+evaluator: voc-eval/184
 author: voc-mp-c/author
-sha: 001b68f1b
-tree: b8b5d88db047e61efda4c4fcbbfb8b4722b8b24c
+sha: 82e892345
+tree: 340fd5a380ce7620eb893b9eca90586421765617
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `rubric-claims.ts`, `unread.length === 0 ? `windows read: ${windows}` : `clai
 diff --git a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts b/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
 --- a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
 +++ b/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
-@@ -231,7 +231,7 @@
+@@ -232,7 +232,7 @@
    const phrases = unread.map((days) => 'the last ' + String(days) + ' days').join(', ');
    const windows = read.map((w) => (w.upTo ? 'up to ' : '') + String(w.days)).join(', ') || 'none';
    return result('numbers_say_their_window', claimed.length > 0, unread.length === 0,
@@ -50,16 +50,16 @@ diff --git a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts b/voc-datalak
 ## Red
 
 ```
-     × catches a window no tool read (all-time counts called "the last 400 days"), plan_lookup read too 9ms
+     × catches a window no tool read (all-time counts called "the last 400 days"), plan_lookup read too 10ms
  Test Files  1 failed (1)
-      Tests  1 failed | 51 skipped (52)
+      Tests  1 failed | 52 skipped (53)
  FAIL  src/evals/rubric-rules.test.ts > numbers_say_their_window > catches a window no tool read (all-time counts called "the last 400 days"), plan_lookup read too
 AssertionError: expected { …(4) } to match object { applies: true, pass: false, …(1) }
 - Expected
 + Received
 -   "why": "claims the last 400 days, which no tool read",
 +   "why": "windows read: 30",
- ❯ src/evals/rubric-rules.test.ts:56:8
+ ❯ src/evals/rubric-rules.test.ts:66:8
 ```
 
 The failure is the test's own expectation, shown above.
@@ -71,19 +71,19 @@ After `rubric-claims.ts` was copied back and compared byte-identical to the stag
 ```
  ✓ src/evals/rubric-rules.test.ts > numbers_say_their_window > catches a window no tool read (all-time counts called "the last 400 days"), plan_lookup read too 4ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ```
- ✓ src/evals/rubric-rules.test.ts > numbers_say_their_window > catches a window no tool read (all-time counts called "the last 400 days"), plan_lookup read too 3ms
+ ✓ src/evals/rubric-rules.test.ts > numbers_say_their_window > catches a window no tool read (all-time counts called "the last 400 days"), plan_lookup read too 4ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ```
- ✓ src/evals/rubric-rules.test.ts > numbers_say_their_window > catches a window no tool read (all-time counts called "the last 400 days"), plan_lookup read too 3ms
+ ✓ src/evals/rubric-rules.test.ts > numbers_say_their_window > catches a window no tool read (all-time counts called "the last 400 days"), plan_lookup read too 4ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ## Reasons

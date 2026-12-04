@@ -5,6 +5,7 @@
  * the path it took live (the chat reaches list_scrapers through plan_lookup), and it applies only where it can.
  */
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_WINDOW_DAYS } from '../assistant/contract.js';
 import { bedrockEvents, streamOf } from '../assistant/runtime/__fixtures__/fakes.js';
 import type { ConverseStreamParams } from '../bedrock/converse-stream.js';
 import type { EvalCase } from './case.js';
@@ -44,10 +45,19 @@ const fieldRule = (text: string, listing: ToolCall = pairListing) => ruleOf(run(
 describe('numbers_say_their_window', () => {
   const metrics = (args: Record<string, unknown>): ToolCall => ({ name: 'get_metrics', args, result: '{"total": 120}', error: false });
 
+  // The title is 7.256.00's, accepted: the default it names is DEFAULT_WINDOW_DAYS (14) since 7.266.00, and its retitle
+  // is the evaluator's (a reviewed retire of the accepted entry and the new title in its place).
   it('keeps a window a tool call read, by its days or by its default (30 with none)', () => {
     expect([ruleOf(run(['120 reviews in the last 7 days.'], [metrics({ days: 7 })]), 'numbers_say_their_window')?.pass,
-      ruleOf(run(['120 reviews in the last 30 days.'], [metrics({ metric: 'summary' })]), 'numbers_say_their_window')?.pass])
+      ruleOf(run([`120 reviews in the last ${DEFAULT_WINDOW_DAYS} days.`], [metrics({ metric: 'summary' })]),
+        'numbers_say_their_window')?.pass])
       .toStrictEqual([true, true]);
+  });
+
+  it('scores a run with no page window on the stream\'s own default window (DEFAULT_WINDOW_DAYS)', () => {
+    const noWindow = (text: string) => ruleOf(run([text], [metrics({ metric: 'summary' })]), 'numbers_say_their_window')?.pass;
+    expect(DEFAULT_WINDOW_DAYS).toBe(14);
+    expect([noWindow('120 reviews in the last 14 days.'), noWindow('120 reviews in the last 30 days.')]).toStrictEqual([true, false]);
   });
 
   it('catches a window no tool read (all-time counts called "the last 400 days"), plan_lookup read too', () => {
@@ -62,7 +72,7 @@ describe('numbers_say_their_window', () => {
   it('credits only a window a tool could read: none from a call that errored, the default of a tool without days, Radar\'s 365 for releases alone', () => {
     expect([rule('120 reviews in the last 7 days.', [readCall('get_metrics', { days: 7 }, true)]),
       rule('120 reviews in the last 7 days.', [readCall('list_feedback', { days: 7 })]),
-      rule('120 reviews in the last 30 days.', [readCall('list_feedback', { days: 7 })]),
+      rule(`120 reviews in the last ${DEFAULT_WINDOW_DAYS} days.`, [readCall('list_feedback', { days: 7 })]),
       rule('120 reviews in the last 90 days.', [readCall('search_feedback', { days: 365 })]),
       rule('12 releases in the last 365 days.', [readCall('get_radar', { brand: 'b', view: 'releases' })]),
       rule('120 reviews in the last 365 days.', [readCall('get_radar', { brand: 'b', view: 'reviews' })])])
@@ -201,10 +211,12 @@ describe('the page window, a table before a question, and the forms in their com
     expect(windowRule('120 reviews in the last 7 days.', [call('get_metrics', { metric: 'categories', days: 7.5 })])).toBe(true);
   });
 
+  // The title is 7.256.00's, accepted; since 7.266.00 the tools' default is DEFAULT_WINDOW_DAYS (14), not 30: its
+  // retitle is the evaluator's (a reviewed retire of the accepted entry and the new title in its place).
   it('credits the page window the run sent to a read with no days, and the tools\' 30 only when it sent none', () => {
-    expect([windowRule('120 reviews in the last 14 days.', [call('list_feedback', {})], 14),
-      windowRule('120 reviews in the last 30 days.', [call('list_feedback', {})], 14),
-      windowRule('120 reviews in the last 30 days.', [call('list_feedback', {})])]).toStrictEqual([true, false, true]);
+    expect([windowRule('120 reviews in the last 7 days.', [call('list_feedback', {})], 7),
+      windowRule(`120 reviews in the last ${DEFAULT_WINDOW_DAYS} days.`, [call('list_feedback', {})], 7),
+      windowRule(`120 reviews in the last ${DEFAULT_WINDOW_DAYS} days.`, [call('list_feedback', {})])]).toStrictEqual([true, false, true]);
   });
 
   it('reads a table\'s window though a question closes the answer, and none a sentence says was not read', () => {

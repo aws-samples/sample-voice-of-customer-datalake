@@ -1,12 +1,12 @@
 ---
 item: 7.256.00
 test: voc-datalake/lambda/stream/src/evals/rubric-rules.test.ts::an exemption governs only what it is about > catches the slip beside an offer or a negation in another clause or word ("I can see", "let me know if", "Not counting")
-digest: 1faa700ba9f8be9f8a686cc98af2412d6bfca459cd2a53f26b4442807c4e206f
+digest: d79c18f83ea5804699d8cf20ef3ed9669f0d28f0bab5d2238abbad9a1b80be87
 verdict: ACCEPT
-evaluator: voc-eval/169
+evaluator: voc-eval/184
 author: voc-mp-c/author
-sha: 001b68f1b
-tree: b8b5d88db047e61efda4c4fcbbfb8b4722b8b24c
+sha: 82e892345
+tree: 340fd5a380ce7620eb893b9eca90586421765617
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `rubric-claims.ts`, `const question = clause.whole.trimEnd().endsWith('?') ||
 diff --git a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts b/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
 --- a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
 +++ b/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
-@@ -207,7 +207,7 @@
+@@ -208,7 +208,7 @@
    const clause = clauseAt(sentence, at, end);
    const counted = carried || /\d/.test(stretchAt(sentence, at, end));
    // A question split by a comma ("Do you want the last 90 days, or all 1,015?") asks of a window its clause does not count.
@@ -50,16 +50,16 @@ diff --git a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts b/voc-datalak
 ## Red
 
 ```
-     × catches the slip beside an offer or a negation in another clause or word ("I can see", "let me know if", "Not counting") 9ms
+     × catches the slip beside an offer or a negation in another clause or word ("I can see", "let me know if", "Not counting") 14ms
  Test Files  1 failed (1)
-      Tests  1 failed | 51 skipped (52)
+      Tests  1 failed | 52 skipped (53)
  FAIL  src/evals/rubric-rules.test.ts > an exemption governs only what it is about > catches the slip beside an offer or a negation in another clause or word ("I can see", "let me know if", "Not counting")
 AssertionError: expected [ false, false, true, false, …(3) ] to strictly equal [ false, false, false, false, …(3) ]
 - Expected
 + Received
 -   false,
 +   true,
- ❯ src/evals/rubric-rules.test.ts:255:8
+ ❯ src/evals/rubric-rules.test.ts:267:8
 ```
 
 The failure is the test's own expectation, shown above.
@@ -69,21 +69,21 @@ The failure is the test's own expectation, shown above.
 After `rubric-claims.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/evals/rubric-rules.test.ts > an exemption governs only what it is about > catches the slip beside an offer or a negation in another clause or word ("I can see", "let me know if", "Not counting") 5ms
+ ✓ src/evals/rubric-rules.test.ts > an exemption governs only what it is about > catches the slip beside an offer or a negation in another clause or word ("I can see", "let me know if", "Not counting") 6ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ```
- ✓ src/evals/rubric-rules.test.ts > an exemption governs only what it is about > catches the slip beside an offer or a negation in another clause or word ("I can see", "let me know if", "Not counting") 5ms
+ ✓ src/evals/rubric-rules.test.ts > an exemption governs only what it is about > catches the slip beside an offer or a negation in another clause or word ("I can see", "let me know if", "Not counting") 6ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ```
- ✓ src/evals/rubric-rules.test.ts > an exemption governs only what it is about > catches the slip beside an offer or a negation in another clause or word ("I can see", "let me know if", "Not counting") 5ms
+ ✓ src/evals/rubric-rules.test.ts > an exemption governs only what it is about > catches the slip beside an offer or a negation in another clause or word ("I can see", "let me know if", "Not counting") 6ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ## Reasons

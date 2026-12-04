@@ -1,12 +1,12 @@
 ---
 item: 7.256.00
 test: voc-datalake/lambda/stream/src/evals/rubric-rules.test.ts::each word the forms and the exemptions read > keeps a counted window each offer asks about (a phrase, or "I/we can/could [adverb] <verb>"), with curly apostrophes too
-digest: 1faa700ba9f8be9f8a686cc98af2412d6bfca459cd2a53f26b4442807c4e206f
+digest: d79c18f83ea5804699d8cf20ef3ed9669f0d28f0bab5d2238abbad9a1b80be87
 verdict: ACCEPT
-evaluator: voc-eval/169
+evaluator: voc-eval/184
 author: voc-mp-c/author
-sha: 001b68f1b
-tree: b8b5d88db047e61efda4c4fcbbfb8b4722b8b24c
+sha: 82e892345
+tree: 340fd5a380ce7620eb893b9eca90586421765617
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `rubric-claims.ts`, `const willing = words.some((word, i) => WILLING.has(word
 diff --git a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts b/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
 --- a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
 +++ b/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
-@@ -179,7 +179,7 @@
+@@ -180,7 +180,7 @@
    const verbAfter = (i: number) => words.slice(i, i + 4).find((word) => !isAdverb(word)) ?? '';
    const modal = words.some((subject, i) => OFFER_SUBJECTS.has(subject) && OFFER_MODALS.has(words[i + 1] ?? '')
      && OPENERS.has(words[i - 1] ?? '') && verbAfter(i + 2) !== '' && !REPORT_VERBS.has(verbAfter(i + 2)));
@@ -50,9 +50,9 @@ diff --git a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts b/voc-datalak
 ## Red
 
 ```
-     × keeps a counted window each offer asks about (a phrase, or "I/we can/could [adverb] <verb>"), with curly apostrophes too 9ms
+     × keeps a counted window each offer asks about (a phrase, or "I/we can/could [adverb] <verb>"), with curly apostrophes too 12ms
  Test Files  1 failed (1)
-      Tests  1 failed | 51 skipped (52)
+      Tests  1 failed | 52 skipped (53)
  FAIL  src/evals/rubric-rules.test.ts > each word the forms and the exemptions read > keeps a counted window each offer asks about (a phrase, or "I/we can/could [adverb] <verb>"), with curly apostrophes too
 AssertionError: expected [ true, true, true, true, true, …(3) ] to strictly equal [ true, true, true, true, true, …(3) ]
 - Expected
@@ -61,7 +61,7 @@ AssertionError: expected [ true, true, true, true, true, …(3) ] to strictly eq
 -   true,
 +   false,
 +   false,
- ❯ src/evals/rubric-rules.test.ts:309:101
+ ❯ src/evals/rubric-rules.test.ts:321:101
 ```
 
 The failure is the test's own expectation, shown above.
@@ -71,21 +71,21 @@ The failure is the test's own expectation, shown above.
 After `rubric-claims.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/evals/rubric-rules.test.ts > each word the forms and the exemptions read > keeps a counted window each offer asks about (a phrase, or "I/we can/could [adverb] <verb>"), with curly apostrophes too 4ms
+ ✓ src/evals/rubric-rules.test.ts > each word the forms and the exemptions read > keeps a counted window each offer asks about (a phrase, or "I/we can/could [adverb] <verb>"), with curly apostrophes too 5ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ```
  ✓ src/evals/rubric-rules.test.ts > each word the forms and the exemptions read > keeps a counted window each offer asks about (a phrase, or "I/we can/could [adverb] <verb>"), with curly apostrophes too 5ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ```
- ✓ src/evals/rubric-rules.test.ts > each word the forms and the exemptions read > keeps a counted window each offer asks about (a phrase, or "I/we can/could [adverb] <verb>"), with curly apostrophes too 4ms
+ ✓ src/evals/rubric-rules.test.ts > each word the forms and the exemptions read > keeps a counted window each offer asks about (a phrase, or "I/we can/could [adverb] <verb>"), with curly apostrophes too 5ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ## Reasons

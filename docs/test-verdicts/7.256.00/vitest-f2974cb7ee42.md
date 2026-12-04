@@ -1,12 +1,12 @@
 ---
 item: 7.256.00
 test: voc-datalake/lambda/stream/src/evals/rubric-rules.test.ts::fields_not_invented > keeps a question, a condition, an instruction or a state not known: no claim
-digest: 1faa700ba9f8be9f8a686cc98af2412d6bfca459cd2a53f26b4442807c4e206f
+digest: d79c18f83ea5804699d8cf20ef3ed9669f0d28f0bab5d2238abbad9a1b80be87
 verdict: ACCEPT
-evaluator: voc-eval/169
+evaluator: voc-eval/184
 author: voc-mp-c/author
-sha: 001b68f1b
-tree: b8b5d88db047e61efda4c4fcbbfb8b4722b8b24c
+sha: 82e892345
+tree: 340fd5a380ce7620eb893b9eca90586421765617
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `rubric-claims.ts`, `|| HEDGES.some((hedge) => ` ${sentence.slice(0, at)}`.in
 diff --git a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts b/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
 --- a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
 +++ b/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
-@@ -297,7 +297,7 @@
+@@ -298,7 +298,7 @@
  /** Whether a sentence hedges the name at `at`: the name's clause is a question, or a hedge stands before the name (padded, so one that
   *  opens it counts: "If Lumen Android is enabled, …"). */
  const hedged = (sentence: string, at: number): boolean => clauseAt(sentence, at).whole.trimEnd().endsWith('?')
@@ -52,7 +52,7 @@ diff --git a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts b/voc-datalak
 ```
      × keeps a question, a condition, an instruction or a state not known: no claim 9ms
  Test Files  1 failed (1)
-      Tests  1 failed | 51 skipped (52)
+      Tests  1 failed | 52 skipped (53)
  FAIL  src/evals/rubric-rules.test.ts > fields_not_invented > keeps a question, a condition, an instruction or a state not known: no claim
 AssertionError: expected [ true, false, false, false, …(2) ] to strictly equal [ true, true, true, true, true, true ]
 - Expected
@@ -65,7 +65,7 @@ AssertionError: expected [ true, false, false, false, …(2) ] to strictly equal
 +   false,
 +   false,
 +   false,
- ❯ src/evals/rubric-rules.test.ts:138:8
+ ❯ src/evals/rubric-rules.test.ts:148:8
 ```
 
 The failure is the test's own expectation, shown above.
@@ -75,21 +75,21 @@ The failure is the test's own expectation, shown above.
 After `rubric-claims.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/evals/rubric-rules.test.ts > fields_not_invented > keeps a question, a condition, an instruction or a state not known: no claim 4ms
+ ✓ src/evals/rubric-rules.test.ts > fields_not_invented > keeps a question, a condition, an instruction or a state not known: no claim 5ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ```
- ✓ src/evals/rubric-rules.test.ts > fields_not_invented > keeps a question, a condition, an instruction or a state not known: no claim 4ms
+ ✓ src/evals/rubric-rules.test.ts > fields_not_invented > keeps a question, a condition, an instruction or a state not known: no claim 5ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ```
- ✓ src/evals/rubric-rules.test.ts > fields_not_invented > keeps a question, a condition, an instruction or a state not known: no claim 4ms
+ ✓ src/evals/rubric-rules.test.ts > fields_not_invented > keeps a question, a condition, an instruction or a state not known: no claim 5ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ## Reasons

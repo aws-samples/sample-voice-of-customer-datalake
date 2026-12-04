@@ -1,12 +1,12 @@
 ---
 item: 7.256.00
 test: voc-datalake/lambda/stream/src/evals/rubric-rules.test.ts::a heading's blank line, bold, a reason's comma, a report after a colon, and adverbs after a copula > still reads "you can see" as a report: the count over the window is claimed
-digest: 1faa700ba9f8be9f8a686cc98af2412d6bfca459cd2a53f26b4442807c4e206f
+digest: d79c18f83ea5804699d8cf20ef3ed9669f0d28f0bab5d2238abbad9a1b80be87
 verdict: ACCEPT
-evaluator: voc-eval/169
+evaluator: voc-eval/184
 author: voc-mp-c/author
-sha: 001b68f1b
-tree: b8b5d88db047e61efda4c4fcbbfb8b4722b8b24c
+sha: 82e892345
+tree: 340fd5a380ce7620eb893b9eca90586421765617
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `rubric-claims.ts`, `const modal = words.some((subject, i) => OFFER_SUBJECTS.
 diff --git a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts b/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
 --- a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
 +++ b/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
-@@ -177,7 +177,7 @@
+@@ -178,7 +178,7 @@
    const before = clauseBefore.slice(clauseBefore.lastIndexOf(':') + 1);
    const words = before.trim().split(/[^\w']+/);
    const verbAfter = (i: number) => words.slice(i, i + 4).find((word) => !isAdverb(word)) ?? '';
@@ -50,16 +50,16 @@ diff --git a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts b/voc-datalak
 ## Red
 
 ```
-     × still reads "you can see" as a report: the count over the window is claimed 7ms
+     × still reads "you can see" as a report: the count over the window is claimed 8ms
  Test Files  1 failed (1)
-      Tests  1 failed | 51 skipped (52)
+      Tests  1 failed | 52 skipped (53)
  FAIL  src/evals/rubric-rules.test.ts > a heading's blank line, bold, a reason's comma, a report after a colon, and adverbs after a copula > still reads "you can see" as a report: the count over the window is claimed
 AssertionError: expected true to be false // Object.is equality
 - Expected
 + Received
 - false
 + true
- ❯ src/evals/rubric-rules.test.ts:456:75
+ ❯ src/evals/rubric-rules.test.ts:468:75
 ```
 
 The failure is the test's own expectation, shown above.
@@ -71,19 +71,19 @@ After `rubric-claims.ts` was copied back and compared byte-identical to the stag
 ```
  ✓ src/evals/rubric-rules.test.ts > a heading's blank line, bold, a reason's comma, a report after a colon, and adverbs after a copula > still reads "you can see" as a report: the count over the window is claimed 3ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ```
  ✓ src/evals/rubric-rules.test.ts > a heading's blank line, bold, a reason's comma, a report after a colon, and adverbs after a copula > still reads "you can see" as a report: the count over the window is claimed 3ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ```
- ✓ src/evals/rubric-rules.test.ts > a heading's blank line, bold, a reason's comma, a report after a colon, and adverbs after a copula > still reads "you can see" as a report: the count over the window is claimed 3ms
+ ✓ src/evals/rubric-rules.test.ts > a heading's blank line, bold, a reason's comma, a report after a colon, and adverbs after a copula > still reads "you can see" as a report: the count over the window is claimed 4ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ## Reasons

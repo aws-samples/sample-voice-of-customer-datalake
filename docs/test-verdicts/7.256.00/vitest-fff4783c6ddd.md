@@ -1,12 +1,12 @@
 ---
 item: 7.256.00
 test: voc-datalake/lambda/stream/src/evals/rubric-rules.test.ts::the two rules are advisory until real transcripts measure them > a failing fields_not_invented does not lower the pass rate either, and is reported apart beside the run's answer
-digest: 1faa700ba9f8be9f8a686cc98af2412d6bfca459cd2a53f26b4442807c4e206f
+digest: d79c18f83ea5804699d8cf20ef3ed9669f0d28f0bab5d2238abbad9a1b80be87
 verdict: ACCEPT
-evaluator: voc-eval/169
+evaluator: voc-eval/184
 author: voc-mp-c/author
-sha: 001b68f1b
-tree: b8b5d88db047e61efda4c4fcbbfb8b4722b8b24c
+sha: 82e892345
+tree: 340fd5a380ce7620eb893b9eca90586421765617
 checks:
   tests_item: true
   real_path: true
@@ -50,9 +50,9 @@ diff --git a/voc-datalake/lambda/stream/src/evals/compare.ts b/voc-datalake/lamb
 ## Red
 
 ```
-     × a failing fields_not_invented does not lower the pass rate either, and is reported apart beside the run's answer 9ms
+     × a failing fields_not_invented does not lower the pass rate either, and is reported apart beside the run's answer 10ms
  Test Files  1 failed (1)
-      Tests  1 failed | 51 skipped (52)
+      Tests  1 failed | 52 skipped (53)
  FAIL  src/evals/rubric-rules.test.ts > the two rules are advisory until real transcripts measure them > a failing fields_not_invented does not lower the pass rate either, and is reported apart beside the run's answer
 AssertionError: expected { passRate: 1, failed: [ …(2) ], …(1) } to strictly equal { passRate: 1, failed: [], …(1) }
 - Expected
@@ -62,7 +62,7 @@ AssertionError: expected { passRate: 1, failed: [ …(2) ], …(1) } to strictly
 +     "no_run_error",
 +     "fields_not_invented",
 +   ],
- ❯ src/evals/rubric-rules.test.ts:486:8
+ ❯ src/evals/rubric-rules.test.ts:498:8
 ```
 
 The failure is the test's own expectation, shown above.
@@ -74,19 +74,19 @@ After `compare.ts` was copied back and compared byte-identical to the staged fil
 ```
  ✓ src/evals/rubric-rules.test.ts > the two rules are advisory until real transcripts measure them > a failing fields_not_invented does not lower the pass rate either, and is reported apart beside the run's answer 4ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
+```
+
+```
+ ✓ src/evals/rubric-rules.test.ts > the two rules are advisory until real transcripts measure them > a failing fields_not_invented does not lower the pass rate either, and is reported apart beside the run's answer 5ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ```
  ✓ src/evals/rubric-rules.test.ts > the two rules are advisory until real transcripts measure them > a failing fields_not_invented does not lower the pass rate either, and is reported apart beside the run's answer 4ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
-```
-
-```
- ✓ src/evals/rubric-rules.test.ts > the two rules are advisory until real transcripts measure them > a failing fields_not_invented does not lower the pass rate either, and is reported apart beside the run's answer 4ms
- Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ## Reasons

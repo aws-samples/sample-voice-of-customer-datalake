@@ -1,12 +1,12 @@
 ---
 item: 7.256.00
 test: voc-datalake/lambda/stream/src/evals/rubric-rules.test.ts::a window is a claim when its clause counts over it > keeps the page's own window by each page word, and catches another window called the page's
-digest: 1faa700ba9f8be9f8a686cc98af2412d6bfca459cd2a53f26b4442807c4e206f
+digest: d79c18f83ea5804699d8cf20ef3ed9669f0d28f0bab5d2238abbad9a1b80be87
 verdict: ACCEPT
-evaluator: voc-eval/169
+evaluator: voc-eval/184
 author: voc-mp-c/author
-sha: 001b68f1b
-tree: b8b5d88db047e61efda4c4fcbbfb8b4722b8b24c
+sha: 82e892345
+tree: 340fd5a380ce7620eb893b9eca90586421765617
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `rubric-claims.ts`, `const willing = words.some((word, i) => WILLING.has(word
 diff --git a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts b/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
 --- a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
 +++ b/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
-@@ -179,7 +179,7 @@
+@@ -180,7 +180,7 @@
    const verbAfter = (i: number) => words.slice(i, i + 4).find((word) => !isAdverb(word)) ?? '';
    const modal = words.some((subject, i) => OFFER_SUBJECTS.has(subject) && OFFER_MODALS.has(words[i + 1] ?? '')
      && OPENERS.has(words[i - 1] ?? '') && verbAfter(i + 2) !== '' && !REPORT_VERBS.has(verbAfter(i + 2)));
@@ -50,16 +50,16 @@ diff --git a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts b/voc-datalak
 ## Red
 
 ```
-     × keeps the page's own window by each page word, and catches another window called the page's 9ms
+     × keeps the page's own window by each page word, and catches another window called the page's 21ms
  Test Files  1 failed (1)
-      Tests  1 failed | 51 skipped (52)
+      Tests  1 failed | 52 skipped (53)
  FAIL  src/evals/rubric-rules.test.ts > a window is a claim when its clause counts over it > keeps the page's own window by each page word, and catches another window called the page's
 AssertionError: expected { own: [ true, true, true ], …(1) } to strictly equal { own: [ true, true, true ], …(1) }
 - Expected
 + Received
 -     false,
 +     true,
- ❯ src/evals/rubric-rules.test.ts:376:28
+ ❯ src/evals/rubric-rules.test.ts:388:28
 ```
 
 The failure is the test's own expectation, shown above.
@@ -69,21 +69,21 @@ The failure is the test's own expectation, shown above.
 After `rubric-claims.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/evals/rubric-rules.test.ts > a window is a claim when its clause counts over it > keeps the page's own window by each page word, and catches another window called the page's 4ms
+ ✓ src/evals/rubric-rules.test.ts > a window is a claim when its clause counts over it > keeps the page's own window by each page word, and catches another window called the page's 14ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ```
- ✓ src/evals/rubric-rules.test.ts > a window is a claim when its clause counts over it > keeps the page's own window by each page word, and catches another window called the page's 4ms
+ ✓ src/evals/rubric-rules.test.ts > a window is a claim when its clause counts over it > keeps the page's own window by each page word, and catches another window called the page's 10ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ```
- ✓ src/evals/rubric-rules.test.ts > a window is a claim when its clause counts over it > keeps the page's own window by each page word, and catches another window called the page's 4ms
+ ✓ src/evals/rubric-rules.test.ts > a window is a claim when its clause counts over it > keeps the page's own window by each page word, and catches another window called the page's 9ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ## Reasons

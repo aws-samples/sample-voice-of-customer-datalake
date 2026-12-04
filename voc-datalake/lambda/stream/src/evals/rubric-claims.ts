@@ -5,6 +5,7 @@
  *
  * @module evals/rubric-claims
  */
+import { DEFAULT_WINDOW_DAYS } from '../assistant/contract.js';
 import { MAX_LOOKBACK_DAYS } from '../tools/feedback-scan.js';
 import { fieldOf, QUOTED, result, asText, type RuleVerdict } from './rubric-core.js';
 import type { Transcript } from './runner.js';
@@ -42,7 +43,7 @@ function radarWindows(args: unknown): WindowRead[] {
 
 /** The windows a read tool reads for its `days` (undefined: none sent), given the run's page window. A tool without
  *  `days` reads the page window, else its own default (lambda/stream/src/assistant/tools/server/common.ts
- *  `windowQuery`, search_feedback: `days ?? props.days ?? 30`); get_urgent_feedback, list_feedback and get_entities take
+ *  `windowQuery`, search_feedback: `days ?? props.days ?? DEFAULT_WINDOW_DAYS`); get_urgent_feedback, list_feedback and get_entities take
  *  no `days` (strict schemas); get_metrics' summary is a daily series, so any shorter window of it is read too (an
  *  all-time one, `days: 0`, credits none: its totals are all time); search_feedback reads at most its lookback (tools/feedback-scan.ts MAX_LOOKBACK_DAYS,
  *  as its spec tells the model); search_feature_requests with none (or 0) reads all time. */
@@ -61,8 +62,8 @@ const WINDOWS_OF: Readonly<Record<string, (days: number | undefined, args: unkno
  *  it cannot be told from one the answer claims. */
 const WINDOW = /\b(?:last|past|previous) (\d{1,4}|\d{1,3},\d{3})(?: calendar)? (days?|weeks?)\b/gi;
 
-/** The tools' own window with no page window (common.ts DEFAULT_WINDOW_DAYS). */
-const DEFAULT_TOOL_WINDOW = 30;
+/** The tools' own window with no page window: the stream's one default (assistant/contract.ts, 7.266.00). */
+const DEFAULT_TOOL_WINDOW = DEFAULT_WINDOW_DAYS;
 
 /** The windows the run's read tools read (a call that failed read none). */
 function windowsRead(t: Transcript): WindowRead[] {

@@ -1,12 +1,12 @@
 ---
 item: 7.256.00
 test: voc-datalake/lambda/stream/src/evals/rubric-rules.test.ts::the count is the sentence's, the exemptions the window's own clause's > reads "I can now / clearly / already <report verb>" as a report, and still an adverb before an offer's verb as an offer
-digest: 1faa700ba9f8be9f8a686cc98af2412d6bfca459cd2a53f26b4442807c4e206f
+digest: d79c18f83ea5804699d8cf20ef3ed9669f0d28f0bab5d2238abbad9a1b80be87
 verdict: ACCEPT
-evaluator: voc-eval/169
+evaluator: voc-eval/184
 author: voc-mp-c/author
-sha: 001b68f1b
-tree: b8b5d88db047e61efda4c4fcbbfb8b4722b8b24c
+sha: 82e892345
+tree: 340fd5a380ce7620eb893b9eca90586421765617
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `rubric-claims.ts`, `const isAdverb = (word: string): boolean => OFFER_ADVERB
 diff --git a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts b/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
 --- a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
 +++ b/voc-datalake/lambda/stream/src/evals/rubric-claims.ts
-@@ -168,7 +168,7 @@
+@@ -169,7 +169,7 @@
  }
  
  /** An adverb between a modal and its verb ("I can also", "I can now confirm", "I can clearly see"). */
@@ -50,9 +50,9 @@ diff --git a/voc-datalake/lambda/stream/src/evals/rubric-claims.ts b/voc-datalak
 ## Red
 
 ```
-     × reads "I can now / clearly / already <report verb>" as a report, and still an adverb before an offer's verb as an offer 8ms
+     × reads "I can now / clearly / already <report verb>" as a report, and still an adverb before an offer's verb as an offer 9ms
  Test Files  1 failed (1)
-      Tests  1 failed | 51 skipped (52)
+      Tests  1 failed | 52 skipped (53)
  FAIL  src/evals/rubric-rules.test.ts > the count is the sentence's, the exemptions the window's own clause's > reads "I can now / clearly / already <report verb>" as a report, and still an adverb before an offer's verb as an offer
 AssertionError: expected [ true, true, true, true ] to strictly equal [ false, false, false, true ]
 - Expected
@@ -63,7 +63,7 @@ AssertionError: expected [ true, true, true, true ] to strictly equal [ false, f
 +   true,
 +   true,
 +   true,
- ❯ src/evals/rubric-rules.test.ts:413:8
+ ❯ src/evals/rubric-rules.test.ts:425:8
 ```
 
 The failure is the test's own expectation, shown above.
@@ -75,19 +75,19 @@ After `rubric-claims.ts` was copied back and compared byte-identical to the stag
 ```
  ✓ src/evals/rubric-rules.test.ts > the count is the sentence's, the exemptions the window's own clause's > reads "I can now / clearly / already <report verb>" as a report, and still an adverb before an offer's verb as an offer 4ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ```
  ✓ src/evals/rubric-rules.test.ts > the count is the sentence's, the exemptions the window's own clause's > reads "I can now / clearly / already <report verb>" as a report, and still an adverb before an offer's verb as an offer 4ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ```
  ✓ src/evals/rubric-rules.test.ts > the count is the sentence's, the exemptions the window's own clause's > reads "I can now / clearly / already <report verb>" as a report, and still an adverb before an offer's verb as an offer 4ms
  Test Files  1 passed (1)
-      Tests  1 passed | 51 skipped (52)
+      Tests  1 passed | 52 skipped (53)
 ```
 
 ## Reasons
