@@ -27,7 +27,7 @@ from shared.engagement_common import (
 from shared.engagement_identity import can_view_project, require_project_access, verified_email
 from shared.exceptions import ConflictError, NotFoundError, TooManyRequestsError, ValidationError
 from shared.logging import logger, tracer
-from shared.participants_access import may_read_participants, require_participants_reader
+from shared.participants_access import may_read_participants, refuse_person_ids, require_participants_reader
 from shared.participants_asks import (
     CAP_SENDER_FIELD,
     DAILY_CAP_REFUSAL,
@@ -118,6 +118,7 @@ def post_project_participants(project_id: str):
     refuse_deployment_write_in_workspace(_event())
     project_id = require_project_access(_event(), project_id, LEVEL_EDIT, workspace=None)
     body = json_object_body(app)
+    refuse_person_ids(_event(), body)
     table = _table()
     sub = get_caller_subject(_event())
     list_ids = id_list(body.get('list_ids'), 'list_ids', LIST_PREFIX, MAX_LIST_IDS)
@@ -245,6 +246,7 @@ def post_ask():
     body = json_object_body(app)
     event = _event()
     fields = _ask_fields(body, event)
+    refuse_person_ids(event, body)
     table = _table()
     sender = get_caller_subject(event)  # never empty: it raises AuthorizationError without a sub
     admin = may_read_participants(event)

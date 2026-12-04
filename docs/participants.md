@@ -45,7 +45,7 @@ the project read is an administrator's.
 | GET | `/participants/lists/{list_id}` | **admin** (read) | `{list, members}` (up to 2000) |
 | PUT | `/participants/lists/{list_id}` | any | `{name?, description?, kind?}` → `{list}` (an administrator's: the stored list; anyone else's: `list_id` and the fields sent) |
 | DELETE | `/participants/lists/{list_id}` | **admin** | the list, its memberships and project links. The people stay. |
-| POST | `/participants/lists/{list_id}/members` | any | `{person_ids?, people?: [{email, name?, company?, title?, tags?}], origin?: 'manual' \| 'assistant'}` (≤ 200; `origin` of the people it creates, default `manual`, the assistant's card sends `assistant`, anything else 400 — `feature_request` is set by the board only) → an administrator's `{added, already, created, rejected: [{email, reason}]}`; anyone else's `{accepted, rejected}` (the email probes, below) |
+| POST | `/participants/lists/{list_id}/members` | any | `{person_ids? (an administrator's), people?: [{email, name?, company?, title?, tags?}], origin?: 'manual' \| 'assistant'}` (≤ 200; `origin` of the people it creates, default `manual`, the assistant's card sends `assistant`, anything else 400 — `feature_request` is set by the board only) → an administrator's `{added, already, created, rejected: [{email, reason}]}`; anyone else's `{accepted, rejected}` (the email probes, below) |
 | DELETE | `/participants/lists/{list_id}/members/{person_id}` | any | `{success: true}` |
 | GET | `/participants/people?q=&list_id=` | **admin** (read) | `{people}` (≤ 500; `q` matches email, name, company) |
 | POST | `/participants/people` | any | `{email, name?, company?, title?, notes?, tags?, list_ids?}` → an administrator's 201 `{person}` or 409 for a known email; anyone else's 201 `{person: {email, the fields sent, list_ids}}` either way, a known person joining the lists named, their stored fields untouched (the email probes, below); 400 `external_not_allowed` |
@@ -53,9 +53,9 @@ the project read is an administrator's.
 | PUT | `/participants/people/{person_id}` | any | `{name?, company?, title?, notes?, tags?}` → `{person}` (an administrator's: the stored person; anyone else's: `person_id` and the fields sent). The email cannot change. |
 | DELETE | `/participants/people/{person_id}` | **admin** | erasure (below) |
 | GET | `/participants/projects/{project_id}` | **admin** (read) | `{lists, people, reach}`. `reach` = distinct active people across the linked lists and people. |
-| POST | `/participants/projects/{project_id}` | edit | `{list_ids?, person_ids?, people?}` → an administrator's: the GET shape + `created`, `rejected`; anyone else's `{accepted, rejected}` (the email probes, below) |
+| POST | `/participants/projects/{project_id}` | edit | `{list_ids?, person_ids? (an administrator's), people?}` → an administrator's: the GET shape + `created`, `rejected`; anyone else's `{accepted, rejected}` (the email probes, below) |
 | DELETE | `/participants/projects/{project_id}/lists/{list_id}`, `/people/{person_id}` | edit | `{success: true}` |
-| POST | `/participants/asks` | any (edit when `project_id`) | `{project_id?, list_ids?, person_ids?, subject (≤ 160), message (≤ 4000), link: {kind: 'form', form_id} \| {kind: 'url', url}}` → 202 `{ask}` (without its `counts` to anyone but an administrator when it names lists, which must be their own: the email probes) |
+| POST | `/participants/asks` | any (edit when `project_id`) | `{project_id?, list_ids?, person_ids? (an administrator's), subject (≤ 160), message (≤ 4000), link: {kind: 'form', form_id} \| {kind: 'url', url}}` → 202 `{ask}` (without its `counts` to anyone but an administrator when it names lists, which must be their own: the email probes) |
 | GET | `/participants/asks?project_id=` | **admin** (read) | `{asks}` (newest first, ≤ 200) |
 | GET | `/participants/asks/{ask_id}` | **admin** (read) | `{ask, recipients: [{person_id, email, name, status, sent_at, responded_at, error}]}` |
 | POST | `/unsubscribe` | **public** | `{token}` or `?t=` → always 200 `{success: true}` |
@@ -67,8 +67,8 @@ resolves to that person, unsubscribed or not; they stay a member and are skipped
 of the deployment's people. A known address and a new one get the same status and the same body:
 - the people POST answers what was sent (no stored row, no id, never the 409); a known address joins the lists named,
   and the fields sent for it are not stored (its stored ones stay: the person is the deployment's);
-- an add or a project link answers only how many went ahead (`accepted`: the distinct person ids plus the distinct
-  addresses taken, never merged with each other, so an id beside its own address counts two) and what was refused;
+- an add or a project link answers only how many went ahead (`accepted`: the distinct addresses taken) and what was
+  refused;
 - an external address is refused whether it is known or not, so anyone else can no longer add a known external person
   (an administrator's add still takes a known external person whatever the settings; a new external address is
   refused for an administrator too while outside people are off);
@@ -78,19 +78,27 @@ of the deployment's people. A known address and a new one get the same status an
   daily count for the skip as for a send, so that count never tells who was skipped);
 - an ask may name only the lists its sender made: another's list is answered as an unknown one (`404`), so its size
   cannot be measured through `too_many_recipients` (a project's editor who is not an administrator asks a linked
-  list they did not make the same way).
+  list they did not make the same way);
+- `person_ids` are an administrator's to send: anyone else's members add, project link or ask that names one is
+  refused with a 403 that says so ("…only an administrator can name people by their id: add them by email instead.",
+  `shared/participants_access.py` `refuse_person_ids`, after the route's own checks (the workspace refusal, the list or project access, an ask's fields),
+  before any people lookup). A list's members and an ask's recipients merge an id with its own address, and the
+  people POST answered a new person's id to anyone until 7.276.00, so a held id would test an address against it.
 
 An administrator's answers are unchanged. Left as they are, written down: an ask naming only empty lists is refused
 (`no_recipients`), which tells a sender that the lists they named are empty, not whether an email is known; and a
 request that races an erasure or a concurrent create, or the time a write takes, can still differ; and the
 deployment's own daily count (`SENDCOUNT#{day}`) counts only what was sent. Decided, for the next releases: on a
 quiet day near the deployment's cap, that count can still tell a skip from a send through `daily_cap` (charging the
-deployment's count for a non-administrator's skip too would close it); and a list's members and an ask's recipients
-still merge a `person_id` with that person's own address, so a caller who holds a person id (the people POST
-answered a new person's id to anyone until 7.276.00) can test an address against it through an ask's recipient
-limits: `person_ids` from anyone but an administrator are refused in the next release (voc-lead, 2026-12-04).
-And a skip is charged to its sender even when the deployment's cap then refuses the send, where a refused send gives
-the sender's claim back (only when the deployment's cap fills between the ask and its send).
+deployment's count for a non-administrator's skip too would close it). A list's members and an ask's recipients
+merge a `person_id` with that person's own address, but `person_ids` from anyone but an administrator are refused
+since 7.285.00 (above). And a skip is charged to its sender even when the deployment's cap then refuses the send,
+where a refused send gives the sender's claim back (only when the deployment's cap fills between the ask and its
+send).
+Still open, for a decision: a member's removal by id (`DELETE /participants/lists/{list_id}/members/{person_id}`)
+is anyone's, on any list, so a held id can still be tested against an address on the caller's own list (the id
+removed or not, then an ask on it); and a person's edit by id (`PUT /participants/people/{person_id}`) is
+anyone's too, answering whether the id exists. Refusing both by id outside an administrator closes them.
 
 Ask refusals: `404 List not found` (an unknown list, or for anyone but an administrator, another's),
 `409 email_not_configured`, `400 no_recipients` (nobody active; for anyone but an

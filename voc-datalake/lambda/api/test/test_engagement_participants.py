@@ -82,14 +82,13 @@ def test_list_lifecycle_with_members(lambda_context):
     assert created['kind'] == 'beta'
     person = _person(lambda_context, email='Pat@Example.com', name='Pat')
     body = ok(lambda_context, 'POST', f'/participants/lists/{list_id}/members', claims=USER, body={
-        'person_ids': [person['person_id']],
         'people': [{'email': 'new@acme.example', 'name': 'New'}, {'email': 'pat@example.com'},
                    {'email': 'not-an-email'}],
     })
     # (a non-administrator is told how many went ahead, never who was already a person: the email probes; the
-    # administrator's added/already/created are pinned in test_participants_email_probes.py). Pat's id and Pat's
-    # address count two, as an id and any address do (the landing review's s5), beside the new address.
-    assert body == {'accepted': 3, 'rejected': [{'email': 'not-an-email', 'reason': 'invalid_email'}]}
+    # administrator's added/already/created are pinned in test_participants_email_probes.py). The user names people
+    # by address (their ids are an administrator's): Pat's and a new one.
+    assert body == {'accepted': 2, 'rejected': [{'email': 'not-an-email', 'reason': 'invalid_email'}]}
     again = ok(lambda_context, 'POST', f'/participants/lists/{list_id}/members',
                body={'person_ids': [person['person_id']]})
     assert again['added'] == 0

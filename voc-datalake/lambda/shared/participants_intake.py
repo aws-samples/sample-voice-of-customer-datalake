@@ -41,9 +41,9 @@ class Intake:
     person_ids: list[str] = field(default_factory=list)
     created: int = 0
     rejected: list[dict[str, str]] = field(default_factory=list)
-    #: What went ahead as the caller sent it (the email probes, for anyone but an administrator): the distinct
-    #: ``person_ids`` plus the distinct addresses taken, never merged with each other, so a person id sent beside its
-    #: own address counts two, as it does beside any other (``person_ids`` merges them: who the address is).
+    #: What went ahead as the caller sent it (the email probes, anyone but an administrator's answer): the distinct
+    #: addresses taken (their ``person_ids`` are refused before the intake), never merged with an id the way
+    #: ``person_ids`` merges them.
     accepted: int = 0
 
 

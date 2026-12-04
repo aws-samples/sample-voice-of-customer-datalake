@@ -21,7 +21,7 @@ from shared.engagement_common import created, id_list, is_id, normalize_email
 from shared.exceptions import NotFoundError, ValidationError
 from shared.legal_basis import required_legal_basis
 from shared.logging import logger, tracer
-from shared.participants_access import may_read_participants, require_participants_reader
+from shared.participants_access import may_read_participants, refuse_person_ids, require_participants_reader
 from shared.participants_asks import asks_of_person
 from shared.participants_erasure import erase_person
 from shared.participants_intake import collect_people
@@ -191,8 +191,9 @@ def post_members(list_id: str):
     require_list(table, _list_id(list_id), workspace=None)
     sub = _sub()
     admin = may_read_participants(_event())
-    intake = collect_people(table, _settings(table), json_object_body(app), created_by=sub, workspace=None,
-                            known_first=admin)
+    body = json_object_body(app)
+    refuse_person_ids(_event(), body)
+    intake = collect_people(table, _settings(table), body, created_by=sub, workspace=None, known_first=admin)
     added = sum(add_member(table, list_id, person_id, sub, workspace=None) for person_id in intake.person_ids)
     logger.info('List members added', extra={'list_id': list_id, 'added': added, 'people_created': intake.created,
                                              'rejected': len(intake.rejected)})

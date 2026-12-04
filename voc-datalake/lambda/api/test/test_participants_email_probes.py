@@ -12,7 +12,9 @@ For anyone but a deployment administrator, a known address and a new one get the
   which of them are still active (an unsubscribed known address answers as a new one); it may name only the lists
   the caller made (another's is answered as an unknown one), and a skipped recipient counts on the sender's own cap
   as an emailed one does;
-- ``accepted`` counts the person ids and the addresses taken, each distinct, never merged with each other.
+- a person id is an administrator's to send (a 403 that says so, on a members add, a project link and an ask):
+  a list's members and an ask's recipients merge an id with its own address, so a held id would test one;
+- ``accepted`` counts the distinct addresses taken, never merged with each other.
 An administrator's answers are unchanged: the 409, ``added``/``already``/``created``, the counts.
 """
 from __future__ import annotations
@@ -24,6 +26,9 @@ from engagement_fixtures import USER, call, engagement_world, ok, run_send_job
 
 PROJECT = 'proj-public'
 KNOWN, NEW = 'pat@example.com', 'sam@example.com'
+#: What anyone but an administrator is told for a person id (shared/participants_access.py, word for word).
+IDS_REFUSED = ('Participants are shared across the deployment, so only an administrator can name people by '
+               'their id: add them by email instead.')
 #: An ask's body but for its recipients.
 ASK = {'subject': 'Your opinion', 'message': 'Tell us more.', 'link': {'kind': 'form', 'form_id': 'form-1'}}
 
@@ -171,7 +176,42 @@ def test_a_person_id_beside_its_own_address_counts_as_beside_another(lambda_cont
     path = f'/participants/lists/{list_id}/members'
     own, other = (call(lambda_context, 'POST', path, claims=USER,
                        body={'person_ids': [person_id], 'people': [{'email': email}]}) for email in (KNOWN, NEW))
-    assert own == other == (200, {'accepted': 2, 'rejected': []})
+    # (since the person-id refusal, both are its 403, whatever address is beside the id)
+    assert own == other
+    assert own[0] == 403
+
+
+@pytest.mark.usefixtures('world')
+def test_a_person_id_is_refused_to_anyone_but_an_administrator_and_says_why(lambda_context: Any) -> None:
+    # (a held id let a caller test an address against it: a list's members and an ask's recipients merge the two)
+    list_id = _known(lambda_context)
+    person_id = ok(lambda_context, 'GET', '/participants/people')['people'][0]['person_id']
+    mine = _own_list(lambda_context, NEW)
+    writes = [(f'/participants/lists/{mine}/members', {'person_ids': [person_id]}),
+              (f'/participants/projects/{PROJECT}', {'person_ids': [person_id]}),
+              ('/participants/asks', {**ASK, 'person_ids': [person_id]})]
+    for path, body in writes:
+        status, answer = call(lambda_context, 'POST', path, claims=USER, body=body)
+        assert (status, answer.get('error')) == (403, IDS_REFUSED), path
+    # (an administrator's add by id is unchanged)
+    added = ok(lambda_context, 'POST', f'/participants/lists/{list_id}/members', body={'person_ids': [person_id]})
+    assert added['added'] == 1
+
+
+@pytest.mark.usefixtures('world')
+def test_a_refused_person_id_writes_nothing_beside_it(lambda_context: Any) -> None:
+    # (the landing review's q2: the refusal comes before any people lookup, so an address sent beside an id is neither
+    # made a person nor added, on the list or the project)
+    list_id = _known(lambda_context)
+    person_id = ok(lambda_context, 'GET', '/participants/people')['people'][0]['person_id']
+    body = {'person_ids': [person_id], 'people': [{'email': NEW}]}
+    answers = [call(lambda_context, 'POST', path, claims=USER, body=body)[0]
+               for path in (f'/participants/lists/{list_id}/members', f'/participants/projects/{PROJECT}')]
+    assert answers == [403, 403]
+    people = {p['email'] for p in ok(lambda_context, 'GET', '/participants/people')['people']}
+    members = ok(lambda_context, 'GET', f'/participants/lists/{list_id}')['members']
+    linked = ok(lambda_context, 'GET', f'/participants/projects/{PROJECT}')['people']
+    assert (people, members, linked) == ({KNOWN}, [], [])
 
 
 def test_a_skipped_recipient_counts_on_the_senders_cap_as_an_emailed_one(world: Any, lambda_context: Any) -> None:

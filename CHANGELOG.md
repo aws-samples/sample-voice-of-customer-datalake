@@ -18,6 +18,49 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.285.00] - 2026-12-04
+
+A person id is an administrator's to send: anyone else's members add, project link or ask that names one is refused
+with a 403 that says why, which closes the way 7.281.00 left to test an address against a held id through an ask.
+Two routes by id stay open to anyone, written down for a decision.
+
+### Fixed
+
+- **`person_ids` refused from anyone but an administrator** (`lambda/shared/participants_access.py`
+  `refuse_person_ids`, `PERSON_IDS_ADMIN_ONLY`; called by `participants_routes.py` `post_members` and
+  `participants_ask_routes.py` `post_project_participants`, `post_ask`, after the route's own checks (the workspace refusal, the list or
+  project access, an ask's fields), before any people lookup): a 403,
+  "Participants are shared across the deployment, so only an administrator can name people by their id: add them by
+  email instead.", as the read gate's is. A list's members and an ask's recipients merge an id with its own address,
+  and the people POST answered a new person's id to anyone until 7.276.00, so a held id let a caller test an address
+  against it through an ask's recipient limits. No page or tool of a non-administrator sends ids (the Participants
+  page, the project's participants panel and the assistant's participant tools are an administrator's). It also
+  ends a non-administrator's 404 for an unknown id. An administrator's answers are unchanged.
+- `docs/participants.md` says so in the API table and "The email probes".
+
+### Tests
+
+- Red at their own assertions on 7.281.00's code (for the evaluator to run; the sentence is asserted word for word,
+  not imported), `api/test/test_participants_email_probes.py`: a person id refused to anyone but an administrator on
+  all three routes, with the sentence, and an administrator's add by id unchanged; the id-beside-its-own-address case
+  now answers that 403 for both addresses.
+- The tests that sent `person_ids` as a non-administrator follow it (`test_engagement_asks.py`: the editor's project
+  link by address, the three sender-cap cases and the private-project ask on the user's own list by address;
+  `test_engagement_participants.py`: the list add by address, `accepted: 2`).
+
+### Follow-ups
+
+- For a decision, the two routes by id left open to anyone: a member's removal
+  (`DELETE /participants/lists/{list_id}/members/{person_id}`), on any list, so a held id can still be tested against
+  an address on the caller's own list; and a person's edit (`PUT /participants/people/{person_id}`), which answers
+  whether the id exists and writes the deployment's person. Refusing both by id outside an administrator closes
+  them.
+
+**What it is not:** no change to an administrator's writes, to who may read participants, or to the people POST, which
+takes no ids.
+
+Tenets touched: 4, 6 (TENETS.md).
+
 ## [7.284.00] - 2026-12-04
 
 The Tenets flow's understander reads every package's approved knowledge pack (the Mac's b- check of 7.229.00: the

@@ -1,12 +1,12 @@
 ---
 item: 7.276.00
 test: voc-datalake/lambda/api/test/test_participants_email_probes.py::test_an_administrator_still_sees_what_is_known
-digest: 980ec1f564c507f46d57e637b34179d384620fe5c91da9f0c3bf80101b8e4a42
+digest: 0d70b577a756b97c926d0db0625f11d668a76f401c67f41997cc2a9a38d57fde
 verdict: ACCEPT
-evaluator: voc-eval/201
+evaluator: voc-eval/206
 author: voc-mp-e/author
-sha: 1f718b081
-tree: a27be7a5056859585c40ea0d4aa7422a49078ded
+sha: 5a0546dd9
+tree: a42ed61be26a1b0d61b5385504a1afbfaf73b617
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ An administrator's add of a known address is answered as anyone else's (201), no
 diff --git a/voc-datalake/lambda/shared/participants_routes.py b/voc-datalake/lambda/shared/participants_routes.py
 --- a/voc-datalake/lambda/shared/participants_routes.py
 +++ b/voc-datalake/lambda/shared/participants_routes.py
-@@ -253,7 +253,7 @@
+@@ -254,7 +254,7 @@
      sub = _sub()
      fields = person_fields(body)
      admin = may_read_participants(_event())
@@ -52,10 +52,10 @@ diff --git a/voc-datalake/lambda/shared/participants_routes.py b/voc-datalake/la
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py F         [100%]
-voc-datalake/lambda/api/test/test_participants_email_probes.py:192: in test_an_administrator_still_sees_what_is_known
+voc-datalake/lambda/api/test/test_participants_email_probes.py:232: in test_an_administrator_still_sees_what_is_known
 E   assert 201 == 409
 FAILED voc-datalake/lambda/api/test/test_participants_email_probes.py::test_an_administrator_still_sees_what_is_known
-========================= 1 failed, 1 warning in 0.67s =========================
+========================= 1 failed, 1 warning in 0.76s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `participants_routes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.67s =========================
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.67s =========================
+========================= 1 passed, 1 warning in 0.72s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.66s =========================
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,5 @@ voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Re-recorded** by voc-eval/201 on voc-lead's carry of voc-mp-e's 7.276.00 follow-ups as 7.281.00 (tree 02093e81, at 1f718b081): its file and the rules it holds moved (the follow-ups moved the checks before the lookup into the intake). The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/201 on voc-lead's carry of voc-mp-e's 7.276.00 follow-ups as 7.281.00 (tree a27be7a5, at 1f718b081): its file and the rules it holds moved (the follow-ups moved the checks before the lookup into the intake). The Break, Red and Green above are this run's. Recorded again on a27be7a5 after the landing lint fixes in its file (the same breaks).
+- **Re-recorded** by voc-eval/205 on voc-lead's carry of voc-mp-e's person-id refusal as 7.285.00 (tree c4cf51c0, at 5a0546dd9): its file changed (a person id refused to anyone but an administrator), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/206 on 7.285.00's landing tree a42ed61b (at 5a0546dd9): its file changed (the landing review's new test beside it), which moved its digest. The Break, Red and Green above are this run's.

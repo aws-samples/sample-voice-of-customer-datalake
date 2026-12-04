@@ -1,12 +1,12 @@
 ---
 item: 7.281.00
 test: voc-datalake/lambda/api/test/test_participants_email_probes.py::test_an_ask_naming_another_users_list_is_answered_as_an_unknown_list
-digest: 980ec1f564c507f46d57e637b34179d384620fe5c91da9f0c3bf80101b8e4a42
+digest: 0d70b577a756b97c926d0db0625f11d668a76f401c67f41997cc2a9a38d57fde
 verdict: ACCEPT
-evaluator: voc-eval/201
+evaluator: voc-eval/206
 author: voc-mp-e/author
-sha: 1f718b081
-tree: a27be7a5056859585c40ea0d4aa7422a49078ded
+sha: 5a0546dd9
+tree: a42ed61be26a1b0d61b5385504a1afbfaf73b617
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ An ask naming another user's list is taken (its size measurable against the send
 diff --git a/voc-datalake/lambda/shared/participants_ask_routes.py b/voc-datalake/lambda/shared/participants_ask_routes.py
 --- a/voc-datalake/lambda/shared/participants_ask_routes.py
 +++ b/voc-datalake/lambda/shared/participants_ask_routes.py
-@@ -199,8 +199,7 @@
+@@ -200,8 +200,7 @@
      list_ids = id_list(body.get('list_ids'), 'list_ids', LIST_PREFIX, MAX_LIST_IDS)
      person_ids = id_list(body.get('person_ids'), 'person_ids', PERSON_PREFIX, MAX_RECIPIENTS)
      lists = get_lists(table, list_ids, workspace=None)
@@ -53,13 +53,13 @@ diff --git a/voc-datalake/lambda/shared/participants_ask_routes.py b/voc-datalak
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py F         [100%]
-voc-datalake/lambda/api/test/test_participants_email_probes.py:162: in test_an_ask_naming_another_users_list_is_answered_as_an_unknown_list
+voc-datalake/lambda/api/test/test_participants_email_probes.py:167: in test_an_ask_naming_another_users_list_is_answered_as_an_unknown_list
 E   AssertionError: assert (400, {'succe..._recipients'}) == (404, {'succe...t not found'})
 E     
 E     At index 0 diff: 400 != 404
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_participants_email_probes.py::test_an_ask_naming_another_users_list_is_answered_as_an_unknown_list
-========================= 1 failed, 1 warning in 0.68s =========================
+========================= 1 failed, 1 warning in 0.70s =========================
 ```
 
 ## Green
@@ -75,13 +75,13 @@ voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
+========================= 1 passed, 1 warning in 0.66s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.63s =========================
+========================= 1 passed, 1 warning in 0.67s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,5 @@ voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/201 on voc-lead's carry of voc-mp-e's 7.276.00 follow-ups as 7.281.00 (tree 02093e81, at 1f718b081): the first record of this test. The Break, Red and Green above are this run's.
 - **Judged** by voc-eval/201 on voc-lead's carry of voc-mp-e's 7.276.00 follow-ups as 7.281.00 (tree a27be7a5, at 1f718b081): the first record of this test. The Break, Red and Green above are this run's. Recorded again on a27be7a5 after the landing lint fixes in its file (the same breaks).
+- **Re-recorded** by voc-eval/205 on voc-lead's carry of voc-mp-e's person-id refusal as 7.285.00 (tree c4cf51c0, at 5a0546dd9): its file changed (a person id refused to anyone but an administrator), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/206 on 7.285.00's landing tree a42ed61b (at 5a0546dd9): its file changed (the landing review's new test beside it), which moved its digest. The Break, Red and Green above are this run's.

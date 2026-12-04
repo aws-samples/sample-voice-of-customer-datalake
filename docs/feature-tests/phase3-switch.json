@@ -15857,9 +15857,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_adding_a_known_person_answers_as_adding_a_new_one",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/201",
-          "accepted_at": "1f718b081",
-          "digest": "980ec1f564c507f46d57e637b34179d384620fe5c91da9f0c3bf80101b8e4a42",
+          "accepted_by": "voc-eval/206",
+          "accepted_at": "5a0546dd9",
+          "digest": "0d70b577a756b97c926d0db0625f11d668a76f401c67f41997cc2a9a38d57fde",
           "verdict": "docs/test-verdicts/7.276.00/pytest-c8421c8396a2.md",
           "rejections": []
         },
@@ -15867,9 +15867,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_adding_members_answers_alike_for_known_and_new_people",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/201",
-          "accepted_at": "1f718b081",
-          "digest": "980ec1f564c507f46d57e637b34179d384620fe5c91da9f0c3bf80101b8e4a42",
+          "accepted_by": "voc-eval/206",
+          "accepted_at": "5a0546dd9",
+          "digest": "0d70b577a756b97c926d0db0625f11d668a76f401c67f41997cc2a9a38d57fde",
           "verdict": "docs/test-verdicts/7.276.00/pytest-56b7ab24756b.md",
           "rejections": []
         },
@@ -15877,9 +15877,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_repeated_address_counts_once_known_or_new",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/201",
-          "accepted_at": "1f718b081",
-          "digest": "980ec1f564c507f46d57e637b34179d384620fe5c91da9f0c3bf80101b8e4a42",
+          "accepted_by": "voc-eval/206",
+          "accepted_at": "5a0546dd9",
+          "digest": "0d70b577a756b97c926d0db0625f11d668a76f401c67f41997cc2a9a38d57fde",
           "verdict": "docs/test-verdicts/7.276.00/pytest-3469cb9dbfdb.md",
           "rejections": []
         },
@@ -15887,9 +15887,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_linking_people_to_a_project_answers_alike_for_known_and_new_people",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/201",
-          "accepted_at": "1f718b081",
-          "digest": "980ec1f564c507f46d57e637b34179d384620fe5c91da9f0c3bf80101b8e4a42",
+          "accepted_by": "voc-eval/206",
+          "accepted_at": "5a0546dd9",
+          "digest": "0d70b577a756b97c926d0db0625f11d668a76f401c67f41997cc2a9a38d57fde",
           "verdict": "docs/test-verdicts/7.276.00/pytest-f70fd07f8729.md",
           "rejections": []
         },
@@ -15897,9 +15897,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_an_external_address_is_refused_alike_known_or_not",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/201",
-          "accepted_at": "1f718b081",
-          "digest": "980ec1f564c507f46d57e637b34179d384620fe5c91da9f0c3bf80101b8e4a42",
+          "accepted_by": "voc-eval/206",
+          "accepted_at": "5a0546dd9",
+          "digest": "0d70b577a756b97c926d0db0625f11d668a76f401c67f41997cc2a9a38d57fde",
           "verdict": "docs/test-verdicts/7.276.00/pytest-503e6c0b9c5a.md",
           "rejections": []
         },
@@ -15907,9 +15907,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_new_ask_naming_a_list_answers_no_count_to_a_non_administrator",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/201",
-          "accepted_at": "1f718b081",
-          "digest": "980ec1f564c507f46d57e637b34179d384620fe5c91da9f0c3bf80101b8e4a42",
+          "accepted_by": "voc-eval/206",
+          "accepted_at": "5a0546dd9",
+          "digest": "0d70b577a756b97c926d0db0625f11d668a76f401c67f41997cc2a9a38d57fde",
           "verdict": "docs/test-verdicts/7.276.00/pytest-1d4704fe06ff.md",
           "rejections": []
         },
@@ -15917,9 +15917,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_an_ask_to_a_known_unsubscribed_address_answers_as_one_to_a_new_address",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/201",
-          "accepted_at": "1f718b081",
-          "digest": "980ec1f564c507f46d57e637b34179d384620fe5c91da9f0c3bf80101b8e4a42",
+          "accepted_by": "voc-eval/206",
+          "accepted_at": "5a0546dd9",
+          "digest": "0d70b577a756b97c926d0db0625f11d668a76f401c67f41997cc2a9a38d57fde",
           "verdict": "docs/test-verdicts/7.276.00/pytest-da1375faf4cb.md",
           "rejections": []
         },
@@ -15927,9 +15927,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_an_administrator_still_sees_what_is_known",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/201",
-          "accepted_at": "1f718b081",
-          "digest": "980ec1f564c507f46d57e637b34179d384620fe5c91da9f0c3bf80101b8e4a42",
+          "accepted_by": "voc-eval/206",
+          "accepted_at": "5a0546dd9",
+          "digest": "0d70b577a756b97c926d0db0625f11d668a76f401c67f41997cc2a9a38d57fde",
           "verdict": "docs/test-verdicts/7.276.00/pytest-5fb3a377a1eb.md",
           "rejections": []
         },
@@ -15973,9 +15973,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_an_invalid_field_is_refused_alike_known_or_not",
           "written_by": "voc-lead-3h/b4wland",
-          "accepted_by": "voc-eval/201",
-          "accepted_at": "1f718b081",
-          "digest": "980ec1f564c507f46d57e637b34179d384620fe5c91da9f0c3bf80101b8e4a42",
+          "accepted_by": "voc-eval/206",
+          "accepted_at": "5a0546dd9",
+          "digest": "0d70b577a756b97c926d0db0625f11d668a76f401c67f41997cc2a9a38d57fde",
           "verdict": "docs/test-verdicts/7.276.00/pytest-905201837459.md",
           "rejections": []
         }
@@ -16246,9 +16246,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_an_ask_naming_another_users_list_is_answered_as_an_unknown_list",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/201",
-          "accepted_at": "1f718b081",
-          "digest": "980ec1f564c507f46d57e637b34179d384620fe5c91da9f0c3bf80101b8e4a42",
+          "accepted_by": "voc-eval/206",
+          "accepted_at": "5a0546dd9",
+          "digest": "0d70b577a756b97c926d0db0625f11d668a76f401c67f41997cc2a9a38d57fde",
           "verdict": "docs/test-verdicts/7.281.00/pytest-21fcc57c4ab5.md",
           "rejections": []
         },
@@ -16256,9 +16256,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_person_id_beside_its_own_address_counts_as_beside_another",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/201",
-          "accepted_at": "1f718b081",
-          "digest": "980ec1f564c507f46d57e637b34179d384620fe5c91da9f0c3bf80101b8e4a42",
+          "accepted_by": "voc-eval/206",
+          "accepted_at": "5a0546dd9",
+          "digest": "0d70b577a756b97c926d0db0625f11d668a76f401c67f41997cc2a9a38d57fde",
           "verdict": "docs/test-verdicts/7.281.00/pytest-06497d97d42c.md",
           "rejections": []
         },
@@ -16266,9 +16266,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_skipped_recipient_counts_on_the_senders_cap_as_an_emailed_one",
           "written_by": "voc-mp-e/author",
-          "accepted_by": "voc-eval/201",
-          "accepted_at": "1f718b081",
-          "digest": "980ec1f564c507f46d57e637b34179d384620fe5c91da9f0c3bf80101b8e4a42",
+          "accepted_by": "voc-eval/206",
+          "accepted_at": "5a0546dd9",
+          "digest": "0d70b577a756b97c926d0db0625f11d668a76f401c67f41997cc2a9a38d57fde",
           "verdict": "docs/test-verdicts/7.281.00/pytest-7076e60b0a54.md",
           "rejections": []
         }
@@ -16562,6 +16562,43 @@
           "accepted_at": "59c4b8712",
           "digest": "8092e49005d5c5ad9460b8888c0570ee8bc73e24f57551e733c027a42dba79b5",
           "verdict": "docs/test-verdicts/7.284.00/pytest-141ca09fdb3a.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.285.00",
+      "aliases": [
+        "7.285.0"
+      ],
+      "title": "A person id is an administrator's to send: anyone else's members add, project link or ask that names one is refused with a 403 that says why, which closes the way 7.281.00 left to test an address aga…",
+      "source": {
+        "changelog": "7.285.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_person_id_is_refused_to_anyone_but_an_administrator_and_says_why",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": "voc-eval/206",
+          "accepted_at": "5a0546dd9",
+          "digest": "0d70b577a756b97c926d0db0625f11d668a76f401c67f41997cc2a9a38d57fde",
+          "verdict": "docs/test-verdicts/7.285.00/pytest-878c951456a1.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_refused_person_id_writes_nothing_beside_it",
+          "written_by": "voc-lead-3h/b4wland",
+          "accepted_by": "voc-eval/206",
+          "accepted_at": "5a0546dd9",
+          "digest": "0d70b577a756b97c926d0db0625f11d668a76f401c67f41997cc2a9a38d57fde",
+          "verdict": "docs/test-verdicts/7.285.00/pytest-db7844c8d70c.md",
           "rejections": []
         }
       ],
