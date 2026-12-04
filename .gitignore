@@ -18,6 +18,7 @@ cdk.out/
 
 # Python
 __pycache__/
+.hypothesis/
 *.py[cod]
 *$py.class
 *.so

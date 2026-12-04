@@ -1,0 +1,95 @@
+// scripts/dev-npm.mjs: how `npm run dev` (scripts/dev-with-mock.mjs) starts npm in the frontend. Node refuses to spawn
+// a .cmd or .bat file without a shell on Windows (CVE-2024-27980: `spawn EINVAL`), so under `npm run` (npm_execpath
+// naming npm's own CLI) the script runs that CLI with the running Node, no shell, on every platform. Otherwise it starts
+// `npm` by name: on Windows `npm.cmd` through cmd.exe, as one command line with each argument quoted (an argument cmd.exe
+// would read as an operator is refused), elsewhere `npm` with no shell. Pure: the platform, the environment and Node's
+// path are given, and nothing is spawned.
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+
+import { npmSpawn } from './dev-npm.mjs'
+
+const NODE = '/opt/node/bin/node'
+const NPM_CLI = '/opt/node/lib/node_modules/npm/bin/npm-cli.js'
+const WIN_NODE = 'C:\\Program Files\\nodejs\\node.exe'
+const WIN_NPM_CLI = 'C:\\Program Files\\nodejs\\node_modules\\npm\\bin\\npm-cli.js'
+
+describe('npmSpawn', () => {
+  describe("under npm run (npm_execpath naming npm's CLI)", () => {
+    it('runs npm-cli.js with the running Node on Windows, with no shell', () => {
+      assert.deepEqual(
+        npmSpawn({ platform: 'win32', env: { npm_execpath: WIN_NPM_CLI }, execPath: WIN_NODE, args: ['run', 'mock'] }),
+        { command: WIN_NODE, args: [WIN_NPM_CLI, 'run', 'mock'], options: { shell: false } },
+      )
+    })
+
+    it('does the same elsewhere', () => {
+      assert.deepEqual(
+        npmSpawn({ platform: 'linux', env: { npm_execpath: NPM_CLI }, execPath: NODE, args: ['run', 'dev', '--', '--port', '5191'] }),
+        { command: NODE, args: [NPM_CLI, 'run', 'dev', '--', '--port', '5191'], options: { shell: false } },
+      )
+    })
+
+    it("takes npm's CLI by any of its script names", () => {
+      for (const cli of ['/x/npm/bin/npm-cli.cjs', '/x/npm/bin/npm-cli.mjs']) {
+        assert.equal(npmSpawn({ platform: 'linux', env: { npm_execpath: cli }, execPath: NODE, args: [] }).command, NODE, cli)
+      }
+    })
+  })
+
+  describe('without npm_execpath, or with another tool in it (the script run with node, pnpm, yarn or bun)', () => {
+    it('starts npm.cmd through cmd.exe on Windows, as one command line (an empty npm_execpath read as unset)', () => {
+      for (const env of [{}, { npm_execpath: '' }]) {
+        assert.deepEqual(
+          npmSpawn({ platform: 'win32', env, execPath: WIN_NODE, args: ['run', 'mock'] }),
+          { command: 'npm.cmd run mock', args: [], options: { shell: true } },
+          JSON.stringify(env),
+        )
+      }
+    })
+
+    it('quotes an argument with a space there', () => {
+      assert.equal(
+        npmSpawn({ platform: 'win32', env: {}, execPath: WIN_NODE, args: ['run', 'dev', '--', '--base', 'a b/'] }).command,
+        'npm.cmd run dev -- --base "a b/"',
+      )
+    })
+
+    it('refuses an argument cmd.exe would read as an operator', () => {
+      for (const arg of ['a&b', 'a|b', 'a>b', 'a<b', 'a^b', '%PATH%', 'a"b', 'a!b']) {
+        assert.throws(() => npmSpawn({ platform: 'win32', env: {}, execPath: WIN_NODE, args: ['run', 'dev', '--', arg] }),
+          /cannot be passed through cmd\.exe/, arg)
+      }
+    })
+
+    it('starts npm with no shell elsewhere, its arguments as they are', () => {
+      for (const platform of ['linux', 'darwin']) {
+        assert.deepEqual(
+          npmSpawn({ platform, env: {}, execPath: NODE, args: ['run', 'dev', '--', 'a&b'] }),
+          { command: 'npm', args: ['run', 'dev', '--', 'a&b'], options: { shell: false } },
+          platform,
+        )
+      }
+    })
+
+    it("does not run another package manager's CLI with node", () => {
+      for (const tool of ['/home/u/.bun/bin/bun', '/usr/lib/node_modules/pnpm/bin/pnpm.cjs', '/x/yarn/bin/yarn.js']) {
+        assert.deepEqual(
+          npmSpawn({ platform: 'linux', env: { npm_execpath: tool }, execPath: NODE, args: ['run', 'mock'] }),
+          { command: 'npm', args: ['run', 'mock'], options: { shell: false } },
+          tool,
+        )
+      }
+    })
+  })
+
+  it('returns a copy of the arguments it is given, never the same array', () => {
+    const args = ['run', 'dev', '--', '--host']
+    for (const input of [{ platform: 'win32', env: { npm_execpath: WIN_NPM_CLI }, execPath: WIN_NODE, args },
+      { platform: 'linux', env: {}, execPath: NODE, args }]) {
+      const result = npmSpawn(input)
+      assert.notStrictEqual(result.args, args)
+      assert.deepEqual(args, ['run', 'dev', '--', '--host'])
+    }
+  })
+})
