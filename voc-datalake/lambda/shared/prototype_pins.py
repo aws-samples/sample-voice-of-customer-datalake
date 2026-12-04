@@ -129,8 +129,9 @@ def new_pin_id(now: datetime | None = None) -> str:
 
 
 def pins_pk(form_id: str, *, workspace: WorkspaceScope | None) -> str:
-    """The pins' partition of a pin form: ``PINS#{form_id}``, a workspace's ``WS#{ws}#PINS#{form_id}`` (no route writes
-    one before the switch, 3h; the retention worker's erasure reads it, jobs/retention/pins.py)."""
+    """The pins' partition of a pin form: ``PINS#{form_id}``, a workspace's ``WS#{ws}#PINS#{form_id}`` (the pin routes
+    read and move a workspace's behind the projects seam since 3h-S7's first part; no public submit writes one yet; the
+    retention worker's erasure and the workspace delete reach it)."""
     return scoped_pk(workspace, f'PINS#{form_id}')
 
 
@@ -391,12 +392,13 @@ def validate_submission(body: dict) -> dict:
     }
 
 
-def pin_item(form: dict, pin: dict, now: datetime | None = None) -> dict:
-    """The stored pin row for a validated submission against ``form``."""
+def pin_item(form: dict, pin: dict, now: datetime | None = None, *, workspace: WorkspaceScope | None) -> dict:
+    """The stored pin row for a validated submission against ``form``, in ``workspace``'s pin partition (the
+    deployment's when None)."""
     moment = now or datetime.now(UTC)
     pin_id = new_pin_id(moment)
     return {
-        **pin_key(form['form_id'], pin_id, workspace=None),
+        **pin_key(form['form_id'], pin_id, workspace=workspace),
         'pin_id': pin_id, 'form_id': form['form_id'],
         'project_id': form.get('project_id', ''), 'document_id': form.get('document_id', ''),
         'status': STATUS_OPEN, 'flagged': bool(pin['screening']),
@@ -436,10 +438,10 @@ def validate_reply(body: dict) -> str:
     return text
 
 
-def append_reply(table: Any, form_id: str, pin_id: str, reply: dict) -> dict:
-    """Append ``reply`` to the pin's thread (capped); returns the updated pin."""
+def append_reply(table: Any, form_id: str, pin_id: str, reply: dict, *, workspace: WorkspaceScope | None) -> dict:
+    """Append ``reply`` to the thread of ``workspace``'s pin (capped); returns the updated pin."""
     response = table.update_item(
-        Key=pin_key(form_id, pin_id, workspace=None),
+        Key=pin_key(form_id, pin_id, workspace=workspace),
         UpdateExpression='SET replies = list_append(if_not_exists(replies, :empty), :reply), updated_at = :now',
         ConditionExpression='attribute_exists(sk) AND (attribute_not_exists(replies) OR size(replies) < :max)',
         ExpressionAttributeValues={':empty': [], ':reply': [reply], ':now': reply['at'], ':max': MAX_REPLIES},
@@ -456,15 +458,16 @@ AI_REPLY_FIELDS = ('kind', 'llm_metadata', 'approved_by')
 REPLY_IDS_FIELD = 'reply_ids'
 
 
-def append_reply_once(table: Any, form_id: str, pin_id: str, reply_id: str, reply: dict) -> None:
-    """Append ``reply`` (carrying ``reply_id``) unless the thread already has that id.
+def append_reply_once(table: Any, form_id: str, pin_id: str, reply_id: str, reply: dict, *,
+                      workspace: WorkspaceScope | None) -> None:
+    """Append ``reply`` (carrying ``reply_id``) to ``workspace``'s pin unless the thread already has that id.
 
     Conditional on the id not being in the pin's ``reply_ids`` set, so a replayed or concurrent writer
     of the same reply writes it once. Raises the ConditionalCheckFailedException when the pin is gone,
     its thread is full, or the id is already there (the caller tells them apart by reading the pin).
     """
     table.update_item(
-        Key=pin_key(form_id, pin_id, workspace=None),
+        Key=pin_key(form_id, pin_id, workspace=workspace),
         UpdateExpression=('SET replies = list_append(if_not_exists(replies, :empty), :reply), updated_at = :now '
                           'ADD #ids :id'),
         ConditionExpression=('attribute_exists(sk) AND (attribute_not_exists(replies) OR size(replies) < :max) '
@@ -480,14 +483,15 @@ MARK_IDS_FIELD = 'mark_ids'
 
 
 def mark_addressed_once(table: Any, form_id: str, pin_id: str, mark_id: str, *, addressed_by: str, actor: str,
-                        now: str) -> None:
-    """Mark an OPEN pin addressed by ``addressed_by``, once per ``mark_id``: never again after an editor reopens it.
+                        now: str, workspace: WorkspaceScope | None) -> None:
+    """Mark ``workspace``'s OPEN pin addressed by ``addressed_by``, once per ``mark_id``: never again after an editor
+    reopens it.
 
     Conditional on the pin being open and the id not being in its ``mark_ids`` set. Raises the
     ConditionalCheckFailedException otherwise (the caller reads the pin to tell why).
     """
     table.update_item(
-        Key=pin_key(form_id, pin_id, workspace=None),
+        Key=pin_key(form_id, pin_id, workspace=workspace),
         UpdateExpression=('SET #status = :addressed, addressed_by = :by, status_by = :actor, updated_at = :now '
                           'ADD #marks :mark'),
         ConditionExpression='attribute_exists(sk) AND #status = :open AND NOT contains(#marks, :mid)',
@@ -497,15 +501,16 @@ def mark_addressed_once(table: Any, form_id: str, pin_id: str, mark_id: str, *, 
     )
 
 
-def get_pin(table: Any, form_id: str, pin_id: str) -> dict | None:
-    """One stored pin (strongly consistent), or None."""
-    item = table.get_item(Key=pin_key(form_id, pin_id, workspace=None), ConsistentRead=True).get('Item')
+def get_pin(table: Any, form_id: str, pin_id: str, *, workspace: WorkspaceScope | None) -> dict | None:
+    """One stored pin of ``workspace`` (strongly consistent), or None."""
+    item = table.get_item(Key=pin_key(form_id, pin_id, workspace=workspace), ConsistentRead=True).get('Item')
     return item if isinstance(item, dict) else None
 
 
 def set_status(table: Any, form_id: str, pin_id: str, status: str, *, actor: str,
-               only_from: tuple[str, ...] = STATUSES, extra: dict | None = None) -> dict:
-    """Move one pin to ``status`` (only from ``only_from``); returns the updated pin.
+               only_from: tuple[str, ...] = STATUSES, extra: dict | None = None,
+               workspace: WorkspaceScope | None) -> dict:
+    """Move one pin of ``workspace`` to ``status`` (only from ``only_from``); returns the updated pin.
 
     Raises the ConditionalCheckFailedException when the pin is missing or in a
     state it may not move from — callers map it to 404/409.
@@ -516,7 +521,7 @@ def set_status(table: Any, form_id: str, pin_id: str, status: str, *, actor: str
     values = {f':{k}': v for k, v in sets.items()}
     allowed = {f':from{i}': s for i, s in enumerate(only_from)}
     response = table.update_item(
-        Key=pin_key(form_id, pin_id, workspace=None),
+        Key=pin_key(form_id, pin_id, workspace=workspace),
         UpdateExpression='SET ' + ', '.join(f'#{k} = :{k}' for k in sets),
         ConditionExpression=f"attribute_exists(sk) AND #status IN ({', '.join(allowed)})",
         ExpressionAttributeNames=names,

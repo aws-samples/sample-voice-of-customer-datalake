@@ -260,7 +260,8 @@ class _Pins:
     def _refused() -> ClientError:
         return ClientError({'Error': {'Code': 'ConditionalCheckFailedException', 'Message': 'no'}}, 'UpdateItem')
 
-    def mark(self, _table, form_id, pin_id, mark_id, *, addressed_by, actor, now):
+    def mark(self, _table, form_id, pin_id, mark_id, *, addressed_by, actor, now, workspace):
+        assert workspace is None  # the deployment's: incorporate refuses a workspace until 3h-S7's drafts
         self.calls.append(('mark', form_id, pin_id, mark_id, addressed_by, actor, now))
         pin = self.pins.get(pin_id)
         if pin is None or pin['status'] != 'open' or mark_id in pin['mark_ids']:
@@ -268,7 +269,8 @@ class _Pins:
         pin.update(status='addressed', addressed_by=addressed_by)
         pin['mark_ids'].add(mark_id)
 
-    def reply(self, _table, form_id, pin_id, reply_id, reply):
+    def reply(self, _table, form_id, pin_id, reply_id, reply, *, workspace):
+        assert workspace is None  # the deployment's: incorporate refuses a workspace until 3h-S7's drafts
         self.calls.append(('reply', form_id, pin_id, reply_id, reply))
         pin = self.pins.get(pin_id)
         if pin is None or len(pin['replies']) >= 50 or reply_id in pin['reply_ids']:
@@ -276,7 +278,8 @@ class _Pins:
         pin['replies'].append({**reply, 'id': reply_id})
         pin['reply_ids'].add(reply_id)
 
-    def get(self, _table, _form_id, pin_id):
+    def get(self, _table, _form_id, pin_id, *, workspace):
+        assert workspace is None  # the deployment's: incorporate refuses a workspace until 3h-S7's drafts
         pin = self.pins.get(pin_id)
         return None if pin is None else {**pin, 'mark_ids': set(pin['mark_ids']) or None,
                                          'reply_ids': set(pin['reply_ids']) or None}

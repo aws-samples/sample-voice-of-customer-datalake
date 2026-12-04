@@ -269,7 +269,8 @@ class TestTheDeploymentsErasureReachesEveryPinReply:
         def racing(self, scope, row, replies):
             if not raced:
                 raced.append(True)
-                prototype_pins.append_reply(aws['aggregates'], form, PIN_ONE, _reply(REVIEWER, 'One more.'))
+                prototype_pins.append_reply(aws['aggregates'], form, PIN_ONE, _reply(REVIEWER, 'One more.'),
+                                            workspace=None)
             return real(self, scope, row, replies)
 
         with patch.object(pins.PinReplyEraser, '_write', racing):

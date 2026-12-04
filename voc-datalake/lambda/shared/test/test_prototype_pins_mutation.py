@@ -468,7 +468,7 @@ class TestThePinRow:
     @pytest.mark.usefixtures('frozen')
     def test_every_field(self):
         pin = _submission()
-        assert pins.pin_item(FORM_RECORD, pin, MOMENT) == {
+        assert pins.pin_item(FORM_RECORD, pin, MOMENT, workspace=None) == {
             'pk': f'PINS#{FORM}', 'sk': f'PIN#{PIN_ID}',
             'pin_id': PIN_ID, 'form_id': FORM, 'project_id': 'proj_1', 'document_id': DOC,
             'status': 'open', 'flagged': False, 'created_at': NOW_ISO, 'updated_at': NOW_ISO,
@@ -477,7 +477,7 @@ class TestThePinRow:
 
     @pytest.mark.usefixtures('frozen')
     def test_defaults_to_now_and_empty_ids_and_flags_a_screened_pin(self):
-        item = pins.pin_item({'form_id': FORM}, {**_submission(), 'screening': ['role_change']})
+        item = pins.pin_item({'form_id': FORM}, {**_submission(), 'screening': ['role_change']}, workspace=None)
         assert (item['pin_id'], item['created_at'], item['project_id'], item['document_id'], item['flagged']) == (
             PIN_ID, NOW_ISO, '', '', True)
 
@@ -575,7 +575,7 @@ class TestReplies:
         table = MagicMock()
         table.update_item.return_value = {'Attributes': {'pk': 'p', 'sk': 's', 'n': Decimal('2')}}
         reply = {'at': 'T', 'text': 'x'}
-        assert pins.append_reply(table, FORM, PIN_ID, reply) == {'n': 2}
+        assert pins.append_reply(table, FORM, PIN_ID, reply, workspace=None) == {'n': 2}
         table.update_item.assert_called_once_with(
             Key={'pk': f'PINS#{FORM}', 'sk': f'PIN#{PIN_ID}'},
             UpdateExpression='SET replies = list_append(if_not_exists(replies, :empty), :reply), updated_at = :now',
@@ -587,17 +587,17 @@ class TestReplies:
     def test_no_attributes_is_empty(self):
         table = MagicMock()
         table.update_item.return_value = {}
-        assert pins.append_reply(table, FORM, PIN_ID, {'at': 'T'}) == {}
-        assert pins.set_status(table, FORM, PIN_ID, 'open', actor='a') == {}
+        assert pins.append_reply(table, FORM, PIN_ID, {'at': 'T'}, workspace=None) == {}
+        assert pins.set_status(table, FORM, PIN_ID, 'open', actor='a', workspace=None) == {}
 
     def test_the_thread_holds_50_replies_against_dynamodb(self):
         with mock_aws():
             table = create_pk_sk_table('t')
             table.put_item(Item={**pins.pin_key(FORM, PIN_ID,
                                                 workspace=None), 'replies': [{'i': i} for i in range(49)]})
-            assert len(pins.append_reply(table, FORM, PIN_ID, {'at': 'T', 'i': 49})['replies']) == 50
+            assert len(pins.append_reply(table, FORM, PIN_ID, {'at': 'T', 'i': 49}, workspace=None)['replies']) == 50
             with pytest.raises(ClientError):
-                pins.append_reply(table, FORM, PIN_ID, {'at': 'T', 'i': 50})
+                pins.append_reply(table, FORM, PIN_ID, {'at': 'T', 'i': 50}, workspace=None)
 
 
 class TestSetStatus:
@@ -605,7 +605,7 @@ class TestSetStatus:
     def test_the_call(self):
         table = MagicMock()
         table.update_item.return_value = {'Attributes': {'pk': 'p', 'status': 'resolved'}}
-        result = pins.set_status(table, FORM, PIN_ID, 'resolved', actor='u' * 201)
+        result = pins.set_status(table, FORM, PIN_ID, 'resolved', actor='u' * 201, workspace=None)
         assert result == {'status': 'resolved'}
         table.update_item.assert_called_once_with(
             Key={'pk': f'PINS#{FORM}', 'sk': f'PIN#{PIN_ID}'},
@@ -622,7 +622,7 @@ class TestSetStatus:
     def test_only_from_and_extra(self):
         table = MagicMock()
         pins.set_status(table, FORM, PIN_ID, 'addressed', actor='a', only_from=('open',),
-                        extra={'addressed_by': 'rev'})
+                        extra={'addressed_by': 'rev'}, workspace=None)
         kwargs = table.update_item.call_args.kwargs
         assert kwargs['UpdateExpression'] == (
             'SET #status = :status, #updated_at = :updated_at, #status_by = :status_by, #addressed_by = :addressed_by')

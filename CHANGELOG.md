@@ -18,6 +18,68 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.297.00] - 2026-12-04
+
+A prototype's pins take their workspace (the first part of slice 3h-S7 of docs/multi-workspace.md's project plan; no
+behaviour change with the projects' switch off): with the seam's `RESOLVE` off, as in every deployment not built with
+`-c workspacesNative=true` (7.294.00), every pin is the deployment's exactly as before; with it on, these routes serve
+the workspace's rows instead of 7.294.00's `409`. Tests turn the seam on to prove the routes are ready.
+
+### Changed
+
+- **The routes threaded** (`api/projects_handler.py` `PIN_ROUTES`, their own isolation suite in `THREADED_FAMILIES`;
+  7 routes leave `NOT_YET`): a prototype's pin list (`GET /projects/{id}/prototypes/{document_id}/pins`), its series'
+  feedback (`GET …/feedback`), a reply (`POST …/pins/{pin_id}/replies`), resolve and reopen, and the two batch moves
+  (`POST …/pins/addressed`, `POST …/pins/resolve`). The prototype's row is read in the workspace's project partition
+  (`_pin_prototype_row`), and its pins in the workspace's own pin partition in voc-aggregates,
+  `WS#{ws}#PINS#{form_id}` (`shared/prototype_pins.py` `pins_pk`), the design's choice for 3h-S7, never the
+  deployment's: a pin of the same id in another scope is not found (409, as a pin that does not exist).
+- **The pin store names its scope**: `shared/prototype_pins.py` `pin_item`, `append_reply`, `append_reply_once`,
+  `mark_addressed_once`, `get_pin` and `set_status` take a required `workspace` keyword (the module is under the
+  keyword guard). `shared/prototype_feedback.py` `read_feedback` and `series_pins` read the series' versions and
+  pins in the scope they are given (their refusal of a workspace is gone); `shared/prototype_incorporation.py` passes
+  its scope on to its marks and replies (still refused in a workspace with the drafts). The public submit's pin path
+  (`api/feedback_form_handler.py`) names the deployment, marked on the line: only a deployment form takes it, as
+  before.
+- The workspace delete already sweeps `WS#{ws}#PINS#…` and the erasure already walks it (7.98.00).
+
+### Open
+
+- 3h-S7's rest: the prototype's own routes (outline, walkthrough, Back to vN, a prototype's delete) with the store's
+  workspace, a workspace's pin form and its public submit; then the drafts and the build (their jobs). Serving a
+  workspace's prototype and its IAM are 3h-S6's.
+- **Before any workspace pin can be written** (the pin form's part): the workspace export does not read
+  `WS#{ws}#PINS#…` yet, and a pin form's id is a function of the document id alone (`pin_form_id`), while a document
+  id is one of the project id, the type and the allocation, so the same project id in two scopes (the migration keeps
+  ids) gives one form id in both: a workspace's form row, its public lookup and the Validate card's form must not be
+  found by the form id alone; and `ensure_pin_form` / `pin_form_item` take no `workspace` yet. Nothing writes any of
+  them in a workspace today; docs/multi-workspace.md's S7 paragraph lists the three as the pin-form part's own.
+- The scope's pass-on in the incorporation's marks and replies is pinned only once the drafts' refusal lifts (a test
+  with that part).
+
+### Upgrade notes
+
+- Nothing to do with the projects' switch off (the default): no workspace reaches these routes. With it on
+  (`-c workspacesNative=true`, 7.294.00), they serve the workspace's own rows from now on.
+
+### Tests
+
+- `lambda/api/test/test_prototype_pins_workspace.py` (new, 50 cases, with the seam on, in moto, A, B and the
+  deployment each holding a prototype and a pin of the same ids): the outsider's and another workspace's header get
+  the 404 of no workspace before any read, B's admin gets for A's project exactly the 404 of a project that exists
+  nowhere, the deployment's admins get nothing in A, A's viewer neither reads nor moves a pin (403), a prototype or a
+  pin only another scope holds is not found in A; a member's list, feedback, reply, resolve, reopen and batch moves
+  read and write A's pin only; with the seam off, the deployment's whatever the header. Seen red: 28 on the unfixed
+  code; the other 22 green by design (the refusals the seam already gives).
+- `lambda/shared/test/test_document_builder_workspace.py`: the two refusal cases of the feedback read
+  (`[series_pins]`, `[read_feedback]`) leave with the refusal, and a new case reads a series' feedback in A, where A's
+  first version shares its document id and pin form id with the deployment's: A's two versions and A's pins only (red
+  with `_series` naming the deployment).
+- The changed call shapes in the pin store's, the incorporation's and the erasure's suites name the scope.
+- The ratchet moves: `LITERAL_NONE` for `api/projects_handler.py` 12 to 9, `shared/prototype_pins.py` (6) and
+  `shared/prototype_feedback.py` (2) leave the list, `jobs/document_generator/handler.py` 14 to 15 (a feedback draft's
+  pin reads) and `api/feedback_form_handler.py` 0 to 1 (the public submit's pin row), both marked on the line.
+
 ## [7.296.00] - 2026-12-04
 
 The Validate step takes its workspace (slice 3h-S3c of docs/multi-workspace.md's project plan, its last part on the

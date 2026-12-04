@@ -17646,6 +17646,104 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.297.00",
+      "aliases": [
+        "7.297.0",
+        "3h-S7"
+      ],
+      "title": "A prototype's pins take their workspace (the first part of slice 3h-S7 of docs/multi-workspace.md's project plan; no production behaviour change): with the seam's RESOLVE off, as in every deployment…",
+      "source": {
+        "changelog": "7.297.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_every_threaded_pin_route_has_its_isolation_case",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5c6395d57d4e64d08e29fe970378c527793e9b8e1bacf709239802ea9f0e2a4b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_another_workspaces_member_gets_a_missing_projects_404_for_a_pin[reply]",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5c6395d57d4e64d08e29fe970378c527793e9b8e1bacf709239802ea9f0e2a4b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_a_members_reply_lands_on_their_workspaces_pin_only",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5c6395d57d4e64d08e29fe970378c527793e9b8e1bacf709239802ea9f0e2a4b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_a_members_batch_moves_reach_their_workspaces_pin_only",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5c6395d57d4e64d08e29fe970378c527793e9b8e1bacf709239802ea9f0e2a4b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_a_members_feedback_groups_their_workspaces_pins_only",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5c6395d57d4e64d08e29fe970378c527793e9b8e1bacf709239802ea9f0e2a4b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_with_the_seam_off_the_pins_are_the_deployments_whatever_the_header",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5c6395d57d4e64d08e29fe970378c527793e9b8e1bacf709239802ea9f0e2a4b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_a_pin_only_another_scope_holds_cannot_be_moved_in_the_workspace",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5c6395d57d4e64d08e29fe970378c527793e9b8e1bacf709239802ea9f0e2a4b",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_a_members_pin_list_is_their_workspaces_pins_only",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5c6395d57d4e64d08e29fe970378c527793e9b8e1bacf709239802ea9f0e2a4b",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

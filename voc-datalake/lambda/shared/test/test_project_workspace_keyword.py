@@ -207,6 +207,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +10 (3h-S1b): the ballots' row, project and session checks (`_existing_row`, `_project_gone`, the
     # `_require_*_project_level` gates), whose rows are the deployment's (`BALLOT_ROWS_STORE` refuses a workspace).
     'lambda/api/ballots_handler.py': 10,
+    # +1 (3h-S7, part 1): the public submit's pin row (`_submit_prototype_pin`'s `pin_item`), the deployment's: only a
+    # deployment form takes the pin path until a workspace's pin form comes with the prototype's store (marked).
+    'lambda/api/feedback_form_handler.py': 1,
     # +1 (3h-S1b): a deleted product doc's citing documents (`mark_citing_documents`).
     # -2 (7.104.00): the Product tab's rows are read and written by their own stores (shared/product_sources.py,
     # shared/product_proposals.py), so the context's read and write, the source rows' listing and the upload's
@@ -265,7 +268,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # -3 (3h-S8, part 4): Pursue's decision read and its seeded job's note, and the methodology forecast's project
     # read (`_methodology_items`), take the request's scope.
     # -1 (3h-S8, part 5): a job's delete removes the request's scope's row (`_delete_job_row`'s key).
-    'lambda/api/projects_handler.py': 12,
+    # -3 (3h-S7, part 1): the pin routes read the prototype's row (`_pin_prototype_row`), the pins and the series'
+    # feedback in the request's scope.
+    'lambda/api/projects_handler.py': 9,
     # +3 each (3h-S1b): the caller's own assists outside any project (`start_owned`, `owner_pk`, `get`).
     'lambda/api/scrapers_handler.py': 3,
     # +6 (S1c-b): the company context's and a person's own objectives' routes (their reads and writes), the
@@ -291,7 +296,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +1 (3h-S1c-b): company_context_block joins the guard, so `_company_knowledge`'s no-grounding fallback is counted
     # here too (marked `# deployment:` on the line; no production path reaches it, and the prototype is refused in a
     # workspace, 3h-S7).
-    'lambda/jobs/document_generator/handler.py': 14,
+    # +1 (3h-S7, part 1): the pins' store takes the keyword, so a feedback draft's pin reads (`_incorporation_input`'s
+    # `get_pin`) name the deployment (marked on the line; the draft job is refused in a workspace until 3h-S7's drafts).
+    'lambda/jobs/document_generator/handler.py': 15,
     # (3h-S8, part 5: the merger's 7 and the persona importer's 2 left: both run in their job's scope.)
     'lambda/jobs/retention/registries.py': 2,
     # +1 (3h-S1b): the deployment's upload (`projects/…`), handed to `_extract_document`; a workspace's upload passes
@@ -352,8 +359,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # 2 left: every call takes the request's or the job's scope.)
     'lambda/shared/project_writes.py': 1,
     'lambda/shared/prototype_drafts.py': 1,
-    'lambda/shared/prototype_feedback.py': 2,
-    'lambda/shared/prototype_pins.py': 6,
+    # (3h-S7, part 1: prototype_feedback.py's 2 and prototype_pins.py's 6 left: the series' versions and pins, a pin's
+    # row, reply, status and mark take their caller's scope.)
     # (3h-S3c, the voice: voice_session_routes.py 5, voice_sessions.py 5, voice_subjects.py 1 and voice_transcripts.py
     # 4 left: every call takes the request's or the job's scope.)
     # The bundle scripts and the backfill are the deployment's by design (they refuse a workspace).

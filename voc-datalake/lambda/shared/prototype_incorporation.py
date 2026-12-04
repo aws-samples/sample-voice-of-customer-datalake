@@ -146,19 +146,26 @@ def mark_id(draft_id: str, pin_id: str) -> str:
     return 'mk_' + hashlib.sha256(f'mark|{draft_id}|{pin_id}'.encode()).hexdigest()[:16]
 
 
+def _refused_pin(error: ClientError, pins_table: Any, form_id: str, pin_id: str, *,
+                 workspace: WorkspaceScope | None) -> dict | None:
+    """The pin a conditional write was refused on, read again (None when it is gone); any other error re-raised."""
+    if not is_conditional_check_failure(error):
+        raise error
+    return prototype_pins.get_pin(pins_table, form_id, pin_id, workspace=workspace)
+
+
 def _mark(pins_table: Any, form_id: str, pin_id: str, mid: str, new_document_id: str,
-          actor: Mapping[str, str], now: str) -> str | None:
-    """Mark one Done pin addressed by the new version, once; None when this draft's mark stands, else the reason.
+          actor: Mapping[str, str], now: str, *, workspace: WorkspaceScope | None) -> str | None:
+    """Mark one Done pin of ``workspace`` addressed by the new version, once; None when this draft's mark stands, else
+    the reason.
 
     Write-once per draft (``mid``): a replayed Apply never marks again a pin an editor reopened since.
     """
     try:
         prototype_pins.mark_addressed_once(pins_table, form_id, pin_id, mid, addressed_by=new_document_id,
-                                           actor=str(actor.get('sub') or ''), now=now)
+                                           actor=str(actor.get('sub') or ''), now=now, workspace=workspace)
     except ClientError as error:
-        if not is_conditional_check_failure(error):
-            raise
-        pin = prototype_pins.get_pin(pins_table, form_id, pin_id)
+        pin = _refused_pin(error, pins_table, form_id, pin_id, workspace=workspace)
         if pin is None:
             return REASON_PIN_GONE
         if mid in (pin.get(prototype_pins.MARK_IDS_FIELD) or set()):
@@ -168,16 +175,16 @@ def _mark(pins_table: Any, form_id: str, pin_id: str, mid: str, new_document_id:
     return None
 
 
-def _reply(pins_table: Any, form_id: str, pin_id: str, rid: str, reply: dict) -> str | None:
-    """Write one Not done reply once; None when it is on the thread (now or already), else the reason."""
+def _reply(pins_table: Any, form_id: str, pin_id: str, rid: str, reply: dict, *,
+           workspace: WorkspaceScope | None) -> str | None:
+    """Write one Not done reply on ``workspace``'s pin once; None when it is on the thread (now or already), else the
+    reason."""
     if injection_findings(reply['text']):
         return REASON_NOTE_WITHHELD
     try:
-        prototype_pins.append_reply_once(pins_table, form_id, pin_id, rid, reply)
+        prototype_pins.append_reply_once(pins_table, form_id, pin_id, rid, reply, workspace=workspace)
     except ClientError as error:
-        if not is_conditional_check_failure(error):
-            raise
-        pin = prototype_pins.get_pin(pins_table, form_id, pin_id)
+        pin = _refused_pin(error, pins_table, form_id, pin_id, workspace=workspace)
         if pin is None:
             return REASON_PIN_GONE
         if rid in (pin.get(prototype_pins.REPLY_IDS_FIELD) or set()):
@@ -201,7 +208,8 @@ def incorporate(pins_table: Any, *, draft_id: str, accepted: Sequence[Mapping[st
     answer: dict[str, list] = {'marked': [], 'replied': [], 'not_written': []}
     for outcome in (o for o in chosen if o.get('outcome') == OUTCOME_DONE):
         pin_id = str(outcome['pin_id'])
-        reason = _mark(pins_table, forms[pin_id], pin_id, mark_id(draft_id, pin_id), new_document_id, actor, now)
+        reason = _mark(pins_table, forms[pin_id], pin_id, mark_id(draft_id, pin_id), new_document_id, actor, now,
+                       workspace=workspace)
         answer['marked' if reason is None else 'not_written'].append(
             pin_id if reason is None else {'pin_id': pin_id, 'reason': reason})
     for outcome in (o for o in chosen if o.get('outcome') != OUTCOME_DONE):
@@ -213,7 +221,7 @@ def incorporate(pins_table: Any, *, draft_id: str, accepted: Sequence[Mapping[st
             'kind': prototype_pins.REPLY_KIND_AI, 'approved_by': dict(actor),
             **({'llm_metadata': dict(llm_metadata)} if llm_metadata else {}),
         }
-        reason = _reply(pins_table, forms[pin_id], pin_id, reply_id(draft_id, pin_id), reply)
+        reason = _reply(pins_table, forms[pin_id], pin_id, reply_id(draft_id, pin_id), reply, workspace=workspace)
         answer['replied' if reason is None else 'not_written'].append(
             pin_id if reason is None else {'pin_id': pin_id, 'reason': reason})
     return answer

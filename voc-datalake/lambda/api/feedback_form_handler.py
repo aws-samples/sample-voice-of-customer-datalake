@@ -1602,7 +1602,9 @@ def _submit_prototype_pin(form: dict, body: dict) -> dict:
     shared/prototype_pins.py's. Logs ids only, never content.
     """
     pin = prototype_pins.validate_submission(body)
-    item = prototype_pins.pin_item(form, pin)
+    # deployment: only a deployment form takes the pin path (``submit_form_feedback``); a workspace's pin form and its
+    # submit come with the prototype's store (3h-S7).
+    item = prototype_pins.pin_item(form, pin, workspace=None)
     try:
         prototype_pins.put_pin(_forms_table(), item)
     except Exception as e:

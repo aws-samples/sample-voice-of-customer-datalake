@@ -394,6 +394,14 @@ VOICE_ROUTES: Final = frozenset({
     ('GET', _INTERVIEW), ('POST', _INTERVIEW), ('GET', f'{_INTERVIEW}/<session_id>'),
     ('POST', f'{_INTERVIEW}/<session_id>/end'), ('GET', '/projects/voice/usage'),
 })
+#: A prototype's pins (3h-S7, part 1): the list, the series' feedback, a reply, resolve and reopen, and the two batch
+#: moves read the prototype's row in the request's scope's project and its pins in that scope's own pin partitions
+#: in voc-aggregates (``WS#{ws}#PINS#{form_id}``, shared/prototype_pins.py ``pins_pk``).
+PIN_ROUTES: Final = frozenset({
+    ('GET', f'{_PROTO}/pins'), ('GET', f'{_PROTO}/feedback'), ('POST', f'{_PROTO}/pins/<pin_id>/replies'),
+    ('POST', f'{_PROTO}/pins/<pin_id>/resolve'), ('POST', f'{_PROTO}/pins/<pin_id>/reopen'),
+    ('POST', f'{_PROTO}/pins/addressed'), ('POST', f'{_PROTO}/pins/resolve'),
+})
 
 #: The route families threaded after 3h-S3a, each proved by an isolation suite of its own (the file named), so the
 #: core routes' suite (test_project_routes_workspace.py) covers exactly ``THREADED_ROUTES`` minus these.
@@ -413,6 +421,7 @@ THREADED_FAMILIES: Final[dict[str, frozenset[tuple[str, str]]]] = {
     'test_persona_research_routes_workspace.py': PERSONA_RESEARCH_ROUTES,
     'test_voice_routes_workspace.py': VOICE_ROUTES,
     'test_validation_routes_workspace.py': VALIDATION_ROUTES,
+    'test_prototype_pins_workspace.py': PIN_ROUTES,
 }
 
 #: The routes that act in the request's workspace (3h-S3a; the product routes since 3h-S3b, the decisions, the
@@ -452,11 +461,8 @@ NOT_YET: Final[dict[tuple[str, str], str]] = {
     **_family('3h-S4', ('DELETE', _P)),
     # The avatars.
     **_family('3h-S6', ('POST', f'{_PERSONA}/regenerate-avatar')),
-    # The prototypes.
-    **_family('3h-S7', ('GET', f'{_PROTO}/pins'), ('GET', f'{_PROTO}/feedback'),
-              ('POST', f'{_PROTO}/pins/<pin_id>/replies'), ('POST', f'{_PROTO}/pins/<pin_id>/resolve'),
-              ('POST', f'{_PROTO}/pins/<pin_id>/reopen'), ('POST', f'{_PROTO}/pins/addressed'),
-              ('POST', f'{_PROTO}/pins/resolve'), ('POST', f'{_PROTO}/drafts'),
+    # The prototypes (their pins left in 3h-S7's part 1).
+    **_family('3h-S7', ('POST', f'{_PROTO}/drafts'),
               ('GET', f'{_PROTO}/drafts/<draft_id>'), ('POST', f'{_PROTO}/drafts/<draft_id>/apply'),
               ('DELETE', f'{_PROTO}/drafts/<draft_id>'), ('GET', f'{_PROTO}/outline'),
               ('GET', f'{_PROTO}/walkthrough'), ('PUT', f'{_PROTO}/walkthrough'),
@@ -5233,15 +5239,17 @@ _PIN_DOCUMENT_ID_RE = re.compile(r'^[A-Za-z0-9_\-]{1,128}\Z')
 
 
 def _pin_prototype_row(project_id: str, document_id: str, *, whole: bool = False) -> dict:
-    """EDIT on the project and the prototype's row (only its key unless ``whole``) — else 4xx."""
-    _project_access_for(project_id, _request_caller(), project_access.LEVEL_EDIT, _request_scope())
+    """EDIT on the project and the prototype's row in the request's scope (only its key unless ``whole``) — else
+    4xx."""
+    scope = _request_scope()
+    _project_access_for(project_id, _request_caller(), project_access.LEVEL_EDIT, scope)
     if not _PIN_DOCUMENT_ID_RE.fullmatch(document_id):
         raise ValidationError('Invalid document id')
     table = get_projects_table()
     if not table:
         raise ConfigurationError('Projects table not configured')
     item = table.get_item(
-        Key={'pk': project_pk(project_id, workspace=None), 'sk': f'PROTOTYPE#{document_id}'},
+        Key={'pk': project_pk(project_id, workspace=scope.workspace), 'sk': f'PROTOTYPE#{document_id}'},
         **({} if whole else {'ProjectionExpression': 'pk'}),
     ).get('Item')
     if not item:
@@ -5283,7 +5291,8 @@ def _pin_status_change(form_id: str, pin_id: str, status: str, only_from: tuple[
     actor, _ = _pin_actor()
     try:
         return prototype_pins.set_status(_pins_table(), form_id, _checked_pin_id(pin_id), status,
-                                         actor=actor, only_from=only_from, extra=extra)
+                                         actor=actor, only_from=only_from, extra=extra,
+                                         workspace=_request_scope().workspace)
     except ClientError as e:
         if is_conditional_check_failure(e):
             raise ConflictError('The pin does not exist or cannot move to that state') from e
@@ -5298,7 +5307,7 @@ def list_prototype_pins(project_id: str, document_id: str):
     status = (app.current_event.query_string_parameters or {}).get('status') or None
     if status is not None and status not in prototype_pins.STATUSES:
         raise ValidationError('status must be open, addressed or resolved')
-    pins = prototype_pins.list_pins(_pins_table(), form_id, status, workspace=None)
+    pins = prototype_pins.list_pins(_pins_table(), form_id, status, workspace=_request_scope().workspace)
     return {'form_id': form_id, 'document_id': document_id, 'count': len(pins), 'pins': pins}
 
 
@@ -5315,7 +5324,7 @@ def list_prototype_feedback(project_id: str, document_id: str):
     status = prototype_feedback.checked_status(query.get('status'))
     version = prototype_feedback.checked_version(query.get('version'))
     return prototype_feedback.read_feedback(get_projects_table(), _pins_table(), project_id, row,
-                                            status=status, version=version, workspace=None)
+                                            status=status, version=version, workspace=_request_scope().workspace)
 
 
 @app.post("/projects/<project_id>/prototypes/<document_id>/pins/<pin_id>/replies")
@@ -5326,7 +5335,8 @@ def reply_to_prototype_pin(project_id: str, document_id: str, pin_id: str):
     actor, name = _pin_actor()
     reply = {'by': actor, 'name': name[:120], 'text': text, 'at': now_iso()}
     try:
-        pin = prototype_pins.append_reply(_pins_table(), form_id, _checked_pin_id(pin_id), reply)
+        pin = prototype_pins.append_reply(_pins_table(), form_id, _checked_pin_id(pin_id), reply,
+                                          workspace=_request_scope().workspace)
     except ClientError as e:
         if is_conditional_check_failure(e):
             raise ConflictError('The pin does not exist or its thread is full') from e

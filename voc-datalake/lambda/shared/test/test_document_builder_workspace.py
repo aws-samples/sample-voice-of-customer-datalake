@@ -3,10 +3,11 @@
 The merge brought Revise from comments, the Prototype builder's drafts, feedback and incorporation, and the document
 canvas's series checks. What reads or writes a project through the version stores is threaded (a keyword-only
 ``workspace``, None giving the request sent before): ``series_head_version``, ``require_series_head``,
-``revise_document``, ``prototype_drafts.series_head`` / ``drafted_base`` and the draft's object key. What reads the
-deployment's pin forms, job rows or prototype objects refuses a workspace (``NotPerWorkspaceError``) before anything is
-sent, under ``PROTOTYPE_BUILDER_STORE``, until its slice (3h-S7). Revise from comments' evidence and pass take the
-workspace since 3h-S8 part 3 (api/test/test_document_assists_workspace.py).
+``revise_document``, ``prototype_drafts.series_head`` / ``drafted_base`` and the draft's object key. A series'
+feedback (``prototype_feedback.series_pins`` / ``read_feedback``) reads its scope's versions and pins since 3h-S7's
+first part. What reads the deployment's job rows or prototype objects, or an incorporation's pins, refuses a workspace
+(``NotPerWorkspaceError``) before anything is sent, under ``PROTOTYPE_BUILDER_STORE``, until the rest of 3h-S7. Revise
+from comments' evidence and pass take the workspace since 3h-S8 part 3 (api/test/test_document_assists_workspace.py).
 """
 from __future__ import annotations
 
@@ -107,6 +108,45 @@ def test_a_drafts_object_key_is_under_its_workspace_and_never_signed():
     assert prototype_draft_signed_url('p1', 'job_1', 'https://cdn.example/prototypes', workspace=A) is None
 
 
+def _prototype_version(table, scope, allocation: str) -> dict[str, Any]:
+    return document_versions.persist_versioned_document(
+        table, PROJECT, 'prototype', 'Checkout', allocation,
+        {'created_at': STAMP, 'content': '', **document_listing(PROJECT, STAMP, workspace=scope)}, workspace=scope)
+
+
+def _pin(pins, scope, document_id: str, text: str) -> None:
+    from shared import prototype_pins
+
+    form_id = prototype_pins.pin_form_id(document_id)
+    pins.put_item(Item={**prototype_pins.pin_key(form_id, 'pin_20261115090000000000abc123', workspace=scope),
+                        'pin_id': 'pin_20261115090000000000abc123', 'form_id': form_id, 'document_id': document_id,
+                        'status': 'open', 'flagged': False, 'comment': text, 'anchor': {'selector': '#pay'},
+                        'replies': [], 'created_at': STAMP})
+
+
+def test_a_series_feedback_reads_its_own_workspaces_versions_and_pins(table):
+    """A holds two versions of the series, the deployment one of the same title. A document id is a function of the
+    project id, the type and the allocation only, so A's v1 and the deployment's v1 share their id and their pin form
+    id: A's feedback still reads A's two versions and A's pins only."""
+    deployment_v1 = _prototype_version(table, None, 'job_1')
+    a_v1 = _prototype_version(table, A, 'job_1')
+    a_v2 = _prototype_version(table, A, 'job_2')
+    assert a_v1['document_id'] == deployment_v1['document_id']
+    pins = create_pk_sk_table('voc-aggregates-builder-test')
+    _pin(pins, None, deployment_v1['document_id'], 'the deployment pin')
+    _pin(pins, A, a_v1['document_id'], 'A first')
+    _pin(pins, A, a_v2['document_id'], 'A second')
+    answer = prototype_feedback.read_feedback(table, pins, PROJECT, a_v2, workspace=A)
+    assert [entry['version'] for entry in answer['versions_read']] == [2, 1]
+    texts = sorted(pin['text'] for group in answer['groups'] for item in group['items'] for pin in item['pins'])
+    assert texts == ['A first', 'A second']
+    assert [pin['comment'] for pin in prototype_feedback.series_pins(table, pins, PROJECT, a_v2, workspace=A)] == [
+        'A second', 'A first']
+    deployment = prototype_feedback.read_feedback(table, pins, PROJECT, deployment_v1, workspace=None)
+    assert [entry['version'] for entry in deployment['versions_read']] == [1]
+    assert deployment['pin_count'] == 1
+
+
 # ── Refused: the deployment's pin forms, job rows and objects ─────
 
 def _refusals() -> list[tuple[str, str, Callable[[Any], Any]]]:
@@ -129,10 +169,6 @@ def _refusals() -> list[tuple[str, str, Callable[[Any], Any]]]:
          lambda handle: prototype_drafts.record_draft(handle, PROJECT, 'job_1', {}, workspace=A)),
         ('draft_object_exists', PROTOTYPE_BUILDER_STORE,
          lambda handle: prototype_drafts.draft_object_exists(handle, 'b', PROJECT, 'job_1', workspace=A)),
-        ('series_pins', PROTOTYPE_BUILDER_STORE,
-         lambda handle: prototype_feedback.series_pins(handle, handle, PROJECT, document, workspace=A)),
-        ('read_feedback', PROTOTYPE_BUILDER_STORE,
-         lambda handle: prototype_feedback.read_feedback(handle, handle, PROJECT, document, workspace=A)),
         ('selected_pins', PROTOTYPE_BUILDER_STORE,
          lambda handle: prototype_incorporation.selected_pins(handle, handle, PROJECT, document, ['pin_1'],
                                                               workspace=A)),
