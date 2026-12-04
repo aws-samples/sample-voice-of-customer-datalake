@@ -8,6 +8,12 @@ through ``configure`` (``PersonaOps``), because an API bundle ships only the han
 and ``shared/`` — this module cannot import them.
 
 Generation is always ADDITIVE here: replace mode would wipe the library.
+
+In a workspace (3h-S3c, behind the projects seam) the library is that workspace's own
+(``WS#{ws}#PROJECT#company_personas``): every member reads it, and every write is that workspace's admin's
+(``project_access.admin_bypass``, never the deployment's ``admins`` group, never a delegated credential), as the board's
+admin is; on the deployment's library the deployment's ``admins`` as before. Its avatars wait for 3h-S6 (the
+regenerate route stays refused in a workspace; a workspace persona's ``avatar_url`` is None until then).
 """
 from __future__ import annotations
 
@@ -18,6 +24,7 @@ from typing import Any
 from aws_lambda_powertools.event_handler import Response
 from aws_lambda_powertools.event_handler.api_gateway import Router
 
+from shared import project_access
 from shared.company_personas import (
     COMPANY_PERSONAS_CONTAINER,
     company_persona_items,
@@ -29,6 +36,7 @@ from shared.exceptions import AuthorizationError, ConfigurationError
 from shared.logging import tracer
 from shared.project_access import Caller
 from shared.project_gate import acts_as_admin, require_admin_caller
+from shared.project_request_scope import ProjectScope, held_scope
 from shared.request_body import json_object_body
 from shared.tables import configured_table, get_projects_table
 
@@ -86,14 +94,40 @@ def request_caller() -> Caller:
     return caller_of(app)
 
 
-def _require_admin() -> None:
-    """403 unless an admin acting for themselves (never a delegated credential or an agent)."""
-    require_admin_caller(request_caller())
+def request_scope() -> ProjectScope:
+    """The request's scope as the projects API's middleware resolved it (the deployment's, or a workspace's)."""
+    return held_scope(app.context)
+
+
+def require_library_admin() -> None:
+    """403 unless the library's admin acting for themselves (never a delegated credential or an agent): the
+    deployment's ``admins`` on its library, only the workspace's admin role on a workspace's (a two-path gate, pinned by
+    test_route_admin_gates.py)."""
+    if request_scope().workspace is None:
+        require_admin_caller(request_caller())
+    else:
+        _require_workspace_library_admin()
+
+
+def _require_workspace_library_admin() -> None:
+    """403 unless the caller is the request's workspace's admin, acting for themselves (``admin_bypass``, which audits
+    a platform admin's elevation; a delegated credential is never one)."""
+    if request_caller().delegated or not project_access.admin_bypass(request_caller(), request_scope().membership):
+        raise AuthorizationError('Admin access required')
+
+
+def _shows_admin(caller: Caller) -> bool:
+    """Whether a read shows ``caller`` the library admin's view (``can_edit``, the jobs' starter and errors): what
+    ``require_library_admin`` would let through, without auditing a platform admin's elevation on a read."""
+    scope = request_scope()
+    if scope.workspace is None:
+        return acts_as_admin(caller)
+    return not caller.delegated and project_access.shows_admin_bypass(caller, scope.membership)
 
 
 def _writable_library() -> None:
-    """The container's META exists before any write or job (persona-save checks it)."""
-    ensure_company_personas_meta(projects_table(), workspace=None)
+    """The container's META exists in the request's scope before any write or job (persona-save checks it)."""
+    ensure_company_personas_meta(projects_table(), workspace=request_scope().workspace)
 
 
 def _is_storage_key(field: str) -> bool:
@@ -114,15 +148,15 @@ def public_persona(persona: dict, *, admin: bool) -> dict:
 @tracer.capture_method
 def list_company_personas():
     """``{personas, can_edit}``, newest first: every signed-in user reads the library."""
-    admin = acts_as_admin(request_caller())
-    personas = ops().sign_avatars(company_persona_items(projects_table(), workspace=None))
+    admin = _shows_admin(request_caller())
+    personas = ops().sign_avatars(company_persona_items(projects_table(), workspace=request_scope().workspace))
     return {'personas': [public_persona(persona, admin=admin) for persona in personas], 'can_edit': admin}
 
 
 @app.post("/company-personas/generate")
 @tracer.capture_method
 def generate_company_personas():
-    _require_admin()
+    require_library_admin()
     body = json_object_body(app)
     _writable_library()
     return ops().start_generation(CONTAINER, {**body, 'keep_existing_personas': True})
@@ -131,7 +165,7 @@ def generate_company_personas():
 @app.post("/company-personas/import")
 @tracer.capture_method
 def import_company_persona():
-    _require_admin()
+    require_library_admin()
     body = json_object_body(app)
     _writable_library()
     return ops().start_import(CONTAINER, body)
@@ -147,7 +181,7 @@ def list_company_persona_jobs():
     """Every reader sees job progress; only admins (who start the jobs) see who started one and why it failed."""
     caller = request_caller()
     listing = ops().job_list(CONTAINER)
-    if acts_as_admin(caller):
+    if _shows_admin(caller):
         return listing
     jobs = [{key: value for key, value in job.items() if key not in ADMIN_ONLY_JOB_FIELDS}
             for job in listing.get('jobs', [])]
@@ -157,14 +191,14 @@ def list_company_persona_jobs():
 @app.get("/company-personas/jobs/<job_id>")
 @tracer.capture_method
 def get_company_persona_job(job_id: str):
-    _require_admin()
+    require_library_admin()
     return ops().job_status(CONTAINER, job_id)
 
 
 @app.put("/company-personas/<persona_id>")
 @tracer.capture_method
 def update_company_persona(persona_id: str):
-    _require_admin()
+    require_library_admin()
     body = json_object_body(app)
     ops().require_persona(CONTAINER, persona_id)
     return ops().update_persona(CONTAINER, persona_id, body)
@@ -174,7 +208,7 @@ def update_company_persona(persona_id: str):
 @tracer.capture_method
 def delete_company_persona(persona_id: str):
     """Hard delete, like a project persona; its avatar objects go with it."""
-    _require_admin()
+    require_library_admin()
     ops().require_persona(CONTAINER, persona_id)
     _writable_library()
     return ops().delete_persona(CONTAINER, persona_id)
@@ -183,7 +217,7 @@ def delete_company_persona(persona_id: str):
 @app.post("/company-personas/<persona_id>/notes")
 @tracer.capture_method
 def add_company_persona_note(persona_id: str):
-    _require_admin()
+    require_library_admin()
     body = json_object_body(app)
     ops().require_persona(CONTAINER, persona_id)
     return ops().add_note(CONTAINER, persona_id, body)
@@ -193,7 +227,7 @@ def add_company_persona_note(persona_id: str):
 @tracer.capture_method
 def regenerate_company_persona_avatar(persona_id: str):
     """202 + an assist job; poll ``GET /company-personas/jobs/{job_id}``."""
-    _require_admin()
+    require_library_admin()
     ops().require_persona(CONTAINER, persona_id)
     _writable_library()
     return ops().start_avatar(CONTAINER, persona_id)

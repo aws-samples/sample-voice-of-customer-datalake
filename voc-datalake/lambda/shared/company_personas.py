@@ -43,7 +43,7 @@ def ensure_company_personas_meta(table: Any, *, workspace: WorkspaceScope | None
     Conditional (``attribute_not_exists``), so two first writes racing each other both
     succeed and the row is written once. The persona-save writable check and
     ``store_persona_count`` need the row to exist. ``workspace``: the workspace's own
-    library (None, the deployment's, for every caller today).
+    library (None, the deployment's; a workspace's own in a workspace, 3h-S3c part 4).
     """
     now = now_iso()
     try:

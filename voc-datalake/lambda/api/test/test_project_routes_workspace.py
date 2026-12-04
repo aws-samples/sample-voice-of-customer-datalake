@@ -419,11 +419,20 @@ def test_a_route_not_threaded_yet_is_refused_in_a_workspace_by_its_slice_and_rea
 
 
 def test_a_company_persona_called_library_is_no_documents_library_route(world):
-    """Only ``/projects/library`` and below resolve their own scope: ``/company-personas/library`` is refused (3h-S3c)."""
-    status, answer = world('PUT', '/company-personas/library', ED, ws=WS_A, body={'name': 'x'})
-    assert (status, answer.get('code')) == (409, 'not_per_workspace_yet')
-    assert answer.get('error', '').startswith('The projects route PUT /company-personas/<persona_id> is not available '
-                                              'inside a workspace yet: it comes with 3h-S3c')
+    """Only ``/projects/library`` and below resolve their own scope: ``/company-personas/library`` is the company persona
+    library's, resolved in the workspace as its routes are since 3h-S3c part 4 (A's editor gets its admin's 403)."""
+    from shared import project_request_scope
+
+    resolved = []
+    real = project_request_scope.request_workspace
+
+    def recording(*args, **kwargs):
+        resolved.append(True)
+        return real(*args, **kwargs)
+
+    with patch.object(project_request_scope, 'request_workspace', side_effect=recording):
+        assert world('PUT', '/company-personas/library', ED, ws=WS_A, body={'name': 'x'})[0] == 403
+    assert resolved
 
 
 @pytest.mark.parametrize(('env', 'on'), [

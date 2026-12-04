@@ -411,6 +411,15 @@ PROTOTYPE_ROUTES: Final = frozenset({
     ('GET', f'{_PROTO}/outline'), ('GET', f'{_PROTO}/walkthrough'), ('PUT', f'{_PROTO}/walkthrough'),
 })
 
+#: The company persona library (3h-S3c part 4, shared/company_personas_routes.py): a workspace's own, read by its
+#: members, written by its admin; its avatar regenerate is 3h-S6's.
+COMPANY_PERSONA_ROUTES: Final = frozenset({
+    ('GET', '/company-personas'), ('POST', '/company-personas/generate'), ('POST', '/company-personas/import'),
+    ('GET', '/company-personas/jobs'), ('GET', '/company-personas/jobs/<job_id>'),
+    ('PUT', '/company-personas/<persona_id>'), ('DELETE', '/company-personas/<persona_id>'),
+    ('POST', '/company-personas/<persona_id>/notes'),
+})
+
 #: The route families threaded after 3h-S3a, each proved by an isolation suite of its own (the file named), so the
 #: core routes' suite (test_project_routes_workspace.py) covers exactly ``THREADED_ROUTES`` minus these.
 THREADED_FAMILIES: Final[dict[str, frozenset[tuple[str, str]]]] = {
@@ -429,6 +438,7 @@ THREADED_FAMILIES: Final[dict[str, frozenset[tuple[str, str]]]] = {
     'test_persona_research_routes_workspace.py': PERSONA_RESEARCH_ROUTES,
     'test_voice_routes_workspace.py': VOICE_ROUTES,
     'test_validation_routes_workspace.py': VALIDATION_ROUTES,
+    'test_company_personas_workspace.py': COMPANY_PERSONA_ROUTES,
     'test_prototype_pins_workspace.py': PIN_ROUTES,
     'test_prototype_routes_workspace.py': PROTOTYPE_ROUTES,
 }
@@ -456,20 +466,17 @@ def _family(slice_id: str, *routes: tuple[str, str]) -> dict[tuple[str, str], st
 #: workspace each is refused by name before any project row is read (``_request_scope_of``), never served from the
 #: deployment's rows; the flip (3h-S12) needs this map empty.
 NOT_YET: Final[dict[tuple[str, str], str]] = {
-    # The company persona library and the persona copy (the voice and the Validate step have left: VOICE_ROUTES,
-    # VALIDATION_ROUTES).
-    **_family('3h-S3c', ('GET', '/company-personas'), ('POST', '/company-personas/generate'),
-              ('POST', '/company-personas/import'), ('GET', '/company-personas/jobs'),
-              ('GET', '/company-personas/jobs/<job_id>'), ('PUT', '/company-personas/<persona_id>'),
-              ('DELETE', '/company-personas/<persona_id>'), ('POST', '/company-personas/<persona_id>/notes'),
-              ('POST', '/company-personas/<persona_id>/regenerate-avatar'),
-              ('POST', f'{_PERSONA}/promote'), ('GET', f'{_P}/personas/copy-sources'), ('POST', f'{_P}/personas/copy')),
+    # The persona copy and promote (the library, the voice and the Validate step have left: COMPANY_PERSONA_ROUTES,
+    # VOICE_ROUTES, VALIDATION_ROUTES).
+    **_family('3h-S3c', ('POST', f'{_PERSONA}/promote'), ('GET', f'{_P}/personas/copy-sources'), ('POST', f'{_P}/personas/copy')),
     # The Validate step's testers' card: it writes the prototype's own pin form, which moves with the prototypes.
     **_family('3h-S7', ('PUT', f'{_P}/validation/form')),
     # The project's delete (part 2: its review links, comments and jobs go with it).
     **_family('3h-S4', ('DELETE', _P)),
     # The avatars.
-    **_family('3h-S6', ('POST', f'{_PERSONA}/regenerate-avatar')),
+    **_family('3h-S6', ('POST', f'{_PERSONA}/regenerate-avatar'),
+              # The library's too (3h-S3c part 4 threads the rest of the library): its avatar work is 3h-S6's.
+              ('POST', '/company-personas/<persona_id>/regenerate-avatar')),
     # The prototypes' drafts and jobs (their pins left in 3h-S7's part 1, the outline and walkthrough in part 2).
     **_family('3h-S7', ('POST', f'{_PROTO}/drafts'),
               ('GET', f'{_PROTO}/drafts/<draft_id>'), ('POST', f'{_PROTO}/drafts/<draft_id>/apply'),
@@ -5948,16 +5955,19 @@ app.include_router(document_review_routes.app)
 
 # The company persona library (shared/company_personas_routes.py) and copying personas into / out of
 # a project (shared/persona_copy_routes.py), docs/project-workspace.md → Company personas. The library
-# runs these same persona functions on its reserved container, the deployment's (refused in a workspace by the
-# middleware: the library's slice moves it).
+# runs these same persona functions on its reserved container, in the request's scope (3h-S3c part 4: a workspace's
+# own library; its avatar regenerate waits for 3h-S6, the copy for its own part).
 company_personas_routes.configure(company_personas_routes.PersonaOps(
     start_generation=_start_persona_generation, start_import=_start_persona_import,
     start_avatar=_start_avatar_assist, job_list=_job_list, job_status=_job_status,
-    update_persona=lambda project_id, persona_id, body: update_persona(project_id, persona_id, body, workspace=None),
+    update_persona=lambda project_id, persona_id, body: update_persona(project_id, persona_id, body,
+                                                                       workspace=_request_scope().workspace),
     delete_persona=_delete_persona_as_caller,
-    add_note=lambda project_id, persona_id, body: add_persona_note(project_id, persona_id, body, workspace=None),
-    require_persona=lambda project_id, persona_id: require_persona(project_id, persona_id, workspace=None),
-    sign_avatars=lambda personas: projects.with_signed_avatars(personas, workspace=None),
+    add_note=lambda project_id, persona_id, body: add_persona_note(project_id, persona_id, body,
+                                                                   workspace=_request_scope().workspace),
+    require_persona=lambda project_id, persona_id: require_persona(project_id, persona_id,
+                                                                   workspace=_request_scope().workspace),
+    sign_avatars=lambda personas: projects.with_signed_avatars(personas, workspace=_request_scope().workspace),
 ))
 app.include_router(company_personas_routes.app)
 app.include_router(persona_copy_routes.app)

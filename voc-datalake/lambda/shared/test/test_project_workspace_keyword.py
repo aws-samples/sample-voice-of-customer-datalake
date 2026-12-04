@@ -197,6 +197,9 @@ BUILTIN_METHODS: Final = frozenset(name for kind in (dict, list, set, str, bytes
 # shared/mcp_workspace_pin.py's, the by-design deployment checks of its one pin decision.
 # The room votes in a workspace (7.301.00, area 5 V1) lowered api/ballots_handler.py from 10 to 0: its checks take the
 # facilitator request's scope or the public route's routed workspace.
+# 3h-S3c part 4 (the company persona library) lowered it by 6: shared/company_personas_routes.py's two (gone from the
+# list: the library's read and its container's META take the request's scope) and api/projects_handler.py's four
+# persona ops the library binds (the edit, the note, the persona check, the avatars' signing).
 LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/agents/artifacts.py': 1,
     # +1 (3h-S1c-b): company_context_block joins the guard; an agent run's company context is the deployment's until
@@ -278,7 +281,7 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # refused in a workspace name the deployment, each marked: the drafts' start, read, Apply (its store and signed
     # row) and discard, the walkthrough draft's start and its job's work (the outline and the walkthrough read and
     # save pass the request's scope).
-    'lambda/api/projects_handler.py': 18,
+    'lambda/api/projects_handler.py': 14,
     # +3 each (3h-S1b): the caller's own assists outside any project (`start_owned`, `owner_pk`, `get`).
     'lambda/api/scrapers_handler.py': 3,
     # +6 (S1c-b): the company context's and a person's own objectives' routes (their reads and writes), the
@@ -326,8 +329,7 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # the workspace id its key and claim named.
     'lambda/product_doc_extractor/handler.py': 1,
     # (3h-S8, the second half of part 5: research_step_handler.py's 20 left: every step runs in its run's scope.)
-    # +2 (3h-S1b): the company library's META and read.
-    'lambda/shared/company_personas_routes.py': 2,
+    # (3h-S3c part 4: company_personas_routes.py's 2 left: the library's META and read take the request's scope.)
     # +1 (7.148.00): a deployment project's delete removes its review links (`delete_deployment_link`, the link row's
     # key); a workspace's project delete is refused until 3h-S4 part 2, whose link revocation takes the scope.
     'lambda/shared/document_share.py': 1,

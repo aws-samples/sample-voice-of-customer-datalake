@@ -62,8 +62,12 @@ BOARD_GATE = '_require_board_admin'
 # `require_participants_reader` (``shared.participants_access``, the privacy fix, 12-02): the participants' reads, a
 # deployment administrator only (an `if not api.is_admin(...): raise AuthorizationError`, pinned below).
 PARTICIPANTS_GATE = 'require_participants_reader'
+# `require_library_admin` (``shared.company_personas_routes``, 3h-S3c part 4): the company persona library's writes,
+# `require_admin_caller` on the deployment's library and the workspace's admin acting for themselves on a workspace's
+# (pinned below).
+LIBRARY_GATE = 'require_library_admin'
 GATE_PRIMITIVES = frozenset({GATE_PRIMITIVE, 'require_admin_caller', 'require_board_admin', 'require_settings_admin',
-                             TWO_PATH_GATE, ERASURE_GATE, AGENTS_GATE, BOARD_GATE, PARTICIPANTS_GATE})
+                             TWO_PATH_GATE, ERASURE_GATE, AGENTS_GATE, BOARD_GATE, PARTICIPANTS_GATE, LIBRARY_GATE})
 SHARED_DIR = API_DIR.parent / 'shared'
 MUTATING_METHODS = frozenset({'post', 'put', 'patch', 'delete'})
 # Top-level statements whose `.value` call runs unconditionally: `f()`, `x = f()`, `x: T = f()`, `return f()`.
@@ -1474,6 +1478,26 @@ def test_the_boards_two_path_gate_checks_each_path():
     [check] = functions['_require_workspace_board_admin'].body[1:]
     assert isinstance(check, ast.If)
     assert ast.unparse(check.test) == 'not project_access.admin_bypass(_request_caller(), _request_scope().membership)'
+    assert _raises_authorization_error(check.body)
+
+
+def test_the_company_persona_librarys_two_path_gate_checks_each_path():
+    """`require_library_admin`: one `if` on the request's scope, `require_admin_caller` on the deployment's library and
+    `_require_workspace_library_admin` on a workspace's, which raises unless the caller acts for themselves and passes
+    the projects' admin bypass there (`admin_bypass`, the workspace's admin role, never the deployment's group)."""
+    functions = _module_functions(ast.parse((SHARED_DIR / 'company_personas_routes.py').read_text(encoding='utf-8')))
+    body = functions[LIBRARY_GATE].body[1:]   # after its docstring
+    assert len(body) == 1
+    assert isinstance(body[0], ast.If)
+    assert ast.unparse(body[0].test) == 'request_scope().workspace is None'
+    parts = (body[0].body, body[0].orelse)
+    assert [[type(stmt) for stmt in part] for part in parts] == [[ast.Expr], [ast.Expr]]
+    calls = [part[0].value for part in parts if isinstance(part[0], ast.Expr)]
+    assert [_called_name(call) for call in calls] == ['require_admin_caller', '_require_workspace_library_admin']
+    [check] = functions['_require_workspace_library_admin'].body[1:]
+    assert isinstance(check, ast.If)
+    assert ast.unparse(check.test) == ('request_caller().delegated or not project_access.admin_bypass(request_caller(), '
+                                       'request_scope().membership)')
     assert _raises_authorization_error(check.body)
 
 

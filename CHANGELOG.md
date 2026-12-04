@@ -18,6 +18,63 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.302.00] - 2026-12-04
+
+The company persona library takes its workspace through 7.103.00's seam (the fourth part of slice 3h-S3c of
+docs/multi-workspace.md's project plan; no behaviour change with the projects' switch off): with the seam's `RESOLVE`
+off, as in every deployment not built with `-c workspacesNative=true` (7.294.00), the library is the deployment's
+exactly as before; with it on, a workspace has a library of its own, its members read it and only its admin writes it.
+
+### Changed
+
+- **The library's eight routes act in the request's scope** (`api/projects_handler.py` `COMPANY_PERSONA_ROUTES`, in
+  `THREADED_ROUTES` through `THREADED_FAMILIES`): the list, generate, import, the jobs list and a job's status, a
+  persona's edit, delete and note. In a workspace the library is that workspace's own container,
+  `WS#{ws}#PROJECT#company_personas` (its META created on the first write, its personas `PERSONA#…` there, its jobs
+  under the same key in voc-jobs, as the starts already were); a persona of another library (another workspace's, or
+  the deployment's of the same id) is a 404 there.
+- **Who writes it** (`shared/company_personas_routes.py` `require_library_admin`, a two-path gate pinned by
+  `test_route_admin_gates.py`): on the deployment's library the deployment's `admins` acting for themselves, as
+  before; on a workspace's only that workspace's admin role (`project_access.admin_bypass`, a platform admin's elevation
+  audited), never the deployment's `admins` group and never a delegated credential. Every member reads it; the admin's
+  view (`can_edit`, a job's starter and error) is shown by the same rule, without auditing a read
+  (`shows_admin_bypass`).
+- **The library's avatar regenerate moves to 3h-S6** (`NOT_YET`), with the project personas' own: a workspace's avatars
+  wait for that slice (a workspace persona's `avatar_url` is None until then, as generation and import already make
+  none there).
+- `LITERAL_NONE` 6 lower (`shared/company_personas_routes.py` 2, out of the list; `api/projects_handler.py` 18 to 14).
+
+### Tests
+
+- `lambda/api/test/test_company_personas_workspace.py` (new, 52 cases; on 7.299.00's code 27 red, refused there as not
+  per workspace yet, the isolation and seam-off cases green as guards): a caller outside the workspace (another
+  workspace's header, an account in none, the deployment's admin) gets the one 404 of a workspace that does not exist
+  before any read, on every route; a member reads their workspace's library only, and B and the deployment theirs;
+  only the workspace's admin writes it (an editor, and a viewer in the deployment's `admins`, get a 403 on every
+  write, nothing written or started); the admin's edit, note and delete land in A's library and nowhere else; another
+  library's persona is a 404; the jobs start in A; a reader of the jobs list gets no admin fields; the avatars are
+  signed in the request's scope; the admin's view is shown without the elevation's audit; a delegated credential gets
+  the gate's 403; and with the seam off the library is the deployment's whatever the header.
+- `lambda/api/test/test_company_personas_jobs_workspace.py` (new, 2): the real start the handler binds, in moto: a
+  workspace admin's generate is its library's job (`WS#{ws}#PROJECT#company_personas` in voc-jobs) and the generator's
+  event names the workspace; with the switch off, the deployment's, the event naming none (red with the start in the
+  deployment's scope, checked in memory).
+- `test_route_admin_gates.py`: the library's gate registered (`LIBRARY_GATE`) and its two paths pinned.
+- `test_project_routes_workspace.py`: `/company-personas/library` now resolves the workspace (the library admin's
+  403), still no Documents Library route.
+
+### Upgrade notes
+
+- Nothing to do with the projects' switch off (the default): no workspace reaches these routes. With it on
+  (`-c workspacesNative=true`, 7.294.00), the library's eight routes asked in a workspace serve that workspace's own
+  library from now on, where 7.294.00 answered its 409 `not_per_workspace_yet`; its avatar regenerate still answers the
+  409 (3h-S6). No route, permission or stored data changes otherwise.
+
+### Tenet check
+
+- D8 and 6 advanced (each workspace's personas are its own, behind its own admin); 1-5, 7 and D1-D7 untouched. **What it is not:** no flip, no avatars in a workspace (3h-S6), no copy or promote yet (the next
+  part of 3h-S3c).
+
 ## [7.301.00] - 2026-12-04
 
 Phase 2's voting sessions per workspace ([docs/multi-workspace.md](docs/multi-workspace.md), "Public and non-user entry

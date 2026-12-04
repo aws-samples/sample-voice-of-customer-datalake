@@ -18084,6 +18084,193 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.302.00",
+      "aliases": [
+        "7.302.0"
+      ],
+      "title": "The company persona library takes its workspace through 7.103.00's seam (the fourth part of slice 3h-S3c of docs/multi-workspace.md's project plan; no behaviour change with the projects' switch off): with the seam's RE…",
+      "source": {
+        "changelog": "7.302.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_every_threaded_library_route_has_its_isolation_case",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67b82c0d8bcacc4f5c826d2f8647c9ab435bb26e426ac50be9c7e9c9bbcaa690",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_the_librarys_avatar_regenerate_waits_for_the_avatars_slice",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67b82c0d8bcacc4f5c826d2f8647c9ab435bb26e426ac50be9c7e9c9bbcaa690",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_before_any_read[another-workspaces-header-update]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67b82c0d8bcacc4f5c826d2f8647c9ab435bb26e426ac50be9c7e9c9bbcaa690",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_a_member_reads_their_workspaces_library_only[editor]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67b82c0d8bcacc4f5c826d2f8647c9ab435bb26e426ac50be9c7e9c9bbcaa690",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_b_reads_bs_library_and_the_deployment_its_own",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67b82c0d8bcacc4f5c826d2f8647c9ab435bb26e426ac50be9c7e9c9bbcaa690",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_no_one_but_the_workspaces_admin_writes_its_library[viewer-in-the-deployments-admins-update]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67b82c0d8bcacc4f5c826d2f8647c9ab435bb26e426ac50be9c7e9c9bbcaa690",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_the_workspaces_admin_edits_notes_and_deletes_in_its_library_only",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67b82c0d8bcacc4f5c826d2f8647c9ab435bb26e426ac50be9c7e9c9bbcaa690",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_another_librarys_persona_is_not_found_in_the_workspace[cd]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67b82c0d8bcacc4f5c826d2f8647c9ab435bb26e426ac50be9c7e9c9bbcaa690",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_the_workspaces_admin_starts_its_librarys_jobs_in_the_workspace",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67b82c0d8bcacc4f5c826d2f8647c9ab435bb26e426ac50be9c7e9c9bbcaa690",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_a_reader_of_the_jobs_list_gets_no_admin_fields[reader]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67b82c0d8bcacc4f5c826d2f8647c9ab435bb26e426ac50be9c7e9c9bbcaa690",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_a_delegated_credential_is_never_the_librarys_admin",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67b82c0d8bcacc4f5c826d2f8647c9ab435bb26e426ac50be9c7e9c9bbcaa690",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_with_the_seam_off_the_library_is_the_deployments_whatever_the_header",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67b82c0d8bcacc4f5c826d2f8647c9ab435bb26e426ac50be9c7e9c9bbcaa690",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_route_admin_gates.py::test_the_company_persona_librarys_two_path_gate_checks_each_path",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "548829fe9f0b4b8e7a90a26be42f1bd841fd898ba83c4be576d6ddbafff31301",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_the_librarys_avatars_are_signed_in_the_requests_scope",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67b82c0d8bcacc4f5c826d2f8647c9ab435bb26e426ac50be9c7e9c9bbcaa690",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_the_admins_view_is_shown_without_the_elevations_audit",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "67b82c0d8bcacc4f5c826d2f8647c9ab435bb26e426ac50be9c7e9c9bbcaa690",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_company_personas_jobs_workspace.py::test_a_workspace_admins_generate_is_its_librarys_job_and_its_event_names_the_workspace",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f237b44c044ed683f8f0089486488830caca71321b6a16844fc24381f384da80",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_company_personas_jobs_workspace.py::test_with_the_seam_off_the_generate_is_the_deployments_librarys_job_whatever_the_header",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f237b44c044ed683f8f0089486488830caca71321b6a16844fc24381f384da80",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }
