@@ -44,10 +44,12 @@ from engineering.knowledge.refresh import publish_refresh
 from engineering.knowledge.store import Actor, PackError, PackStore
 from engineering.knowledge.workspaces import ROOT, Package
 from engineering.rows import get_row, run_pk, run_rows, string_attr
+from engineering.run_overview import MAX_REASON, NEEDS_HUMAN_DETAIL
 from engineering.runtime.outputs import is_repository_level
 from engineering.runtime.runs import flow_step
 from engineering.runtime.triage_end import FAILED, ended_meta, on_run_end_stores, run_tasks
 from engineering.workspace.layout import SHA, parse_agent_key
+from shared.aws import is_conditional_check_failure
 from shared.logging import logger
 
 MAPPER: Final = 'mapper'
@@ -378,6 +380,8 @@ def _draft(run_id: str, *, client: Any, table: str, workspace: Any, store: PackS
         # (7.216.00) A fanned-out package no done mapper recorded notes of its own for: not drafted, and said so.
         logger.warning('engineering pack: fanned-out packages with no mapper notes of their own; not drafted',
                        extra={'run_id': run_id, 'packages': unmapped[:20], 'count': len(unmapped)})
+        # (the Mac's b- check of 7.279.00: only that warning said so) and on the run's page, beside its approval
+        say_undrafted(client, table, run_id, meta, unmapped)
     notes, unreadable, said = read_notes(workspace, mapped, run_id, added_packages(client, table, run_id))
     empty = tuple(package for package, found in notes.items() if not found)
     to_draft = {package: found for package, found in notes.items() if found}
@@ -415,6 +419,69 @@ def _draft(run_id: str, *, client: Any, table: str, workspace: Any, store: PackS
         'empty': len(empty), 'failed': failed[:20], 'left': len(left)})
     outcome = DRAFTED if drafted else FAILED if failed else OUT_OF_TIME if left else UNREADABLE
     return PackDrafts(outcome, tuple(drafted), tuple(unreadable), empty, tuple(failed), left)
+
+
+#: (the Mac's b- check of 7.279.00) How many undrafted packages the run's page names, and the most its reason holds
+#: (what the page shows of it).
+MAX_UNDRAFTED_NAMED: Final = 10
+MAX_DETAIL: Final = MAX_REASON
+
+
+def undrafted_detail(before: str, unmapped: Sequence[str]) -> str:
+    """The run's reason at a person (``before``) with the packages no mapper wrote notes for named after it, at most
+    ``MAX_UNDRAFTED_NAMED`` (and how many more), within ``MAX_DETAIL``: ``before`` is shortened (with an ellipsis) so
+    the sentence stays whole; ``before`` as it is when it names them already (a draft handed on twice)."""
+    named = ', '.join(unmapped[:MAX_UNDRAFTED_NAMED])
+    more = len(unmapped) - MAX_UNDRAFTED_NAMED
+    said = (f'Not drafted: {named}{f" and {more} more" if more > 0 else ""}: no mapper of this run wrote notes for '
+            f'{"it" if len(unmapped) == 1 else "them"}, so {"its" if len(unmapped) == 1 else "their"} knowledge '
+            'pack stays as it was. Approve what was drafted, or run Understand again.')
+    if said in before:
+        return before
+    if len(said) >= MAX_DETAIL:
+        return f'{said[:MAX_DETAIL - 1]}…'
+    room = MAX_DETAIL - len(said) - 1
+    if len(before) > room:
+        before = f'{before[:room - 1]}…'
+    return f'{before} {said}' if before else said
+
+
+def say_undrafted(client: Any, table: str, run_id: str, meta: Mapping[str, Any], unmapped: Sequence[str]) -> None:
+    """(the Mac's b- check of 7.279.00: the tests mapper's notes were refused, it finished all the same, and the
+    package went undrafted with only a log warning) ``unmapped`` named on the run's page beside its approval: META's
+    ``needs_human_detail`` (run_overview's ``waiting_detail``), written only while the run still waits at the same
+    step of its flow (a Resume or a Stop meanwhile: nothing). Nothing for a run that ended (its page shows no
+    reason). Best effort: a write that fails is logged, and the drafts go on."""
+    reason = string_attr(meta, 'needs_human')
+    if string_attr(meta, 'status') != 'needs_human' or not flow_step(reason):
+        return
+    before = string_attr(meta, NEEDS_HUMAN_DETAIL)
+    detail = undrafted_detail(before, unmapped)
+    if detail == before:
+        return
+    # (and the detail as read: a Resume and a new wait with a reason of its own meanwhile is never overwritten; review
+    # round 1)
+    same = '#detail = :before' if before else 'attribute_not_exists(#detail)'
+    values: dict[str, Any] = {':detail': {'S': detail}, ':human': {'S': 'needs_human'}, ':reason': {'S': reason}}
+    if before:
+        values[':before'] = {'S': before}
+    try:
+        client.update_item(
+            TableName=table, Key={'pk': {'S': run_pk(WORKSPACE, run_id)}, 'sk': {'S': 'META'}},
+            UpdateExpression='SET #detail = :detail',
+            ConditionExpression=f'#status = :human AND needs_human = :reason AND {same}',
+            ExpressionAttributeNames={'#detail': NEEDS_HUMAN_DETAIL, '#status': 'status'},
+            ExpressionAttributeValues=values)
+    except ClientError as error:
+        if not is_conditional_check_failure(error):
+            logger.exception('engineering pack: the undrafted packages were not named on the run',
+                             extra={'run_id': run_id, 'count': len(unmapped)})
+            return
+        logger.info('engineering pack: the run moved on before its undrafted packages were named',
+                    extra={'run_id': run_id, 'count': len(unmapped)})
+    except BotoCoreError:
+        logger.exception('engineering pack: the undrafted packages were not named on the run',
+                         extra={'run_id': run_id, 'count': len(unmapped)})
 
 
 def author_of(agents: set[str]) -> str:

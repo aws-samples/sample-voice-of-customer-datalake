@@ -16904,6 +16904,173 @@
         "reviewed_by": "voc-eval/208",
         "reviewed_at": "8c628a660"
       }
+    },
+    {
+      "id": "7.288.00",
+      "aliases": [
+        "7.288.0"
+      ],
+      "title": "A mapper whose notes were refused no longer finishes as if it wrote them, a cited path with a leading / is read as the checkout's, and a package left with no notes is named on the run's page (the Mac…",
+      "source": {
+        "changelog": "7.288.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py::test_a_mapper_may_not_finish_while_its_last_write_notes_was_refused",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/210",
+          "accepted_at": "d3b11c956",
+          "digest": "ee1c75ce9317d1018b18491ce49b424a64df12bb832ea10404e3ebbdd4bfc9a2",
+          "verdict": "docs/test-verdicts/7.288.00/pytest-9bd3266c060d.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py::test_a_mapper_finishes_once_a_write_notes_wrote",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/210",
+          "accepted_at": "d3b11c956",
+          "digest": "ee1c75ce9317d1018b18491ce49b424a64df12bb832ea10404e3ebbdd4bfc9a2",
+          "verdict": "docs/test-verdicts/7.288.00/pytest-2a8cf6abf2f0.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py::test_a_mapper_that_wrote_then_had_a_write_refused_may_not_finish",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/210",
+          "accepted_at": "d3b11c956",
+          "digest": "ee1c75ce9317d1018b18491ce49b424a64df12bb832ea10404e3ebbdd4bfc9a2",
+          "verdict": "docs/test-verdicts/7.288.00/pytest-b0b2e567a678.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py::test_a_leading_slash_is_read_as_checkout_relative",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/210",
+          "accepted_at": "d3b11c956",
+          "digest": "ee1c75ce9317d1018b18491ce49b424a64df12bb832ea10404e3ebbdd4bfc9a2",
+          "verdict": "docs/test-verdicts/7.288.00/pytest-5b028021a942.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py::test_two_leading_slashes_are_still_refused",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/210",
+          "accepted_at": "d3b11c956",
+          "digest": "ee1c75ce9317d1018b18491ce49b424a64df12bb832ea10404e3ebbdd4bfc9a2",
+          "verdict": "docs/test-verdicts/7.288.00/pytest-4cd712cf2898.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py::test_an_undrafted_package_is_named_on_the_runs_page_beside_its_approval",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/210",
+          "accepted_at": "d3b11c956",
+          "digest": "ee1c75ce9317d1018b18491ce49b424a64df12bb832ea10404e3ebbdd4bfc9a2",
+          "verdict": "docs/test-verdicts/7.288.00/pytest-c1104a521348.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py::test_a_run_whose_every_package_has_notes_is_not_marked",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/210",
+          "accepted_at": "d3b11c956",
+          "digest": "ee1c75ce9317d1018b18491ce49b424a64df12bb832ea10404e3ebbdd4bfc9a2",
+          "verdict": "docs/test-verdicts/7.288.00/pytest-2391c00de090.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py::test_the_page_names_them_once_when_the_draft_is_handed_on_twice",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/210",
+          "accepted_at": "d3b11c956",
+          "digest": "ee1c75ce9317d1018b18491ce49b424a64df12bb832ea10404e3ebbdd4bfc9a2",
+          "verdict": "docs/test-verdicts/7.288.00/pytest-fb9c6addc35b.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py::test_a_run_no_longer_waiting_there_is_not_marked",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/210",
+          "accepted_at": "d3b11c956",
+          "digest": "ee1c75ce9317d1018b18491ce49b424a64df12bb832ea10404e3ebbdd4bfc9a2",
+          "verdict": "docs/test-verdicts/7.288.00/pytest-0319a931a3b9.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py::test_an_ended_runs_end_names_nothing_and_logs_no_failure",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/210",
+          "accepted_at": "d3b11c956",
+          "digest": "ee1c75ce9317d1018b18491ce49b424a64df12bb832ea10404e3ebbdd4bfc9a2",
+          "verdict": "docs/test-verdicts/7.288.00/pytest-ee29872cc12d.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py::test_the_detail_names_ten_and_how_many_more_within_its_bound",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/210",
+          "accepted_at": "d3b11c956",
+          "digest": "ee1c75ce9317d1018b18491ce49b424a64df12bb832ea10404e3ebbdd4bfc9a2",
+          "verdict": "docs/test-verdicts/7.288.00/pytest-428fdc7d3e04.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py::test_a_write_refused_for_what_no_retry_fixes_does_not_hold_the_finish",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/210",
+          "accepted_at": "d3b11c956",
+          "digest": "ee1c75ce9317d1018b18491ce49b424a64df12bb832ea10404e3ebbdd4bfc9a2",
+          "verdict": "docs/test-verdicts/7.288.00/pytest-0c2bb9c10774.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py::test_an_absolute_path_the_checkout_does_not_hold_is_refused_as_before",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/210",
+          "accepted_at": "d3b11c956",
+          "digest": "ee1c75ce9317d1018b18491ce49b424a64df12bb832ea10404e3ebbdd4bfc9a2",
+          "verdict": "docs/test-verdicts/7.288.00/pytest-ff7072e0b21c.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py::test_a_detail_written_meanwhile_is_never_overwritten",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/210",
+          "accepted_at": "d3b11c956",
+          "digest": "ee1c75ce9317d1018b18491ce49b424a64df12bb832ea10404e3ebbdd4bfc9a2",
+          "verdict": "docs/test-verdicts/7.288.00/pytest-60b2c2b392a8.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_mapper_refused_notes.py::test_a_long_reason_is_shortened_so_the_sentence_stays_whole",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval/210",
+          "accepted_at": "d3b11c956",
+          "digest": "ee1c75ce9317d1018b18491ce49b424a64df12bb832ea10404e3ebbdd4bfc9a2",
+          "verdict": "docs/test-verdicts/7.288.00/pytest-1fa935e8722f.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

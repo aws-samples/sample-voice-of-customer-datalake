@@ -144,6 +144,9 @@ class AgentContext:
     gate_tree: str = ''
     #: Whether this process moved the task to done (the model's ``finish``).
     finished: bool = False
+    #: (the Mac's b- check of 7.279.00) Why this session's last ``write_notes`` was refused, '' when it wrote (or never
+    #: called it): a mapper's ``finish`` is refused while it says something (``_finish``).
+    notes_refused: str = ''
     #: (7.71.02) The broker writes made for this task that the broker answered as made (``push_commit``,
     #: ``open_draft_pr``): a committer or PR author that finishes without its write goes to a person
     #: (``review_tools.ending``); kept in the checkpoint, so a continuation knows its earlier session's.
@@ -491,6 +494,12 @@ class ToolBox:
             refusal = finish_refusal(self.context)
             if refusal is not None:
                 return ToolResult(refusal, error=True)
+        if self.context.role == 'mapper' and self.context.notes_refused:
+            # (the Mac's b- check of 7.279.00: a mapper finished 0 s after its write_notes was refused, saying it wrote
+            # 9 notes, and its package went undrafted) never while its last write was refused and nothing was written
+            return ToolResult('finish refused: your last write_notes was refused and no notes were written since '
+                              f'that refusal: {self.context.notes_refused} Fix that, call write_notes again, then '
+                              'finish.', error=True)
         # (7.54.00: a reviewer finishes once it recorded its review; a task whose own record says it could not do its
         # job, a review that could not review or a gate that stopped, goes to a person, never done)
         state, why = review_tools.ending(self.context)

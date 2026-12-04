@@ -18,6 +18,85 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.288.00] - 2026-12-04
+
+A mapper whose notes were refused no longer finishes as if it wrote them, a cited path with a leading `/` is read as
+the checkout's, and a package left with no notes is named on the run's page (the Mac's b- check of 7.279.00,
+Understand run 01M90BEBZ3F18KJC03JMD7VVZN: the tests mapper cited `/.github/workflows/test.yml` with a leading
+slash, write_notes refused every note, the mapper called finish 0 s later saying it "wrote 9 cited notes", and the run's
+end left `tests` undrafted with only a log warning; voc-lead's 11:35 decision: all three, red first, one release).
+
+### Fixed
+
+- **A mapper's finish waits for its notes** (`runtime/harness/tools.py` `_finish`): while its last write_notes was
+  refused and nothing was written since (`AgentContext.notes_refused`, set by `role_tools.checked_notes` when
+  write_notes refuses the notes themselves, cleared when notes are written), finish is refused, quoting why and saying
+  to fix it, call write_notes again, then finish. A write refused for what no retry fixes (the outputs' cap, a shard
+  written already, an outcome not known) never holds the finish. The task stays where it was. A mapper that never
+  called write_notes finishes as before.
+- **One leading `/` on a cited path is the checkout's** (`role_tools.checkout_relative`, in `checked_notes`, before
+  the checkout's check): when what is left cites a file the checkout holds, `/.github/workflows/test.yml:8` is written
+  as `.github/workflows/test.yml:8`. Any other (`/etc/passwd:1`, `//`) is refused as before, told to name the path as
+  the checkout does.
+- **A package left undrafted is named on the run's page** (`runtime/understand_end.py` `say_undrafted`): at the draft
+  at the approval step, each fanned-out package no done mapper wrote notes for is named after the run's reason at a
+  person (META's `needs_human_detail`, which the run's page shows as why it waits), at most 10 and how many more,
+  within its 500 characters (the reason before it shortened, with an ellipsis, so the sentence stays whole): "Not
+  drafted: tests: no mapper of this run wrote notes for it, so its knowledge pack stays as it was. Approve what was
+  drafted, or run Understand again." Written only while the run still waits at the same step with the reason as read
+  (a Resume or a Stop meanwhile, or a new wait with a reason of its own: nothing, logged as information, not as a
+  failure), once however often the draft is handed on; nothing for an ended run; a write that fails is logged and the
+  drafts go on. The log warning stays.
+
+### Upgrade notes
+
+- **Rebuild and push the four engineering images (v7288 or later), then deploy their digests** (the finish and the
+  citation are the harness's; the run's page line is voc-engineering-runtime's).
+
+### Tests
+
+- `runtime/test/test_engineering_mapper_refused_notes.py` (new):
+  `test_a_mapper_may_not_finish_while_its_last_write_notes_was_refused`,
+  `test_a_mapper_finishes_once_a_write_notes_wrote`,
+  `test_a_mapper_that_wrote_then_had_a_write_refused_may_not_finish`,
+  `test_a_leading_slash_is_read_as_checkout_relative`, `test_two_leading_slashes_are_still_refused`,
+  `test_an_undrafted_package_is_named_on_the_runs_page_beside_its_approval`,
+  `test_a_run_whose_every_package_has_notes_is_not_marked`,
+  `test_the_page_names_them_once_when_the_draft_is_handed_on_twice`,
+  `test_a_run_no_longer_waiting_there_is_not_marked`, `test_an_ended_runs_end_names_nothing_and_logs_no_failure`,
+  `test_the_detail_names_ten_and_how_many_more_within_its_bound`; from review round 1:
+  `test_a_write_refused_for_what_no_retry_fixes_does_not_hold_the_finish`,
+  `test_an_absolute_path_the_checkout_does_not_hold_is_refused_as_before`,
+  `test_a_detail_written_meanwhile_is_never_overwritten`,
+  `test_a_long_reason_is_shortened_so_the_sentence_stays_whole`. The guards (behaviour the code before had too): a
+  finish after a write, `//` refused, a run with every package's notes, an ended run, a write refused for what no
+  retry fixes, an absolute path the checkout does not hold.
+- Each of 15 rules is reddened by a one-part break (a mapper finishing after a refused write; the refusal not
+  remembered; a write after it not counted; a refusal no retry fixes holding the finish; the refusal not quoted; a
+  leading slash refused; a path the checkout does not hold read as its own; the page not told; named twice; a run no
+  longer waiting marked; a detail written meanwhile overwritten; the expected race logged as an error; the sentence
+  cut; every package named; a run not at its approval marked), bytecode off.
+- No e2e: no mock e2e drives a mapper's session (the harness's tool calls are unit-tested here); the Mac rechecks it
+  live.
+
+### Open
+
+- A mapper session that ends without calling finish (a crash, a timeout) leaves its task to the run's usual handling;
+  its package is then named on the run's page as above.
+- A continuation session (after a crash) starts with no refusal remembered: the refusal is the session's, not the
+  checkpoint's.
+
+### Tenet check
+
+- **Advanced:** 2 (the methodology prevails: a mapper's step is not done until its notes are written); 4 (headless:
+  the rule is the server's, not the model's word); D4 (audit and lineage: what a run did not draft is shown where the
+  approver decides, not only in a log).
+- **Trust:** no new access (the runtime function already writes the run's META; the line names package paths only);
+  nothing hidden: the log warning stays.
+- **Scale:** one conditional write per approval draft with an undrafted package; no new read.
+- 1, 3, 5-7, D1-D3 and D5-D8 untouched.
+- **What it is not:** no change to what a note may say, no retry of a mapper, no change to what is drafted.
+
 ## [7.287.00] - 2026-12-04
 
 An ask can be cancelled and deleted through the API by its sender or an administrator, and an administrator's dry

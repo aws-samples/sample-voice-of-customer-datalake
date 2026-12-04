@@ -198,6 +198,19 @@ NO_SUBJECT: Final = ('each note needs a subject: a few lower-case words (letters
                      'what its claim is about (e.g. "error handling"; at most 80 characters, no address, token or more '
                      'than 6 digits), so a '
                      'later refresh can contest the claim by its subject')
+#: (the Mac's b- check of 7.279.00) The most of a refused write_notes' reason a mapper's refused finish repeats.
+MAX_REFUSAL: Final = 600
+
+
+def checkout_relative(citation: str, is_file: Callable[[str], bool]) -> str:
+    """(the Mac's b- check of 7.279.00: a mapper cited `/.github/workflows/test.yml:8` and every note was refused)
+    ``citation`` with one leading ``/`` taken off when what is left cites a file the checkout holds (``is_file``), as
+    the checkout names the path; any other text as it is (``//``, ``/etc/passwd:1``, a URL: the checks after say what
+    is wrong with them, "relative" among it)."""
+    if not citation.startswith('/'):
+        return citation
+    span = cited_span(citation[1:])
+    return citation[1:] if span is not None and is_cited_path(span[0]) and is_file(span[0]) else citation
 
 
 def _note(item: Mapping[str, Any], package: str) -> dict[str, Any]:
@@ -637,15 +650,13 @@ def _output_handlers(context: Built, result: Callable[..., Built]
         typed = str(arguments.get('package', ''))
         package = context.brief.shard or typed
         key = shard_key(context, package, str(arguments.get('shard', '')))
-        rows = [_note(item, package or '.') for item in _items(arguments, 'notes')]
-        # (the citations fix) every path:line checked against the checkout before anything is written; a problem
-        # refuses the call, naming each, so the model re-cites and calls again (no correction of the harness's own:
-        # which line a claim means is the claim's)
-        refuse_notes(rows, context.workspace)
+        rows, body = checked_notes(context, arguments, package)
         # (a mapper typing another package than its task's is overridden, and its task's progress says so)
         mislabelled = bool(context.brief.shard) and typed.rstrip('/') not in ('', package)
-        return record(key, _lines(rows), f'{len(rows)} notes under {package}, not under {typed[:80]!r} as given'
-                      if mislabelled else f'{len(rows)} notes')
+        written = record(key, body, f'{len(rows)} notes under {package}, not under {typed[:80]!r} as given'
+                         if mislabelled else f'{len(rows)} notes')
+        context.notes_refused = ''   # (notes written: a refusal before is past)
+        return written
 
     def write_gate_record(arguments: Mapping[str, Any]) -> Built:
         body = gate_record(context, arguments)
@@ -658,6 +669,34 @@ def _output_handlers(context: Built, result: Callable[..., Built]
 
     return {'write_findings': write_findings, 'write_notes': write_notes, 'write_gate_record': write_gate_record,
             'post_subtask': answered(post_subtask, result)}, record
+
+
+def _is_file(workspace: Any, path: str) -> bool:
+    """Whether the checkout holds ``path`` as a file it can read (``workspace.read``)."""
+    try:
+        workspace.read(path)
+    except (OutsideCheckout, OSError):
+        return False
+    return True
+
+
+def checked_notes(context: Built, arguments: Mapping[str, Any], package: str) -> tuple[list[dict[str, Any]], bytes]:
+    """write_notes' notes as rows and their lines, every check made before anything is written (the citations fix:
+    every path:line against the checkout; a problem refuses the call, naming each, so the model re-cites and calls
+    again, with no correction of the harness's own: which line a claim means is the claim's). (the Mac's b- check of
+    7.279.00) Why the notes were refused is kept on ``context`` (``notes_refused``) until notes are written: a mapper's
+    finish waits for it (tools.py ``_finish``). Only a refusal of the notes themselves, which the model can fix: a
+    write refused after (the outputs' cap, a shard written already, an outcome not known) never holds the finish."""
+    try:
+        rows = [_note(item, package or '.') for item in _items(arguments, 'notes')]
+        for row in rows:
+            row['citations'] = [checkout_relative(c, lambda path: _is_file(context.workspace, path))
+                                for c in row['citations']]
+        refuse_notes(rows, context.workspace)
+        return rows, _lines(rows)
+    except ValueError as refused:
+        context.notes_refused = (str(refused) or 'the notes were refused')[:MAX_REFUSAL]
+        raise
 
 
 def submitted_patch(context: Built, key: str) -> str:
