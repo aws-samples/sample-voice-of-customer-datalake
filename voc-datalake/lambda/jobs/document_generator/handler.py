@@ -457,7 +457,8 @@ def _with_pin_widget(project_id: str, doc_id: str, title: str, html: str) -> str
     if table is None:
         return html
     try:
-        form_id = ensure_pin_form(table, project_id, doc_id, title)
+        # deployment: the prototype build is refused in a workspace until 3h-S7's build (NOT_YET).
+        form_id = ensure_pin_form(table, project_id, doc_id, title, workspace=None)
     except Exception as exc:  # noqa: BLE001 - the widget must never fail a build
         logger.warning('Prototype pin form unavailable; built without the widget',
                        extra={'error_type': type(exc).__name__})

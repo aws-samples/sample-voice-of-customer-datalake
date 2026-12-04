@@ -248,7 +248,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # labels, names to avoid, kept personas, the clear's three, the persona keys, the avatar, the writable check and
     # the save's three), its two pre-checks the request's (-2), and the research fallback the request's (-5:
     # `get_project`, its feedback, labels, keys and counted create).
-    'lambda/api/projects.py': 18,
+    # -2 net (3h-S7, part 2): the prototype store, the prototype row's read and the signed row take their caller's scope
+    # (`prototype_store`, `prototype_document`, `signed_prototype_document`).
+    'lambda/api/projects.py': 16,
     # +6 -4 (3h-S1b): the job row (`create_job` in `_started_job`), the project assist (`assist_jobs.start`) and the
     # four decision routes name the deployment; the four `version_html` calls pass their PrototypeStore's
     # `store.workspace` (the S1 follow-up).
@@ -270,7 +272,11 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # -1 (3h-S8, part 5): a job's delete removes the request's scope's row (`_delete_job_row`'s key).
     # -3 (3h-S7, part 1): the pin routes read the prototype's row (`_pin_prototype_row`), the pins and the series'
     # feedback in the request's scope.
-    'lambda/api/projects_handler.py': 9,
+    # +9 (3h-S7, part 2): `prototype_document` and `prototype_store` take a required workspace, so the routes still
+    # refused in a workspace name the deployment, each marked: the drafts' start, read, Apply (its store and signed
+    # row) and discard, the walkthrough draft's start and its job's work (the outline and the walkthrough read and
+    # save pass the request's scope).
+    'lambda/api/projects_handler.py': 18,
     # +3 each (3h-S1b): the caller's own assists outside any project (`start_owned`, `owner_pk`, `get`).
     'lambda/api/scrapers_handler.py': 3,
     # +6 (S1c-b): the company context's and a person's own objectives' routes (their reads and writes), the
@@ -298,7 +304,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # workspace, 3h-S7).
     # +1 (3h-S7, part 1): the pins' store takes the keyword, so a feedback draft's pin reads (`_incorporation_input`'s
     # `get_pin`) name the deployment (marked on the line; the draft job is refused in a workspace until 3h-S7's drafts).
-    'lambda/jobs/document_generator/handler.py': 15,
+    # +1 (3h-S7, part 2): the build's pin form (`_with_pin_widget`'s `ensure_pin_form`, marked: the build is NOT_YET).
+    'lambda/jobs/document_generator/handler.py': 16,
     # (3h-S8, part 5: the merger's 7 and the persona importer's 2 left: both run in their job's scope.)
     'lambda/jobs/retention/registries.py': 2,
     # +1 (3h-S1b): the deployment's upload (`projects/…`), handed to `_extract_document`; a workspace's upload passes

@@ -87,7 +87,7 @@ def _put_pins(aws, document_id: str, scope: WorkspaceScope | None, address: str 
 def _pin_form(aws, project_id: str, document_id: str, scope: WorkspaceScope | None) -> None:
     """The prototype's pin form row, as the document generator writes it (``pin_form_item``), in the scope's forms
     partition."""
-    item = prototype_pins.pin_form_item(project_id, document_id, 'Checkout', STAMP)
+    item = prototype_pins.pin_form_item(project_id, document_id, 'Checkout', STAMP, workspace=None)
     aws['aggregates'].put_item(Item={**item, 'pk': prototype_pins.pin_forms_pk(workspace=scope)})
 
 

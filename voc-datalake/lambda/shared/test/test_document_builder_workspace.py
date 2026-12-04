@@ -5,7 +5,8 @@ canvas's series checks. What reads or writes a project through the version store
 ``workspace``, None giving the request sent before): ``series_head_version``, ``require_series_head``,
 ``revise_document``, ``prototype_drafts.series_head`` / ``drafted_base`` and the draft's object key. A series'
 feedback (``prototype_feedback.series_pins`` / ``read_feedback``) reads its scope's versions and pins since 3h-S7's
-first part. What reads the deployment's job rows or prototype objects, or an incorporation's pins, refuses a workspace
+first part, and the store (``PrototypeStore``, a version's object and its pin form) its scope since the second. What
+reads the deployment's job rows or draft objects, or an incorporation's pins, refuses a workspace
 (``NotPerWorkspaceError``) before anything is sent, under ``PROTOTYPE_BUILDER_STORE``, until the rest of 3h-S7. Revise
 from comments' evidence and pass take the workspace since 3h-S8 part 3 (api/test/test_document_assists_workspace.py).
 """
@@ -42,6 +43,7 @@ B = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9')
 SCOPES = (None, A, B)
 PROJECT = 'proj_shared_id'
 STAMP = '2026-11-15T09:00:00+00:00'
+STORE_BUCKET = 'voc-raw-store-test'
 ACTOR = {'sub': 'sub-ada', 'kind': 'user'}
 
 
@@ -147,22 +149,44 @@ def test_a_series_feedback_reads_its_own_workspaces_versions_and_pins(table):
     assert deployment['pin_count'] == 1
 
 
+def test_a_workspace_stores_version_lives_under_its_own_keys(table):
+    """3h-S7's store: a workspace's next version is its project's row, its object under ``ws/{ws}/`` and its pin form
+    in its forms partition under its own form id, which the row names; the deployment's of the same ids untouched."""
+    import boto3
+
+    from shared import prototype_pins
+
+    s3 = boto3.client('s3', region_name='us-east-1')
+    s3.create_bucket(Bucket=STORE_BUCKET)
+    pins = create_pk_sk_table('voc-aggregates-store-test')
+    store = prototype_versions.PrototypeStore(table=table, pins_table=pins, s3=s3, bucket=STORE_BUCKET, api_base=None,
+                                              workspace=A)
+    source = _prototype_version(table, A, 'job_1')
+    item = prototype_versions.version_from_html(store, PROJECT, source, '<!DOCTYPE html><html><body>A</body></html>',
+                                                allocation_id='job_2', now=STAMP, provenance={'edit_kind': 'edit'})
+    own = prototype_pins.scoped_pin_form_id(item['document_id'], workspace=A)
+    assert (item['pk'], item['version'], item[prototype_pins.PIN_FORM_FIELD]) == (project_pk(PROJECT, workspace=A), 2,
+                                                                                  own)
+    keys = [o['Key'] for o in s3.list_objects_v2(Bucket=STORE_BUCKET)['Contents']]
+    assert keys == [f'ws/{A.ws}/prototypes/{PROJECT}/{item["document_id"]}.html']
+    assert [(row['pk'], row['sk']) for row in pins.scan()['Items']] == [(f'WS#{A.ws}#FEEDBACK_FORM', f'FORM#{own}')]
+    assert own in prototype_versions.version_html(s3, STORE_BUCKET, PROJECT, item, workspace=A)
+
+
 # ── Refused: the deployment's pin forms, job rows and objects ─────
 
 def _refusals() -> list[tuple[str, str, Callable[[Any], Any]]]:
     document = {'document_id': 'doc_1', 'version': 1}
+    def store(handle: Any) -> prototype_versions.PrototypeStore:
+        return prototype_versions.PrototypeStore(table=handle, pins_table=handle, s3=handle, bucket=STORE_BUCKET,
+                                                 api_base=None, workspace=A)
+
     return [
-        ('PrototypeStore', PROTOTYPE_BUILDER_STORE,
-         lambda handle: prototype_versions.PrototypeStore(table=handle, pins_table=handle, s3=handle, bucket='b',
-                                                          api_base=None, workspace=A)),
-        ('put_prototype_html', PROTOTYPE_BUILDER_STORE,
-         lambda handle: prototype_versions.put_prototype_html(handle, 'b', PROJECT, 'doc_1', '<html>', None,
-                                                              workspace=A)),
-        ('read_prototype_html', PROTOTYPE_BUILDER_STORE,
-         lambda handle: prototype_versions.read_prototype_html(handle, 'b', PROJECT, 'doc_1', workspace=A)),
-        ('version_html', PROTOTYPE_BUILDER_STORE,
-         lambda handle: prototype_versions.version_html(handle, 'b', PROJECT, {'document_id': 'doc_1'},
-                                                        workspace=A)),
+        ('draft_config', PROTOTYPE_BUILDER_STORE,
+         lambda handle: prototype_drafts.draft_config(store(handle), PROJECT, document, ('instruction', 'x'), None)),
+        ('apply_draft', PROTOTYPE_BUILDER_STORE,
+         lambda handle: prototype_drafts.apply_draft(store(handle), PROJECT, {'job_id': 'job_1'}, {}, document,
+                                                     now=STAMP, actor=ACTOR)),
         ('put_draft_html', PROTOTYPE_BUILDER_STORE,
          lambda handle: prototype_drafts.put_draft_html(handle, 'b', PROJECT, 'job_1', '<html>', workspace=A)),
         ('record_draft', PROTOTYPE_BUILDER_STORE,

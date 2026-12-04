@@ -2,7 +2,9 @@
 
 A built prototype document gets ONE feedback form of type ``prototype_pin``
 (``pin_form_id(document_id)`` — deterministic, so a retried build re-creates
-nothing). The generated HTML carries a self-contained widget
+nothing; a version made in a workspace gets ``scoped_pin_form_id``, which also takes the workspace id, in that
+workspace's ``WS#{ws}#FEEDBACK_FORM`` and ``WS#{ws}#PINS#…``, stored on its row and read back with ``form_id_of``,
+since 3h-S7). The generated HTML carries a self-contained widget
 (``static/prototype-pin-widget.js``) that lets a tester click an element to drop
 a pin and write a comment. Inside the SPA prototype viewer the widget posts the
 pin to its host frame, which submits it through the EXISTING public
@@ -29,6 +31,7 @@ import json
 import math
 import re
 import secrets
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from decimal import Decimal
 from functools import lru_cache
@@ -110,8 +113,29 @@ def unsafe_anchor_fields(anchor: object) -> list[str]:
 # ---------------------------------------------------------------------------
 
 def pin_form_id(document_id: str) -> str:
-    """The prototype's pin form id — a pure function of the document id."""
+    """A deployment prototype's pin form id — a pure function of the document id (every row made before 3h-S7's
+    store, and so every row the migration moves into default, has this one)."""
     return 'pf_' + hashlib.sha256(f'prototype_pin|{document_id}'.encode()).hexdigest()[:16]
+
+
+def scoped_pin_form_id(document_id: str, *, workspace: WorkspaceScope | None) -> str:
+    """The pin form id a NEW version of ``workspace`` gets: the deployment's ``pin_form_id``, or in a workspace a hash
+    that also takes the workspace id, so two scopes holding one project id (and so one document id) never share a form
+    id, which the public submit finds a form by. The same shape (``pf_`` + 16 hex) either way."""
+    if workspace is None:
+        return pin_form_id(document_id)
+    return 'pf_' + hashlib.sha256(f'prototype_pin|{workspace.ws}|{document_id}'.encode()).hexdigest()[:16]
+
+
+#: The field of a prototype row that names its pin form (written by a version made since 3h-S7's store).
+PIN_FORM_FIELD = 'pin_form_id'
+
+
+def form_id_of(row: Mapping[str, Any]) -> str:
+    """A prototype row's pin form id: the one it stores, else (a row made before 3h-S7's store) the deployment's
+    ``pin_form_id`` of its document id. Every reader takes it from here, never by recomputing it."""
+    stored = row.get(PIN_FORM_FIELD)
+    return stored if is_pin_form_id(stored) else pin_form_id(str(row.get('document_id') or ''))
 
 
 def is_pin_form_id(value: object) -> bool:
@@ -153,16 +177,18 @@ def pin_key(form_id: str, pin_id: str, *, workspace: WorkspaceScope | None) -> d
 # The form record
 # ---------------------------------------------------------------------------
 
-def pin_form_item(project_id: str, document_id: str, title: str, now: str) -> dict:
-    """The aggregates-table form record for one prototype document.
+def pin_form_item(project_id: str, document_id: str, title: str, now: str, *,
+                  workspace: WorkspaceScope | None) -> dict:
+    """The aggregates-table form record for one prototype document, in ``workspace``'s forms partition (the
+    deployment's ``FEEDBACK_FORM`` when None) under its ``scoped_pin_form_id``.
 
     Same key shape and rendering fields as a dashboard-created form, so the
     Feedback forms page lists it; ``enabled`` from the start because the widget
     is live in the HTML from the moment it is written.
     """
-    form_id = pin_form_id(document_id)
+    form_id = scoped_pin_form_id(document_id, workspace=workspace)
     return {
-        'pk': FEEDBACK_FORM_PK, 'sk': f'FORM#{form_id}', 'form_id': form_id,
+        'pk': pin_forms_pk(workspace=workspace), 'sk': f'FORM#{form_id}', 'form_id': form_id,
         'form_type': FORM_TYPE_PROTOTYPE_PIN,
         'name': f'Pins: {title}'[:120],
         'enabled': True,
@@ -179,13 +205,15 @@ def pin_form_item(project_id: str, document_id: str, title: str, now: str) -> di
     }
 
 
-def ensure_pin_form(table: Any, project_id: str, document_id: str, title: str) -> str:
-    """Create the document's pin form if it does not exist yet; return its id.
+def ensure_pin_form(table: Any, project_id: str, document_id: str, title: str, *,
+                    workspace: WorkspaceScope | None) -> str:
+    """Create the document's pin form in ``workspace`` if it does not exist yet; return its id.
 
     Conditional put, so a replayed build (same document id) neither duplicates
-    nor overwrites the record — and nothing here ever deletes one.
+    nor overwrites the record — and nothing here ever deletes one. A workspace's form has no public lookup row yet,
+    so the public submit does not find it (a 404, nothing written) until 3h-S7's submit part.
     """
-    item = pin_form_item(project_id, document_id, title, now_iso())
+    item = pin_form_item(project_id, document_id, title, now_iso(), workspace=workspace)
     try:
         table.put_item(Item=item, ConditionExpression='attribute_not_exists(sk)')
     except ClientError as error:

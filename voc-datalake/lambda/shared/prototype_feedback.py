@@ -212,26 +212,28 @@ def checked_version(raw: object) -> int | None:
 
 
 def _series(projects_table: Any, project_id: str, document: Mapping[str, Any], *,
-            workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
-    """``[{document_id, version}]`` of ``workspace``'s project, newest first; a row outside any series is its own
-    version 1."""
-    rows = series_versions(projects_table, project_id, dict(document), workspace=workspace)
-    series = [{'document_id': str(row['document_id']), 'version': int(row['version'])}
-              for row in rows if isinstance(row.get('document_id'), str)]
+            workspace: WorkspaceScope | None) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """``([{document_id, version}]`` of ``workspace``'s project, newest first; each version's pin form id by its
+    document id)``; a row outside any series is its own version 1."""
+    rows = [row for row in series_versions(projects_table, project_id, dict(document), workspace=workspace)
+            if isinstance(row.get('document_id'), str)]
+    series = [{'document_id': str(row['document_id']), 'version': int(row['version'])} for row in rows]
+    forms = {str(row['document_id']): prototype_pins.form_id_of(row) for row in rows}
     if not any(entry['document_id'] == document.get('document_id') for entry in series):
-        return [{'document_id': str(document.get('document_id')), 'version': _version(document) or 1}]
-    return series
+        document_id = str(document.get('document_id'))
+        return ([{'document_id': document_id, 'version': _version(document) or 1}],
+                {document_id: prototype_pins.form_id_of(document)})
+    return series, forms
 
 
-def _pins_of(pins_table: Any, read: list[dict[str, Any]], status: str | None, *,
+def _pins_of(pins_table: Any, read: list[dict[str, Any]], forms: Mapping[str, str], status: str | None, *,
              workspace: WorkspaceScope | None) -> tuple[list[dict], list[dict]]:
     """``(the pins of these versions in workspace's pin partitions, each with its document_id and version; the
-    versions whose list hit the cap)``."""
+    versions whose list hit the cap)``; ``forms``: each version's pin form id (``_series``)."""
     pins: list[dict] = []
     cut: list[dict] = []
     for entry in read:
-        listed = prototype_pins.list_pins(pins_table, prototype_pins.pin_form_id(entry['document_id']), status,
-                                          workspace=workspace)
+        listed = prototype_pins.list_pins(pins_table, forms[entry['document_id']], status, workspace=workspace)
         if len(listed) >= prototype_pins.MAX_PINS_LISTED:
             cut.append({**entry, 'reason': CUT_REASON_PIN_CAP})
         pins += [{**pin, **entry} for pin in listed]
@@ -243,8 +245,8 @@ def series_pins(projects_table: Any, pins_table: Any, project_id: str, document:
     """Every pin the feedback read lists for ``document``'s series (the newest ``VERSION_LIST_LIMIT`` versions),
     each with its ``document_id`` and ``version``: what an editor can select, so what Incorporate accepts.
     ``workspace``: the project's scope, whose versions and pin partitions alone are read."""
-    series = _series(projects_table, project_id, document, workspace=workspace)
-    return _pins_of(pins_table, series[:VERSION_LIST_LIMIT], None, workspace=workspace)[0]
+    series, forms = _series(projects_table, project_id, document, workspace=workspace)
+    return _pins_of(pins_table, series[:VERSION_LIST_LIMIT], forms, None, workspace=workspace)[0]
 
 
 def read_feedback(projects_table: Any, pins_table: Any, project_id: str, document: Mapping[str, Any], *,
@@ -252,7 +254,7 @@ def read_feedback(projects_table: Any, pins_table: Any, project_id: str, documen
                   workspace: WorkspaceScope | None) -> dict:
     """The series' feedback answer for the prototype row ``document`` (docs/prototype-builder.md, Part 3), read in
     ``workspace`` (the project's scope: its versions and its pin partitions only, since 3h-S7)."""
-    series = _series(projects_table, project_id, document, workspace=workspace)
+    series, forms = _series(projects_table, project_id, document, workspace=workspace)
     if version is None:
         read = series[:VERSION_LIST_LIMIT]
         unread = len(series) - len(read)
@@ -261,7 +263,7 @@ def read_feedback(projects_table: Any, pins_table: Any, project_id: str, documen
         if not read:
             raise ValidationError('version is not a version of this prototype')
         unread = 0
-    pins, cut = _pins_of(pins_table, read, status, workspace=workspace)
+    pins, cut = _pins_of(pins_table, read, forms, status, workspace=workspace)
     return {
         'document_id': str(document.get('document_id')),
         'versions_read': read,

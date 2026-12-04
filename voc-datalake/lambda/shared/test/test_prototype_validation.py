@@ -43,7 +43,7 @@ def test_an_unknown_language_is_a_400():
 def forms():
     with mock_aws():
         table = create_pk_sk_table('test-aggregates')
-        prototype_pins.ensure_pin_form(table, 'p1', DOC, 'Checkout')
+        prototype_pins.ensure_pin_form(table, 'p1', DOC, 'Checkout', workspace=None)
         yield table
 
 

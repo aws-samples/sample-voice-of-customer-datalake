@@ -18,6 +18,79 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.298.00] - 2026-12-04
+
+A prototype's outline and walkthrough take their workspace, and the prototype store keeps its own (the second part of
+slice 3h-S7 of docs/multi-workspace.md's project plan; no behaviour change with the projects' switch off): with the
+seam's `RESOLVE` off, as in every deployment not built with `-c workspacesNative=true` (7.294.00), every prototype is
+the deployment's exactly as before; with it on, these routes serve the workspace's rows instead of 7.294.00's `409`.
+Tests turn the seam on to prove the routes and the store are ready.
+
+### Changed
+
+- **The routes threaded** (`api/projects_handler.py` `PROTOTYPE_ROUTES`, their own isolation suite in
+  `THREADED_FAMILIES`; 3 routes leave `NOT_YET`): a version's outline (`GET /projects/{id}/prototypes/{document_id}/outline`)
+  and its walkthrough (`GET` and `PUT …/walkthrough`). The version's row is read in the workspace's project
+  partition (`api/projects.py` `prototype_document`, with a required `workspace`) and its HTML under the workspace's
+  prefix, `ws/{ws}/prototypes/…`; a save is the next version of the series there.
+- **The prototype store keeps its scope** (`shared/prototype_versions.py` `PrototypeStore`, `put_prototype_html`,
+  `read_prototype_html`, `version_html`: their refusal of a workspace is gone; `api/projects.py` `prototype_store`
+  takes a required `workspace`): a new version's rows, object and pin form are its scope's.
+- **A workspace's pin form has an id of its own**: a version made in a workspace gets
+  `shared/prototype_pins.py` `scoped_pin_form_id` (a hash of the workspace id and the document id, the same `pf_`
+  shape), so two scopes holding one project id never share a form id, and its row stores it (`pin_form_id`); every
+  reader takes `form_id_of(row)`, which falls back to the deployment's `pin_form_id` for a row that stores none (every
+  row made before, and every row the migration moves into default). `pin_form_item` and `ensure_pin_form` take a
+  required `workspace`: the form is in the workspace's `WS#{ws}#FEEDBACK_FORM`. A deployment row stores no form id,
+  as before. The pin routes (7.297.00) and the series' feedback read take the row's form.
+- Still refused in a workspace, by name: a prototype's Back to vN, delete and duplicate (threaded routes), the drafts,
+  the walkthrough draft and the build (`NOT_YET`, 3h-S7). With the store's own refusal gone, a draft's start and Apply
+  refuse a workspace's store themselves (`shared/prototype_drafts.py` `draft_config`, `apply_draft`), before anything
+  is read.
+
+### Open
+
+- **Before the switch is turned on for people (Trust, D5):** the erasure's prototype walk
+  (`jobs/retention/pins.py`, `prototype_page`) lists the deployment's `pin_form_id(document)`; a workspace version
+  stores `scoped_pin_form_id`, so only the walk over the workspace's forms finds its pins. It should read
+  `form_id_of(row)` (the row's `pin_form_id` in the projection), so a workspace prototype whose pin form was deleted
+  from the forms page still has its replies erased (voc-mp-g).
+- A workspace's pin form has no public lookup row yet, so the public submit does not find it (404, nothing written)
+  until 3h-S7's submit part, with the export of `WS#{ws}#PINS#…` and the projects role's grant on one workspace id's
+  `ws/{id}/prototypes/*` (no workspace prototype is reachable with the projects' switch off; with it on, these are open until then). Serving a workspace's prototype is
+  3h-S6's. With the submit part, `prototype_object_metadata` must take the version's form id: it derives the
+  deployment's `pin_form_id` from the document id, so a workspace version's object carries no submit URL metadata
+  (its standalone widget cannot post; the viewer's host frame is unaffected).
+- **Duties of the later parts, so `form_id_of`'s fallback keeps meaning only "an earlier or migrated row"**: the build
+  (jobs/document_generator/handler.py, which saves its versions through its own `persist_versioned_document` calls,
+  not `version_from_html`) must store `pin_form_id` on every workspace version it makes; the erasure's prototype walk
+  (`jobs/retention/pins.py` `prototype_page`) recomputes `pin_form_id` and must take `form_id_of(row)` (a workspace's
+  pins are reached through its forms walk meanwhile, `form_page`); the Validate card (`save_questions`) too.
+
+### Upgrade notes
+
+- Nothing to do with the projects' switch off (the default): no workspace reaches these routes. With it on
+  (`-c workspacesNative=true`, 7.294.00), they serve the workspace's own rows, but the outline's and walkthrough's
+  object reads and a save need the projects role's grant on `ws/{id}/prototypes/*`, which 3h-S7's submit part adds
+  (Open): S3 refuses them until then. Do not turn the switch on for a deployment's people before it.
+
+### Tests
+
+- `lambda/api/test/test_prototype_routes_workspace.py` (new, with the seam on, in moto, A, B and the deployment each
+  holding a first version): the outsiders' and another member's 404s before any read, the deployment's admins get
+  nothing in A, A's viewer reads and does not save, a version only another scope holds (one the deployment holds under
+  A's very project id included) is not found in A; a member's outline and walkthrough read A's object only, a save is
+  A's next version with its object under `ws/{A}/` and its pin form in A's partition under A's own id, stored on the
+  row, nothing written outside A; the pin list reads the row's form; with the seam off, the deployment's.
+- `lambda/shared/test/test_document_builder_workspace.py`: the four store refusal cases leave with the refusals, two
+  join them (a draft's start and Apply on a workspace's store); a workspace store's version lives under its own keys.
+  `test_prototype_pins_mutation.py`: a workspace's form record, the scoped form id and `form_id_of`, one case each.
+- The changed call shapes in the pin, validation, erasure and store suites name the scope.
+- `lambda/api/test/test_validation_routes_workspace.py` (7.296.00's): its case that a workspace's synthetic run reads
+  no prototype becomes `test_a_workspaces_synthetic_run_reads_its_own_prototype_version` (A's version and object, never
+  the deployment's of the same ids; red with the Validate step's prototype read put on the deployment's scope);
+  7.296.00's CHANGELOG, design row and `shared/project_validation_routes.py` docstrings lose the store's refusal.
+
 ## [7.297.00] - 2026-12-04
 
 A prototype's pins take their workspace (the first part of slice 3h-S7 of docs/multi-workspace.md's project plan; no
@@ -106,8 +179,8 @@ are ready. With them and 7.295.00's voice, only 3h-S3c's company personas are le
   form, the deployment's until the prototypes move, so it moves in `NOT_YET` from 3h-S3c to 3h-S7. No workspace block
   can name a card before then; one that did (a migrated deployment block, were 3h-S7 to forget this) is refused by
   name (`_form`, `require_deployment`), never read from the deployment's pin forms nor quietly shown without its card.
-  A prototype's HTML (a plan's outline, a synthetic run's screens) is the prototype store's, which refuses a workspace
-  by name until 3h-S7; no workspace project can hold a prototype before then.
+  A prototype's HTML (a plan's outline, a synthetic run's screens) is the prototype store's, which refused a workspace
+  by name until 3h-S7's store (7.298.00 lifts it: the step then reads the workspace's version and object).
 
 ### Open
 
@@ -127,8 +200,8 @@ are ready. With them and 7.295.00's voice, only 3h-S3c's company personas are le
   the view is A's block, assessed on A's rows; a workspace block naming a pin form is refused by name, never read;
   the criteria job takes A's PRD and saves A's block; a hand-saved criterion, a blank plan, an AI plan (A's personas
   only), a synthetic run's start and a report (A's source restriction carried) are A's; a workspace's synthetic run
-  reads no prototype until 3h-S7; the card's PUT answers the refusal with nothing written (its slice, 3h-S7, pinned
-  in `NOT_YET`); a viewer reaches none; with the seam off, the deployment's as before. Seen red: 29 on the unfixed
+  reads no prototype until 3h-S7 (since 7.298.00: it reads A's own version and object); the card's PUT answers the
+  refusal with nothing written (its slice, 3h-S7, pinned in `NOT_YET`); a viewer reaches none; with the seam off, the deployment's as before. Seen red: 29 on the unfixed
   code; the other 21 green by design (the outsiders' 18, the seam-off 2, and the card's refusal, which `NOT_YET`
   already gave). Review round 1 gave each scope its own ids and made the pin-form guard a refusal.
 - The changed call shapes in `shared/test/test_project_validation.py` and `api/test/test_project_validation_routes.py`

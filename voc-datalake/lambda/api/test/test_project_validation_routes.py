@@ -51,7 +51,7 @@ class Tables:
     def add_prototype(self, doc_suffix: str = '') -> None:
         doc_id = f'{DOC}{doc_suffix}'
         form_id = pin_form_id(doc_id)
-        prototype_pins.ensure_pin_form(self.aggregates, PROJECT, doc_id, 'Checkout')
+        prototype_pins.ensure_pin_form(self.aggregates, PROJECT, doc_id, 'Checkout', workspace=None)
         page = inject_pin_widget(HTML, form_id, pin_submit_url(form_id, API_BASE))
         self.s3.put_object(Bucket=BUCKET, Key=prototype_s3_key(PROJECT, doc_id, workspace=None), Body=page.encode(),
                            Metadata=prototype_pins.prototype_object_metadata(doc_id, page, API_BASE))

@@ -402,6 +402,14 @@ PIN_ROUTES: Final = frozenset({
     ('POST', f'{_PROTO}/pins/<pin_id>/resolve'), ('POST', f'{_PROTO}/pins/<pin_id>/reopen'),
     ('POST', f'{_PROTO}/pins/addressed'), ('POST', f'{_PROTO}/pins/resolve'),
 })
+#: A prototype's own reads and its walkthrough save (3h-S7, part 2): the outline and the walkthrough read the version's
+#: row in the request's scope's project and its object under that scope's prefix; a save is a new version there, with
+#: its pin form in that scope's forms partition under the scope's own form id, stored on the row
+#: (shared/prototype_pins.py ``scoped_pin_form_id``, ``form_id_of``). A prototype's Back to vN, delete and duplicate
+#: (threaded routes) still refuse a workspace by name until 3h-S7 moves them.
+PROTOTYPE_ROUTES: Final = frozenset({
+    ('GET', f'{_PROTO}/outline'), ('GET', f'{_PROTO}/walkthrough'), ('PUT', f'{_PROTO}/walkthrough'),
+})
 
 #: The route families threaded after 3h-S3a, each proved by an isolation suite of its own (the file named), so the
 #: core routes' suite (test_project_routes_workspace.py) covers exactly ``THREADED_ROUTES`` minus these.
@@ -422,6 +430,7 @@ THREADED_FAMILIES: Final[dict[str, frozenset[tuple[str, str]]]] = {
     'test_voice_routes_workspace.py': VOICE_ROUTES,
     'test_validation_routes_workspace.py': VALIDATION_ROUTES,
     'test_prototype_pins_workspace.py': PIN_ROUTES,
+    'test_prototype_routes_workspace.py': PROTOTYPE_ROUTES,
 }
 
 #: The routes that act in the request's workspace (3h-S3a; the product routes since 3h-S3b, the decisions, the
@@ -461,11 +470,10 @@ NOT_YET: Final[dict[tuple[str, str], str]] = {
     **_family('3h-S4', ('DELETE', _P)),
     # The avatars.
     **_family('3h-S6', ('POST', f'{_PERSONA}/regenerate-avatar')),
-    # The prototypes (their pins left in 3h-S7's part 1).
+    # The prototypes' drafts and jobs (their pins left in 3h-S7's part 1, the outline and walkthrough in part 2).
     **_family('3h-S7', ('POST', f'{_PROTO}/drafts'),
               ('GET', f'{_PROTO}/drafts/<draft_id>'), ('POST', f'{_PROTO}/drafts/<draft_id>/apply'),
-              ('DELETE', f'{_PROTO}/drafts/<draft_id>'), ('GET', f'{_PROTO}/outline'),
-              ('GET', f'{_PROTO}/walkthrough'), ('PUT', f'{_PROTO}/walkthrough'),
+              ('DELETE', f'{_PROTO}/drafts/<draft_id>'),
               ('POST', f'{_PROTO}/walkthrough/draft'), ('POST', f'{_P}/build-prototype')),
     # (3h-S8, the jobs and the assists, has left whole: the job list and status and the Product tab's extract in its
     # part 1, the three feedback assists in its part 2, a document's persona review and "Revise from comments" in its
@@ -5239,8 +5247,8 @@ _PIN_DOCUMENT_ID_RE = re.compile(r'^[A-Za-z0-9_\-]{1,128}\Z')
 
 
 def _pin_prototype_row(project_id: str, document_id: str, *, whole: bool = False) -> dict:
-    """EDIT on the project and the prototype's row in the request's scope (only its key unless ``whole``) — else
-    4xx."""
+    """EDIT on the project and the prototype's row in the request's scope (only its key and what names its pin form
+    unless ``whole``) — else 4xx."""
     scope = _request_scope()
     _project_access_for(project_id, _request_caller(), project_access.LEVEL_EDIT, scope)
     if not _PIN_DOCUMENT_ID_RE.fullmatch(document_id):
@@ -5250,7 +5258,8 @@ def _pin_prototype_row(project_id: str, document_id: str, *, whole: bool = False
         raise ConfigurationError('Projects table not configured')
     item = table.get_item(
         Key={'pk': project_pk(project_id, workspace=scope.workspace), 'sk': f'PROTOTYPE#{document_id}'},
-        **({} if whole else {'ProjectionExpression': 'pk'}),
+        **({} if whole else {'ProjectionExpression': 'pk, document_id, #form',
+                             'ExpressionAttributeNames': {'#form': prototype_pins.PIN_FORM_FIELD}}),
     ).get('Item')
     if not item:
         raise NotFoundError('Prototype not found')
@@ -5258,9 +5267,9 @@ def _pin_prototype_row(project_id: str, document_id: str, *, whole: bool = False
 
 
 def _pin_form_for(project_id: str, document_id: str) -> str:
-    """EDIT on the project, the prototype exists, and its pin form id — else 4xx."""
-    _pin_prototype_row(project_id, document_id)
-    return prototype_pins.pin_form_id(document_id)
+    """EDIT on the project, the prototype exists, and its pin form id (the one its row names, else the deployment's
+    of the document id the path names, the row's own key) — else 4xx."""
+    return prototype_pins.form_id_of({'document_id': document_id, **_pin_prototype_row(project_id, document_id)})
 
 
 def _pins_table():
@@ -5415,7 +5424,8 @@ def resolve_addressed_prototype_pins(project_id: str, document_id: str):
 
 def _draft_job(project_id: str, document_id: str, draft_id: str) -> tuple[dict, dict, dict]:
     """``(job row, its draft detail, the draft's base)``, the base a version of ``document_id``'s series; or a 404."""
-    document = projects.prototype_document(project_id, document_id)
+    # deployment: a prototype draft, refused in a workspace by name until 3h-S7's drafts (NOT_YET).
+    document = projects.prototype_document(project_id, document_id, workspace=None)
     job = _project_job_row(project_id, draft_id, workspace=None)
     draft = prototype_drafts.usable_draft(job, now_epoch=int(time.time()))
     if job is None or draft is None:
@@ -5437,8 +5447,9 @@ def api_start_prototype_draft(project_id: str, document_id: str):
     """
     body = json_object_body(app)
     request = prototype_drafts.validated_request(body)
-    document = projects.prototype_document(project_id, document_id)
-    config = prototype_drafts.draft_config(projects.prototype_store(), project_id, document, request,
+    # deployment: a prototype draft, refused in a workspace by name until 3h-S7's drafts (NOT_YET).
+    document = projects.prototype_document(project_id, document_id, workspace=None)
+    config = prototype_drafts.draft_config(projects.prototype_store(workspace=None), project_id, document, request,
                                            body.get('response_language'))
     # The starter's category scope, as every generator job records it: the company memories
     # the draft's grounding reads are those the editor may see.
@@ -5466,10 +5477,11 @@ def api_apply_prototype_draft(project_id: str, document_id: str, draft_id: str):
     """
     _require_autonomous_edit_allowed(project_id, document_id, None)  # a prototype draft: the deployment's (3h-S7)
     job, draft, base = _draft_job(project_id, document_id, draft_id)
-    store = projects.prototype_store()
+    store = projects.prototype_store(workspace=None)  # deployment: a prototype draft (NOT_YET, 3h-S7's drafts)
     actor = actor_from_event(app.current_event.raw_event)
     item, created = prototype_drafts.apply_draft(store, project_id, job, draft, base, now=now_iso(), actor=actor)
-    answer: dict[str, Any] = {'success': True, 'document': projects.signed_prototype_document(item, project_id)}
+    answer: dict[str, Any] = {'success': True,
+                              'document': projects.signed_prototype_document(item, project_id, workspace=store.workspace)}
     incorporation = prototype_drafts.incorporation_of(store, job, draft, item, actor=actor, now=now_iso())
     if incorporation is not None:
         answer['incorporation'] = incorporation
@@ -5488,7 +5500,8 @@ def api_discard_prototype_draft(project_id: str, document_id: str, draft_id: str
     be discarded too): any other job is a 404, so this route deletes nothing but drafts. The
     SPA's job DELETE stays; this is the one the MCP tool calls.
     """
-    document = projects.prototype_document(project_id, document_id)
+    # deployment: a prototype draft, refused in a workspace by name until 3h-S7's drafts (NOT_YET).
+    document = projects.prototype_document(project_id, document_id, workspace=None)
     job = _project_job_row(project_id, draft_id, workspace=None)
     base_id = prototype_drafts.drafted_base_id(job)
     if job is None or base_id is None:
@@ -5505,10 +5518,12 @@ def api_prototype_outline(project_id: str, document_id: str):
     """``{document_id, version, title, screens: [{route, headings, text}], truncated}`` of that version.
 
     VIEW (the default for a GET): only what anyone who can open the prototype sees, never pins
-    (shared/prototype_outline.py). An early JSON spec is a 400, a version whose object is gone a 404.
+    (shared/prototype_outline.py). An early JSON spec is a 400, a version whose object is gone a 404. Read in the
+    request's scope (its row and its object).
     """
-    document = projects.prototype_document(project_id, document_id)
-    store = projects.prototype_store()
+    workspace = _request_scope().workspace
+    document = projects.prototype_document(project_id, document_id, workspace=workspace)
+    store = projects.prototype_store(workspace=workspace)
     outline = prototype_outline.outline_of(
         version_html(store.s3, store.bucket, project_id, document, workspace=store.workspace))
     version = document.get('version')
@@ -5527,9 +5542,11 @@ ASSIST_WALKTHROUGH_DRAFT = 'assist_walkthrough_draft'
 @app.get("/projects/<project_id>/prototypes/<document_id>/walkthrough")
 @tracer.capture_method
 def api_get_prototype_walkthrough(project_id: str, document_id: str):
-    """``{steps}`` of that version: its block, re-validated (``[]`` for none, or one that fails)."""
-    document = projects.prototype_document(project_id, document_id)
-    store = projects.prototype_store()
+    """``{steps}`` of that version in the request's scope: its block, re-validated (``[]`` for none, or one that
+    fails)."""
+    workspace = _request_scope().workspace
+    document = projects.prototype_document(project_id, document_id, workspace=workspace)
+    store = projects.prototype_store(workspace=workspace)
     html = version_html(store.s3, store.bucket, project_id, document, workspace=store.workspace)
     return {'steps': prototype_walkthrough.extract_steps(html)}
 
@@ -5540,14 +5557,17 @@ def api_put_prototype_walkthrough(project_id: str, document_id: str):
     """``{steps, edit_id?}`` → 201 ``{success, document}``: a new version with these steps (``[]``: none).
 
     ``edit_kind: edit``; 409 when the series moved past ``document_id``'s version; the same ``edit_id``
-    answers the version it made (200). A step that fails validation is a 400 naming it and the field.
+    answers the version it made (200). A step that fails validation is a 400 naming it and the field. The new
+    version, its object and its pin form are the request's scope's.
     """
     body = json_object_body(app)
     steps = prototype_walkthrough.validate_steps(body.get('steps'))
-    document = projects.prototype_document(project_id, document_id)
-    item, created = save_walkthrough(projects.prototype_store(), project_id, document, steps, body.get('edit_id'),
-                                     now=now_iso(), actor=actor_from_event(app.current_event.raw_event))
-    answer = {'success': True, 'document': projects.signed_prototype_document(item, project_id)}
+    workspace = _request_scope().workspace
+    document = projects.prototype_document(project_id, document_id, workspace=workspace)
+    item, created = save_walkthrough(projects.prototype_store(workspace=workspace), project_id, document, steps,
+                                     body.get('edit_id'), now=now_iso(),
+                                     actor=actor_from_event(app.current_event.raw_event))
+    answer = {'success': True, 'document': projects.signed_prototype_document(item, project_id, workspace=workspace)}
     if not created:
         return answer
     return Response(status_code=201, content_type=content_types.APPLICATION_JSON,
@@ -5560,8 +5580,9 @@ def api_draft_prototype_walkthrough(project_id: str, document_id: str):
     """``{response_language?}``: 202 + an assist job whose ``result`` is ``{steps}``; nothing is written (the
     editor saves, or not). The steps are written in ``response_language``, else in the prototype's language."""
     body = json_object_body(app)
-    document = projects.prototype_document(project_id, document_id)
-    store = projects.prototype_store()
+    # deployment: an assist job, refused in a workspace by name until 3h-S7's jobs (NOT_YET).
+    document = projects.prototype_document(project_id, document_id, workspace=None)
+    store = projects.prototype_store(workspace=None)
     # Refused now (400 early spec, 404 lost object) rather than minutes later in the job.
     version_html(store.s3, store.bucket, project_id, document, workspace=store.workspace)
     return _started_assist(project_id, ASSIST_WALKTHROUGH_DRAFT,
@@ -5587,8 +5608,9 @@ def _walkthrough_sources(project_id: str, document: dict) -> list[tuple[str, str
 
 def _walkthrough_draft_work(config: dict) -> dict:
     project_id = config['project_id']
-    document = projects.prototype_document(project_id, config['document_id'])
-    store = projects.prototype_store()
+    # deployment: the walkthrough draft's job is the deployment's until 3h-S7's jobs (its route is NOT_YET).
+    document = projects.prototype_document(project_id, config['document_id'], workspace=None)
+    store = projects.prototype_store(workspace=None)
     outline = prototype_outline.outline_of(
         version_html(store.s3, store.bucket, project_id, document, workspace=store.workspace))
     return prototype_walkthrough_draft.draft_steps(outline=outline,

@@ -28,7 +28,7 @@ PIN = {'text': 'This button is hard to see', 'pin': {'selector': '#pay'}}
 @pytest.fixture
 def aggregates():
     with project_tables(PROJECT, {}) as (_projects, table):
-        prototype_pins.ensure_pin_form(table, PROJECT, DOC, 'Checkout')
+        prototype_pins.ensure_pin_form(table, PROJECT, DOC, 'Checkout', workspace=None)
         yield table
 
 

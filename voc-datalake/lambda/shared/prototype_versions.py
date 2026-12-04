@@ -1,6 +1,6 @@
 """A new prototype version from HTML (docs/prototype-builder.md, "Version from HTML").
 
-A prototype is HTML in S3 (``prototypes/{project_id}/{doc_id}.html``, write-once) plus
+A prototype is HTML in S3 (``prototypes/{project_id}/{doc_id}.html``, a workspace's under ``ws/{ws}/``, write-once) plus
 a ``PROTOTYPE#`` row of its version series (the oldest kept their HTML inline in the
 row's ``content``; a version made from one is written to S3 like any other). Every way of making a version from HTML
 that already exists — Back to vN today; an applied draft and a walkthrough save
@@ -45,8 +45,9 @@ from shared.document_versions import (
     versioned_document_id,
 )
 from shared.exceptions import ConfigurationError, ConflictError, NotFoundError, ValidationError
-from shared.project_keys import PROTOTYPE_BUILDER_STORE, document_listing, require_deployment
+from shared.project_keys import document_listing
 from shared.prototype_pins import (
+    PIN_FORM_FIELD,
     ensure_pin_form,
     inject_pin_widget,
     pin_submit_url,
@@ -68,6 +69,7 @@ _PROTOTYPE_ROW_FIELDS = frozenset({
     'prototype_etag', 'prototype_version_id', 'job_id',
     'edit_kind', 'edited_from_id', 'edited_by', 'restored_from_id', 'restored_from_version',
     'revised_from_id', 'revised_from_draft_id', 'revision_feedback', 'revise_job_id', 'llm_metadata',
+    PIN_FORM_FIELD,
 })
 
 
@@ -77,10 +79,9 @@ def put_prototype_html(s3: Any, bucket: str, project_id: str, doc_id: str, html:
 
     A conditional conflict reads the existing winner instead of assuming the attempted
     content won: the key belongs to one allocation, so the object there is an earlier
-    attempt of this same version (a replayed job, a retried request). The deployment's
-    objects only: a workspace is refused (``PROTOTYPE_BUILDER_STORE``) until the switch (3h).
+    attempt of this same version (a replayed job, a retried request). In a workspace the
+    object is under ``ws/{ws}/`` (``prototype_s3_key``, since 3h-S7's store).
     """
-    require_deployment(workspace, PROTOTYPE_BUILDER_STORE)
     key = prototype_s3_key(project_id, doc_id, workspace=workspace)
     try:
         response = s3.put_object(
@@ -104,24 +105,22 @@ def put_prototype_html(s3: Any, bucket: str, project_id: str, doc_id: str, html:
 
 def read_prototype_html(s3: Any, bucket: str, project_id: str, doc_id: str, *,
                         workspace: WorkspaceScope | None) -> str:
-    """A stored prototype version's HTML (the deployment's: a workspace is refused until the switch, 3h)."""
-    require_deployment(workspace, PROTOTYPE_BUILDER_STORE)
+    """A stored prototype version's HTML, ``workspace``'s object under ``ws/{ws}/`` (the deployment's when None)."""
     obj = s3.get_object(Bucket=bucket, Key=prototype_s3_key(project_id, doc_id, workspace=workspace))
     return obj['Body'].read().decode('utf-8')
 
 
 class PrototypeStore:
-    """Where prototype versions live: the projects table, the pins table, the bucket.
+    """Where prototype versions live: the projects table, the pins table, the bucket, in one scope.
 
-    The deployment's only: a store asked for a workspace is refused (``PROTOTYPE_BUILDER_STORE``) before it is
-    built, so nothing that takes one (Back to vN, a walkthrough save, a draft's start and Apply) reads or writes
-    the deployment's rows for a workspace; the switch (3h) lifts the refusal. The store keeps its scope
-    (``workspace``) and every function that takes a store passes ``store.workspace`` on, so the lift changes no call.
+    The store keeps its scope (``workspace``, since 3h-S7's store) and every function that takes a store passes
+    ``store.workspace`` on: the rows in that scope's project partition, the objects under its prefix, a new version's
+    pin form in its forms partition. What a store still may not do in a workspace (a draft's start and Apply,
+    shared/prototype_drafts.py ``draft_config`` and ``apply_draft``) is refused by those functions themselves.
     """
 
     def __init__(self, *, table: Any, pins_table: Any, s3: Any, bucket: str, api_base: str | None,
                  workspace: WorkspaceScope | None) -> None:
-        require_deployment(workspace, PROTOTYPE_BUILDER_STORE)
         if not bucket:
             raise ConfigurationError('Prototype storage not configured')
         self.table = table
@@ -157,7 +156,7 @@ def version_from_html(store: PrototypeStore, project_id: str, source: Mapping[st
             series_head_version(store.table, project_id, PROTOTYPE_TYPE, base, workspace=store.workspace) != expected_last_version:
         raise ConflictError(STALE_SERIES_MESSAGE)
     doc_id = versioned_document_id(project_id, PROTOTYPE_TYPE, allocation_id)
-    form_id = ensure_pin_form(store.pins_table, project_id, doc_id, base)
+    form_id = ensure_pin_form(store.pins_table, project_id, doc_id, base, workspace=store.workspace)
     body = strip_pin_widget(html)
     body = inject_walkthrough(body, extract_steps(body) if steps is None else steps)
     page = inject_pin_widget(body, form_id, pin_submit_url(form_id, store.api_base))
@@ -165,6 +164,9 @@ def version_from_html(store: PrototypeStore, project_id: str, source: Mapping[st
     fields = {key: value for key, value in source.items() if key not in _PROTOTYPE_ROW_FIELDS}
     fields.update({
         **identity, 'content': '', 'prototype_format': 'html',
+        # A workspace's version names its own form (``scoped_pin_form_id``); a deployment row keeps none, as before,
+        # and is read with the deployment's formula (``form_id_of``).
+        **({PIN_FORM_FIELD: form_id} if store.workspace is not None else {}),
         **document_listing(project_id, now, workspace=store.workspace),
         'created_at': now, 'updated_at': now, **provenance,
     })
@@ -202,9 +204,8 @@ def version_html(s3: Any, bucket: str, project_id: str, row: Mapping[str, Any], 
     The same discriminator as the read path (``_with_signed_prototype_url`` in api/projects.py): a row
     with ``content`` has no object. Inline content that is not HTML (an early JSON screen spec) is a 400;
     an object that is gone is a 404. Back to vN reads its version's HTML here, and a draft job its base's.
-    A workspace is refused (``PROTOTYPE_BUILDER_STORE``) before anything is read.
+    ``workspace``: the row's scope, whose object is read (under ``ws/{ws}/`` in a workspace).
     """
-    require_deployment(workspace, PROTOTYPE_BUILDER_STORE)
     content = row.get('content')
     if isinstance(content, str) and content:
         if not _is_inline_html(row, content):

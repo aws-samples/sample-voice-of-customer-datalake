@@ -28,8 +28,8 @@ the project's META and its block, its PRDs, personas, prototypes and documents, 
 against the workspace's categories and restricted sources; each job starts in it and runs in its job's workspace
 (``ASSIST_WORK``: ``per_workspace``, ``in_scope``). The testers' card (``PUT …/validation/form``) writes the
 prototype's pin form, the deployment's until the prototypes move (3h-S7), so that route waits in the handler's
-``NOT_YET``, and a workspace's block that names a pin form is refused by name (``_form``); a prototype's HTML is the
-prototype store's, which refuses a workspace by name until then.
+``NOT_YET``, and a workspace's block that names a pin form is refused by name (``_form``); a prototype's HTML is read
+in the workspace (the prototype store keeps its scope since 3h-S7's store, 7.309.00).
 """
 from __future__ import annotations
 
@@ -162,8 +162,8 @@ def _accepted(project_id: str, job_type: str, config: dict[str, Any], **extra: A
 
 def _prototype_screens(table: Any, project_id: str, document_id: str, *, workspace: WorkspaceScope | None
                        ) -> tuple[dict[str, Any], list[dict]]:
-    """The prototype version's outline and walkthrough (what anyone who opens it sees, never its pins); in a
-    workspace the prototype store refuses by name until the prototypes move (3h-S7)."""
+    """The prototype version's outline and walkthrough (what anyone who opens it sees, never its pins), the version
+    and its object ``workspace``'s (under ``ws/{ws}/`` since 3h-S7's store, 7.309.00)."""
     row = _row(table, project_id, f'PROTOTYPE#{document_id}', 'Prototype not found', workspace=workspace)
     html = version_html(get_s3_client(), os.environ.get('RAW_DATA_BUCKET', ''), project_id, row, workspace=workspace)
     return outline_of(html), extract_steps(html)

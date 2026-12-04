@@ -3395,8 +3395,9 @@ def stored_document_type(project_id: str, document_id: str, *, workspace: Worksp
     return managed_document_type(_source_document_item(project_id, document_id, workspace))
 
 
-def prototype_store() -> PrototypeStore:
-    """Where this Lambda's prototype versions and drafts live (the pin forms are in the aggregates table)."""
+def prototype_store(*, workspace: WorkspaceScope | None) -> PrototypeStore:
+    """Where this Lambda's prototype versions and drafts live in ``workspace`` (the pin forms are in the aggregates
+    table)."""
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
     pins_table = get_aggregates_table()
@@ -3404,25 +3405,26 @@ def prototype_store() -> PrototypeStore:
         raise ConfigurationError('Aggregates table not configured')
     return PrototypeStore(table=projects_table, pins_table=pins_table, s3=get_s3_client(),
                           bucket=os.environ.get('RAW_DATA_BUCKET', ''),
-                          api_base=os.environ.get(PIN_SUBMIT_API_BASE_ENV), workspace=None)
+                          api_base=os.environ.get(PIN_SUBMIT_API_BASE_ENV), workspace=workspace)
 
 
-def prototype_document(project_id: str, document_id: str) -> dict:
-    """The ``PROTOTYPE#`` row ``document_id`` names in this project; 404 for anything else."""
+def prototype_document(project_id: str, document_id: str, *, workspace: WorkspaceScope | None) -> dict:
+    """The ``PROTOTYPE#`` row ``document_id`` names in ``workspace``'s project; 404 for anything else (another
+    scope's row of the same ids included)."""
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
     item = projects_table.get_item(
-        Key={'pk': project_pk(project_id, workspace=None), 'sk': f'PROTOTYPE#{document_id}'}, ConsistentRead=True,
+        Key={'pk': project_pk(project_id, workspace=workspace), 'sk': f'PROTOTYPE#{document_id}'}, ConsistentRead=True,
     ).get('Item')
     if not item:
         raise NotFoundError('Prototype not found')
     return item
 
 
-def signed_prototype_document(item: dict, project_id: str) -> dict:
-    """A prototype row as a route answers it: with the fresh signed URL the project read would mint (the prototype
-    routes are the deployment's: refused in a workspace, 3h-S7)."""
-    return _with_signed_prototype_url(dict(item), project_id, workspace=None)
+def signed_prototype_document(item: dict, project_id: str, *, workspace: WorkspaceScope | None) -> dict:
+    """A prototype row as a route answers it: with the fresh signed URL the project read would mint (none in a
+    workspace until its prototypes are served, 3h-S6)."""
+    return _with_signed_prototype_url(dict(item), project_id, workspace=workspace)
 
 
 @tracer.capture_method
@@ -3432,8 +3434,8 @@ def restore_document(project_id: str, document_id: str, version_id: str, body: d
 
     A prototype's is Back to vN (docs/prototype-builder.md): vN's HTML as a new version
     with its own pin form (shared/prototype_versions.py; the pin forms live in the
-    aggregates table), recorded ``edited_by`` ``actor``; refused in a workspace (the
-    Prototype builder is the deployment's yet, 3h-S7).
+    aggregates table), recorded ``edited_by`` ``actor``; refused in a workspace until 3h-S7 moves it with a
+    prototype's delete and duplicate (the store itself is ready since 3h-S7's part 2).
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
@@ -3441,8 +3443,8 @@ def restore_document(project_id: str, document_id: str, version_id: str, body: d
     _refuse_decision_edit(document)
     if managed_document_type(document) == 'prototype':
         require_deployment(workspace, PROTOTYPE_BUILDER_STORE)
-        answer = restore_prototype_version(prototype_store(), project_id, document, version_id, body, now=now_iso(),
-                                           actor=actor)
+        answer = restore_prototype_version(prototype_store(workspace=workspace), project_id, document, version_id,
+                                           body, now=now_iso(), actor=actor)
         # The SPA shows the answered row at once: it needs the fresh signed URL the project read would mint.
         return {**answer, 'document': _with_signed_prototype_url(dict(answer['document']), project_id, workspace)}
     return restore_document_version(projects_table, project_id, document, version_id, body,

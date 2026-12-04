@@ -7,8 +7,8 @@ project's META and its ``validation`` block, its PRDs, personas, prototypes and 
 jobs' rows and events are the workspace's and their works run there (``per_workspace``, ``in_scope``), and the report
 carries the caller's category scope in the workspace. The testers' card (``PUT …/validation/form``) waits in
 ``NOT_YET`` with the prototypes (3h-S7): it writes the prototype's pin form, which is the deployment's until then, and
-in a workspace the view reads no pin form. A prototype's HTML is the prototype store's, which still refuses a workspace
-by name (3h-S7). Until the flip (3h-S12) ``RESOLVE`` is off, so every step is the deployment's, exactly as before.
+in a workspace the view reads no pin form. A prototype's HTML is read in the workspace (the prototype store keeps its
+scope since 3h-S7's store, 7.309.00). Until the flip (3h-S12) ``RESOLVE`` is off, so every step is the deployment's, exactly as before.
 
 The cases build on test_product_routes_workspace.py's world (A, B and the deployment, each with a project) and add a
 PRD, a persona and a ``validation`` block per project, a PRD and a persona that only B holds, voc-feedback, voc-jobs and
@@ -22,8 +22,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 from moto_helpers import pk_sk_table
 from test_jobs_workspace import JobWorld
+from test_product_routes_workspace import BUCKET, ED, P_A, P_B, P_DEP, VI, WS_A, WS_B, World, _pk
 from test_product_routes_workspace import DEPLOYMENT_ADMIN as DAN
-from test_product_routes_workspace import ED, P_A, P_B, P_DEP, VI, WS_A, WS_B, World, _pk
 from test_product_routes_workspace import world as product_world
 from workspace_route_cases import (
     Answer,
@@ -38,7 +38,9 @@ import projects_handler
 from shared import assist_jobs, category_access, project_request_scope, validation_ai
 from shared import project_validation as pv
 from shared import project_validation_routes as routes
+from shared.exceptions import ValidationError
 from shared.project_keys import NotPerWorkspaceError
+from shared.prototypes import prototype_s3_key
 from shared.source_profiles import SOURCES_KIND, SOURCES_SETTINGS_KEY
 from shared.test.moto_tables import create_feedback_table_by_date_and_id
 from shared.workspace_config import put_config_item
@@ -283,15 +285,24 @@ def test_a_synthetic_run_starts_in_the_workspace_with_its_personas(world):
     assert _job(world)['config']['persona_ids'] == ['persona_alderbrook']
 
 
-def test_a_workspaces_synthetic_run_reads_no_prototype_until_the_prototypes_move(world):
-    """The prototype store refuses a workspace by name (3h-S7): the run writes no document."""
+def test_a_workspaces_synthetic_run_reads_its_own_prototype_version(world):
+    """Since 3h-S7's store (7.309.00) the run reads A's version and A's object under ``ws/{A}/``, never the
+    deployment's object of the same project and document ids; the personas see A's screens. (No persona answers here,
+    so the run ends on its own refusal and writes no document.)"""
     world.world.projects.put_item(Item={'pk': _pk(WS_A, P_A), 'sk': 'PROTOTYPE#proto_1', 'document_id': 'proto_1',
                                         'document_type': 'prototype', 'version': 1,
                                         'created_at': '2026-11-28T10:00:00+00:00'})
+    for scope, word in ((WorkspaceScope(WS_A), 'alderbrook'), (None, 'deployment')):
+        world.world.s3.put_object(Bucket=BUCKET, Key=prototype_s3_key(P_A, 'proto_1', workspace=scope),
+                                  Body=f'<!DOCTYPE html><html><body><h1>{word} screens</h1></body></html>'.encode())
     config = {'project_id': P_A, 'prototype_document_id': 'proto_1', 'persona_ids': ['persona_alderbrook'],
               'actor': ACTOR}
-    with pytest.raises(NotPerWorkspaceError):
+    with patch.object(validation_ai, 'run_personas', return_value=[]) as run_personas, \
+            pytest.raises(ValidationError, match=routes.NO_VERDICT):
         projects_handler.ASSIST_WORK[routes.ASSIST_SYNTHETIC].run(config, WorkspaceScope(WS_A))
+    outline = str(run_personas.call_args.args[3])
+    assert 'alderbrook screens' in outline
+    assert 'deployment screens' not in outline
     assert _documents(world, WS_A, P_A) == []
 
 

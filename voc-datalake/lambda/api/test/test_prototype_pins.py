@@ -44,7 +44,7 @@ PIN_BODY = {
 def tables():
     with project_tables(PROJECT, {'viewer-sub': {'role': 'viewer', 'username': 'vic'}}) as (projects, aggregates):
         projects.put_item(Item={'pk': f'PROJECT#{PROJECT}', 'sk': f'PROTOTYPE#{DOC}', 'document_id': DOC})
-        prototype_pins.ensure_pin_form(aggregates, PROJECT, DOC, 'Checkout')
+        prototype_pins.ensure_pin_form(aggregates, PROJECT, DOC, 'Checkout', workspace=None)
         yield projects, aggregates
 
 
@@ -88,7 +88,7 @@ class TestTheForm:
     def test_one_form_per_document_and_creating_it_again_changes_nothing(self, tables):
         _, aggregates = tables
         before = aggregates.get_item(Key={'pk': 'FEEDBACK_FORM', 'sk': f'FORM#{FORM}'})['Item']
-        assert prototype_pins.ensure_pin_form(aggregates, PROJECT, DOC, 'Renamed') == FORM
+        assert prototype_pins.ensure_pin_form(aggregates, PROJECT, DOC, 'Renamed', workspace=None) == FORM
         after = aggregates.get_item(Key={'pk': 'FEEDBACK_FORM', 'sk': f'FORM#{FORM}'})['Item']
         assert after == before
         assert (after['form_type'], after['enabled'], after['document_id']) == ('prototype_pin', True, DOC)

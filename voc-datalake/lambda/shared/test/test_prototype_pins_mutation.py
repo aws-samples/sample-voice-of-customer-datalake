@@ -160,29 +160,62 @@ def _expected_form(name: str) -> dict:
 
 class TestTheFormRecord:
     def test_every_field(self):
-        assert pins.pin_form_item('proj_1', DOC, 'Checkout', 'T') == _expected_form('Pins: Checkout')
+        assert pins.pin_form_item('proj_1', DOC, 'Checkout', 'T', workspace=None) == _expected_form('Pins: Checkout')
 
     @pytest.mark.parametrize(('title_len', 'name_len'), [(114, 120), (115, 120), (113, 119)])
     def test_the_name_is_capped_at_120(self, title_len, name_len):
-        assert len(pins.pin_form_item('p', DOC, 't' * title_len, 'T')['name']) == name_len
+        assert len(pins.pin_form_item('p', DOC, 't' * title_len, 'T', workspace=None)['name']) == name_len
 
     @pytest.mark.usefixtures('frozen')
     def test_ensure_puts_conditionally_and_returns_the_id(self):
         table = MagicMock()
-        assert pins.ensure_pin_form(table, 'proj_1', DOC, 'Checkout') == FORM
+        assert pins.ensure_pin_form(table, 'proj_1', DOC, 'Checkout', workspace=None) == FORM
         expected = {**_expected_form('Pins: Checkout'), 'created_at': NOW_ISO, 'updated_at': NOW_ISO}
         table.put_item.assert_called_once_with(Item=expected, ConditionExpression='attribute_not_exists(sk)')
 
     def test_an_existing_form_is_not_an_error(self):
         table = MagicMock()
         table.put_item.side_effect = _client_error('ConditionalCheckFailedException')
-        assert pins.ensure_pin_form(table, 'proj_1', DOC, 'Checkout') == FORM
+        assert pins.ensure_pin_form(table, 'proj_1', DOC, 'Checkout', workspace=None) == FORM
 
     def test_any_other_failure_is_raised(self):
         table = MagicMock()
         table.put_item.side_effect = _client_error('ProvisionedThroughputExceededException')
         with pytest.raises(ClientError):
-            pins.ensure_pin_form(table, 'proj_1', DOC, 'Checkout')
+            pins.ensure_pin_form(table, 'proj_1', DOC, 'Checkout', workspace=None)
+
+    def test_two_workspaces_get_two_form_ids_for_one_document_id(self):
+        a, b = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'), WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9')
+        assert pins.scoped_pin_form_id(DOC, workspace=a) != pins.scoped_pin_form_id(DOC, workspace=b)
+
+    def test_a_workspaces_form_id_is_not_the_deployments(self):
+        a = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+        assert pins.scoped_pin_form_id(DOC, workspace=a) != FORM
+
+    def test_the_deployments_scoped_form_id_is_its_pin_form_id(self):
+        assert pins.scoped_pin_form_id(DOC, workspace=None) == FORM
+
+    def test_a_workspaces_form_id_has_the_pin_form_shape(self):
+        assert pins.is_pin_form_id(pins.scoped_pin_form_id(DOC, workspace=WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')))
+
+    def test_a_row_without_a_stored_form_id_reads_the_deployments_formula(self):
+        """Every row made before 3h-S7's store (the deployment's, and those the migration moves into default)."""
+        assert pins.form_id_of({'document_id': DOC}) == FORM
+
+    def test_a_row_reads_the_form_id_it_stores(self):
+        own = pins.scoped_pin_form_id(DOC, workspace=WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
+        assert pins.form_id_of({'document_id': DOC, pins.PIN_FORM_FIELD: own}) == own
+
+    def test_a_stored_value_of_another_shape_is_not_a_form_id(self):
+        assert pins.form_id_of({'document_id': DOC, pins.PIN_FORM_FIELD: 'junk'}) == FORM
+
+    def test_a_workspaces_form_is_in_its_forms_partition_under_its_own_id(self):
+        """The workspace's ``WS#{ws}#FEEDBACK_FORM`` and ``scoped_pin_form_id``, never the deployment's row or id."""
+        a = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+        item = pins.pin_form_item('proj_1', DOC, 'Checkout', 'T', workspace=a)
+        own = pins.scoped_pin_form_id(DOC, workspace=a)
+        assert (item['pk'], item['sk'], item['form_id']) == (f'WS#{a.ws}#FEEDBACK_FORM', f'FORM#{own}', own)
+        assert own != FORM
 
 
 # ---------------------------------------------------------------------------

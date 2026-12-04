@@ -114,7 +114,10 @@ def draft_config(store: PrototypeStore, project_id: str, document: Mapping[str, 
 
     ``request`` is ``validated_request``'s answer. A feedback draft's pins are resolved here, before any job
     (``selected_pins``: ids of this series only, flagged ones withheld), and its instruction is the server's.
+    A workspace's store is refused (``PROTOTYPE_BUILDER_STORE``) before anything is read: its job and draft objects
+    are the deployment's until 3h-S7's drafts.
     """
+    require_deployment(store.workspace, PROTOTYPE_BUILDER_STORE)
     kind, value = request
     base = series_head(store.table, project_id, document, workspace=store.workspace)
     feedback: dict[str, Any] = {}
@@ -320,8 +323,10 @@ def apply_draft(store: PrototypeStore, project_id: str, job: Mapping[str, Any], 
     A series moved past the base is the stale-series 409 (``expected_last_version``), unless
     what moved it is this draft's own version: a concurrent Apply that landed after this call
     looked. That one is answered as the replay it is. Two Applies at the same moment therefore
-    give one version, and both may answer True (each looked before the other landed).
+    give one version, and both may answer True (each looked before the other landed). A workspace's store is refused
+    (``PROTOTYPE_BUILDER_STORE``) before anything is read: the draft's object is the deployment's until 3h-S7's drafts.
     """
+    require_deployment(store.workspace, PROTOTYPE_BUILDER_STORE)
     draft_id = str(job['job_id'])
     allocation_id = f'apply:{draft_id}'
     existing = get_versioned_document_by_allocation(store.table, project_id, PROTOTYPE_TYPE, allocation_id,

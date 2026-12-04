@@ -83,7 +83,9 @@ def selected_pins(projects_table: Any, pins_table: Any, project_id: str, documen
         raise ValidationError(f'{len(unknown)} of the selected pins are not pins of this prototype')
     withheld = [pin_id for pin_id in pin_ids if by_id[pin_id].get('flagged') is not False]
     accepted = [{
-        'pin_id': pin_id, 'form_id': prototype_pins.pin_form_id(str(by_id[pin_id]['document_id'])),
+        # The form the pin was listed from (its row names it; ``series_pins`` reads each version's own form).
+        'pin_id': pin_id, 'form_id': str(by_id[pin_id].get('form_id')
+                                         or prototype_pins.pin_form_id(str(by_id[pin_id]['document_id']))),
         'document_id': str(by_id[pin_id]['document_id']), 'version': by_id[pin_id].get('version'),
     } for pin_id in pin_ids if pin_id not in withheld]
     if not accepted:

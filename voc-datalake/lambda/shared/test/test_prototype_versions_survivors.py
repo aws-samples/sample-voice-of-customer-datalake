@@ -149,7 +149,8 @@ class _Captured:
         self.persisted.append((args, kwargs))
         return {'document_id': 'new', **args[5]}
 
-    def form(self, *args: Any) -> str:
+    def form(self, *args: Any, workspace: Any) -> str:
+        assert workspace is None  # the store's own scope (``_store``'s), passed on
         self.forms.append(args)
         return pin_form_id(args[2])
 
