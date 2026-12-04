@@ -12990,11 +12990,18 @@
           "file": "voc-datalake/lambda/stream/src/evals/rubric-rules.test.ts",
           "name": "numbers_say_their_window > keeps a window a tool call read, by its days or by its default (30 with none)",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/184",
-          "accepted_at": "82e892345",
+          "accepted_by": null,
+          "accepted_at": null,
           "digest": "d79c18f83ea5804699d8cf20ef3ed9669f0d28f0bab5d2238abbad9a1b80be87",
-          "verdict": "docs/test-verdicts/7.256.00/vitest-110d1a09a9c9.md",
-          "rejections": [],
+          "verdict": null,
+          "rejections": [
+            {
+              "by": "voc-eval/186",
+              "at": "e6235f5dd",
+              "digest": "d79c18f83ea5804699d8cf20ef3ed9669f0d28f0bab5d2238abbad9a1b80be87",
+              "reasons": "1. **The title says the opposite of what the test pins.** It names the tools' default as 30, but since 7.266.00 (one\n   default analysis window) the tools' default is the stream's `DEFAULT_WINDOW_DAYS`, 14. Since 7.270.00 the test\n   asserts that: `metrics({ metric: 'summary' })` with `the last ${DEFAULT_WINDOW_DAYS} days`. A reader of the registry, the CHANGELOG or a verdict is told the rule keeps 30 days with no\n   window, which is wrong. The code and the assertions are right, and the test still fails on its break (re-recorded\n   and accepted at 7.270.00); only its name misstates what it guards. So tests_item is false.\n2. **Why a REJECT and not a replace:** `register --replace` refuses a test that was ever accepted, so a wrong title\n   leaves the registry only through a reviewed `retire` record of a rejected test (docs/feature-tests/README.md). This\n   rejection is that path's first step, at voc-lead's and voc-mp-e's request. The author's root (voc-mp-c) retitles the\n   test, or voc-mp-e with its new title registered beside it, and proposes the retire. I review the retire and\n   accept the new title on its break.\n   **Fix:** retitle it to \"numbers_say_their_window > keeps a window a tool call read, by its days or by its default (DEFAULT_WINDOW_DAYS with none)\". Drop the comment above it that calls the retitle the evaluator's: an\n   evaluator edits no test.\n\nNo break was needed for this verdict: what it rejects is the title, read against the test's own assertions on the\nstaged tree."
+            }
+          ],
           "replaced_by": "voc-mp-c/author",
           "replaces": "voc-datalake/lambda/stream/src/evals/rubric-rules.test.ts::numbers_say_their_window > keeps a window a tool call read"
         },
@@ -13210,11 +13217,18 @@
           "file": "voc-datalake/lambda/stream/src/evals/rubric-rules.test.ts",
           "name": "the page window, a table before a question, and the forms in their common dress > credits the page window the run sent to a read with no days, and the tools' 30 only when it sent none",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/184",
-          "accepted_at": "82e892345",
+          "accepted_by": null,
+          "accepted_at": null,
           "digest": "d79c18f83ea5804699d8cf20ef3ed9669f0d28f0bab5d2238abbad9a1b80be87",
-          "verdict": "docs/test-verdicts/7.256.00/vitest-7254942825bc.md",
-          "rejections": []
+          "verdict": null,
+          "rejections": [
+            {
+              "by": "voc-eval/186",
+              "at": "e6235f5dd",
+              "digest": "d79c18f83ea5804699d8cf20ef3ed9669f0d28f0bab5d2238abbad9a1b80be87",
+              "reasons": "1. **The title says the opposite of what the test pins.** It names the tools' default as 30, but since 7.266.00 (one\n   default analysis window) the tools' default is the stream's `DEFAULT_WINDOW_DAYS`, 14. Since 7.270.00 the test\n   asserts that: `windowRule(`120 reviews in the last ${DEFAULT_WINDOW_DAYS} days.`, [call('list_feedback', {})])`. A reader of the registry, the CHANGELOG or a verdict is told the rule keeps 30 days with no\n   window, which is wrong. The code and the assertions are right, and the test still fails on its break (re-recorded\n   and accepted at 7.270.00); only its name misstates what it guards. So tests_item is false.\n2. **Why a REJECT and not a replace:** `register --replace` refuses a test that was ever accepted, so a wrong title\n   leaves the registry only through a reviewed `retire` record of a rejected test (docs/feature-tests/README.md). This\n   rejection is that path's first step, at voc-lead's and voc-mp-e's request. The author's root (voc-mp-c) retitles the\n   test, or voc-mp-e with its new title registered beside it, and proposes the retire. I review the retire and\n   accept the new title on its break.\n   **Fix:** retitle it to \"the page window, a table before a question, and the forms in their common dress > credits the page window the run sent to a read with no days, and the tools' default only when it sent none\". Drop the comment above it that calls the retitle the evaluator's: an\n   evaluator edits no test.\n\nNo break was needed for this verdict: what it rejects is the title, read against the test's own assertions on the\nstaged tree."
+            }
+          ]
         },
         {
           "runner": "vitest",
@@ -14877,6 +14891,82 @@
           "digest": "30db31ff5976f4e3ada0e6647f6ec1e2136649235413c01e5a588c0a6368d217",
           "verdict": "docs/test-verdicts/7.268.00/pytest-5ab17d853c06.md",
           "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_mcp_credential_pin.py::test_a_claim_naming_no_workspace_reads_as_the_one_404",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/186",
+          "accepted_at": "e6235f5dd",
+          "digest": "30db31ff5976f4e3ada0e6647f6ec1e2136649235413c01e5a588c0a6368d217",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-11e72cca7ca5.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_mcp_global_workspace_open.py::test_a_blank_stored_workspace_is_never_open_and_reads_nothing",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/186",
+          "accepted_at": "e6235f5dd",
+          "digest": "3dbda314cd7bd4e441031ced2e9b49996b4fe3df4706c3e7bd40f8dde23b9b0f",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-3f911eb036f3.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_mcp_global_workspace_open.py::test_prompts_and_resources_are_refused_before_any_route_while_the_workspace_is_not_active[prompts/list]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/186",
+          "accepted_at": "e6235f5dd",
+          "digest": "3dbda314cd7bd4e441031ced2e9b49996b4fe3df4706c3e7bd40f8dde23b9b0f",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-154bd013303c.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/api-stack-mcp-global.test.ts",
+          "name": "global MCP endpoint IAM > reads only the status of a workspace's META, for a workspace credential (3h-S9), and names its table",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/186",
+          "accepted_at": "e6235f5dd",
+          "digest": "e88ae0ca11573095a4ac7556f4f001c555f25c630bc5273af21b51e87bfc56c6",
+          "verdict": "docs/test-verdicts/7.268.00/vitest-1291c7a48f95.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/api-stack-mcp-global.test.ts",
+          "name": "MCP token API IAM > writes only the global token partition, and reads project META and claims only to check a pin",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/186",
+          "accepted_at": "e6235f5dd",
+          "digest": "e88ae0ca11573095a4ac7556f4f001c555f25c630bc5273af21b51e87bfc56c6",
+          "verdict": "docs/test-verdicts/7.268.00/vitest-94dc1845ca9a.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/api-stack-mcp-global.test.ts",
+          "name": "MCP token API IAM > adds no Query, Scan or wildcard key for the pin",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/186",
+          "accepted_at": "e6235f5dd",
+          "digest": "e88ae0ca11573095a4ac7556f4f001c555f25c630bc5273af21b51e87bfc56c6",
+          "verdict": "docs/test-verdicts/7.268.00/vitest-46b743f0c5bf.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_mcp_credential_pin_stale_claim.py::test_a_stale_claim_naming_another_workspace_is_the_pins_one_404_not_pin_elsewhere",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/186",
+          "accepted_at": "e6235f5dd",
+          "digest": "9616013f591b255d0366d7cb115278b1f3c5c161a830e5c4a9c1b9dc7bada2c9",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-0b33d3f8501c.md",
+          "rejections": []
         }
       ],
       "e2e": [
@@ -15177,6 +15267,30 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.271.00",
+      "aliases": [
+        "7.271.0"
+      ],
+      "title": "7.268.00's (3h-S9) review follow-ups, tests only: a stale claim's pin is pinned as the one 404, and the S9 tests that alone catch three of its rules are registered.",
+      "source": {
+        "changelog": "7.271.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tests and CI tooling only: a new test file pins the MCP pin's stale claim, seven tests are registered under 7.268.00 (the claim and stored-workspace cases, the catalogue refusal, the three IAM cases), and scripts/mcp_gate.py gains the pin modules' floors; the rest is the CHANGELOG, the decision record, the version files and the CDK baseline's template hashes. No production code, route, stack or stored data changes, in any layer.",
+        "proposed_by": "voc-lead-3h/b4wland",
+        "reviewed_by": "voc-eval/186",
+        "reviewed_at": "e6235f5dd"
+      },
+      "uncertain": "the words \"tests only\" suggest no-behaviour: a reviewed decision lets it stand"
     }
   ]
 }

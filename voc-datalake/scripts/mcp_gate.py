@@ -238,9 +238,12 @@ MODULE_FLOORS: dict[str, int] = {
     'test_mcp_global_alarms': 14,
     'test_mcp_tokens_handler_mutation': 93,
     # 3h-S9 (7.268.00): a credential's pin in its own workspace, and a workspace credential only while it is active.
-    'test_mcp_credential_pin': 12,
-    'test_mcp_credential_pin_routes': 4,
+    # 7.271.00: the two raised to the tests they run (12 -> 24, 4 -> 5: half could go unseen).
+    'test_mcp_credential_pin': 24,
+    'test_mcp_credential_pin_routes': 5,
     'test_mcp_global_workspace_open': 18,
+    # 7.271.00: a stale claim's pin is the one 404 (S9's review follow-up).
+    'test_mcp_credential_pin_stale_claim': 1,
     'test_mcp_tokens_creator_index': 12,
     'test_mcp_tokens': 27,
     'test_mcp_tokens_mutation': 8,

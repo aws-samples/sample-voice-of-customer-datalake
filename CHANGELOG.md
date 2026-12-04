@@ -18,6 +18,44 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.271.00] - 2026-12-04
+
+7.268.00's (3h-S9) review follow-ups, tests only: a stale claim's pin is pinned as the one 404, and the S9 tests that
+alone catch three of its rules are registered. The number is provisional: the lead sets it at landing.
+
+### Tests
+
+- **A stale claim** (`lambda/shared/test/test_mcp_credential_pin_stale_claim.py`, new): a project's claim names
+  workspace B, where the maker is a member, but the project's `META` is not there (the claim outlived it). The pin
+  is the one 404 (`PIN_NOT_FOUND_CODE`), never `PIN_ELSEWHERE`, and B's own check ran. In
+  `shared/mcp_workspace_pin.py` `_viewable_where_it_lives`, B's check refusing it (NotFoundError) reads as not
+  viewable; the test is red with that NotFoundError read as viewable, which no registered 7.268.00 test caught (an
+  unregistered one, `test_a_member_of_the_other_workspace_who_cannot_view_the_project_gets_the_one_404`, does too).
+  The code already answers it (no change). A file of its own, reusing test_mcp_credential_pin.py's fixtures, so that
+  file's accepted cases keep their digests.
+- **Registered under 7.268.00** (each the only test that catches its rule broken, per the evaluator):
+  - `test_mcp_credential_pin.py` `test_a_claim_naming_no_workspace_reads_as_the_one_404` (a bad claim read as
+    viewable);
+  - `test_mcp_global_workspace_open.py` `test_a_blank_stored_workspace_is_never_open_and_reads_nothing` (a blank
+    stored workspace counted as open);
+  - `test_mcp_global_workspace_open.py`
+    `test_prompts_and_resources_are_refused_before_any_route_while_the_workspace_is_not_active[prompts/list]` (the
+    catalogue refusal removed; one case of the function);
+  - `lib/stacks/api-stack-mcp-global.test.ts`'s three new cases, which pin `global-mcp.ts`'s IAM rules: the
+    workspace status read, the project META and claim reads for a pin, and no Query, Scan or wildcard key for it.
+
+### Upgrade notes
+
+- None. No code, route, permission, table or setting changes: one test file new, the registry, this entry, the
+  version and the regenerated baseline.
+
+### Tenet check
+
+- **Held:** D8 (each workspace its own boundary) and 6 (least privilege): the pin's refusals that keep a project's
+  existence elsewhere hidden, and the MCP endpoints' IAM, are now pinned by registered tests.
+- 1-5, 7 and D1-D7 untouched.
+- **What it is not:** no behaviour change.
+
 ## [7.270.00] - 2026-12-04
 
 Tests and the eval only, no behaviour change: 7.266.00's review follow-ups. The eval scores a run with no page window
