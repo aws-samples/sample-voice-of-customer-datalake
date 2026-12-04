@@ -294,6 +294,18 @@ def run_check(table: Any, *, apply: bool, deployed: backfill.Writers, identity: 
                     switched_at=row['switched_at'], release=row['release'], applied_by=who, replaces=replaces)
 
 
+def error_code(error: BaseException) -> str:
+    """``_error_code``, for another operator script that reports S0's errors in S0's words (the migration's dry run)."""
+    return _error_code(error)
+
+
+def gap_check(table: Any, max_steps: int = MAX_STEPS) -> str | None:
+    """Step 5 alone, walked to its end: None when every live project is listed in ``PROJECT_IDS``, else the walk's
+    refusal, as ``run_check`` names it. For the migration's dry run on a deployment that switched already, whose
+    ``run_check`` stops at ``already_switched`` before the walk. Writes nothing."""
+    return _walk(table, {'steps': 0, 'listed': 0, MALFORMED_ID_COUNTER: 0}, max_steps)
+
+
 def summary(outcome: Mapping[str, Any]) -> str:
     """What the check found and what to do next, in a few lines."""
     lines = [str(outcome.get('status')) + (f" ({outcome['reason']})" if outcome.get('reason') else ''),

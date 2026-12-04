@@ -16604,6 +16604,130 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.286.00",
+      "aliases": [
+        "7.286.0"
+      ],
+      "title": "Slice 3h-M1a of the migration into default (docs/multi-workspace.md): the migration's dry run, its first part, voc-datalake/scripts/workspaces/migrate_default.py.",
+      "source": {
+        "changelog": "7.286.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_it_is_ready_only_when_every_check_passed_and_none_is_left_unbuilt",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/207",
+          "accepted_at": "44ba4ee03",
+          "digest": "a8adb553d86e7157f9650ac728d6f5d55ef57f100a8b56e46b7e45747c3cc145",
+          "verdict": "docs/test-verdicts/7.286.00/pytest-bf0e273c876d.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_today_it_refuses_on_every_precondition_it_cannot_check_yet_each_named",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/207",
+          "accepted_at": "44ba4ee03",
+          "digest": "a8adb553d86e7157f9650ac728d6f5d55ef57f100a8b56e46b7e45747c3cc145",
+          "verdict": "docs/test-verdicts/7.286.00/pytest-afbabd79cb7e.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_checkout_that_is_not_the_release_is_refused_and_its_code_checks_not_judged[a-dirty-checkout]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/207",
+          "accepted_at": "44ba4ee03",
+          "digest": "a8adb553d86e7157f9650ac728d6f5d55ef57f100a8b56e46b7e45747c3cc145",
+          "verdict": "docs/test-verdicts/7.286.00/pytest-4bc4a47d8496.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_deployment_that_switched_already_has_its_gap_check_walked_again[incomplete-False]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/207",
+          "accepted_at": "44ba4ee03",
+          "digest": "a8adb553d86e7157f9650ac728d6f5d55ef57f100a8b56e46b7e45747c3cc145",
+          "verdict": "docs/test-verdicts/7.286.00/pytest-414c5d9b6d73.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_an_aws_error_s0_caught_is_the_error_status_too_never_a_refusal",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/207",
+          "accepted_at": "44ba4ee03",
+          "digest": "a8adb553d86e7157f9650ac728d6f5d55ef57f100a8b56e46b7e45747c3cc145",
+          "verdict": "docs/test-verdicts/7.286.00/pytest-6cb5afa29653.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_failure_queue_not_found_refuses_even_with_every_queue_empty",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/207",
+          "accepted_at": "44ba4ee03",
+          "digest": "a8adb553d86e7157f9650ac728d6f5d55ef57f100a8b56e46b7e45747c3cc145",
+          "verdict": "docs/test-verdicts/7.286.00/pytest-f10361194403.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_declared_blocker_is_still_unbuilt",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/207",
+          "accepted_at": "44ba4ee03",
+          "digest": "a8adb553d86e7157f9650ac728d6f5d55ef57f100a8b56e46b7e45747c3cc145",
+          "verdict": "docs/test-verdicts/7.286.00/pytest-6bb432be80ca.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_main_reaches_s0s_write_path_as_a_dry_run_and_s0_passes_without_writing",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/207",
+          "accepted_at": "44ba4ee03",
+          "digest": "a8adb553d86e7157f9650ac728d6f5d55ef57f100a8b56e46b7e45747c3cc145",
+          "verdict": "docs/test-verdicts/7.286.00/pytest-f81b7be3be55.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_handler_imports_in_an_operators_shell_with_no_environment_set",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/207",
+          "accepted_at": "44ba4ee03",
+          "digest": "a8adb553d86e7157f9650ac728d6f5d55ef57f100a8b56e46b7e45747c3cc145",
+          "verdict": "docs/test-verdicts/7.286.00/pytest-f098a70fbcfa.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_s0s_gap_check_alone_walks_the_registry_and_writes_nothing",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/207",
+          "accepted_at": "44ba4ee03",
+          "digest": "a8adb553d86e7157f9650ac728d6f5d55ef57f100a8b56e46b7e45747c3cc145",
+          "verdict": "docs/test-verdicts/7.286.00/pytest-d05fd3a33142.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "No user flow: an operator script run with the operator's own credentials (as S0's switch_projects.py), never a route or a page, and it changes nothing. Its path end to end is the main tests over moto tables, a DynamoDB session refusing any write and S0's check driven to its write step as a dry run.",
+        "proposed_by": "voc-mp-d/author",
+        "reviewed_by": "voc-eval/207",
+        "reviewed_at": "44ba4ee03"
+      }
     }
   ]
 }

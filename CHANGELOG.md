@@ -18,6 +18,124 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.286.00] - 2026-12-04
+
+Slice 3h-M1a of the migration into `default` (docs/multi-workspace.md): **the migration's dry run, its first part**,
+`voc-datalake/scripts/workspaces/migrate_default.py`. It changes nothing: it checks the migration's preconditions on a
+deployment, names each one that fails, and is ready only when every one passed. Today it refuses, and its report is
+the list of what stands between the deployment and M2. The number is provisional: the lead sets it at landing.
+
+### Added
+
+- **The dry run** (an operator script, run with the operator's own credentials as S0's `switch_projects.py` is;
+  never a route). It reads only. Exit status as S0's: 0 ready, 1 refused (each reason named), 2 an AWS error or a
+  setup it cannot read (git, the handler, a table: named).
+  - **The deployment:** `--prefix` names its stacks as the deploy's `stackId` does (`{prefix}-VocCoreStack`, …):
+    the data path's four (core, ingestion, processing, API). The web search stack holds none of it and, deployed,
+    lives in us-east-1.
+  - **The release first:** the preconditions that are properties of the code are judged from the checkout it runs
+    in, so it requires the checkout clean (an untracked file counts) and every deployed function that carries
+    `APP_VERSION` on the checkout's version, read from the repo-root `package.json` CDK sets it from (functions
+    carrying none are counted, not judged: every function naming voc-aggregates carries it, a few others set it
+    themselves). Else refused, the code checks kept as "not judged" (`NOT_YET`, and the slug's "reserved" half).
+    **A limit:** the tie is the version, not the commit (no function carries one), so run it from the landed
+    release's own commit: a later commit on the same version would pass.
+  - **Checked:**
+    - 1: S0's check, as a dry run (`apply=False`: nothing written). On a deployment that switched already, whose
+      check stops before its walk, S0's gap check is walked again (`switch_projects.py` `gap_check`, new);
+    - 3: `NOT_YET`, imported from the checkout's `api/projects_handler.py` (it is built from calls);
+    - 4: `default` reserved, and its guard row `SLUG#default` absent;
+    - 5: no `PROJECT_ID#` claim, a key-only Scan bounded by `--max-pages` (past it that check refuses, never a
+      partial count; the others still report);
+    - 6 in part: every SQS queue of the stacks empty, in one sample (visible, in flight and delayed; SQS's approximate counts; a
+      message names no workspace, so any counts; each busy queue named as work in flight or a failure queue; a
+      count SQS leaves out refuses, never reads as empty), and the five failure queues every deployment has found
+      by their deployed names, as `lib/utils/naming.ts` `uniqueName` builds them (the prefix, the base, the account
+      and the region) (`FAILURE_QUEUES`, held to `lib/stacks/dlq-alarms.ts`);
+    - 9: the retention windows' platform row `stripped`.
+  - **Declared, refusing until their slices are built:** 2 (S1c's remaining readers), 3 (S12a's code), 7 (the
+    migration lock) and 8 (the erasure reaching a `migrating` workspace). A test holds three to the code that shows
+    them unbuilt (`RESOLVE` off, no `shared/migration_lock.py`, `jobs/retention/exports.py`'s check false for
+    `migrating`), so the slice that builds one must remove its entry; 2 only to the design's own record of S1c's
+    remaining readers ("Left of S1c-c's guard"), since no code lists them yet.
+  - **Not checked yet, each refusing as "not checked yet: M1b":** the families' counts, the S3 prefixes, the members,
+    the tokens and grants, the review links and forms that need a route, the webhook senders, the public senders'
+    retry windows, and, under precondition 6, the rest of quiescence (jobs, runs, executions, the import bucket), the
+    queues sampled again over a bounded wait (the design's `--wait`: on a live deployment the work queues are
+    briefly busy), and the schedules; and the freeze estimate. So it never reports ready on a check it does not
+    make.
+  - **The report:** `--report <path>` (default `~/voc-migrate-reports/migrate-default-m1-<time>.json`, outside the
+    checkout, so a report never dirties the tree the next run checks), written on every outcome (an error's too),
+    and a summary on stdout. It holds counts, project and workspace ids, the region, the stacks and the checkout's
+    commit: no account (a queue's name is shown with `<account>` in its place), no name, no content, no
+    environment value but `APP_VERSION`. An error is named by the dry
+    run's own words (a stack it cannot read is named, with "check --prefix and the credentials") or by its type
+    alone, never a message that may carry a path.
+- **S0's script** (`scripts/projects/switch_projects.py`) gains two public functions the dry run uses, `gap_check`
+  (its step 5 alone, writing nothing) and `error_code`. S0's own check is unchanged.
+- **What it reports today:** refused, on `NOT_YET` (the 3h-S3c, S4, S6 and S7 routes), the four declared blockers and
+  M1b's checks, plus whatever the deployment's data shows.
+
+### Upgrade notes
+
+- None for a deployment: no route, stack, permission, table or setting changes. The operator's credentials need,
+  read-only: CloudFormation `ListStackResources`; Lambda
+  `GetFunctionConfiguration` (its whole environment is returned; only `APP_VERSION` is kept); DynamoDB `GetItem`,
+  `Scan`, `Query` and `BatchGetItem` on voc-projects (and its `gsi1-by-type` index, S0's walk), `GetItem` on
+  voc-workspaces and voc-aggregates; SQS `GetQueueAttributes`; STS `GetCallerIdentity`. It must run from a clean
+  checkout of the deployed release.
+- **Scale:** one Scan of all of voc-projects (projected to its keys and filtered to claims: the projection limits
+  what comes back, not the read capacity used), S0's walk of the live projects, a few GetItems, one call per queue
+  and one per function. An operator run, never a route; its page caps bound it. Each run leaves one report file in
+  `~/voc-migrate-reports/`; nothing removes them.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_default_script.py` (new), the decision over injected readers and the readers
+  against moto or stubs:
+  - ready only when every check passed and none is declared or unbuilt;
+  - today refused on each declared and unbuilt check, each named, with its precondition;
+  - each failed precondition named with what it found (S0, the slug, the claims, a queue, the retention row
+    written or absent, the slug not reserved), and `NOT_YET`'s routes;
+  - a checkout that is not the release (an older function, no version at all, a dirty tree) is refused, its code
+    check kept as not judged, the data checks still run;
+  - a deployment that switched already has S0's gap check walked again (passing or refusing on it); S0's
+    `gap_check` itself, over a real backfilled table, passes with every live project listed and answers
+    `incomplete` on one PROJECT_IDS does not list, writing nothing;
+  - an AWS error, and one S0 caught, is the error status (exit 2), never a refusal;
+  - a bound reached refuses that check and keeps every other;
+  - a failure queue not found refuses even with every queue empty (a name that only starts the same is not it; a
+    prefixed one is); a busy queue is named as work or a failure queue; the names held to `dlq-alarms.ts`;
+  - each declared blocker held to what shows it unbuilt (8: `jobs/retention/exports.py`'s own check);
+  - `NOT_YET` is the handler's own map; a handler without one is an error, never a pass; **the handler imports in
+    an operator's shell with no environment set** (a subprocess with a cleared environment);
+  - the readers: the slug guard row, the claims over every page and only claims, the page cap, the retention row,
+    the tables by logical id, a queue's three counts, each function's `APP_VERSION`, the stacks' prefix, S0's
+    gap check writing nothing;
+  - **`main` end to end**, a fake session over moto tables, each holding the one row its reader looks for, whose
+    DynamoDB refuses any write (a botocore hook, itself tested): S0's own check runs as a dry run over its
+    backfilled table, its writers asked of the prefixed API stack (their read stubbed); every stack read is
+    prefixed; no client method but a read is called on the stubbed clients (their top-level calls); the report
+    names the stacks, the region and the commit, and each check answers from its own
+    table; on a deployment that switched already, S0's gap check is walked again through `main`; and with S0's
+    writers ready, S0's check runs to its end, where `apply=True` would write the switch row (the guard raises and
+    the test fails: checked), and passes writing nothing;
+  - the queues by their deployed names (a bare base, a name that only starts the same, another deployment's: not
+    found; this deployment's: found); a count SQS left out refuses; the clean-checkout read of git, an untracked
+    file dirty;
+  - the default report is outside the checkout; a setup it cannot read leaves a report and exits 2, named in the
+    dry run's words or by its type alone.
+
+### Tenet check
+
+- **Advanced:** D8 (each workspace its own boundary) and D5 (data never removed but by law): the migration's path
+  starts with a step that changes nothing and says plainly what is not ready.
+- **Held:** 6 (least privilege): read-only, the operator's own credentials; no secret value is reported (each
+  function's environment is returned by its read and dropped but `APP_VERSION`); its report holds no person's data
+  and no account. 7: no deployed cost.
+- 1-5 and D1-D4, D6, D7 untouched.
+- **What it is not:** not M1 whole (M1b adds the counts and the rest), and nothing is moved, created or locked.
+
 ## [7.285.00] - 2026-12-04
 
 A person id is an administrator's to send: anyone else's members add, project link or ask that names one is refused
