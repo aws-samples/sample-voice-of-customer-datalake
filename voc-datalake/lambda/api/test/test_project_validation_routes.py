@@ -119,7 +119,7 @@ def call(tables, api_gateway_event, lambda_context):
 def _criteria(tables, *texts: str) -> list[dict]:
     criteria = pv.validated_criteria([{'text': text} for text in texts])
     pv.update_block(tables.projects, PROJECT, lambda _s: {'criteria': criteria}, actor={'sub': 's', 'kind': 'user'},
-                    reason='seed')
+                    reason='seed', workspace=None)
     return criteria
 
 
@@ -163,7 +163,7 @@ class TestCriteria:
         reply = json.dumps({'criteria': [{'text': 'Finding an invoice takes under a minute'}, {'text': ''}]})
         with patch('shared.validation_ai.converse', return_value=reply) as model:
             result = routes._criteria_work({'project_id': PROJECT, 'prd_document_id': 'prd_1',
-                                            'actor': {'sub': 'editor-sub', 'kind': 'user'}})
+                                            'actor': {'sub': 'editor-sub', 'kind': 'user'}}, None)
         assert '<document>' in model.call_args.kwargs['prompt']
         assert [c['text'] for c in result['validation']['criteria']] == ['Finding an invoice takes under a minute']
         assert (tables.block()['reason'], tables.block()['prd_document_id']) == (pv.REASON_CRITERIA_EXTRACTED, 'prd_1')
@@ -205,7 +205,7 @@ class TestThePlan:
         with patch('shared.validation_ai.converse', return_value=reply) as model:
             result = routes._plan_work({'project_id': PROJECT, 'prototype_document_id': DOC,
                                         'persona_ids': ['persona_1'], 'actor': {'sub': 'editor-sub', 'kind': 'user'},
-                                        'methodology': {'step': 'validation'}})
+                                        'methodology': {'step': 'validation'}}, None)
         assert 'March invoice' in model.call_args.kwargs['prompt'], 'the outline reaches the model'
         document = tables.document(result['document_id'])
         assert document['plan']['tasks'] == [{'text': 'Find the March invoice', 'success': 'It opens'}]
@@ -267,12 +267,12 @@ class TestTheCard:
         revision = tables.block()['revision']
         real_read, reads = pv.read_meta, []
 
-        def read_then_a_job_finishes(table: Any, project_id: str) -> dict:
-            meta = real_read(table, project_id)
+        def read_then_a_job_finishes(table: Any, project_id: str, *, workspace: Any) -> dict:
+            meta = real_read(table, project_id, workspace=workspace)
             reads.append(project_id)
             if len(reads) == 1:  # the save's own read: a job finishing writes the block just after it
                 pv.update_block(tables.projects, PROJECT, lambda _s: {'run_document_id': 'doc_run'},
-                                actor={'sub': 'job', 'kind': 'user'}, reason='seed')
+                                actor={'sub': 'job', 'kind': 'user'}, reason='seed', workspace=None)
             return meta
 
         with patch.object(pv, 'read_meta', side_effect=read_then_a_job_finishes):
@@ -346,7 +346,7 @@ class TestSyntheticAndReal:
         reply = json.dumps({'tasks': [{'id': task['id'], 'outcome': 'completed', 'note': 'Easy'}],
                             'criteria': [{'id': criterion['id'], 'rating': 5, 'note': 'Yes'}], 'summary': 'Fine'})
         with patch('shared.validation_ai.converse', side_effect=[reply, 'not json']):
-            result = routes._synthetic_work({**config, 'actor': {'sub': 'editor-sub', 'kind': 'user'}})
+            result = routes._synthetic_work({**config, 'actor': {'sub': 'editor-sub', 'kind': 'user'}}, None)
         document = tables.document(result['document_id'])
         assert (document['document_type'], document['synthetic'], result['personas']) == ('validation_run', True, 1)
         assert document['content'].startswith('# Synthetic validation run\n\n> Synthetic:')
@@ -371,7 +371,7 @@ class TestSyntheticAndReal:
         assert body['methodology']['step'] == 'validation'
         config = call.started.args[2]
         with patch('shared.validation_ai.converse', side_effect=_restating_model) as model:
-            result = routes._report_work({**config, 'actor': {'sub': 'editor-sub', 'kind': 'user'}})
+            result = routes._report_work({**config, 'actor': {'sub': 'editor-sub', 'kind': 'user'}}, None)
         assert 'An export button' not in model.call_args.kwargs['prompt']
         assert 'missing' not in validation_ai._SUMMARY_SYSTEM
         document = tables.document(result['document_id'])
@@ -394,7 +394,8 @@ class TestSyntheticAndReal:
         assert (status, len(view['real']['missing']), view['real']['missing_count']) == (200, 10, 37)
         call(EDITOR, 'POST', f'{BASE}/report', {})
         with patch('shared.validation_ai.converse', side_effect=_restating_model) as model:
-            result = routes._report_work({**call.started.args[2], 'actor': {'sub': 'editor-sub', 'kind': 'user'}})
+            result = routes._report_work({**call.started.args[2], 'actor': {'sub': 'editor-sub', 'kind': 'user'}},
+                                         None)
         assert 'Testers who said what was missing: 37' in model.call_args.kwargs['prompt']
         assert tables.document(result['document_id'])['report']['missing_count'] == 37
 
@@ -403,7 +404,7 @@ class TestSyntheticAndReal:
         _answer(tables, 'f1', {f'q_vc_{criterion["id"]}': 5}, '2026-11-20T10:00:00Z')
         with patch('shared.validation_ai.converse', return_value=''):
             result = routes._report_work({'project_id': PROJECT, 'actor': {'sub': 'x', 'kind': 'user'},
-                                          'category_scope': {'all': False, 'categories': ['other']}})
+                                          'category_scope': {'all': False, 'categories': ['other']}}, None)
         assert tables.document(result['document_id'])['report']['responses'] == 0
 
 

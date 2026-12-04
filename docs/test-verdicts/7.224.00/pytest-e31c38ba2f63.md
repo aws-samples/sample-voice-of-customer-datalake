@@ -1,12 +1,12 @@
 ---
 item: 7.224.00
 test: voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_every_call_passes_its_workspace
-digest: c656da8e0646448cf4a7d6a6e8665fad254bc233f1a041d7c3a090da170620da
+digest: 9723c80e63afd91561caaf962c5402db3943b6de25cc55c3450284b78975bf07
 verdict: ACCEPT
-evaluator: voc-eval/217
+evaluator: voc-eval/222
 author: voc-mp-c/author
-sha: 8d7e16989
-tree: fdd2f84478cbfc775e56a5a088f98b3e35b7754d
+sha: 5ab4a9878
+tree: 1b1d6f80e7f58a0fa0869cabc8b8083abe34a2af
 checks:
   tests_item: true
   real_path: true
@@ -52,12 +52,12 @@ diff --git a/voc-datalake/lambda/shared/onboarding.py b/voc-datalake/lambda/shar
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py F      [100%]
-voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:734: in test_every_call_passes_its_workspace
+voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:722: in test_every_call_passes_its_workspace
 E   AssertionError: a project store is called without its scope: pass `workspace=` (None for the deployment, the resolved scope in a workspace): 1 calls
 E     lambda/shared/onboarding.py:260: shared.company_context.get_my_context is called without workspace=
 E   assert not ['lambda/shared/onboarding.py:260: shared.company_context.get_my_context is called without workspace=']
 FAILED voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_every_call_passes_its_workspace
-========================= 1 failed, 1 warning in 7.62s =========================
+========================= 1 failed, 1 warning in 7.76s =========================
 ```
 
 ## Green
@@ -73,13 +73,13 @@ voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-========================= 1 passed, 1 warning in 7.81s =========================
+========================= 1 passed, 1 warning in 7.57s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-========================= 1 passed, 1 warning in 7.76s =========================
+========================= 1 passed, 1 warning in 7.95s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -101,3 +101,4 @@ voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
 - **Re-recorded** by voc-eval/194 on voc-lead's carry of the email probes as 7.276.00 (tree 74215924, at 33fa45225): its file or one it imports changed (the participants routes' non-administrator answers, and the guard's ratchet for participants_routes.py 25 -> 26), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/208 on voc-lead's carry of voc-mp-e's ask cancel, delete and dry run as 7.287.00 (tree 98e55fcb, at 8c628a660): its file or one it imports changed (the asks' new routes and the guard's ratchets), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/217 on voc-lead's carry of voc-mp-e's list ownership as 7.292.00 (tree fdd2f844, at 8d7e16989): voc-lead's landing fix moved the link's and the person's create list check into `participants_access.own_lists` and its keyword-ratchet count, which moved its file or the code under it. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/222 on voc-lead's carry of voc-mp-h's voice and Validate slices (7.295.00, 7.296.00; tree 1b1d6f80, at 5ab4a9878): its file changed (the ratchet's counts for the voice and Validate modules), which moved its digest. The Break, Red and Green above are this run's.

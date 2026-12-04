@@ -34,6 +34,7 @@ from shared.project_validation import (
 )
 from shared.project_writes import create_counted_project_child
 from shared.validation_ai import OUTCOMES
+from shared.ws_repo import WorkspaceScope
 
 MAX_TITLE_CHARS: Final = 200
 _STATUS_WORDS: Final = {MET: 'Met', NOT_MET: 'Not met', NOT_ENOUGH_DATA: 'Not enough data'}
@@ -149,8 +150,9 @@ def render_report(project_name: str, results: Sequence[Mapping[str, Any]], repor
 
 
 def create_document(table: Any, project_id: str, document_type: str, title: str, content: str,
-                    fields: Mapping[str, Any], *, creator_sub: str) -> dict[str, Any]:
-    """Put one Validate document (``DOC#``) and count it on the project; the row. A run is always synthetic."""
+                    fields: Mapping[str, Any], *, creator_sub: str, workspace: WorkspaceScope | None) -> dict[str, Any]:
+    """Put one Validate document (``DOC#``) in ``workspace``'s project and count it there; the row. A run is always
+    synthetic."""
     now_dt = datetime.now(UTC)
     now = now_dt.isoformat()
     extra = to_dynamo(dict(fields))
@@ -162,8 +164,8 @@ def create_document(table: Any, project_id: str, document_type: str, title: str,
         raise ValueError(f'not a Validate document type: {document_type}')
 
     def build(doc_id: str) -> dict[str, Any]:
-        return {**document_keys(project_id, f'DOC#{doc_id}', now, workspace=None), 'document_id': doc_id,
+        return {**document_keys(project_id, f'DOC#{doc_id}', now, workspace=workspace), 'document_id': doc_id,
                 'document_type': document_type, 'title': title[:MAX_TITLE_CHARS], 'content': content,
                 'created_at': now, 'updated_at': now, 'created_by_sub': creator_sub, **extra}
 
-    return create_counted_project_child(table, project_id, 'doc', build, now=now_dt, workspace=None)
+    return create_counted_project_child(table, project_id, 'doc', build, now=now_dt, workspace=workspace)

@@ -589,12 +589,11 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # through shared/feedback_partitions.py, as the project's own), and the caller's category access row.
     'lambda/shared/persona_grounding_routes.py': (3, {'get_aggregates_table': 1, 'get_feedback_table': 1,
                                                       'get_projects_table': 1}),
-    # 7.68.00: the Validate step's routes read the deployment's projects, its pin forms and their answers.
-    # 3h-S1b: +1 accessor call, the validation assists' start (`assist_jobs.start`).
+    # 7.68.00: the Validate step's routes read the projects, the pin forms and their answers. Since 3h-S3c every
+    # project read and the assists' start take the request's or the job's scope (the routes' 3 accessor calls and
+    # validation_documents.py's 1 left; the pin forms stay the deployment's until 3h-S7).
     'lambda/shared/project_validation_routes.py': (3, {'get_aggregates_table': 1, 'get_feedback_table': 1,
-                                                       'get_projects_table': 1,
-                                                       'project accessor(workspace=None)': 3}),
-    'lambda/shared/validation_documents.py': (3, {'project accessor(workspace=None)': 1}),
+                                                       'get_projects_table': 1}),
     'lambda/shared/library_worker.py': (3, {'get_projects_table': 1}),
     # The Product tab's sources (7.104.00, docs/project-workspace.md): their store (every key takes the workspace; a
     # workspace's since 7.106.00, 3h-S3b, behind the projects seam): the projects table, a source's text put at its

@@ -373,6 +373,15 @@ JOB_WORK_ROUTES: Final = frozenset({
 #: deployment's), the job row is there and the worker's event (or the research state machine's input) names the
 #: workspace; the persona generator and the research steps run there, and so does research's synchronous fallback.
 PERSONA_RESEARCH_ROUTES: Final = frozenset({('POST', f'{_P}/personas/generate'), ('POST', f'{_P}/research')})
+#: The Validate step (3h-S3c, shared/project_validation_routes.py): the view, the criteria (a job, or by hand), the plan
+#: (a job, or a blank one), the synthetic run and the report. The project's META and its block, its PRDs, personas,
+#: prototypes and documents are the request's scope's; the four jobs run in their job's workspace; the testers' card
+#: (`PUT …/validation/form`) waits in NOT_YET with the prototypes (3h-S7), and a workspace block naming a pin form is
+#: refused by name.
+VALIDATION_ROUTES: Final = frozenset({
+    ('GET', f'{_P}/validation'), ('POST', f'{_P}/validation/criteria'), ('PUT', f'{_P}/validation/criteria'),
+    ('POST', f'{_P}/validation/plan'), ('POST', f'{_P}/validation/synthetic'), ('POST', f'{_P}/validation/report'),
+})
 #: The voice sessions (3h-S3c, the voice; shared/voice_session_routes.py): a persona's four routes, the product
 #: interview's four and the month's usage. The project's rows (the persona, the pointer, the evidence pack under the
 #: workspace's categories and restricted sources, the product form and sources) and the transcript's job and what it
@@ -403,6 +412,7 @@ THREADED_FAMILIES: Final[dict[str, frozenset[tuple[str, str]]]] = {
     'test_job_work_routes_workspace.py': JOB_WORK_ROUTES,
     'test_persona_research_routes_workspace.py': PERSONA_RESEARCH_ROUTES,
     'test_voice_routes_workspace.py': VOICE_ROUTES,
+    'test_validation_routes_workspace.py': VALIDATION_ROUTES,
 }
 
 #: The routes that act in the request's workspace (3h-S3a; the product routes since 3h-S3b, the decisions, the
@@ -428,17 +438,16 @@ def _family(slice_id: str, *routes: tuple[str, str]) -> dict[tuple[str, str], st
 #: workspace each is refused by name before any project row is read (``_request_scope_of``), never served from the
 #: deployment's rows; the flip (3h-S12) needs this map empty.
 NOT_YET: Final[dict[tuple[str, str], str]] = {
-    # The company persona library, the persona copy and the validation (the voice has left: VOICE_ROUTES).
+    # The company persona library and the persona copy (the voice and the Validate step have left: VOICE_ROUTES,
+    # VALIDATION_ROUTES).
     **_family('3h-S3c', ('GET', '/company-personas'), ('POST', '/company-personas/generate'),
               ('POST', '/company-personas/import'), ('GET', '/company-personas/jobs'),
               ('GET', '/company-personas/jobs/<job_id>'), ('PUT', '/company-personas/<persona_id>'),
               ('DELETE', '/company-personas/<persona_id>'), ('POST', '/company-personas/<persona_id>/notes'),
               ('POST', '/company-personas/<persona_id>/regenerate-avatar'),
-              ('POST', f'{_PERSONA}/promote'), ('GET', f'{_P}/personas/copy-sources'), ('POST', f'{_P}/personas/copy'),
-              ('GET', f'{_P}/validation'), ('POST', f'{_P}/validation/criteria'),
-              ('PUT', f'{_P}/validation/criteria'), ('POST', f'{_P}/validation/plan'),
-              ('POST', f'{_P}/validation/synthetic'), ('PUT', f'{_P}/validation/form'),
-              ('POST', f'{_P}/validation/report')),
+              ('POST', f'{_PERSONA}/promote'), ('GET', f'{_P}/personas/copy-sources'), ('POST', f'{_P}/personas/copy')),
+    # The Validate step's testers' card: it writes the prototype's own pin form, which moves with the prototypes.
+    **_family('3h-S7', ('PUT', f'{_P}/validation/form')),
     # The project's delete (part 2: its review links, comments and jobs go with it).
     **_family('3h-S4', ('DELETE', _P)),
     # The avatars.

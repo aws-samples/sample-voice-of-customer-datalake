@@ -21,7 +21,15 @@ PRD) is reported in the ``methodology`` block, never refused (owner decision, 7.
 nothing to work on (no criteria to plan from, no prototype to run on).
 
 Real results are read as the caller (their category and source access: ``category_gate``), the report's as its
-starter (their scope stored in the job's config). Projects are the deployment's (docs/multi-workspace.md, phase 3).
+starter (their scope stored in the job's config).
+
+Every route takes the request's scope (shared/project_request_scope.py ``held_scope``; 3h-S3c, the Validate step):
+the project's META and its block, its PRDs, personas, prototypes and documents, and the caller's category scope
+against the workspace's categories and restricted sources; each job starts in it and runs in its job's workspace
+(``ASSIST_WORK``: ``per_workspace``, ``in_scope``). The testers' card (``PUT …/validation/form``) writes the
+prototype's pin form, the deployment's until the prototypes move (3h-S7), so that route waits in the handler's
+``NOT_YET``, and a workspace's block that names a pin form is refused by name (``_form``); a prototype's HTML is the
+prototype store's, which refuses a workspace by name until then.
 """
 from __future__ import annotations
 
@@ -33,7 +41,7 @@ from typing import Any, Final
 from aws_lambda_powertools.event_handler import Response, content_types
 from aws_lambda_powertools.event_handler.api_gateway import Router
 
-from shared import assist_jobs, category_access, category_gate, methodology
+from shared import assist_jobs, category_access, category_gate, methodology, project_request_scope
 from shared import forms_v2 as fv2
 from shared import project_validation as pv
 from shared import prototype_validation as proto
@@ -45,7 +53,7 @@ from shared.delete_audit import actor_from_event
 from shared.dynamo_values import plain
 from shared.exceptions import ConflictError, NotFoundError, ValidationError
 from shared.logging import tracer
-from shared.project_keys import project_pk
+from shared.project_keys import PROTOTYPE_BUILDER_STORE, project_pk, require_deployment
 from shared.project_tables import iter_project_rows
 from shared.prototype_outline import outline_of
 from shared.prototype_pins import pin_form_id
@@ -53,6 +61,7 @@ from shared.prototype_versions import version_html
 from shared.prototype_walkthrough import extract_steps
 from shared.request_body import json_object_body
 from shared.tables import configured_table, get_aggregates_table, get_feedback_table, get_projects_table
+from shared.ws_repo import WorkspaceScope
 
 app = Router()
 
@@ -85,19 +94,25 @@ def _forms() -> Any:
     return configured_table(get_aggregates_table(), 'Aggregates')
 
 
+def _workspace() -> WorkspaceScope | None:
+    """The request's workspace, as the projects API's middleware resolved it (None: the deployment's)."""
+    return project_request_scope.held_scope(app.context).workspace
+
+
 def _scope() -> category_access.CategoryScope:
-    """The caller's category and source access (a restricted caller's row read once a request)."""
-    return category_gate.scope_for_event(app.current_event.raw_event, _forms(), workspace=None)
+    """The caller's category and source access against the request's workspace's categories and restricted sources
+    (a restricted caller's row read once a request)."""
+    return category_gate.scope_for_event(app.current_event.raw_event, _forms(), workspace=_workspace())
 
 
 def _actor() -> dict[str, str]:
     return actor_from_event(app.current_event.raw_event)
 
 
-def _rows(table: Any, project_id: str) -> list[dict[str, Any]]:
+def _rows(table: Any, project_id: str, *, workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
     names = {f'#f{i}': name for i, name in enumerate(_ROW_FIELDS)}
     return list(iter_project_rows(table, project_id, ProjectionExpression=', '.join(names),
-                                  ExpressionAttributeNames=names, ConsistentRead=True, workspace=None))
+                                  ExpressionAttributeNames=names, ConsistentRead=True, workspace=workspace))
 
 
 def _newest(rows: Sequence[Mapping[str, Any]], prefix: str) -> str | None:
@@ -106,8 +121,9 @@ def _newest(rows: Sequence[Mapping[str, Any]], prefix: str) -> str | None:
     return str(newest['document_id']) if newest else None
 
 
-def _row(table: Any, project_id: str, sort_key: str, missing: str) -> dict[str, Any]:
-    item = table.get_item(Key={'pk': project_pk(project_id, workspace=None), 'sk': sort_key},
+def _row(table: Any, project_id: str, sort_key: str, missing: str, *, workspace: WorkspaceScope | None
+         ) -> dict[str, Any]:
+    item = table.get_item(Key={'pk': project_pk(project_id, workspace=workspace), 'sk': sort_key},
                           ConsistentRead=True).get('Item')
     if not item:
         raise NotFoundError(missing)
@@ -133,29 +149,34 @@ def _language(body: Mapping[str, Any], key: str = 'response_language') -> str | 
 
 
 def _accepted(project_id: str, job_type: str, config: dict[str, Any], **extra: Any) -> Response:
-    """Record the assist and hand it to the worker: 202 ``{success, job_id, status, …extra}``."""
-    started = assist_jobs.start(project_pk(project_id, workspace=None), job_type, {**config, 'project_id': project_id,
-                                                                   'actor': _actor()},
+    """Record the assist in the request's scope and hand it to the worker (its event naming the resolved workspace):
+    202 ``{success, job_id, status, …extra}``."""
+    scope = project_request_scope.held_scope(app.context)
+    started = assist_jobs.start(project_pk(project_id, workspace=scope.workspace), job_type,
+                                {**config, 'project_id': project_id, 'actor': _actor()},
                                 worker_function=assist_jobs.worker_function(), initiated_by=_actor()['sub'],
-                                project_id=project_id, workspace=None)
+                                project_id=project_id, workspace=scope.context)
     return Response(status_code=202, content_type=content_types.APPLICATION_JSON,
                     body=json.dumps({**started, **extra}, default=decimal_default))
 
 
-def _prototype_screens(table: Any, project_id: str, document_id: str) -> tuple[dict[str, Any], list[dict]]:
-    """The prototype version's outline and walkthrough (what anyone who opens it sees, never its pins)."""
-    row = _row(table, project_id, f'PROTOTYPE#{document_id}', 'Prototype not found')
-    html = version_html(get_s3_client(), os.environ.get('RAW_DATA_BUCKET', ''), project_id, row, workspace=None)
+def _prototype_screens(table: Any, project_id: str, document_id: str, *, workspace: WorkspaceScope | None
+                       ) -> tuple[dict[str, Any], list[dict]]:
+    """The prototype version's outline and walkthrough (what anyone who opens it sees, never its pins); in a
+    workspace the prototype store refuses by name until the prototypes move (3h-S7)."""
+    row = _row(table, project_id, f'PROTOTYPE#{document_id}', 'Prototype not found', workspace=workspace)
+    html = version_html(get_s3_client(), os.environ.get('RAW_DATA_BUCKET', ''), project_id, row, workspace=workspace)
     return outline_of(html), extract_steps(html)
 
 
 # ── GET: status and results ─────────────────────────────────────────────────────────────────────────────────
 
-def _run_figures(table: Any, project_id: str, run_id: object) -> dict[str, Any] | None:
+def _run_figures(table: Any, project_id: str, run_id: object, *, workspace: WorkspaceScope | None
+                 ) -> dict[str, Any] | None:
     """The latest synthetic run's figures (labelled ``synthetic``), None without one."""
     if not isinstance(run_id, str) or not run_id:
         return None
-    item = table.get_item(Key={'pk': project_pk(project_id, workspace=None), 'sk': f'DOC#{run_id}'},
+    item = table.get_item(Key={'pk': project_pk(project_id, workspace=workspace), 'sk': f'DOC#{run_id}'},
                           ConsistentRead=True).get('Item')
     run = plain(item.get('run')) if item and isinstance(item.get('run'), Mapping) else None
     if not run:
@@ -176,11 +197,15 @@ def _real(form: Mapping[str, Any] | None, block: Mapping[str, Any], scope: categ
                               block.get('tasks') or [], block.get('criteria') or [])
 
 
-def _form(block: Mapping[str, Any]) -> dict[str, Any] | None:
-    """The card's pin form, None before it was saved or once the form is gone (deleted on the Feedback forms page)."""
+def _form(block: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> dict[str, Any] | None:
+    """The card's pin form, None before it was saved or once the form is gone (deleted on the Feedback forms page).
+    The pin forms are the deployment's until the prototypes move (3h-S7): a workspace's block holds no card yet (its
+    ``PUT …/validation/form`` waits in the handler's ``NOT_YET``), and one that names a form is refused by name
+    (``NotPerWorkspaceError``) rather than read or hidden, so 3h-S7 must lift this when its pin forms move."""
     form_id = block.get('form_id')
     if not isinstance(form_id, str) or not form_id:
         return None
+    require_deployment(workspace, PROTOTYPE_BUILDER_STORE)
     try:
         return proto.read_pin_form(_forms(), form_id)
     except NotFoundError:
@@ -208,12 +233,12 @@ def _form_view(form: Mapping[str, Any] | None, block: Mapping[str, Any],
 
 
 def results(table: Any, project_id: str, meta: Mapping[str, Any], scope: category_access.CategoryScope,
-            rows: Sequence[Mapping[str, Any]]) -> tuple[dict[str, Any], list[str]]:
-    """The Validation tab's whole view (and the report's figures), and the real responses' feedback ids. ``rows``: the
-    project's rows (``_rows``)."""
+            rows: Sequence[Mapping[str, Any]], *, workspace: WorkspaceScope | None) -> tuple[dict[str, Any], list[str]]:
+    """The Validation tab's whole view (and the report's figures) in ``workspace``, and the real responses' feedback
+    ids. ``rows``: the project's rows (``_rows``)."""
     block = pv.block_of(meta)
-    form = _form(block)
-    synthetic = _run_figures(table, project_id, block.get('run_document_id'))
+    form = _form(block, workspace=workspace)
+    synthetic = _run_figures(table, project_id, block.get('run_document_id'), workspace=workspace)
     real = _real(form, block, scope)
     feedback_ids = list((real or {}).get('feedback_ids') or [])
     criteria = pv.criteria_results(block.get('criteria') or [], real, synthetic)
@@ -229,11 +254,11 @@ def results(table: Any, project_id: str, meta: Mapping[str, Any], scope: categor
 @app.get("/projects/<project_id>/validation")
 @tracer.capture_method
 def get_validation(project_id: str) -> dict[str, Any]:
-    table = _projects()
-    meta = pv.read_meta(table, project_id)
+    table, workspace = _projects(), _workspace()
+    meta = pv.read_meta(table, project_id, workspace=workspace)
     scope = _scope()
-    rows = _rows(table, project_id)
-    view, _feedback_ids = results(table, project_id, meta, scope, rows)
+    rows = _rows(table, project_id, workspace=workspace)
+    view, _feedback_ids = results(table, project_id, meta, scope, rows, workspace=workspace)
     return {'success': True, **view, 'methodology': methodology.assess('validation', rows)}
 
 
@@ -244,8 +269,8 @@ def get_validation(project_id: str) -> dict[str, Any]:
 def extract_validation_criteria(project_id: str):
     """Parse the PRD's Success Metrics into criteria (an assist job that saves them): once, unless ``replace``."""
     body = json_object_body(app)
-    table = _projects()
-    block = pv.block_of(pv.read_meta(table, project_id))
+    table, workspace = _projects(), _workspace()
+    block = pv.block_of(pv.read_meta(table, project_id, workspace=workspace))
     if block.get('criteria') and body.get('replace') is not True:
         raise ConflictError('This project already has success criteria: edit them, or ask again with replace',
                             code='criteria_exist')
@@ -253,21 +278,21 @@ def extract_validation_criteria(project_id: str):
     if prd_id is not None:
         if not isinstance(prd_id, str):
             raise ValidationError('prd_document_id must be a document id')
-        _row(table, project_id, f'PRD#{prd_id}', 'PRD not found')
+        _row(table, project_id, f'PRD#{prd_id}', 'PRD not found', workspace=workspace)
     else:
-        prd_id = _newest(_rows(table, project_id), 'PRD#')
+        prd_id = _newest(_rows(table, project_id, workspace=workspace), 'PRD#')
     if not prd_id:
         raise ValidationError(NO_PRD)
     return _accepted(project_id, ASSIST_CRITERIA, {'prd_document_id': prd_id, 'response_language': _language(body)})
 
 
-def _criteria_work(config: dict[str, Any]) -> dict[str, Any]:
+def _criteria_work(config: dict[str, Any], workspace: WorkspaceScope | None) -> dict[str, Any]:
     table = _projects()
     project_id, prd_id = config['project_id'], config['prd_document_id']
-    prd = _row(table, project_id, f'PRD#{prd_id}', 'PRD not found')
+    prd = _row(table, project_id, f'PRD#{prd_id}', 'PRD not found', workspace=workspace)
     criteria = ai.extract_criteria(str(prd.get('content') or ''), language=config.get('response_language'))
     block = pv.update_block(table, project_id, lambda _stored: {'criteria': criteria, 'prd_document_id': prd_id},
-                            actor=config['actor'], reason=pv.REASON_CRITERIA_EXTRACTED)
+                            actor=config['actor'], reason=pv.REASON_CRITERIA_EXTRACTED, workspace=workspace)
     return {'validation': block}
 
 
@@ -277,7 +302,7 @@ def save_validation_criteria(project_id: str) -> dict[str, Any]:
     body = json_object_body(app)
     criteria = pv.validated_criteria(body.get('criteria'))
     block = pv.update_block(_projects(), project_id, lambda _stored: {'criteria': criteria}, actor=_actor(),
-                            reason=pv.REASON_CRITERIA_EDITED,
+                            reason=pv.REASON_CRITERIA_EDITED, workspace=_workspace(),
                             expected_revision=pv.validated_expected_revision(body.get('expected_revision')))
     return {'success': True, 'validation': block}
 
@@ -300,10 +325,10 @@ def write_validation_plan(project_id: str):
     mode = body.get('mode', 'ai')
     if mode not in PLAN_MODES:
         raise ValidationError(f'mode must be one of: {", ".join(PLAN_MODES)}')
-    table = _projects()
-    meta = pv.read_meta(table, project_id)
+    table, workspace = _projects(), _workspace()
+    meta = pv.read_meta(table, project_id, workspace=workspace)
     criteria = _criteria_or_400(pv.block_of(meta))
-    rows = _rows(table, project_id)
+    rows = _rows(table, project_id, workspace=workspace)
     assessment = methodology.assess('validation', rows)
     if mode == 'ai':
         return _accepted(project_id, ASSIST_PLAN, {
@@ -315,28 +340,30 @@ def write_validation_plan(project_id: str):
                                 docs.blank_plan(name, criteria),
                                 {'origin': 'human', 'methodology': {**assessment, 'evidence': 0},
                                  'plan': {'guide': [], 'tasks': [], 'persona_ids': []}},
-                                creator_sub=_actor()['sub'])
+                                creator_sub=_actor()['sub'], workspace=workspace)
     pv.update_block(table, project_id, lambda _stored: {'plan_document_id': item['document_id']},
-                    actor=_actor(), reason=pv.REASON_PLAN_WRITTEN)
+                    actor=_actor(), reason=pv.REASON_PLAN_WRITTEN, workspace=workspace)
     return Response(status_code=201, content_type=content_types.APPLICATION_JSON,
                     body=json.dumps({'success': True, 'document': item, 'methodology': assessment},
                                     default=decimal_default))
 
 
-def _persona_rows(table: Any, project_id: str, persona_ids: Sequence[str]) -> list[dict[str, Any]]:
+def _persona_rows(table: Any, project_id: str, persona_ids: Sequence[str], *, workspace: WorkspaceScope | None
+                  ) -> list[dict[str, Any]]:
     wanted = set(persona_ids)
-    rows = iter_project_rows(table, project_id, sort_prefix='PERSONA#', ConsistentRead=True, workspace=None)
+    rows = iter_project_rows(table, project_id, sort_prefix='PERSONA#', ConsistentRead=True, workspace=workspace)
     return [row for row in rows if row.get('persona_id') in wanted]
 
 
-def _plan_work(config: dict[str, Any]) -> dict[str, Any]:
+def _plan_work(config: dict[str, Any], workspace: WorkspaceScope | None) -> dict[str, Any]:
     table = _projects()
     project_id = config['project_id']
-    meta = pv.read_meta(table, project_id)
+    meta = pv.read_meta(table, project_id, workspace=workspace)
     criteria = _criteria_or_400(pv.block_of(meta))
     prototype_id = config.get('prototype_document_id')
-    outline, steps = _prototype_screens(table, project_id, prototype_id) if prototype_id else (None, [])
-    personas = _persona_rows(table, project_id, config.get('persona_ids') or [])
+    outline, steps = (_prototype_screens(table, project_id, prototype_id, workspace=workspace) if prototype_id
+                      else (None, []))
+    personas = _persona_rows(table, project_id, config.get('persona_ids') or [], workspace=workspace)
     plan = ai.draft_plan(criteria=criteria, personas=personas, outline=outline, walkthrough=steps,
                          language=config.get('response_language'))
     name = str(meta.get('name') or 'Project')
@@ -345,7 +372,7 @@ def _plan_work(config: dict[str, Any]) -> dict[str, Any]:
         docs.render_plan(name, criteria, plan, {str(p['persona_id']): str(p.get('name') or 'Persona') for p in personas}),
         {'origin': 'ai', 'methodology': config.get('methodology') or {},
          'plan': {**plan, 'prototype_document_id': prototype_id, 'persona_ids': [p['persona_id'] for p in personas]}},
-        creator_sub=str(config['actor'].get('sub') or ''))
+        creator_sub=str(config['actor'].get('sub') or ''), workspace=workspace)
 
     def changes(stored: dict[str, Any]) -> dict[str, Any]:
         out: dict[str, Any] = {'plan_document_id': item['document_id']}
@@ -355,7 +382,8 @@ def _plan_work(config: dict[str, Any]) -> dict[str, Any]:
             out['tasks'] = pv.validated_tasks([{'text': task['text']} for task in plan['tasks']])
         return out
 
-    block = pv.update_block(table, project_id, changes, actor=config['actor'], reason=pv.REASON_PLAN_WRITTEN)
+    block = pv.update_block(table, project_id, changes, actor=config['actor'], reason=pv.REASON_PLAN_WRITTEN,
+                            workspace=workspace)
     return {'document_id': item['document_id'], 'validation': block, 'methodology': config.get('methodology')}
 
 
@@ -375,22 +403,25 @@ def _prototype_of(block: Mapping[str, Any], rows: Sequence[Mapping[str, Any]]) -
 CARD_WIDGET_MARKER: Final = 'validationCard: true'
 
 
-def _shows_card(table: Any, project_id: str, prototype_id: str) -> bool:
+def _shows_card(table: Any, project_id: str, prototype_id: str, *, workspace: WorkspaceScope | None) -> bool:
     """Whether that version's widget can draw the card (an older version's asks for none: make a new one)."""
-    row = _row(table, project_id, f'PROTOTYPE#{prototype_id}', 'Prototype not found')
+    row = _row(table, project_id, f'PROTOTYPE#{prototype_id}', 'Prototype not found', workspace=workspace)
     try:
-        html = version_html(get_s3_client(), os.environ.get('RAW_DATA_BUCKET', ''), project_id, row, workspace=None)
+        html = version_html(get_s3_client(), os.environ.get('RAW_DATA_BUCKET', ''), project_id, row,
+                            workspace=workspace)
     except (NotFoundError, ValidationError):
         return False
     return CARD_WIDGET_MARKER in html
 
 
-def _synthetic_config(table: Any, project_id: str, wanted: object) -> dict[str, Any]:
-    """What a synthetic run needs before its job starts (criteria, tasks, a prototype, personas), as its config."""
-    block = pv.block_of(pv.read_meta(table, project_id))
+def _synthetic_config(table: Any, project_id: str, wanted: object, *, workspace: WorkspaceScope | None
+                      ) -> dict[str, Any]:
+    """What a synthetic run needs before its job starts (criteria, tasks, a prototype, personas, all ``workspace``'s
+    project's: a persona id it does not hold is left out), as its config."""
+    block = pv.block_of(pv.read_meta(table, project_id, workspace=workspace))
     if _criteria_or_400(block) and not block.get('tasks'):
         raise ValidationError(NEEDS_TASKS)
-    rows = _rows(table, project_id)
+    rows = _rows(table, project_id, workspace=workspace)
     config = {'prototype_document_id': _prototype_of(block, rows), 'persona_ids': _personas(rows, wanted)}
     if not config['persona_ids']:
         raise ValidationError(NO_PERSONAS)
@@ -402,18 +433,19 @@ def _synthetic_config(table: Any, project_id: str, wanted: object) -> dict[str, 
 def run_synthetic_validation(project_id: str):
     """The personas try the test script on the prototype's screens (a job): synthetic, never "met"."""
     return _accepted(project_id, ASSIST_SYNTHETIC,
-                     _synthetic_config(_projects(), project_id, json_object_body(app).get('persona_ids')))
+                     _synthetic_config(_projects(), project_id, json_object_body(app).get('persona_ids'),
+                                       workspace=_workspace()))
 
 
-def _synthetic_work(config: dict[str, Any]) -> dict[str, Any]:
+def _synthetic_work(config: dict[str, Any], workspace: WorkspaceScope | None) -> dict[str, Any]:
     table = _projects()
     project_id = config['project_id']
-    block = pv.block_of(pv.read_meta(table, project_id))
+    block = pv.block_of(pv.read_meta(table, project_id, workspace=workspace))
     criteria, tasks = _criteria_or_400(block), block.get('tasks') or []
     if not tasks:
         raise ValidationError(NEEDS_TASKS)
-    outline, steps = _prototype_screens(table, project_id, config['prototype_document_id'])
-    personas = _persona_rows(table, project_id, config.get('persona_ids') or [])
+    outline, steps = _prototype_screens(table, project_id, config['prototype_document_id'], workspace=workspace)
+    personas = _persona_rows(table, project_id, config.get('persona_ids') or [], workspace=workspace)
     verdicts = ai.run_personas(personas, tasks, criteria, outline, steps)
     if not verdicts:
         raise ValidationError(NO_VERDICT)
@@ -422,9 +454,9 @@ def _synthetic_work(config: dict[str, Any]) -> dict[str, Any]:
         table, project_id, pv.RUN_TYPE, 'Synthetic validation run', docs.render_run(verdicts, tallies, tasks, criteria),
         {'run': {**tallies, 'verdicts': verdicts, 'prototype_document_id': config['prototype_document_id'],
                  'persona_ids': [p['persona_id'] for p in personas]}},
-        creator_sub=str(config['actor'].get('sub') or ''))
+        creator_sub=str(config['actor'].get('sub') or ''), workspace=workspace)
     block = pv.update_block(table, project_id, lambda _stored: {'run_document_id': item['document_id']},
-                            actor=config['actor'], reason=pv.REASON_SYNTHETIC_RUN)
+                            actor=config['actor'], reason=pv.REASON_SYNTHETIC_RUN, workspace=workspace)
     return {'document_id': item['document_id'], 'synthetic': True, 'personas': len(verdicts), 'validation': block}
 
 
@@ -446,20 +478,23 @@ def save_validation_form(project_id: str) -> dict[str, Any]:
         raise ValidationError('open must be true or false')
     language = _language(body, 'language') or fv2.DEFAULT_LOCALE
     expected = pv.validated_expected_revision(body.get('expected_revision'))
-    table = _projects()
-    block = pv.block_of(pv.read_meta(table, project_id))
+    # Reached only for the deployment's project: in a workspace the route waits in NOT_YET (3h-S7, the pin form).
+    table, workspace = _projects(), _workspace()
+    block = pv.block_of(pv.read_meta(table, project_id, workspace=workspace))
     _criteria_or_400(block)
     if expected is not None and int(block.get('revision') or 0) != expected:
         raise ConflictError(pv.STALE_MESSAGE, code=pv.CHANGED_CODE, details={'revision': block.get('revision') or 0})
-    rows = _rows(table, project_id)
+    rows = _rows(table, project_id, workspace=workspace)
     prototype_id = body.get('prototype_document_id')
     if prototype_id is not None:
         if not isinstance(prototype_id, str):
             raise ValidationError('prototype_document_id must be a document id')
-        _row(table, project_id, f'PROTOTYPE#{prototype_id}', 'Prototype not found')
+        _row(table, project_id, f'PROTOTYPE#{prototype_id}', 'Prototype not found', workspace=workspace)
     else:
         prototype_id = _prototype_of(block, rows)
-    form_id, shows_card, forms = pin_form_id(prototype_id), _shows_card(table, project_id, prototype_id), _forms()
+    form_id = pin_form_id(prototype_id)
+    shows_card = _shows_card(table, project_id, prototype_id, workspace=workspace)
+    forms = _forms()
     card: dict[str, Any] = {}
 
     def changes(stored: dict[str, Any]) -> dict[str, Any]:
@@ -470,7 +505,7 @@ def save_validation_form(project_id: str) -> dict[str, Any]:
                 'form_language': language, 'card_in_prototype': shows_card}
 
     saved = pv.update_block(table, project_id, changes, actor=_actor(), reason=pv.REASON_FORM_SAVED,
-                            expected_revision=expected)
+                            workspace=workspace, expected_revision=expected)
     form = proto.save_questions(forms, form_id, card['definition'], open_card=body['open'], actor_sub=_actor()['sub'])
     if isinstance(card['previous'], str) and card['previous'] and card['previous'] != form_id:
         proto.close_card(forms, card['previous'], actor_sub=_actor()['sub'])
@@ -484,10 +519,10 @@ def save_validation_form(project_id: str) -> dict[str, Any]:
 def write_validation_report(project_id: str):
     """The report (a job), read with the caller's category and source access, which the job carries."""
     body = json_object_body(app)
-    table = _projects()
-    _criteria_or_400(pv.block_of(pv.read_meta(table, project_id)))
+    table, workspace = _projects(), _workspace()
+    _criteria_or_400(pv.block_of(pv.read_meta(table, project_id, workspace=workspace)))
     scope = _scope()
-    assessment = methodology.assess('validation', _rows(table, project_id))
+    assessment = methodology.assess('validation', _rows(table, project_id, workspace=workspace))
     return _accepted(project_id, ASSIST_REPORT, {
         'response_language': _language(body), category_access.SCOPE_CONFIG_KEY: category_access.scope_to_config(scope),
         'methodology': assessment,
@@ -510,13 +545,14 @@ def results_text(view: Mapping[str, Any]) -> str:
     return '\n'.join(lines)
 
 
-def _report_work(config: dict[str, Any]) -> dict[str, Any]:
+def _report_work(config: dict[str, Any], workspace: WorkspaceScope | None) -> dict[str, Any]:
     table = _projects()
     project_id = config['project_id']
-    meta = pv.read_meta(table, project_id)
+    meta = pv.read_meta(table, project_id, workspace=workspace)
     _criteria_or_400(pv.block_of(meta))
     scope = category_access.scope_from_config(config.get(category_access.SCOPE_CONFIG_KEY)) or category_access.NOTHING
-    view, feedback_ids = results(table, project_id, meta, scope, _rows(table, project_id))
+    view, feedback_ids = results(table, project_id, meta, scope, _rows(table, project_id, workspace=workspace),
+                                 workspace=workspace)
     summary = ai.report_summary(results_text(view), language=config.get('response_language'))
     real = view.get('real') or {}
     report = {'tasks': view['tasks'], 'ces': real.get('ces') or {},
@@ -530,18 +566,23 @@ def _report_work(config: dict[str, Any]) -> dict[str, Any]:
                                 {'results': view['criteria'], 'report': report,
                                  'methodology': config.get('methodology') or {},
                                  'feedback_ids': feedback_ids[:MAX_REPORT_FEEDBACK_IDS]},
-                                creator_sub=str(config['actor'].get('sub') or ''))
+                                creator_sub=str(config['actor'].get('sub') or ''), workspace=workspace)
     block = pv.update_block(table, project_id, lambda _stored: {'report_document_id': item['document_id']},
-                            actor=config['actor'], reason=pv.REASON_REPORT_WRITTEN)
+                            actor=config['actor'], reason=pv.REASON_REPORT_WRITTEN, workspace=workspace)
     prefill = pv.decision_prefill(name, view['criteria'], report_document_id=item['document_id'],
                                   feedback_ids=feedback_ids, responses=report['responses'])
     return {'document_id': item['document_id'], 'validation': block, 'decision_prefill': prefill}
 
 
-#: The assist kinds the projects API's twin runs for these routes (``api/projects_handler.py`` ``ASSIST_WORK``).
+#: The assist kinds the projects API's twin runs for these routes (``api/projects_handler.py`` ``ASSIST_WORK``), each in
+#: its job's workspace (3h-S3c).
 ASSIST_WORK: Final = {
-    ASSIST_CRITERIA: assist_jobs.Work(_criteria_work, 'Could not read the criteria from the PRD. Please try again.'),
-    ASSIST_PLAN: assist_jobs.Work(_plan_work, 'Could not write the validation plan. Please try again.'),
-    ASSIST_SYNTHETIC: assist_jobs.Work(_synthetic_work, 'The synthetic run failed. Please try again.'),
-    ASSIST_REPORT: assist_jobs.Work(_report_work, 'Could not write the validation report. Please try again.'),
+    ASSIST_CRITERIA: assist_jobs.Work(_criteria_work, 'Could not read the criteria from the PRD. Please try again.',
+                                      per_workspace=True, in_scope=True),
+    ASSIST_PLAN: assist_jobs.Work(_plan_work, 'Could not write the validation plan. Please try again.',
+                                  per_workspace=True, in_scope=True),
+    ASSIST_SYNTHETIC: assist_jobs.Work(_synthetic_work, 'The synthetic run failed. Please try again.',
+                                       per_workspace=True, in_scope=True),
+    ASSIST_REPORT: assist_jobs.Work(_report_work, 'Could not write the validation report. Please try again.',
+                                    per_workspace=True, in_scope=True),
 }

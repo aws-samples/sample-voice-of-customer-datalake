@@ -44,6 +44,7 @@ from shared.project_writes import (
 )
 from shared.request_body import validated_text
 from shared.timestamps import now_iso
+from shared.ws_repo import WorkspaceScope
 
 PLAN_TYPE: Final = VALIDATION_PLAN_TYPE
 RUN_TYPE: Final = VALIDATION_RUN_TYPE
@@ -174,9 +175,10 @@ def block_of(meta: Mapping[str, Any] | None) -> dict[str, Any]:
     return plain(dict(stored)) if isinstance(stored, Mapping) else {}
 
 
-def read_meta(table: Any, project_id: str) -> dict[str, Any]:
-    """The project's META (strongly consistent); 404 when it is gone or being deleted."""
-    meta = table.get_item(Key=project_meta_key(project_id, workspace=None), ConsistentRead=True).get('Item')
+def read_meta(table: Any, project_id: str, *, workspace: WorkspaceScope | None) -> dict[str, Any]:
+    """The project's META in ``workspace`` (None: the deployment's; strongly consistent); 404 when it is gone or
+    being deleted."""
+    meta = table.get_item(Key=project_meta_key(project_id, workspace=workspace), ConsistentRead=True).get('Item')
     if not meta or is_project_tombstone(meta):
         raise NotFoundError('Project not found')
     return meta
@@ -191,7 +193,7 @@ Changes = Callable[[dict[str, Any]], Mapping[str, Any]]
 
 
 def _write_block(table: Any, project_id: str, stored: Mapping[str, Any], changes: Mapping[str, Any], *,
-                 actor: Mapping[str, str], reason: str) -> dict[str, Any]:
+                 actor: Mapping[str, str], reason: str, workspace: WorkspaceScope | None) -> dict[str, Any]:
     revision = int(stored.get('revision') or 0)
     block = {**stored, **changes, 'revision': revision + 1, 'updated_at': now_iso(),
              'updated_by': {'sub': str(actor.get('sub') or ''), 'kind': str(actor.get('kind') or '')},
@@ -204,25 +206,28 @@ def _write_block(table: Any, project_id: str, stored: Mapping[str, Any], changes
         condition = f'{PROJECT_WRITABLE_CONDITION} AND #validation.#revision = :expected'
     else:
         condition = f'{PROJECT_WRITABLE_CONDITION} AND attribute_not_exists(#validation)'
-    table.update_item(Key=project_meta_key(project_id, workspace=None), UpdateExpression='SET #validation = :block',
+    table.update_item(Key=project_meta_key(project_id, workspace=workspace),
+                      UpdateExpression='SET #validation = :block',
                       ConditionExpression=condition, ExpressionAttributeNames=names,
                       ExpressionAttributeValues=values)
     return plain(block)
 
 
 def update_block(table: Any, project_id: str, changes: Changes, *, actor: Mapping[str, str], reason: str,
-                 expected_revision: int | None = None) -> dict[str, Any]:
-    """Apply ``changes(block)`` to the META's block and write it, one revision on; the block written (JSON-safe).
+                 workspace: WorkspaceScope | None, expected_revision: int | None = None) -> dict[str, Any]:
+    """Apply ``changes(block)`` to the META's block in ``workspace`` and write it, one revision on; the block written
+    (JSON-safe).
 
     ``expected_revision`` (a person's editor: the revision it loaded) makes any write in between a 409. Without one
     (a job finishing), a write in between is read again and ``changes`` applied to it, once.
     """
     for attempt in range(2):
-        stored = block_of(read_meta(table, project_id))
+        stored = block_of(read_meta(table, project_id, workspace=workspace))
         if expected_revision is not None and int(stored.get('revision') or 0) != expected_revision:
             raise ConflictError(STALE_MESSAGE, code=CHANGED_CODE, details={'revision': stored.get('revision') or 0})
         try:
-            return _write_block(table, project_id, stored, changes(stored), actor=actor, reason=reason)
+            return _write_block(table, project_id, stored, changes(stored), actor=actor, reason=reason,
+                                workspace=workspace)
         except ClientError as error:
             if not is_conditional_check_failure(error):
                 raise

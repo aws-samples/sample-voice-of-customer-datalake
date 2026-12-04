@@ -136,12 +136,12 @@ def world(products: World, monkeypatch: pytest.MonkeyPatch) -> VoiceWorld:
     credentials = Credentials('AKIDEXAMPLE', 'secret', 'token').get_frozen_credentials()
     stores = Stores(projects=products.projects, aggregates=products.aggregates, feedback=feedback, s3=products.s3,
                     bucket=BUCKET, credentials=lambda: credentials, new_id=lambda: f'sess-{next(ids):04d}')
+    invoke = MagicMock(name='invoke_lambda_async')
     monkeypatch.setattr(voice_session_routes, '_stores', lambda: stores)
     monkeypatch.setattr(voice_session_routes, 'get_aggregates_table', lambda: products.aggregates)
+    monkeypatch.setattr(assist_jobs, 'invoke_lambda_async', invoke)
     monkeypatch.setattr(assist_jobs, 'get_jobs_table', lambda: jobs)
     monkeypatch.setattr(projects_handler, 'get_jobs_table', lambda: jobs)
-    invoke = MagicMock(name='invoke_lambda_async')
-    monkeypatch.setattr(assist_jobs, 'invoke_lambda_async', invoke)
     stop = MagicMock(name='get_agentcore_client')
     monkeypatch.setattr(voice_sessions, 'get_agentcore_client', stop)
     return VoiceWorld(products, jobs, invoke, stop)
@@ -237,7 +237,7 @@ def test_the_voice_gets_that_write_resolve_from_the_table():
 
 def test_the_transcript_job_runs_in_its_jobs_workspace():
     work = projects_handler.ASSIST_WORK[voice_session_routes.ASSIST_VOICE_FINALIZE]
-    assert (work.per_workspace, work.in_scope) == (True, True)
+    assert (work.in_scope, work.per_workspace) == (True, True)
 
 
 # ── Isolation: the one 404, before any read ──────────────────────────────────────────────────────────────────────

@@ -117,33 +117,35 @@ def table():
 class TestTheBlock:
     def test_the_first_write_records_who_when_why_and_the_revision(self, table):
         criteria = pv.validated_criteria([{'text': 'Fast', 'target': 4.5}])
-        block = pv.update_block(table, 'p1', lambda _s: {'criteria': criteria}, actor=ACTOR,
+        block = pv.update_block(table, 'p1', lambda _s: {'criteria': criteria}, actor=ACTOR, workspace=None,
                                 reason=pv.REASON_CRITERIA_EDITED)
-        stored = pv.block_of(pv.read_meta(table, 'p1'))
+        stored = pv.block_of(pv.read_meta(table, 'p1', workspace=None))
         assert stored == {**block, 'criteria': [{'id': criteria[0]['id'], 'text': 'Fast', 'target': 4.5}]}
         # (no stored status: review round 1, F3)
         assert (stored['revision'], stored['updated_by'], stored['reason'], 'status' in stored) == (
             1, ACTOR, 'criteria_edited', False)
 
     def test_a_stale_editor_is_a_409_and_writes_nothing(self, table):
-        pv.update_block(table, 'p1', lambda _s: {'criteria': []}, actor=ACTOR, reason='x')
+        pv.update_block(table, 'p1', lambda _s: {'criteria': []}, actor=ACTOR, workspace=None, reason='x')
         with pytest.raises(ConflictError) as raised:
-            pv.update_block(table, 'p1', lambda _s: {'tasks': []}, actor=ACTOR, reason='y', expected_revision=0)
+            pv.update_block(table, 'p1', lambda _s: {'tasks': []}, actor=ACTOR, workspace=None, reason='y',
+                            expected_revision=0)
         assert raised.value.code == pv.CHANGED_CODE
-        assert 'tasks' not in pv.block_of(pv.read_meta(table, 'p1'))
+        assert 'tasks' not in pv.block_of(pv.read_meta(table, 'p1', workspace=None))
 
     def test_a_job_reads_a_write_in_between_again_and_keeps_it(self, table):
-        pv.update_block(table, 'p1', lambda _s: {'criteria': [{'id': 'c1', 'text': 'a'}]}, actor=ACTOR, reason='x')
+        pv.update_block(table, 'p1', lambda _s: {'criteria': [{'id': 'c1', 'text': 'a'}]}, actor=ACTOR, workspace=None,
+                        reason='x')
         calls = []
 
         def changes(stored):
             calls.append(stored.get('revision'))
             if len(calls) == 1:  # someone saves between the job's read and its write
                 pv.update_block(table, 'p1', lambda _s: {'tasks': [{'id': 't1', 'text': 'b'}]}, actor=ACTOR,
-                                reason='edit')
+                                workspace=None, reason='edit')
             return {'plan_document_id': 'doc_1'}
 
-        block = pv.update_block(table, 'p1', changes, actor=ACTOR, reason=pv.REASON_PLAN_WRITTEN)
+        block = pv.update_block(table, 'p1', changes, actor=ACTOR, workspace=None, reason=pv.REASON_PLAN_WRITTEN)
         assert calls == [1, 2]
         assert (block['revision'], block['tasks'], block['plan_document_id']) == (3, [{'id': 't1', 'text': 'b'}],
                                                                                   'doc_1')
@@ -152,8 +154,8 @@ class TestTheBlock:
         table.update_item(Key={'pk': 'PROJECT#p1', 'sk': 'META'}, UpdateExpression='SET deletion_started_at = :at',
                           ExpressionAttributeValues={':at': '2026-11-21T00:00:00Z'})
         with pytest.raises(NotFoundError):
-            pv.update_block(table, 'p1', lambda _s: {'criteria': []}, actor=ACTOR, reason='x')
+            pv.update_block(table, 'p1', lambda _s: {'criteria': []}, actor=ACTOR, workspace=None, reason='x')
 
     def test_a_missing_project_is_a_404(self, table):
         with pytest.raises(NotFoundError):
-            pv.read_meta(table, 'nope')
+            pv.read_meta(table, 'nope', workspace=None)

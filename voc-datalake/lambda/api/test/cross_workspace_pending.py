@@ -275,7 +275,8 @@ PHASE_3: dict[str, frozenset[str]] = {
         'POST /projects/<project_id>/product-docs/answers',
         'POST /projects/<project_id>/product-docs/urls',
     }),
-    # 7.68.00: the Validate step, the project's (its pin form and its answers the deployment's, as every prototype's).
+    # 7.68.00: the Validate step, the project's (its pin form and its answers the deployment's, as every prototype's);
+    # threaded behind the projects seam since 7.296.00 but its card (3h-S7), so pending here until the flip.
     'project_validation_routes.py': frozenset({
         'GET /projects/<project_id>/validation',
         'POST /projects/<project_id>/validation/criteria',

@@ -18,6 +18,79 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.296.00] - 2026-12-04
+
+The Validate step takes its workspace (slice 3h-S3c of docs/multi-workspace.md's project plan, its last part on the
+projects API; no behaviour change with the projects' switch off): with the seam's `RESOLVE` off, as in every
+deployment not built with `-c workspacesNative=true` (7.294.00), every step is the deployment's exactly as before;
+with it on, the six routes asked in a workspace serve the workspace's rows instead of the `409`. Tests turn the seam on to prove the routes and their jobs
+are ready. With them and 7.295.00's voice, only 3h-S3c's company personas are left in `NOT_YET`.
+
+### Changed
+
+- **The routes threaded** (`api/projects_handler.py` `VALIDATION_ROUTES`, their own isolation suite in
+  `THREADED_FAMILIES`): the Validation tab's view, the criteria (`POST`, a job reading a PRD; `PUT`, by hand), the plan
+  (a job, or a blank one written at once), the synthetic run and the report.
+- **Every project row is the workspace's** (`shared/project_validation.py` `read_meta` and `update_block`,
+  `shared/validation_documents.py` `create_document`, each taking a required `workspace`;
+  `shared/project_validation_routes.py`): the META and its `validation` block, the PRDs, personas and prototypes a
+  step reads (a PRD or a persona id the workspace's project does not hold is refused, or left out of a run, exactly as
+  one that exists nowhere) and the plan, run and report documents, counted on the workspace's project. The caller's
+  category scope is read against the workspace's categories and restricted sources (the person's own access row is
+  still the deployment's: the 3h-S1c open point), and the report's job carries it.
+- **The four jobs run in their job's workspace** (`ASSIST_WORK`, now `per_workspace` and `in_scope`): the criteria,
+  the plan, the synthetic run and the report; their rows and events are the workspace's.
+- **The testers' card waits with the prototypes**: `PUT /projects/{id}/validation/form` writes the prototype's own pin
+  form, the deployment's until the prototypes move, so it moves in `NOT_YET` from 3h-S3c to 3h-S7. No workspace block
+  can name a card before then; one that did (a migrated deployment block, were 3h-S7 to forget this) is refused by
+  name (`_form`, `require_deployment`), never read from the deployment's pin forms nor quietly shown without its card.
+  A prototype's HTML (a plan's outline, a synthetic run's screens) is the prototype store's, which refuses a workspace
+  by name until 3h-S7; no workspace project can hold a prototype before then.
+
+### Open
+
+- The card and the real testers' results in a workspace come with 3h-S7's workspace pin form and its public submit;
+  that slice lifts `_form`'s refusal and threads `PUT …/validation/form`.
+
+### Upgrade notes
+
+- Nothing to do with the projects' switch off (the default): no workspace reaches these routes. With it on
+  (`-c workspacesNative=true`, 7.294.00), a workspace's Validate step reads and writes its own rows from now on.
+
+### Tests
+
+- `lambda/api/test/test_validation_routes_workspace.py` (new, 50 cases, with the seam on, in moto): the outsiders' 404s
+  before any read; B's member addressing A's project gets the 404 of an unknown project; B's PRD or persona is refused
+  in A as one that exists nowhere; each scope's PRD and persona ids differ, so a read in the wrong scope is caught;
+  the view is A's block, assessed on A's rows; a workspace block naming a pin form is refused by name, never read;
+  the criteria job takes A's PRD and saves A's block; a hand-saved criterion, a blank plan, an AI plan (A's personas
+  only), a synthetic run's start and a report (A's source restriction carried) are A's; a workspace's synthetic run
+  reads no prototype until 3h-S7; the card's PUT answers the refusal with nothing written (its slice, 3h-S7, pinned
+  in `NOT_YET`); a viewer reaches none; with the seam off, the deployment's as before. Seen red: 29 on the unfixed
+  code; the other 21 green by design (the outsiders' 18, the seam-off 2, and the card's refusal, which `NOT_YET`
+  already gave). Review round 1 gave each scope its own ids and made the pin-form guard a refusal.
+- The changed call shapes in `shared/test/test_project_validation.py` and `api/test/test_project_validation_routes.py`
+  name the scope.
+- The ratchets move: `LITERAL_NONE` loses `project_validation.py` (2), `project_validation_routes.py` (9) and
+  `validation_documents.py` (2); test_ws_raw_access.py's accessor counts for the routes (3) and
+  `validation_documents.py` (1) leave its list.
+- Digests this moves once more, judged again: the keyword guard's ratchet file's 9 accepted tests (7.219.00,
+  7.224.00, 7.267.00, 3 each), as 7.295.00 did.
+
+### Tenet check
+
+Tenets touched: D8, 6 (TENETS.md).
+
+- D8, each workspace its own boundary: a workspace's Validate step reads and writes its own project's rows and
+  documents only, an id of another workspace is answered as one that does not exist, and the deployment's pin forms
+  and testers' answers are never read in a workspace.
+- 6, built as a service: the same step per workspace, the deployment's path unchanged.
+- Scale: the same bounded reads and writes on the workspace's own partitions: no new hot key and no whole-partition
+  read.
+
+What it is not: not the testers' card or the real results in a workspace (3h-S7), not the company personas
+(3h-S3c's library, promote and copy), not the flip.
+
 ## [7.295.00] - 2026-12-04
 
 The voice sessions take their workspace (slice 3h-S3c of docs/multi-workspace.md's project plan, its voice part; no
@@ -72,7 +145,8 @@ transcript job are ready. With them, the voice leaves `NOT_YET`.
 
 ### Upgrade notes
 
-- Nothing to do: no workspace reaches these routes until the flip.
+- Nothing to do with the projects' switch off (the default): no workspace reaches these routes. With it on
+  (`-c workspacesNative=true`, 7.294.00), a workspace's voice sessions are its own from now on.
 
 ### Tests
 

@@ -348,15 +348,12 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # -2 +1 (3h-S3c, 7.121.00): the persona's and the META's keys take the workspace; a focus group's lineage check
     # (`visible_ids`) names the deployment, its save refused in a workspace (api/projects.py FOCUS_GROUPS_STORE).
     'lambda/shared/persona_grounding.py': 1,
-    'lambda/shared/project_validation.py': 2,
-    # +1 (3h-S1b): the validation assists' start.
-    # +1 (S1c-c): the caller's category scope (`_scope`).
-    'lambda/shared/project_validation_routes.py': 9,
+    # (3h-S3c, the Validate step: project_validation.py 2, project_validation_routes.py 9 and validation_documents.py
+    # 2 left: every call takes the request's or the job's scope.)
     'lambda/shared/project_writes.py': 1,
     'lambda/shared/prototype_drafts.py': 1,
     'lambda/shared/prototype_feedback.py': 2,
     'lambda/shared/prototype_pins.py': 6,
-    'lambda/shared/validation_documents.py': 2,
     # (3h-S3c, the voice: voice_session_routes.py 5, voice_sessions.py 5, voice_subjects.py 1 and voice_transcripts.py
     # 4 left: every call takes the request's or the job's scope.)
     # The bundle scripts and the backfill are the deployment's by design (they refuse a workspace).
