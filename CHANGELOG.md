@@ -18,6 +18,98 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.279.01] - 2026-12-04
+
+Tooling only: one test pins the digit limit 7.279.00's write_notes holds to.
+
+### Tests
+
+- `lambda/engineering/runtime/test/test_engineering_kb_findings.py`
+  `test_2_the_harness_keeps_six_digits_and_eighty_characters_and_refuses_seven_digits`: a subject of six digits is
+  kept, of seven refused (the store keeps it: the harness is stricter); one of 80 characters is kept. 7.279.00's final
+  review found the digit limit unpinned (a 7 for the 6 passed every test); over 80 characters was already pinned (the
+  store-agreement test's 81-character sample).
+- 7.279.00's Tests line now says "all five red before the change" (it said "the first three"): the file imports the
+  functions that change adds, and the three findings' own tests also fail on their assertions without their fixes.
+
+### Upgrade notes
+
+- None. No code, route, permission, table or setting changes: one test new in an existing file, the registry, this
+  entry, the version and the regenerated baseline.
+
+### Tenet check
+
+- 1-7 and D1-D8 untouched: a test of a limit already in the code. **What it is not:** no change to what write_notes
+  keeps or refuses.
+
+## [7.279.00] - 2026-12-04
+
+The knowledge mapper and its drafts hold to three of the four things the Mac's live run of 7.261.00 on b- found wrong
+(~/reports/voc-7262-live-verdict.txt, "What's new that's wrong"; queued by voc-lead at 07:02).
+
+### Fixed
+
+- **A worked example the cited code does not give.** The calculator mapper wrote "e.g. 7/2 gives 3.0 not 3.5", while
+  `divide(7, 2)` returns 3; the same slip had got v10 rejected. No program can check an example's arithmetic, so the
+  mapper's skill (`templates/orchestration/agents/mapper/SKILL.md`, compiled into both orchestration bundles and the
+  Kiro agent config; the template's version 4 to 5) says: a worked example (an input and what it gives) is written
+  only as the cited lines show it (a test's assertion, a docstring), never worked out by the mapper itself.
+- **Notes without a subject (8 of 8).** `write_notes`' schema now requires `subject`, described ("a few lower-case
+  words…"), and `_note` (`runtime/harness/role_tools.py`) refuses a note whose subject the knowledge store would drop
+  when it reads the note back (none, or one off notes.py's `SUBJECT`, e.g. "ci: pytest"), nothing written, telling
+  the model what a subject is and why (a later refresh contests a claim by its subject); the model calls again, as for
+  a bad citation; the subject is stored as the store keeps it. The subject's pattern is now defined once, in
+  `runtime/outputs.py` (`NOTE_SUBJECT`, in every image; notes.py and the harness import it). The image cannot import
+  notes.py's redaction, so the harness's `kept_subject` checks secrets with the shipped `quality_gate.text.redact`
+  itself (a bearer or GitLab token), and is stricter than the store on personal data and length: a subject with an
+  IPv4 address, more than six digits or over 80 characters (the store would cut it) is refused. So none the store
+  would drop is written, and the refusal says so.
+- **A tenets summary naming a commit that is not the run's** ("re-checked against the checkout at 90da053", the run's
+  8d7711207860). `write_tenets` (`runtime/harness/tenets_tools.py`) refuses a summary naming a commit (after commit
+  wording, "commit(s)", "checkout", "sha", "sha-1", "revision" or "at", then a space or a colon: 7-40 hex characters,
+  a letter and a digit among them) that the run's commit does not start with (in any case), naming the run's commit; the model names that one, or none. Another
+  hex-looking id ("ed25519", a UUID's part, a colour) is taken for a commit only after commit wording (then refused,
+  and the model says it in other words). The summary is never rewritten for it.
+
+### Upgrade notes
+
+- **Rebuild and push the four engineering images (v7279 or later), then deploy their digests**, as for 7.225.00:
+  write_notes and write_tenets are the harness's and run in the images. The mapper's skill v5 is in both
+  orchestration bundles and the Kiro agent config; a deployment's Registry takes it once accepted there. No route,
+  permission, table or setting changes.
+
+### Tests
+
+- `lambda/engineering/runtime/test/test_engineering_kb_findings.py` (new; all five red before the change): the
+  mapper's skill and the shipped bundle hold the worked-example rule; write_notes refuses a note without a subject, and
+  one with a subject the store would drop ("ci: pytest", a bearer token), and stores a kept subject in its kept form
+  ("  Error   Handling " as "error handling"); the harness keeps no subject the store drops (personal-data and token
+  samples included); write_tenets refuses a summary naming another commit (a sibling of the run's included) and takes
+  one naming no commit, or other hex-looking ids ("ed25519", a UUID's part, a colour, a 64-character digest);
+  `foreign_commits` on the live run's own commit (8d7711207860…): its own short form in either case and after
+  "commit:" is not foreign, 90da053 after "the checkout at", "commits", "SHA-1" and "sha:" is.
+- `test_engineering_harness_main.py`'s mapper write gains a subject, the one note that had none. That file holds two
+  accepted 7.216.00 tests, whose digests cover the file: voc-eval re-records them.
+- The engineering suites and the templates test: green. `npm run orchestration:validate`: the templates, both
+  bundles and the Kiro agent configs valid.
+
+### Open
+
+- **Finding 4, a kept claim of absence that the same draft's citations now contradict** (tests v10 kept v3's "no run
+  command or pytest config appears in this shard" while its CI document cites pyproject.toml and the workflow), is left
+  out after two review rounds: flagging a kept document's claims of absence by their wording either missed ordinary
+  absence claims ("does not define a test script", "lacks a lockfile") or flagged rules that call nothing absent
+  ("returns None for a missing key", "No handler calls the database"). It needs a shape that does not read words:
+  for example every claim of a kept document listed for the approver to re-check, or the understander re-verifying kept
+  claims against this version's citations. A decision for voc-lead.
+
+### Tenet check
+
+- 1-7 and D1-D8 untouched: the mapper's rule and two tools' checks. What it serves: claims a later refresh can
+  contest by subject, and a summary true to its run; the person who approves the draft still decides every draft.
+- **What it is not:** no check of an example's arithmetic (the rule is the mapper's), and no change to what a person
+  approves.
+
 ## [7.278.00] - 2026-12-04
 
 Tooling only: two of the eval rubric's matchers read the right answers as right. At 7.273.00 (ba24d12c5) on Sonnet

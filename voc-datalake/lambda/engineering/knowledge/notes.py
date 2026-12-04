@@ -13,8 +13,8 @@ repository (GitHub ``…/pull/<n>#discussion_r<id>``, ``#issuecomment-<id>``, ``
 query string. A citation that is not one of them is removed; a note left with no citation is dropped (counted as ``citation``). The claim is repository text: it
 is cut to ``MAX_CLAIM`` characters on one line, with credential-shaped strings and personal data (e-mail addresses,
 phone numbers, card numbers…) replaced first, as ``workspace/findings.py`` does for a finding. ``subject`` (a few
-lower-case words, optional) names what the claim is about: two claims on one subject of one document say the same
-thing or contradict each other (``reduce``).
+lower-case words; optional on read, required by the harness's write_notes since 7.279.00) names what the claim is
+about: two claims on one subject of one document say the same thing or contradict each other (``reduce``).
 """
 from __future__ import annotations
 
@@ -30,20 +30,20 @@ from engineering.knowledge.workspaces import ROOT
 from engineering.quality_gate.text import redact
 from engineering.runtime.outputs import NOTE_KINDS as KINDS
 from engineering.runtime.outputs import NOTE_SCHEMA as SCHEMA
+from engineering.runtime.outputs import NOTE_SUBJECT as SUBJECT
 from engineering.runtime.outputs import cited_span, is_cited_path
 from engineering.workspace.findings import schema_line
 from engineering.workspace.layout import SHA
 from shared.pii_redaction import redact_text
 
-# The schema name and KINDS, the seven documents of a pack in the order they are rendered (the doc's table), are
+# The schema name, KINDS (the seven documents of a pack in the order they are rendered, the doc's table) and SUBJECT
+# (a few lower-case words: a note's here, an agent memory's in engineering/agent_memory/model.py) are
 # runtime/outputs.py's, shared with the harness, whose write_notes (the mapper's) writes them.
 MAX_CLAIM = 400
 MAX_SUBJECT = 80
 MAX_CITATIONS = 8
 MAX_LINE_BYTES = 8 * 1024
 MAX_NOTES = 200
-#: A subject: a few lower-case words (a note's here, an agent memory's in engineering/agent_memory/model.py).
-SUBJECT = re.compile(r'[a-z0-9][a-z0-9 ._-]{0,79}\Z')
 _GITHUB_COMMENT = re.compile(r'/pull/[1-9][0-9]{0,9}#(?:discussion_r|issuecomment-|pullrequestreview-)[1-9][0-9]{0,19}\Z')
 _GITLAB_NOTE = re.compile(r'/-/merge_requests/[1-9][0-9]{0,9}#note_[1-9][0-9]{0,19}\Z')
 _WEB_URL = re.compile(r'https://[a-z0-9.-]{1,253}(?::[0-9]{1,5})?/[A-Za-z0-9._/-]{1,300}\Z')

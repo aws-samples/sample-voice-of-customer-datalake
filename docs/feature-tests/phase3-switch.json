@@ -6717,9 +6717,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py::test_a_mappers_tool_server_writes_its_notes_under_its_tasks_package_which_the_runs_end_reads[the-root]",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/133",
-          "accepted_at": "9d53c124f",
-          "digest": "30ee2b36f86245006ca22af6b120632d871b39704bc9ad3fff85c1538dc2be81",
+          "accepted_by": "voc-eval/198",
+          "accepted_at": "8a248978c",
+          "digest": "48d2d9a254183942314ec74a7e93d400c6e7c18e546772b90683eed7fffaf457",
           "verdict": "docs/test-verdicts/7.216.00/pytest-909721326c13.md",
           "rejections": [],
           "replaced_by": "voc-mp-b/author",
@@ -6781,9 +6781,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_harness_main.py::test_a_shard_that_is_not_a_plain_path_is_never_taken_by_a_tool_server_or_a_continuation[a-newline]",
           "written_by": "voc-mp-b/author",
-          "accepted_by": "voc-eval/133",
-          "accepted_at": "9d53c124f",
-          "digest": "30ee2b36f86245006ca22af6b120632d871b39704bc9ad3fff85c1538dc2be81",
+          "accepted_by": "voc-eval/198",
+          "accepted_at": "8a248978c",
+          "digest": "48d2d9a254183942314ec74a7e93d400c6e7c18e546772b90683eed7fffaf457",
           "verdict": "docs/test-verdicts/7.216.00/pytest-9f3b4f04b3f9.md",
           "rejections": []
         },
@@ -16111,6 +16111,106 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.279.00",
+      "aliases": [
+        "7.279.0"
+      ],
+      "title": "The knowledge mapper and its drafts hold to three of the four things the Mac's live run of 7.261.00 on b- found wrong (~/reports/voc-7262-live-verdict.txt, \"What's new that's wrong\"; queued by voc-lead at 07:02).",
+      "source": {
+        "changelog": "7.279.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_1_the_mappers_skill_gives_a_worked_example_only_as_the_cited_lines_show_it",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5bad79f673cb4f8fcd21a7b3b295060e958ac24769fd946b74af1b088ab58dc5",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_2_write_notes_refuses_a_note_without_a_subject_and_writes_one_with",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/198",
+          "accepted_at": "8a248978c",
+          "digest": "5bad79f673cb4f8fcd21a7b3b295060e958ac24769fd946b74af1b088ab58dc5",
+          "verdict": "docs/test-verdicts/7.279.00/pytest-6aaa4ab459de.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_2_the_harness_keeps_no_subject_the_knowledge_store_drops",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/198",
+          "accepted_at": "8a248978c",
+          "digest": "5bad79f673cb4f8fcd21a7b3b295060e958ac24769fd946b74af1b088ab58dc5",
+          "verdict": "docs/test-verdicts/7.279.00/pytest-7eb686b41412.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_3_write_tenets_refuses_a_summary_naming_a_commit_that_is_not_the_runs",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/198",
+          "accepted_at": "8a248978c",
+          "digest": "5bad79f673cb4f8fcd21a7b3b295060e958ac24769fd946b74af1b088ab58dc5",
+          "verdict": "docs/test-verdicts/7.279.00/pytest-b9df4bba1d7c.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_3_a_commit_is_foreign_unless_the_runs_commit_starts_with_it",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/198",
+          "accepted_at": "8a248978c",
+          "digest": "5bad79f673cb4f8fcd21a7b3b295060e958ac24769fd946b74af1b088ab58dc5",
+          "verdict": "docs/test-verdicts/7.279.00/pytest-8efd6a604526.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_2_the_harness_keeps_six_digits_and_eighty_characters_and_refuses_seven_digits",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/198",
+          "accepted_at": "8a248978c",
+          "digest": "5bad79f673cb4f8fcd21a7b3b295060e958ac24769fd946b74af1b088ab58dc5",
+          "verdict": "docs/test-verdicts/7.279.00/pytest-93aaa5e07d2e.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.279.01",
+      "aliases": [
+        "7.279.1"
+      ],
+      "title": "Tooling only: one test pins the digit limit 7.277.00's write_notes holds to.",
+      "source": {
+        "changelog": "7.279.01",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tests and notes only: one test of write_notes' six-digit subject limit (test_engineering_kb_findings.py, registered under 7.279.00) and a phrase in 7.279.00's CHANGELOG Tests line. No production code, route, stack or stored data changes, in any layer.",
+        "proposed_by": "voc-lead-3h/b4wland",
+        "reviewed_by": "voc-eval/198",
+        "reviewed_at": "8a248978c"
+      }
     }
   ]
 }

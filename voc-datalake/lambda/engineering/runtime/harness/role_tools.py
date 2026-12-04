@@ -47,6 +47,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Final
 
 from engineering.quality_gate.packs import STOPS
+from engineering.quality_gate.text import redact
 from engineering.runtime import outputs
 from engineering.runtime.checkout import check_sparse_path, share_working_tree
 from engineering.runtime.checkpoints import SHA, agent_prefix, artifact_prefix, check_place
@@ -63,6 +64,7 @@ from engineering.runtime.outputs import (
     GATE_VERDICTS,
     NOTE_KINDS,
     NOTE_SCHEMA,
+    NOTE_SUBJECT,
     PLAIN_NAME,
     PULL_REQUEST_DRAFT,
     PULL_REQUEST_READY,
@@ -163,15 +165,45 @@ def _finding(item: Mapping[str, Any]) -> dict[str, Any]:
             'evidence': _text(item, 'evidence', 500, required=False)}
 
 
+#: A subject the store's personal-data redaction would take (an IPv4 address, a phone or card number:
+#: shared/pii_redaction.py, which the image cannot import either): refused here, more strictly than the store. Its
+#: secret redaction is the shipped ``quality_gate.text.redact`` itself, so none the store would drop is written.
+_REDACTABLE = re.compile(r'\d+\.\d+\.\d+\.\d+')
+MAX_SUBJECT_DIGITS: Final = 6
+
+
+def kept_subject(value: Any) -> str:
+    """``value`` as the knowledge store keeps it as a subject (knowledge/notes.py ``subject_of``: lower-cased, spaces
+    squeezed, ``NOTE_SUBJECT``, then redacted), or '' when it would drop it, or when it is longer than 80 characters or
+    holds what the store's redaction may take (refused here though the store might keep it; the image cannot import
+    notes.py, test_engineering_kb_findings.py holds that none the store drops is kept)."""
+    flat = ' '.join(value.casefold().split()) if isinstance(value, str) else ''
+    # (not cut to 80 as the store cuts: NOTE_SUBJECT refuses a longer one, and a cut could end on a space the store strips)
+    if _REDACTABLE.search(flat) or sum(ch.isdigit() for ch in flat) > MAX_SUBJECT_DIGITS or redact(flat) != flat:
+        return ''
+    return flat if NOTE_SUBJECT.fullmatch(flat) else ''
+
+
+#: (the Mac's live run of 7.261.00: a mapper wrote 8 of 8 notes without a subject) What a note without a subject is told.
+NO_SUBJECT: Final = ('each note needs a subject: a few lower-case words (letters, digits, spaces, ".", "_", "-") naming '
+                     'what its claim is about (e.g. "error handling"; at most 80 characters, no address, token or more '
+                     'than 6 digits), so a '
+                     'later refresh can contest the claim by its subject')
+
+
 def _note(item: Mapping[str, Any], package: str) -> dict[str, Any]:
     if item.get('kind') not in NOTE_KINDS:
         raise ValueError(f'a note\'s kind is one of {", ".join(NOTE_KINDS)}')
+    # The subject notes.py keeps when it reads the note back (subject_of): one it would drop is no subject.
+    subject = kept_subject(item.get('subject'))
+    if not subject:
+        raise ValueError(NO_SUBJECT)
     citations = item.get('citations')
     if (not isinstance(citations, list) or not 0 < len(citations) <= MAX_CITATIONS
             or not all(isinstance(c, str) and 0 < len(c) <= 600 for c in citations)):
         raise ValueError(f'a note cites 1-{MAX_CITATIONS} places (path:line or path:first-last)')
     return {'schema': NOTE_SCHEMA, 'kind': item['kind'], 'package': package,
-            'subject': _text(item, 'subject', 80, required=False), 'claim': _text(item, 'claim', MAX_CLAIM),
+            'subject': subject, 'claim': _text(item, 'claim', MAX_CLAIM),
             'citations': list(citations)}
 
 
@@ -494,8 +526,10 @@ def specs(tool_spec: Callable[..., Built], role: str) -> tuple[Built, ...]:
         'file': text, 'line': {'type': 'integer'}, 'severity': {'type': 'string', 'enum': list(SEVERITIES)},
         'rule': text, 'title': text, 'evidence': text}, 'required': ['file', 'line', 'severity', 'title']}
     note = {'type': 'object', 'properties': {
-        'kind': {'type': 'string', 'enum': list(NOTE_KINDS)}, 'subject': text, 'claim': text,
-        'citations': {'type': 'array', 'items': text}}, 'required': ['kind', 'claim', 'citations']}
+        'kind': {'type': 'string', 'enum': list(NOTE_KINDS)},
+        'subject': {'type': 'string', 'description': 'A few lower-case words naming what the claim is about (letters, '
+                    'digits, spaces, ".", "_", "-"; at most 80 characters), e.g. "error handling".'},
+        'claim': text, 'citations': {'type': 'array', 'items': text}}, 'required': ['kind', 'subject', 'claim', 'citations']}
     paths = {'type': 'array', 'items': text, 'description': 'Repository paths (relative, no "..").'}
     all_specs = (
         tool_spec('write_findings', 'Write your findings for one package as one shard (written once).',

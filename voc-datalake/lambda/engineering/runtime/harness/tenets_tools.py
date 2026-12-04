@@ -15,13 +15,14 @@ refused, by the rule the run's end holds it to too (``outputs.unaccepted_tenets`
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable, Mapping
 from typing import Any, Final
 
 from engineering.connectors.identity import TENETS_READ
 from engineering.runtime.checkpoints import artifact_prefix
 from engineering.runtime.harness.coordinator import Built, Record, Tool, offered
-from engineering.runtime.outputs import TENETS_FILE, tenets_record
+from engineering.runtime.outputs import TENETS_FILE, TenetsError, tenets_record
 
 NONE_ACCEPTED: Final = ('No tenets are accepted for this repository yet: a triage cites none (an empty list), and the '
                         'Tenets flow drafts the first version for an administrator to accept.')
@@ -58,9 +59,25 @@ def specs(tool_spec: Callable[..., Built], role: str, roles: Mapping[str, frozen
                   'triage may cite.', {}, ()),
         tool_spec('write_tenets', 'Write the repository\'s tenets, once: each with its id, title and statement, why, '
                   'and the places it rests on. An administrator accepts or rejects them.',
-                  {'tenets': {'type': 'array', 'items': tenet}, 'summary': text}, ('tenets',)),
+                  {'tenets': {'type': 'array', 'items': tenet},
+                   'summary': {'type': 'string', 'description': 'What the tenets hold to. Name no commit but this '
+                               "run's (a commit a tenet rests on goes in its citations)."}}, ('tenets',)),
     )
     return offered(tenets_specs, role, roles)
+
+
+#: A commit as a summary names one: after commit wording ("commit(s)", "checkout", "sha", "sha-1", "revision", "at",
+#: then a space or a colon), 7-40 hex characters with a letter and a digit. Another hex-looking id ("ed25519", a UUID's
+#: part, a colour) is not after it, and a commit is not followed by "-" (a UUID's first part after "at").
+_COMMIT_LIKE = re.compile(r'\b(?:commits?|checkout|sha(?:-1)?|revision|at)(?::\s*|\s+)`?'
+                          r'((?=[0-9a-f]*[a-f])(?=[0-9a-f]*[0-9])[0-9a-f]{7,40})\b(?!-)', re.IGNORECASE)
+
+
+def foreign_commits(summary: str, commit: str) -> list[str]:
+    """(the Mac's live run of 7.261.00: a tenets summary said "the checkout at 90da053", the run's commit being
+    8d7711207860) Each commit-like token of ``summary`` that ``commit`` (the run's) does not start with."""
+    own = commit.lower()
+    return [token for token in _COMMIT_LIKE.findall(summary) if not own.startswith(token.lower())]
 
 
 def handlers(context: Built, result: Callable[..., Built], record: Record) -> dict[str, Tool]:
@@ -77,6 +94,10 @@ def handlers(context: Built, result: Callable[..., Built], record: Record) -> di
 
     def write_tenets(arguments: Mapping[str, Any]) -> Built:
         tenets = tenets_record(dict(arguments))
+        foreign = foreign_commits(str(tenets['summary']), context.commit)
+        if foreign:
+            raise TenetsError(f'the summary names {", ".join(foreign)}, which reads as a commit, but this run\'s commit is '
+                              f'{context.commit[:12]}: name that one, or no commit (write another id in other words)')
         key = (f'{artifact_prefix(context.run_id, context.agent_id, context.commit, context.attempt, "tenets")}'
                f'{TENETS_FILE}')
         return record(key, json.dumps(tenets, sort_keys=True).encode(), f'{len(tenets["tenets"])} tenets')

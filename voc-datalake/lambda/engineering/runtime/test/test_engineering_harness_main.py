@@ -433,7 +433,7 @@ def test_a_mappers_tool_server_writes_its_notes_under_its_tasks_package_which_th
     assert harness_main._tool_environment(env, unmapped.context).get('VOC_SHARD') is None
     # (and keeps the package it gives, overriding nothing, so its progress names nothing)
     assert not unmapped.tools.call('write_notes', {'package': 'src/', 'shard': 'files-0', 'notes': [
-        {'kind': 'convention', 'claim': 'Sources sit under src.', 'citations': ['src/a.py:1']}]}).error
+        {'kind': 'convention', 'subject': 'layout', 'claim': 'Sources sit under src.', 'citations': ['src/a.py:1']}]}).error
     assert plain.progress_seen[-1][3] == 'wrote 1 notes'
     board = FakeBoard()
     server = build_session({**env, **handed}, s3=s3, ports=_ports(board), runner=FakeRunner(), checkout=str(tmp_path),

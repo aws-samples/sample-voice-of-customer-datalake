@@ -22,6 +22,9 @@ GATE_RECORD_FILE: Final = 'record.json'
 SEVERITIES: Final = ('blocking', 'should_fix', 'nit')
 #: The seven documents of a knowledge pack, in the order they are rendered (docs/autonomous-engineering.md's table).
 NOTE_KINDS: Final = ('architecture', 'convention', 'review-guide', 'test-strategy', 'ci', 'glossary', 'how-we-work')
+#: A note's subject: a few lower-case words (the harness's write_notes refuses a note without one, the knowledge store
+#: drops one off it; an agent memory's too, engineering/agent_memory/model.py).
+NOTE_SUBJECT: Final = re.compile(r'[a-z0-9][a-z0-9 ._-]{0,79}\Z')
 GATE_VERDICTS: Final = frozenset({'GO', 'NO-GO', 'STOPPED'})
 #: A finding's file: a repository path of path characters only (no spaces, no ``@`` of an e-mail address), so a
 #: ``file`` cannot carry text.
