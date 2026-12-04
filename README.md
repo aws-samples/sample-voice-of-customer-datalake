@@ -86,7 +86,7 @@ The infrastructure is five CDK stacks: `VocCoreStack` (tables, buckets, Cognito,
 
 ## 🚀 Quick Start
 
-You need the AWS CLI with credentials, Node.js 24.15+, Python 3.12+ for the local tooling (the Lambdas run Python 3.14) and Docker or Finch.
+You need the AWS CLI with credentials, Node.js 24.15+, Python 3.12+ for the local tooling (the Lambdas run Python 3.14) and Docker or Finch. To try the app on sample data only, with no AWS account, `npm run dev` needs Node.js alone (see [Running the Tests](#-running-the-tests)).
 
 ```bash
 # Clone and install
@@ -123,6 +123,8 @@ npm run check          # lint, type checks, every test suite and the frontend bu
 ```
 
 `npm run dev` starts the frontend against a local mock API with sample data, with no AWS account needed. See [Quality Checks](docs/deployment.md#quality-checks) and [CONTRIBUTING.md](CONTRIBUTING.md) for the full gate.
+
+Running locally needs Node.js 24.15.0 or later (the root `engines`) for everything above. Node.js 22 (22.12 or later, which the frontend's build tool needs) runs `npm run dev` (the mock) only: `npm install` warns `EBADENGINE`, and the tests, the checks and a deployment need 24.15.0 or later. On Windows, start it with `npm run dev`, which runs without a shell.
 
 ## 🔐 Initial Login
 

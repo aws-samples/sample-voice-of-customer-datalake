@@ -17,6 +17,35 @@ the platform package version.
 
 ## [Unreleased]
 
+Developer feedback on 7.05.01 (Windows, mock mode): `npm run dev` starts on Windows again, the README says which
+Node.js runs what, and two moderate dependency findings are fixed.
+
+### Changed
+
+- **README → Quick Start and Running the Tests:** Node.js 24.15.0 or later runs everything; Node.js 22.12 or later runs
+  `npm run dev` (the mock with sample data) only, with an `EBADENGINE` warning at install, and the tests, the checks
+  and a deployment still need 24.15.0 or later. On Windows, start the mock with `npm run dev`.
+
+### Fixed
+
+- **`npm run dev` on Windows** failed with `spawn EINVAL`: it started npm with no shell, which Node refuses there since
+  its fix for CVE-2024-27980. Under `npm run` it now starts npm's own command-line script with the running Node and
+  no shell, on every platform; started directly on Windows, it runs `npm.cmd` as one quoted command line and refuses
+  an argument holding a `cmd.exe` metacharacter.
+
+### Security
+
+- **fast-xml-parser 5.12.0 → 5.12.1** (with fast-xml-builder 1.3.1 → 1.3.2), in the web app's bundle through the
+  storage client, and **glob 14.0.5 → 14.0.6** (a build-time dependency only): the two moderate advisories. Taken by
+  npm's own resolution past the 7-day release cooldown; nothing else in the lockfile moves. After it the shipped
+  dependencies audit clean; the full audit still lists cross-spawn (its fixed 7.1.x is held until its cooldown ends on
+  2026-12-05) and i18next-parser (a major upgrade of a developer tool, its own release).
+
+### Upgrade notes
+
+- None for a deployment: no stack, route, permission or stored data changes; the next web app build takes the two
+  patch-level fixes. A local clone runs `npm install --prefix voc-datalake/frontend`.
+
 ## [7.05.01] - 2026-11-27
 
 Python dependency updates from Dependabot (#571, #565, #564), landed together with their release bump.
