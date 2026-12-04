@@ -35,14 +35,16 @@
     "queued": "待機中",
     "sending": "送信中",
     "sent": "送信済み",
-    "failed": "失敗"
+    "failed": "失敗",
+    "cancelled": "キャンセル済み"
   },
   "recipientStatus": {
     "queued": "待機中",
     "sent": "送信済み",
     "failed": "失敗",
     "skipped_unsubscribed": "スキップ（配信停止済み）",
-    "responded": "回答済み"
+    "responded": "回答済み",
+    "cancelled": "キャンセル済み"
   },
   "lists": {
     "intro": "リストは、フィードバックを依頼する人たちをまとめたものです。1 人が複数のリストに入ることもできます。",

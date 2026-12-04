@@ -9,6 +9,7 @@ answers 200.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import UTC, datetime
 from typing import Any, Final
 from urllib.parse import urlparse
 
@@ -17,6 +18,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import engagement_config, participants_send
 from shared.api import get_caller_subject
+from shared.delete_audit import actor_from_event
 from shared.engagement_common import (
     created,
     id_list,
@@ -25,10 +27,11 @@ from shared.engagement_common import (
     required_text,
 )
 from shared.engagement_identity import can_view_project, require_project_access, verified_email
-from shared.exceptions import ConflictError, NotFoundError, TooManyRequestsError, ValidationError
+from shared.exceptions import AuthorizationError, ConflictError, NotFoundError, TooManyRequestsError, ValidationError
 from shared.logging import logger, tracer
 from shared.participants_access import may_read_participants, refuse_person_ids, require_participants_reader
 from shared.participants_asks import (
+    CANCELLABLE,
     CAP_SENDER_FIELD,
     DAILY_CAP_REFUSAL,
     MAX_RECIPIENTS,
@@ -36,13 +39,17 @@ from shared.participants_asks import (
     SENDER_CAP_REFUSAL,
     UNSUBSCRIBE_SK,
     ask_view,
+    cancel_ask,
     create_ask,
+    delete_ask,
+    draft_ask,
     get_ask,
     list_asks,
     recipient_rows,
     resolve_token,
     sent_today,
     sent_today_by,
+    settled_or_stale,
     token_workspace,
 )
 from shared.participants_intake import collect_people
@@ -237,14 +244,36 @@ def _check_capacity(table: Any, active: int, capped_sender: str) -> None:
         raise TooManyRequestsError(DAILY_CAP_REFUSAL)
 
 
+def _shown(view: dict[str, Any], body: Mapping[str, Any], admin: bool) -> dict[str, Any]:
+    """An ask's view as its caller is answered it: without ``counts`` for anyone but an administrator when it names
+    lists (the email probes: a count of a list's members is a read of the deployment's participants)."""
+    if body.get('list_ids') and not admin:
+        view.pop('counts', None)
+    return view
+
+
+#: A non-administrator's dry run (the landing review's s1).
+DRY_RUN_ADMIN_ONLY: Final = (
+    'Only an administrator can run an ask as a dry run: send it to see its answer.'
+)
+
 @app.post('/participants/asks')
 @tracer.capture_method
 def post_ask():
-    """Create an ask and start sending it (202): see shared/participants_send.py."""
+    """Create an ask and start sending it (202): see shared/participants_send.py. ``"dry_run": true`` (an
+    administrator's: anyone else's is a 403, ``DRY_RUN_ADMIN_ONLY``) runs every check the same way and answers 200 with
+    the ask it would have made, writing and sending nothing (a live check's ask)."""
     if not engagement_config.email_from():
         raise ConflictError('email_not_configured')
     body = json_object_body(app)
+    dry_run = body.get('dry_run', False)
+    if not isinstance(dry_run, bool):
+        raise ValidationError('dry_run must be true or false')
     event = _event()
+    if dry_run and not may_read_participants(event):
+        # (the landing review's s1: free and leaving nothing, a dry run would let anyone repeat an ask's answers at no
+        # cost, a still-open probe among them)
+        raise AuthorizationError(DRY_RUN_ADMIN_ONLY)
     fields = _ask_fields(body, event)
     refuse_person_ids(event, body)
     table = _table()
@@ -263,16 +292,14 @@ def post_ask():
     # the recipients they named, active or not, so a list holding one known, unsubscribed address answers as one
     # holding a new address (the send still skips the unsubscribed); an administrator, on the active ones.
     _check_capacity(table, active if admin else len(recipients), capped_sender)
-    ask = create_ask(table, {**fields, **({CAP_SENDER_FIELD: capped_sender} if capped_sender else {})},
-                     recipients, sender, workspace=None)
+    stored = {**fields, **({CAP_SENDER_FIELD: capped_sender} if capped_sender else {})}
+    if dry_run:
+        logger.info('Ask dry run', extra={'recipients': len(recipients), 'active': active})
+        return {'dry_run': True, 'ask': _shown(ask_view(draft_ask(stored, recipients, sender)), body, admin)}
+    ask = create_ask(table, stored, recipients, sender, workspace=None)
     participants_send.start(ask['ask_id'])
     logger.info('Ask created', extra={'ask_id': ask['ask_id'], 'recipients': len(recipients), 'active': active})
-    view = ask_view(ask)
-    if body.get('list_ids') and not admin:
-        # (the email probes: a count of a list's members is a read of the deployment's participants; an ask to typed
-        # people only keeps its counts, the sender's own input)
-        view.pop('counts', None)
-    return created({'ask': view}, status_code=202)
+    return created({'ask': _shown(ask_view(ask), body, admin)}, status_code=202)
 
 
 def _listed(ask: Mapping[str, Any], wanted: str | None, event: dict[str, Any], seen: dict[str, bool]) -> bool:
@@ -324,6 +351,51 @@ def get_one_ask(ask_id: str):
     people = get_people(table, [str(row['person_id']) for row in rows], workspace=None)
     return {'ask': ask_view(ask), 'recipients': [_recipient_view(row, people.get(str(row['person_id'])))
                                                  for row in rows]}
+
+
+def _own_ask(ask_id: str) -> dict[str, Any]:
+    """The ask, for its sender or a deployment administrator; anyone else gets the unknown ask's not-found (an ask's
+    existence is the participants', the read gate's rule), never a 403."""
+    event = _event()
+    ask = get_ask(_table(), ask_id) if is_id(ask_id, 'ask') else None
+    if ask is None or not (may_read_participants(event) or ask.get('created_by') == get_caller_subject(event)):
+        raise NotFoundError(ASK_NOT_FOUND)
+    return ask
+
+
+@app.post('/participants/asks/<ask_id>/cancel')
+@tracer.capture_method
+def cancel_one_ask(ask_id: str):
+    """Cancel a queued or sending ask (409 ``ask_finished`` once it finished or was cancelled). The send job reads the
+    ask before each email, so it stops before the next one and settles what is still queued ``cancelled``; an email
+    already handed to SES is sent, and the answer's counts say how many went (an administrator's)."""
+    ask = _own_ask(ask_id)
+    table = _table()
+    event = _event()
+    if ask.get('status') not in CANCELLABLE or not cancel_ask(table, ask_id, get_caller_subject(event)):
+        raise ConflictError('ask_finished')
+    logger.info('Ask cancelled', extra={'ask_id': ask_id})
+    view = ask_view(get_ask(table, ask_id) or ask)
+    if not may_read_participants(event):
+        # (the sender's answer, like an ask's that named lists: no counts, which can be a list's members)
+        view.pop('counts', None)
+    return {'ask': view}
+
+
+@app.delete('/participants/asks/<ask_id>')
+@tracer.capture_method
+def delete_one_ask(ask_id: str):
+    """Delete a finished or cancelled ask (409 ``ask_sending`` while it sends: cancel first, and wait while a cancelled
+    ask's job still settles a recipient, at most ``CANCEL_SETTLES_WITHIN``). See ``participants_asks.delete_ask``: the
+    unsubscribe links stay working."""
+    ask = _own_ask(ask_id)
+    table = _table()
+    rows = recipient_rows(table, ask_id, limit=MAX_RECIPIENTS + 1)
+    if ask.get('status') in CANCELLABLE or not settled_or_stale(ask, rows, datetime.now(UTC)):
+        raise ConflictError('ask_sending')
+    recipients = delete_ask(table, ask, rows, actor_from_event(_event()))
+    logger.info('Ask deleted', extra={'ask_id': ask_id, 'recipients': recipients})
+    return {'success': True}
 
 
 # ── Unsubscribe (PUBLIC) ──────────────────────────────────────────────────────

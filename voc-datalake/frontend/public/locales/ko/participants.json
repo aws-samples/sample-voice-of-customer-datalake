@@ -35,14 +35,16 @@
     "queued": "대기 중",
     "sending": "보내는 중",
     "sent": "보냄",
-    "failed": "실패"
+    "failed": "실패",
+    "cancelled": "취소됨"
   },
   "recipientStatus": {
     "queued": "대기 중",
     "sent": "보냄",
     "failed": "실패",
     "skipped_unsubscribed": "건너뜀(수신 거부)",
-    "responded": "응답함"
+    "responded": "응답함",
+    "cancelled": "취소됨"
   },
   "lists": {
     "intro": "목록은 피드백을 요청할 사람들을 하나로 묶은 것입니다. 한 사람이 여러 목록에 속할 수 있습니다.",

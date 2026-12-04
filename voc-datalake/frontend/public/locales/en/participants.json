@@ -35,14 +35,16 @@
     "queued": "Queued",
     "sending": "Sending",
     "sent": "Sent",
-    "failed": "Failed"
+    "failed": "Failed",
+    "cancelled": "Cancelled"
   },
   "recipientStatus": {
     "queued": "Queued",
     "sent": "Sent",
     "failed": "Failed",
     "skipped_unsubscribed": "Skipped (unsubscribed)",
-    "responded": "Responded"
+    "responded": "Responded",
+    "cancelled": "Cancelled"
   },
   "lists": {
     "intro": "A list groups the people you ask for feedback together. A person can be on several lists.",

@@ -1,0 +1,30 @@
+7.282.00 live verdict on b- (the e2e users' chat on the deployment's chat model), checked within a later tip
+
+Run tag: live-7282-tip
+Release sha: beef518c6a3f11884df52a21f75d1e77d8b8e55a (7.282.00)
+Deployed sha: 59c4b87123866da21a08a1e2d62ebbe24988a003 (7.283.00, which contains the release's code)
+APP_VERSION: 7.283.0 (the chat stream; 7.282.0 or later)
+Start (UTC): 2026-12-04T10:59:37Z
+End (UTC): 2026-12-04T11:19:36Z (the chat ran from 11:00:08Z to 11:00:50Z)
+Caller: the e2e administrator, made an editor of a workspace that shares the deployment's data for the run only, and removed after. Nothing was approved, declined, started or written.
+
+Part 1a: the chat's model
+Expected: the deployment's chat model for the run, and no "model profile applied" line for the chat.
+What happened: the stream logged its run, every model call (4) and its usage on global.anthropic.claude-sonnet-5-5. It logged no "model profile applied" line. The stream's own context named the same model.
+Result: PASS
+
+Part 1b: the owner's build request, in the chat of a workspace that shares the deployment's data
+Expected: the server's sentence streamed once; no card holding a refused write; nothing written.
+What happened: the run's first streamed message was the server's sentence, exactly, once. No plan card was shown. The one plan the model proposed was refused with that sentence, and it did not propose again. Nothing was written.
+Streamed text, message 1: "Projects, people and agents are shared across the deployment until workspaces are switched on: do this outside a workspace or in the default workspace."
+Streamed text, message 2 (names left out; slashes left out): "I can't set up the whole thing from here. The plan was refused at the "create the project" step. Projects, people and agents are shared across the deployment until workspaces are switched on. You'll need to do this outside a workspace, or in the default workspace. I haven't started anything." It then lists what is set up for the brand (its three review sources, each last imported 2 Dec; the reviews by source; the categories) and the likely top issue. It offers to refresh the imports and find the issue the reviews support best (one approval), or to do that and leave the project, personas, PR FAQ and prototype to the default workspace, and asks which.
+Tool calls in order: plan_catalogue, list_scrapers, list_categories, plan_lookup (list_agents), plan_lookup (get_metrics), plan_lookup (list_source_runs), propose_plan (refused with the server's sentence)
+Result: PASS
+
+Part 1c: cost and tokens
+4 model turns on the deployment's chat model: 48,840 input, 4,610 output, 51,201 cache-read and 17,067 cache-write tokens; about 0.19 US dollars by the deployment's price list.
+Result: recorded
+
+Window: no Lambda errors or throttles, no API 5xx, no queue messages and no error log lines in the deployment's functions during the run.
+
+7.282.00 (beef518c6a3f11884df52a21f75d1e77d8b8e55a): live verdict PASS on b-, 2026-12-04T11:19:36Z

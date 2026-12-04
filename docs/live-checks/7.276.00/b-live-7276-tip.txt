@@ -1,0 +1,51 @@
+7.276.00 live verdict on b- (the landed release, the email probes)
+
+Run tag: live-7276-tip
+Deployed sha: b36240827b9f54d6d4a48cbf11cd049fcd7e025d
+APP_VERSION: 7.276.0 (the participants API; its code is the checked candidate's, as the tip changes only documents)
+Start (UTC): 2026-12-04T08:47:15Z
+End (UTC): 2026-12-04T08:49:20Z
+Callers: the e2e administrator, and the e2e non-administrator (no workspace), at the deployment's scope.
+Addresses: invented ones at the example domain only. "known" is one made by the administrator first; each step's "new" is a fresh one.
+Setup (administrator): one known person, a list for the probes, an empty list for the ask, and a private project with the non-administrator as its editor (the one role the project link needs).
+
+Step 1: POST participants people (non-administrator)
+Expected: both 201, the same body but for the address, no id, never 409.
+Known: 201, body person {email, name, list_ids}, no id.
+New: 201, body person {email, name, list_ids}, no id.
+Result: PASS
+
+Step 2: POST participants list members (non-administrator)
+Expected: both {accepted: 1, rejected: []}.
+Known: 200, {accepted: 1, rejected: []}.
+New: 200, {accepted: 1, rejected: []}.
+Result: PASS
+
+Step 2b: POST participants list members with a 161-character name (non-administrator)
+Expected: both 400, the list unchanged.
+Known: 400, error "name must be at most 160 characters".
+New: 400, error "name must be at most 160 characters".
+The list's member count was the same before and after.
+Result: PASS
+
+Step 3: POST participants project link (non-administrator, the project's editor)
+Expected: the same answer as step 2 for both.
+Known: 200, {accepted: 1, rejected: []}.
+New: 200, {accepted: 1, rejected: []}.
+Result: PASS
+
+Step 4: POST participants asks naming a list (non-administrator)
+Expected: under the no-send rule, as in the candidate's check.
+What happened: the ask named the empty list only, and answered 400, error "no_recipients". No ask was made and no email was sent. The 202 path is not run live: the deployment can send email and no route deletes an ask.
+Result: NOT EXERCISED as a 202 (by the no-send rule); the refusal on an empty list held.
+
+Step 5: the administrator, the known address
+Expected: POST participants people still 409; a list members add still answers added, already, created.
+People: 409, error "A person with this email already exists".
+List members: 200, {added: 0, already: 1, created: 0, rejected: []}.
+Result: PASS
+
+Cleanup: through the app's routes, as the administrator. The project's person links were removed, the non-administrator's project role was removed (restored), and the project was deleted. Both lists were deleted. Every person the run made was erased with a stated legal basis. Afterwards: no people, no lists, no asks, and the project answers not found. The app keeps its own deletion audit and tombstone rows, which hold no address.
+Window: no Lambda errors or throttles, no API 5xx, no queue messages, no email sends and no error log lines in the deployment's functions during the run.
+
+7.276.00 (b36240827b9f54d6d4a48cbf11cd049fcd7e025d): live verdict PASS on b-, 2026-12-04T08:49:20Z

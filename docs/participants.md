@@ -55,9 +55,11 @@ the project read is an administrator's.
 | GET | `/participants/projects/{project_id}` | **admin** (read) | `{lists, people, reach}`. `reach` = distinct active people across the linked lists and people. |
 | POST | `/participants/projects/{project_id}` | edit | `{list_ids?, person_ids? (an administrator's), people?}` → an administrator's: the GET shape + `created`, `rejected`; anyone else's `{accepted, rejected}` (the email probes, below) |
 | DELETE | `/participants/projects/{project_id}/lists/{list_id}`, `/people/{person_id}` | edit | `{success: true}` |
-| POST | `/participants/asks` | any (edit when `project_id`) | `{project_id?, list_ids?, person_ids? (an administrator's), subject (≤ 160), message (≤ 4000), link: {kind: 'form', form_id} \| {kind: 'url', url}}` → 202 `{ask}` (without its `counts` to anyone but an administrator when it names lists, which must be their own: the email probes) |
+| POST | `/participants/asks` | any (edit when `project_id`) | `{project_id?, list_ids?, person_ids? (an administrator's), subject (≤ 160), message (≤ 4000), link: {kind: 'form', form_id} \| {kind: 'url', url}, dry_run? (an administrator's)}` → 202 `{ask}` (with `dry_run: true`: every check, nothing written or sent, 200 `{dry_run: true, ask}`; anyone else's dry run: 403) (without its `counts` to anyone but an administrator when it names lists, which must be their own: the email probes) |
 | GET | `/participants/asks?project_id=` | **admin** (read) | `{asks}` (newest first, ≤ 200) |
 | GET | `/participants/asks/{ask_id}` | **admin** (read) | `{ask, recipients: [{person_id, email, name, status, sent_at, responded_at, error}]}` |
+| POST | `/participants/asks/{ask_id}/cancel` | its sender or an admin (anyone else: 404, as for an unknown ask) | while `queued` or `sending` → `{ask}` (`cancelled`; without `counts` to anyone but an administrator); `409 ask_finished` after |
+| DELETE | `/participants/asks/{ask_id}` | its sender or an admin (anyone else: 404) | once finished or cancelled → `{success: true}`: the ask, its recipients, their mirrors and response tokens go, the unsubscribe tokens stay, and its `AUDIT#delete` record keeps who deleted it, when, who sent it and its counts; `409 ask_sending` while it sends |
 | POST | `/unsubscribe` | **public** | `{token}` or `?t=` → always 200 `{success: true}` |
 
 Every Person carries `list_ids`. `rejected` / `skipped` reasons: `invalid_email`, `external_not_allowed`. An address that is already known
@@ -133,9 +135,31 @@ and continues in a new invocation from the last recipient it handled. Per recipi
 | Today's cap reached while sending | `failed` (`daily_cap`) |
 | SES refused the email | `failed` with the SES error code only (for example `MessageRejected`), never the message |
 | Sent | `sent`, then `responded` when they answer the form |
+| Still queued when the ask was cancelled | `cancelled` |
 
-The ask ends `sent`, or `failed` when nothing was sent and something failed. A recipient moves out of
-`queued` only once, so a repeated job never emails anyone twice.
+The ask ends `sent`, or `failed` when nothing was sent and something failed, or `cancelled` (its sender's or an
+administrator's cancel, which the job's finish never overwrites). A recipient moves out of `queued` only once, so
+a repeated job never emails anyone twice.
+
+**Cancelling and deleting.** The job reads the ask (one strongly consistent GetItem of its `META`, projected to
+its status) before each queued recipient, so a cancel stops the send before the next email; whatever was already
+handed to SES is sent, and an administrator's answer counts it. What is still queued settles `cancelled` when the job
+meets the cancel (at its next send, or at its next invocation); there is no `cancelled` count, the recipients' own
+status says it (the five counts stay as every reader knows them). The cancel records who and when (`cancelled_by`,
+not shown; `cancelled_at`). Load: one more read per queued recipient (at most 500 an ask, 10 a second). A delete
+waits while a cancelled ask's job may still be settling (`409 ask_sending`): until nothing is queued, or 15 minutes
+after the cancel (a Lambda's longest run), so an ask whose job never ran can still be deleted. The job's count and
+finish never write to a deleted ask (both conditional on it existing), and the delete's `AUDIT#delete` record is
+written first and once.
+An email already sent keeps a working unsubscribe link: a delete never removes an unsubscribe token. Answers already
+submitted are feedback data: a delete leaves them. A sender's delete also removes the deployment's record of whom
+the ask emailed, by design (its `AUDIT#delete` record keeps who sent it and the counts). An administrator may cancel or delete any ask, one the
+ask's detail hides for its deleted project included. A dry run (`dry_run: true`), an administrator's, answers exactly
+what the real ask would, refusals included, so a live check can run the ask route without sending or leaving
+anything; anyone else's is a 403, since a free, traceless run would let a caller repeat an ask's answers. Written down:
+a cancel's or a delete's 200 or 409 tells the sender whether their ask's job has finished, which their own inbox
+also does. A skipped (unsubscribed) recipient is not paced like a sent one (10 a second), so when the job finishes
+depends a little on how many of the sender's own list are unsubscribed.
 
 ## The email
 
@@ -171,6 +195,7 @@ Table `voc-participants-<suffix>` (pk/sk, index `gsi1`, TTL `ttl`, the Core KMS 
 | `SETTINGS` | `engagement` | the settings above |
 | `SENDCOUNT#{day}` | `COUNT` | emails sent that UTC day (expires after 3 days) |
 | `AUDIT#delete` | `{iso time}#{uuid}` | one row per deleted list (`participant_list`, `{list_id}`) and per removed member (`participant_list_member`, `{list_id, person_id}`): ids and the actor's `{sub, kind}` only, no `ttl` ([project-workspace.md](project-workspace.md#deleting)) |
+| `AUDIT#delete` | `participant_ask#{ask_id}` | one row per deleted ask (`participant_ask`, `{ask_id, created_by, created_at, project_id?}`, the actor, its counts), put only if absent, so a retried delete keeps one (since 7.287.00) |
 | `AUDIT#delete` | `participant#{sha256(person id)}` | one row per erased person (`participant`, `{person_id}`, the legal basis as `reason`), put only if absent, so a retried erasure keeps exactly one (since 7.31.00) |
 
 Every key above is built in `voc-datalake/lambda/shared/participants_keys.py` (the asks' and tokens' in

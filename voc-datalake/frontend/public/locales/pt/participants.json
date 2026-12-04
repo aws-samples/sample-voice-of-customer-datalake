@@ -35,14 +35,16 @@
     "queued": "Na fila",
     "sending": "Enviando",
     "sent": "Enviada",
-    "failed": "Falhou"
+    "failed": "Falhou",
+    "cancelled": "Cancelada"
   },
   "recipientStatus": {
     "queued": "Na fila",
     "sent": "Enviada",
     "failed": "Falhou",
     "skipped_unsubscribed": "Ignorada (descadastrada)",
-    "responded": "Respondeu"
+    "responded": "Respondeu",
+    "cancelled": "Cancelada"
   },
   "lists": {
     "intro": "Uma lista reúne as pessoas a quem você pede feedback. Uma pessoa pode estar em várias listas.",

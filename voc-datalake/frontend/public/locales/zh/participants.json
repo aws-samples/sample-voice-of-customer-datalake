@@ -35,14 +35,16 @@
     "queued": "排队中",
     "sending": "发送中",
     "sent": "已发送",
-    "failed": "失败"
+    "failed": "失败",
+    "cancelled": "已取消"
   },
   "recipientStatus": {
     "queued": "排队中",
     "sent": "已发送",
     "failed": "失败",
     "skipped_unsubscribed": "已跳过（已退订）",
-    "responded": "已回复"
+    "responded": "已回复",
+    "cancelled": "已取消"
   },
   "lists": {
     "intro": "列表用于将您请求反馈的人员归为一组。一个人可以同时属于多个列表。",

@@ -18,6 +18,67 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.287.00] - 2026-12-04
+
+An ask can be cancelled and deleted through the API by its sender or an administrator, and an administrator's dry
+run checks an ask without writing or sending anything (the Mac's finding of 12-04: no way to stop or remove an ask, for a mistake or for
+erasure).
+
+### Added
+
+- **`POST /participants/asks/{ask_id}/cancel`** (`lambda/shared/participants_ask_routes.py`, `participants_asks.py`
+  `cancel_ask`): its sender or a deployment administrator, while the ask is queued or sending; anyone else is answered
+  as for an unknown ask (404), and a finished one `409 ask_finished`. The ask becomes `cancelled`, with who and when
+  (`cancelled_by`, kept out of the view; `cancelled_at`).
+- **The send job stops at a cancel** (`participants_send.py`): it reads the ask's status before each queued recipient
+  (one strongly consistent GetItem, projected), so it stops before the next email, and settles what is still queued
+  `cancelled` (a new recipient status; no count of its own, the five counts stay as every reader knows them). Its
+  `sending` and its finish are conditional (`mark_sending`, `finish_ask`), so a cancel is never overwritten, and an
+  email already handed to SES is sent and counted. The count and the finish never write to a deleted ask.
+- **`DELETE /participants/asks/{ask_id}`** (`delete_ask`): the same callers, once the ask is finished or cancelled and
+  nothing is still queued, or 15 minutes after the cancel when its job never settled (`409 ask_sending` before). It
+  first records the delete in `AUDIT#delete`, once (`delete_audit.record_delete_once`, kind `participant_ask`: the
+  actor `{sub, kind}`, when, and in its target the ask, who sent it (`created_by`), when and its project; its counts; nothing it
+  said or to whom; the audit-row guard keeps it), then removes the ask, every recipient row, each recipient's
+  mirror and each response token (a later form answer is no longer attributed to it); it keeps every unsubscribe
+  token (a link in an email already sent keeps working). Answers already submitted stay feedback data.
+- **A dry run**, an administrator's: `"dry_run": true` on `POST /participants/asks` runs every check the real ask
+  does, in the same order (refusals included), writes and sends nothing, and answers 200 `{dry_run: true, ask}`. A
+  live check can run the ask route this way. Anyone else's is a 403 that says so: free and leaving nothing, it
+  would let a caller repeat an ask's answers at no cost (the landing review).
+- The frontend reads the `cancelled` ask and recipient statuses (`participantsSchema.ts`, `ParticipantBadges.tsx`,
+  `askStatus.cancelled` and `recipientStatus.cancelled` in nine languages); the page has no cancel or delete button yet.
+- `docs/participants.md` says so, with what a cancel's 200 or 409 tells a sender (whether the job finished, as their
+  inbox does). Load: one more read per queued recipient (at most 500 an ask, 10 a second).
+- The route inventory (`api/test/test_route_admin_gates.py`) names the two routes. Both workspace ratchets rise for
+  `participants_asks.py`, the delete's: the keyword one by one call (2 → 3, the recipients' mirrors) and the raw
+  access one by one batch (1 → 2), the deployment's as every ask is. `set_ask_status`, unused now, is removed.
+
+### Tests
+
+- Red on 1f718b081 with 7.282.00 and the person-id refusal (for the evaluator to run; some by the missing route or
+  function rather than at their own assertion), `api/test/test_participants_ask_cancel.py`: a cancel before the send
+  sends nothing; a cancel mid-send stops before the next email and stands; a cancel after the last send stands and a
+  second is refused; only the sender or an administrator (another's ask answered as an unknown one, by its message);
+  a finished ask not cancelled and a sending one not deleted; the sender's own delete; a never-run job's cancelled
+  ask deletable once it cannot be settling; a delete's rows, tokens and its `AUDIT#delete` record; the dry run, an
+  administrator's, and a non-administrator's refused with nothing written; when an ask may be deleted (its edges, the 15 minutes included); nothing
+  writes to a deleted ask and a retried delete keeps the first record; a cancel standing against the job's
+  `sending` write. (A cancel against a run with email off is not yet reached by its test, which cancels before the
+  job's read: a follow-up, and the test is not registered.)
+  `participantsSchema.test.ts`: a cancelled ask and recipient read as cancelled, not queued.
+  `ParticipantBadges.test.tsx` (new, at the landing): every ask and recipient status's word and tone, cancelled
+  included.
+
+### Follow-ups
+
+- The page's cancel and delete buttons (an administrator's page, with the dev mock's routes for them).
+- The sender's `created_by_email` blanked at erasure by email (voc-lead's (d), its own release next).
+
+**What it is not:** no change to who may send an ask, to what a sent email says, or to an unsubscribe.
+
+Tenets touched: 4, 6, D4, D5 (TENETS.md).
+
 ## [7.286.00] - 2026-12-04
 
 Slice 3h-M1a of the migration into `default` (docs/multi-workspace.md): **the migration's dry run, its first part**,

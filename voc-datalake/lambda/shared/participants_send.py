@@ -28,6 +28,7 @@ from shared.aws import invoke_lambda_async
 from shared.engagement_common import is_id, now_iso
 from shared.logging import logger
 from shared.participants_asks import (
+    ASK_CANCELLED,
     ASK_FAILED,
     ASK_SENDING,
     ASK_SENT,
@@ -37,13 +38,16 @@ from shared.participants_asks import (
     RCPT_SENT,
     RCPT_SKIPPED,
     bump_count,
+    cancel_queued,
     charge_sender,
     claim_send,
+    finish_ask,
     get_ask,
+    is_cancelled,
+    mark_sending,
     mint_response_token,
     mint_unsubscribe_token,
     recipient_rows,
-    set_ask_status,
     settle_recipient,
 )
 from shared.participants_settings import load_settings
@@ -152,7 +156,9 @@ def _send_one(table: Any, ask: Mapping[str, Any], row: Mapping[str, Any], person
 def _finish(table: Any, ask_id: str) -> str:
     counts = (get_ask(table, ask_id) or {}).get('counts') or {}
     status = ASK_FAILED if not counts.get('sent') and counts.get('failed') else ASK_SENT
-    set_ask_status(table, ask_id, status)
+    if not finish_ask(table, ask_id, status):
+        # (cancelled after its last send: the cancel stands)
+        return ASK_CANCELLED
     logger.info('Ask sent', extra={'ask_id': ask_id, 'status': status,
                                    **{key: int(value) for key, value in counts.items()}})
     return status
@@ -166,8 +172,13 @@ def _out_of_time(context: Any) -> bool:
     return isinstance(left, int | float) and left < MIN_REMAINING_MS
 
 
+#: What ``_send_batch`` answers when it met a cancel.
+CANCELLED: Final = ASK_CANCELLED
+
+
 def _send_batch(table: Any, ask: Mapping[str, Any], rows: list[dict[str, Any]], context: Any) -> str | None:
-    """Settle ``rows`` in order; the sort key to continue after when time ran out, else None."""
+    """Settle ``rows`` in order; the sort key to continue after when time ran out, ``CANCELLED`` when the ask was
+    cancelled (read before each send, strongly consistent: it stops before the next email), else None."""
     settings = load_settings(table, engagement_config.brand_name())
     queued = [row for row in rows if row.get('status') == RCPT_QUEUED]
     people = get_people(table, [str(row['person_id']) for row in queued], workspace=None)
@@ -177,6 +188,9 @@ def _send_batch(table: Any, ask: Mapping[str, Any], rows: list[dict[str, Any]], 
         if _out_of_time(context) and last is not None:
             return last
         if row.get('status') == RCPT_QUEUED:
+            if is_cancelled(table, str(ask['ask_id'])):
+                cancel_queued(table, str(ask['ask_id']))
+                return CANCELLED
             _send_one(table, ask, row, people.get(str(row['person_id'])), settings, pacer)
         last = str(row['sk'])
     return None
@@ -194,13 +208,22 @@ def run(event: Mapping[str, Any], context: Any) -> dict[str, Any]:
     ask = get_ask(table, ask_id)
     if ask is None or ask.get('status') in (ASK_SENT, ASK_FAILED):
         return {'status': 'ignored'}
+    if ask.get('status') == ASK_CANCELLED:
+        # (cancelled before this invocation: whatever is still queued settles cancelled, nothing is sent)
+        cancel_queued(table, ask_id)
+        return {'status': ASK_CANCELLED}
     if not engagement_config.email_from():
-        set_ask_status(table, ask_id, ASK_FAILED)
-        return {'status': ASK_FAILED}
-    set_ask_status(table, ask_id, ASK_SENDING)
+        # (a cancel meanwhile stands)
+        return {'status': ASK_FAILED if finish_ask(table, ask_id, ASK_FAILED) else ASK_CANCELLED}
+    if not mark_sending(table, ask_id):
+        # (cancelled between the read above and this write)
+        cancel_queued(table, ask_id)
+        return {'status': ASK_CANCELLED}
     rows = recipient_rows(table, ask_id, after=cursor, limit=SEND_BATCH + 1)
     batch = rows[:SEND_BATCH]
     stopped_at = _send_batch(table, ask, batch, context)
+    if stopped_at == CANCELLED:
+        return {'status': ASK_CANCELLED}
     if stopped_at is None and len(rows) > SEND_BATCH:
         stopped_at = str(batch[-1]['sk'])
     if stopped_at is not None:

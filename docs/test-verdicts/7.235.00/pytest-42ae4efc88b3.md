@@ -1,12 +1,12 @@
 ---
 item: 7.235.00
 test: voc-datalake/lambda/api/test/test_participants_read_gate.py::test_a_lists_edit_answers_the_stored_list_to_an_administrator_only
-digest: 258e99df28ba1f06565223574b874fd2d864466a3c8e94798aade2ef04af849e
+digest: 95eabe886329901f783ef66150cb7aa3ebf5eda7d26ec8dece9dd99fcbf490da
 verdict: ACCEPT
-evaluator: voc-eval/194
+evaluator: voc-eval/208
 author: voc-mp-b/author
-sha: 33fa45225
-tree: 74215924c91b5914d12e400c0c39b8ec2464a23f
+sha: 8c628a660
+tree: 98e55fcb20a621bb151551fb3f5bd5656bb1034c
 checks:
   tests_item: true
   real_path: true
@@ -53,11 +53,11 @@ diff --git a/voc-datalake/lambda/shared/participants_routes.py b/voc-datalake/la
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_read_gate.py F            [100%]
 voc-datalake/lambda/api/test/test_participants_read_gate.py:156: in test_a_lists_edit_answers_the_stored_list_to_an_administrator_only
-E   AssertionError: assert {'list_id': '...1+00:00', ...} == {'list_id': '...kind': 'beta'}
+E   AssertionError: assert {'list_id': '...6+00:00', ...} == {'list_id': '...kind': 'beta'}
 E     
 E     Omitting 2 identical items, use -vv to show
 E     Left contains 6 more items:
-E     {'created_at': '2026-12-04T12:00:00.578161+00:00',
+E     {'created_at': '2026-12-04T12:00:00.673766+00:00',
 E      'created_by': 'admin-sub',
 E      'description': 'Paid testers',
 E      'member_count': 0,...
@@ -71,19 +71,19 @@ After `participants_routes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
-========================= 1 passed, 1 warning in 0.64s =========================
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
-========================= 1 passed, 1 warning in 0.62s =========================
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -98,3 +98,4 @@ voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/143 on voc-lead's carry of voc-mp-b's 8b1d68020 as 7.235.00 (tree 30c36c4a, at 1d3340636), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/194 on voc-lead's carry of the email probes as 7.276.00 (tree 74215924, at 33fa45225): its file or one it imports changed (the participants routes' non-administrator answers, and the guard's ratchet for participants_routes.py 25 -> 26), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/208 on voc-lead's carry of voc-mp-e's ask cancel, delete and dry run as 7.287.00 (tree 98e55fcb, at 8c628a660): its file or one it imports changed (the asks' new routes and the guard's ratchets), which moved its digest. The Break, Red and Green above are this run's.

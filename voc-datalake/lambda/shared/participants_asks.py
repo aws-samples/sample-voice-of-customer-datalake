@@ -17,13 +17,14 @@ names one yet, since none is minted in a workspace.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared.batch_get import batch_get_all
+from shared.delete_audit import record_delete_once
 from shared.digests import sha256_hex
 from shared.dynamo_paging import iter_query, query_all
 from shared.engagement_common import (
@@ -64,13 +65,24 @@ ASK_QUEUED: Final = 'queued'
 ASK_SENDING: Final = 'sending'
 ASK_SENT: Final = 'sent'
 ASK_FAILED: Final = 'failed'
+# Cancelled by its sender or an administrator: the job sends no more, its queued recipients settle ``cancelled``.
+ASK_CANCELLED: Final = 'cancelled'
+RCPT_CANCELLED: Final = 'cancelled'
+#: The statuses a cancel may stop; any other is finished.
+CANCELLABLE: Final = frozenset({ASK_QUEUED, ASK_SENDING})
+#: How long a cancelled ask's job may still be settling (a Lambda's longest run): past it, a delete takes the ask
+#: whatever is still queued (a job that never ran, or died after its retries, settles nothing).
+CANCEL_SETTLES_WITHIN: Final = timedelta(minutes=15)
+#: The kind of a deleted ask's ``AUDIT#delete`` record (``delete_audit.record_delete_once``): who deleted it, when,
+#: who sent it and its counts; nothing it said or to whom.
+ASK_DELETE_KIND: Final = 'participant_ask'
 RESPONSE_SK: Final = 'RESPONSE'
 UNSUBSCRIBE_SK: Final = 'UNSUB'
 # What a presented token may look like before it costs a read (token_urlsafe(24) is 32 characters).
 MIN_TOKEN_CHARS: Final = 16
 MAX_TOKEN_CHARS: Final = 128
 COUNT_FIELDS: Final = ('recipients', 'sent', 'failed', 'skipped', 'responded')
-_HIDDEN: Final = frozenset({'created_by_email', 'api_base', CAP_SENDER_FIELD})
+_HIDDEN: Final = frozenset({'created_by_email', 'api_base', CAP_SENDER_FIELD, 'cancelled_by'})
 
 
 def ask_key(ask_id: str) -> dict[str, str]:
@@ -97,17 +109,24 @@ def ask_view(item: Mapping[str, Any]) -> dict[str, Any]:
     return view
 
 
+def draft_ask(fields: Mapping[str, Any], recipient_ids: list[str], created_by: str) -> dict[str, Any]:
+    """The ask ``create_ask`` would write for these, without its id or keys and without writing anything (an ask's
+    dry run answers it)."""
+    now = now_iso()
+    return {**fields, 'status': ASK_QUEUED,
+            'counts': {field: (len(recipient_ids) if field == 'recipients' else 0) for field in COUNT_FIELDS},
+            'created_by': created_by, 'created_at': now, 'updated_at': now}
+
+
 def create_ask(table: Any, fields: Mapping[str, Any], recipient_ids: list[str], created_by: str, *,
                workspace: WorkspaceScope | None) -> dict[str, Any]:
     """Write the ask (status ``queued``), one ``queued`` recipient row per person and their mirrors. The deployment's
     only: a workspace is refused before anything is written."""
     require_deployment(workspace, PARTICIPANT_ASKS_STORE)
     ask_id = new_id(ASK_PREFIX)
-    now = now_iso()
-    item = {**ask_key(ask_id), 'ask_id': ask_id, **fields, 'status': ASK_QUEUED,
-            'counts': {field: (len(recipient_ids) if field == 'recipients' else 0) for field in COUNT_FIELDS},
-            'created_by': created_by, 'created_at': now, 'updated_at': now,
-            'gsi1pk': ASKS_PARTITION, 'gsi1sk': f'{now}#{ask_id}'}
+    draft = draft_ask(fields, recipient_ids, created_by)
+    now = str(draft['created_at'])
+    item = {**ask_key(ask_id), 'ask_id': ask_id, **draft, 'gsi1pk': ASKS_PARTITION, 'gsi1sk': f'{now}#{ask_id}'}
     with table.batch_writer() as batch:
         for person_id in recipient_ids:
             batch.put_item(Item={**recipient_key(ask_id, person_id), 'person_id': person_id, 'status': RCPT_QUEUED})
@@ -165,14 +184,93 @@ def _person_ask(meta: Mapping[str, Any], rcpt: Mapping[str, Any]) -> dict[str, A
             'sent_at': rcpt.get('sent_at'), 'responded_at': rcpt.get('responded_at')}
 
 
-def set_ask_status(table: Any, ask_id: str, status: str) -> None:
-    table.update_item(Key=ask_key(ask_id), UpdateExpression='SET #s = :s, updated_at = :now',
-                      ExpressionAttributeNames={'#s': 'status'},
-                      ExpressionAttributeValues={':s': status, ':now': now_iso()})
+def cancel_ask(table: Any, ask_id: str, cancelled_by: str) -> bool:
+    """Mark a queued or sending ask ``cancelled``, with who and when (D4; ``cancelled_by`` is kept out of the view);
+    False when it had finished (or was cancelled) first."""
+    now = now_iso()
+    return conditional_write(
+        table.update_item, Key=ask_key(ask_id),
+        UpdateExpression='SET #s = :c, updated_at = :now, cancelled_at = :now, cancelled_by = :by',
+        ConditionExpression='#s IN (:q, :g)', ExpressionAttributeNames={'#s': 'status'},
+        ExpressionAttributeValues={':c': ASK_CANCELLED, ':q': ASK_QUEUED, ':g': ASK_SENDING, ':now': now,
+                                   ':by': cancelled_by})
+
+
+def settled_or_stale(ask: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], now: datetime) -> bool:
+    """Whether a finished or cancelled ask may be deleted: a sent or failed one always (its job is done), a cancelled
+    one once nothing is still queued, or once its job can no longer be settling (``CANCEL_SETTLES_WITHIN``)."""
+    if ask.get('status') != ASK_CANCELLED:
+        return True
+    if not any(row.get('status') == RCPT_QUEUED for row in rows):
+        return True
+    cancelled_at = str(ask.get('cancelled_at') or '')
+    try:
+        return now - datetime.fromisoformat(cancelled_at.replace('Z', '+00:00')) > CANCEL_SETTLES_WITHIN
+    except ValueError:
+        return False
+
+
+def is_cancelled(table: Any, ask_id: str) -> bool:
+    """Whether the ask was cancelled (or is gone), read strongly consistent: the send job asks before each email, and
+    stops for either."""
+    item = table.get_item(Key=ask_key(ask_id), ConsistentRead=True, ProjectionExpression='#s',
+                          ExpressionAttributeNames={'#s': 'status'}).get('Item')
+    return not isinstance(item, dict) or item.get('status') == ASK_CANCELLED
+
+
+def cancel_queued(table: Any, ask_id: str) -> int:
+    """Settle every still-queued recipient of a cancelled ask ``cancelled``; how many it settled (at most every
+    recipient: an ask holds at most ``MAX_RECIPIENTS``)."""
+    rows = recipient_rows(table, ask_id, limit=MAX_RECIPIENTS + 1)
+    return sum(settle_recipient(table, ask_id, str(row['person_id']), RCPT_CANCELLED)
+               for row in rows if row.get('status') == RCPT_QUEUED)
+
+
+def mark_sending(table: Any, ask_id: str) -> bool:
+    """Mark an ask ``sending`` unless it was cancelled meanwhile (a cancel between the job's read and this write must
+    stand); False then."""
+    return finish_ask(table, ask_id, ASK_SENDING)
+
+
+def finish_ask(table: Any, ask_id: str, status: str) -> bool:
+    """Set the ask's ``status`` (the job's ``sending``, or a sent ask's final one) unless it was cancelled meanwhile (a
+    cancel always stands); False then."""
+    return conditional_write(table.update_item, Key=ask_key(ask_id), UpdateExpression='SET #s = :s, updated_at = :now',
+                             ConditionExpression='attribute_exists(pk) AND #s <> :c',
+                             ExpressionAttributeNames={'#s': 'status'},
+                             ExpressionAttributeValues={':s': status, ':c': ASK_CANCELLED, ':now': now_iso()})
+
+
+def delete_ask(table: Any, ask: Mapping[str, Any], rows: Sequence[Mapping[str, Any]],
+               actor: Mapping[str, str]) -> int:
+    """Delete a finished or cancelled ask: its META, every recipient row, each recipient's mirror and each recipient's
+    RESPONSE token (so a later form answer is no longer attributed to it), after its record in ``AUDIT#delete``
+    (``delete_audit.record_delete_once``, kind ``participant_ask``: who deleted it, when, who sent it, when and for
+    which project, and its counts; the audit-row guard keeps it). Every UNSUB token stays: an unsubscribe link already
+    sent keeps working. ``rows`` are its recipient rows. The record is written first and only once, so a delete is
+    recorded even if the rest fails, and a retry never overwrites it. How many recipients it had."""
+    ask_id = str(ask['ask_id'])
+    target = {'ask_id': ask_id, 'created_by': str(ask.get('created_by') or ''),
+              'created_at': str(ask.get('created_at') or ''),
+              **({'project_id': str(ask['project_id'])} if ask.get('project_id') else {})}
+    counts = {name: int(value) for name, value in (ask_view(ask).get('counts') or {}).items()}
+    # (a retried delete keeps the first record: who deleted it first, and when)
+    record_delete_once(table, kind=ASK_DELETE_KIND, record_id=ask_id, target=target, actor=actor, counts=counts)
+    with table.batch_writer() as batch:
+        for row in rows:
+            person_id = str(row['person_id'])
+            batch.delete_item(Key=recipient_key(ask_id, person_id))
+            batch.delete_item(Key={'pk': person_partition(person_id, workspace=None), 'sk': f'ASK#{ask_id}'})
+            if isinstance(row.get('response_token_hash'), str):
+                batch.delete_item(Key=hashed_token_key(row['response_token_hash'], RESPONSE_SK))
+        batch.delete_item(Key=ask_key(ask_id))
+    return len(rows)
 
 
 def bump_count(table: Any, ask_id: str, field: str) -> None:
-    table.update_item(Key=ask_key(ask_id), UpdateExpression='ADD #c.#f :one',
+    """Count one more ``field`` on the ask; nothing once the ask was deleted (a late settle never recreates it)."""
+    conditional_write(table.update_item, Key=ask_key(ask_id), UpdateExpression='ADD #c.#f :one',
+                      ConditionExpression='attribute_exists(pk)',
                       ExpressionAttributeNames={'#c': 'counts', '#f': field}, ExpressionAttributeValues={':one': 1})
 
 
@@ -195,7 +293,9 @@ def mint_response_token(table: Any, ask: Mapping[str, Any], person_id: str) -> s
     if ask.get('project_id'):
         item['project_id'] = ask['project_id']
     table.put_item(Item=item)
-    table.update_item(Key=recipient_key(str(ask['ask_id']), person_id), UpdateExpression='SET response_token_hash = :h',
+    # (only while the recipient row exists: a deleted ask's row is never recreated by a late send)
+    conditional_write(table.update_item, Key=recipient_key(str(ask['ask_id']), person_id),
+                      UpdateExpression='SET response_token_hash = :h', ConditionExpression='attribute_exists(pk)',
                       ExpressionAttributeValues={':h': token_hash})
     remember_token(table, person_id, token_hash, unsubscribe=False, workspace=None)
     return token

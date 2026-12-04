@@ -35,14 +35,16 @@
     "queued": "En cola",
     "sending": "Enviando",
     "sent": "Enviada",
-    "failed": "Fallida"
+    "failed": "Fallida",
+    "cancelled": "Cancelada"
   },
   "recipientStatus": {
     "queued": "En cola",
     "sent": "Enviada",
     "failed": "Fallida",
     "skipped_unsubscribed": "Omitida (dada de baja)",
-    "responded": "Respondida"
+    "responded": "Respondida",
+    "cancelled": "Cancelada"
   },
   "lists": {
     "intro": "Una lista agrupa a las personas a las que pides su opinión. Una persona puede estar en varias listas.",

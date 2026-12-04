@@ -64,6 +64,14 @@ describe('participants wire normalizers', () => {
     })
   })
 
+  it('reads a cancelled ask and its cancelled recipients as cancelled, not queued', () => {
+    const detail = normalize.askDetail({
+      ask: { ask_id: 'ask_1', status: 'cancelled' },
+      recipients: [{ person_id: 'p', status: 'cancelled' }],
+    })
+    expect([detail.ask.status, detail.recipients.map((r) => r.status)]).toStrictEqual(['cancelled', ['cancelled']])
+  })
+
   it('reads the project participants with a zero reach when absent', () => {
     expect(normalize.project({ lists: [], people: [{ person_id: 'p' }] })).toMatchObject({ reach: 0, people: [{ person_id: 'p' }] })
   })

@@ -35,14 +35,16 @@
     "queued": "En file d'attente",
     "sending": "Envoi en cours",
     "sent": "Envoyée",
-    "failed": "Échec"
+    "failed": "Échec",
+    "cancelled": "Annulée"
   },
   "recipientStatus": {
     "queued": "En file d'attente",
     "sent": "Envoyée",
     "failed": "Échec",
     "skipped_unsubscribed": "Ignorée (désinscrite)",
-    "responded": "A répondu"
+    "responded": "A répondu",
+    "cancelled": "Annulée"
   },
   "lists": {
     "intro": "Une liste regroupe les personnes à qui vous demandez leur avis. Une personne peut figurer dans plusieurs listes.",

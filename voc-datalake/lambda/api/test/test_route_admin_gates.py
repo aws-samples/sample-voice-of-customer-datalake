@@ -379,6 +379,9 @@ OPEN_BY_DECISION: tuple[OpenGroup, ...] = (
           'DELETE /participants/projects/<project_id>/people/<person_id>', 'POST /participants/asks'),
     _open('public one-click unsubscribe (RFC 8058): a token from the email, always 200 (throttled)',
           'participants_ask_routes.py', 'POST /unsubscribe'),
+    _open("an ask's cancel and delete: its sender or an administrator (participants_ask_routes.py `_own_ask`); "
+          'anyone else is answered as for an unknown ask',
+          'participants_ask_routes.py', 'POST /participants/asks/<ask_id>/cancel', 'DELETE /participants/asks/<ask_id>'),
     _open('feedback boards: any user of a board files requests and +1s (no moderation by design); '
           'edits are the owner or an admin',
           'feature_requests_routes.py', 'POST /feature-requests', 'PUT /feature-requests/<request_id>',

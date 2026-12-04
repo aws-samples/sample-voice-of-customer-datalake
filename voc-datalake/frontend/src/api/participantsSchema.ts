@@ -18,10 +18,10 @@ export type ListKind = typeof LIST_KINDS[number]
 const PERSON_STATUSES = ['active', 'unsubscribed'] as const
 export type PersonStatus = typeof PERSON_STATUSES[number]
 
-const ASK_STATUSES = ['queued', 'sending', 'sent', 'failed'] as const
+const ASK_STATUSES = ['queued', 'sending', 'sent', 'failed', 'cancelled'] as const
 export type AskStatus = typeof ASK_STATUSES[number]
 
-const RECIPIENT_STATUSES = ['queued', 'sent', 'failed', 'skipped_unsubscribed', 'responded'] as const
+const RECIPIENT_STATUSES = ['queued', 'sent', 'failed', 'skipped_unsubscribed', 'responded', 'cancelled'] as const
 export type RecipientStatus = typeof RECIPIENT_STATUSES[number]
 
 const REJECT_REASONS = ['invalid_email', 'external_not_allowed', 'unsubscribed'] as const

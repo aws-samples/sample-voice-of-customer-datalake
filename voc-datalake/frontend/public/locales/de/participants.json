@@ -35,14 +35,16 @@
     "queued": "In der Warteschlange",
     "sending": "Wird gesendet",
     "sent": "Gesendet",
-    "failed": "Fehlgeschlagen"
+    "failed": "Fehlgeschlagen",
+    "cancelled": "Abgebrochen"
   },
   "recipientStatus": {
     "queued": "In der Warteschlange",
     "sent": "Gesendet",
     "failed": "Fehlgeschlagen",
     "skipped_unsubscribed": "Übersprungen (abgemeldet)",
-    "responded": "Geantwortet"
+    "responded": "Geantwortet",
+    "cancelled": "Abgebrochen"
   },
   "lists": {
     "intro": "Eine Liste fasst die Personen zusammen, die Sie um Feedback bitten. Eine Person kann auf mehreren Listen stehen.",

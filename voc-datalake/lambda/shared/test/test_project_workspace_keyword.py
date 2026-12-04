@@ -325,8 +325,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # ask's recipient view: the deployment's people (the engagement API passes no workspace).
     'lambda/shared/participants_ask_routes.py': 23,
     # +2 (S1c-a): the two token mints record the token on the person (`remember_token`): the tokens are the asks'
-    # (deployment-wide, PARTICIPANT_ASKS_STORE), and neither mint takes a workspace.
-    'lambda/shared/participants_asks.py': 2,
+    # (deployment-wide, PARTICIPANT_ASKS_STORE), and neither mint takes a workspace. +1 (the ask's delete): each
+    # recipient's ask mirror (`person_partition`), the deployment's as every ask is.
+    'lambda/shared/participants_asks.py': 3,
     # +4 (S1c-a): the erasure's deployment path (`_erase_deployment`'s person read and list removals, `_delete_rows`'
     # project links and META), which takes no workspace: `erase_person` reaches it only when its workspace is None.
     'lambda/shared/participants_erasure.py': 4,

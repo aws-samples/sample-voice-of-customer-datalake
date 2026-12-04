@@ -35,14 +35,16 @@
     "queued": "W kolejce",
     "sending": "Wysyłanie",
     "sent": "Wysłano",
-    "failed": "Niepowodzenie"
+    "failed": "Niepowodzenie",
+    "cancelled": "Anulowano"
   },
   "recipientStatus": {
     "queued": "W kolejce",
     "sent": "Wysłano",
     "failed": "Niepowodzenie",
     "skipped_unsubscribed": "Pominięto (wypisana)",
-    "responded": "Odpowiedziała"
+    "responded": "Odpowiedziała",
+    "cancelled": "Anulowano"
   },
   "lists": {
     "intro": "Lista grupuje osoby, które prosisz o opinię. Jedna osoba może należeć do kilku list.",
