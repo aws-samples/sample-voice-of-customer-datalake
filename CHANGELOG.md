@@ -18,6 +18,39 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.292.00] - 2026-12-04
+
+A participant list anyone but an administrator names or changes must be their own: another's is answered as an unknown
+list, as an ask's already is (7.289.00's follow-up).
+
+### Fixed
+
+- **A list's owner, wherever list ids enter** (`lambda/shared/participants_access.py` `refuse_others_lists`, called by
+  `participants_routes.py` `post_members`, `put_list`, `post_person` and `participants_ask_routes.py`
+  `post_project_participants`): for anyone but a deployment administrator, a members add, a list's edit, the people
+  POST's `list_ids` and a project link's `list_ids` take only lists the caller made (`created_by`); any other answers
+  `404 List not found`, the same as an unknown id, and nothing is written. Before, any signed-in user could add
+  addresses to another's list (which its owner then emails), link it to a project, or rename it. An administrator's
+  answers are unchanged. The list's edit now reads the list first (one GetItem). A list's unlink from a project stays
+  its project's editors' (it answers the same whether the list was linked).
+- `docs/participants.md` says so (the API table and "The email probes").
+
+### Tests
+
+- Red on the parent commit (7.291.00) at their own assertions,
+  `api/test/test_participants_email_probes.py`: another's list, at each of the four and beside the caller's own,
+  answered as an unknown list, and nothing written (no person, no member, no link, no rename); and
+  `test_participants_read_gate.py`'s list edit (another's: 404), so its re-recorded entry pins the new rule.
+- Changed to follow (each now on the user's own list; what each pins is unchanged, but the read gate's list edit,
+  which now also pins another's 404): the probes file's `_known` and its
+  another's-list ask case; `test_engagement_participants.py`'s list lifecycle, the two origin cases and the person's
+  create; `test_engagement_asks.py`'s project link; `test_participants_read_gate.py`'s list edit (another's: 404; their
+  own: only what they sent). Their files changed, so their accepted entries were re-recorded.
+
+**What it is not:** no change to who may make a list, to an administrator's writes, or to the reads.
+
+Tenets touched: 4, 6 (TENETS.md).
+
 ## [7.291.00] - 2026-12-04
 
 Node.js 24 everywhere on this branch, pinned to one version, 24.22.3 (the owner: "move all to 24 and pin it"): CI, the

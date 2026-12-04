@@ -459,11 +459,13 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/metric_keys.py': (2, {'METRIC#': 16}),
     'lambda/shared/model_config.py': (3, {'Table': 1}),
     'lambda/shared/model_quota_store.py': (3, {'get_aggregates_table': 1}),
+    # 7.292.00 (a list's owner): +1 accessor call, `own_lists` (moved from the link route), the deployment's lists.
+    'lambda/shared/participants_access.py': (3, {'project accessor(workspace=None)': 1}),
     # 3h-S1b: +8 accessor calls, the participants' and asks' project gate (`require_project_access`,
     # `can_view_project`). S1c-a: +15, the project view's, the links', the intake's and the asks' store calls (the
     # deployment's people: the engagement API passes no workspace).
     'lambda/shared/participants_ask_routes.py': (3, {'get_aggregates_table': 1,
-                                                     'project accessor(workspace=None)': 23}),
+                                                     'project accessor(workspace=None)': 22}),
     # 3h-S1b: +1 accessor call, the promote's project gate (`require_project_access`).
     'lambda/shared/feature_requests_routes.py': (3, {'project accessor(workspace=None)': 1}),
     # S1c-a: +6 accessor calls, the promote's requesters list, upserts, membership and link (the deployment's, as its

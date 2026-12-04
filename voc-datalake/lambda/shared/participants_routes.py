@@ -4,7 +4,9 @@ Included by ``api/engagement_handler.py`` (voc-engagement-api). Every route is b
 the main Cognito authorizer: any signed-in app user, except the ADMIN routes
 (settings write, list delete, person erasure, and by id a member's removal and a person's edit) and the reads of
 lists and people (shared/participants_access.py: the deployment's participants are its administrators' to read;
-part 2 gates the asks' and a project's reads); a list's edit answers the stored row to an administrator only. The resolver below is a Powertools
+part 2 gates the asks' and a project's reads); a list's edit answers the stored row to an administrator only. Anyone
+but an administrator adds to, edits or names (`list_ids`) only lists they made; another's answers as an unknown list
+(``refuse_others_lists``). The resolver below is a Powertools
 ``Router`` named ``app`` so the route tooling (the admin-gate inventory, vulture's
 registered-decorator list) reads it like a handler's own routes.
 """
@@ -23,6 +25,8 @@ from shared.legal_basis import required_legal_basis
 from shared.logging import logger, tracer
 from shared.participants_access import (
     may_read_participants,
+    own_lists,
+    refuse_others_lists,
     refuse_person_ids,
     require_participants_reader,
 )
@@ -166,7 +170,10 @@ def put_list(list_id: str):
     fields = list_fields(json_object_body(app), partial=True)
     if not fields:
         raise ValidationError('Nothing to update: send name, description or kind')
-    item = update_list(_table(), _list_id(list_id), fields, workspace=None)
+    table = _table()
+    # (the list's own edit is its maker's: anyone else is answered as for an unknown list)
+    refuse_others_lists(_event(), [require_list(table, _list_id(list_id), workspace=None)])
+    item = update_list(table, _list_id(list_id), fields, workspace=None)
     # (the privacy fix, round 2: the stored list, its count and who made it, is an administrator's to read; anyone
     # else is answered only what they sent)
     if may_read_participants(_event()):
@@ -192,7 +199,8 @@ def post_members(list_id: str):
     # The deployment's people: refused first from a workspace other than default before the flip.
     refuse_deployment_write_in_workspace(app.current_event.raw_event)
     table = _table()
-    require_list(table, _list_id(list_id), workspace=None)
+    # (anyone but an administrator adds to their own lists only: another's is answered as an unknown list)
+    refuse_others_lists(_event(), [require_list(table, _list_id(list_id), workspace=None)])
     sub = _sub()
     admin = may_read_participants(_event())
     body = json_object_body(app)
@@ -255,8 +263,7 @@ def post_person():
     if not may_add_person(settings, email_lc):
         raise ValidationError(REASON_EXTERNAL)
     list_ids = id_list(body.get('list_ids'), 'list_ids', LIST_PREFIX, MAX_LIST_IDS)
-    if len(get_lists(table, list_ids, workspace=None)) != len(list_ids):
-        raise NotFoundError(LIST_NOT_FOUND)
+    own_lists(_event(), table, list_ids)
     sub = _sub()
     fields = person_fields(body)
     admin = may_read_participants(_event())

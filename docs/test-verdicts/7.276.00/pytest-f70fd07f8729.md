@@ -1,12 +1,12 @@
 ---
 item: 7.276.00
 test: voc-datalake/lambda/api/test/test_participants_email_probes.py::test_linking_people_to_a_project_answers_alike_for_known_and_new_people
-digest: 527d0a9aa745e06721d6cf703cc13873cda6b9474a98a88edf41b163d4c9a979
+digest: 5ba26be6fca566ba7324c79ab04a9eb91acba5ad8f6d5a28fce8db0afe5f775d
 verdict: ACCEPT
-evaluator: voc-eval/213
+evaluator: voc-eval/216
 author: voc-mp-e/author
-sha: 03eb5bfa5
-tree: 4aca36de0c5ca1a4d79e1d3b4ed9dfd9e224bec4
+sha: 8d7e16989
+tree: 42351483162fafede37b7c9b7a3e76aeee43a4ac
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A non-administrator's project link also answers how many people were newly creat
 diff --git a/voc-datalake/lambda/shared/participants_ask_routes.py b/voc-datalake/lambda/shared/participants_ask_routes.py
 --- a/voc-datalake/lambda/shared/participants_ask_routes.py
 +++ b/voc-datalake/lambda/shared/participants_ask_routes.py
-@@ -143,7 +143,7 @@
+@@ -151,7 +151,7 @@
      # already a person: the email probes)
      if admin:
          return {**_project_view(table, project_id), 'created': intake.created, 'rejected': intake.rejected}
@@ -52,9 +52,9 @@ diff --git a/voc-datalake/lambda/shared/participants_ask_routes.py b/voc-datalak
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py F         [100%]
-voc-datalake/lambda/api/test/test_participants_email_probes.py:95: in test_linking_people_to_a_project_answers_alike_for_known_and_new_people
-voc-datalake/lambda/api/test/test_participants_email_probes.py:58: in _both
-voc-datalake/lambda/api/test/test_participants_email_probes.py:51: in _same
+voc-datalake/lambda/api/test/test_participants_email_probes.py:97: in test_linking_people_to_a_project_answers_alike_for_known_and_new_people
+voc-datalake/lambda/api/test/test_participants_email_probes.py:60: in _both
+voc-datalake/lambda/api/test/test_participants_email_probes.py:53: in _same
 E   assert "{'accepted':...ejected': []}" == "{'accepted':...ejected': []}"
 E     
 E     - {'accepted': 1, 'created': 1, 'rejected': []}
@@ -71,19 +71,19 @@ After `participants_ask_routes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.66s =========================
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.66s =========================
+========================= 1 passed, 1 warning in 0.69s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -103,3 +103,4 @@ voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
 - **Re-recorded** by voc-eval/211 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 738d33ed, at d3f02b10e): its file or one it imports changed (the participants routes, asks and send job of the follow-ups), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/212 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 97b4b770, at d3f02b10e): its file changed with voc-lead's landing lint fixes, which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/213 on voc-lead's carry of voc-mp-e's follow-ups-3 as 7.290.00 (tree 4aca36de, at 03eb5bfa5): its file or one it imports changed (the by-id writes on the admin gate, the skip's charge inlined, four tests made to say what they mean), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/216 on voc-lead's carry of voc-mp-e's list ownership as 7.292.00 (tree 42351483, at 8d7e16989): its file or one it imports changed (a list anyone else names must be their own), which moved its digest. The Break, Red and Green above are this run's.

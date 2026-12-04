@@ -9,9 +9,10 @@ switched on would show every member of every workspace the deployment's people a
 participants are per workspace (voc-lead 17:36; the owner's call, parked with that recommendation).
 
 A write's ``person_ids`` are an administrator's too (``refuse_person_ids``, the email probes): an id is the
-deployment's people's, so anyone else names people by their address.
+deployment's people's, so anyone else names people by their address. And a list anyone else names or changes must
+be their own (``refuse_others_lists``).
 
-The participants routes call ``require_participants_reader`` as their first statement (shared/participants_routes.py,
+The participants reads call ``require_participants_reader`` as their first statement (shared/participants_routes.py,
 shared/participants_ask_routes.py), and the two writes by id (a member's removal, a person's edit) ``api.require_admin``,
 as the file's other admin routes do. The route-gate inventory reads both as admin gates
 (api/test/test_route_admin_gates.py): ``require_participants_reader``'s shape is an ``_is_admin_check`` (pinned by
@@ -19,11 +20,12 @@ api/test/test_participants_read_gate.py), ``api.require_admin`` is its own gate 
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Any, Final
 
 from shared import api
-from shared.exceptions import AuthorizationError
+from shared.exceptions import AuthorizationError, NotFoundError
+from shared.participants_lists import LIST_NOT_FOUND, get_lists
 
 #: What a refused reader is told: why, and who can (no promise of when it changes).
 PARTICIPANTS_ADMIN_ONLY: Final = (
@@ -57,3 +59,26 @@ def refuse_person_ids(event: dict[str, Any], body: Mapping[str, Any]) -> None:
     held id would let a caller test an address against it (the email probes). Asked after the route's own checks."""
     if body.get('person_ids') and not may_read_participants(event):
         raise AuthorizationError(PERSON_IDS_ADMIN_ONLY)
+
+
+def refuse_others_lists(event: dict[str, Any], lists: Iterable[Mapping[str, Any]]) -> None:
+    """Answer a list someone else made as an unknown one (``NotFoundError``, ``LIST_NOT_FOUND``) to anyone but a
+    deployment administrator: a list a caller names or changes must be their own, as an ask's already must
+    (participants_ask_routes.py ``_recipients``). Without it, anyone could add addresses to another's list, which its
+    owner then emails, and rename it. Asked after the list was read (an unknown list is the same 404)."""
+    if api.is_admin(event):
+        return
+    caller = api.get_caller_subject(event)
+    if any(item.get('created_by') != caller for item in lists):
+        raise NotFoundError(LIST_NOT_FOUND)
+
+
+def own_lists(event: dict[str, Any], table: Any, list_ids: list[str]) -> dict[str, dict[str, Any]]:
+    """The lists named (the deployment's), read in one batch; an unknown one, or to anyone but an administrator
+    another's (``refuse_others_lists``), answers ``NotFoundError`` ``LIST_NOT_FOUND``. ``list_ids`` without repeats
+    (``id_list``'s)."""
+    lists = get_lists(table, list_ids, workspace=None)
+    if len(lists) != len(list_ids):
+        raise NotFoundError(LIST_NOT_FOUND)
+    refuse_others_lists(event, lists.values())
+    return lists

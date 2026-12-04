@@ -40,9 +40,11 @@ def world():
 
 
 def _known(ctx: Any) -> str:
-    """The deployment's one person, Pat, made by the administrator; and a list the user may add to."""
+    """The deployment's one person, Pat, made by the administrator; and the user's own list (a list anyone else names
+    must be their own)."""
     ok(ctx, 'POST', '/participants/people', 201, body={'email': KNOWN, 'name': 'Pat', 'notes': 'stored notes'})
-    return ok(ctx, 'POST', '/participants/lists', 201, body={'name': 'Panel', 'kind': 'paid'})['list']['list_id']
+    return ok(ctx, 'POST', '/participants/lists', 201, claims=USER,
+              body={'name': 'Panel', 'kind': 'paid'})['list']['list_id']
 
 
 def _same(first: tuple[int, dict], second: tuple[int, dict], *, email: tuple[str, str]) -> None:
@@ -167,7 +169,8 @@ def test_an_invalid_field_is_refused_alike_known_or_not(lambda_context: Any) -> 
 @pytest.mark.usefixtures('world')
 def test_an_ask_naming_another_users_list_is_answered_as_an_unknown_list(lambda_context: Any) -> None:
     # (the landing review's s4: a known list id let a sender measure its size through too_many_recipients)
-    theirs = _known(lambda_context)
+    theirs = ok(lambda_context, 'POST', '/participants/lists', 201,
+                body={'name': 'Admin panel', 'kind': 'paid'})['list']['list_id']
     answers = [call(lambda_context, 'POST', '/participants/asks', claims=USER, body={**ASK, 'list_ids': [list_id]})
                for list_id in (theirs, 'lst_0000000000000000')]
     assert answers[0] == answers[1]
@@ -273,6 +276,36 @@ def test_a_members_removal_and_a_persons_edit_by_id_are_refused_to_anyone_but_an
     # (an administrator's are unchanged)
     assert ok(lambda_context, 'PUT', f'/participants/people/{person_id}', body={'name': 'Pat B'})['person']['name'] == 'Pat B'
     assert ok(lambda_context, 'DELETE', f'/participants/lists/{list_id}/members/{person_id}') == {'success': True}
+
+
+@pytest.mark.usefixtures('world')
+def test_a_list_someone_else_made_is_answered_as_an_unknown_one_wherever_it_is_named(lambda_context: Any) -> None:
+    # (anyone could add addresses to another's list, which its owner then emails, link it to a project, or rename it)
+    ok(lambda_context, 'POST', '/participants/people', 201, body={'email': KNOWN, 'name': 'Pat'})
+    theirs = ok(lambda_context, 'POST', '/participants/lists', 201,
+                body={'name': 'Admin panel', 'kind': 'paid'})['list']['list_id']
+    mine = ok(lambda_context, 'POST', '/participants/lists', 201, claims=USER,
+              body={'name': 'Mine', 'kind': 'paid'})['list']['list_id']
+    # (one of theirs beside one of the caller's own is refused as well: every list named must be theirs)
+    for both in ([mine, theirs], [theirs, mine]):
+        for path, body in (('/participants/people', {'email': NEW, 'list_ids': both}),
+                           (f'/participants/projects/{PROJECT}', {'list_ids': both})):
+            status, answer = call(lambda_context, 'POST', path, claims=USER, body=body)
+            assert (status, answer.get('error')) == (404, 'List not found'), (both, path)
+    for list_id in (theirs, 'lst_0000000000000000'):
+        writes = [('POST', f'/participants/lists/{list_id}/members', {'people': [{'email': NEW}]}),
+                  ('PUT', f'/participants/lists/{list_id}', {'name': 'Renamed'}),
+                  ('POST', '/participants/people', {'email': NEW, 'list_ids': [list_id]}),
+                  ('POST', f'/participants/projects/{PROJECT}', {'list_ids': [list_id]})]
+        for method, path, body in writes:
+            status, answer = call(lambda_context, method, path, claims=USER, body=body)
+            assert (status, answer.get('error')) == (404, 'List not found'), (list_id, method, path)
+    detail = ok(lambda_context, 'GET', f'/participants/lists/{theirs}')
+    assert (detail['list']['name'], detail['members']) == ('Admin panel', [])
+    assert ok(lambda_context, 'GET', f'/participants/projects/{PROJECT}')['lists'] == []
+    # (and no one was made: the new address never became a person)
+    assert {p['email'] for p in ok(lambda_context, 'GET', '/participants/people')['people']} == {KNOWN}
+    assert ok(lambda_context, 'GET', f'/participants/lists/{mine}')['members'] == []
 
 
 @pytest.mark.usefixtures('world')

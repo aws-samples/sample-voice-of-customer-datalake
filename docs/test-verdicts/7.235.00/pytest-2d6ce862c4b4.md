@@ -1,12 +1,12 @@
 ---
 item: 7.235.00
 test: voc-datalake/lambda/api/test/test_participants_read_gate.py::test_a_project_link_answers_its_view_to_an_administrator_only
-digest: 91ed63a3cd5e4639fe6165d7de329f252d51111c695b62fafb21e496ce83074e
+digest: f0988fff5e8ded5fb9938b0b7394d74d3490f2d8ec660e8510f157f287357fc4
 verdict: ACCEPT
-evaluator: voc-eval/213
+evaluator: voc-eval/216
 author: voc-mp-b/author
-sha: 03eb5bfa5
-tree: 4aca36de0c5ca1a4d79e1d3b4ed9dfd9e224bec4
+sha: 8d7e16989
+tree: 42351483162fafede37b7c9b7a3e76aeee43a4ac
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A project link answers its view of the linked people to anyone.
 diff --git a/voc-datalake/lambda/shared/participants_ask_routes.py b/voc-datalake/lambda/shared/participants_ask_routes.py
 --- a/voc-datalake/lambda/shared/participants_ask_routes.py
 +++ b/voc-datalake/lambda/shared/participants_ask_routes.py
-@@ -141,7 +141,7 @@
+@@ -149,7 +149,7 @@
      # (the owner's privacy fix: the project's view names every linked person's email, a read of the deployment's
      # participants, so only an administrator is answered it; anyone else, what their own input did, never who was
      # already a person: the email probes)
@@ -60,7 +60,7 @@ E     Left contains 4 more items:
 E     {'created': 1,
 E      'lists': [],
 E      'people': [{'company': '',
-E                  'created_at': '2026-12-04T12:00:00.686228+00:00',...
+E                  'created_at': '2026-12-04T12:00:00.724665+00:00',...
 FAILED voc-datalake/lambda/api/test/test_participants_read_gate.py::test_a_project_link_answers_its_view_to_an_administrator_only
 ```
 
@@ -71,19 +71,19 @@ After `participants_ask_routes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
+========================= 1 passed, 1 warning in 0.81s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
+========================= 1 passed, 1 warning in 0.78s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
-========================= 1 passed, 1 warning in 0.71s =========================
+========================= 1 passed, 1 warning in 0.79s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -101,3 +101,4 @@ voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
 - **Re-recorded** by voc-eval/208 on voc-lead's carry of voc-mp-e's ask cancel, delete and dry run as 7.287.00 (tree 98e55fcb, at 8c628a660): its file or one it imports changed (the asks' new routes and the guard's ratchets), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/211 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 738d33ed, at d3f02b10e): its file or one it imports changed (the participants routes, asks and send job of the follow-ups), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/213 on voc-lead's carry of voc-mp-e's follow-ups-3 as 7.290.00 (tree 4aca36de, at 03eb5bfa5): its file or one it imports changed (the by-id writes on the admin gate, the skip's charge inlined, four tests made to say what they mean), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/216 on voc-lead's carry of voc-mp-e's list ownership as 7.292.00 (tree 42351483, at 8d7e16989): its file or one it imports changed (a list anyone else names must be their own), which moved its digest. The Break, Red and Green above are this run's.

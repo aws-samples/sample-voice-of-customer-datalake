@@ -1,12 +1,12 @@
 ---
 item: 7.276.00
 test: voc-datalake/lambda/api/test/test_participants_email_probes.py::test_an_external_address_is_refused_alike_known_or_not
-digest: 527d0a9aa745e06721d6cf703cc13873cda6b9474a98a88edf41b163d4c9a979
+digest: 5ba26be6fca566ba7324c79ab04a9eb91acba5ad8f6d5a28fce8db0afe5f775d
 verdict: ACCEPT
-evaluator: voc-eval/213
+evaluator: voc-eval/216
 author: voc-mp-e/author
-sha: 03eb5bfa5
-tree: 4aca36de0c5ca1a4d79e1d3b4ed9dfd9e224bec4
+sha: 8d7e16989
+tree: 42351483162fafede37b7c9b7a3e76aeee43a4ac
 checks:
   tests_item: true
   real_path: true
@@ -52,15 +52,15 @@ diff --git a/voc-datalake/lambda/shared/participants_intake.py b/voc-datalake/la
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py F         [100%]
-voc-datalake/lambda/api/test/test_participants_email_probes.py:103: in test_an_external_address_is_refused_alike_known_or_not
-voc-datalake/lambda/api/test/test_participants_email_probes.py:58: in _both
-voc-datalake/lambda/api/test/test_participants_email_probes.py:51: in _same
+voc-datalake/lambda/api/test/test_participants_email_probes.py:105: in test_an_external_address_is_refused_alike_known_or_not
+voc-datalake/lambda/api/test/test_participants_email_probes.py:60: in _both
+voc-datalake/lambda/api/test/test_participants_email_probes.py:53: in _same
 E   assert "{'accepted':...ejected': []}" == "{'accepted':...t_allowed'}]}"
 E     
 E     - {'accepted': 0, 'rejected': [{'email': '<email>', 'reason': 'external_not_allowed'}]}
 E     + {'accepted': 1, 'rejected': []}
 FAILED voc-datalake/lambda/api/test/test_participants_email_probes.py::test_an_external_address_is_refused_alike_known_or_not
-========================= 1 failed, 1 warning in 0.73s =========================
+========================= 1 failed, 1 warning in 0.74s =========================
 ```
 
 ## Green
@@ -70,19 +70,19 @@ After `participants_intake.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
 ========================= 1 passed, 1 warning in 0.70s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -102,3 +102,4 @@ voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
 - **Re-recorded** by voc-eval/211 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 738d33ed, at d3f02b10e): its file or one it imports changed (the participants routes, asks and send job of the follow-ups), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/212 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 97b4b770, at d3f02b10e): its file changed with voc-lead's landing lint fixes, which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/213 on voc-lead's carry of voc-mp-e's follow-ups-3 as 7.290.00 (tree 4aca36de, at 03eb5bfa5): its file or one it imports changed (the by-id writes on the admin gate, the skip's charge inlined, four tests made to say what they mean), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/216 on voc-lead's carry of voc-mp-e's list ownership as 7.292.00 (tree 42351483, at 8d7e16989): its file or one it imports changed (a list anyone else names must be their own), which moved its digest. The Break, Red and Green above are this run's.

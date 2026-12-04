@@ -155,5 +155,9 @@ def test_a_lists_edit_answers_the_stored_list_to_an_administrator_only(lambda_co
     path = f"/participants/lists/{made['list_id']}"
     admin = ok(lambda_context, 'PUT', path, body={'name': 'Panel A'})['list']
     assert (admin['name'], admin['description'], admin['member_count']) == ('Panel A', 'Paid testers', 0)
-    user = ok(lambda_context, 'PUT', path, claims=USER, body={'kind': 'beta'})['list']
-    assert user == {'list_id': made['list_id'], 'kind': 'beta'}
+    # (anyone else's edit: of another's list, the unknown list's 404; of their own, only what they sent)
+    assert call(lambda_context, 'PUT', path, claims=USER, body={'kind': 'beta'})[0] == 404
+    mine = ok(lambda_context, 'POST', '/participants/lists', 201, claims=USER,
+              body={'name': 'Mine', 'kind': 'paid'})['list']['list_id']
+    user = ok(lambda_context, 'PUT', f'/participants/lists/{mine}', claims=USER, body={'kind': 'beta'})['list']
+    assert user == {'list_id': mine, 'kind': 'beta'}

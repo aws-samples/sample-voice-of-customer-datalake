@@ -1,12 +1,12 @@
 ---
 item: 7.289.00
 test: voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_skip_at_the_deployments_cap_counts_nothing_as_a_refused_send
-digest: 527d0a9aa745e06721d6cf703cc13873cda6b9474a98a88edf41b163d4c9a979
+digest: 5ba26be6fca566ba7324c79ab04a9eb91acba5ad8f6d5a28fce8db0afe5f775d
 verdict: ACCEPT
-evaluator: voc-eval/213
+evaluator: voc-eval/216
 author: voc-mp-e/author
-sha: 03eb5bfa5
-tree: 4aca36de0c5ca1a4d79e1d3b4ed9dfd9e224bec4
+sha: 8d7e16989
+tree: 42351483162fafede37b7c9b7a3e76aeee43a4ac
 checks:
   tests_item: true
   real_path: true
@@ -53,7 +53,7 @@ diff --git a/voc-datalake/lambda/shared/participants_send.py b/voc-datalake/lamb
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py F         [100%]
-voc-datalake/lambda/api/test/test_participants_email_probes.py:254: in test_a_skip_at_the_deployments_cap_counts_nothing_as_a_refused_send
+voc-datalake/lambda/api/test/test_participants_email_probes.py:257: in test_a_skip_at_the_deployments_cap_counts_nothing_as_a_refused_send
 E   AssertionError: assert {'COUNT': 500...#user-sub': 1} == {'COUNT': 500...#user-sub': 0}
 E     
 E     Omitting 1 identical items, use -vv to show
@@ -61,7 +61,7 @@ E     Differing items:
 E     {'SENDER#user-sub': 1} != {'SENDER#user-sub': 0}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_skip_at_the_deployments_cap_counts_nothing_as_a_refused_send
-========================= 1 failed, 1 warning in 0.79s =========================
+========================= 1 failed, 1 warning in 0.81s =========================
 ```
 
 ## Green
@@ -71,19 +71,19 @@ After `participants_send.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+========================= 1 passed, 1 warning in 0.80s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -99,3 +99,4 @@ voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
 - **Judged** by voc-eval/211 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 738d33ed, at d3f02b10e), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/212 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 97b4b770, at d3f02b10e): its file changed with voc-lead's landing lint fixes, which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/213 on voc-lead's carry of voc-mp-e's follow-ups-3 as 7.290.00 (tree 4aca36de, at 03eb5bfa5): its file or one it imports changed (the by-id writes on the admin gate, the skip's charge inlined, four tests made to say what they mean), which moved its digest. The code its earlier break changed moved, so the break is on the same rule at the code's new place. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/216 on voc-lead's carry of voc-mp-e's list ownership as 7.292.00 (tree 42351483, at 8d7e16989): its file or one it imports changed (a list anyone else names must be their own), which moved its digest. The Break, Red and Green above are this run's.

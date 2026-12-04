@@ -43,17 +43,17 @@ the project read is an administrator's.
 | GET | `/participants/lists` | **admin** (read) | `{lists}` (by name) |
 | POST | `/participants/lists` | any | `{name, description?, kind}` → 201 `{list}`. `kind`: `employees`, `paid`, `beta`, `sales`, `customers`, `requesters`, `custom` |
 | GET | `/participants/lists/{list_id}` | **admin** (read) | `{list, members}` (up to 2000) |
-| PUT | `/participants/lists/{list_id}` | any | `{name?, description?, kind?}` → `{list}` (an administrator's: the stored list; anyone else's: `list_id` and the fields sent) |
+| PUT | `/participants/lists/{list_id}` | any (their own list; an admin, any) | `{name?, description?, kind?}` → `{list}` (an administrator's: the stored list; anyone else's: `list_id` and the fields sent) |
 | DELETE | `/participants/lists/{list_id}` | **admin** | the list, its memberships and project links. The people stay. |
-| POST | `/participants/lists/{list_id}/members` | any | `{person_ids? (an administrator's), people?: [{email, name?, company?, title?, tags?}], origin?: 'manual' \| 'assistant'}` (≤ 200; `origin` of the people it creates, default `manual`, the assistant's card sends `assistant`, anything else 400 — `feature_request` is set by the board only) → an administrator's `{added, already, created, rejected: [{email, reason}]}`; anyone else's `{accepted, rejected}` (the email probes, below) |
+| POST | `/participants/lists/{list_id}/members` | any (their own list; an admin, any) | `{person_ids? (an administrator's), people?: [{email, name?, company?, title?, tags?}], origin?: 'manual' \| 'assistant'}` (≤ 200; `origin` of the people it creates, default `manual`, the assistant's card sends `assistant`, anything else 400 — `feature_request` is set by the board only) → an administrator's `{added, already, created, rejected: [{email, reason}]}`; anyone else's `{accepted, rejected}` (the email probes, below) |
 | DELETE | `/participants/lists/{list_id}/members/{person_id}` | **admin** (by id: the email probes) | `{success: true}` |
 | GET | `/participants/people?q=&list_id=` | **admin** (read) | `{people}` (≤ 500; `q` matches email, name, company) |
-| POST | `/participants/people` | any | `{email, name?, company?, title?, notes?, tags?, list_ids?}` → an administrator's 201 `{person}` or 409 for a known email; anyone else's 201 `{person: {email, the fields sent, list_ids}}` either way, a known person joining the lists named, their stored fields untouched (the email probes, below); 400 `external_not_allowed` |
+| POST | `/participants/people` | any | `{email, name?, company?, title?, notes?, tags?, list_ids? (their own; an admin's, any)}` → an administrator's 201 `{person}` or 409 for a known email; anyone else's 201 `{person: {email, the fields sent, list_ids}}` either way, a known person joining the lists named, their stored fields untouched (the email probes, below); 400 `external_not_allowed` |
 | GET | `/participants/people/{person_id}` | **admin** (read) | `{person, lists, asks}` |
 | PUT | `/participants/people/{person_id}` | **admin** (by id: the email probes) | `{name?, company?, title?, notes?, tags?}` → `{person}`. The email cannot change. |
 | DELETE | `/participants/people/{person_id}` | **admin** | erasure (below) |
 | GET | `/participants/projects/{project_id}` | **admin** (read) | `{lists, people, reach}`. `reach` = distinct active people across the linked lists and people. |
-| POST | `/participants/projects/{project_id}` | edit | `{list_ids?, person_ids? (an administrator's), people?}` → an administrator's: the GET shape + `created`, `rejected`; anyone else's `{accepted, rejected}` (the email probes, below) |
+| POST | `/participants/projects/{project_id}` | edit | `{list_ids? (their own; an admin's, any), person_ids? (an administrator's), people?}` → an administrator's: the GET shape + `created`, `rejected`; anyone else's `{accepted, rejected}` (the email probes, below) |
 | DELETE | `/participants/projects/{project_id}/lists/{list_id}`, `/people/{person_id}` | edit | `{success: true}` |
 | POST | `/participants/asks` | any (edit when `project_id`) | `{project_id?, list_ids?, person_ids? (an administrator's), subject (≤ 160), message (≤ 4000), link: {kind: 'form', form_id} \| {kind: 'url', url}, dry_run? (an administrator's)}` → 202 `{ask}` (with `dry_run: true`: every check, nothing written or sent, 200 `{dry_run: true, ask}`; anyone else's dry run: 403) (without its `counts` to anyone but an administrator when it names lists, which must be their own: the email probes) |
 | GET | `/participants/asks?project_id=` | **admin** (read) | `{asks}` (newest first, ≤ 200) |
@@ -100,9 +100,12 @@ A member's removal by id (`DELETE /participants/lists/{list_id}/members/{person_
 required", as the deployment's other admin routes answer): a removal then an ask on the caller's own list would have
 tested a held id, and an edit answered whether one exists. A project's unlink of a person by id stays its editors'
 (`DELETE /participants/projects/{project_id}/people/{person_id}`): it answers the same whether the id is linked,
-exists or not, and an ask never reads a project's links. Still to do, for anyone but an administrator: a list they
-name or change must be their own (a members add, the people POST, a project link, the list's own edit), as an
-ask's already must: today anyone can add addresses to another's list, which its owner then emails, and rename it.
+exists or not, and an ask never reads a project's links. A list anyone but an administrator names or changes must be
+their own (`shared/participants_access.py` `refuse_others_lists`): a members add, a list's edit, the people POST's
+`list_ids` and a project link's, as an ask's already must; another's is answered as an unknown list (`404 List not
+found`). Before, anyone could add addresses to another's list, which its owner then emails, link it, or rename it.
+A list's unlink from a project (`DELETE /participants/projects/{project_id}/lists/{list_id}`) stays its project's
+editors', whoever made the list: it answers the same whether the list was linked, and it changes the project only.
 
 Ask refusals: `404 List not found` (an unknown list, or for anyone but an administrator, another's),
 `409 email_not_configured`, `400 no_recipients` (nobody active; for anyone but an

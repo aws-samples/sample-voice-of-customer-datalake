@@ -63,7 +63,9 @@ def _sent_requests(world):
 
 def test_project_links_lists_and_people_with_reach(world, lambda_context):
     a, b, c = _people(lambda_context, 'a@example.com', 'b@example.com', 'c@example.com')
-    list_id = ok(lambda_context, 'POST', '/participants/lists', 201, body={'name': 'Panel', 'kind': 'paid'})['list']
+    # (the editor's own list: anyone but an administrator links their own lists only)
+    list_id = ok(lambda_context, 'POST', '/participants/lists', 201, claims=USER,
+                 body={'name': 'Panel', 'kind': 'paid'})['list']
     ok(lambda_context, 'POST', f'/participants/lists/{list_id["list_id"]}/members', body={'person_ids': [a, b]})
     # (a project's editor links a list and people, by address: their ids are an administrator's, and they are told
     # how many went ahead, never who was already a person: the email probes)

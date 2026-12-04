@@ -28,7 +28,12 @@ from shared.engagement_common import (
 from shared.engagement_identity import can_view_project, require_project_access, verified_email
 from shared.exceptions import AuthorizationError, ConflictError, NotFoundError, TooManyRequestsError, ValidationError
 from shared.logging import logger, tracer
-from shared.participants_access import may_read_participants, refuse_person_ids, require_participants_reader
+from shared.participants_access import (
+    may_read_participants,
+    own_lists,
+    refuse_person_ids,
+    require_participants_reader,
+)
 from shared.participants_asks import (
     CANCELLABLE,
     CAP_SENDER_FIELD,
@@ -127,8 +132,8 @@ def post_project_participants(project_id: str):
     table = _table()
     sub = get_caller_subject(_event())
     list_ids = id_list(body.get('list_ids'), 'list_ids', LIST_PREFIX, MAX_LIST_IDS)
-    if len(get_lists(table, list_ids, workspace=None)) != len(list_ids):
-        raise NotFoundError(LIST_NOT_FOUND)
+    # (anyone but an administrator links their own lists only: another's is answered as an unknown list)
+    own_lists(_event(), table, list_ids)
     admin = may_read_participants(_event())
     intake = collect_people(table, load_settings(table, engagement_config.brand_name()), body, created_by=sub,
                             workspace=None, reader=admin)
