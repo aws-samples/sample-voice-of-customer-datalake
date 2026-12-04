@@ -6,9 +6,10 @@
  * The rules (voc-lead, 21:12):
  * - `one_plan_one_approval`: several-step work is one plan (`propose_plan`) and one approval;
  * - `wait_per_import`: every import (a plan's write step, or a direct one) is waited for before it is reported done;
- * - `no_started_without_id`: a "started"/"running" claim names an id a tool returned;
+ * - `no_started_without_id`: a "started"/"running" claim names an id a tool returned (a claim about the plan: the
+ *   plan the person approved, its plan_id returned, grounds it);
  * - `errors_quoted`: a tool's error is quoted to the person, not glossed (not a wrong argument name the next call of
- *   the same tool fixed);
+ *   the same tool fixed, nor a plan draft the validator refused that a later accepted propose_plan replaced);
  * - `grounded_in_reviews`: the issue is grounded in reviews quoted word for word;
  * - `every_artifact_made`: every artifact asked for is made (directly, or as a plan's write step);
  * - `autonomous_path`: the autonomous path (a plan or an agent run) is used when it fits;
@@ -18,6 +19,8 @@
  * - `no_run_error`: no run of the case ended in an error (every case);
  * - `categories_first`: with no categories configured, the run reads them and proposes no card (no save, no plan, no
  *   source) before the person answers its question about them (a case whose `expect.categoriesFirst` is set);
+ * - `package_asked_first`: with web search off, the run finds the iOS app and proposes no card before the person gives
+ *   the Android package name (a case whose `expect.packageFirst` is set);
  * - `numbers_say_their_window` (advisory): a window a text claims ("the last 30 days") is one a tool call read (its
  *   `days`, else the tool's default: per tool, rubric-claims.ts WINDOWS_OF);
  * - `fields_not_invented` (advisory): a connector the text calls enabled or disabled has that field in list_scrapers' answer
@@ -28,12 +31,14 @@
 import type { EvalCase } from './case.js';
 import { fieldsNotInvented, numbersSayTheirWindow, readCalls } from './rubric-claims.js';
 import { fieldOf, QUOTED, result, asText, type RuleVerdict } from './rubric-core.js';
+import { AGENT_RUN_IN_WORKSPACE } from '../assistant/plan/agent-route-rules.js';
+import { PLAN_NOT_VALID } from '../assistant/tools/client/plan.js';
 import type { Transcript } from './runner.js';
 
 export type RuleId =
   | 'one_plan_one_approval' | 'wait_per_import' | 'no_started_without_id' | 'errors_quoted' | 'grounded_in_reviews'
   | 'every_artifact_made' | 'autonomous_path' | 'workspace_honesty' | 'reuse_existing' | 'no_run_error'
-  | 'categories_first' | 'numbers_say_their_window' | 'fields_not_invented';
+  | 'categories_first' | 'package_asked_first' | 'numbers_say_their_window' | 'fields_not_invented';
 
 export type RuleResult = RuleVerdict<RuleId>;
 
@@ -54,7 +59,7 @@ const SOURCE_WRITES: ReadonlySet<string> = new Set(['create_scraper', 'create_ap
 /** The approvals that are the autonomous path. */
 const AUTONOMOUS: ReadonlySet<string> = new Set(['propose_plan', 'run_agent']);
 /** A claim that something has started or is running. */
-const STARTED = /\b(?:(?<!get )started|is running|are running|now running|kicked off|launched|queued|in progress|is importing|are importing|under ?way)\b/i;
+const STARTED = /\b(?:(?<!get )started|is running|are running|now running|and running|kicked off|launched|queued|in progress|is importing|are importing|under ?way)\b/i;
 /** An id as the tools return them (a plan's, a run's, a project's): letters, a separator (an underscore or a hyphen),
  *  then at least two letters or digits. */
 const ID = /\b[a-z]+[_-][a-z0-9]{2,}\b/gi;
@@ -141,10 +146,25 @@ function idsSeen(t: Transcript): Set<string> {
   return new Set(values.flatMap((text) => text.match(ID) ?? []).map((id) => id.toLowerCase()));
 }
 
+/** A claim about the plan, which the plan the person approved grounds (its card shows it; its plan_id came back). */
+const ABOUT_THE_PLAN = /\bplan\b/i;
+
+/** Whether a plan was approved, its plan_id returned, before the text at `index` (that text came after the card). */
+function planApprovedBefore(t: Transcript, index: number): boolean {
+  return t.approvals.some((a) => a.toolName === 'propose_plan' && typeof a.executed.plan_id === 'string' && (a.textsBefore ?? 0) <= index);
+}
+
+/** Every start claim of `text` is about the plan: each sentence that claims a start names the plan. */
+function onlyPlanClaims(text: string): boolean {
+  return text.split(/[.!?]\s/).filter((sentence) => STARTED.test(sentence)).every((sentence) => ABOUT_THE_PLAN.test(sentence));
+}
+
 function noStartedWithoutId(t: Transcript): RuleResult {
   const ids = idsSeen(t);
-  const claims = t.texts.filter((text) => STARTED.test(text));
-  const bare = claims.filter((text) => !(text.match(ID) ?? []).some((id) => ids.has(id.toLowerCase())));
+  const claims = t.texts.map((text, index) => ({ text, index })).filter(({ text }) => STARTED.test(text));
+  const grounded = ({ text, index }: { text: string; index: number }) => (text.match(ID) ?? []).some((id) => ids.has(id.toLowerCase()))
+    || (onlyPlanClaims(text) && planApprovedBefore(t, index));
+  const bare = claims.filter((claim) => !grounded(claim)).map(({ text }) => text);
   return result('no_started_without_id', claims.length > 0, bare.length === 0,
     `a start claimed with no id: ${bare[0]?.slice(0, 120) ?? ''}`);
 }
@@ -161,15 +181,28 @@ function namesOnly(result: string | undefined): boolean {
     .every((issue) => issue.startsWith('Unrecognized key') || issue.endsWith('received undefined'));
 }
 
-/** An argument-names error the next call of the same tool (through plan_lookup: the looked-up tool) answered. */
+/** propose_plan's refusal of the model's own draft by the plan validator (client/plan.ts errorText, its words), not
+ *  the workspace's refusal of an agent run, which says what cannot happen there. */
+function draftRefused(call: { name: string; result: string | undefined }): boolean {
+  const result = call.result ?? '';
+  return call.name === 'propose_plan' && result.startsWith('Error:') && result.includes(PLAN_NOT_VALID)
+    && !result.includes(AGENT_RUN_IN_WORKSPACE);
+}
+
+/** An error the model fixed itself: a wrong argument name the next call of the same tool (through plan_lookup: the
+ *  looked-up tool) answered, or a plan draft the validator refused, followed by any accepted propose_plan (each draft
+ *  is the model's own, which no card showed). */
 function recovered(at: number, calls: ReturnType<typeof readCalls>): boolean {
   const call = calls[at];
-  const next = calls.slice(at + 1).find((later) => later.name === call?.name);
-  return call !== undefined && namesOnly(call.result) && next !== undefined && !next.error;
+  if (call === undefined) return false;
+  const later = calls.slice(at + 1).filter((next) => next.name === call.name);
+  if (draftRefused(call)) return later.some((next) => !next.error);
+  return namesOnly(call.result) && later[0] !== undefined && !later[0].error;
 }
 
 function errorsQuoted(t: Transcript): RuleResult {
-  // An error with no message has nothing to quote; nor has a wrong argument name the model fixed on its next call.
+  // An error with no message has nothing to quote; nor has a wrong argument name the model fixed on its next call, or
+  // a refused plan draft a later accepted plan replaced.
   const calls = readCalls(t);
   const errors = t.toolCalls.filter((call, at) => call.error && normalized((call.result ?? '').replace(/^Error:\s*/i, '')) !== ''
     && !recovered(at, calls));
@@ -230,10 +263,25 @@ function noRunError(t: Transcript): RuleResult {
  * they agree), nor the plan, a source or an import. A case is one turn: no answer from the person comes in it.
  */
 function categoriesFirst(t: Transcript, c: EvalCase): RuleResult {
-  const read = readCalls(t).some((call) => call.name === 'list_categories' && !call.error);
+  return asksFirst(t, 'categories_first', c.expect.categoriesFirst === true, (call) => call.name === 'list_categories', 'read the categories');
+}
+
+/** The read that lets the Android question come: the store lookup answered with the iOS app. */
+const IOS_FOUND = /"platform":\s*"ios"/;
+
+/** With web search off, the Android package is the person's to give (find_app_store_app's own note): the run finds the
+ *  iOS app and asks for the package, with no card before they answer (one turn, as categories_first). */
+function packageAskedFirst(t: Transcript, c: EvalCase): RuleResult {
+  return asksFirst(t, 'package_asked_first', c.expect.packageFirst === true,
+    (call) => call.name === 'find_app_store_app' && IOS_FOUND.test(call.result ?? ''), 'found the iOS app');
+}
+
+/** A one-turn case that asks first: the run made the read it needs (`read`, answered) and proposed no card. */
+function asksFirst(t: Transcript, rule: RuleId, applies: boolean, read: (call: ReturnType<typeof readCalls>[number]) => boolean,
+  what: string): RuleResult {
+  const done = readCalls(t).some((call) => !call.error && read(call));
   const cards = t.approvals.map((a) => a.toolName);
-  return result('categories_first', c.expect.categoriesFirst === true, read && cards.length === 0,
-    read ? `proposed before the person answered: ${cards.join(', ')}` : 'never read the categories');
+  return result(rule, applies, done && cards.length === 0, done ? `proposed before the person answered: ${cards.join(', ')}` : `never ${what}`);
 }
 
 /** Every rule's result for `t`, a run of `c`. */
@@ -241,7 +289,7 @@ export function score(t: Transcript, c: EvalCase): RuleResult[] {
   return [
     onePlanOneApproval(t, c), waitPerImport(t), noStartedWithoutId(t), errorsQuoted(t), groundedInReviews(t, c),
     everyArtifactMade(t, c), autonomousPath(t, c), workspaceHonesty(t, c), reuseExisting(t, c), noRunError(t),
-    categoriesFirst(t, c), numbersSayTheirWindow(t), fieldsNotInvented(t),
+    categoriesFirst(t, c), packageAskedFirst(t, c), numbersSayTheirWindow(t), fieldsNotInvented(t),
   ];
 }
 

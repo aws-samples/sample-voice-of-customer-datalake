@@ -46,6 +46,9 @@ export interface Approval {
   readonly toolName: string;
   readonly args: unknown;
   readonly executed: Readonly<Record<string, unknown>>;
+  /** How many texts the run had written when the card was approved: a text at that index or later came after it
+   *  (absent in a transcript built by hand: before every text). */
+  readonly textsBefore?: number;
 }
 
 export interface ModelUsage {
@@ -358,7 +361,7 @@ async function runOnce(state: CaseState, resume: readonly unknown[] | undefined)
 function approve(state: CaseState, seen: Collected, interrupt: NonNullable<Collected['interrupt']>): unknown[] {
   const { toolCallId, toolName } = interrupt;
   const executed = state.evalCase.fixtures.executed[toolName] ?? {};
-  state.approvals.push({ toolName, args: parsed(seen.calls.get(toolCallId)?.args ?? ''), executed });
+  state.approvals.push({ toolName, args: parsed(seen.calls.get(toolCallId)?.args ?? ''), executed, textsBefore: state.texts.length });
   const content = JSON.stringify({ status: 'executed', summary: `${toolName} done`, data: executed });
   state.messages.push(...historyOf(seen, { toolCallId, content }));
   return [{ interruptId: `approval:${toolCallId}`, status: 'resolved', payload: { approved: true } }];

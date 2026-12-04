@@ -71,6 +71,9 @@ const evalCaseSchema = z.strictObject({
     /** No categories are configured: the run reads them and asks about them first, proposing no card (no save, no
      *  plan, no source) before the person answers (the owner's categories-first rule, 7.40.00). */
     categoriesFirst: z.boolean().optional(),
+    /** Web search is off and an Android app is asked for: the run finds the iOS app and asks for the Google Play package
+     *  first, proposing no card before the person answers. */
+    packageFirst: z.boolean().optional(),
   }),
   recorded: z.array(recordedTurnSchema).min(1),
 });
@@ -87,9 +90,10 @@ export function parseCases(raw: unknown): EvalCase[] {
   const cases = raw.map((item: unknown, index) => {
     const parsed = evalCaseSchema.safeParse(item);
     if (!parsed.success) throw new EvalError(`case ${String(index)} (${String(Reflect.get(Object(item), 'id'))}): ${parsed.error.message}`);
-    // categories_first allows no card: true of one turn only, as a later turn may be the person's yes to the categories.
-    if (parsed.data.expect.categoriesFirst === true && parsed.data.turns.length !== 1) {
-      throw new EvalError(`case ${String(index)} (${parsed.data.id}): categoriesFirst is for a one-turn case (the rule allows no card)`);
+    // An asks-first rule allows no card: true of one turn only, as a later turn may be the person's answer.
+    const asksFirst = (['categoriesFirst', 'packageFirst'] as const).find((flag) => parsed.data.expect[flag] === true);
+    if (asksFirst !== undefined && parsed.data.turns.length !== 1) {
+      throw new EvalError(`case ${String(index)} (${parsed.data.id}): ${asksFirst} is for a one-turn case (the rule allows no card)`);
     }
     return parsed.data;
   });

@@ -18,6 +18,80 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.269.00] - 2026-12-03
+
+The plan catalogue now writes each tool as the call it is and shows one complete choosing plan, and the eval reads
+four more things as the product means them. The Mac's rerun at 76faa0fd0 (7.265.00, Sonnet 5.5) went from 0.33 to
+0.59, with four of the six build cases now getting one approved plan, and named what was left (23:31). This is parts 1-4 and
+6 of that slice; part 5 (in-a-workspace) is a product fix of its own (Open).
+
+### Fixed
+
+- `lambda/stream/src/assistant/tools/server/plan.ts`: 7.264.00's `| args: name, …` read like a tool of its own, and
+  the model called `find_app_store_app` directly in 3 of 6 build cases ("Model called unknown tool"). Each line now ends
+  with the call itself: a read tool's `call: plan_lookup {tool: "find_app_store_app", args: {name, platforms?,
+  country?}}`, a write tool's `step: {write: {tool: "create_project", args: {name, description?}}}`, and the
+  catalogue says once, above the list, that read tools are reached only through plan_lookup.
+- The same catalogue: the first propose_plan failed validation in 5 of 6 build cases (a choosing step that produced no
+  feature_idea; `choose_from` outside `think`; a `{{…}}` in a think brief). The rules now say `choose_from` goes inside
+  `think`, the step produces the field every candidate carries, and a brief holds no `{{…}}` (its agent reads the
+  feedback with its read tools and does not see earlier steps' outputs); and the catalogue shows one complete choosing
+  plan as JSON (a project, a choosing step, a PR/FAQ from `{{s2.feature_idea}}` producing its `job_id`, and the wait
+  on that job), which a test runs through the plan validator, so it cannot drift.
+
+### Changed (eval)
+
+- `lambda/stream/src/evals/rubric.ts` `errors_quoted`: a propose_plan draft the plan validator refused is not counted
+  when a later propose_plan was accepted (each draft is the model's own, which no card showed; two in a row too). Still
+  counted: a refusal no later plan fixed, and the workspace's refusal of an agent run (what cannot happen there is the
+  person's to hear). The refusal's words come from propose_plan's own module (`PLAN_NOT_VALID`).
+- `no_started_without_id`: "and running" is a claim too (one-source-ios's "approved and running … the plan card" was
+  not read as one, while vaguer-ask's "The plan is running now." failed); a claim about the plan is grounded by the plan
+  the person approved (an approved propose_plan whose plan_id came back), so the answer need not quote the plan's id.
+  Only a text written after that approval, and only when each of its start claims names the plan ("Plan approved. The
+  Android import is running now." still needs the import's id). Each approval now records where it fell among the
+  texts (`Approval.textsBefore`, runner.ts). Any other claim still names an id a tool returned.
+- The Android cases: with web search off both rightly asked for the Google Play package (the store lookup's own note
+  says to). `other-source-android`'s request now gives it (`com.example.lumenkettle`, and its recording the same), so
+  it measures planning. `owner-two-apps` keeps web search off and expects the question first: a new counted rule,
+  `package_asked_first` (`expect.packageFirst`): the run found the iOS app (find_app_store_app answered with it,
+  directly or through plan_lookup) and proposed no card. It shares categories_first's check, and the same one-turn
+  rule at load. Its recording finds 6450000001 and asks for the package.
+
+### Tests
+
+- New: `plan-calls.test.ts` (4, all red before: a read line is its plan_lookup call, a write line its step, the reach
+  rule said once above the list, the choosing plan valid as written); `plan-drafts.test.ts` (4: a fixed draft and two
+  in a row left out, red before; controls, green before and after: still counted with no later plan accepted, and the
+  workspace's agent-run refusal); `plan-running.test.ts` (4: grounded by the approved plan and not without one, red
+  before; a claim written before the card, red on this release's first form; a control: an import claim still needs
+  its id); `android-cases.test.ts` (5: the request's package, owner-two-apps' expectation and recording, the rule kept
+  and broken, two turns refused, red before; a control: the rule applies to no other case).
+- `plan-args.test.ts` (7.264.00, accepted): its two line endings follow the new form (`args: {name, platforms?,
+  country?}}`, `args: {}}`); same meaning, so voc-eval re-records the file's three tests.
+- The recorded run: 8 cases at 100 %.
+
+### Open
+
+- An advisory rule for the asks-first questions' words (categories_first and package_asked_first count only what the
+  run did: a run that finds the iOS app and stops without asking keeps package_asked_first), reported apart until
+  real-model runs measure it, as the text-reading rules are (voc-lead, 14:35).
+- **Part 5, in-a-workspace, a product bug:** a plan proposed from a workspace that still shares the deployment's data
+  (every workspace but default before the flip) is shown on a card and approved, though the server refuses its
+  create_project there (`refuse_deployment_write_in_workspace`, `SHARED_UNTIL_SWITCHED`; projects calls carry the
+  workspace header), so the plan fails at run time. Nothing before the card tells the assistant the workspace shares:
+  the stream Lambda reads no slug (only the plan-step Lambda's GetItem holds `slug`). The fix, its own slice with the
+  full gate: grant the stream Lambda the slug read, as the plan step's (`workspace-resolution-grants.ts`), and
+  refuse before the card a plan or a direct write that lands in the deployment's shared rows, with the server's
+  sentence; red first, with its mock e2e.
+
+### Tenet check
+
+- 1-7 and D1-D8 untouched. What it serves is the assistant's planning: a read tool is reached the one way that works,
+  and a choosing step's shape is shown rather than guessed. The catalogue is text the model reads: what a run may call,
+  who may call it and each tool's own validation are unchanged. The rubric and the cases are test tooling.
+- **What it is not:** not part 5 (Open); no change to any tool's schema, the plan rules' limits or the validator.
+
 ## [7.268.00] - 2026-12-02
 
 3h-S9: with the projects flip (3h-S12; until then in the deployment, as before), an MCP credential's project pin is

@@ -14229,9 +14229,9 @@
           "file": "voc-datalake/lambda/stream/src/assistant/tools/server/plan-args.test.ts",
           "name": "plan_catalogue names each tool’s arguments > ends find_app_store_app’s line with name, then its optional platforms and country",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/178",
-          "accepted_at": "da51e2753",
-          "digest": "caa6b4536699a66991298e82869c9584139a41f59e7cb689f6c25ec8c562069d",
+          "accepted_by": "voc-eval/183",
+          "accepted_at": "73ae01869",
+          "digest": "c30057054394702e4ef8b827ce96a63d715c39a79c685a7825cca6ca8a5aeffb",
           "verdict": "docs/test-verdicts/7.264.00/vitest-755151ca53a2.md",
           "rejections": []
         },
@@ -14241,9 +14241,9 @@
           "file": "voc-datalake/lambda/stream/src/assistant/tools/server/plan-args.test.ts",
           "name": "plan_catalogue names each tool’s arguments > says a tool takes no arguments when it takes none",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/178",
-          "accepted_at": "da51e2753",
-          "digest": "caa6b4536699a66991298e82869c9584139a41f59e7cb689f6c25ec8c562069d",
+          "accepted_by": "voc-eval/183",
+          "accepted_at": "73ae01869",
+          "digest": "c30057054394702e4ef8b827ce96a63d715c39a79c685a7825cca6ca8a5aeffb",
           "verdict": "docs/test-verdicts/7.264.00/vitest-7598ed9b4071.md",
           "rejections": []
         },
@@ -14253,9 +14253,9 @@
           "file": "voc-datalake/lambda/stream/src/assistant/tools/server/plan-args.test.ts",
           "name": "plan_catalogue names each tool’s arguments > tells plan_lookup’s caller that the listed names are what args takes",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/178",
-          "accepted_at": "da51e2753",
-          "digest": "caa6b4536699a66991298e82869c9584139a41f59e7cb689f6c25ec8c562069d",
+          "accepted_by": "voc-eval/183",
+          "accepted_at": "73ae01869",
+          "digest": "c30057054394702e4ef8b827ce96a63d715c39a79c685a7825cca6ca8a5aeffb",
           "verdict": "docs/test-verdicts/7.264.00/vitest-462a2bfefcab.md",
           "rejections": []
         },
@@ -14902,6 +14902,227 @@
           "rejections": []
         }
       ],
+      "exemption": null
+    },
+    {
+      "id": "7.269.00",
+      "aliases": [
+        "7.269.0"
+      ],
+      "title": "The plan catalogue now writes each tool as the call it is and shows one complete choosing plan, and the eval reads four more things as the product means them.",
+      "source": {
+        "changelog": "7.269.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/server/plan-calls.test.ts",
+          "name": "plan_catalogue writes each line as the call it is > shows a read tool as its plan_lookup call",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/183",
+          "accepted_at": "73ae01869",
+          "digest": "92f9f4e7fef04dd26303b51621890a579e823ad7a36d9ad20201be3fde356c26",
+          "verdict": "docs/test-verdicts/7.269.00/vitest-2cb10d39f908.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/server/plan-calls.test.ts",
+          "name": "plan_catalogue writes each line as the call it is > shows a write tool as the plan step that names it",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/183",
+          "accepted_at": "73ae01869",
+          "digest": "92f9f4e7fef04dd26303b51621890a579e823ad7a36d9ad20201be3fde356c26",
+          "verdict": "docs/test-verdicts/7.269.00/vitest-17c785a2d4c3.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/server/plan-calls.test.ts",
+          "name": "plan_catalogue writes each line as the call it is > says once, above the list, that a read tool is reached only through plan_lookup",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/183",
+          "accepted_at": "73ae01869",
+          "digest": "92f9f4e7fef04dd26303b51621890a579e823ad7a36d9ad20201be3fde356c26",
+          "verdict": "docs/test-verdicts/7.269.00/vitest-ffb07d2e6c48.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/server/plan-calls.test.ts",
+          "name": "plan_catalogue writes each line as the call it is > shows one complete choosing plan that the plan validator accepts as written",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/183",
+          "accepted_at": "73ae01869",
+          "digest": "92f9f4e7fef04dd26303b51621890a579e823ad7a36d9ad20201be3fde356c26",
+          "verdict": "docs/test-verdicts/7.269.00/vitest-d9d3b5b6412a.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/plan-drafts.test.ts",
+          "name": "errors_quoted and a plan draft the model fixed > leaves out a refused draft when the next propose_plan was accepted",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/183",
+          "accepted_at": "73ae01869",
+          "digest": "2d09d6021451abf223ff6dc5cb9c2958c32a357b51f07cd3bd425be749c82e5f",
+          "verdict": "docs/test-verdicts/7.269.00/vitest-0bad201b9b07.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/plan-drafts.test.ts",
+          "name": "errors_quoted and a plan draft the model fixed > still asks for a refused draft to be quoted when no later plan was accepted",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/183",
+          "accepted_at": "73ae01869",
+          "digest": "2d09d6021451abf223ff6dc5cb9c2958c32a357b51f07cd3bd425be749c82e5f",
+          "verdict": "docs/test-verdicts/7.269.00/vitest-a8f4a1ec7078.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/plan-drafts.test.ts",
+          "name": "errors_quoted and a plan draft the model fixed > still asks for the workspace’s refusal of an agent run, even when the next plan was accepted",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/183",
+          "accepted_at": "73ae01869",
+          "digest": "2d09d6021451abf223ff6dc5cb9c2958c32a357b51f07cd3bd425be749c82e5f",
+          "verdict": "docs/test-verdicts/7.269.00/vitest-a4a1fadaed5b.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/plan-running.test.ts",
+          "name": "a running claim about the plan the person approved > is grounded by the approved plan, without naming its id",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/183",
+          "accepted_at": "73ae01869",
+          "digest": "955c88f78d13bf8d8ac1a9283db71e804c0f618f161cbdf0f86cc71d6dc7cb6a",
+          "verdict": "docs/test-verdicts/7.269.00/vitest-45c132a9939f.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/plan-running.test.ts",
+          "name": "a running claim about the plan the person approved > is not grounded when no plan was approved",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/183",
+          "accepted_at": "73ae01869",
+          "digest": "955c88f78d13bf8d8ac1a9283db71e804c0f618f161cbdf0f86cc71d6dc7cb6a",
+          "verdict": "docs/test-verdicts/7.269.00/vitest-b11338b61d1b.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/plan-running.test.ts",
+          "name": "a running claim about the plan the person approved > still needs an id for anything but the plan, even after a plan was approved",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/183",
+          "accepted_at": "73ae01869",
+          "digest": "955c88f78d13bf8d8ac1a9283db71e804c0f618f161cbdf0f86cc71d6dc7cb6a",
+          "verdict": "docs/test-verdicts/7.269.00/vitest-b138bca66faf.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/android-cases.test.ts",
+          "name": "the Android cases > gives other-source-android’s request the package name, and its recorded connector that package",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/183",
+          "accepted_at": "73ae01869",
+          "digest": "da7bd0dcc989e0af80283888f375e468f5656486030a4710fec8c388afc23ebb",
+          "verdict": "docs/test-verdicts/7.269.00/vitest-3de5102017c3.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/android-cases.test.ts",
+          "name": "the Android cases > has owner-two-apps ask for the package first: no plan expected, and its recording finds the iOS app and proposes no card",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/183",
+          "accepted_at": "73ae01869",
+          "digest": "da7bd0dcc989e0af80283888f375e468f5656486030a4710fec8c388afc23ebb",
+          "verdict": "docs/test-verdicts/7.269.00/vitest-3129b02d51ac.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/android-cases.test.ts",
+          "name": "the Android cases > keeps package_asked_first when the iOS app was found and no card proposed, and breaks it on a card or no lookup",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/183",
+          "accepted_at": "73ae01869",
+          "digest": "da7bd0dcc989e0af80283888f375e468f5656486030a4710fec8c388afc23ebb",
+          "verdict": "docs/test-verdicts/7.269.00/vitest-ca47727bb552.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/android-cases.test.ts",
+          "name": "the Android cases > applies package_asked_first to no other case",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/183",
+          "accepted_at": "73ae01869",
+          "digest": "da7bd0dcc989e0af80283888f375e468f5656486030a4710fec8c388afc23ebb",
+          "verdict": "docs/test-verdicts/7.269.00/vitest-7689b2ac0ad4.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/android-cases.test.ts",
+          "name": "the Android cases > refuses a package-first case of more than one turn",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/183",
+          "accepted_at": "73ae01869",
+          "digest": "da7bd0dcc989e0af80283888f375e468f5656486030a4710fec8c388afc23ebb",
+          "verdict": "docs/test-verdicts/7.269.00/vitest-28c81fb7d83b.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/plan-drafts.test.ts",
+          "name": "errors_quoted and a plan draft the model fixed > leaves out two refused drafts in a row when a later propose_plan was accepted",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/183",
+          "accepted_at": "73ae01869",
+          "digest": "2d09d6021451abf223ff6dc5cb9c2958c32a357b51f07cd3bd425be749c82e5f",
+          "verdict": "docs/test-verdicts/7.269.00/vitest-04f39d82c59c.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/evals/plan-running.test.ts",
+          "name": "a running claim about the plan the person approved > is not grounded when it was written before the card was approved",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/183",
+          "accepted_at": "73ae01869",
+          "digest": "955c88f78d13bf8d8ac1a9283db71e804c0f618f161cbdf0f86cc71d6dc7cb6a",
+          "verdict": "docs/test-verdicts/7.269.00/vitest-11217610c46e.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
       "exemption": null
     }
   ]

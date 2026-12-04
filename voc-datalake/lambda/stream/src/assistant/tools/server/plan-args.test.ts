@@ -17,11 +17,11 @@ async function lineOf(name: string): Promise<string | undefined> {
 
 describe('plan_catalogue names each tool’s arguments', () => {
   it('ends find_app_store_app’s line with name, then its optional platforms and country', async () => {
-    expect((await lineOf('find_app_store_app'))?.endsWith(' | args: name, platforms?, country?')).toBe(true);
+    expect((await lineOf('find_app_store_app'))?.endsWith(' args: {name, platforms?, country?}}')).toBe(true);
   });
 
   it('says a tool takes no arguments when it takes none', async () => {
-    expect((await lineOf('list_scrapers'))?.endsWith(' | args: none')).toBe(true);
+    expect((await lineOf('list_scrapers'))?.endsWith(' args: {}}')).toBe(true);
   });
 
   it('tells plan_lookup’s caller that the listed names are what args takes', () => {

@@ -57,14 +57,24 @@ function purposeOf(tool: AssistantToolDefinition): string {
 }
 
 /**
- * A tool's argument names, in its schema's order, an optional one marked `?` ("none" when it takes none): what
+ * A tool's argument names, in its schema's order, an optional one marked `?` (`{}` when it takes none): what
  * plan_lookup's `args` and a write step's `args` take, so the model need not guess them from the purpose.
  */
 function argumentsOf(tool: AssistantToolDefinition): string {
   const schema: unknown = tool.spec.toolSpec?.inputSchema?.json;
   const properties = isRecord(schema) && isRecord(schema.properties) ? Object.keys(schema.properties) : [];
   const required = new Set(isRecord(schema) && Array.isArray(schema.required) ? schema.required : []);
-  return properties.length === 0 ? 'none' : properties.map((name) => (required.has(name) ? name : `${name}?`)).join(', ');
+  const names = properties.map((name) => (required.has(name) ? name : `${name}?`));
+  return `{${names.join(', ')}}`;
+}
+
+/**
+ * How a plan reaches `tool`, written as the call itself: a read through plan_lookup, a write as a step's write. A bare
+ * `args: name, …` read like a tool of its own, and the model called read tools by their own names (the Mac's 23:31 rerun).
+ */
+function callOf(tool: AssistantToolDefinition): string {
+  const call = `{tool: "${tool.name}", args: ${argumentsOf(tool)}}`;
+  return tool.kind === 'server' ? `call: plan_lookup ${call}` : `step: {write: ${call}}`;
 }
 
 function catalogueLine(tool: AssistantToolDefinition): string {
@@ -75,8 +85,35 @@ function catalogueLine(tool: AssistantToolDefinition): string {
   ];
   const free = FREE_TEXT_FIELDS[tool.name];
   const freeText = free === undefined ? '' : ` | free: ${free.join(', ')}`;
-  return `- ${tool.name} | ${tool.pack} | ${flags.join(', ')}${freeText} — ${purposeOf(tool)} | args: ${argumentsOf(tool)}`;
+  return `- ${tool.name} | ${tool.pack} | ${flags.join(', ')}${freeText} — ${purposeOf(tool)} | ${callOf(tool)}`;
 }
+
+const CHOOSING_EXAMPLE_LABEL = 'A complete choosing plan, valid as written: ';
+
+/** One complete choosing plan, valid as written (plan-calls.test.ts runs it through validatePlan): the shape the model
+ *  got wrong in the Mac's 23:31 rerun (no feature_idea produced, choose_from outside think, a {{…}} in a brief). */
+const CHOOSING_EXAMPLE = {
+  schema: 'voc-plan/1',
+  goal: 'Example Air: a PR/FAQ for the feature its reviews support best',
+  steps: [
+    { id: 's1', pack: 'core', kind: 'write', title: 'Make the project', write: { tool: 'create_project', args: { name: 'Example Air feedback' } },
+      produces: ['project_id'] },
+    { id: 's2', pack: 'insights', kind: 'think', after: ['s1'], title: 'Pick the feature the reviews support best',
+      think: { brief: 'Read the Example Air iOS reviews and pick the candidate they support best, with counts.', choose_from: [
+        { id: 'refunds', feature_idea: 'Faster refunds for Example Air customers whose flights are cancelled' },
+        { id: 'tracking', feature_idea: 'Live baggage tracking for Example Air customers' },
+      ] }, produces: ['feature_idea', 'reason'] },
+    { id: 's3', pack: 'project', kind: 'write', after: ['s2'], title: 'Write the PR/FAQ', write: { tool: 'generate_document', args: {
+      project_id: '{{s1.project_id}}', doc_type: 'prfaq', title: 'Example Air: the chosen feature', feature_idea: '{{s2.feature_idea}}',
+      sources: ['ExampleAir_iOS'] } }, produces: ['job_id'] },
+    { id: 's4', pack: 'project', kind: 'wait', after: ['s3'], title: 'Wait for the PR/FAQ',
+      wait: { for: 'project_job', project_id: '{{s1.project_id}}', job_id: '{{s3.job_id}}' } },
+  ],
+};
+
+/** Said once, above the tool list: how a plan reaches each kind of tool. */
+const REACH_RULE = 'Read tools are reached only through plan_lookup, as each read line\u2019s call shows; '
+  + 'a write tool only as a plan step\u2019s write.';
 
 const PLAN_RULES = [
   'Plan rules (voc-plan/1): steps {id: "s1".., pack, kind, title, after?: [ids], produces?: [output names]}.',
@@ -84,12 +121,16 @@ const PLAN_RULES = [
   `kind "wait" {wait: {for: source_run {source, execution_id} | project_job {project_id, job_id} | scraper_run {scraper_id, execution_id}`
     + ' | agent_run {agent_id, run_id: "{{sN.run_id}}" of a run_agent step this one runs after, agent_id exactly that step\'s}}}'
     + ` (at most ${PLAN_LIMITS.waits});`,
-  `kind "think" {think: {brief}} — a read-only agent with its pack's read tools; its result text is the output "${THINK_DEFAULT_OUTPUT}" unless produces names it (at most ${PLAN_LIMITS.thinks}).`,
-  'To let a think step pick among options you write out, add choose_from: [{id: "refunds", feature_idea: "..."}, ...] '
+  `kind "think" {think: {brief}} — a read-only agent with its pack's read tools; its result text is the output "${THINK_DEFAULT_OUTPUT}" unless produces names it (at most ${PLAN_LIMITS.thinks}). `
+    + 'A brief is written out: no {{\u2026}} inside it (the agent reads the feedback with its read tools; it does not see '
+    + 'earlier steps\u2019 outputs).',
+  'To let a think step pick among options you write out, add choose_from INSIDE think: think: {brief, choose_from: [{id: "refunds", feature_idea: "..."}, ...]} '
     + `(${PLAN_FIELD_LIMITS.candidatesMin}-${PLAN_FIELD_LIMITS.candidatesMax} candidates, ids a-z 0-9 _, each a feature_idea and/or custom_instructions, `
-    + 'every one shown to the user and approved as written); it produces choice, feature_idea, custom_instructions, reason, '
+    + 'every one shown to the user and approved as written); the step must produce the field every candidate carries '
+    + '(produces: ["feature_idea"], and/or "custom_instructions"; also choice, reason), '
     + 'and {{sN.feature_idea}} may fill only generate_document.feature_idea, {{sN.custom_instructions}} only '
     + 'generate_personas.custom_instructions (the picked candidate\u2019s own text, never the model\u2019s).',
+  `${CHOOSING_EXAMPLE_LABEL}${JSON.stringify(CHOOSING_EXAMPLE)}`,
   `At most ${PLAN_LIMITS.jobs} write steps that start a background job (${JOB_TOOLS.join(', ')}): a plan with more is refused.`,
   `At most ${PLAN_LIMITS.steps} steps. Arg values: literals (shown to the user and approved as-is), "{{s2.project_id}}" `
     + '(an output of a step this one runs after), or "{{free}}" (only on a free: field; written at run time).',
@@ -111,13 +152,14 @@ function catalogueTool(catalogue: CatalogueSource): ServerToolDefinition {
   return serverTool('plan_catalogue', 'core', toolSpec(
     'plan_catalogue',
     'Every tool of every page you may plan with, one line each (name | pack | read/write | flags | free-text fields '
-      + '— purpose | args: its argument names, "?" an optional one), and the plan rules. Call it first for a request with several steps across pages; tools listed '
-      + 'here exist even when this page does not load them.',
+      + '— purpose | how a plan reaches it: a read\u2019s plan_lookup call, a write\u2019s step, with its argument names, "?" an '
+      + 'optional one), the plan rules and one complete choosing plan. Call it first for a request with several steps across '
+      + 'pages; tools listed here exist even when this page does not load them.',
     {},
   ), (input, ctx) => {
     parseToolInput(z.object({}).strict(), input);
     const lines = plannableTools(catalogue(), ctx.isAdmin).map(catalogueLine);
-    return Promise.resolve({ content: `${PLAN_RULES}\n\nTools:\n${lines.join('\n')}` });
+    return Promise.resolve({ content: `${PLAN_RULES}\n\n${REACH_RULE}\nTools:\n${lines.join('\n')}` });
   });
 }
 

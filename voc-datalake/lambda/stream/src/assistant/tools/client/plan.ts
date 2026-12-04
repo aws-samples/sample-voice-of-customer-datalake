@@ -39,9 +39,12 @@ const PROPOSE_DESCRIPTION = 'Propose a multi-step plan the user approves ONCE; i
   + 'invalid plan comes back as a list of errors: fix them and propose again. Requires the user\u2019s approval: '
   + 'they see a plan card and nothing runs unless they approve it; never say the plan ran before the result has status "executed".';
 
+/** How propose_plan's refusal of an invalid draft begins (the eval's errors_quoted reads it: evals/rubric.ts). */
+export const PLAN_NOT_VALID = 'the plan is not valid';
+
 /** The validation errors as the tool result the model reads (bounded). */
 function errorText(errors: readonly { step?: string; field?: string; message: string }[]): string {
-  return clip(`the plan is not valid — fix every error and propose it again: ${JSON.stringify(errors)}`, MAX_ERROR_TEXT);
+  return clip(`${PLAN_NOT_VALID} — fix every error and propose it again: ${JSON.stringify(errors)}`, MAX_ERROR_TEXT);
 }
 
 function proposePlan(catalogue: CatalogueSource): ClientToolDefinition {
