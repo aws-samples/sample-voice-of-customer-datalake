@@ -228,6 +228,17 @@ def stored_role(table: Any, ws: str, sub: str) -> str | None:
     return stored if isinstance(stored, str) and stored in ROLES else None
 
 
+def stored_context(table: Any, ws: str, sub: str) -> WorkspaceContext | None:
+    """The context ``sub`` acts in ``ws`` with now, from its stored membership (``stored_role``) while ``ws`` is
+    active (``is_active``, read only for a member), or None: for a check of a workspace no request names
+    (shared/request_workspace.py ``current_context``). No platform admin's entry, and no name or slug, which a caller
+    never shows."""
+    role = stored_role(table, ws, sub)
+    if role is None or not is_active(table, ws):
+        return None
+    return WorkspaceContext(ws=ws, role=role, name='', slug='', platform_admin=False, sub=sub)
+
+
 def is_active(table: Any, ws: str) -> bool:
     """True while ``ws`` is active (its ``META`` row, read strongly consistent): what a background worker checks before
     it goes on writing in a workspace (a deleted one's rows are being swept)."""

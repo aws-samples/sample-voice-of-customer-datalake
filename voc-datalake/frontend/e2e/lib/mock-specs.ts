@@ -83,4 +83,7 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   'connector-app-names',
   // 7.250.00: a feature request's Promote refused from a workspace other than default (the mock's workspaces; mock only).
   'promote-refused',
+  // 7.268.00, 3h-S9: a token made in a workspace pins only that workspace's projects (the mock's two workspaces; mock
+  // only).
+  'connect-pin-workspace',
 ]

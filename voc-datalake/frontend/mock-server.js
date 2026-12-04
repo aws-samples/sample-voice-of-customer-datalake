@@ -1600,7 +1600,8 @@ function handleParameterizedExtras(req, res, url) {
     || handleCategoryRoutes(req, res, url, send)
     || handleMemoryContextRoutes(req, res, url, send)
     || handleAgentsWorkflowsRoutes(req, res, url, send)
-    || handleConnectRoutes(req, res, url, send, collectJson)
+    // (3h-S9: a mint inside a workspace checks its pin there, so it reads the projects, the caller and the users)
+    || handleConnectRoutes(req, res, url, send, collectJson, { mockProjectDetails, mockCaller: MOCK_CALLER, mockUsers })
     || handleOAuthRoutes(req, res, url, send, collectJson);
 }
 

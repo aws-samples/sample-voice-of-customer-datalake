@@ -101,6 +101,20 @@ subject `mcp:{token_id}` acting for the minter, so the route's own rules apply:
   member can create one there (`shared/mcp_workspace_pin.py`: a platform admin who is not a member gets 403). A
   re-consent replaces the grant, workspace included. One made with no workspace acts as before
   ([multi-workspace](multi-workspace.md), Request flow).
+- **its pin, in its workspace** (since 3h-S9, in effect with the projects API's flip, 3h-S12; until then every
+  project is the deployment's and a workspace credential's pin is checked there, as before) — the project a credential
+  made inside a workspace pins must be one of that workspace's, which its maker can view there (`shared/mcp_workspace_pin.py` `require_pin`, with the request's
+  resolved membership). A project that lives elsewhere (another workspace, or the deployment) is refused by name only
+  when the maker can view it where it lives: 400, "That project is not in this workspace: make the credential where
+  the project is, or pin a project of this workspace", which never names the other workspace; its body carries
+  `"code": "pin_elsewhere"`, which the Connect page and the sign-in approval read (never the sentence) to say the
+  project lives elsewhere. Anyone else gets the one 404 a missing project gets, `"code": "pin_not_found"` (the
+  same for a missing project and one out of sight), which those pages show as "not found"; the workspace's own 404,
+  raised before any pin, carries no code. While a workspace credential's workspace is not active (it is being moved into
+  `default`, or it was deleted), its calls (tools, prompts and resources) are refused before any route ("This
+  token's workspace is not open…"), the reason logged with the token and a tool call audited as denied; a workspace
+  leaving `active` stops them within 300 s (the status cache every writer's check uses, which the hard delete's fence
+  waits out). A credential made outside any workspace pins a deployment project, as before.
 
 On every authenticated request the handler also re-checks the minter in Cognito
 (`AdminGetUser`): a disabled or deleted user's tokens stop working immediately.

@@ -377,7 +377,7 @@ class TestThePinMustNameAProjectTheMinterCanView:
         status, body = world.tokens_api(username, 'POST', '/connect/tokens',
                                         {'name': 'x', 'scope': 'read', 'project_id': project_id})
         assert status == 404
-        assert body == {'success': False, 'error': 'Project not found'}
+        assert body == {'success': False, 'error': 'Project not found', 'code': 'pin_not_found'}
 
     def test_an_admin_may_pin_any_existing_project(self, world):
         assert world.mint('root', scope='read', project_id=BETA)['project_id'] == BETA
@@ -388,7 +388,7 @@ class TestThePinMustNameAProjectTheMinterCanView:
         with patch.object(h, 'get_projects_table', return_value=table), \
                 patch.object(h.project_gate, 'require_project_level') as require, \
                 patch.object(h.project_gate, 'read_gate_meta', return_value={'pk': 'x'}) as read_meta:
-            assert h._token_project({'project_id': ALPHA}, caller) == ALPHA
+            assert h._token_project({'project_id': ALPHA}, caller, None) == ALPHA
             require.assert_called_once()
             read_gate, passed_caller, level = require.call_args.args
             assert passed_caller is caller

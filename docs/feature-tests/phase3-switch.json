@@ -7167,9 +7167,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_every_call_passes_its_workspace",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/180",
-          "accepted_at": "13c9b42a2",
-          "digest": "c06b2664998350f591bd6d3631431b809b200fedbd1d1a2511ba18a6688b2d22",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "e598839bce5f870535a5defcaff84984d4c7ad3756720dbaf2bdde4b086068d4",
           "verdict": "docs/test-verdicts/7.219.00/pytest-e31c38ba2f63.md",
           "rejections": []
         },
@@ -7177,9 +7177,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_workspace_is_a_required_keyword[shared.participants_store]",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/180",
-          "accepted_at": "13c9b42a2",
-          "digest": "c06b2664998350f591bd6d3631431b809b200fedbd1d1a2511ba18a6688b2d22",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "e598839bce5f870535a5defcaff84984d4c7ad3756720dbaf2bdde4b086068d4",
           "verdict": "docs/test-verdicts/7.219.00/pytest-650935008644.md",
           "rejections": []
         },
@@ -7187,9 +7187,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/180",
-          "accepted_at": "13c9b42a2",
-          "digest": "c06b2664998350f591bd6d3631431b809b200fedbd1d1a2511ba18a6688b2d22",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "e598839bce5f870535a5defcaff84984d4c7ad3756720dbaf2bdde4b086068d4",
           "verdict": "docs/test-verdicts/7.219.00/pytest-eeffc905fd6b.md",
           "rejections": []
         }
@@ -7878,9 +7878,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_workspace_is_a_required_keyword[shared.memory_store]",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/180",
-          "accepted_at": "13c9b42a2",
-          "digest": "c06b2664998350f591bd6d3631431b809b200fedbd1d1a2511ba18a6688b2d22",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "e598839bce5f870535a5defcaff84984d4c7ad3756720dbaf2bdde4b086068d4",
           "verdict": "docs/test-verdicts/7.224.00/pytest-6d0a02bce2c2.md",
           "rejections": []
         },
@@ -7888,9 +7888,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_every_call_passes_its_workspace",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/180",
-          "accepted_at": "13c9b42a2",
-          "digest": "c06b2664998350f591bd6d3631431b809b200fedbd1d1a2511ba18a6688b2d22",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "e598839bce5f870535a5defcaff84984d4c7ad3756720dbaf2bdde4b086068d4",
           "verdict": "docs/test-verdicts/7.224.00/pytest-e31c38ba2f63.md",
           "rejections": []
         },
@@ -7898,9 +7898,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/180",
-          "accepted_at": "13c9b42a2",
-          "digest": "c06b2664998350f591bd6d3631431b809b200fedbd1d1a2511ba18a6688b2d22",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "e598839bce5f870535a5defcaff84984d4c7ad3756720dbaf2bdde4b086068d4",
           "verdict": "docs/test-verdicts/7.224.00/pytest-eeffc905fd6b.md",
           "rejections": []
         },
@@ -14489,9 +14489,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_workspace_is_a_required_keyword[shared.category_gate]",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/180",
-          "accepted_at": "13c9b42a2",
-          "digest": "c06b2664998350f591bd6d3631431b809b200fedbd1d1a2511ba18a6688b2d22",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "e598839bce5f870535a5defcaff84984d4c7ad3756720dbaf2bdde4b086068d4",
           "verdict": "docs/test-verdicts/7.267.00/pytest-09d58d6e5e83.md",
           "rejections": []
         },
@@ -14499,9 +14499,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_every_call_passes_its_workspace",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/180",
-          "accepted_at": "13c9b42a2",
-          "digest": "c06b2664998350f591bd6d3631431b809b200fedbd1d1a2511ba18a6688b2d22",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "e598839bce5f870535a5defcaff84984d4c7ad3756720dbaf2bdde4b086068d4",
           "verdict": "docs/test-verdicts/7.267.00/pytest-e31c38ba2f63.md",
           "rejections": []
         },
@@ -14509,14 +14509,399 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/180",
-          "accepted_at": "13c9b42a2",
-          "digest": "c06b2664998350f591bd6d3631431b809b200fedbd1d1a2511ba18a6688b2d22",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "e598839bce5f870535a5defcaff84984d4c7ad3756720dbaf2bdde4b086068d4",
           "verdict": "docs/test-verdicts/7.267.00/pytest-eeffc905fd6b.md",
           "rejections": []
         }
       ],
       "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.268.00",
+      "aliases": [
+        "7.268.0"
+      ],
+      "title": "3h-S9: an MCP credential's project pin is checked in the workspace the credential is made in, a pin of a project that lives elsewhere is refused by name only for someone who can view it there, and a…",
+      "source": {
+        "changelog": "7.268.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_mcp_credential_pin.py::test_a_pin_in_its_own_workspace_is_checked_there",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "30db31ff5976f4e3ada0e6647f6ec1e2136649235413c01e5a588c0a6368d217",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-556c6f009039.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_mcp_credential_pin.py::test_a_project_of_its_own_workspace_the_maker_cannot_view_is_the_one_404_asking_no_one_else",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "30db31ff5976f4e3ada0e6647f6ec1e2136649235413c01e5a588c0a6368d217",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-b5d28ce8151a.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_mcp_credential_pin.py::test_a_pin_of_another_workspace_the_maker_can_view_there_is_refused_by_name",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "30db31ff5976f4e3ada0e6647f6ec1e2136649235413c01e5a588c0a6368d217",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-927b3b8e0fa9.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_mcp_credential_pin.py::test_a_pin_of_another_workspace_the_maker_is_not_a_member_of_is_a_missing_project",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "30db31ff5976f4e3ada0e6647f6ec1e2136649235413c01e5a588c0a6368d217",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-a5d3d52ef711.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_mcp_credential_pin.py::test_a_member_of_the_other_workspace_who_cannot_view_the_project_gets_the_one_404",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "30db31ff5976f4e3ada0e6647f6ec1e2136649235413c01e5a588c0a6368d217",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-998b0d8c4b79.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_mcp_credential_pin.py::test_a_pin_of_a_deployment_project_the_maker_can_view_is_refused_by_name",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "30db31ff5976f4e3ada0e6647f6ec1e2136649235413c01e5a588c0a6368d217",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-fa05e4047273.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_mcp_credential_pin.py::test_a_deployment_credential_is_checked_in_the_deployment_as_before",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "30db31ff5976f4e3ada0e6647f6ec1e2136649235413c01e5a588c0a6368d217",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-fece1419aaba.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_mcp_credential_pin_routes.py::test_a_token_minted_in_a_workspace_pins_a_project_of_that_workspace",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "5f5ecaa6af8fb50a6720f86a912902a4fe694a45941e01f7b3a81abb45343168",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-56259ee2b7ab.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_mcp_credential_pin_routes.py::test_a_deployment_project_its_maker_can_view_is_refused_by_name",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "5f5ecaa6af8fb50a6720f86a912902a4fe694a45941e01f7b3a81abb45343168",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-a71f028b83da.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_mcp_credential_pin_routes.py::test_a_deployment_project_its_maker_cannot_view_is_the_one_404",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "5f5ecaa6af8fb50a6720f86a912902a4fe694a45941e01f7b3a81abb45343168",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-0db0db1e74b1.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_mcp_credential_pin_routes.py::test_a_sign_in_approved_in_a_workspace_checks_its_pin_there",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "5f5ecaa6af8fb50a6720f86a912902a4fe694a45941e01f7b3a81abb45343168",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-d1d971ede818.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_mcp_global_workspace_open.py::test_a_workspace_credentials_call_is_refused_while_its_workspace_is_not_active[unpinned-deleting]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "3dbda314cd7bd4e441031ced2e9b49996b4fe3df4706c3e7bd40f8dde23b9b0f",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-ddeab90f971e.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-d/author",
+          "replaces": "voc-datalake/lambda/api/test/test_mcp_global_workspace_open.py::test_a_pinned_tokens_call_is_refused_while_its_workspace_is_not_active[deleting]"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_mcp_global_workspace_open.py::test_a_workspace_credentials_call_goes_on_while_its_workspace_is_active",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "3dbda314cd7bd4e441031ced2e9b49996b4fe3df4706c3e7bd40f8dde23b9b0f",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-6b1f06db2f90.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-d/author",
+          "replaces": "voc-datalake/lambda/api/test/test_mcp_global_workspace_open.py::test_a_pinned_tokens_call_goes_on_while_its_workspace_is_active"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_mcp_global_workspace_open.py::test_a_deployment_credential_reads_nothing_for_it[deployment-token-with-a-pin]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "3dbda314cd7bd4e441031ced2e9b49996b4fe3df4706c3e7bd40f8dde23b9b0f",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-2f11f7ef3acd.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-d/author",
+          "replaces": "voc-datalake/lambda/api/test/test_mcp_global_workspace_open.py::test_only_a_pinned_workspace_credential_asks_its_workspace[workspace-token-with-no-pin]"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_mcp_global_workspace_open.py::test_the_status_is_read_once_per_workspace_in_a_warm_container",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "3dbda314cd7bd4e441031ced2e9b49996b4fe3df4706c3e7bd40f8dde23b9b0f",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-67bf3a6bb056.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_mcp_global_workspace_open.py::test_a_failed_status_read_fails_the_call_and_is_never_a_pass",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "3dbda314cd7bd4e441031ced2e9b49996b4fe3df4706c3e7bd40f8dde23b9b0f",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-a3f66769f406.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_stored_context.py::test_a_member_of_an_active_workspace_gets_their_stored_role",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "a466c82bcff590fc119d4519e70d7e63ca33cfbac5aa87bf6d05d8ed4deb47ff",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-33ad91e94da1.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_stored_context.py::test_a_member_of_a_workspace_that_is_not_active_gets_none[deleting]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "a466c82bcff590fc119d4519e70d7e63ca33cfbac5aa87bf6d05d8ed4deb47ff",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-78e292c7c33f.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_stored_context.py::test_a_non_member_gets_none_and_the_workspace_is_not_read",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "a466c82bcff590fc119d4519e70d7e63ca33cfbac5aa87bf6d05d8ed4deb47ff",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-4009d19b1cfd.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_mcp_credential_pin.py::test_the_outcomes_the_mock_copies_are_require_pins[deployment]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "30db31ff5976f4e3ada0e6647f6ec1e2136649235413c01e5a588c0a6368d217",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-93b8602a0cb3.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-d/author",
+          "replaces": "voc-datalake/lambda/shared/test/test_mcp_credential_pin.py::test_the_outcomes_the_mock_copies_are_require_pins[own]"
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Connect/Connect.test.tsx",
+          "name": "Connect > says a pinned project lives elsewhere on the 400 that carries pin_elsewhere, read by its code (3h-S9)",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "4ec13b1cc179571ee0a6537c6f44a335426f885f28930f0c3adf6abadc090399",
+          "verdict": "docs/test-verdicts/7.268.00/vitest-183b76851e97.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Connect/Connect.test.tsx",
+          "name": "Connect > says the pinned project was not found on a 404, the same for a missing one and one out of sight",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "4ec13b1cc179571ee0a6537c6f44a335426f885f28930f0c3adf6abadc090399",
+          "verdict": "docs/test-verdicts/7.268.00/vitest-102c9159c31c.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Connect/Connect.test.tsx",
+          "name": "Connect > keeps the generic failure for a 400 with no code",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "4ec13b1cc179571ee0a6537c6f44a335426f885f28930f0c3adf6abadc090399",
+          "verdict": "docs/test-verdicts/7.268.00/vitest-07fe8101a5c8.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/Connect/Connect.test.tsx",
+          "name": "Connect > keeps the generic failure for the workspace's own 404, even with a project picked: it carries no pin_not_found",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "4ec13b1cc179571ee0a6537c6f44a335426f885f28930f0c3adf6abadc090399",
+          "verdict": "docs/test-verdicts/7.268.00/vitest-7aa72a6a09dc.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-d/author",
+          "replaces": "voc-datalake/frontend/src/pages/Connect/Connect.test.tsx::Connect > keeps the generic failure for a 404 when no project was picked: it is not about a project"
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/OAuthConsent/OAuthConsent.test.tsx",
+          "name": "OAuthConsent > says a pinned project lives elsewhere on the 400 that carries pin_elsewhere, read by its code (3h-S9)",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "4d9b33f22c716f8ce68aac62e43e5de5216bdac157415c60470dc243bafe601f",
+          "verdict": "docs/test-verdicts/7.268.00/vitest-d15e0fc622f8.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/pages/OAuthConsent/OAuthConsent.test.tsx",
+          "name": "OAuthConsent > says the pinned project was not found only on the 404 that carries pin_not_found",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "4d9b33f22c716f8ce68aac62e43e5de5216bdac157415c60470dc243bafe601f",
+          "verdict": "docs/test-verdicts/7.268.00/vitest-f633999d3fd6.md",
+          "rejections": [],
+          "replaced_by": "voc-mp-d/author",
+          "replaces": "voc-datalake/frontend/src/pages/OAuthConsent/OAuthConsent.test.tsx::OAuthConsent > says the pinned project was not found on a 404, and only when one was picked"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_mcp_credential_pin.py::test_a_failed_read_of_where_a_project_lives_is_the_routes_own_error[current_context]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "30db31ff5976f4e3ada0e6647f6ec1e2136649235413c01e5a588c0a6368d217",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-fe444dcd3df0.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_mcp_credential_pin.py::test_before_the_flip_a_workspace_credential_pins_a_deployment_project_as_before",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "30db31ff5976f4e3ada0e6647f6ec1e2136649235413c01e5a588c0a6368d217",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-ed8ec8c6116e.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_mcp_credential_pin.py::test_before_the_flip_a_pin_the_maker_cannot_view_is_the_pins_404",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "30db31ff5976f4e3ada0e6647f6ec1e2136649235413c01e5a588c0a6368d217",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-72825e3895d7.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_mcp_credential_pin_routes.py::test_before_the_flip_a_token_minted_in_a_workspace_pins_a_deployment_project_as_before",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "5f5ecaa6af8fb50a6720f86a912902a4fe694a45941e01f7b3a81abb45343168",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-99c9a9cc10db.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_mcp_credential_pin.py::test_a_failed_read_of_the_pinned_project_fails_closed[deployment-before-the-flip]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "30db31ff5976f4e3ada0e6647f6ec1e2136649235413c01e5a588c0a6368d217",
+          "verdict": "docs/test-verdicts/7.268.00/pytest-5ab17d853c06.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/connect-pin-workspace.spec.ts",
+          "title": "connect: a token pinned inside a workspace > a project of the workspace is listed and pins the token",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "a82865fe9410a5a3620eb19f157d4d267cd8ec4dd8ced4845b422cd86fe56475",
+          "verdict": "docs/test-verdicts/7.268.00/playwright-4c2765f4695e.md",
+          "rejections": []
+        },
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/connect-pin-workspace.spec.ts",
+          "title": "connect: a token pinned inside a workspace > a deployment project from a link is refused by name, with no token",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "a82865fe9410a5a3620eb19f157d4d267cd8ec4dd8ced4845b422cd86fe56475",
+          "verdict": "docs/test-verdicts/7.268.00/playwright-868a4ef56a3c.md",
+          "rejections": []
+        },
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/connect-pin-workspace.spec.ts",
+          "title": "connect: a token pinned inside a workspace > a project that does not exist says not found, never elsewhere",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": "voc-eval/182",
+          "accepted_at": "e9a8a54db",
+          "digest": "a82865fe9410a5a3620eb19f157d4d267cd8ec4dd8ced4845b422cd86fe56475",
+          "verdict": "docs/test-verdicts/7.268.00/playwright-77dbbd3b32f7.md",
+          "rejections": []
+        }
+      ],
       "exemption": null
     }
   ]

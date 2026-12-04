@@ -41,7 +41,7 @@ from shared.mcp_oauth_authorize import (
     parse_authorize_query,
 )
 from shared.mcp_oauth_config import CLIENT_DISPLAY_NAMES, OAuthConfig, oauth_config
-from shared.mcp_workspace_pin import pinned_workspace
+from shared.mcp_workspace_pin import pinned_context, require_pin
 from shared.project_access import Caller
 from shared.request_body import json_object_body
 from shared.tables import configured_table, get_jobs_table, get_projects_table
@@ -128,16 +128,16 @@ def approve_consent():
     caller = _person()
     config = _config()
     # A sign-in approved inside a workspace acts there, as the person who approved it (shared/mcp_workspace_pin.py).
-    workspace = pinned_workspace(app.current_event.raw_event, FAILED_CONSENT)
+    context = pinned_context(app.current_event.raw_event, FAILED_CONSENT)
+    workspace = None if context is None else context.ws
     body = json_object_body(app)
     try:
         request = _request(config, body.get('authorize_query'))
     except AuthorizeRefused as refused:
         raise ValidationError(refused.description) from refused
     scope = _consented_scope(body, request)
-    project_id = project_gate.require_viewable_pin(
-        _projects(), body.get('project_id'), caller,
-        workspace=None, membership=None)  # deployment: a credential's pin is a deployment project until 3h-S9
+    # The pin is checked in the workspace the sign-in is approved in (shared/mcp_workspace_pin.py ``require_pin``).
+    project_id = require_pin(_projects(), body.get('project_id'), caller, context, public_error=FAILED_CONSENT)
     now = _now()
     store.put_grant(_projects(), grants.grant_item(
         subject=caller.subject, username=caller.username, is_admin=caller.is_admin, client_id=request.client_id,

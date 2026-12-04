@@ -18,6 +18,155 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.268.00] - 2026-12-02
+
+3h-S9: with the projects flip (3h-S12; until then in the deployment, as before), an MCP credential's project pin is
+checked in the workspace the credential is made in, and a pin of a project that lives elsewhere is refused by name only
+for someone who can view it there; from this release, a workspace credential acts only while its workspace is active
+(docs/multi-workspace.md, the maintainers' 3h decision 4, refined).
+
+### Changed
+
+- **A token minted, or an OAuth sign-in approved, inside a workspace pins only a project of that workspace.** The mint
+  (`POST /connect/tokens`) and the consent (`POST /connect/oauth/consent`) checked the pin against the deployment's
+  projects even for a credential made in a workspace. Both now call one decision, `shared/mcp_workspace_pin.py`
+  `require_pin`, with the request's resolved workspace (`pinned_context`, which replaces `pinned_workspace` and hands
+  on the context, not only its id): the pin is checked there with `scope_of` and `membership_of`, at view level, as
+  before.
+  - **The rule takes effect with the flip** (3h-S12, `shared/project_request_scope.py` `RESOLVE`, the one switch
+    every project route reads). Until then no workspace project exists and the projects API lists the deployment's
+    projects inside a workspace too, so a workspace credential's pin is checked in the deployment, as before this
+    release: pinned tokens and sign-ins made inside a workspace keep working. Found by the commit review on this
+    release's final tree; the tests prove the rule with `RESOLVE` on, as the seam's own suites do, and pin the
+    deployment check with it off.
+  - A pin of a project that lives elsewhere (its claim, `shared/ws_repo.py` `project_claim`: another workspace, or no
+    claim for the deployment) is refused with 400 "That project is not in this workspace: make the credential where
+    the project is, or pin a project of this workspace" (`PIN_ELSEWHERE`), **only when the maker can view that project
+    where it lives**: for another workspace, that workspace's own membership (`shared/request_workspace.py`
+    `current_context`, beside `current_role`, over shared/workspace.py `stored_context`: a member of an active
+    workspace, read strongly consistent), then the
+    gate there. Anyone else gets the gate's one 404, "Project not found", the same as a missing project. The refusal
+    never names the other workspace.
+  - A credential made outside any workspace is checked in the deployment as before, and an unpinned one in a
+    workspace needs no pin check (its membership is the request's, already resolved).
+- **A workspace credential acts only while its workspace is active** (the migration's precondition 2: until the mark,
+  a pin must reach nothing in a workspace that is not `active`). `api/mcp_global_handler.py` `_check_allowed` refuses
+  a call of a token or grant made in a workspace that is being moved or was deleted, before any domain route, its
+  pin read nowhere: `WORKSPACE_NOT_OPEN`, audited as denied, logged with the token and the reason
+  `workspace_not_active`, the workspace's id neither logged nor answered. `_catalogue` refuses `prompts/*` and
+  `resources/*` the same way before any route (a JSON-RPC error, -32600, the same message), logged but not audited:
+  their audit row names the prompt or resource a read answered, which a refusal before any read has not resolved. The status is read once per warm container per workspace (`WorkspaceStatusCheck`,
+  300 s for active, 30 s for not), as every writer's status check reads it: a workspace leaving `active` stops its
+  credentials within 300 s, the window the hard delete's fence already waits out (shared/ws_repo.py
+  `ACTIVE_STATUS_TTL_SECONDS`), and `default` is never active before its mark, so a pin of it is refused from the
+  start. (The domain routes' own resolution refuses a workspace that is not active too, within its 30 s membership
+  cache; this check names why, logs it, and spares the route call.) A deployment credential reads nothing for it.
+  A failed status read fails the call (audited as failed, a JSON-RPC internal error), never lets it through.
+- **The Connect page and the sign-in approval say why a pin was refused.** `PIN_ELSEWHERE`'s 400 now carries
+  `code: "pin_elsewhere"` (`PIN_ELSEWHERE_CODE`), which both pages read, never the sentence
+  (`frontend/src/pages/Connect/pinRefusal.ts`, one mapping for both): they say the project is not in this workspace
+  and that the token, or the sign-in, is made in the project's own workspace, or with a project of this one
+  (`connect.mintPinElsewhere`, `oauthConsent.pinElsewhere`). The pin's own 404 now carries `code: "pin_not_found"`
+  (`PIN_NOT_FOUND_CODE`, the same for a missing project and one out of sight, so it still tells no one a project
+  exists), and the pages say the project was not found and to pick one from the list or go on without one
+  (`connect.mintPinNotFound`, `oauthConsent.pinNotFound`); the workspace's own 404, raised before any pin, carries no
+  code and keeps the generic failure. A failed read inside the pin's check (the project, its claim, the other
+  workspace's membership) is the route's own public error (`ServiceError`, as `pinned_context` answers its own),
+  logged, never a raw AWS error. Before,
+  both showed the generic failure, so the named refusal never reached the person minting or approving: found while
+  building this release's e2e. The 403 is unchanged. Nine locales.
+- The dev mock follows the server: before the flip (its default) a workspace lists the deployment's projects and a
+  pin made in it is the deployment's; `PUT /__mock/workspaces {"enabled": true, "resolve": true}` models the flip.
+  Then, inside a workspace, `GET /projects` lists that workspace's own projects (Acme Outfitters and Juniper Trail Co.
+  hold one each, mock-workspaces.js), and the Connect mint (mock-connect.js) pins one of them; refuses by name, with the server's text and code, a project of another workspace the caller is a member of
+  and a deployment project; answers anything else with the pin's 404 and its code; and refuses a platform admin who is not a
+  member (403, `NOT_A_MEMBER`'s text).
+
+### Upgrade notes
+
+- The stack update changes two roles' policies and one Lambda's environment; no data changes. The MCP tokens API's
+  role (`TokensApiRole`, mint and consent) gains GetItem on voc-projects held to `WS#{ws}#PROJECT#*` (a workspace
+  project's META, beside `PROJECT#*`) and GetItem of a project id's claim, held to `PROJECT_ID#*` and its keys and
+  `workspace_id` (`dynamodb:Attributes`). The global MCP endpoint's role (`GlobalEndpointRole`) gains the workspace
+  status read (`grantWorkspaceStatusRead`: GetItem of voc-workspaces' `WS#*` rows, held to the keys and `status`), and
+  its Lambda gains `WORKSPACES_TABLE`. No Query or Scan is added. Until the projects flip (3h-S12) the tokens role's
+  two new reads (a workspace project's META, a claim) and the `pin_elsewhere` refusal are not reached: a pin is
+  checked in the deployment, as before. The workspace status read is used from this release.
+- **For the migration (3h-M2, S12b):** a credential minted in a workspace other than `default` before the flip may
+  carry a pin to a deployment project. When the migration moves that project into `default`, the pin names a project
+  outside the credential's workspace. The migration must decide what happens to such credentials (revoke them, or refuse them
+  by name), with its own test; it is listed in docs/multi-workspace.md's 3h-S9 paragraph.
+
+### Tests
+
+- `lambda/shared/test/test_mcp_credential_pin.py` (new, moto, 18 cases with the outcome table's four below and a failed read of where a project lives, the claim or
+  the membership, answered as the route's own error; red before `require_pin` existed): a pin in its
+  own workspace is checked there (that workspace's META only, nobody else's membership asked); a project of its own
+  workspace the maker cannot view is the one 404, asking no one else; a pin of another workspace the maker can view
+  there is refused by name, never naming that workspace; a non-member of it, and a member who cannot view its private
+  project, get the one 404, the answer a missing project gets; a deployment project the maker can or cannot view; a
+  claim naming no workspace; a deployment credential checked in the deployment as before; a malformed pin refused
+  before any read.
+- `lambda/api/test/test_mcp_credential_pin_routes.py` (new): the mint and the consent, through the routes, made in a
+  workspace: a project of it pins; a deployment project its maker can view is refused by name, and one it cannot
+  view gets the same answer, body and all, as a missing project, with no token or grant written for either.
+- `lambda/api/test/test_mcp_global_workspace_open.py` (new, moto): a workspace credential's call, pinned or not, is
+  refused while its workspace is deleting, migrating or has no META, the answer naming neither the workspace nor
+  the project and the reason logged with the token; it goes on while active; a deployment credential reads nothing
+  for it; a blank stored workspace is never open and reads nothing; a failed status read fails the call, audited as
+  failed and answered -32603 through `tools/call`; `prompts/*` and `resources/*` are refused before any route, and
+  a failed read fails them too; the status is read once per workspace in a warm container.
+- `lambda/shared/test/test_workspace_stored_context.py` (new, moto): `stored_context` and `current_context`: an
+  active workspace's member gets their stored role (the member row then the META, both strongly consistent, nothing
+  of the row but its role), a non-member gets None with the workspace unread, and a member of a deleting or
+  migrating workspace gets None.
+- `lib/stacks/api-stack-mcp-global.test.ts`: the tokens role's two new GetItems (the workspace project META, the claim
+  held to its attributes) and no Query, Scan or wildcard key for the pin; the MCP role's status read and its
+  `WORKSPACES_TABLE`.
+- `frontend/e2e/tests/connect-pin-workspace.spec.ts` (new, dev mock only, in `MOCK_SPEC_NAMES`; it replaces the
+  live-only exemption proposed for this release): inside Acme Outfitters the picker lists Acme's own project only and
+  a token pinned to it is made; a link carrying a deployment project is refused by name with no token shown; a link
+  carrying a project that does not exist says not found, never elsewhere.
+- The mock held to the server: `lambda/shared/test/fixtures/mcp-pin-outcomes.json` (new) is one table of four
+  outcomes for a maker who is a member of the workspace and of one other (a project of the workspace mints; a project
+  of the other workspace, and a deployment project, its maker can view: the named 400 with its code; a missing
+  project, the 404 with `pin_not_found`). `test_mcp_credential_pin.py`'s `test_the_outcomes_the_mock_copies_are_require_pins` runs
+  `require_pin` on each row (red before the code existed), and `frontend/scripts/mock-connect-pin.test.mjs` (new,
+  node:test) runs the mock's mint on each row, checks its `PIN_ELSEWHERE` and `NOT_A_MEMBER` texts against the Python
+  source, word for word, the workspace's project list, and, once the caller has left juniper, the platform admin's 403
+  there and juniper's project as the one 404 from acme.
+- `Connect.test.tsx` and `OAuthConsent.test.tsx`: the 400 carrying `pin_elsewhere` shows the elsewhere message; the
+  404 carrying `pin_not_found` shows not found, and the workspace's own 404 (no code) keeps the generic failure, a
+  project picked or not; a 400 with no code keeps the generic failure (red before the mapping).
+  `test_mcp_credential_pin_routes.py` also checks both bodies' `code`, and `test_mcp_tokens_handler_mutation.py` the
+  deployment mint's 404 body with it.
+- Changed: `test_mcp_global_handler_mutation.py`'s rig holds every workspace active (its two workspace-token cases
+  were about the agents' gate and a resource read, not the status); `test_mcp_tokens_handler_mutation.py` passes
+  the mint's context to `_token_project` (deployment: None);
+  `test_cross_workspace_routes.py` names the resolver `pinned_context`; `test_project_workspace_keyword.py`'s ratchet
+  moves the two marked Nones to `shared/mcp_workspace_pin.py` (unchanged total).
+- 12 mutants, each turning a named case red: the pin checked in the deployment, never refused by name, refused by
+  name to anyone, its own workspace counted as elsewhere, the deployment project not checked, no active check, a
+  deployment credential asked too, a failed status read let through, no status cache, the mint or the consent
+  pinning in the deployment, and the tokens role's workspace META grant dropped.
+
+### Tenet check
+
+- Advances: Trust (T1, T3: a credential reaches only its own workspace's project, and a refusal tells nobody a project
+  exists elsewhere); the migration's precondition 2 (D8: each workspace is its own boundary, a pin included).
+- Trust T1-T6: hold. The named refusal is given only to someone who can view the project where it lives, and never
+  echoes that workspace's id; everyone else gets the one 404.
+- Trust, the grants (T5, least privilege; tenet 6): the tokens role's new GetItem reaches every workspace's project
+  partitions (`WS#{ws}#PROJECT#*`), as the deployment's `PROJECT#*` grant reaches every deployment project; IAM cannot
+  name the one workspace a request resolves at run time, so the code holds it to that workspace (the resolved
+  membership, then the claim's workspace and its own membership), as every workspace-aware role here does. No Query
+  or Scan, and the claim and status reads are held to their attributes.
+- Scale S1-S7: a refused pin costs at most four keyed GetItems more at mint or consent; an MCP call of a workspace
+  credential adds one status read per warm container per workspace per TTL (docs/multi-workspace.md, the scale
+  note). No hot key beyond each workspace's own `META`, no whole-partition read, no Query or Scan.
+- One suite O1-O4: untouched. What it is not: no revoke, no migration step (M2 moves the tokens), and no change to a
+  credential made outside any workspace.
+
 ## [7.267.00] - 2026-12-02
 
 Phase 3's switch, the guard part of slice S1c-c of [the project plan](docs/multi-workspace.md#the-project-plan-phase-3)

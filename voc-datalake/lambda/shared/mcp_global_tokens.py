@@ -44,6 +44,8 @@ from typing import Any, Final
 
 from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.timestamps import parse_iso
+from shared.workspace_ids import WORKSPACE_FIELD
+from shared.ws_repo import WorkspaceScope, scope_from_message
 
 # ---------------------------------------------------------------------------
 # Storage keys
@@ -228,6 +230,14 @@ def token_workspace(row: Mapping[str, Any]) -> str | None:
         return None
     text = str(value)
     return text if text.strip() else UNUSABLE_WORKSPACE
+
+
+def token_scope(row: Mapping[str, Any]) -> WorkspaceScope | None:
+    """``token_workspace`` as a scope (the stored row's, which our own code wrote from a resolved membership), or None
+    for a deployment credential. ValueError for a stored value that names no workspace (``UNUSABLE_WORKSPACE`` among
+    them): such a credential acts nowhere, and never under the deployment instead (3h-S9's status check)."""
+    workspace = token_workspace(row)
+    return None if workspace is None else scope_from_message({WORKSPACE_FIELD: workspace})
 
 
 # ---------------------------------------------------------------------------

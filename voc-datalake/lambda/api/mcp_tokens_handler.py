@@ -52,12 +52,13 @@ from shared.exceptions import (
 from shared.logging import logger, tracer
 from shared.mcp_oauth_config import token_minting_enabled
 from shared.mcp_oauth_consent_routes import oauth_summary
-from shared.mcp_workspace_pin import pinned_workspace
+from shared.mcp_workspace_pin import pinned_context, require_pin
 from shared.project_access import Caller
 from shared.request_body import json_object_body
 from shared.snapstart import api_route_warmer, register_snapshot_hooks
 from shared.tables import configured_table, get_jobs_table, get_projects_table
 from shared.warm_init import warm_at_init
+from shared.workspace import WorkspaceContext
 
 TOKEN_NOT_FOUND = 'Token not found'
 MINTING_DISABLED = 'Minting MCP tokens is turned off on this deployment; sign in with OAuth instead'
@@ -194,11 +195,10 @@ def _token_expiry(body: dict, now: datetime) -> str:
         raise ValidationError(str(exc)) from exc
 
 
-def _token_project(body: dict, caller: Caller) -> str | None:
-    """The optional project pin, which the minter must be able to view (shared with OAuth consent)."""
-    return project_gate.require_viewable_pin(
-        _projects_table(), body.get('project_id'), caller,
-        workspace=None, membership=None)  # deployment: a credential's pin is a deployment project until 3h-S9
+def _token_project(body: dict, caller: Caller, context: WorkspaceContext | None) -> str | None:
+    """The optional project pin, which the minter must be able to view in the workspace the token is minted in (shared
+    with OAuth consent: shared/mcp_workspace_pin.py ``require_pin``)."""
+    return require_pin(_projects_table(), body.get('project_id'), caller, context, public_error=FAILED_MINT)
 
 
 def _require_room_for_another(caller: Caller, now: datetime) -> None:
@@ -256,13 +256,14 @@ def mint_token():
         raise AuthorizationError(MINTING_DISABLED)
     # A token minted inside a workspace acts there, as its minter (shared/mcp_workspace_pin.py); one minted with no
     # workspace stays the deployment's, as before.
-    workspace = pinned_workspace(app.current_event.raw_event, FAILED_MINT)
+    context = pinned_context(app.current_event.raw_event, FAILED_MINT)
+    workspace = None if context is None else context.ws
     body = json_object_body(app)
     now = _now()
     name = _token_name(body)
     scope = _token_scope(body)
     expires_at = _token_expiry(body, now)
-    project_id = _token_project(body, caller)
+    project_id = _token_project(body, caller, context)
     _require_room_for_another(caller, now)
 
     minted = mcp_tokens.mint_token()

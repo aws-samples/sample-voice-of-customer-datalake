@@ -193,6 +193,8 @@ BUILTIN_METHODS: Final = frozenset(name for kind in (dict, list, set, str, bytes
 # pass the request's or the run's workspace). Who lowers them: the brief's, the agents' (3g3) and the users API's
 # own workspace slices; who may see what in a workspace is the maintainers' decision (S1c-c's access part). Per
 # module, the "+n (S1c-c)" notes below say which calls.
+# 3h-S9 (7.268.00, a credential's pin) moved 2 and lowered nothing: the mint's and the consent's marked Nones are now
+# shared/mcp_workspace_pin.py's, the by-design deployment checks of its one pin decision.
 LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/agents/artifacts.py': 1,
     # +1 (3h-S1c-b): company_context_block joins the guard; an agent run's company context is the deployment's until
@@ -205,8 +207,6 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +10 (3h-S1b): the ballots' row, project and session checks (`_existing_row`, `_project_gone`, the
     # `_require_*_project_level` gates), whose rows are the deployment's (`BALLOT_ROWS_STORE` refuses a workspace).
     'lambda/api/ballots_handler.py': 10,
-    # A credential's pin, the deployment's until 3h-S9 (marked on the line).
-    'lambda/api/mcp_tokens_handler.py': 1,
     # +1 (3h-S1b): a deleted product doc's citing documents (`mark_citing_documents`).
     # -2 (7.104.00): the Product tab's rows are read and written by their own stores (shared/product_sources.py,
     # shared/product_proposals.py), so the context's read and write, the source rows' listing and the upload's
@@ -314,8 +314,11 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +6 (S1c-a): the promote's requesters list (its read, its create and the refreshed read), each supporter's upsert
     # and membership, and the project's link to the list: the deployment's, as its route's project gate is.
     'lambda/shared/feature_requests_promote.py': 6,
-    # A credential's pin, the deployment's until 3h-S9 (marked on the line).
-    'lambda/shared/mcp_oauth_consent_routes.py': 1,
+    # 3h-S9 (7.268.00): a credential's pin. The mint's and the consent's marked Nones moved here (each -1 in
+    # api/mcp_tokens_handler.py and shared/mcp_oauth_consent_routes.py, now 0). By design: a credential made outside
+    # any workspace pins a deployment project, and a refused pin's project that lives in the deployment is checked
+    # there (both marked on the line).
+    'lambda/shared/mcp_workspace_pin.py': 2,
     # +8 (3h-S1b): the participants' and asks' project gate (`require_project_access`, `can_view_project`).
     # +15 (S1c-a): a project's participants view (its links, lists, members and people), the link route's list check,
     # intake and two links, the two unlinks, an ask's recipients (its lists and members), people and create, and an

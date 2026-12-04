@@ -47,7 +47,13 @@ import { nonNegativeIntegerContext } from '../utils/context-flag';
 import { GLOBAL_MCP_SERVICE_NAME } from '../utils/function-names';
 import { snapStartFunctionProps, snapStartInvokeTarget } from '../utils/snapstart';
 import { workerRole } from '../utils/worker-lambda';
-import { grantWorkspaceMembershipReads } from '../utils/workspace-resolution-grants';
+import { grantWorkspaceAttributeRead, grantWorkspaceMembershipReads, grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
+import { WORKSPACE_ID_PATTERN } from './core-buckets';
+import { PROJECT_CLAIM_READ_ATTRIBUTES } from './core-product-doc-extractor';
+import { PROJECT_CLAIM_PARTITIONS } from './workspace-delete-worker';
+
+/** A workspace project's `META` partition (`WS#{ws}#PROJECT#{id}`), for the pin check in a workspace (3h-S9). */
+export const PIN_WORKSPACE_PROJECT_PARTITION = `WS#${WORKSPACE_ID_PATTERN}#PROJECT#*`;
 
 /** Must equal GLOBAL_TOKEN_PK / AUDIT_PK_PREFIX in lambda/shared/mcp_global_tokens.py (pinned by a test). */
 const GLOBAL_TOKEN_PARTITION = 'MCPGTOKEN';
@@ -169,9 +175,11 @@ export class GlobalMcp extends Construct {
   }
 
   private createMcpFunction(): lambda.Function {
-    const { projectsTable, jobsTable, kmsKey, userPool, domainFunctions } = this.props;
+    const { projectsTable, jobsTable, kmsKey, userPool, domainFunctions, workspacesTable } = this.props;
     const role = this.role('GlobalEndpointRole');
     role.addToPolicy(leadingKeys(projectsTable, ['GetItem', 'UpdateItem'], 'StringEquals', GLOBAL_TOKEN_PARTITION));
+    // A workspace credential acts only while its workspace is active (3h-S9): the status of its `META`, nothing else.
+    grantWorkspaceStatusRead(role, workspacesTable);
     role.addToPolicy(leadingKeys(jobsTable, ['PutItem'], 'StringLike', `${AUDIT_PARTITION_PREFIX}*`));
     // Per-request minter check (enabled, same sub) and the per-agents_run admin re-check.
     role.addToPolicy(new iam.PolicyStatement({
@@ -192,6 +200,7 @@ export class GlobalMcp extends Construct {
       PROJECTS_TABLE: projectsTable.tableName,
       JOBS_TABLE: jobsTable.tableName,
       USER_POOL_ID: userPool.userPoolId,
+      WORKSPACES_TABLE: workspacesTable.tableName,
       ...functionNames,
     }, 512, { reservedConcurrentExecutions: mcpReservedConcurrency(this) }); // CPU: 80.7 % p95 at 256 MB, 2026-10-18 (lib/sizing/policy.ts)
   }
@@ -206,8 +215,13 @@ export class GlobalMcp extends Construct {
     // (same partition). The mint's TransactWriteItems is authorised as PutItem.
     role.addToPolicy(leadingKeys(projectsTable, ['Query', 'GetItem', 'BatchGetItem', 'PutItem', 'UpdateItem'],
       'StringEquals', GLOBAL_TOKEN_PARTITION));
-    // The pin check reads one project's META through the shared access gate.
+    // The pin check reads one project's META through the shared access gate: the deployment's, or (3h-S9) the
+    // workspace's the credential is made in, and, for the named refusal, the workspace's the pin's project lives in.
     role.addToPolicy(leadingKeys(projectsTable, ['GetItem'], 'StringLike', 'PROJECT#*'));
+    role.addToPolicy(leadingKeys(projectsTable, ['GetItem'], 'StringLike', PIN_WORKSPACE_PROJECT_PARTITION));
+    // Where a refused pin's project lives: its id's claim (`PROJECT_ID#{id}` / `CLAIM`, deployment-wide by design),
+    // read for its workspace id only (lambda/shared/ws_repo.py `project_claim`).
+    grantWorkspaceAttributeRead(role, projectsTable, PROJECT_CLAIM_READ_ATTRIBUTES, PROJECT_CLAIM_PARTITIONS);
     role.addToPolicy(leadingKeys(jobsTable, ['Query'], 'StringLike', `${AUDIT_PARTITION_PREFIX}*`));
     kmsKey.grantEncryptDecrypt(role);
     return this.pythonFunction('McpTokensApi', 'voc-mcp-tokens-api', 'mcp_tokens_handler.py', role, {

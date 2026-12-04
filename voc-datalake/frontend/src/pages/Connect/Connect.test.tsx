@@ -143,6 +143,48 @@ describe('Connect', () => {
     expect(screen.queryByTestId('connect-new-token')).not.toBeInTheDocument()
   })
 
+  it('says a pinned project lives elsewhere on the 400 that carries pin_elsewhere, read by its code (3h-S9)', async () => {
+    setCurrentWorkspace({ id: 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8', slug: 'acme', name: 'Acme Outfitters', role: 'admin' })
+    const { user, create } = await renderMintForm()
+    // The sentence is the server's English; the page reads the code and shows its own message.
+    mintToken.mockRejectedValue(new ApiError(400, 'some other server sentence', 'pin_elsewhere'))
+
+    await user.type(screen.getByLabelText('Name'), 'Copilot')
+    await user.click(create)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/not in this workspace/)
+    expect(screen.queryByTestId('connect-new-token')).not.toBeInTheDocument()
+  })
+
+  /** A mint with a project picked, refused with `error`, shows a message matching `shown`. */
+  async function expectPinnedMintToSay(error: Error, shown: RegExp) {
+    const { user, create } = await renderMintForm()
+    mintToken.mockRejectedValue(error)
+
+    await user.type(screen.getByLabelText('Name'), 'Copilot')
+    await screen.findByRole('option', { name: 'Checkout revamp' })
+    await user.selectOptions(screen.getByLabelText('Project'), 'proj_1')
+    await user.click(create)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(shown)
+  }
+
+  it('says the pinned project was not found on a 404, the same for a missing one and one out of sight', async () => {
+    await expectPinnedMintToSay(new ApiError(404, 'Project not found', 'pin_not_found'), /project was not found/)
+  })
+
+  /** A mint refused with `status` and `message` and no code shows the generic failure. */
+  const expectGenericFailure = (status: number, message: string) =>
+    expectPinnedMintToSay(new ApiError(status, message), /Could not create the token/)
+
+  it('keeps the generic failure for the workspace\'s own 404, even with a project picked: it carries no pin_not_found', async () => {
+    await expectGenericFailure(404, 'Workspace not found')
+  })
+
+  it('keeps the generic failure for a 400 with no code', async () => {
+    await expectGenericFailure(400, 'name is required')
+  })
+
   it('shows the minted token once', async () => {
     const { user, create } = await renderMintForm()
 

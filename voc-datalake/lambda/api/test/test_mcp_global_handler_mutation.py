@@ -100,7 +100,8 @@ class Rig:
 @pytest.fixture
 def rig(monkeypatch: pytest.MonkeyPatch) -> Iterator[Rig]:
     """Every collaborator the handler reaches, mocked: a token store holding `_row()`, the
-    audit table, a directory where alice is current, and a domain that answers 200."""
+    audit table, a directory where alice is current, a domain that answers 200, and every
+    workspace active (3h-S9's status check: test_mcp_global_workspace_open.py drives it)."""
     monkeypatch.setenv('USER_POOL_ID', POOL)
     projects, jobs, cognito = MagicMock(), MagicMock(), MagicMock()
     projects.get_item.return_value = {'Item': _row()}
@@ -112,6 +113,7 @@ def rig(monkeypatch: pytest.MonkeyPatch) -> Iterator[Rig]:
             patch.object(h, '_cognito_client', return_value=cognito), \
             patch.object(h, 'call_domain', call_domain), \
             patch.object(h, '_now', return_value=T0), \
+            patch.object(h, '_workspace_status', lambda _scope: True), \
             patch.object(gt.secrets, 'token_hex', return_value='0000beef'), \
             patch.object(h.metrics, 'add_metric') as metric:
         yield Rig(projects, jobs, cognito, call_domain, metric)

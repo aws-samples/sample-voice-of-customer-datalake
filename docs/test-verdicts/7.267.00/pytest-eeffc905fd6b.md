@@ -1,12 +1,12 @@
 ---
 item: 7.267.00
 test: voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet
-digest: c06b2664998350f591bd6d3631431b809b200fedbd1d1a2511ba18a6688b2d22
+digest: e598839bce5f870535a5defcaff84984d4c7ad3756720dbaf2bdde4b086068d4
 verdict: ACCEPT
-evaluator: voc-eval/180
+evaluator: voc-eval/182
 author: voc-mp-c/author
-sha: 13c9b42a2
-tree: fdadbe2aac63adafedc3db827dd9686863d253fe
+sha: e9a8a54db
+tree: 468f3c614cf8de25b1dfaae4a31a1420768a5867
 checks:
   tests_item: true
   real_path: true
@@ -52,11 +52,11 @@ diff --git a/voc-datalake/lambda/api/radar_handler.py b/voc-datalake/lambda/api/
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py F      [100%]
-voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:744: in test_the_literal_nones_match_the_ratchet
+voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:747: in test_the_literal_nones_match_the_ratchet
 E   AssertionError: literal workspace=None calls differ from LITERAL_NONE (lower an entry when a call moves): {'lambda/api/radar_handler.py': {'allowed': 0, 'found': 1}}
 E   assert not {'lambda/api/radar_handler.py': {'allowed': 0, 'found': 1}}
 FAILED voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet
-========================= 1 failed, 1 warning in 7.57s =========================
+========================= 1 failed, 1 warning in 7.46s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `radar_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-========================= 1 passed, 1 warning in 7.65s =========================
+========================= 1 passed, 1 warning in 7.46s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-========================= 1 passed, 1 warning in 7.59s =========================
+========================= 1 passed, 1 warning in 7.42s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
-========================= 1 passed, 1 warning in 7.57s =========================
+========================= 1 passed, 1 warning in 7.47s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ voc-datalake/lambda/shared/test/test_project_workspace_keyword.py .      [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/180 on voc-lead's carry of voc-mp-c's 935a93f0e as 7.267.00 (tree fdadbe2a, at 13c9b42a2), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/182 on voc-lead's carry of 3h-S9 (c969adb98 + 07107b78f) as 7.268.00 (tree 468f3c61, at e9a8a54db): the guard's file changed (S9's `mcp_workspace_pin.py` joins the ratchet and the consent routes' entry goes), which moved its digest. The Break, Red and Green above are this run's.

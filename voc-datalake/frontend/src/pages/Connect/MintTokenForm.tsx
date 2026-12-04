@@ -19,15 +19,21 @@ import { LabeledField } from '../../components/LabeledField/LabeledField'
 import { OptionsSelectField } from '../../components/LabeledField/OptionsSelectField'
 import { useCopyToClipboard } from '../../hooks/useCopyToClipboard'
 import { CopyButton } from './CopyButton'
+import { pinRefusalOf } from './pinRefusal'
 import type { ConnectScope, MintResponse } from '../../api/connectSchema'
 import StickyActionBar from '../../components/StickyActionBar/StickyActionBar'
 import { ApiError } from '../../lib/errors'
 import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
 
-/** Why the mint failed: a 403 is the server's "not a member of this workspace" (shared/mcp_workspace_pin.py
- *  `NOT_A_MEMBER`: a platform admin outside it), which says what to do; anything else, the generic failure. */
-function mintFailure(error: unknown): 'connect.mintNotAMember' | 'connect.mintFailed' {
-  return error instanceof ApiError && error.status === 403 ? 'connect.mintNotAMember' : 'connect.mintFailed'
+const PIN_MESSAGE = { elsewhere: 'connect.mintPinElsewhere', notFound: 'connect.mintPinNotFound' } as const
+
+/** Why the mint failed, each saying what to do (shared/mcp_workspace_pin.py): a 403 is "not a member of this
+ *  workspace" (`NOT_A_MEMBER`: a platform admin outside it); a refused pin says why (pinRefusal.ts); anything else,
+ *  the generic failure. */
+function mintFailure(error: unknown) {
+  if (error instanceof ApiError && error.status === 403) return 'connect.mintNotAMember'
+  const refusal = pinRefusalOf(error)
+  return refusal === null ? 'connect.mintFailed' : PIN_MESSAGE[refusal]
 }
 
 export interface ProjectChoice {

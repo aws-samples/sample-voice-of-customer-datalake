@@ -1609,16 +1609,33 @@ The rest, in order, each slice plumbing with no change in behaviour until the sw
   deployment's job row by a literal `workspace=None`. When its slice lifts that refusal, the step passes the scope it
   checked to its job-status and notice calls instead, as its error step already passes the run's scope; unchanged
   until then.
-- **3h-S9, a credential's pin in a workspace** (planned): today a token's or a grant's project pin is checked against
-  the deployment's projects (`api/mcp_tokens_handler.py` `_token_project`, `shared/mcp_oauth_consent_routes.py`
-  `approve_consent`, each `require_viewable_pin(…, workspace=None)` marked `# deployment:`), even for a credential
-  minted in a workspace. This slice confirms what the MCP server does with a workspace credential whose pin names a
-  deployment project (refuse it, or check the pin in the credential's workspace), then passes the credential's
-  workspace and drops the markers. **Changed in 7.107.00 (the re-plan; the maintainers' 3h decision 4, refined)**:
-  the migration moves each token and grant with its project into `default` (its recorded workspace set to default's
-  id, the same owner, no revoke); from then on a credential's pin is checked in its own workspace only, and a pin
-  used anywhere else is refused by name. A workspace credential minted elsewhere never names a deployment project
-  after the cut-over, since none is left.
+- **3h-S9, a credential's pin in a workspace** (built in 7.268.00): a token's or a grant's project pin was checked
+  against the deployment's projects even for a credential minted in a workspace. Now one decision does both the mint
+  and the consent (`shared/mcp_workspace_pin.py` `require_pin`). In effect with the flip (3h-S12,
+  `project_request_scope.RESOLVE`): until then no workspace project exists, so a workspace credential's pin is
+  checked in the deployment, as before. **Open for the migration (M2, S12b):** a credential minted before the flip in
+  a workspace other than `default` may pin a deployment project; once the migration moves that project into
+  `default`, the pin names a project outside the credential's workspace. The migration decides what happens to such
+  credentials (revoked, or refused by name), with its own test. Then a credential made in a workspace pins only a
+  project of that workspace its maker can view, checked with the request's resolved membership (`scope_of`, `membership_of`).
+  A pin of a project that lives elsewhere (its claim, `ws_repo.project_claim`: another workspace, or none for the
+  deployment) is refused by name, `PIN_ELSEWHERE` (400, its body's `code` `pin_elsewhere`, which the web app
+  reads), only when its maker can view it where it lives (that
+  workspace's own membership, `request_workspace.current_context`, then the gate there); otherwise the one 404
+  (`code` `pin_not_found`, the same for a missing project and one out of sight), so no
+  one learns a project exists elsewhere, and the refusal never names the other workspace. A credential made outside any
+  workspace pins a deployment project, as before (its marked `# deployment:` call). The MCP server (precondition 2,
+  below): a workspace credential (pinned or not) whose workspace is not active (being moved, or deleted) is refused
+  before any route, for a tool call and for `prompts/*` and `resources/*` alike (`api/mcp_global_handler.py`
+  `_check_allowed` and `_catalogue`, `WORKSPACE_NOT_OPEN`, the reason logged; a tool call audited as denied), from a
+  status cached per warm container (`WorkspaceStatusCheck`: a workspace leaving `active` stops them within 300 s,
+  which the hard delete's fence waits out; `default` is not active before its mark). **Changed in 7.107.00 (the
+  re-plan; the maintainers' 3h decision 4, refined)**: the migration moves each token and grant with its project into
+  `default` (its recorded
+  workspace set to default's id, the same owner, no revoke); from then on a credential's pin is checked in its own
+  workspace only, and a pin used anywhere else is refused by name. A workspace credential minted elsewhere never names
+  a deployment project after the cut-over, since none is left. Not here: no revoke, and no migration step (M2 moves
+  the tokens).
 - **The guard's blind spots** (3h, with the switch): `test_project_workspace_keyword.py` cannot see a store's method
   called on an instance (`store.method(…)`; the method's signature is held, its calls are not), `import shared` then
   attribute access, a guarded name re-exported by a module outside `GUARDED`, `getattr` or `importlib`, a name
@@ -1940,7 +1957,7 @@ a product document's keys); an attribute M1 finds holding a deployment key no re
 | Memory | voc-memory | `MEM#company`, the personal memories, `MEMSTATUS#…`, `MEMCURSOR`, `MEMIMPORT`, `MEMEVT#{id}` | `WS#{d}#MEM…` (`memory_company_pk` to `memory_event_pk`) | 7.15.00; `shared/memory_store.py` and the memory extractor joined the guard (S1c-b, 7.224.00) | per partition |
 | Conversations | voc-conversations | `USER#{sub}` / `CONV#{id}` | `WS#{d}#USER#{sub}`, each owner listed in `WS#{d}#CONVERSANTS` (`conversants_pk`) | 7.15.00, 7.19.00 | conversations per person; owners |
 | A person's own objectives | voc-aggregates | `USERCTX#{sub}` / `config` (the onboarding and briefing preferences stay the person's, deployment-wide, as built) | `WS#{d}#USERCTX#{sub}`, listed in `WS#{d}#USERCTX_SUBS` | `shared/company_context.py` (joined the guard in S1c-b, 7.224.00) | rows per person |
-| Projects | voc-projects | `PROJECT#{id}` (its `META` and every child: personas, documents, prototypes, research, the product context, sources, proposals, decisions; `gsi1pk` `TYPE#PROJECT`, `PROJECT#{id}#DOCUMENTS`, `#PERSONAS`); `DOCUMENT_VERSIONS#PROJECT#{id}`; the registry `PROJECT_IDS` | `project_pk`, `project_type_pk`, `version_partition_key` with default's scope; the registry `WS#{d}#PROJECT_IDS` (`project_registry_key`); each id's claim `PROJECT_ID#{id}` / `CLAIM` naming default (`claim_project_id`), written in the project's own transaction at M2. Until the mark a claim naming default must reach nothing: a reader that resolves by claim treats a claim naming a workspace that is not `active` (`workspace_is_active`) as no claim. The product-doc extractor checks so; the public links' readers check the same in substance since 3h-S5 (7.132.00: the routing row's workspace must be `active` before its link, document or threads are read, so a link routed to default stays dark until the mark), and the MCP pins' readers gain the check in S9, before M2 (precondition 2); the rehearsal checks a public link and an MCP pin before the mark | the seam's routes (S3a to S8) | the registry's ids equal the live projects on the index and default's; a digest per project partition |
+| Projects | voc-projects | `PROJECT#{id}` (its `META` and every child: personas, documents, prototypes, research, the product context, sources, proposals, decisions; `gsi1pk` `TYPE#PROJECT`, `PROJECT#{id}#DOCUMENTS`, `#PERSONAS`); `DOCUMENT_VERSIONS#PROJECT#{id}`; the registry `PROJECT_IDS` | `project_pk`, `project_type_pk`, `version_partition_key` with default's scope; the registry `WS#{d}#PROJECT_IDS` (`project_registry_key`); each id's claim `PROJECT_ID#{id}` / `CLAIM` naming default (`claim_project_id`), written in the project's own transaction at M2. Until the mark a claim naming default must reach nothing: a reader that resolves by claim treats a claim naming a workspace that is not `active` (`workspace_is_active`) as no claim. The product-doc extractor checks so; the public links' readers check the same in substance since 3h-S5 (7.132.00: the routing row's workspace must be `active` before its link, document or threads are read, so a link routed to default stays dark until the mark), and the MCP pins' readers check it since S9 (7.268.00: a workspace credential's workspace, pinned or not, must be `active` before any of its calls; precondition 2); the rehearsal checks a public link and an MCP pin before the mark | the seam's routes (S3a to S8) | the registry's ids equal the live projects on the index and default's; a digest per project partition |
 | Comment threads | voc-projects | `DCOMMENTS#{project}#{series}`; the registry `COMMENT_SERIES_IDS` | `WS#{d}#DCOMMENTS#…` (`comments_pk`); each series listed in its project's partition (`comment_series_key`), a workspace's form of the list | 3e (7.37.00), S5 | threads per series; the series listed equal the registry's |
 | Review links | voc-projects | `DOCSHARE#{id}` / `META`; the registry `DOCSHARE_IDS` | `WS#{d}#DOCSHARE#{id}` (`review_link_key`), `WS#{d}#DOCSHARE_IDS`; at M3 the `DOCSHARE#{id}` row becomes default's routing row (`route_share_id`, the link's own `ttl`) | S5 | links equal the registry's rows; each route read back after M3 |
 | Participants | voc-participants | `LIST#…`, `PERSON#…`, `EMAIL#…`, the `LISTS` and `PEOPLE` index partitions; a project's links in `PROJECT#{id}` | `WS#{d}#…` (`participants_partition`), each listed in `WS#{d}#PARTICIPANTS`; a project's links in `WS#{d}#PROJECT#{id}` | 3d (7.31.00); the six participants' stores (`participants_keys.py`, `_store`, `_lists`, `_asks`, `_intake`, `_erasure`) joined the guard (S1c-a, 7.219.00) | rows per partition; people with an address counted as personal data |
@@ -2560,6 +2577,15 @@ A plugin's config list is not a credential and is not in SSM: it is a row of voc
 - **The hard delete** sweeps a workspace's `WS#{ws}#COST` rows with its settings (they are its data).
 - Also counted: reviews ingested, scraper and browser sessions, Comprehend and Translate characters. (A workspace's
   credentials parameters cost nothing a month: decision 19.)
+- Scale, an MCP credential's pin (3h-S9, 7.268.00): a mint or a consent in a workspace makes the pin's one META
+  GetItem in that workspace instead of the deployment's (no more reads); only when that is refused does it read the
+  project's claim (one GetItem, its workspace id only), and then at most the maker's `MEMBER#` row and the other
+  workspace's `META` (`current_context`, two GetItems) and that workspace's project `META` (one), so a refused pin costs
+  at most four GetItems more, all keyed, no Query or Scan. An MCP tool call of a workspace credential reads its
+  workspace's status once per warm container (`WorkspaceStatusCheck`: 300 s for active, 30 s for not; one keyed
+  GetItem of voc-workspaces' `WS#{ws}` / `META`, projected to the status): no hot key beyond the workspace's own
+  `META`, which every writer's status check reads the same way; at 10x the calls the reads stay one per container per
+  workspace per TTL. A deployment credential reads nothing more.
 - Scale today (this repo keeps no separate load model, so the notes live here): a workspace's erasure (7.09.00)
   Scanned the whole voc-feedback table, so N workspaces' live erasures were N whole-table Scans, whatever each
   workspace's size. Since 7.96.00 it reads only its own index partitions (`lambda/jobs/retention/item_walk.py`;

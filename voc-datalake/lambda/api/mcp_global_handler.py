@@ -86,9 +86,10 @@ from shared.mcp_global_tools import (
 )
 from shared.mcp_tokens import parse_token, secret_matches
 from shared.project_access import ADMIN_GROUP, MCP_OP_CLAIM
-from shared.tables import get_jobs_table, get_projects_table
+from shared.tables import configured_table, get_jobs_table, get_projects_table, get_workspaces_table
 from shared.tracing import deferred_xray_provider
 from shared.warm_init import warm_at_init
+from shared.ws_repo import WorkspaceStatusCheck
 
 logger = Logger()
 tracer = Tracer(provider=deferred_xray_provider)  # X-Ray SDK only when sampled (shared/tracing.py)
@@ -426,6 +427,41 @@ def _minter_still_admin(row: Mapping[str, Any]) -> bool:
 NOT_OFFERED_TO_A_WORKSPACE_TOKEN: Final = frozenset({'agents_run'})
 REFUSED_INSIDE_A_WORKSPACE: Final = ('{tool} is not available to a token made inside a workspace: agents there do not '
                                     'run yet')
+#: A workspace credential whose workspace is not active (being moved, or deleted): it reads nothing there, its pin
+#: included (3h-S9, the migration's precondition 2, docs/multi-workspace.md). The refusal is logged with the token's
+#: id; the workspace's id is neither logged nor answered.
+WORKSPACE_NOT_OPEN: Final = ("This token's workspace is not open (it is being moved or was deleted): nothing of it "
+                             'can be read now')
+
+#: This warm container's voc-workspaces status check (shared/ws_repo.py ``workspace_is_active``, 300 s for active, 30 s
+#: for not), bound on first use.
+_workspace_status: WorkspaceStatusCheck | None = None
+
+
+def _workspace_open(row: Mapping[str, Any]) -> bool:
+    """Whether the credential may act where it acts: a deployment one always (nothing is read); a workspace one while
+    its workspace (its stored row's, ``gt.token_scope``) is active, and never when the stored value names no
+    workspace. A failed read raises DelegationUnavailable (nothing cached): the call is audited as failed and answered
+    as an internal error, never let through."""
+    global _workspace_status  # one check per warm container, bound lazily to the configured table
+    try:
+        scope = gt.token_scope(row)
+    except ValueError:
+        return False
+    if scope is None:
+        return True
+    if _workspace_status is None:
+        _workspace_status = WorkspaceStatusCheck(configured_table(get_workspaces_table(), 'Workspaces'))
+    try:
+        return _workspace_status(scope)
+    except (ClientError, BotoCoreError) as exc:
+        raise DelegationUnavailable('the workspace status could not be read') from exc
+
+
+def _log_workspace_not_open(row: Mapping[str, Any], what: str) -> None:
+    """Why a workspace credential's call was refused, with the token and what it called (never the workspace's id)."""
+    logger.warning('MCP call refused: the token\'s workspace is not active',
+                   extra={'token_id': row.get('token_id'), 'tool': what, 'reason': 'workspace_not_active'})
 
 
 def _may_offer(tool: GlobalTool, row: Mapping[str, Any]) -> bool:
@@ -465,6 +501,9 @@ def _resolved_project(tool: GlobalTool, arguments: Mapping[str, Any], pin: str |
 
 def _check_allowed(call: ToolCall, row: Mapping[str, Any]) -> None:
     tool = call.tool
+    if not _workspace_open(row):
+        _log_workspace_not_open(row, tool.name)
+        raise ToolDenied(WORKSPACE_NOT_OPEN)
     if tool.needs_write_token and not gt.scope_allows_write(row.get('scope')):
         raise ToolDenied(f'{tool.name} needs a read-write token; this token is read-only')
     if tool.workspace_wide and gt.pinned_project(row) is not None:
@@ -603,7 +642,17 @@ def _tools_list(req_id: Any, _params: Mapping[str, Any], row: Mapping[str, Any])
 
 
 def _catalogue(req_id: Any, params: Mapping[str, Any], row: Mapping[str, Any], *, method: str) -> dict:
-    """``prompts/*`` and ``resources/*`` (shared/mcp_global_prompts.py), read as the token like a tool."""
+    """``prompts/*`` and ``resources/*`` (shared/mcp_global_prompts.py), read as the token like a tool: refused before
+    any route, as a tool call is, while a workspace credential's workspace is not active."""
+    try:
+        is_open = _workspace_open(row)
+    except DelegationUnavailable:
+        logger.exception('MCP catalogue read failed: the workspace status could not be read',
+                         extra={'token_id': row.get('token_id'), 'tool': method})
+        return _response(200, _error(req_id, JSONRPC_INTERNAL_ERROR, f'Internal error: {method} could not complete'))
+    if not is_open:
+        _log_workspace_not_open(row, method)
+        return _response(200, _error(req_id, JSONRPC_INVALID_REQUEST, WORKSPACE_NOT_OPEN))
     answer = mpp.answer(method, params, scope=row.get('scope'),
                         read=lambda request: _call_route(request, synthetic_claims(row), row))
     if answer.audit_as:

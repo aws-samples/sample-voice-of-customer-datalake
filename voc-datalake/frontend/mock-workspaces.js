@@ -67,9 +67,18 @@ const NOT_PLATFORM_ADMIN = 'Platform admin access required';
 
 const ACME_ID = 'ws_01JCACME0000000000000000A1';
 const JUNIPER_ID = 'ws_01JCJNPR0000000000000000J1';
+/** acme's one project of its own (a pin an MCP credential made in acme may name, mock-connect.js). */
+export const ACME_PROJECT_ID = 'proj_acme_roadmap';
+/** juniper's one project of its own: a pin of it made in acme lives elsewhere (mock-connect.js). */
+export const JUNIPER_PROJECT_ID = 'proj_juniper_maps';
 const DAY_MS = 86_400_000;
 
-const state = { enabled: false, workspaces: [], created: 0, platformAdmin: true };
+// `resolve`: the projects API's flip (3h-S12, shared/project_request_scope.py RESOLVE), off as on a deployment today;
+// `PUT /__mock/workspaces {"enabled": true, "resolve": true}` models it (a workspace's own projects, its pin rule).
+const state = { enabled: false, workspaces: [], created: 0, platformAdmin: true, resolve: false };
+
+/** Whether the mock models the projects API's flip (see `state`). */
+export const resolving = () => state.resolve;
 
 const daysAgo = (days) => new Date(Date.now() - days * DAY_MS).toISOString();
 
@@ -84,6 +93,12 @@ function fixtures(callerSub, subOf) {
         member(callerSub, 'admin', '', '', '', 30),
         member(subOf('viewer-demo'), 'viewer', 'viewer@example.com', 'Vic Viewer', callerSub, 12),
       ],
+      // The workspace's own projects, once the flip is modelled (`resolve`): `GET /projects` inside it lists these, and
+      // an MCP credential made in it may pin them (3h-S9, mock-connect.js); every other project is the deployment's.
+      projects: [{
+        project_id: ACME_PROJECT_ID, name: 'Trail gear roadmap', description: 'What Acme builds next',
+        status: 'active', created_at: daysAgo(25), updated_at: daysAgo(2), persona_count: 0, document_count: 0,
+      }],
     },
     {
       id: JUNIPER_ID, name: 'Juniper Trail Co.', slug: 'juniper', status: 'active', created_at: daysAgo(20),
@@ -91,6 +106,10 @@ function fixtures(callerSub, subOf) {
         member(subOf('editor-demo'), 'admin', 'editor@example.com', 'Eddie Editor', '', 20),
         member(callerSub, 'editor', 'admin@example.com', 'Ada Admin', subOf('editor-demo'), 8),
       ],
+      projects: [{
+        project_id: JUNIPER_PROJECT_ID, name: 'Trail maps refresh', description: 'Juniper\'s map updates',
+        status: 'active', created_at: daysAgo(15), updated_at: daysAgo(3), persona_count: 0, document_count: 0,
+      }],
     },
   ];
 }
@@ -98,7 +117,7 @@ function fixtures(callerSub, subOf) {
 const byName = (a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }) || a.id.localeCompare(b.id);
 const roleOf = (workspace, sub) => workspace.members.find((member) => member.sub === sub)?.role ?? null;
 
-function isPlatformAdmin(shared) {
+export function isPlatformAdmin(shared) {
   return state.platformAdmin && shared.mockUsers.some((user) => user.username === shared.mockCaller.username && user.enabled && user.groups.includes(PLATFORM_ADMIN_GROUP));
 }
 
@@ -140,6 +159,30 @@ export function refuseDeploymentWrite(req, shared) {
   if (entry.refusal !== undefined) return [entry.refusal[0], { success: false, error: entry.refusal[1] }];
   if (entry.workspace.slug === 'default') return null;
   return [400, { success: false, error: SHARED_UNTIL_SWITCHED, code: 'shared_until_switched_on' }];
+}
+
+/**
+ * Where a workspace project lives, as the pin's check reads it (shared/mcp_workspace_pin.py): the active workspace
+ * holding it and whether the caller can view it there (a member of it; the mock caller views every project of a
+ * workspace they are in, as the server's `current_context` then the gate), or null for none.
+ */
+export function workspaceHome(projectId, shared) {
+  const home = state.workspaces.find((workspace) => (workspace.projects ?? []).some((p) => p.project_id === projectId));
+  if (home === undefined) return null;
+  return { workspace: home, canView: home.status === 'active' && roleOf(home, shared.mockCaller.sub) !== null };
+}
+
+/** Whether the request names a workspace (a non-empty X-Workspace-Id). */
+export const named = (req) => typeof req.headers['x-workspace-id'] === 'string' && req.headers['x-workspace-id'] !== '';
+
+/** `GET /projects` inside a workspace: that workspace's own projects only, as the server lists them there. */
+function workspaceProjects(req, send, shared) {
+  const resolved = resolve(req, shared);
+  if (resolved.refusal) {
+    send(resolved.refusal[0], { success: false, error: resolved.refusal[1] });
+    return;
+  }
+  send(200, { projects: resolved.workspace.projects ?? [] });
 }
 
 /** A member as the list answers it: an empty email or name filled from the mock's users, like Cognito by sub. */
@@ -353,6 +396,7 @@ function control(req, res, send, shared) {
     state.created = 0;
     // `member` also makes the caller no platform admin to these routes; off again restores the default.
     state.platformAdmin = !(body.enabled && member !== undefined);
+    state.resolve = body.enabled && body.resolve === true;
     send(200, { enabled: state.enabled });
   });
 }
@@ -375,6 +419,11 @@ export function handleWorkspaceRoutes(req, res, url, send, shared) {
     return true;
   }
   if (req.method !== 'GET') return false;
+  // (before the flip the projects API ignores X-Workspace-Id: the deployment's list answers, as on a deployment)
+  if (url.pathname === '/projects' && !url.searchParams.has('ids') && named(req) && state.resolve) {
+    workspaceProjects(req, send, shared);
+    return true;
+  }
   if (url.pathname === '/me/workspaces') {
     send(200, { workspaces: myWorkspaces(shared) });
     return true;

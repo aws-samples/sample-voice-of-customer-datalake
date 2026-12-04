@@ -24,14 +24,20 @@ import { projectsApi } from '../../api/projectsApi'
 import StickyActionBar from '../../components/StickyActionBar/StickyActionBar'
 import { ApiError } from '../../lib/errors'
 import { useCurrentWorkspace } from '../../workspace/currentWorkspace'
+import { pinRefusalOf } from '../Connect/pinRefusal'
 import { leaveTo } from './leaveApp'
 
 type Approvable = Extract<ConsentDescription, { refused: false }>
 
+const PIN_MESSAGE = { elsewhere: 'oauthConsent.pinElsewhere', notFound: 'oauthConsent.pinNotFound' } as const
+
 /** Why the approval failed: a 403 is the server's "not a member of this workspace" (shared/mcp_workspace_pin.py
- *  `NOT_A_MEMBER`: a platform admin outside it), which says what to do; anything else, try again. */
-function approveFailure(error: unknown): 'oauthConsent.notAMember' | 'oauthConsent.approveFailed' {
-  return error instanceof ApiError && error.status === 403 ? 'oauthConsent.notAMember' : 'oauthConsent.approveFailed'
+ *  `NOT_A_MEMBER`: a platform admin outside it), which says what to do; a refused pin says why (3h-S9,
+ *  ../Connect/pinRefusal.ts); anything else, try again. */
+function approveFailure(error: unknown) {
+  if (error instanceof ApiError && error.status === 403) return 'oauthConsent.notAMember'
+  const refusal = pinRefusalOf(error)
+  return refusal === null ? 'oauthConsent.approveFailed' : PIN_MESSAGE[refusal]
 }
 
 function ConsentForm({ consent, authorizeQuery }: Readonly<{ consent: Approvable; authorizeQuery: string }>) {

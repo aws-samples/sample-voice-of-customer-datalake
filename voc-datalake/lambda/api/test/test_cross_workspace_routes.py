@@ -109,7 +109,7 @@ RESOLVER_MODULE = 'shared.workspace'
 #: wiring of it (shared/request_workspace.py), and the MCP credentials' (shared/mcp_workspace_pin.py), each of which
 #: resolves first itself: the tests below prove it.
 RESOLVERS: dict[str, str] = {RESOLVER: RESOLVER_MODULE, 'request_workspace': 'shared.request_workspace',
-                             'pinned_workspace': 'shared.mcp_workspace_pin'}
+                             'pinned_context': 'shared.mcp_workspace_pin'}
 #: The data path's resolver object (cross_workspace_closure.py ``INSTANCE_RESOLVER``, shared/workspace_request.py
 #: ``RequestWorkspace``): a module-level instance of it, bound once (``_workspace = RequestWorkspace(...)``), resolves
 #: first through ``<instance>.context(event)`` and ``<instance>.scope(event)`` (``INSTANCE_RESOLVER_METHODS``;
@@ -1728,14 +1728,14 @@ def test_the_shared_request_resolver_resolves_first():
 
 
 def test_the_mcp_credentials_resolver_resolves_first():
-    """shared/mcp_workspace_pin.py ``pinned_workspace`` counts as a resolver: its first statement calls
+    """shared/mcp_workspace_pin.py ``pinned_context`` counts as a resolver: its first statement calls
     ``request_workspace`` (imported from its own module), so the detector finds it resolving first, and would not if
     that call went."""
     tree = ast.parse((API_DIR.parent / 'shared' / 'mcp_workspace_pin.py').read_text(encoding='utf-8'))
-    assert 'pinned_workspace' in resolving_functions(tree)[0]
-    function = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'pinned_workspace')
+    assert 'pinned_context' in resolving_functions(tree)[0]
+    function = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'pinned_context')
     function.body = [function.body[0], ast.Return(value=ast.Constant(value=None))]
-    assert 'pinned_workspace' not in resolving_functions(tree)[0]
+    assert 'pinned_context' not in resolving_functions(tree)[0]
 
 
 def _method(tree: ast.Module, cls: str, name: str) -> ast.FunctionDef:

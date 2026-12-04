@@ -59,12 +59,13 @@ from shared.workspace import (
     is_active,
     require_workspace_admin,
     resolve_workspace,
+    stored_context,
     stored_role,
 )
 from shared.ws_repo import WorkspaceScope, scope_of
 
-__all__ = ['current_members', 'current_role', 'is_current_member', 'request_workspace', 'require_settings_admin', 'require_workspace_writer',
-           'route_scope', 'route_workspace']
+__all__ = ['current_context', 'current_members', 'current_role', 'is_current_member', 'request_workspace',
+           'require_settings_admin', 'require_workspace_writer', 'route_scope', 'route_workspace']
 
 #: This warm container's resolved memberships (30 s, shared/workspace.py).
 _MEMBERSHIPS: Final = MembershipCache()
@@ -131,6 +132,14 @@ def current_role(ws: str, sub: str) -> str | None:
     table = _workspaces_table()
     role = stored_role(table, ws, sub)
     return role if role is not None and is_active(table, ws) else None
+
+
+def current_context(ws: str, sub: str) -> WorkspaceContext | None:
+    """The context ``sub`` acts in ``ws`` with now (``current_role``: a member of an active workspace, read strongly
+    consistent), or None. For a check of a workspace no request names (an MCP credential's pin that lives in another
+    workspace, shared/mcp_workspace_pin.py), so its membership comes from ``membership_of`` as a route's does. No
+    platform admin's entry, and no name or slug: nothing of it is shown (shared/workspace.py ``stored_context``)."""
+    return stored_context(_workspaces_table(), ws, sub)
 
 
 def current_members(ws: str, subs: Iterable[str]) -> set[str]:

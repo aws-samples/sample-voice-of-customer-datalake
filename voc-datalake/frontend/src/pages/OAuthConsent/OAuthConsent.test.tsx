@@ -95,6 +95,35 @@ describe('OAuthConsent', () => {
     expect(assign).not.toHaveBeenCalled()
   })
 
+  it('says a pinned project lives elsewhere on the 400 that carries pin_elsewhere, read by its code (3h-S9)', async () => {
+    const user = userEvent.setup()
+    approveConsent.mockRejectedValue(new ApiError(400, 'some other server sentence', 'pin_elsewhere'))
+    renderConsent()
+
+    const option = await screen.findByRole('option', { name: 'Checkout revamp' })
+    await user.selectOptions(screen.getByRole('combobox'), option)
+    await user.click(screen.getByRole('button', { name: 'Approve and sign in' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/not in this workspace, so a sign-in approved here/)
+    expect(assign).not.toHaveBeenCalled()
+  })
+
+  it('says the pinned project was not found only on the 404 that carries pin_not_found', async () => {
+    const user = userEvent.setup()
+    renderConsent()
+    const option = await screen.findByRole('option', { name: 'Checkout revamp' })
+    await user.selectOptions(screen.getByRole('combobox'), option)
+
+    // The workspace's own 404 (before any pin) carries no code: the generic failure.
+    approveConsent.mockRejectedValueOnce(new ApiError(404, 'Workspace not found'))
+    await user.click(screen.getByRole('button', { name: 'Approve and sign in' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('The approval failed. Try again.')
+
+    approveConsent.mockRejectedValueOnce(new ApiError(404, 'Project not found', 'pin_not_found'))
+    await user.click(screen.getByRole('button', { name: 'Approve and sign in' }))
+    expect(await screen.findByText(/That project was not found/)).toBeInTheDocument()
+  })
+
   it('offers to try again when the approval fails otherwise', async () => {
     const user = userEvent.setup()
     approveConsent.mockRejectedValue(new ApiError(500))
