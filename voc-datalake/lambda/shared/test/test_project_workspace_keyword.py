@@ -200,6 +200,9 @@ BUILTIN_METHODS: Final = frozenset(name for kind in (dict, list, set, str, bytes
 # 3h-S3c part 4 (the company persona library) lowered it by 6: shared/company_personas_routes.py's two (gone from the
 # list: the library's read and its container's META take the request's scope) and api/projects_handler.py's four
 # persona ops the library binds (the edit, the note, the persona check, the avatars' signing).
+# 3h-S3c part 5 (the persona copy and promote) lowered it by 7: shared/persona_copy_routes.py's seven (gone from the
+# list: the promote's, the copy-sources' library and project list, a persona count, the source's META and the two
+# copies take the request's scope).
 LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/agents/artifacts.py': 1,
     # +1 (3h-S1c-b): company_context_block joins the guard; an agent run's company context is the deployment's until
@@ -371,9 +374,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/shared/participants_routes.py': 26,
     # +1 (S1c-a): an ask's send reads its queued recipients' people, the deployment's as every ask is.
     'lambda/shared/participants_send.py': 1,
-    # +6 (3h-S1b): the promote route, the source project's META, its persona count, the library read and the two
-    # copies (the copy's company-or-project kind is `source_kind`).
-    'lambda/shared/persona_copy_routes.py': 7,
+    # (3h-S3c part 5: persona_copy_routes.py's 7 left: the promote, the sources, the counts and the copies take the
+    # request's scope.)
     # (3h-S8, part 5: the live count's 2 left: it reads the request's scope's feedback window.)
     # -2 +1 (3h-S3c, 7.121.00): the persona's and the META's keys take the workspace; a focus group's lineage check
     # (`visible_ids`) names the deployment, its save refused in a workspace (api/projects.py FOCUS_GROUPS_STORE).

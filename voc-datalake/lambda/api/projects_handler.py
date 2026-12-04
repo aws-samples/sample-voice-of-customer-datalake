@@ -420,6 +420,12 @@ COMPANY_PERSONA_ROUTES: Final = frozenset({
     ('POST', '/company-personas/<persona_id>/notes'),
 })
 
+#: The persona copy and promote (3h-S3c part 5, shared/persona_copy_routes.py): within the request's scope only (the
+#: workspace's library and its projects the caller owns or is a member of); the promote is the library admin's.
+PERSONA_COPY_ROUTES: Final = frozenset({
+    ('POST', f'{_PERSONA}/promote'), ('GET', f'{_P}/personas/copy-sources'), ('POST', f'{_P}/personas/copy'),
+})
+
 #: The route families threaded after 3h-S3a, each proved by an isolation suite of its own (the file named), so the
 #: core routes' suite (test_project_routes_workspace.py) covers exactly ``THREADED_ROUTES`` minus these.
 THREADED_FAMILIES: Final[dict[str, frozenset[tuple[str, str]]]] = {
@@ -439,6 +445,7 @@ THREADED_FAMILIES: Final[dict[str, frozenset[tuple[str, str]]]] = {
     'test_voice_routes_workspace.py': VOICE_ROUTES,
     'test_validation_routes_workspace.py': VALIDATION_ROUTES,
     'test_company_personas_workspace.py': COMPANY_PERSONA_ROUTES,
+    'test_persona_copy_routes_workspace.py': PERSONA_COPY_ROUTES,
     'test_prototype_pins_workspace.py': PIN_ROUTES,
     'test_prototype_routes_workspace.py': PROTOTYPE_ROUTES,
 }
@@ -466,9 +473,8 @@ def _family(slice_id: str, *routes: tuple[str, str]) -> dict[tuple[str, str], st
 #: workspace each is refused by name before any project row is read (``_request_scope_of``), never served from the
 #: deployment's rows; the flip (3h-S12) needs this map empty.
 NOT_YET: Final[dict[tuple[str, str], str]] = {
-    # The persona copy and promote (the library, the voice and the Validate step have left: COMPANY_PERSONA_ROUTES,
-    # VOICE_ROUTES, VALIDATION_ROUTES).
-    **_family('3h-S3c', ('POST', f'{_PERSONA}/promote'), ('GET', f'{_P}/personas/copy-sources'), ('POST', f'{_P}/personas/copy')),
+    # (3h-S3c has left whole: the library, the persona copy and promote, the voice and the Validate step are
+    # COMPANY_PERSONA_ROUTES, PERSONA_COPY_ROUTES, VOICE_ROUTES and VALIDATION_ROUTES.)
     # The Validate step's testers' card: it writes the prototype's own pin form, which moves with the prototypes.
     **_family('3h-S7', ('PUT', f'{_P}/validation/form')),
     # The project's delete (part 2: its review links, comments and jobs go with it).

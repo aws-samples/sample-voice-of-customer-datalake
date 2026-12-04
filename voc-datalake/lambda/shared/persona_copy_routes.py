@@ -13,6 +13,11 @@ promote POST = edit):
 
 A source project the caller neither owns nor is a member of is a 404 like a missing one, also when
 it is public and for an admin (by design: membership, not visibility, makes a source).
+
+In a workspace (3h-S3c part 5, behind the projects seam) all three act in the request's scope: the library is that
+workspace's own, the source projects are that workspace's projects the caller owns or is a member of, and a copy never
+crosses a scope (``persona_copy.copy_personas`` refuses it); the promote is that workspace's admin's
+(``company_personas_routes.require_library_admin``, the library's own gate), never the deployment's ``admins``.
 """
 from __future__ import annotations
 
@@ -42,8 +47,8 @@ from shared.indexes import PROJECTS_BY_TYPE_INDEX
 from shared.logging import tracer
 from shared.persona_save import count_personas
 from shared.project_access import Caller, project_members
-from shared.project_gate import PROJECT_NOT_FOUND, require_admin_caller
-from shared.project_keys import PROJECT_GATE_STORE, project_type_pk, require_deployment
+from shared.project_gate import PROJECT_NOT_FOUND
+from shared.project_keys import project_type_pk
 from shared.project_writes import is_project_tombstone, is_verification_fixture, project_meta_key
 from shared.request_body import json_object_body
 from shared.workspace_config import get_scoped_item
@@ -63,9 +68,9 @@ def _caller() -> Caller:
     return company_personas_routes.caller_of(app)
 
 
-def _require_admin() -> None:
-    """403 unless an admin acting for themselves: only admins write the company library."""
-    require_admin_caller(_caller())
+def _workspace() -> WorkspaceScope | None:
+    """The request's workspace (None for the deployment's), as the projects API's middleware resolved it."""
+    return company_personas_routes.request_scope().workspace
 
 
 def _created_response(body: dict) -> Response:
@@ -101,16 +106,14 @@ def _copy(*, source: str, scope: persona_copy.SourceScope, name: str, ids: list[
     )
 
 
-def promote(project_id: str, persona_id: str, *, workspace: WorkspaceScope | None) -> list[dict]:
-    """An admin's copy of one project persona into its own scope's company library (the workspace's when given: its
-    rows and its avatar under ``ws/{ws}/``, docs/multi-workspace.md, the project plan, 3d); the new rows. 403 before
-    anything is read unless the caller is an admin acting for themselves.
-
-    The admin is the deployment's (``admins``); a workspace's library needs that workspace's admin role, which no
-    helper decides yet, so a ``workspace`` is refused first (``NotPerWorkspaceError``, the project gate's) until the
-    switch (the project plan's 3h)."""
-    require_deployment(workspace, PROJECT_GATE_STORE)
-    _require_admin()
+def promote(project_id: str, persona_id: str) -> list[dict]:
+    """An admin's copy of one project persona into the request's scope's company library (a workspace's: its rows and
+    its avatar under ``ws/{ws}/``, docs/multi-workspace.md, the project plan, 3d); the new rows. 403 before anything is
+    read unless the caller is the library's admin acting for themselves (``require_library_admin``: the deployment's
+    ``admins`` on its library, only the workspace's admin role on a workspace's, 3h-S3c part 5). The gate and the keys
+    read the one scope, the request's."""
+    company_personas_routes.require_library_admin()
+    workspace = _workspace()
     meta = _live_meta(project_id, workspace=workspace)
     ensure_company_personas_meta(_table(), workspace=workspace)
     return _copy(source=project_id, scope='project', name=str(meta.get('name') or ''),
@@ -122,14 +125,16 @@ def promote(project_id: str, persona_id: str, *, workspace: WorkspaceScope | Non
 def promote_persona(project_id: str, persona_id: str):
     """An admin copies one project persona into the company library (notes stay behind; ``promote`` checks the
     admin)."""
-    copies = promote(project_id, persona_id, workspace=None)
+    copies = promote(project_id, persona_id)
     return _created_response({'success': True, 'persona': _signed(copies)[0]})
 
 
 def _member_projects(caller: Caller, exclude: str) -> Iterator[dict]:
-    """Live project METAs (index order) that ``caller`` owns or is a member of, except ``exclude``."""
+    """Live project METAs (index order) of the request's scope that ``caller`` owns or is a member of, except
+    ``exclude`` (a workspace's own project list, ``WS#{ws}#TYPE#PROJECT``, in a workspace)."""
     for item in iter_query(_table(), {
-        'IndexName': PROJECTS_BY_TYPE_INDEX, 'KeyConditionExpression': Key('gsi1pk').eq(project_type_pk(workspace=None)),
+        'IndexName': PROJECTS_BY_TYPE_INDEX,
+        'KeyConditionExpression': Key('gsi1pk').eq(project_type_pk(workspace=_workspace())),
     }):
         project_id = item.get('project_id')
         if (
@@ -145,7 +150,7 @@ def _persona_count(item: dict) -> int:
     stored = item.get('persona_count')
     if isinstance(stored, (int, Decimal)) and not isinstance(stored, bool):
         return int(stored)
-    return count_personas(_table(), str(item['project_id']), workspace=None)
+    return count_personas(_table(), str(item['project_id']), workspace=_workspace())
 
 
 def _source_projects(caller: Caller, exclude: str) -> list[dict]:
@@ -163,7 +168,7 @@ def _source_projects(caller: Caller, exclude: str) -> list[dict]:
 @app.get("/projects/<project_id>/personas/copy-sources")
 @tracer.capture_method
 def persona_copy_sources(project_id: str):
-    company = [persona_summary(p) for p in _signed(company_persona_items(_table(), workspace=None))]
+    company = [persona_summary(p) for p in _signed(company_persona_items(_table(), workspace=_workspace()))]
     return {'company': company, 'projects': _source_projects(_caller(), project_id)}
 
 
@@ -195,7 +200,7 @@ def _source_project_name(source_id: str) -> str:
     """The source project's name; 404 unless the caller owns it or is a member (no existence leak)."""
     if is_company_container(source_id):
         raise NotFoundError(PROJECT_NOT_FOUND)
-    meta = _live_meta(source_id, workspace=None)
+    meta = _live_meta(source_id, workspace=_workspace())
     if not _is_owner_or_member(meta, _caller()):
         raise NotFoundError(PROJECT_NOT_FOUND)
     return str(meta.get('name') or '')
@@ -210,8 +215,9 @@ def copy_personas_in(project_id: str):
     ids = _persona_ids(body.get('persona_ids'))
     if source_kind == 'company':
         copies = _copy(source=COMPANY_PERSONAS_CONTAINER, scope='company', name='', ids=ids, target=project_id,
-                       workspace=None)
+                       workspace=_workspace())
     else:
         name = _source_project_name(source_id)
-        copies = _copy(source=source_id, scope='project', name=name, ids=ids, target=project_id, workspace=None)
+        copies = _copy(source=source_id, scope='project', name=name, ids=ids, target=project_id,
+                       workspace=_workspace())
     return _created_response({'success': True, 'personas': _signed(copies)})

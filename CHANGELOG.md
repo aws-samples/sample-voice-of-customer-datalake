@@ -18,6 +18,59 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.303.00] - 2026-12-04
+
+The persona copy and promote take their workspace through 7.103.00's seam (the fifth and last part of slice 3h-S3c of
+docs/multi-workspace.md's project plan; no behaviour change with the projects' switch off): with the seam's `RESOLVE`
+off, as in every deployment not built with `-c workspacesNative=true` (7.294.00), all three are the deployment's exactly
+as before; with it on, a copy stays inside the workspace and the promote is its admin's.
+
+### Changed
+
+- **The three routes act in the request's scope** (`api/projects_handler.py` `PERSONA_COPY_ROUTES`, in
+  `THREADED_ROUTES` through `THREADED_FAMILIES`; `shared/persona_copy_routes.py`):
+  - **the promote** copies a project persona into that workspace's company persona library
+    (`WS#{ws}#PROJECT#company_personas`), and is that workspace's admin's only, through the library's own gate
+    (`company_personas_routes.require_library_admin`: `admin_bypass`, never the deployment's `admins`, never a
+    delegated credential); its old refusal of a workspace (`require_deployment`) goes;
+  - **the copy sources** are that workspace's library and its projects the caller owns or is a member of
+    (`WS#{ws}#TYPE#PROJECT`), each with its persona count;
+  - **the copy** takes personas from that workspace's library or one of those projects only; a persona of another
+    library, or a project of another scope (another workspace's, the deployment's), is not found, and
+    `persona_copy.copy_personas` refuses a copy across scopes as before.
+- **3h-S3c is done**: `NOT_YET` holds no 3h-S3c route (the slices left: 3h-S4, 3h-S6, 3h-S7).
+- `promote` reads the request's scope once, for its gate and its keys alike (its `workspace` parameter goes: its one
+  caller, the route, always passed the request's).
+- `LITERAL_NONE` 7 lower (`shared/persona_copy_routes.py`, out of the list), and the raw-access allowlist's entry for it
+  goes (`test_ws_raw_access.py`).
+
+### Upgrade notes
+
+- Nothing to do with the projects' switch off (the default): no workspace reaches these routes. With it on
+  (`-c workspacesNative=true`, 7.294.00), the copy, its sources and the promote asked in a workspace act in that
+  workspace from now on, where 7.294.00 answered its 409 `not_per_workspace_yet`. No route, permission or stored data
+  changes otherwise.
+
+### Tests
+
+- `lambda/api/test/test_persona_copy_routes_workspace.py` (new, 24; on 7.302.00's code 14 red, refused there as not
+  per workspace yet, the isolation and switch-off cases green as guards): a caller outside the workspace gets the one
+  404 of a workspace that does not exist before any read, on every route; another workspace's member the 404 of a
+  missing project; the workspace's admin promotes into its own library only, its editor and a viewer in the
+  deployment's `admins` get a 403; the copy sources are the workspace's library and the caller's other projects there;
+  a copy from either lands in the project; another library's persona and another scope's project are not copied; with
+  the switch off all three are the deployment's whatever the header.
+- `lambda/shared/test/test_persona_copy_workspace.py`: the promote's cases stand in a request's scope (the routes always
+  have one); the workspace's refusal becomes its admin check (refused before any read), and the workspace admin's
+  promote lands in its own library. Its accepted tests move digest: voc-eval2 re-records them.
+- `test_project_routes_workspace.py`: the slices `NOT_YET` names are 3h-S4, 3h-S6 and 3h-S7.
+
+### Tenet check
+
+- D8 and 6 advanced (a workspace's personas move only inside it, its library behind its own admin); 1-5, 7 and D1-D7
+  untouched. **What it is not:** no avatars in a workspace yet (3h-S6: a workspace persona's copy has no avatar until
+  then).
+
 ## [7.302.00] - 2026-12-04
 
 The company persona library takes its workspace through 7.103.00's seam (the fourth part of slice 3h-S3c of

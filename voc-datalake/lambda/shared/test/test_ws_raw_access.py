@@ -472,8 +472,7 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # S1c-a: +6 accessor calls, the promote's requesters list, upserts, membership and link (the deployment's, as its
     # route's gate is).
     'lambda/shared/feature_requests_promote.py': (3, {'project accessor(workspace=None)': 6}),
-    # 3h-S1b: +1 accessor call, the persona promote route (`promote`).
-    'lambda/shared/persona_copy_routes.py': (3, {'project accessor(workspace=None)': 1}),
+    # (3h-S3c part 5: persona_copy_routes.py's promote left: it takes the request's scope.)
     # S1c-a: +2 accessor calls, the two token mints' `remember_token` (the tokens are the asks', deployment-wide).
     # +1 batch (the ask's delete): its rows, mirrors and response tokens, the deployment's as every ask is.
     'lambda/shared/participants_asks.py': (3, {'batch': 2, 'project accessor(workspace=None)': 2}),

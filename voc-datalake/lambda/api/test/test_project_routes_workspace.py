@@ -387,7 +387,7 @@ def test_every_route_is_threaded_or_waits_for_a_named_slice():
     assert library.isdisjoint(threaded | not_yet)
     # 3h-S3b's routes are threaded since 7.106.00 (its extract waits for its job, 3h-S8), 3h-S5's since its part 2,
     # 3h-S8's since its part 5 (persona generation and research the last).
-    assert set(projects_handler.NOT_YET.values()) == {'3h-S3c', '3h-S4', '3h-S6', '3h-S7'}
+    assert set(projects_handler.NOT_YET.values()) == {'3h-S4', '3h-S6', '3h-S7'}   # (3h-S3c left whole, part 5)
 
 
 @pytest.mark.xfail(strict=True, reason='3h-S12, the flip, needs every project route threaded: it empties NOT_YET and '

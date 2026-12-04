@@ -7,7 +7,8 @@ The avatar is COPIED to the new persona's own key and stamped with the target co
 owner. The copy never points at the source object: a project delete sweeps the avatar objects it
 owns, so a shared object would vanish from the library when its source project went.
 
-In a workspace (plumbing since 7.31.00, docs/multi-workspace.md, the project plan, 3d; no route passes one yet) a copy
+In a workspace (plumbing since 7.31.00, docs/multi-workspace.md, the project plan, 3d; its routes pass the request's
+workspace since 3h-S3c part 5) a copy
 stays inside it: the source and the target are both the workspace's (a copy naming two scopes is refused before
 anything is read), every row is its keys (shared/project_keys.py), and every avatar key is under its object prefix,
 ``ws/{ws}/avatars/…`` (shared/ws_repo.py ``s3_prefix``): a source avatar elsewhere is not copied. Without one every

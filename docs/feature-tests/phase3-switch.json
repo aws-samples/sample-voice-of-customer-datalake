@@ -18271,6 +18271,153 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.303.00",
+      "aliases": [
+        "7.303.0"
+      ],
+      "title": "The persona copy and promote take their workspace through 7.103.00's seam (the fifth and last part of slice 3h-S3c of docs/multi-workspace.md's project plan; no behaviour change with the projects' sw…",
+      "source": {
+        "changelog": "7.303.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_every_threaded_copy_route_has_its_isolation_case",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "580aa50dcf513004e600d9b953389fb99d29c5c90cc81ea3aa5f99191a1e60dc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_a_caller_outside_the_workspace_gets_the_404_of_no_workspace_before_any_read[another-workspaces-header-promote]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "580aa50dcf513004e600d9b953389fb99d29c5c90cc81ea3aa5f99191a1e60dc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_another_workspaces_member_gets_a_missing_projects_404[copy]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "580aa50dcf513004e600d9b953389fb99d29c5c90cc81ea3aa5f99191a1e60dc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_the_workspaces_admin_promotes_into_its_own_library_only",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "580aa50dcf513004e600d9b953389fb99d29c5c90cc81ea3aa5f99191a1e60dc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_no_one_but_the_workspaces_admin_promotes[viewer-in-the-deployments-admins]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "580aa50dcf513004e600d9b953389fb99d29c5c90cc81ea3aa5f99191a1e60dc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_the_copy_sources_are_the_workspaces_library_and_its_callers_projects",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "580aa50dcf513004e600d9b953389fb99d29c5c90cc81ea3aa5f99191a1e60dc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_a_copy_from_the_workspaces_library_lands_in_its_project",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "580aa50dcf513004e600d9b953389fb99d29c5c90cc81ea3aa5f99191a1e60dc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_a_copy_from_another_of_the_workspaces_projects_lands_in_the_project",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "580aa50dcf513004e600d9b953389fb99d29c5c90cc81ea3aa5f99191a1e60dc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_another_librarys_persona_is_not_copied_into_the_workspace[cb]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "580aa50dcf513004e600d9b953389fb99d29c5c90cc81ea3aa5f99191a1e60dc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_a_project_of_another_scope_is_no_copy_source[proj_20261127090000_dddd3333]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "580aa50dcf513004e600d9b953389fb99d29c5c90cc81ea3aa5f99191a1e60dc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_persona_copy_routes_workspace.py::test_with_the_seam_off_the_copy_and_promote_are_the_deployments_whatever_the_header",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "580aa50dcf513004e600d9b953389fb99d29c5c90cc81ea3aa5f99191a1e60dc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_persona_copy_workspace.py::test_the_promote_in_a_workspace_refuses_anyone_but_its_admin_before_any_read[scope0]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3c1586252f5e9e7eff58b01be4a6b0844499ad1d64069318bef4e50d0fba5105",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_persona_copy_workspace.py::test_the_workspaces_admin_promotes_into_its_own_library[scope0]",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3c1586252f5e9e7eff58b01be4a6b0844499ad1d64069318bef4e50d0fba5105",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

@@ -8,7 +8,7 @@ from __future__ import annotations
 import os
 from collections.abc import Iterator
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 from unittest.mock import patch
 
 import boto3
@@ -19,7 +19,8 @@ from shared import company_personas_routes, persona_copy, persona_copy_routes
 from shared.company_personas import COMPANY_PERSONAS_CONTAINER, ensure_company_personas_meta
 from shared.exceptions import AuthorizationError
 from shared.project_access import Caller
-from shared.project_keys import NotPerWorkspaceError, project_pk
+from shared.project_keys import project_pk
+from shared.project_request_scope import DEPLOYMENT, ProjectScope
 from shared.test.moto_tables import create_pk_sk_table
 from shared.ws_repo import OutOfScopeError, WorkspaceScope, s3_prefix
 
@@ -106,22 +107,53 @@ def test_the_promote_refuses_anyone_but_an_admin_acting_for_themselves_before_an
     table, s3 = world
     before = _snapshot(table, s3)
     with patch.object(persona_copy_routes, '_caller', return_value=caller), \
+            patch.object(company_personas_routes, 'request_caller', return_value=caller), \
+            patch.object(company_personas_routes, 'request_scope', return_value=DEPLOYMENT), \
             patch.object(company_personas_routes, 'get_projects_table') as projects, \
             pytest.raises(AuthorizationError, match='Admin access required'):
-        persona_copy_routes.promote('p1', 'persona_src', workspace=None)
+        persona_copy_routes.promote('p1', 'persona_src')
+    assert (projects.mock_calls, _snapshot(table, s3)) == ([], before)
+
+
+def _in(scope: WorkspaceScope) -> ProjectScope:
+    """The request's scope in ``scope`` (its membership the admin check reads; ``admin_bypass`` is patched)."""
+    return ProjectScope(workspace=scope, membership=cast(Any, object()))
+
+
+@pytest.mark.parametrize('scope', [A, B])
+def test_the_promote_in_a_workspace_refuses_anyone_but_its_admin_before_any_read(world, scope):
+    """The workspace's admin decides its library's promote (3h-S3c part 5): the deployment's ``admins`` group grants
+    nothing there; whoever ``admin_bypass`` refuses in that workspace gets the 403 before any read."""
+    from shared import project_access
+
+    table, s3 = world
+    before = _snapshot(table, s3)
+    deployment_admin = Caller(subject='admin-sub', is_admin=True)
+    with patch.object(persona_copy_routes, '_caller', return_value=deployment_admin), \
+            patch.object(company_personas_routes, 'request_caller', return_value=deployment_admin), \
+            patch.object(company_personas_routes, 'request_scope', return_value=_in(scope)), \
+            patch.object(project_access, 'admin_bypass', return_value=False), \
+            patch.object(company_personas_routes, 'get_projects_table') as projects, \
+            pytest.raises(AuthorizationError, match='Admin access required'):
+        persona_copy_routes.promote('p1', 'persona_src')
     assert (projects.mock_calls, _snapshot(table, s3)) == ([], before)
 
 
 @pytest.mark.parametrize('scope', [A, B])
-def test_the_promote_refuses_a_workspace_before_any_read(world, scope):
-    """The deployment's admin decides the promote; a workspace's admin role is not decided by any helper yet."""
+def test_the_workspaces_admin_promotes_into_its_own_library(world, scope):
+    from shared import project_access
+
     table, s3 = world
-    before = _snapshot(table, s3)
-    with patch.object(persona_copy_routes, '_caller', return_value=Caller(subject='admin-sub', is_admin=True)), \
-            patch.object(company_personas_routes, 'get_projects_table') as projects, \
-            pytest.raises(NotPerWorkspaceError, match='Project gate'):
-        persona_copy_routes.promote('p1', 'persona_src', workspace=scope)
-    assert (projects.mock_calls, _snapshot(table, s3)) == ([], before)
+    admin = Caller(subject='ws-admin-sub')
+    with patch.object(company_personas_routes, 'get_projects_table', return_value=table), \
+            patch.object(persona_copy_routes, 'get_s3_client', return_value=s3), \
+            patch.object(persona_copy_routes, '_caller', return_value=admin), \
+            patch.object(company_personas_routes, 'request_caller', return_value=admin), \
+            patch.object(company_personas_routes, 'request_scope', return_value=_in(scope)), \
+            patch.object(project_access, 'admin_bypass', return_value=True), \
+            patch.dict(os.environ, {'RAW_DATA_BUCKET': BUCKET}):
+        [copy] = persona_copy_routes.promote('p1', 'persona_src')
+    _assert_in_its_library(table, copy, scope)
 
 
 def test_the_promote_copies_into_the_deployments_library(world):
@@ -130,14 +162,16 @@ def test_the_promote_copies_into_the_deployments_library(world):
     with patch.object(company_personas_routes, 'get_projects_table', return_value=table), \
             patch.object(persona_copy_routes, 'get_s3_client', return_value=s3), \
             patch.object(persona_copy_routes, '_caller', return_value=caller), \
+            patch.object(company_personas_routes, 'request_caller', return_value=caller), \
+            patch.object(company_personas_routes, 'request_scope', return_value=DEPLOYMENT), \
             patch.dict(os.environ, {'RAW_DATA_BUCKET': BUCKET}):
-        [copy] = persona_copy_routes.promote('p1', 'persona_src', workspace=None)
+        [copy] = persona_copy_routes.promote('p1', 'persona_src')
     _assert_in_its_library(table, copy, None)
 
 
 @pytest.mark.parametrize('scope', [A, B])
 def test_a_library_copy_in_a_workspace_stays_in_its_library(world, scope):
-    """What the promote will write once a workspace's admin decides it: the workspace's own library, its avatar
+    """What the promote writes in a workspace (its admin's, 3h-S3c part 5): the workspace's own library, its avatar
     under the workspace's prefix."""
     table, s3 = world
     ensure_company_personas_meta(table, workspace=scope)
