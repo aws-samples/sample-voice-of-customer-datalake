@@ -24,6 +24,14 @@ describe('plan_catalogue', () => {
       + 'start_research, generate_personas, generate_document, build_prototype, merge_documents): a plan with more is refused.');
   });
 
+  it('lists web_search only while web search is on, as plan_lookup refuses it otherwise', async () => {
+    const page = { kind: 'home', path: '/' } as const;
+    const on = fakeContext('home', {}, { isAdmin: true, props: { page, useWebSearch: true } });
+    const listed = async (ctx: typeof admin) => (await serverTool(fakeDeps(), 'plan_catalogue').execute({}, ctx)).content
+      .split('\n').some((line) => line.startsWith('- web_search |'));
+    expect([await listed(admin), await listed(on)]).toStrictEqual([false, true]);
+  });
+
   it('lists the tools of other pages with kind, free-text fields and the "asks again" flag', async () => {
     const admins = await lines(admin);
     expect(admins.find((line) => line.startsWith('- create_project |'))).toMatch(/core \| write \| free: description — /);

@@ -54,6 +54,8 @@ import {
   supportsDocumentBlocks, withLibraryDocuments, type LibraryMentions, type LibraryMentionsInput,
 } from './library-mentions.js';
 import { resolveSessionOwner, type SessionOwner } from '../session/workspace-member.js';
+import type { WorkspaceSharing } from '../session/workspace-sharing.js';
+import { WORKSPACE_ID } from '../../lib/workspace-id.js';
 
 export interface RuntimeDeps {
   converse: ConverseFn;
@@ -62,6 +64,8 @@ export interface RuntimeDeps {
   /** Admin override for the `chat` surface, or undefined. */
   resolveModel: () => Promise<string | undefined>;
   webSearchConfigured: () => boolean;
+  /** Whether a workspace still shares the deployment's data (session/workspace-sharing.ts); absent fails closed. */
+  workspaceSharing?: WorkspaceSharing;
   /** Memory recall for the newest user message (fails open in recallForRun). */
   recallMemory: RecallMemory;
   /** Short company context + the caller's own objectives (fails open in briefForRun). Absent = none. */
@@ -261,6 +265,26 @@ function readScopeFor(session: RunSession | undefined, claims: CallerClaims): Re
   return readScopeForOwner(claims, session?.owner);
 }
 
+/**
+ * Whether the run's workspace still shares the deployment's data: absent outside a workspace; else read once, for the
+ * workspace the request names (a member's, or one an entered platform admin is not a member of, whose reads are
+ * refused: its answer is only this boolean, so the sentence the run gives is the workspace's own); true (fail closed)
+ * when it cannot be told: no reader, a failed read, or no workspace named.
+ */
+async function sharingFor(sharing: WorkspaceSharing | undefined, scope: ReadScope,
+  claims: CallerClaims): Promise<{ workspaceSharesDeployment?: boolean }> {
+  if (scope.kind === 'deployment') return {};
+  const workspace = scope.kind === 'workspace' ? scope.workspace : claims['voc:workspace']?.trim();
+  // A malformed id is never read: it is refused as shared (fail closed), as no workspace answers it.
+  if (sharing === undefined || workspace === undefined || !WORKSPACE_ID.test(workspace)) return { workspaceSharesDeployment: true };
+  try {
+    return { workspaceSharesDeployment: await sharing.sharesDeployment(workspace) };
+  } catch (error) {
+    console.warn('Workspace sharing read failed; its deployment writes are refused this run', { error: String(error) });
+    return { workspaceSharesDeployment: true };
+  }
+}
+
 /** Stop in the SPA (session/cancel.ts), for a run that saves its conversation. */
 function stopWatchFor(session: RunSession | undefined, input: { threadId: string; runId: string }): CancelWatch | undefined {
   return session === undefined
@@ -295,9 +319,14 @@ async function execute(event: LambdaEvent, emitter: SessionEmitter, deps: Runtim
   emitter.emit(events.custom(CUSTOM_EVENTS.context, { page, packs: pageToolset.packs, model: shownModelId(modelId), webSearch }));
 
   const session = await runSessionFor(deps.sessions, claims);
+  const readScope = readScopeFor(session, claims);
+  const sharing = await sharingFor(deps.workspaceSharing, readScope, claims);
   const ctx: AssistantRunContext = {
-    claims, isAdmin, page, props, modelId, emit: (e) => emitter.emit(e), projectAccess: new ProjectAccessLedger(),
-    readScope: readScopeFor(session, claims),
+    // The web search the run offers (asked for and configured), which the tools read as props.useWebSearch.
+    claims, isAdmin, page, props: { ...props, useWebSearch: webSearch }, modelId, emit: (e) => emitter.emit(e),
+    projectAccess: new ProjectAccessLedger(),
+    readScope,
+    ...sharing,
     ...(limits.deadlineMs === undefined ? {} : { deadlineMs: limits.deadlineMs }),
   };
   const now = deps.now();

@@ -1,0 +1,95 @@
+---
+item: 7.272.00
+test: voc-datalake/lambda/stream/src/assistant/tools/guidance-lookup-errors.test.ts::a plan_lookup that errors > puts the assumption in the title of the step it shapes, which the plan card shows
+digest: 28dd8f76da5a57cfd938b9b2b062cd1e4f23c8d53b8d115f3a5ee562574b60d6
+verdict: ACCEPT
+evaluator: voc-eval/188
+author: voc-mp-e/author
+sha: f1af504ab
+tree: 0ba19b48a65bad913558386be04bc5eb5878d381
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+In a workspace that still shares the deployment's data (read from the server once per run, fail closed), a plan step or a direct write that lands in the deployment's shared rows (a project's, an automation's or a flow's create, a participant list and its people) is refused before its card in the server's sentence, and an agent's run, enable or cancel in any workspace; propose_plan names every refused step in step order; the catalogue lists web_search only while web search is on; the guidance says to quote a failed lookup and still propose the plan, and to name every failing condition of the agent route.
+
+## Command
+
+```bash
+bash scripts/pinned.sh npx --prefix voc-datalake/lambda/stream vitest run --root voc-datalake/lambda/stream src/assistant/tools/guidance-lookup-errors.test.ts -t '^a plan_lookup that errors > puts the assumption in the title of the step it shapes, which the plan card shows$'
+```
+
+Every run below is this command (the three green runs with `--reporter=verbose` added: the same selection), from the root of a scratch tree whose `voc-datalake` was made equal to the carry's staged tree (the `tree` above). The author's tree was not edited. Recorded at f1af504ab, the carry's base.
+
+## Break
+
+The failed-lookup line does not say to put the assumption in the step's title.
+
+```diff
+diff --git a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts b/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
+--- a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
++++ b/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
+@@ -61,7 +61,7 @@
+     + 'errors, fix them and propose again. One-step requests: just use the tool, no plan. "Plan this" asks for a plan.',
+   '- A plan_lookup that fails (an error or a refusal) is no reason to stop: quote its error to the user, say what the plan '
+     + 'assumes instead (e.g. "list_scrapers failed: \u2026, so I assume no scraper for it exists yet"), put the assumption in '
+-    + 'the title of the step it shapes, which the plan card shows (e.g. "Add the iOS app (assumed not connected yet)"), and '
++    + 'the plan (e.g. "Add the iOS app (assumed not connected yet)"), and '
+     + 'still propose the whole plan in the same answer. Ask instead only when the plan cannot be written without the '
+     + 'fact, such as an id the user did not give and no lookup returned (never guess one). A refusal that names the '
+     + 'workspace (its data shared across the deployment, or no agent run there) is not a failed lookup: say what cannot '
+```
+
+## Red
+
+```
+     × puts the assumption in the title of the step it shapes, which the plan card shows 6ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 skipped (5)
+ FAIL  src/assistant/tools/guidance-lookup-errors.test.ts > a plan_lookup that errors > puts the assumption in the title of the step it shapes, which the plan card shows
+AssertionError: expected '- A plan_lookup that fails (an error …' to contain 'put the assumption in the title of th…'
+Expected: "put the assumption in the title of the step it shapes, which the plan card shows"
+Received: "- A plan_lookup that fails (an error or a refusal) is no reason to stop: quote its error to the user, say what the plan assumes instead (e.g. "list_scrapers failed: …, so I assume no scraper for it exists yet"), put the assumption in the plan (e.g. "Add the iOS app (assumed not connected yet)"), and still propose the whole plan in the same answer. Ask instead only when the plan cannot be written without the fact, such as an id the user did not give and no lookup returned (never guess one). A refusal that names the workspace (its data shared across the deployment, or no agent run there) is not a failed lookup: say what cannot happen there, in its words."
+ ❯ src/assistant/tools/guidance-lookup-errors.test.ts:29:20
+```
+
+The failure is the test's own expectation, shown above.
+
+## Green
+
+After `guidance.ts` was copied back and compared byte-identical to the staged file:
+
+```
+ ✓ src/assistant/tools/guidance-lookup-errors.test.ts > a plan_lookup that errors > puts the assumption in the title of the step it shapes, which the plan card shows 1ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 4 skipped (5)
+```
+
+```
+ ✓ src/assistant/tools/guidance-lookup-errors.test.ts > a plan_lookup that errors > puts the assumption in the title of the step it shapes, which the plan card shows 1ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 4 skipped (5)
+```
+
+```
+ ✓ src/assistant/tools/guidance-lookup-errors.test.ts > a plan_lookup that errors > puts the assumption in the title of the step it shapes, which the plan card shows 1ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 4 skipped (5)
+```
+
+## Reasons
+
+- **Tests the item.** Puts the assumption in the title of the step it shapes, which the plan card shows.
+- **Real path.** The real chat runtime (`runtime/run.ts` with its tool-call loop), the workspace rules (`plan/workspace-plan-rules.ts`), propose_plan, plan_catalogue and the tool guidance, over the suite's fake model, toolset and session store; the sharing read given as the test says; nothing of the rule under test mocked.
+- **Not a tautology.** The expected texts and states are literals of the test, read from the DOM or the rules'
+  answer, not values the code under test computed.
+- **Fails on the break.** With the break (the failed-lookup line does not say to put the assumption in the step's title), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
+- **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.

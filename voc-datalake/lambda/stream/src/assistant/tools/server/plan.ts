@@ -148,6 +148,12 @@ const PLAN_RULES = [
     + 'Without sources a job reads every source the user can see.',
 ].join('\n');
 
+/** What plan_catalogue lists for this conversation: the plannable tools, without web_search while web search is off
+ * (plan_lookup refuses it then, so listing it only invites a lookup that fails). */
+function catalogueFor(catalogue: readonly AssistantToolDefinition[], ctx: AssistantRunContext): AssistantToolDefinition[] {
+  return plannableTools(catalogue, ctx.isAdmin).filter((tool) => tool.name !== 'web_search' || ctx.props.useWebSearch === true);
+}
+
 function catalogueTool(catalogue: CatalogueSource): ServerToolDefinition {
   return serverTool('plan_catalogue', 'core', toolSpec(
     'plan_catalogue',
@@ -158,7 +164,7 @@ function catalogueTool(catalogue: CatalogueSource): ServerToolDefinition {
     {},
   ), (input, ctx) => {
     parseToolInput(z.object({}).strict(), input);
-    const lines = plannableTools(catalogue(), ctx.isAdmin).map(catalogueLine);
+    const lines = catalogueFor(catalogue(), ctx).map(catalogueLine);
     return Promise.resolve({ content: `${PLAN_RULES}\n\n${REACH_RULE}\nTools:\n${lines.join('\n')}` });
   });
 }

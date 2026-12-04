@@ -7,7 +7,7 @@ import type { ApiCall } from '../assistant/tools/internal-api.js';
 import { fakeDeps } from '../assistant/tools/test-fixtures.js';
 import { validArgs } from '../assistant/tools/client/new-tools-fixtures.js';
 import type { PlanStepDeps } from './deps.js';
-import { SHARED_UNTIL_SWITCHED, SLUG_READ_ATTRIBUTES, createWorkspaceSharing, slugSharesDeployment } from './deployment-shared.js';
+import { SHARED_UNTIL_SWITCHED, SLUG_READ_ATTRIBUTES, createWorkspaceSharing, slugSharesDeployment } from '../assistant/session/workspace-sharing.js';
 import { runPlanStep } from './run-step.js';
 
 const PLAN = 'pl_0123456789ab';

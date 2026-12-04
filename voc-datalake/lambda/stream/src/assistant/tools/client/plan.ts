@@ -14,7 +14,7 @@
  */
 import { z } from 'zod';
 import type { ClientToolDefinition } from '../../types.js';
-import { workspaceAgentErrors } from '../../plan/agent-route-rules.js';
+import { workspacePlanErrors } from '../../plan/workspace-plan-rules.js';
 import { catalogueArgsSchemaFor } from '../../plan/catalogue-args.js';
 import { PLAN_FIELD_LIMITS, PLAN_LIMITS, PLAN_SCHEMA } from '../../plan/schema.js';
 import { validatePlan } from '../../plan/validate.js';
@@ -65,8 +65,9 @@ function proposePlan(catalogue: CatalogueSource): ClientToolDefinition {
         argsSchemaFor: catalogueArgsSchemaFor(catalogue()),
       });
       if (!result.ok) return { ok: false, error: errorText(result.errors) };
-      // In a workspace no agent run starts: refused before the card (plan/agent-route-rules.ts).
-      const refused = workspaceAgentErrors(result.plan, ctx.claims['voc:workspace']);
+      // What its workspace refuses (no agent run; no shared deployment write while it shares the deployment's data, as
+      // the run read it from the server): refused before the card (plan/workspace-plan-rules.ts).
+      const refused = workspacePlanErrors(result.plan, ctx);
       return refused.length === 0 ? { ok: true, args: result.plan } : { ok: false, error: errorText(refused) };
     },
     summarize(args) {

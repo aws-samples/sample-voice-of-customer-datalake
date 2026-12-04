@@ -125,7 +125,7 @@ export const ACCOUNT: readonly AccountRoute[] = [
     'POST /projects/:id/chat-context': NONE,
     'POST /projects/:id/personas/evidence-pack': NONE,
     'GET /projects/:id': NONE,
-    'GET /agents': { agents: [] },
+    'GET /agents': { items: [], count: 0 },
     'GET /agents/:id/**': NONE,
     'GET /agents/:id': NONE,
     'POST /workflows/validate': { valid: true, errors: [] },

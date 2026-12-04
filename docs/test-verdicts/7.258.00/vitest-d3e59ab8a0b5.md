@@ -1,12 +1,12 @@
 ---
 item: 7.258.00
 test: voc-datalake/lambda/stream/src/plan-step/deployment-shared-slug.test.ts::a plan's automation create from a workspace whose META has no slug > a workspace whose META has no slug is refused as one that shares (never read as default), nothing sent
-digest: edaaf272fbf4546689bbaef736a6421bb3f998c998faac8beec9cfce612a25be
+digest: 270cc9618609270222a04f96d28118d79e12860997e9b97cd086fb60c4e4a4a4
 verdict: ACCEPT
-evaluator: voc-eval/177
+evaluator: voc-eval/187
 author: voc-mp-d/author
-sha: afecde9ef
-tree: f7e97a505745dfb45bbfcd2b60ff449cd15df39e
+sha: f1af504ab
+tree: 4ae161e0a77cc96d290e0cc6abaebb783a108cf8
 checks:
   tests_item: true
   real_path: true
@@ -18,7 +18,7 @@ checks:
 
 ## Item
 
-A plan step's automation create from a workspace other than default before the flip fails closed: a workspace the approver may not enter is refused as not found, a membership with no sharing read is refused, and a workspace whose META has no slug is refused as one that shares, each with nothing sent.
+A plan approved in a workspace that still shares the deployment's data no longer creates the deployment's agent or flow: its create_agent, create_workflow and duplicate_workflow steps fail for good with the server's sentence, nothing sent; in the default workspace, outside one and after the flip they go on; the copy's flip is the server's; voc-plan-step may read a workspace's META only as pk, sk and slug.
 
 ## Command
 
@@ -26,31 +26,31 @@ A plan step's automation create from a workspace other than default before the f
 bash scripts/pinned.sh npx --prefix voc-datalake/lambda/stream vitest run --root voc-datalake/lambda/stream src/plan-step/deployment-shared-slug.test.ts -t '^a plan'"'"'s automation create from a workspace whose META has no slug > a workspace whose META has no slug is refused as one that shares \(never read as default\), nothing sent$'
 ```
 
-Every run below is this command (the three green runs with `--reporter=verbose` added: the same selection), from the root of a scratch tree whose `voc-datalake` was made equal to the carry's staged tree (the `tree` above). The author's tree was not edited. Recorded at afecde9ef, the carry's base.
+Every run below is this command (the three green runs with `--reporter=verbose` added: the same selection), from the root of a scratch tree whose `voc-datalake` was made equal to the carry's staged tree (the `tree` above). The author's tree was not edited. Recorded at c1234825a, the carry's base.
 
 ## Break
 
-The slug is not read (a missing slug read as default).
+A workspace whose META has no slug is read as the default one.
 
 ```diff
-diff --git a/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts b/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts
---- a/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts
-+++ b/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts
-@@ -64,7 +64,7 @@
-   return {
-     async sharesDeployment(workspace) {
-       const meta = await readWorkspaceRow(client, tableName, { pk: `WS#${workspace}`, sk: 'META' }, SLUG_READ_ATTRIBUTES);
--      return slugSharesDeployment(meta.slug, resolved);
-+      return slugSharesDeployment(meta.slug ?? 'default', resolved);
-     },
-   };
+diff --git a/voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.ts b/voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.ts
+--- a/voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.ts
++++ b/voc-datalake/lambda/stream/src/assistant/session/workspace-sharing.ts
+@@ -37,7 +37,7 @@
+ /** The server's rule over a workspace's slug (`resolved`: the flip, {@link DEPLOYMENT_RESOLVED}): a missing slug is
+  *  not default, so it is refused (fail closed). */
+ export function slugSharesDeployment(slug: unknown, resolved: boolean = DEPLOYMENT_RESOLVED): boolean {
+-  return !resolved && slug !== DEFAULT_WORKSPACE_SLUG;
++  return !resolved && slug !== undefined && slug !== DEFAULT_WORKSPACE_SLUG;
  }
+ 
+ /** The sharing read over voc-workspaces (`resolved`: the flip, for the tests; the deployment's constant otherwise). */
 ```
 
 ## Red
 
 ```
-     × a workspace whose META has no slug is refused as one that shares (never read as default), nothing sent 14ms
+     × a workspace whose META has no slug is refused as one that shares (never read as default), nothing sent 13ms
  Test Files  1 failed (1)
       Tests  1 failed (1)
  FAIL  src/plan-step/deployment-shared-slug.test.ts > a plan's automation create from a workspace whose META has no slug > a workspace whose META has no slug is refused as one that shares (never read as default), nothing sent
@@ -91,16 +91,16 @@ The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `deployment-shared.ts` was copied back and compared byte-identical to the staged file:
+After `workspace-sharing.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/plan-step/deployment-shared-slug.test.ts > a plan's automation create from a workspace whose META has no slug > a workspace whose META has no slug is refused as one that shares (never read as default), nothing sent 9ms
+ ✓ src/plan-step/deployment-shared-slug.test.ts > a plan's automation create from a workspace whose META has no slug > a workspace whose META has no slug is refused as one that shares (never read as default), nothing sent 8ms
  Test Files  1 passed (1)
       Tests  1 passed | 0 skipped (1)
 ```
 
 ```
- ✓ src/plan-step/deployment-shared-slug.test.ts > a plan's automation create from a workspace whose META has no slug > a workspace whose META has no slug is refused as one that shares (never read as default), nothing sent 9ms
+ ✓ src/plan-step/deployment-shared-slug.test.ts > a plan's automation create from a workspace whose META has no slug > a workspace whose META has no slug is refused as one that shares (never read as default), nothing sent 8ms
  Test Files  1 passed (1)
       Tests  1 passed | 0 skipped (1)
 ```
@@ -117,6 +117,6 @@ After `deployment-shared.ts` was copied back and compared byte-identical to the 
 - **Real path.** The real plan step (`plan-step/deployment-shared.ts`) through runPlanStep and the real sharing read, and the CDK stack synthesised; nothing of the refusal under test mocked.
 - **Not a tautology.** The expected texts and states are literals of the test, read from the DOM or the rules'
   answer, not values the code under test computed.
-- **Fails on the break.** With the break (the slug is not read (a missing slug read as default)), the test fails at its own assertion.
+- **Fails on the break.** With the break (a workspace whose META has no slug is read as the default one), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.

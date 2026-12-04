@@ -18,7 +18,7 @@ import { capOutputTokens } from '../bedrock/custom-models.js';
 import { invocationModelId } from '../bedrock/model-override.js';
 import type { StoreLookupFn } from '../assistant/tools/client/store-app-check.js';
 import type { WorkspaceMembership } from '../assistant/session/workspace-member.js';
-import type { WorkspaceSharing } from './deployment-shared.js';
+import type { WorkspaceSharing } from '../assistant/session/workspace-sharing.js';
 
 export interface PlanStepDeps {
   invoke(call: ApiCall, claims: CallerClaims): Promise<unknown>;

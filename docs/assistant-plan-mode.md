@@ -189,6 +189,17 @@ proposes:
 The assistant says which path it took and why, and names the condition that failed. The shared fixture
 `valid-agent-route-after-imports.json` is that plan.
 
+In a workspace that still shares the deployment's data (before the flip; read by the chat run from the workspace's own
+`META`, the server's rule), a plan with a project's, an automation's or a flow's create comes back from `propose_plan`
+as errors in the server's sentence, before any card, and the stream itself shows the user that sentence, once per
+run, whatever the model writes; a later card of the run, accepted only with no refused write, carries it too (since
+7.272.00).
+An agent step (a run and its wait, an enable, a run's cancel) is refused in any workspace, the default one included,
+with its own reason: agents run outside workspaces only. A plan with both kinds names each. After a failed `plan_lookup` the assistant quotes the
+error, states its assumption (in the shaped step's title too, so the card shows it) and still proposes the plan; a
+refusal that names the workspace is not a failed lookup. `plan_catalogue` lists `web_search` only while web search
+is on for the conversation (asked for and configured).
+
 ### Scoping a job
 
 `generate_personas.custom_instructions`, `generate_document.feature_idea` and `merge_documents.instructions` decide

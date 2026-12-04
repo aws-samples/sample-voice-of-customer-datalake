@@ -1,0 +1,78 @@
+/**
+ * The server says why, whatever the model writes (7.272.00's live check: propose_plan was refused for a workspace
+ * that shares the deployment's data, then the model proposed a reduced card and streamed no text, so the user never
+ * saw the reason). When the workspace refuses a plan's write for sharing the deployment's data, the stream itself
+ * emits the server's sentence as an assistant message, once per run; a later card of the same run, accepted only
+ * with no refused write, carries the same notice. In a workspace with its own data neither happens.
+ */
+import { describe, expect, it } from 'vitest';
+import type { BaseEvent } from '@ag-ui/core';
+import { EventType } from '@ag-ui/core';
+import { PLAN_FIXTURES } from '../plan/plan-fixtures.js';
+import { WORKSPACE_NOTICE } from '../plan/workspace-plan-rules.js';
+import type { SessionStore } from '../session/store.js';
+import type { WorkspaceMembership } from '../session/workspace-member.js';
+import { SHARED_UNTIL_SWITCHED, type WorkspaceSharing } from '../session/workspace-sharing.js';
+import { buildCatalogue } from '../tools/catalogue.js';
+import { selectToolset } from '../tools/registry.js';
+import { fakeDeps } from '../tools/test-fixtures.js';
+import { parseLambdaEvent } from './event.js';
+import { runAssistant, type RuntimeDeps } from './run.js';
+import { lambdaEvent, recordingEmitter, runBody } from './__fixtures__/fakes.js';
+import { finished, harness, silenceConsole } from './__fixtures__/harness.js';
+
+silenceConsole();
+
+const WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8';
+const ADMIN = { sub: 'user-sub-1', 'cognito:groups': 'admins' };
+const member: WorkspaceMembership = { isMember: (ws, sub) => Promise.resolve(ws === WS && sub === 'user-sub-1') };
+const store: SessionStore = { load: () => Promise.resolve(null), cancelRequested: () => Promise.resolve(false), put: () => Promise.resolve('written') };
+
+type RawPlan = { schema: string; goal: string; steps: { pack: string }[] };
+const fixture = PLAN_FIXTURES.find((candidate) => candidate.name === 'valid-one-plan-three-imports');
+const fullPlan = fixture?.plan as RawPlan;
+/** The same imports alone: no write this workspace refuses. */
+const importsOnly: RawPlan = { ...fullPlan, goal: 'Import the reviews', steps: fullPlan.steps.filter((step) => step.pack === 'scrapers') };
+
+async function proposeTwice(shares: boolean): Promise<BaseEvent[]> {
+  const h = harness([
+    { toolUses: [{ id: 'tu_full', name: 'propose_plan', input: fullPlan }] },
+    { toolUses: [{ id: 'tu_imports', name: 'propose_plan', input: importsOnly }] },
+  ]);
+  const catalogue = buildCatalogue(fakeDeps());
+  h.deps.getToolset = (options) => selectToolset(catalogue, options);
+  const event = lambdaEvent(runBody({ messages: [{ id: 'u1', role: 'user', content: 'Import the reviews and make a project' }] }), ADMIN);
+  event.headers = { ...(event.headers as Record<string, string>), 'X-Workspace-Id': WS };
+  const sharing: WorkspaceSharing = { sharesDeployment: () => Promise.resolve(shares) };
+  const deps: RuntimeDeps = { ...h.deps, sessions: { store, nowMs: () => 0, membership: member }, workspaceSharing: sharing };
+  const { emitter, events } = recordingEmitter();
+  const { persisted } = await runAssistant(parseLambdaEvent(event), emitter, deps);
+  await persisted;
+  return events;
+}
+
+/** The text of every assistant message the run streamed. */
+const texts = (events: BaseEvent[]): string[] => events.flatMap((event) =>
+  (event.type === EventType.TEXT_MESSAGE_CONTENT ? [(event as BaseEvent & { delta: string }).delta] : []));
+
+describe('a plan refused for a workspace that shares the deployment\'s data', () => {
+  it('has the stream tell the user the server\'s sentence itself, once, whatever the model writes', async () => {
+    const shown = texts(await proposeTwice(true)).filter((text) => text.includes(SHARED_UNTIL_SWITCHED));
+    expect(shown).toStrictEqual([WORKSPACE_NOTICE]);
+  });
+
+  it('accepts a later plan with no refused write, its card carrying the same notice', async () => {
+    const outcome = finished(await proposeTwice(true)).outcome as { type: string; interrupts?: { toolCallId: string; message: string }[] };
+    expect(outcome.type).toBe('interrupt');
+    expect(outcome.interrupts?.map((interrupt) => interrupt.toolCallId)).toStrictEqual(['tu_imports']);
+    expect(outcome.interrupts?.[0]?.message.startsWith(`${WORKSPACE_NOTICE} `)).toBe(true);
+  });
+
+  it('says nothing of the kind in a workspace with its own data, where the full plan is its card', async () => {
+    const events = await proposeTwice(false);
+    expect(texts(events).some((text) => text.includes(SHARED_UNTIL_SWITCHED))).toBe(false);
+    const outcome = finished(events).outcome as { interrupts?: { toolCallId: string; message: string }[] };
+    expect(outcome.interrupts?.map((interrupt) => interrupt.toolCallId)).toStrictEqual(['tu_full']);
+    expect(outcome.interrupts?.[0]?.message.includes(SHARED_UNTIL_SWITCHED)).toBe(false);
+  });
+});

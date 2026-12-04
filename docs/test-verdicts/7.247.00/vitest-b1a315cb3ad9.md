@@ -1,12 +1,12 @@
 ---
 item: 7.247.00
 test: voc-datalake/lambda/stream/src/assistant/tools/guidance.mutation.test.ts::buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator)
-digest: 47a9905b10f3b9f172df9e088657269b4a530d2204ce7900490879428caa4389
+digest: c67990bacc571c9acf8c41a1029a0304dbd5d91da0fcde60f01c75a49d39fc1d
 verdict: ACCEPT
-evaluator: voc-eval/166
+evaluator: voc-eval/187
 author: voc-mp-c/author
-sha: fef617845
-tree: 04b9bfb34c7756c3e552181b87d8dc2c35e5b8da
+sha: f1af504ab
+tree: 4ae161e0a77cc96d290e0cc6abaebb783a108cf8
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The setup reads line names every read, ones the caller lacks too.
 diff --git a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts b/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
 --- a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
-@@ -314,7 +314,7 @@
+@@ -322,7 +322,7 @@
  ] as const;
  
  export function setupReadsGuidance(names: ReadonlySet<string>): string {
@@ -50,14 +50,14 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts b/voc-da
 ## Red
 
 ```
-     × names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator) 9ms
+     × names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator) 5ms
  Test Files  1 failed (1)
       Tests  1 failed | 4 skipped (5)
  FAIL  src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator)
 AssertionError: expected '- What is set up and running: list_sc…' not to contain 'get_source_run'
 Expected: "get_source_run"
 Received: "- What is set up and running: list_scrapers (scrapers, app connectors, review pages), get_scraper_status (a scraper’s latest run), get_source_run (one run by execution_id), list_source_runs (when each source last ran by hand, whether one is running: no execution id needed; scheduled imports leave no run), list_import_runs (the recent import runs). Asked when something last ran or whether anything is running, read these before answering, and never ask the user for an execution id. Read them too before proposing a new source or import, and never set up again one that already exists."
- ❯ src/assistant/tools/guidance.mutation.test.ts:132:22
+ ❯ src/assistant/tools/guidance.mutation.test.ts:133:22
 ```
 
 The failure is the test's own expectation, shown above.
@@ -67,19 +67,19 @@ The failure is the test's own expectation, shown above.
 After `guidance.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator) 2ms
+ ✓ src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator) 1ms
  Test Files  1 passed (1)
       Tests  1 passed | 4 skipped (5)
 ```
 
 ```
- ✓ src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator) 2ms
+ ✓ src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator) 1ms
  Test Files  1 passed (1)
       Tests  1 passed | 4 skipped (5)
 ```
 
 ```
- ✓ src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator) 2ms
+ ✓ src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > names in the setup reads line only the reads the caller has (no get_source_run for a non-administrator) 1ms
  Test Files  1 passed (1)
       Tests  1 passed | 4 skipped (5)
 ```

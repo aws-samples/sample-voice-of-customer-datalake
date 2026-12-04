@@ -102,25 +102,32 @@ export function grantWorkspaceStatusAndCreatedAtReads(role: iam.IRole, workspace
   grantWorkspaceAttributeRead(role, workspacesTable, WORKSPACE_CREATED_AT_ATTRIBUTES);
 }
 
-/** The reads of a writer that checks a member's role and the workspace's status and nothing else (the assistant's
- *  stream Lambda: lambda/stream/src/assistant/session/workspace-member.ts at a run's start, workspace-status.ts before
- *  each session write): the status read's statement held to {@link ROLE_AND_STATUS_ATTRIBUTES}, never a workspace's
- *  name or slug nor a member's email. IAM cannot tell a `META` from a `MEMBER#` row (both are in `WS#{ws}`), so the
- *  code's projections pick the row's own. Returns the Lambda's `WORKSPACES_TABLE`. */
+/** The reads of a writer that checks a member's role and the workspace's status (the assistant's stream Lambda:
+ *  lambda/stream/src/assistant/session/workspace-member.ts at a run's start, workspace-status.ts before each session
+ *  write): this statement held to {@link ROLE_AND_STATUS_ATTRIBUTES}, never a workspace's name or slug nor a member's
+ *  email. A reader that also tells whether a workspace shares the deployment's data (the stream and the plan step,
+ *  {@link grantWorkspaceSharingReads}) holds the slug in a statement of its own beside this one. IAM cannot tell a
+ *  `META` from a `MEMBER#` row (both are in `WS#{ws}`), so the code's projections pick the row's own. Returns the
+ *  Lambda's `WORKSPACES_TABLE`. */
 export function grantWorkspaceRoleAndStatusReads(workspacesTable: dynamodb.ITable, role: iam.IRole): Record<string, string> {
   grantWorkspaceAttributeRead(role, workspacesTable, ROLE_AND_STATUS_ATTRIBUTES);
   return { WORKSPACES_TABLE: workspacesTable.tableName };
 }
 
-/** What the plan step reads of a workspace's `META` to tell whether it still shares the deployment's data (its slug:
- *  every workspace but default shares until the flip; LOCKSTEP with lambda/stream/src/plan-step/deployment-shared.ts
- *  `SLUG_READ_ATTRIBUTES`). Never its name or a member's email. */
-const PLAN_STEP_SLUG_ATTRIBUTES = ['pk', 'sk', 'slug'] as const;
+/** What the plan step and the chat stream read of a workspace's `META` to tell whether it still shares the
+ *  deployment's data (its slug: every workspace but default shares until the flip; LOCKSTEP with
+ *  lambda/stream/src/assistant/session/workspace-sharing.ts `SLUG_READ_ATTRIBUTES`). Never its name or a member's
+ *  email. */
+const WORKSPACE_SLUG_ATTRIBUTES = ['pk', 'sk', 'slug'] as const;
 
-/** The plan step's reads: {@link grantWorkspaceRoleAndStatusReads}, plus a statement of its own held to
- *  {@link PLAN_STEP_SLUG_ATTRIBUTES} (an automation create's refusal before the flip). Returns `WORKSPACES_TABLE`. */
-export function grantPlanStepWorkspaceReads(workspacesTable: dynamodb.ITable, role: iam.IRole): Record<string, string> {
-  grantWorkspaceAttributeRead(role, workspacesTable, PLAN_STEP_SLUG_ATTRIBUTES);
+/** A reader's role and status reads ({@link grantWorkspaceRoleAndStatusReads}) plus a statement of its own held to
+ *  {@link WORKSPACE_SLUG_ATTRIBUTES}, never merged into the first: the plan step (an automation create's refusal at
+ *  run time, 7.258.00) and the chat stream (a plan or a write the workspace refuses, before its card, 7.272.00). Like
+ *  every grant here it is held to `WS#*` (IAM cannot name the caller's workspace); the code reads a workspace's slug
+ *  only for the workspace a request names, and hands its callers a boolean, never the slug. Returns
+ *  `WORKSPACES_TABLE`. */
+export function grantWorkspaceSharingReads(workspacesTable: dynamodb.ITable, role: iam.IRole): Record<string, string> {
+  grantWorkspaceAttributeRead(role, workspacesTable, WORKSPACE_SLUG_ATTRIBUTES);
   return grantWorkspaceRoleAndStatusReads(workspacesTable, role);
 }
 

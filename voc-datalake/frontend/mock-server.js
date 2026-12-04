@@ -17,6 +17,7 @@ import {
 import { handleSourceRoutes } from './mock-sources.js';
 import { handleImportHistoryRoutes } from './mock-import-history.js';
 import { handleWebReviewMethodRoutes } from './mock-web-review-methods.js';
+import { planRunEvents } from './mock-assistant-plans.js';
 import { appReviewNameError, appSourcePlatform, pyStrip } from './mock-app-names.js';
 import { handleFormRoutes } from './mock-forms.js';
 import { SEED_FORMS as FORMS_V2_SEEDS, seedStats as formsV2SeedStats } from './mock-forms-seeds.js';
@@ -2924,7 +2925,7 @@ function mentionRoundEvents(page, mentions, question) {
   return [...starts, ...results];
 }
 
-function handleAssistantStream(body, res) {
+function handleAssistantStream(body, res, req) {
   const input = body && typeof body === 'object' ? body : {};
   const threadId = typeof input.threadId === 'string' ? input.threadId : nextMockId('thread');
   const runId = typeof input.runId === 'string' ? input.runId : nextMockId('run');
@@ -2945,9 +2946,13 @@ function handleAssistantStream(body, res) {
     return;
   }
   const outcomes = Array.isArray(input.resume) && input.resume.length > 0 ? resumeOutcomes(messages) : [];
+  // The owner's request as one plan: a card, or from a workspace that shares the deployment's data the server's
+  // sentence and no card (mock-assistant-plans.js).
+  const planned = outcomes.length > 0 ? null : planRunEvents(req, { mockCaller: MOCK_CALLER, mockUsers, mockSub },
+    lastUserText(messages), ids, { textEvents, toolCallEvents });
   const { events, outcome } = outcomes.length > 0
     ? resumeRunEvents(outcomes, ids)
-    : firstRunEvents(page, lastUserText(messages), ids);
+    : planned ?? firstRunEvents(page, lastUserText(messages), ids);
   const round = outcomes.length > 0 ? [] : mentionRoundEvents(page, input.forwardedProps && input.forwardedProps.mentions, lastUserText(messages));
   const usage = [{ provider: 'anthropic', model: ASSISTANT_MODEL, inputTokens: 1200, outputTokens: 80, totalTokens: 1280, cachedInputTokens: 900, cacheWriteInputTokens: 0 }];
   // A persona focus group replaces the model's own turn (runtime/focus-group.ts), on its project's page only.
@@ -4355,7 +4360,7 @@ const server = http.createServer((req, res) => {
 
   // Unified AI assistant: AG-UI SSE stream and per-user sessions.
   if (key === 'POST /chat/stream') {
-    collectJson(req, res, (body) => handleAssistantStream(body, res));
+    collectJson(req, res, (body) => handleAssistantStream(body, res, req));
     return;
   }
   const sessionMatch = url.pathname.match(/^\/chat\/conversations\/([^/]+)$/);

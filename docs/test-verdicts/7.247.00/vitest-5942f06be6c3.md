@@ -1,12 +1,12 @@
 ---
 item: 7.247.00
 test: voc-datalake/lambda/stream/src/assistant/tools/guidance.mutation.test.ts::buildToolGuidance > adds the setup reads line when list_scrapers is offered without the scrapers pack, and only then
-digest: 47a9905b10f3b9f172df9e088657269b4a530d2204ce7900490879428caa4389
+digest: c67990bacc571c9acf8c41a1029a0304dbd5d91da0fcde60f01c75a49d39fc1d
 verdict: ACCEPT
-evaluator: voc-eval/166
+evaluator: voc-eval/187
 author: voc-mp-c/author
-sha: fef617845
-tree: 04b9bfb34c7756c3e552181b87d8dc2c35e5b8da
+sha: f1af504ab
+tree: 4ae161e0a77cc96d290e0cc6abaebb783a108cf8
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The setup reads line is given on the scrapers page too.
 diff --git a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts b/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
 --- a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts
-@@ -335,7 +335,7 @@
+@@ -343,7 +343,7 @@
    // Only with the write it ends in: a view-only caller (project writes dropped) is never interviewed.
    if (names.has('update_product_context')) sections.push(PRODUCT_INTERVIEW_GUIDANCE);
    // The setup reads (the chat's PAGE_READ_TOOLS, or a thread tail's) on a page without the scrapers pack's guidance.
@@ -50,12 +50,12 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/tools/guidance.ts b/voc-da
 ## Red
 
 ```
-     × adds the setup reads line when list_scrapers is offered without the scrapers pack, and only then 9ms
+     × adds the setup reads line when list_scrapers is offered without the scrapers pack, and only then 4ms
  Test Files  1 failed (1)
       Tests  1 failed | 4 skipped (5)
  FAIL  src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > adds the setup reads line when list_scrapers is offered without the scrapers pack, and only then
-AssertionError: expected [ '## Tools', …(32) ] to not include '- What is set up and running: list_sc…'
- ❯ src/assistant/tools/guidance.mutation.test.ts:124:60
+AssertionError: expected [ '## Tools', …(33) ] to not include '- What is set up and running: list_sc…'
+ ❯ src/assistant/tools/guidance.mutation.test.ts:125:60
 ```
 
 The failure is the test's own expectation, shown above.
@@ -65,7 +65,7 @@ The failure is the test's own expectation, shown above.
 After `guidance.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > adds the setup reads line when list_scrapers is offered without the scrapers pack, and only then 3ms
+ ✓ src/assistant/tools/guidance.mutation.test.ts > buildToolGuidance > adds the setup reads line when list_scrapers is offered without the scrapers pack, and only then 2ms
  Test Files  1 passed (1)
       Tests  1 passed | 4 skipped (5)
 ```

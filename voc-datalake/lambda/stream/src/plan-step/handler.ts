@@ -30,7 +30,7 @@ import { getDefaultCatalogue } from '../assistant/tools/catalogue.js';
 import { createWorkspaceMembership } from '../assistant/session/workspace-member.js';
 import { functionNamesFromEnv, invokeDomainRoute } from '../assistant/tools/internal-api.js';
 import { PLAN_STEP_SURFACE, type PlanStepDeps } from './deps.js';
-import { createWorkspaceSharing } from './deployment-shared.js';
+import { createWorkspaceSharing } from '../assistant/session/workspace-sharing.js';
 import { lookupStoreApp } from '../tools/store-app-lookup.js';
 import type { PlanStepAnswer } from './event.js';
 import { runPlanStep } from './run-step.js';

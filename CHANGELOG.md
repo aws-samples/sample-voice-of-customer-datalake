@@ -18,6 +18,100 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.272.00] - 2026-12-04
+
+The assistant refuses, before its card, what a workspace that still shares the deployment's data refuses, by the
+server's own rule: a plan or a direct write that would land in the deployment's shared rows comes back as the server's
+sentence, said to the user, instead of a card the server would refuse after the plan's imports had run. Routing names
+every blocker, a failed lookup no longer stops a plan, and plan_catalogue offers web search only while it is on.
+
+### Changed
+
+- **The chat run reads whether its workspace shares the deployment's data** (`stream/src/assistant/runtime/run.ts`,
+  `assistant/session/workspace-sharing.ts`): once at the run's start, from the workspace's own
+  `META` slug by the server's rule (every workspace but default, until the flip; `workspaces_handler.py`
+  `deployment_shared`, LOCKSTEP), the read 7.258.00's plan step makes, now shared by both. It reads the workspace the
+  request names, a member's or one an entered platform admin is not a member of, whose answer is only a boolean. A
+  failed read, no reader or a malformed id (never read) counts as shared (fail closed). The run's tools see the answer
+  (`workspaceSharesDeployment`).
+- **Refused before the card in such a workspace** (`assistant/plan/workspace-plan-rules.ts`): a plan step of
+  `create_project`, `create_agent`, `create_workflow` or `duplicate_workflow` (propose_plan's check), and the direct
+  writes of those and of `create_participant_list` and `add_participants` (the run's tool calls). Each comes back to
+  the model as the server's sentence ("Projects, people and agents are shared across the deployment until workspaces
+  are switched on: do this outside a workspace or in the default workspace.") with what to tell the user. A plan
+  step's agent run, enable or run cancel (`run_agent`, `enable_agent`, `cancel_agent_run`) is refused in any
+  workspace, the default one included, as the agents API answers them (409 `runs_not_in_workspace`; 7.254.00's rule,
+  now for these writes too), with its own reason (agents run outside workspaces only), never "do this in the default
+  workspace". A direct agent write is not refused: it goes to its card, whose executor calls the agents API in the
+  deployment's scope (`frontend/src/api/agentsApi.ts` sends no `X-Workspace-Id`), which accepts it. When a plan has
+  both kinds, each step carries its own. The server's refusals stand behind the project create and the
+  participant writes (the 400 `shared_until_switched_on`) and an agent run (the agents API's 409), and 7.258.00's
+  plan-step refusal behind a plan's automation creates; a direct `create_agent`, `create_workflow` or
+  `duplicate_workflow` has none of its own (the follow-up below).
+- **Routing names every blocker** (`assistant/tools/guidance.ts`): when the agent route does not fit, the assistant
+  names each condition that fails (e.g. both no agent for the workflow and no agent run in a workspace).
+- **A failed plan_lookup no longer stops a plan** (the guidance): the assistant quotes the error, says what the plan
+  assumes, puts that in the title of the step it shapes (the plan card shows it), and still proposes the plan; it asks
+  only for a fact the plan cannot be written without, such as an id. A refusal that names the workspace is not a
+  failed lookup: it says what cannot happen there.
+- **plan_catalogue lists `web_search` only while web search is on** (`assistant/tools/server/plan.ts`), and the run's
+  tools see the web search it offers, asked for AND configured (run.ts), as the chat's own toolset already did:
+  plan_lookup refused web_search while it was off, so the catalogue invited a lookup bound to fail.
+- **IAM** (`lib/utils/workspace-resolution-grants.ts` `grantWorkspaceSharingReads`,
+  `lib/stacks/api-assistant-lambdas.ts`): the chat stream gains 7.258.00's slug read, a GetItem of a workspace's
+  `META` held to `pk`, `sk` and `slug`, a statement of its own beside its role-and-status read, never merged into it.
+  Load: one GetItem per chat run in a workspace (on the `WS#{ws}` partition the membership check reads); none outside
+  one.
+- **The stream tells the user itself** (`assistant/runtime/tool-calls.ts`; the amend after the Mac's live check, where
+  the model proposed a reduced card and streamed no text): when the workspace refuses a write for sharing the
+  deployment's data (a direct write, or propose_plan's errors naming the server's sentence), the stream emits the
+  server's sentence as an assistant message of its own, once per run, whatever the model writes. A later card of the
+  same run, accepted only with no refused write, carries the same notice ahead of its summary.
+- The dev mock's scripted assistant answers the owner's request with a plan card, or from a sharing workspace with the
+  stream's notice and a reduced card with no refused write that carries it (`frontend/mock-assistant-plans.js`).
+  `docs/assistant-plan-mode.md` and `docs/multi-workspace.md` say so.
+
+### Fixed
+
+- **The chat's agent reads read the agents API's own answers** (`assistant/tools/server/agents.ts`): every listing
+  there answers `items` (`list_agents` `{items, count}`, the runs `{items, next_cursor}`, the events
+  `{items, next_after}`), while list_agents, list_agent_runs and get_agent_run read `agents`, `runs` and `events`, so
+  each answered nothing, in a workspace and outside one (live: `{"count":0}` while the deployment had 4 agents, so no
+  request could name one and the route to an agent never fit). Their tests and the eval account faked the same wrong
+  shape (`new-server-tools.test.ts`, `evals/account.ts`), now the API's.
+
+### Tests
+
+- Red on 7.266.00's base (13c9b42a2) at their own assertions, then green: the rule's cases and propose_plan's refusal
+  on the shared fixtures (`workspace-plan-rules.test.ts`), the run's sharing answer and a direct `create_project`
+  refused before its card, or carded where the workspace has its own data (`run.workspace-sharing.test.ts`), the run's
+  web search (`run.web-search.test.ts`), the catalogue with web search off and on (`plan.test.ts`), and the guidance
+  (`guidance-lookup-errors.test.ts`, `guidance-agent-route.test.ts`); the pinned guidance text and the chat stream's
+  IAM statements updated (`guidance.mutation.test.ts`, `lib/stacks/api-stack-jobs.test.ts`). The mock's script
+  (`scripts/mock-assistant-plans.test.mjs`) and a mock e2e (`assistant-workspace-plan.spec.ts`: a plan card outside a
+  workspace, the server's sentence and no card in Acme Outfitters).
+- The amend's, red on the parked tree at their own assertions (for the evaluator to run): the agents listings over the
+  API's shapes (`agents-listings.test.ts`), and the stream's notice and a later card carrying it, none in a workspace
+  with its own data (`run.workspace-notice.test.ts`); the mock's script and the spec now pin the notice always and no
+  refused write on any card. The evaluator found "once per run" not pinned (each case meets one refusal): a case with
+  two refused proposals in one run follows.
+- Checked live on b- (2026-12-04 04:51 UTC, run tags live-7272b and live-7272c) at this release's code: in a workspace
+  that shares the deployment's data, the server's sentence streamed once and no card; at deployment level the
+  categories-first question; on the Agents page, list_agents found the deployment's 4 agents and a direct run went to
+  its card (not approved).
+
+### Follow-ups
+
+- The SPA's own plan card re-check (PlanProblems) cannot see the workspace's sharing; a plan created another way than
+  the chat still meets the server's refusal at its step.
+- A direct automation create (`create_agent`, `create_workflow`, `duplicate_workflow`) from a sharing workspace is
+  refused by the stream and, for `create_agent`, the web app, but not by the agents API: the server's own refusal (a
+  header naming the origin workspace on those calls, 7.258.00's "the other way") is still to come.
+- The import steps' example title ("Import every configured review page") reads oddly for app connectors (live: "Import
+  every configured review page: App Store (iOS)"); the guidance could name each kind's own.
+
+Tenets touched: 4, 6, D8 (TENETS.md).
+
 ## [7.271.00] - 2026-12-04
 
 7.268.00's (3h-S9) review follow-ups, tests only: a stale claim's pin is pinned as the one 404, and the S9 tests that

@@ -83,7 +83,8 @@ function listAgentsTool(deps: ToolDeps): ServerToolDefinition {
   );
   return serverTool('list_agents', 'agents', spec, async (input, ctx) => {
     parseToolInput(noInput, input);
-    const agents = recordsAt(await getter(deps, ctx)('/agents', '/agents'), 'agents');
+    // The agents API answers every listing as `items` (agents_handler.py list_agents, list_runs, list_events).
+    const agents = recordsAt(await getter(deps, ctx)('/agents', '/agents'), 'items');
     return { content: jsonResult({ count: agents.length, agents: agents.map((agent) => pick(agent, AGENT_LIST_FIELDS, 300)) }) };
   });
 }
@@ -147,7 +148,7 @@ function listAgentRunsTool(deps: ToolDeps): ServerToolDefinition {
     const agentId = resolveId(args.agent_id, ctx.page.agentId, 'agent_id');
     const limit = args.limit ?? DEFAULT_RUNS;
     const body = await getter(deps, ctx)(`/agents/${seg(agentId)}/runs`, '/agents/{id}/runs', { id: agentId }, { limit });
-    const runs = recordsAt(body, 'runs').slice(0, limit);
+    const runs = recordsAt(body, 'items').slice(0, limit);
     return { content: jsonResult({ agent_id: agentId, returned: runs.length, runs: runs.map((run) => pick(run, RUN_FIELDS, 500)) }) };
   });
 }
@@ -177,7 +178,7 @@ function getAgentRunTool(deps: ToolDeps): ServerToolDefinition {
         ? get(`${base}/events`, '/agents/{id}/runs/{run_id}/events', params, { after: args.after })
         : Promise.resolve(),
     ]);
-    const events = eventsBody === undefined ? undefined : recordsAt(eventsBody, 'events').slice(0, MAX_EVENTS);
+    const events = eventsBody === undefined ? undefined : recordsAt(eventsBody, 'items').slice(0, MAX_EVENTS);
     return {
       content: jsonResult({
         run: pick(unwrapRecord(runBody, 'run', 'agent run'), RUN_FIELDS, 1000),

@@ -206,21 +206,22 @@ describe('ChatStream (AI assistant) delegation', () => {
   // membership without a platform admin's entry (session/workspace-member.ts; api/chat_handler.py, elevate=False).
   // The read is 7.14.00's attribute-limited one, refused when it names none: the resolver's attributes for the chat
   // routes; for the stream (since 7.25.00, which reads META's status again before each session write) the role and the
-  // status alone, the attributes session/workspace-member.ts and session/workspace-status.ts project.
+  // status, the attributes session/workspace-member.ts and session/workspace-status.ts project, and since 7.272.00 a
+  // statement of its own for META's slug (session/workspace-sharing.ts), never merged into the first.
   it.each([
-    ['ChatStreamApi', ['pk', 'sk', 'role', 'status']],
-    ['ChatApi', ['pk', 'sk', 'role', 'status', 'name', 'slug']],
-  ])('%s reads only membership rows of voc-workspaces and writes nothing there', (prefix, attributes) => {
+    ['ChatStreamApi', [['pk', 'sk', 'slug'], ['pk', 'sk', 'role', 'status']]],
+    ['ChatApi', [['pk', 'sk', 'role', 'status', 'name', 'slug']]],
+  ])('%s reads only membership rows of voc-workspaces and writes nothing there', (prefix, attributeLists) => {
     const fn = byLogicalPrefix(functions(), prefix);
     const onWorkspaces = chatGrants(fn).filter((statement) => JSON.stringify(statement.Resource).includes('Workspaces'));
-    expect(onWorkspaces.map((statement) => ({ actions: actionsOf(statement), condition: statement.Condition }))).toStrictEqual([
-      { actions: ['dynamodb:GetItem'], condition: {
+    expect(onWorkspaces.map((statement) => ({ actions: actionsOf(statement), condition: statement.Condition }))).toStrictEqual(
+      attributeLists.map((attributes) => ({ actions: ['dynamodb:GetItem'], condition: {
         'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*'] },
         'ForAllValues:StringEquals': { 'dynamodb:Attributes': attributes },
         StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
         Null: { 'dynamodb:Attributes': 'false' },
-      } },
-    ]);
+      } })),
+    );
     expect(JSON.stringify(fn.properties.Environment.Variables.WORKSPACES_TABLE)).toMatch(/Workspaces/);
   });
 

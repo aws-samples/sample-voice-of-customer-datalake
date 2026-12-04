@@ -1,4 +1,5 @@
-"""The plan step's copy of the refusal before the flip (lambda/stream/src/plan-step/deployment-shared.ts): a plan's
+"""The plan step's copy of the refusal before the flip (lambda/stream/src/plan-step/deployment-shared.ts, its rule
+and read in assistant/session/workspace-sharing.ts since 7.272.00, which the chat run reads too): a plan's
 ``create_agent``, ``create_workflow`` and ``duplicate_workflow`` call the agents API without the workspace header, so
 the server cannot refuse them and the plan step does, by the server's rule (api/workspaces_handler.py
 ``deployment_shared``). The copy's constants are held here to the server's flip, default slug and sentence, and its
@@ -13,7 +14,9 @@ from shared import project_request_scope
 from shared.project_request_scope import SHARED_UNTIL_SWITCHED
 from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG
 
-PLAN_STEP_RULE = Path(__file__).resolve().parents[2] / 'stream/src/plan-step/deployment-shared.ts'
+# The rule and its read live in assistant/session/workspace-sharing.ts since 7.272.00 (the plan step and the chat run
+# read one copy).
+PLAN_STEP_RULE = Path(__file__).resolve().parents[2] / 'stream/src/assistant/session/workspace-sharing.ts'
 GRANTS = Path(__file__).resolve().parents[3] / 'lib/utils/workspace-resolution-grants.ts'
 
 
@@ -42,4 +45,4 @@ def test_its_sentence_is_the_servers():
 
 def test_its_read_is_exactly_what_its_grant_allows():
     read = _attributes(PLAN_STEP_RULE.read_text('utf-8'), 'SLUG_READ_ATTRIBUTES')
-    assert read == _attributes(GRANTS.read_text('utf-8'), 'PLAN_STEP_SLUG_ATTRIBUTES') == ['pk', 'sk', 'slug']
+    assert read == _attributes(GRANTS.read_text('utf-8'), 'WORKSPACE_SLUG_ATTRIBUTES') == ['pk', 'sk', 'slug']

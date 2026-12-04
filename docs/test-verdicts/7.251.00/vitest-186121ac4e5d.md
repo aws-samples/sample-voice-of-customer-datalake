@@ -1,12 +1,12 @@
 ---
 item: 7.251.00
 test: voc-datalake/lambda/stream/src/assistant/tools/server/plan.test.ts::plan_catalogue > tells the planner the jobs cap and which writes count toward it
-digest: 3017194160931f8257c13e8f35d6b3473fb4c3a2b51771f19991dd466f7da7cd
+digest: beeb984a3bcdc854d5e5a4f6ba2e1f216975df753add8953f7d7b4bca64f3ef2
 verdict: ACCEPT
-evaluator: voc-eval/163
+evaluator: voc-eval/187
 author: voc-mp-e/author
-sha: 5341ee683
-tree: 1f9ae2d1680fd6bf5278ff53701b46763b97eb15
+sha: f1af504ab
+tree: 4ae161e0a77cc96d290e0cc6abaebb783a108cf8
 checks:
   tests_item: true
   real_path: true
@@ -36,10 +36,10 @@ The plan catalogue does not tell the planner the jobs cap.
 diff --git a/voc-datalake/lambda/stream/src/assistant/tools/server/plan.ts b/voc-datalake/lambda/stream/src/assistant/tools/server/plan.ts
 --- a/voc-datalake/lambda/stream/src/assistant/tools/server/plan.ts
 +++ b/voc-datalake/lambda/stream/src/assistant/tools/server/plan.ts
-@@ -79,7 +79,6 @@
-     + 'every one shown to the user and approved as written); it produces choice, feature_idea, custom_instructions, reason, '
+@@ -131,7 +131,6 @@
      + 'and {{sN.feature_idea}} may fill only generate_document.feature_idea, {{sN.custom_instructions}} only '
      + 'generate_personas.custom_instructions (the picked candidate\u2019s own text, never the model\u2019s).',
+   `${CHOOSING_EXAMPLE_LABEL}${JSON.stringify(CHOOSING_EXAMPLE)}`,
 -  `At most ${PLAN_LIMITS.jobs} write steps that start a background job (${JOB_TOOLS.join(', ')}): a plan with more is refused.`,
    `At most ${PLAN_LIMITS.steps} steps. Arg values: literals (shown to the user and approved as-is), "{{s2.project_id}}" `
      + '(an output of a step this one runs after), or "{{free}}" (only on a free: field; written at run time).',
@@ -49,11 +49,11 @@ diff --git a/voc-datalake/lambda/stream/src/assistant/tools/server/plan.ts b/voc
 ## Red
 
 ```
-     × tells the planner the jobs cap and which writes count toward it 6ms
+     × tells the planner the jobs cap and which writes count toward it 7ms
  Test Files  1 failed (1)
-      Tests  1 failed | 15 skipped (16)
+      Tests  1 failed | 16 skipped (17)
  FAIL  src/assistant/tools/server/plan.test.ts > plan_catalogue > tells the planner the jobs cap and which writes count toward it
-AssertionError: expected [ …(117) ] to include 'At most 6 write steps that start a ba…'
+AssertionError: expected [ …(118) ] to include 'At most 6 write steps that start a ba…'
  ❯ src/assistant/tools/server/plan.test.ts:23:32
 ```
 
@@ -66,19 +66,19 @@ After `plan.ts` was copied back and compared byte-identical to the staged file:
 ```
  ✓ src/assistant/tools/server/plan.test.ts > plan_catalogue > tells the planner the jobs cap and which writes count toward it 4ms
  Test Files  1 passed (1)
-      Tests  1 passed | 15 skipped (16)
+      Tests  1 passed | 16 skipped (17)
 ```
 
 ```
  ✓ src/assistant/tools/server/plan.test.ts > plan_catalogue > tells the planner the jobs cap and which writes count toward it 3ms
  Test Files  1 passed (1)
-      Tests  1 passed | 15 skipped (16)
+      Tests  1 passed | 16 skipped (17)
 ```
 
 ```
  ✓ src/assistant/tools/server/plan.test.ts > plan_catalogue > tells the planner the jobs cap and which writes count toward it 4ms
  Test Files  1 passed (1)
-      Tests  1 passed | 15 skipped (16)
+      Tests  1 passed | 16 skipped (17)
 ```
 
 ## Reasons

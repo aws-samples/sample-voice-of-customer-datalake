@@ -86,4 +86,6 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   // 7.268.00, 3h-S9: a token made in a workspace pins only that workspace's projects (the mock's two workspaces; mock
   // only).
   'connect-pin-workspace',
+  // 7.272.00: the owner's request from a workspace that shares the deployment's data gets no plan card (mock only).
+  'assistant-workspace-plan',
 ]

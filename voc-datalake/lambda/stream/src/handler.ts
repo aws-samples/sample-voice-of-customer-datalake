@@ -26,6 +26,7 @@ import { createMemoryRecall } from './assistant/runtime/memory-recall.js';
 import { getInternalApiInvoker } from './assistant/tools/internal-api.js';
 import { createDynamoSessionStore } from './assistant/session/store.js';
 import { createWorkspaceMembership } from './assistant/session/workspace-member.js';
+import { createWorkspaceSharing } from './assistant/session/workspace-sharing.js';
 import { createWorkspaceStatusCheck } from './assistant/session/workspace-status.js';
 import { createRealtimePublisher } from './lib/realtime-publish.js';
 import { createPersonaRound } from './assistant/runtime/persona-round.js';
@@ -55,6 +56,8 @@ const deps: RuntimeDeps = {
   // The assistant is the "chat" AI surface of the admin model picker.
   resolveModel: () => resolveModelOverride(docClient, AGGREGATES_TABLE, 'chat'),
   webSearchConfigured: isWebSearchConfigured,
+  // Whether a run's workspace still shares the deployment's data (its META slug, the server's rule; 7.272.00).
+  ...(WORKSPACES_TABLE ? { workspaceSharing: createWorkspaceSharing(docClient, WORKSPACES_TABLE) } : {}),
   recallMemory: createMemoryRecall(getInternalApiInvoker()),
   loadCompanyBrief: createCompanyBriefLoader(getInternalApiInvoker()),
   loadCategoryRestriction: createCategoryRestrictionLoader(getInternalApiInvoker()),

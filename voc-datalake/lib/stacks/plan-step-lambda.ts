@@ -43,7 +43,7 @@ import {
 } from '../utils/function-names';
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { grantInvokeByName, workerRole } from '../utils/worker-lambda';
-import { grantPlanStepWorkspaceReads } from '../utils/workspace-resolution-grants';
+import { grantWorkspaceSharingReads } from '../utils/workspace-resolution-grants';
 
 const STREAM_ROOT = path.join(__dirname, '../../lambda/stream');
 
@@ -88,7 +88,7 @@ export function createPlanStepFunction(scope: Construct, props: PlanStepProps): 
   // (session/workspace-member.ts), so search_feedback and get_source_run read a workspace's rows only for a member.
   // And the workspace's slug, held to pk, sk and slug: whether it still shares the deployment's data, read before a
   // plan's automation create (plan-step/deployment-shared.ts).
-  const workspaceEnv = grantPlanStepWorkspaceReads(workspacesTable, role);
+  const workspaceEnv = grantWorkspaceSharingReads(workspacesTable, role);
   kmsKey.grantDecrypt(role);
   grantClaudeModels(role, 'stream');
   const delegates = Object.fromEntries(

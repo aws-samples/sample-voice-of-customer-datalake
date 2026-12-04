@@ -22,7 +22,7 @@ import {
 import { PII_REDACTION_ENV, piiDetectionStatement } from '../utils/pii-redaction';
 import { appVersion } from '../utils/connector-version';
 import {
-  grantRequestWorkspace, grantWorkspaceMembershipReads, grantWorkspaceResolution, grantWorkspaceRoleAndStatusReads,
+  grantRequestWorkspace, grantWorkspaceMembershipReads, grantWorkspaceResolution, grantWorkspaceSharingReads,
 } from '../utils/workspace-resolution-grants';
 import type { ApiStackContext } from './api-context';
 import { WORKSPACE_ID_PATTERN, WORKSPACE_MEMORY_IMPORTS_PREFIX } from './core-buckets';
@@ -551,9 +551,11 @@ export function createAssistantLambdas(
   // their MEMBER# row and the workspace's META, no platform-admin entry, so only these reads; the code builds every
   // key from the verified sub and that workspace). Since 7.25.00 each session write inside a workspace first reads
   // its META's status again (session/workspace-status.ts: a deleting workspace gets no row). Held to the role and
-  // the status alone (no name or slug: the stream reads neither).
+  // the status, and since 7.272.00 a statement of its own for the META's slug (session/workspace-sharing.ts: whether
+  // the workspace still shares the deployment's data, the server's rule, read once per run in a workspace). Never a
+  // name or a member's email.
   if (chatStreamLambda.role === undefined) throw new Error('The chat stream Lambda has no role');
-  for (const [name, value] of Object.entries(grantWorkspaceRoleAndStatusReads(ctx.props.workspacesTable, chatStreamLambda.role))) {
+  for (const [name, value] of Object.entries(grantWorkspaceSharingReads(ctx.props.workspacesTable, chatStreamLambda.role))) {
     chatStreamLambda.addEnvironment(name, value);
   }
   // No projects-table grant: the assistant is read-only server-side and

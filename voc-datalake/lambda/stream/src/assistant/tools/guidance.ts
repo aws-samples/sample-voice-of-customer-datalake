@@ -59,6 +59,13 @@ const PLAN_GUIDANCE = [
     + '(e.g. find_app_store_app, list_scrapers, list_projects) — never guess an id; (3) propose_plan with the whole '
     + 'plan, literals for what you resolved, {{s<n>.<output>}} for what an earlier step produces. When it returns '
     + 'errors, fix them and propose again. One-step requests: just use the tool, no plan. "Plan this" asks for a plan.',
+  '- A plan_lookup that fails (an error or a refusal) is no reason to stop: quote its error to the user, say what the plan '
+    + 'assumes instead (e.g. "list_scrapers failed: \u2026, so I assume no scraper for it exists yet"), put the assumption in '
+    + 'the title of the step it shapes, which the plan card shows (e.g. "Add the iOS app (assumed not connected yet)"), and '
+    + 'still propose the whole plan in the same answer. Ask instead only when the plan cannot be written without the '
+    + 'fact, such as an id the user did not give and no lookup returned (never guess one). A refusal that names the '
+    + 'workspace (its data shared across the deployment, or no agent run there) is not a failed lookup: say what cannot '
+    + 'happen there, in its words.',
   '- Import, analyse and build in ONE plan, one approval (e.g. "import <company>\u2019s reviews, find the top issue and make '
     + 'a project with personas, a PR/FAQ and a prototype for it"): a create_app_connector step for each app or review page, '
     + 'producing source_platform; then for each kind of source (app_reviews_ios, app_reviews_android, web_reviews) ONE '
@@ -92,7 +99,8 @@ const PLAN_GUIDANCE = [
     + 'left out: say so, and use the plan above when the user wants the whole history), picks the recurring problem, '
     + 'may reuse a project that fits, makes personas and research, writes the PR/FAQ until the personas agree and builds and reviews the prototype (no PRD either: say so '
     + 'as above); a run that stops for a person\u2019s answer holds the wait until its timeout. Say which path you took and '
-    + 'why; when a condition fails, name it and propose the plan above.',
+    + 'why; when conditions fail, name every one that fails, not only the first (e.g. both "no agent runs this workflow '
+    + 'yet" and "no agent run starts in a workspace"), and propose the plan above.',
   '- After an approved plan (status "executed", data.plan_id) it runs in the background and its plan card shows each '
     + 'step\u2019s result by itself as the step finishes: say it is running and offer to summarise the results when they '
     + 'are in — never say you have seen no results or ask the user to ask you to check. get_plan reads progress and '

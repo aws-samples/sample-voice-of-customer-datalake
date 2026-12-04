@@ -50,6 +50,11 @@ describe('the route to an agent', () => {
 
   it('says what the agent makes, no PRD included, and which path was taken and why', () => {
     expect(route).toContain('builds and reviews the prototype (no PRD either: say so as above)');
-    expect(route).toContain('Say which path you took and why; when a condition fails, name it and propose the plan above.');
+    expect(route).toContain('Say which path you took and why;');
+  });
+
+  it('names every condition that fails, not only the first, then proposes the plan without the agent', () => {
+    expect(route).toContain('when conditions fail, name every one that fails, not only the first');
+    expect(route).toContain('"no agent run starts in a workspace"), and propose the plan above.');
   });
 });

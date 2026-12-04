@@ -1,12 +1,12 @@
 ---
 item: 7.258.00
 test: voc-datalake/lambda/stream/src/plan-step/deployment-shared.test.ts::a plan's automation create from a workspace that still shares the deployment's data > a workspace the approver may not enter is refused as not found, nothing read of it or sent
-digest: cd153b31b28fa0b377cfc7a10ed704165defe7ee6152f21fa0da130214b298b4
+digest: bd8716ee676fc73d50b2361e796c82616b5ad0a729ae04d60152b7d395040b5d
 verdict: ACCEPT
-evaluator: voc-eval/177
+evaluator: voc-eval/187
 author: voc-mp-d/author
-sha: afecde9ef
-tree: f7e97a505745dfb45bbfcd2b60ff449cd15df39e
+sha: f1af504ab
+tree: 4ae161e0a77cc96d290e0cc6abaebb783a108cf8
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A workspace the approver may not enter is not refused.
 diff --git a/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts b/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts
 --- a/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts
 +++ b/voc-datalake/lambda/stream/src/plan-step/deployment-shared.ts
-@@ -86,7 +86,7 @@
+@@ -47,7 +47,7 @@
    if (!DEPLOYMENT_AUTOMATION_CREATES.has(tool)) return undefined;
    const scope = await verifyReadScope(deps.membership, claims);
    if (scope.kind === 'deployment') return undefined;
@@ -87,7 +87,7 @@ After `deployment-shared.ts` was copied back and compared byte-identical to the 
 ```
 
 ```
- ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > a workspace the approver may not enter is refused as not found, nothing read of it or sent 9ms
+ ✓ src/plan-step/deployment-shared.test.ts > a plan's automation create from a workspace that still shares the deployment's data > a workspace the approver may not enter is refused as not found, nothing read of it or sent 8ms
  Test Files  1 passed (1)
       Tests  1 passed | 22 skipped (23)
 ```
