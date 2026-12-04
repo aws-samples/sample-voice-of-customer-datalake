@@ -18,6 +18,32 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.283.00] - 2026-12-04
+
+Tooling only: 7.279.00's skill-rule test checks each of the shipped bundle's two copies of the mapper's skill.
+
+### Tests
+
+- `lambda/engineering/runtime/test/test_engineering_kb_findings.py`
+  `test_1_the_mappers_skill_gives_a_worked_example_only_as_the_cited_lines_show_it` searched the whole bundle as one
+  string, so it passed while either copy held the rule: voc-eval could not record it (no one-place break reddened it).
+  It now asserts that SKILL.md, the mapper agent's `skill.instructions` and the mapper skill source's `text` in
+  `lambda/shared/orchestration_bundle.json` each hold it. Removing the rule from either copy alone turns it red
+  (checked in memory).
+- The test file's digest covers the whole file, so its five accepted 7.279.00 tests (the two test_2s of write_notes and
+  the store, both test_3s, and the six-digit test) move with it: voc-eval re-records them. test_1 was never accepted.
+- 7.279.01's registry title says "7.279.00's write_notes", as its CHANGELOG does (it said 7.277.00, from before the
+  renumber at landing).
+
+### Upgrade notes
+
+- None. No code, route, permission, table or setting changes: one test changed, the registry, this entry, the version
+  and the regenerated baseline.
+
+### Tenet check
+
+- 1-7 and D1-D8 untouched: a test only. **What it is not:** no change to the skill or the bundle.
+
 ## [7.282.00] - 2026-12-04
 
 The e2e test users' chat runs on the deployment's chat model (Sonnet 5.5 by default), not the forced Haiku 5.5, so a

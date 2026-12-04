@@ -25,14 +25,20 @@ WORKED_EXAMPLE_RULE = ('- A worked example (an input and what it gives) is writt
                        "test's assertion, a docstring): never work one out yourself.")
 
 
-def test_1_the_mappers_skill_gives_a_worked_example_only_as_the_cited_lines_show_it() -> None:
-    def flat(text: str) -> str:   # (the skill wraps its lines; the bundle holds them as JSON strings)
-        return ' '.join(text.replace('\\n', ' ').split())
+def _mapper_copies(bundle: dict[str, Any]) -> list[str]:
+    """The shipped bundle's two copies of the mapper's skill: the agent's instructions and the skill source's text."""
+    agent = next(item for item in bundle['agents'] if item['id'] == 'mapper')
+    source = next(item for item in bundle['sources'] if item['kind'] == 'skill' and item['id'] == 'mapper')
+    return [agent['skill']['instructions'], source['text']]
 
-    skill = flat((DATALAKE / 'templates/orchestration/agents/mapper/SKILL.md').read_text())
-    shipped = flat(json.dumps(json.loads((DATALAKE / 'lambda/shared/orchestration_bundle.json').read_text())))
-    rule = flat(WORKED_EXAMPLE_RULE)
-    assert (rule in skill, flat(json.dumps(rule)[1:-1]) in shipped) == (True, True)
+
+def test_1_the_mappers_skill_gives_a_worked_example_only_as_the_cited_lines_show_it() -> None:
+    def flat(text: str) -> str:   # (the skill wraps its lines)
+        return ' '.join(text.split())
+
+    skill = (DATALAKE / 'templates/orchestration/agents/mapper/SKILL.md').read_text()
+    shipped = _mapper_copies(json.loads((DATALAKE / 'lambda/shared/orchestration_bundle.json').read_text()))
+    assert [flat(WORKED_EXAMPLE_RULE) in flat(text) for text in [skill, *shipped]] == [True, True, True]
 
 
 def test_2_write_notes_refuses_a_note_without_a_subject_and_writes_one_with(tmp_path: Path) -> None:

@@ -16117,19 +16117,19 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_1_the_mappers_skill_gives_a_worked_example_only_as_the_cited_lines_show_it",
           "written_by": "voc-mp-c/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "5bad79f673cb4f8fcd21a7b3b295060e958ac24769fd946b74af1b088ab58dc5",
-          "verdict": null,
+          "accepted_by": "voc-eval/203",
+          "accepted_at": "beef518c6",
+          "digest": "c776afcb47f2ffa7540198c77286cc8d878601aed1b5e5b34e443bbc61259a4a",
+          "verdict": "docs/test-verdicts/7.279.00/pytest-47ac1a443d05.md",
           "rejections": []
         },
         {
           "runner": "pytest",
           "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_2_write_notes_refuses_a_note_without_a_subject_and_writes_one_with",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/198",
-          "accepted_at": "8a248978c",
-          "digest": "5bad79f673cb4f8fcd21a7b3b295060e958ac24769fd946b74af1b088ab58dc5",
+          "accepted_by": "voc-eval/203",
+          "accepted_at": "beef518c6",
+          "digest": "c776afcb47f2ffa7540198c77286cc8d878601aed1b5e5b34e443bbc61259a4a",
           "verdict": "docs/test-verdicts/7.279.00/pytest-6aaa4ab459de.md",
           "rejections": []
         },
@@ -16137,9 +16137,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_2_the_harness_keeps_no_subject_the_knowledge_store_drops",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/198",
-          "accepted_at": "8a248978c",
-          "digest": "5bad79f673cb4f8fcd21a7b3b295060e958ac24769fd946b74af1b088ab58dc5",
+          "accepted_by": "voc-eval/203",
+          "accepted_at": "beef518c6",
+          "digest": "c776afcb47f2ffa7540198c77286cc8d878601aed1b5e5b34e443bbc61259a4a",
           "verdict": "docs/test-verdicts/7.279.00/pytest-7eb686b41412.md",
           "rejections": []
         },
@@ -16147,9 +16147,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_3_write_tenets_refuses_a_summary_naming_a_commit_that_is_not_the_runs",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/198",
-          "accepted_at": "8a248978c",
-          "digest": "5bad79f673cb4f8fcd21a7b3b295060e958ac24769fd946b74af1b088ab58dc5",
+          "accepted_by": "voc-eval/203",
+          "accepted_at": "beef518c6",
+          "digest": "c776afcb47f2ffa7540198c77286cc8d878601aed1b5e5b34e443bbc61259a4a",
           "verdict": "docs/test-verdicts/7.279.00/pytest-b9df4bba1d7c.md",
           "rejections": []
         },
@@ -16157,9 +16157,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_3_a_commit_is_foreign_unless_the_runs_commit_starts_with_it",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/198",
-          "accepted_at": "8a248978c",
-          "digest": "5bad79f673cb4f8fcd21a7b3b295060e958ac24769fd946b74af1b088ab58dc5",
+          "accepted_by": "voc-eval/203",
+          "accepted_at": "beef518c6",
+          "digest": "c776afcb47f2ffa7540198c77286cc8d878601aed1b5e5b34e443bbc61259a4a",
           "verdict": "docs/test-verdicts/7.279.00/pytest-8efd6a604526.md",
           "rejections": []
         },
@@ -16167,9 +16167,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_2_the_harness_keeps_six_digits_and_eighty_characters_and_refuses_seven_digits",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/198",
-          "accepted_at": "8a248978c",
-          "digest": "5bad79f673cb4f8fcd21a7b3b295060e958ac24769fd946b74af1b088ab58dc5",
+          "accepted_by": "voc-eval/203",
+          "accepted_at": "beef518c6",
+          "digest": "c776afcb47f2ffa7540198c77286cc8d878601aed1b5e5b34e443bbc61259a4a",
           "verdict": "docs/test-verdicts/7.279.00/pytest-93aaa5e07d2e.md",
           "rejections": []
         }
@@ -16182,7 +16182,7 @@
       "aliases": [
         "7.279.1"
       ],
-      "title": "Tooling only: one test pins the digit limit 7.277.00's write_notes holds to.",
+      "title": "Tooling only: one test pins the digit limit 7.279.00's write_notes holds to.",
       "source": {
         "changelog": "7.279.01",
         "doc": null
@@ -16346,6 +16346,29 @@
         "proposed_by": "voc-lead-3h/b4wland",
         "reviewed_by": "voc-eval/202",
         "reviewed_at": "87d34be8c"
+      }
+    },
+    {
+      "id": "7.283.00",
+      "aliases": [
+        "7.283.0"
+      ],
+      "title": "Tooling only: 7.279.00's skill-rule test checks each of the shipped bundle's two copies of the mapper's skill.",
+      "source": {
+        "changelog": "7.283.00",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Tests and records only: test_engineering_kb_findings.py's test_1 (registered under 7.279.00) checks each of the shipped bundle's two copies of the mapper's skill, and 7.279.01's registry title names 7.279.00. No production code, skill, bundle, route, stack or stored data changes, in any layer.",
+        "proposed_by": "voc-lead-3h/b4wland",
+        "reviewed_by": "voc-eval/203",
+        "reviewed_at": "beef518c6"
       }
     }
   ]

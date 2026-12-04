@@ -1,12 +1,12 @@
 ---
 item: 7.279.00
 test: voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_2_write_notes_refuses_a_note_without_a_subject_and_writes_one_with
-digest: 5bad79f673cb4f8fcd21a7b3b295060e958ac24769fd946b74af1b088ab58dc5
+digest: c776afcb47f2ffa7540198c77286cc8d878601aed1b5e5b34e443bbc61259a4a
 verdict: ACCEPT
-evaluator: voc-eval/198
+evaluator: voc-eval/203
 author: voc-mp-c/author
-sha: 8a248978c
-tree: 402f5008dd7c58d5b7d6636cd0554f53739522c5
+sha: beef518c6
+tree: a31174418d36516f65d33faff1402da71822ab04
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ The knowledge findings of the Mac's live run of 7.261.00, fixed: the mapper's sk
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py::test_2_write_notes_refuses_a_note_without_a_subject_and_writes_one_with
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake` was made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 8a248978c, the carry's base.
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake` was made equal to the carry's staged tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at beef518c6, the carry's base.
 
 ## Break
 
@@ -52,7 +52,7 @@ diff --git a/voc-datalake/lambda/engineering/runtime/harness/role_tools.py b/voc
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py F [100%]
-voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py:46: in test_2_write_notes_refuses_a_note_without_a_subject_and_writes_one_with
+voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py:52: in test_2_write_notes_refuses_a_note_without_a_subject_and_writes_one_with
 E   AssertionError: assert (False, False...or handling']) == (True, True, ...or handling'])
 E     
 E     At index 0 diff: False != True
@@ -74,7 +74,7 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py . [
 ```
 collected 1 item
 voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py . [100%]
-========================= 1 passed, 1 warning in 0.21s =========================
+========================= 1 passed, 1 warning in 0.20s =========================
 ```
 
 ```
@@ -93,4 +93,4 @@ voc-datalake/lambda/engineering/runtime/test/test_engineering_kb_findings.py . [
 - **Fails on the break.** With the break (write_notes takes a note without a subject), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged** by voc-eval/198 on voc-lead's carry of voc-mp-c's e5c7ee976 + 0e31dad55 as 7.279.00 (tree 402f5008, at 8a248978c), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/203 on voc-lead's carry of voc-mp-c's 7e749f7f9 as 7.283.00 (tree a3117441, at beef518c6): its file changed (test_1's rewrite beside it), which moved its digest. The Break, Red and Green above are this run's.
