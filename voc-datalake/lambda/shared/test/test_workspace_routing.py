@@ -17,10 +17,13 @@ from shared.workspace_routing import (
     RoutedWorkspace,
     Unroutable,
     claim_lookup,
+    claim_vote_route,
     lookup_key,
     release_lookup,
     route_public_id,
+    route_vote_id,
     route_workspace_id,
+    vote_route_key,
     workspace_payload,
 )
 from shared.ws_repo import STATUS_READ_ATTRIBUTES, WorkspaceScope, scope_from_lookup
@@ -132,6 +135,61 @@ class TestLookupRows:
 
         release_lookup(table, 'ff_1', WorkspaceScope(WS_A))
         assert 'Item' not in table.get_item(Key=lookup_key('ff_1'))
+
+
+VOTE_ID = 'vs_' + '1a' * 16
+
+
+def _no_workspaces_table() -> Any:
+    raise AssertionError('voc-workspaces opened for a vote with no route')
+
+
+class TestRouteVoteId:
+    """A room vote's session id routes through its ``VOTE#`` row in voc-aggregates (here the same moto table)."""
+
+    def test_no_row_is_the_deployments_and_opens_no_workspaces_table(self, table):
+        assert route_vote_id(table, VOTE_ID, _no_workspaces_table) is None
+
+    def test_a_row_of_an_active_workspace_routes_there(self, table):
+        claim_vote_route(table, VOTE_ID, WorkspaceScope(WS_A), 'now', 1_900_000_000)
+
+        assert route_vote_id(table, VOTE_ID, lambda: table) == RoutedWorkspace(WorkspaceScope(WS_A))
+
+    def test_the_row_names_its_workspace_and_expires_with_its_session(self, table):
+        claim_vote_route(table, VOTE_ID, WorkspaceScope(WS_A), 'now', 1_900_000_000)
+
+        assert table.get_item(Key=vote_route_key(VOTE_ID))['Item'] == {
+            'pk': f'VOTE#{VOTE_ID}', 'sk': 'META', 'workspace_id': WS_A, 'created_at': 'now', 'ttl': 1_900_000_000}
+
+    @pytest.mark.parametrize('ws', [WS_GONE, 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7DB', 'ws_bad', ''])
+    def test_a_row_of_a_deleting_unknown_or_malformed_workspace_is_unroutable(self, table, ws):
+        table.put_item(Item={**vote_route_key(VOTE_ID), 'workspace_id': ws})
+
+        with pytest.raises(Unroutable):
+            route_vote_id(table, VOTE_ID, lambda: table)
+
+    def test_a_session_id_already_routed_is_never_taken_over(self, table):
+        claim_vote_route(table, VOTE_ID, WorkspaceScope(WS_A), 'now', 1_900_000_000)
+
+        with pytest.raises(ClientError):
+            claim_vote_route(table, VOTE_ID, WorkspaceScope(WS_B), 'later', 1_900_000_001)
+        assert table.get_item(Key=vote_route_key(VOTE_ID))['Item']['workspace_id'] == WS_A
+
+    def test_an_empty_id_has_no_route_key(self):
+        with pytest.raises(ValueError, match='not a vote route key'):
+            vote_route_key('')
+
+    def test_a_vote_row_names_its_workspace_to_the_layer(self):
+        assert scope_from_lookup({'pk': f'VOTE#{VOTE_ID}', 'sk': 'META', 'workspace_id': WS_A}) == WorkspaceScope(WS_A)
+
+    @pytest.mark.parametrize('row', [
+        {'pk': 'VOTE#', 'sk': 'META', 'workspace_id': WS_A},
+        {'pk': f'VOTE#{VOTE_ID}', 'sk': 'SESSION', 'workspace_id': WS_A},
+        {'pk': f'VOTE#{VOTE_ID}', 'sk': 'META', 'workspace_id': 'ws_bad'},
+    ])
+    def test_any_other_vote_row_is_refused(self, row):
+        with pytest.raises(ValueError, match=r'lookup row|workspace'):
+            scope_from_lookup(row)
 
 
 class TestWorkspacePayload:

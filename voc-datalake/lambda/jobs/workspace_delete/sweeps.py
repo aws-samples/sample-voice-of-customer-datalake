@@ -100,6 +100,7 @@ from shared.retention import STORE_FEEDBACK, UNKNOWN_SOURCE, item_feedback_id, i
 from shared.review_share_audience import is_share_id
 from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.tables import JOBS_TABLE_ENV
+from shared.voting_session_close import OPEN_ROW_SESSION_PK, VOTING_SESSION_PK
 from shared.web_review_methods import methods_partition
 from shared.workspace_credentials import delete_parameters, list_parameter_names
 from shared.workspace_deletes import DROPPED_FIELD, DROPS_SORT_KEY
@@ -1254,9 +1255,13 @@ PARTITION_FAMILIES: Final[dict[str, Callable[[Context], Iterable[str]]]] = {
     'reprocess_jobs': lambda ctx: [reprocess_job_pk(ctx.scope)],
     # What the workspace's web_reviews runs learned of each review site (7.44.00, shared/web_review_methods.py).
     'web_review_methods': lambda ctx: [methods_partition(ctx.scope)],
-    # The workspace's prioritization board (3h-S3c): its rows, ballots, scoring setup and legacy scores, one partition
-    # (WS#{ws}#PRIORITIZATION, api/projects_handler.py ``_board_pk``, shared/prioritization_axes.py).
-    'board': lambda ctx: [ctx.scope.key(PRIORITIZATION_PK)],
+    # The workspace's prioritization board (3h-S3c): its room votes first (7.301.00, shared/voting_session_close.py:
+    # the sessions, then the rows' open-vote pointers), then its rows, ballots, scoring setup and legacy scores, one
+    # partition (WS#{ws}#PRIORITIZATION, api/projects_handler.py ``_board_pk``, shared/prioritization_axes.py). A
+    # vote's routing row (VOTE#{id} / META, shared/workspace_routing.py) is not the workspace's partition: it expires
+    # with its session, and routes nowhere once the workspace is not active.
+    'board': lambda ctx: [ctx.scope.key(VOTING_SESSION_PK), ctx.scope.key(OPEN_ROW_SESSION_PK),
+                          ctx.scope.key(PRIORITIZATION_PK)],
     # voc-radar: the workspace's Radar settings (config, brands, version), its scan rows, every per-brand partition
     # its owner list names (releases, scan state; a review's when written; shared/radar_keys.py), then
     # the list itself, last.

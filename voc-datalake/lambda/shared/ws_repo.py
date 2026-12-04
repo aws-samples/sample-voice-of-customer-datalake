@@ -128,6 +128,7 @@ __all__ = [
     'PARTITION_ATTRIBUTES',
     'STATUS_READ_ATTRIBUTES',
     'TOMBSTONE_PARTITION_PREFIX',
+    'VOTE_LOOKUP_PREFIX',
     'WORKSPACE_FIELD',
     'WORKSPACE_KEY_PREFIX',
     'ExportObjects',
@@ -404,12 +405,15 @@ def scope_from_key(partition_key: object) -> WorkspaceScope:
 #: workspace a public entry point belongs to: a feedback form's ``FORM#{id}`` (docs/multi-workspace.md, "Public and
 #: non-user entry points"). The workspace's own ``WS#{ws}`` / ``META`` row (a webhook's) names it by its key.
 FORM_LOOKUP_PREFIX: Final = 'FORM#'
+#: A room vote opened in a workspace: ``VOTE#{session id}`` / ``META`` in voc-aggregates (shared/workspace_routing.py
+#: ``claim_vote_route``), naming its workspace, expiring with its session.
+VOTE_LOOKUP_PREFIX: Final = 'VOTE#'
 LOOKUP_SORT_KEY: Final = 'META'
 
 
 def scope_from_lookup(row: object) -> WorkspaceScope:
-    """The scope a STORED control-plane row routes to: a ``FORM#…`` / ``META`` row's ``workspace_id``, or the
-    ``WS#{ws}`` of a workspace's own ``META`` row.
+    """The scope a STORED control-plane row routes to: a ``FORM#…`` or ``VOTE#…`` / ``META`` row's ``workspace_id``,
+    or the ``WS#{ws}`` of a workspace's own ``META`` row.
 
     Only shared/workspace_routing.py calls it, on an item its own GetItem returned (shared/test/test_ws_raw_access.py
     pins both): a public route's workspace comes from a server-side record, never from what the caller sent.
@@ -418,7 +422,7 @@ def scope_from_lookup(row: object) -> WorkspaceScope:
     if not isinstance(row, Mapping) or row.get('sk') != LOOKUP_SORT_KEY:
         raise ValueError('not a lookup row')
     pk = row.get('pk')
-    if isinstance(pk, str) and pk.startswith(FORM_LOOKUP_PREFIX) and pk.partition('#')[2]:
+    if isinstance(pk, str) and pk.startswith((FORM_LOOKUP_PREFIX, VOTE_LOOKUP_PREFIX)) and pk.partition('#')[2]:
         return scope_from_message(row)
     if isinstance(pk, str) and pk.startswith(WORKSPACE_KEY_PREFIX) and '#' not in pk[len(WORKSPACE_KEY_PREFIX):]:
         return WorkspaceScope(pk[len(WORKSPACE_KEY_PREFIX):])

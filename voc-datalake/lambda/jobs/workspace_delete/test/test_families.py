@@ -287,6 +287,10 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     'write_config': lambda w: _aggregate(w, f'WS#{WS}#PRIORITIZATION', 'CONFIG', config_version=1),
     # voc-retention's walk of the board (7.170.00): a signed-in reviewer's ballot, as the erasure reads it.
     '_board_page': lambda w: _aggregate(w, f'WS#{WS}#PRIORITIZATION', 'BALLOT#row_fam#user:sub-fam', impact=3),
+    # Its room votes (7.301.00): a session, a row's open-vote pointer, and an anonymous ballot beside the row.
+    'session_key': lambda w: _aggregate(w, f'WS#{WS}#VOTING_SESSION', 'SESSION#vs_fam', status='open'),
+    'open_row_session_key': lambda w: _aggregate(w, f'WS#{WS}#VOTING_SESSION_ROW', 'ROW#row_fam', session_id='vs_fam'),
+    'project_row_ids': lambda w: _aggregate(w, f'WS#{WS}#PRIORITIZATION', 'BALLOT#row_fam#anon:fam', impact=2),
     'feedback_key': lambda w: _item(w, 'key'),
     'SOURCE': lambda w: _put(w, 'feedback', {'pk': SCOPE.key('SOURCE', 'webscraper'), 'sk': 'FEEDBACK#fam-source',
                                              'feedback_id': 'fam-source', 'source_platform': 'webscraper'}),

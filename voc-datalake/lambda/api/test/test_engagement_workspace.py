@@ -1,16 +1,15 @@
 """The engagement API's workspace plumbing (docs/multi-workspace.md, the project plan, 3d; 7.31.00): the public
 unsubscribe finds its person in the workspace its stored token names (the deployment's when it names none), the
-brand name is a workspace's own, and the project gate the participants routes and the ballots reach refuses a
-workspace (``NotPerWorkspaceError``) rather than deciding it on the deployment's project."""
+brand name is a workspace's own, and the project gate the participants routes reach refuses a workspace
+(``NotPerWorkspaceError``) rather than deciding it on the deployment's project. The room votes act on a workspace's own
+board (test_ballots_routes_workspace.py)."""
 from __future__ import annotations
 
-from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
 from engagement_fixtures import PUBLIC_PROJECT, USER, call, engagement_world, event
 
-import ballots_handler
 from shared import engagement_config, participants_store
 from shared import feature_requests_promote as promote_module
 from shared.engagement_identity import can_view_project, require_project_access
@@ -90,24 +89,3 @@ def test_a_promote_skips_a_supporter_erased_between_its_upsert_and_its_add():
     assert (answer['added'], answer['skipped']) == (1, [])
 
 
-_SESSION = {'pk': 'VOTING_SESSION', 'sk': 'SESSION#vs_1', 'row_id': 'r1'}
-
-
-@pytest.mark.parametrize('reach', [
-    lambda: ballots_handler._require_project_level('p1', 'edit', 'missing', workspace=A),
-    lambda: ballots_handler._require_project_level(None, 'edit', 'missing', workspace=A),
-    lambda: ballots_handler._require_row_project_edit({'project_id': 'p1'}, workspace=A),
-    lambda: ballots_handler._require_session_project_level(_SESSION, 'view', workspace=A),
-    lambda: ballots_handler._project_gone('p1', workspace=A),
-    lambda: ballots_handler._existing_row('r1', workspace=A),
-])
-def test_the_ballots_rows_refuse_a_workspace_before_any_table_is_opened(reach):
-    """The ballots' own rows are the deployment's: each helper refuses a workspace itself, whatever the project gate
-    decides, so lifting the gate cannot land a workspace's votes in the deployment's partitions."""
-    app = SimpleNamespace(current_event=SimpleNamespace(raw_event=event('POST', '/voting-sessions', claims=USER)))
-    with patch.object(ballots_handler, 'app', app), \
-            patch.object(ballots_handler, 'get_projects_table') as projects, \
-            patch.object(ballots_handler, 'get_aggregates_table') as aggregates, \
-            pytest.raises(NotPerWorkspaceError, match='Ballot rows'):
-        reach()
-    assert (projects.mock_calls, aggregates.mock_calls) == ([], [])

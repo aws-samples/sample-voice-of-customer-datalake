@@ -1,12 +1,12 @@
 ---
 item: 7.123.00
 test: voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_workspaces_board_reads_its_own_rows_only
-digest: 703368a3e44b2550e4ea802916ea0996174bc56eb42e2b78012f618c5fded908
+digest: edfb019163ddb2c7a5472796fe423f7bf61152d4a53bc55c2594bcbc316fc578
 verdict: ACCEPT
-evaluator: voc-eval/221
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 2c21dbb4c
-tree: 70fee7cb4fa23d12dc33750fe590d17aa5af61b4
+sha: d1d9b550a
+tree: 5043985a66c47beb650a4f8e7efbb2b76cb0cada
 checks:
   tests_item: true
   real_path: true
@@ -38,7 +38,7 @@ The board's listing query reads the deployment's partition again (the writes sta
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -2369,7 +2369,7 @@
+@@ -2397,7 +2397,7 @@
          raise ConfigurationError('Aggregates table not configured')
      items: list[dict] = []
      query_kwargs: dict[str, Any] = {
@@ -52,41 +52,34 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_board_routes_workspace.py F            [100%]
-voc-datalake/lambda/api/test/test_board_routes_workspace.py:179: in test_a_workspaces_board_reads_its_own_rows_only
+_______________ test_a_workspaces_board_reads_its_own_rows_only ________________
+<scratch>/voc-datalake/lambda/api/test/test_board_routes_workspace.py:180: in test_a_workspaces_board_reads_its_own_rows_only
+    assert set(answer['rows']) == {mine}
 E   AssertionError: assert set() == {'row_proj_20...0000_default'}
 E     
 E     Extra items in the right set:
 E     'row_proj_20261127090000_aaaa0000_default'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_workspaces_board_reads_its_own_rows_only
-========================= 1 failed, 1 warning in 1.22s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_workspaces_board_reads_its_own_rows_only
+============================== 1 failed in 0.92s ===============================
 ```
 
 ## Green
 
-After `projects_handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 1.17s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 1.20s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_workspaces_board_reads_its_own_rows_only
+============================== 1 passed in 0.89s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 1.38s =========================
+============================== 1 passed in 0.87s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.87s ===============================
+```
 
 ## Reasons
 
@@ -97,8 +90,8 @@ voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
 - **Not a tautology.** Statuses, texts and keys are literals or rows read back from the table.
 - **Stable.** Green 3/3 after the restore (and the whole file, 44 passed, before the breaks); moto, no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/127 on voc-lead's carry of voc-mp-e's c81839e23 as 7.220.00 (tree 88ca6bd6, at 24f3a1e74): its file or one it imports changed (S8-4's suites and fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/220 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 8aeb3bca, at 2c21dbb4c): its file or one it imports changed (the projects' switch: the request scope and its fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c): its file or one it imports changed (the projects' switch and its landing fix: the request scope, its refusal's sentence and fixtures), which moved its digest. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 5043985a at d1d9b550a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

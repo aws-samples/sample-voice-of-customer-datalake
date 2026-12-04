@@ -195,6 +195,8 @@ BUILTIN_METHODS: Final = frozenset(name for kind in (dict, list, set, str, bytes
 # module, the "+n (S1c-c)" notes below say which calls.
 # 3h-S9 (7.268.00, a credential's pin) moved 2 and lowered nothing: the mint's and the consent's marked Nones are now
 # shared/mcp_workspace_pin.py's, the by-design deployment checks of its one pin decision.
+# The room votes in a workspace (7.301.00, area 5 V1) lowered api/ballots_handler.py from 10 to 0: its checks take the
+# facilitator request's scope or the public route's routed workspace.
 LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/agents/artifacts.py': 1,
     # +1 (3h-S1c-b): company_context_block joins the guard; an agent run's company context is the deployment's until
@@ -206,9 +208,6 @@ LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/agents/nodes/aggregate_reviews.py': 1,
     # +2 (S1c-c): the project pick's categories config (a category's owners, its label); the agents' runs are 3g3.
     'lambda/agents/nodes/select_or_create_project.py': 2,
-    # +10 (3h-S1b): the ballots' row, project and session checks (`_existing_row`, `_project_gone`, the
-    # `_require_*_project_level` gates), whose rows are the deployment's (`BALLOT_ROWS_STORE` refuses a workspace).
-    'lambda/api/ballots_handler.py': 10,
     # +1 (3h-S7, part 1): the public submit's pin row (`_submit_prototype_pin`'s `pin_item`), the deployment's: only a
     # deployment form takes the pin path until a workspace's pin form comes with the prototype's store (marked).
     'lambda/api/feedback_form_handler.py': 1,

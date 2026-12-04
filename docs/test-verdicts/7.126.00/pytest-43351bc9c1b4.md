@@ -1,12 +1,12 @@
 ---
 item: 7.126.00
 test: voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_members_persona_delete_removes_their_workspaces_persona_and_avatar_only
-digest: c13b578175a046187e79ec81f5dc1f77c973c669f8c3ef4b63bb98a48449d896
+digest: 49d3f3284eac2d97922556d7ed8e2189806650e67cb2dfb9354280b2a66b53b6
 verdict: ACCEPT
-evaluator: voc-eval/225
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: dd26f0997
-tree: 65319a228d7b03d2917e76c9ae9bd02d8ce6e3ad
+sha: d1d9b550a
+tree: 5043985a66c47beb650a4f8e7efbb2b76cb0cada
 checks:
   tests_item: true
   real_path: true
@@ -52,40 +52,33 @@ diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/proje
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_deletes_workspace.py F                 [100%]
-voc-datalake/lambda/api/test/test_deletes_workspace.py:177: in test_a_members_persona_delete_removes_their_workspaces_persona_and_avatar_only
+_ test_a_members_persona_delete_removes_their_workspaces_persona_and_avatar_only _
+<scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py:177: in test_a_members_persona_delete_removes_their_workspaces_persona_and_avatar_only
+    assert (status, answer) == (200, {'success': True})
 E   AssertionError: assert (500, {'succe...ete persona'}) == (200, {'success': True})
 E     
 E     At index 0 diff: 500 != 200
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_members_persona_delete_removes_their_workspaces_persona_and_avatar_only
-========================= 1 failed, 1 warning in 1.04s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_members_persona_delete_removes_their_workspaces_persona_and_avatar_only
+============================== 1 failed in 2.49s ===============================
 ```
 
 ## Green
 
-After `projects.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 1.03s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 1.03s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_members_persona_delete_removes_their_workspaces_persona_and_avatar_only
+============================== 1 passed in 1.03s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
-========================= 1 passed, 1 warning in 1.03s =========================
+============================== 1 passed in 0.99s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.00s ===============================
+```
 
 ## Reasons
 
@@ -96,10 +89,10 @@ voc-datalake/lambda/api/test/test_deletes_workspace.py .                 [100%]
 - **Not a tautology.** Statuses, texts and keys are literals or rows read back from the table.
 - **Stable.** Green 3/3 after the restore (and the whole file, 17 passed, before the breaks); moto, no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/127 on voc-lead's carry of voc-mp-e's c81839e23 as 7.220.00 (tree 88ca6bd6, at 24f3a1e74): its file or one it imports changed (S8-4's suites and fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/220 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 8aeb3bca, at 2c21dbb4c): its file or one it imports changed (the projects' switch: the request scope and its fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c): its file or one it imports changed (the projects' switch and its landing fix: the request scope, its refusal's sentence and fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/224 on voc-lead's carry of voc-mp-g's 3h-S7 slices (7.297.00-7.299.00; tree 7074298d, at dd26f0997): its file changed (the prototypes' pins, store and delete take their workspace; the ratchets' counts), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/225 on voc-lead's carry of voc-mp-g's 3h-S7 slices (7.297.00-7.299.00; tree 65319a22, at dd26f0997): its file changed (the prototypes' pins, store and delete take their workspace; the ratchets' counts), which moved its digest. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 5043985a at d1d9b550a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

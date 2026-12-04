@@ -1,12 +1,12 @@
 ---
 item: 7.219.00
 test: voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet
-digest: 69855a72bb59aa9e16844327646574713a0c7da62aa969ef63cd64bdbd7142e7
+digest: 85dc62b6b3880daa1e87d3c0ab6b33257f79e67d5e4b3cfbdeb0a58f4cffb77a
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 9a3fe8413
-tree: 6aaa9c70970a1a2646ed2c395adefc1e29a2b08e
+sha: d1d9b550a
+tree: 5043985a66c47beb650a4f8e7efbb2b76cb0cada
 checks:
   tests_item: true
   real_path: true
@@ -51,12 +51,12 @@ diff --git a/voc-datalake/lambda/shared/company_context.py b/voc-datalake/lambda
 
 ```
 ___________________ test_the_literal_nones_match_the_ratchet ___________________
-<scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:768: in test_the_literal_nones_match_the_ratchet
+<scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py:767: in test_the_literal_nones_match_the_ratchet
     assert not differ, f'literal workspace=None calls differ from LITERAL_NONE (lower an entry when a call moves): {differ}'
 E   AssertionError: literal workspace=None calls differ from LITERAL_NONE (lower an entry when a call moves): {'lambda/shared/company_context.py': {'allowed': 0, 'found': 1}}
 E   assert not {'lambda/shared/company_context.py': {'allowed': 0, 'found': 1}}
 FAILED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet
-============================== 1 failed in 7.83s ===============================
+============================== 1 failed in 8.21s ===============================
 ```
 
 ## Green
@@ -65,15 +65,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.py::test_the_literal_nones_match_the_ratchet
-============================== 1 passed in 7.68s ===============================
+============================== 1 passed in 8.25s ===============================
 ```
 
 ```
-============================== 1 passed in 7.98s ===============================
+============================== 1 passed in 8.17s ===============================
 ```
 
 ```
-============================== 1 passed in 7.84s ===============================
+============================== 1 passed in 8.12s ===============================
 ```
 
 ## Reasons
@@ -98,4 +98,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_project_workspace_keyword.
 - **Re-recorded** by voc-eval/222 on voc-lead's carry of voc-mp-h's voice and Validate slices (7.295.00, 7.296.00; tree 1b1d6f80, at 5ab4a9878): its file changed (the ratchet's counts for the voice and Validate modules), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/224 on voc-lead's carry of voc-mp-g's 3h-S7 slices (7.297.00-7.299.00; tree 7074298d, at dd26f0997): its file changed (the prototypes' pins, store and delete take their workspace; the ratchets' counts), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/225 on voc-lead's carry of voc-mp-g's 3h-S7 slices (7.297.00-7.299.00; tree 65319a22, at dd26f0997): its file changed (the prototypes' pins, store and delete take their workspace; the ratchets' counts), which moved its digest. The Break, Red and Green above are this run's.
-- **Judged again** by voc-eval2/1 on tree 6aaa9c70 at 9a3fe8413 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree 5043985a at d1d9b550a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

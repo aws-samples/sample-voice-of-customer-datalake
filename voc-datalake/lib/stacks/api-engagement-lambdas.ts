@@ -352,6 +352,11 @@ export function createEngagementLambdas(ctx: ApiStackContext, inputs: Engagement
   // cannot enumerate projects.
   projectsTable.grant(ballotsRole, 'dynamodb:GetItem');
   kmsKey.grantEncryptDecrypt(ballotsRole);
+  // A room vote in a workspace (7.301.00): the facilitator routes resolve the caller's membership through the projects
+  // seam (shared/project_request_scope.py, off until the flip; no platform-admin entry, so no Cognito grant), and a
+  // phone's routed vote checks its workspace is still active (shared/workspace_routing.py `route_vote_id`). Reads of
+  // the role and status attributes only; the VOTE#{id} routing row is in voc-aggregates, under the grant above.
+  const ballotsWorkspaceEnv = grantWorkspaceMembershipReads(ctx.props.workspacesTable, ballotsRole);
 
   const ballotsLambda = new lambda.Function(stack, 'BallotsApi', {
     functionName: ctx.uniqueName('voc-ballots-api'),
@@ -376,6 +381,10 @@ export function createEngagementLambdas(ctx: ApiStackContext, inputs: Engagement
       ALLOWED_ORIGIN: allowedOrigin,
       POWERTOOLS_SERVICE_NAME: 'voc-ballots-api',
       LOG_LEVEL: 'INFO',
+      // Named for the shared resolution module's live check, which these routes never run (the projects seam does not
+      // elevate): no Cognito grant goes with it, so a later call that did elevate would be refused, not elevated.
+      USER_POOL_ID: userPool.userPoolId,
+      ...ballotsWorkspaceEnv,
     },
     layers: [apiLayer],
     logGroup: ctx.logGroup('BallotsApiLogs', ctx.uniqueName('voc-ballots-api')),

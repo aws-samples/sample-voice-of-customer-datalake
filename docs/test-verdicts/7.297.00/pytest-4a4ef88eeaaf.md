@@ -1,12 +1,12 @@
 ---
 item: 7.297.00
 test: voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_another_workspaces_member_gets_a_missing_projects_404_for_a_pin[reply]
-digest: 5c6395d57d4e64d08e29fe970378c527793e9b8e1bacf709239802ea9f0e2a4b
+digest: 35bd49228021f8ead9ccbe59d2362616de1dc3f4d2b3c3190cd6063c30e0fc84
 verdict: ACCEPT
-evaluator: voc-eval/225
+evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: dd26f0997
-tree: 65319a228d7b03d2917e76c9ae9bd02d8ce6e3ad
+sha: d1d9b550a
+tree: 5043985a66c47beb650a4f8e7efbb2b76cb0cada
 checks:
   tests_item: true
   real_path: true
@@ -50,37 +50,30 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_prototype_pins_workspace.py F          [100%]
-voc-datalake/lambda/api/test/test_prototype_pins_workspace.py:153: in test_another_workspaces_member_gets_a_missing_projects_404_for_a_pin
+_ test_another_workspaces_member_gets_a_missing_projects_404_for_a_pin[reply] __
+<scratch>/voc-datalake/lambda/api/test/test_prototype_pins_workspace.py:153: in test_another_workspaces_member_gets_a_missing_projects_404_for_a_pin
+    assert refused[0] == 404
 E   assert 409 == 404
-FAILED voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_another_workspaces_member_gets_a_missing_projects_404_for_a_pin[reply]
-========================= 1 failed, 1 warning in 0.91s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_another_workspaces_member_gets_a_missing_projects_404_for_a_pin[reply]
+============================== 1 failed in 0.92s ===============================
 ```
 
 ## Green
 
-After `projects_handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_prototype_pins_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.87s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_prototype_pins_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.86s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_another_workspaces_member_gets_a_missing_projects_404_for_a_pin[reply]
+============================== 1 passed in 0.89s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_prototype_pins_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.86s =========================
+============================== 1 passed in 1.04s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 1.05s ===============================
+```
 
 ## Reasons
 
@@ -92,3 +85,4 @@ voc-datalake/lambda/api/test/test_prototype_pins_workspace.py .          [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/224 on voc-lead's carry of voc-mp-g's 3h-S7 slices as 7.297.00 (tree 7074298d, at dd26f0997), the first record of this test: the Break, Red and Green above are this run's.
 - **Judged** by voc-eval/225 on voc-lead's carry of voc-mp-g's 3h-S7 slices as 7.297.00 (tree 65319a22, at dd26f0997), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 5043985a at d1d9b550a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

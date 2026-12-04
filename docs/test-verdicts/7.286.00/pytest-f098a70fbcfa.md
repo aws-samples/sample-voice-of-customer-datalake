@@ -1,12 +1,12 @@
 ---
 item: 7.286.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_handler_imports_in_an_operators_shell_with_no_environment_set
-digest: d12237cec430edee8b79093cd2283b5bd3fd8e2c745df3086492cbd797605570
+digest: 288ae7714a69dbf86f3bf0f8b88d32be27233b36d8f625cb3339fd5ef41b92ac
 verdict: ACCEPT
-evaluator: voc-eval/219
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 3682cac03
-tree: 58847d324ffd986b886aa133580ef8623e742835
+sha: d1d9b550a
+tree: 5043985a66c47beb650a4f8e7efbb2b76cb0cada
 checks:
   tests_item: true
   real_path: true
@@ -50,42 +50,37 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:286: in test_the_handler_imports_in_an_operators_shell_with_no_environment_set
-E   AssertionError: lt; print(len(migrate_default.handler_not_yet()))
+____ test_the_handler_imports_in_an_operators_shell_with_no_environment_set ____
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:286: in test_the_handler_imports_in_an_operators_shell_with_no_environment_set
+    assert done.returncode == 0, done.stderr[-500:]
+E   AssertionError: t; print(len(migrate_default.handler_not_yet()))
 E                                                                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
 E       File "<scratch>/voc-datalake/scripts/workspaces/migrate_default.py", line 178, in handler_not_yet
 E         raise SetupError(f'api/projects_handler.py could not be imported: {type(error).__name__}') from error
 E     migrate_default.SetupError: api/projects_handler.py could not be imported: ModuleNotFoundError
 E     
 E   assert 1 == 0
-FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_handler_imports_in_an_operators_shell_with_no_environment_set
+E    +  where 1 = CompletedProcess(args=['<python>', '-I', ...me__}\') from error\nmigrate_default.SetupError: api/projects_handler.py could not be imported: ModuleNotFoundError\n').returncode
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_handler_imports_in_an_operators_shell_with_no_environment_set
+============================== 1 failed in 0.90s ===============================
 ```
 
 ## Green
 
-After `migrate_default.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_handler_imports_in_an_operators_shell_with_no_environment_set
+============================== 1 passed in 1.05s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+============================== 1 passed in 1.19s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.96s ===============================
+```
 
 ## Reasons
 
@@ -98,3 +93,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Judged** by voc-eval/207 on voc-lead's carry of voc-mp-d's e557e2650 as 7.286.00 (tree 1b965fca, at 44ba4ee03), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/218 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 4a9f68d6, at 3682cac03): its file changed (the families' tests and the readers' new family reader), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/219 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 58847d32, at 3682cac03): its file changed (the families' tests and the readers' new family reader), which moved its digest; recorded on the tree with voc-lead's landing fix to migration_families.py. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 5043985a at d1d9b550a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -26,6 +26,9 @@ FAMILIES: Final = {
     # and the scoring setup's reader and writer (shared/prioritization_axes.py); voc-retention's walk of it for an
     # erasure's ballots (jobs/retention/board_ballots.py, 7.170.00).
     '_board_pk': 'board', 'read_config': 'board', 'write_config': 'board', '_board_page': 'board',
+    # Its room votes (7.301.00, shared/voting_session_close.py): the sessions and the rows' open-vote pointers, and a
+    # project's rows read to close their votes.
+    'session_key': 'board', 'open_row_session_key': 'board', 'project_row_ids': 'board',
     'memory_company_pk': 'memory', 'memory_status_pk': 'memory', 'memory_cursor_pk': 'memory',
     'memory_import_pk': 'memory', 'memory_event_pk': 'memory',
     # shared/memory_store.py's own spellings of the same partitions (through scoped_pk).

@@ -733,14 +733,18 @@ class TestTheBackoffSchedule:
         assert ballots_handler.SESSION_LOG_REF_CHARS == 8
 
 
+def _write_one_ballot() -> None:
+    """One anonymous ballot on the deployment's board (the fakes patched in by the caller)."""
+    ballots_handler._write_ballot(ROW_ID, 'ab' * 16, OPEN_SESSION_ID, {'impact': 1}, None, '', NOW, None)
+
+
 class TestTheRowIsGoneSignalIsAnException:
     def test_it_is_raised_from_the_cancellation(self):
         table = FakeAggregatesTable([open_session()])
         _cancel_with(table, [{'Code': 'None'}, {'Code': 'ConditionalCheckFailed'}])
         with patch('ballots_handler.get_aggregates_table', return_value=table), \
                 pytest.raises(ballots_handler._RowIsGone) as info:
-            ballots_handler._write_ballot(ROW_ID, 'ab' * 16, OPEN_SESSION_ID, {'impact': 1},
-                                          None, '', NOW)
+            _write_one_ballot()
         assert isinstance(info.value.__cause__, ClientError)
 
     def test_a_service_error_is_raised_from_the_last_cancellation(self):
@@ -749,8 +753,7 @@ class TestTheRowIsGoneSignalIsAnException:
         with patch('ballots_handler.get_aggregates_table', return_value=table), \
                 patch('ballots_handler.time.sleep'), \
                 pytest.raises(ServiceError, match='Failed to record the ballot') as info:
-            ballots_handler._write_ballot(ROW_ID, 'ab' * 16, OPEN_SESSION_ID, {'impact': 1},
-                                          None, '', NOW)
+            _write_one_ballot()
         assert isinstance(info.value.__cause__, ClientError)
 
 

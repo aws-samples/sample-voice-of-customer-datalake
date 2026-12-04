@@ -1,12 +1,12 @@
 ---
 item: 7.286.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_an_aws_error_s0_caught_is_the_error_status_too_never_a_refusal
-digest: d12237cec430edee8b79093cd2283b5bd3fd8e2c745df3086492cbd797605570
+digest: 288ae7714a69dbf86f3bf0f8b88d32be27233b36d8f625cb3339fd5ef41b92ac
 verdict: ACCEPT
-evaluator: voc-eval/219
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 3682cac03
-tree: 58847d324ffd986b886aa133580ef8623e742835
+sha: d1d9b550a
+tree: 5043985a66c47beb650a4f8e7efbb2b76cb0cada
 checks:
   tests_item: true
   real_path: true
@@ -50,40 +50,33 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:188: in test_an_aws_error_s0_caught_is_the_error_status_too_never_a_refusal
+_____ test_an_aws_error_s0_caught_is_the_error_status_too_never_a_refusal ______
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:188: in test_an_aws_error_s0_caught_is_the_error_status_too_never_a_refusal
+    assert (report['status'], report['error_code'], script.exit_code(report)) == ('error', 'ThrottlingException', 2)
 E   AssertionError: assert ('error', 'unknown', 2) == ('error', 'Th...Exception', 2)
 E     
 E     At index 1 diff: 'unknown' != 'ThrottlingException'
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_an_aws_error_s0_caught_is_the_error_status_too_never_a_refusal
-========================= 1 failed, 1 warning in 0.42s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_an_aws_error_s0_caught_is_the_error_status_too_never_a_refusal
+============================== 1 failed in 0.71s ===============================
 ```
 
 ## Green
 
-After `migrate_default.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.37s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_an_aws_error_s0_caught_is_the_error_status_too_never_a_refusal
+============================== 1 passed in 0.40s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
+============================== 1 passed in 0.58s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.58s ===============================
+```
 
 ## Reasons
 
@@ -96,3 +89,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Judged** by voc-eval/207 on voc-lead's carry of voc-mp-d's e557e2650 as 7.286.00 (tree 1b965fca, at 44ba4ee03), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/218 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 4a9f68d6, at 3682cac03): its file changed (the families' tests and the readers' new family reader), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/219 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 58847d32, at 3682cac03): its file changed (the families' tests and the readers' new family reader), which moved its digest; recorded on the tree with voc-lead's landing fix to migration_families.py. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 5043985a at d1d9b550a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

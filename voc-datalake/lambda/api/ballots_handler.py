@@ -79,6 +79,20 @@ kind, so a correctly keyed `anon:` ballot appears in the team's combined score,
 `reviewer_count` and `score_spread` with no change to the read, its response shape
 or the page that renders it.
 
+IN A WORKSPACE
+--------------
+A room vote scores ONE board: the deployment's, or a workspace's own
+(`WS#{ws}#PRIORITIZATION`, which `projects_handler` reads). Its session, the row's
+pointer and every ballot are rows of that board's scope (`WS#{ws}#VOTING_SESSION`,
+`WS#{ws}#VOTING_SESSION_ROW`, the ballots beside the row), and its scoring setup is
+that board's. The facilitator routes take their workspace where every project route
+does (`shared.project_request_scope`, the deployment's until the flip), and are gated
+on the row's project in that workspace. The public routes never read a header: a
+session opened in a workspace leaves a routing row, `VOTE#{id}` / `META`
+(`shared.workspace_routing`), written before the session and expiring with it, and
+the phone's id finds the workspace only through it. A route to a workspace that is
+not active answers as an unknown session.
+
 AND A BALLOT MARKS ITS ROW, WHOEVER CAST IT
 -------------------------------------------
 An anonymous ballot is a ballot, so `_write_ballot` is a TRANSACTION rather than a
@@ -128,7 +142,6 @@ from shared.exceptions import (
     ServiceError,
     ValidationError,
 )
-from shared.http_cache import request_header
 from shared.logging import logger, tracer
 from shared.prioritization_keys import (
     BALLOT_SK_PREFIX,
@@ -138,31 +151,30 @@ from shared.prioritization_keys import (
     ROW_FROZEN_AT_FIELD,
     ROW_SK_PREFIX,
 )
-from shared.project_keys import require_deployment
 from shared.project_writes import is_project_tombstone
 from shared.request_body import json_object_body, validated_text
 from shared.row_ids import is_clampable_number, validated_row_id
-from shared.tables import get_aggregates_table, get_projects_table
-from shared.voting_session_close import (  # the session keys, declared once for both bundles
-    SESSION_SK_PREFIX,
+from shared.scoped_keys import scoped_pk
+from shared.tables import configured_table, get_aggregates_table, get_projects_table, get_workspaces_table
+
+# The session keys, declared once for both bundles; the deployment's partition names re-exported (``as``) for the
+# suites that seed the deployment's sessions by them.
+from shared.voting_session_close import SESSION_SK_PREFIX as SESSION_SK_PREFIX
+from shared.voting_session_close import (
     STATUS_CLOSED,
     STATUS_OPEN,
-    VOTING_SESSION_PK,
     open_row_session_key,
+    session_key,
 )
+from shared.voting_session_close import VOTING_SESSION_PK as VOTING_SESSION_PK
 from shared.warm_init import warm_at_init
-from shared.workspace import WORKSPACE_HEADER
+from shared.workspace_routing import Unroutable, claim_vote_route, route_vote_id
 
 if TYPE_CHECKING:
     from mypy_boto3_dynamodb.type_defs import TransactWriteItemTypeDef
 
+    from shared.project_request_scope import ProjectScope
     from shared.ws_repo import WorkspaceScope
-
-#: The ballots' own rows in voc-aggregates (`PRIORITIZATION`, `VOTING_SESSION`): the
-#: deployment's, so every helper that would reach them for a workspace refuses it
-#: (`NotPerWorkspaceError`), whatever the project gate decides (docs/multi-workspace.md,
-#: the project plan, 3d).
-BALLOT_ROWS_STORE = 'Ballot rows'
 
 _MISSING_ROW_MESSAGE = (
     'that prioritization row does not exist; reload the page and reopen the vote'
@@ -304,7 +316,7 @@ BALLOT_WRITE_BACKOFF_SECONDS = 0.05
 BALLOT_ID_BYTES = 16
 _BALLOT_ID_PATTERN = re.compile(rf'^[0-9a-f]{{{BALLOT_ID_BYTES * 2}}}\Z')
 
-# Which axes a phone may score is the deployment's board's scoring setup
+# Which axes a phone may score is the scoring setup of the board the session scores
 # (`shared/prioritization_axes.py`), read per request; only ACTIVE axes are accepted.
 MIN_AXIS_VALUE = 0
 MAX_AXIS_VALUE = 5
@@ -423,8 +435,15 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def _session_sk(session_id: str) -> str:
-    return f'{SESSION_SK_PREFIX}{session_id}'
+def _board_pk(workspace: 'WorkspaceScope | None') -> str:
+    """The board a room vote scores: the deployment's ``PRIORITIZATION``, or the workspace's own copy of it
+    (``WS#{ws}#PRIORITIZATION``, which projects_handler.py's board reads), where its rows and ballots are."""
+    return scoped_pk(workspace, PRIORITIZATION_PK)
+
+
+def _workspaces_table() -> Any:
+    """voc-workspaces, read only to check that a routed vote's workspace is active (shared/workspace_routing.py)."""
+    return configured_table(get_workspaces_table(), 'Workspaces')
 
 
 # How much of a session id may be written to a log. The full id is the BEARER
@@ -497,9 +516,8 @@ def _existing_row(row_id: str, *, workspace: 'WorkspaceScope | None') -> dict | 
     that collects unrepeatable votes the page will discard (#342). The same
     direction the signed-in save path fails in, for the same reason.
 
-    The row is the deployment's (`BALLOT_ROWS_STORE`): a workspace is refused first.
+    ``workspace``: the board the row is on (None: the deployment's).
     """
-    require_deployment(workspace, BALLOT_ROWS_STORE)
     table = _table()  # its ConfigurationError is not this read's failure
     try:
         # Strongly consistent, because this read GATES the write that opens a
@@ -507,7 +525,7 @@ def _existing_row(row_id: str, *, workspace: 'WorkspaceScope | None') -> dict | 
         # and an eventually-consistent read can miss a row created moments ago
         # — refusing a legitimate session with 404 in front of a room.
         response = table.get_item(
-            Key={'pk': PRIORITIZATION_PK, 'sk': f'{ROW_SK_PREFIX}{row_id}'},
+            Key={'pk': _board_pk(workspace), 'sk': f'{ROW_SK_PREFIX}{row_id}'},
             ConsistentRead=True,
         )
     except Exception as e:
@@ -518,7 +536,7 @@ def _existing_row(row_id: str, *, workspace: 'WorkspaceScope | None') -> dict | 
 
 
 def _require_project_level(project_id: Any, level: str, missing_message: str, *,
-                           workspace: 'WorkspaceScope | None', for_cleanup: bool = False) -> None:
+                           scope: 'ProjectScope', for_cleanup: bool = False) -> None:
     """The caller's access to ``project_id`` at ``level``, or the contract's refusal.
 
     A caller who cannot even VIEW the project gets ``missing_message`` as a 404 —
@@ -526,12 +544,10 @@ def _require_project_level(project_id: Any, level: str, missing_message: str, *,
     existence of nothing. A missing or unreadable project id means the record
     predates project scoping and has nothing to guard.
 
-    ``workspace``: refused first (`NotPerWorkspaceError`, `BALLOT_ROWS_STORE`): the
-    ballots' own rows (`PRIORITIZATION`, `VOTING_SESSION`) are the deployment's, so
-    lifting the project gate's own refusal (the project plan's 3h) can never land a
-    workspace's votes in them. No route passes one.
+    ``scope``: the facilitator request's (shared/project_request_scope.py): the project is
+    read in its workspace and gated on the caller's membership there, as every project route.
     """
-    require_deployment(workspace, BALLOT_ROWS_STORE)
+    workspace = scope.workspace
     if not isinstance(project_id, str) or not project_id:
         return
     caller = project_gate.caller_from_event(app.current_event.raw_event)
@@ -543,20 +559,18 @@ def _require_project_level(project_id: Any, level: str, missing_message: str, *,
         return project_gate.read_gate_meta(projects, project_id, workspace=workspace)
 
     project_gate.require_project_level(read_meta, caller, level, missing_message=missing_message,
-                                       workspace=workspace, membership=None, for_cleanup=for_cleanup)
+                                       workspace=workspace, membership=scope.membership, for_cleanup=for_cleanup)
 
 
-def _require_row_project_edit(row: dict, *, workspace: 'WorkspaceScope | None') -> None:
+def _require_row_project_edit(row: dict, *, scope: 'ProjectScope') -> None:
     """Only someone who may EDIT the row's project may open a public vote on it.
 
     A session is a public write window onto a project's row, so it is gated like
     any other project write (`shared.project_access`). A caller who cannot even
     VIEW the project gets the same 404 as a missing row — no existence leak.
     Rows without a project id predate project scoping and have nothing to guard.
-    A workspace is refused (`_require_project_level`).
     """
-    _require_project_level(row.get('project_id'), project_access.LEVEL_EDIT, _MISSING_ROW_MESSAGE,
-                           workspace=workspace)
+    _require_project_level(row.get('project_id'), project_access.LEVEL_EDIT, _MISSING_ROW_MESSAGE, scope=scope)
 
 
 def _session_project_id(item: dict, *, workspace: 'WorkspaceScope | None') -> str | None:
@@ -579,7 +593,7 @@ def _session_project_id(item: dict, *, workspace: 'WorkspaceScope | None') -> st
     return row_project_id if isinstance(row_project_id, str) and row_project_id else None
 
 
-def _require_session_project_level(item: dict, level: str, *, workspace: 'WorkspaceScope | None') -> None:
+def _require_session_project_level(item: dict, level: str, *, scope: 'ProjectScope') -> None:
     """Gate a facilitator route on the session's project: VIEW to read status, EDIT to close.
 
     A session id is 128 bits of entropy, but it is also printed on a screen in
@@ -587,25 +601,20 @@ def _require_session_project_level(item: dict, level: str, *, workspace: 'Worksp
     Without this, any signed-in user who saw the QR could read the session's
     ballot count or close the vote; with it, the facilitator routes follow the
     row's project exactly as opening the session does. A caller without view
-    gets the same 404 as a missing session. A workspace is refused before any read
-    (`BALLOT_ROWS_STORE`).
+    gets the same 404 as a missing session.
     """
-    require_deployment(workspace, BALLOT_ROWS_STORE)
     # Both callers (a vote's status read and its close) are the delete's clean-up: an admin keeps the pass (7.198.00).
-    _require_project_level(_session_project_id(item, workspace=workspace), level, 'Voting session not found',
-                           workspace=workspace, for_cleanup=True)
+    _require_project_level(_session_project_id(item, workspace=scope.workspace), level, 'Voting session not found',
+                           scope=scope, for_cleanup=True)
 
 
 def _project_gone(project_id: Any, *, workspace: 'WorkspaceScope | None') -> bool:
     """Whether the project a session belongs to was deleted (META gone or tombstoned).
 
     A missing project id is a session or row from before project scoping: nothing to
-    check. A failed read raises (500) rather than answering either way. A workspace
-    is refused first (`BALLOT_ROWS_STORE`, before any table is opened), so the
-    gate's read (`project_gate.read_gate_meta`, which reads a workspace's own META
-    since 7.101.00) only ever reads the deployment's project here.
+    check. A failed read raises (500) rather than answering either way. The project is
+    read in ``workspace`` (`project_gate.read_gate_meta`), the board the session scores.
     """
-    require_deployment(workspace, BALLOT_ROWS_STORE)
     if not isinstance(project_id, str) or not project_id:
         return False
     projects = get_projects_table()
@@ -615,7 +624,7 @@ def _project_gone(project_id: Any, *, workspace: 'WorkspaceScope | None') -> boo
     return meta is None or is_project_tombstone(meta)
 
 
-def _status_row_gone(item: dict) -> bool:
+def _status_row_gone(item: dict, workspace: 'WorkspaceScope | None') -> bool:
     """Whether the facilitator status read's session lost its ROW.
 
     Only the row: the project gate before it already refuses a non-admin a deleted
@@ -623,10 +632,10 @@ def _status_row_gone(item: dict) -> bool:
     sessions (`shared.voting_session_close`), so an admin reading one sees it closed.
     """
     row_id = _session_row_id(item)
-    return bool(row_id) and _existing_row(row_id, workspace=None) is None
+    return bool(row_id) and _existing_row(row_id, workspace=workspace) is None
 
 
-def _session_target_gone(item: dict) -> bool:
+def _session_target_gone(item: dict, workspace: 'WorkspaceScope | None') -> bool:
     """Whether the row a session scores, or that row's project, has been deleted.
 
     Asked on the routes that would otherwise present the session as a live vote,
@@ -640,10 +649,10 @@ def _session_target_gone(item: dict) -> bool:
     row_id = _session_row_id(item)
     if not row_id:
         return False
-    row = _existing_row(row_id, workspace=None)
+    row = _existing_row(row_id, workspace=workspace)
     if row is None:
         return True
-    return _project_gone(item.get('project_id') or row.get('project_id'), workspace=None)
+    return _project_gone(item.get('project_id') or row.get('project_id'), workspace=workspace)
 
 
 def _sanitized_text(raw: Any, max_length: int) -> str:
@@ -805,11 +814,9 @@ def _session_state(item: dict, now: datetime) -> str:
     return STATUS_OPEN if deadline > now.timestamp() else REASON_EXPIRED
 
 
-def _load_session(session_id: str) -> dict | None:
+def _load_session(session_id: str, workspace: 'WorkspaceScope | None') -> dict | None:
     try:
-        response = _table().get_item(
-            Key={'pk': VOTING_SESSION_PK, 'sk': _session_sk(session_id)}
-        )
+        response = _table().get_item(Key=session_key(session_id, workspace=workspace))
     except ApiError:
         raise
     except Exception as e:
@@ -840,7 +847,7 @@ def _session_payload(item: dict, now: datetime) -> dict:
     }
 
 
-def _open_session_for_row(row_id: str, now: datetime) -> dict | None:
+def _open_session_for_row(row_id: str, now: datetime, workspace: 'WorkspaceScope | None') -> dict | None:
     """The row's session that still ACCEPTS BALLOTS, or None.
 
     Follows the row's pointer and then reads the session itself, because the session
@@ -850,7 +857,7 @@ def _open_session_for_row(row_id: str, now: datetime) -> dict | None:
     session, which no write produces but which would show one row another's QR.
     """
     try:
-        response = _table().get_item(Key=open_row_session_key(row_id), ConsistentRead=True)
+        response = _table().get_item(Key=open_row_session_key(row_id, workspace=workspace), ConsistentRead=True)
     except ApiError:
         raise
     except Exception as e:
@@ -858,13 +865,14 @@ def _open_session_for_row(row_id: str, now: datetime) -> dict | None:
         raise ServiceError('Failed to read the voting session') from e
     pointer = response.get('Item')
     session_id = _validated_session_id(pointer.get('session_id')) if isinstance(pointer, dict) else None
-    session = _load_session(session_id) if session_id else None
+    session = _load_session(session_id, workspace) if session_id else None
     if not session or _session_row_id(session) != row_id:
         return None
     return session if _session_state(session, now) == STATUS_OPEN else None
 
 
-def _point_row_at_session(row_id: str, session_id: str, expires: datetime, now: datetime) -> None:
+def _point_row_at_session(row_id: str, session_id: str, expires: datetime, now: datetime,
+                          workspace: 'WorkspaceScope | None') -> None:
     """Record ``session_id`` as the row's open vote.
 
     Written BEFORE the session itself, so a failure between the two leaves a pointer
@@ -872,7 +880,7 @@ def _point_row_at_session(row_id: str, session_id: str, expires: datetime, now: 
     no page can find and therefore nobody can close from the UI.
     """
     _table().put_item(Item={
-        **open_row_session_key(row_id),
+        **open_row_session_key(row_id, workspace=workspace),
         'session_id': session_id,
         'updated_at': now.isoformat(),
         # The session's own deadline: the pointer is worthless once it has passed.
@@ -883,6 +891,15 @@ def _point_row_at_session(row_id: str, session_id: str, expires: datetime, now: 
 # ============================================
 # Facilitator routes (Cognito-authenticated)
 # ============================================
+
+
+def _facilitator_scope() -> 'ProjectScope':
+    """Where a facilitator route acts: the projects API's seam (shared/project_request_scope.py), so a room vote
+    follows its board. The deployment's until the flip (3h-S12), whatever the header says; then a request naming a
+    workspace acts on that workspace's sessions and board, gated on the caller's membership there (a non-member gets
+    the one 404, before any read here). A write resolves the membership from the table, never the warm cache."""
+    event = app.current_event
+    return project_request_scope.project_scope(event.raw_event, fresh=event.http_method.upper() != 'GET')
 
 
 @app.post('/voting-sessions')
@@ -906,18 +923,20 @@ def create_voting_session():
     onto the session so the public page can say what is being scored without
     reading anything.
     """
+    scope = _facilitator_scope()
+    workspace = scope.workspace
     body = json_object_body(app)
     row_id = validated_row_id(body.get('row_id'))
-    row = _existing_row(row_id, workspace=None)
+    row = _existing_row(row_id, workspace=workspace)
     if row is None:
         # 404 about the world, not 400 about the request: the id is well-formed
         # and the page sent one it was shown — a row created moments ago in
         # another tab, or a stale tab after this deployment re-keyed rows. The
         # id is not echoed (unbounded caller input, the module's standing rule).
         raise NotFoundError(_MISSING_ROW_MESSAGE)
-    _require_row_project_edit(row, workspace=None)
+    _require_row_project_edit(row, scope=scope)
     now = _now()
-    existing = _open_session_for_row(row_id, now)
+    existing = _open_session_for_row(row_id, now, workspace)
     if existing is not None:
         # ONE OPEN VOTE PER ROW. A second tab, a second facilitator or a double
         # click gets the vote already running rather than a second live public link
@@ -946,8 +965,7 @@ def create_voting_session():
     expires = now + timedelta(minutes=minutes)
     session_id = SESSION_ID_PREFIX + secrets.token_hex(SESSION_ID_BYTES)
     item = {
-        'pk': VOTING_SESSION_PK,
-        'sk': _session_sk(session_id),
+        **session_key(session_id, workspace=workspace),
         'session_id': session_id,
         'row_id': row_id,
         'row_title': row_title,
@@ -972,7 +990,12 @@ def create_voting_session():
         item['project_id'] = row_project_id
 
     try:
-        _point_row_at_session(row_id, session_id, expires, now)
+        if workspace is not None:
+            # The route first: the public routes find a workspace's session only through it, so a failure after it
+            # leaves a route to no session (the one `not_found`), never a session no phone can reach. It expires with
+            # the session.
+            claim_vote_route(_table(), session_id, workspace, now.isoformat(), int(expires.timestamp()))
+        _point_row_at_session(row_id, session_id, expires, now, workspace)
         _table().put_item(Item=item)
     except ApiError:
         raise
@@ -1002,29 +1025,39 @@ def find_open_voting_session():
     expired vote is not "the row's open vote", and showing it would offer a Close
     button for something already shut.
     """
+    scope = _facilitator_scope()
     params = app.current_event.query_string_parameters or {}
     row_id = validated_row_id(params.get('row_id'))
-    row = _existing_row(row_id, workspace=None)
+    row = _existing_row(row_id, workspace=scope.workspace)
     if row is None:
         raise NotFoundError(_MISSING_ROW_MESSAGE)
-    _require_project_level(row.get('project_id'), project_access.LEVEL_VIEW, _MISSING_ROW_MESSAGE, workspace=None)
+    _require_project_level(row.get('project_id'), project_access.LEVEL_VIEW, _MISSING_ROW_MESSAGE, scope=scope)
     now = _now()
-    session = _open_session_for_row(row_id, now)
+    session = _open_session_for_row(row_id, now, scope.workspace)
     return {'success': True, 'session': _session_payload(session, now) if session else None}
+
+
+def _gated_session(session_id: str, level: str, scope: 'ProjectScope') -> tuple[str, dict]:
+    """The validated id and the record of a facilitator route's session, in the request's scope, gated on its
+    project at ``level``: a malformed id, a session that is not this scope's and a caller without view all get the
+    same 404."""
+    validated = _validated_session_id(session_id)
+    if not validated:
+        raise NotFoundError('Voting session not found')
+    item = _load_session(validated, scope.workspace)
+    if not item:
+        raise NotFoundError('Voting session not found')
+    _require_session_project_level(item, level, scope=scope)
+    return validated, item
 
 
 @app.get('/voting-sessions/<session_id>')
 @tracer.capture_method
 def get_voting_session(session_id: str):
     """The facilitator's status view: is it open, and how many ballots are in."""
-    validated = _validated_session_id(session_id)
-    if not validated:
-        raise NotFoundError('Voting session not found')
-    item = _load_session(validated)
-    if not item:
-        raise NotFoundError('Voting session not found')
-    _require_session_project_level(item, project_access.LEVEL_VIEW, workspace=None)
-    if _status_row_gone(item):
+    scope = _facilitator_scope()
+    _validated, item = _gated_session(session_id, project_access.LEVEL_VIEW, scope)
+    if _status_row_gone(item, scope.workspace):
         # Its row or project was deleted: there is no vote here to watch any more.
         raise NotFoundError('Voting session not found')
     return {'success': True, 'session': _session_payload(item, _now())}
@@ -1048,17 +1081,12 @@ def close_voting_session(session_id: str):
     condition on the write keeps the 404 honest if the record vanishes between
     the two.
     """
-    validated = _validated_session_id(session_id)
-    if not validated:
-        raise NotFoundError('Voting session not found')
-    item = _load_session(validated)
-    if not item:
-        raise NotFoundError('Voting session not found')
-    _require_session_project_level(item, project_access.LEVEL_EDIT, workspace=None)
+    scope = _facilitator_scope()
+    validated, _item = _gated_session(session_id, project_access.LEVEL_EDIT, scope)
     now = _now()
     try:
         response = _table().update_item(
-            Key={'pk': VOTING_SESSION_PK, 'sk': _session_sk(validated)},
+            Key=session_key(validated, workspace=scope.workspace),
             UpdateExpression='SET #status = :closed, closed_at = :now, updated_at = :now',
             ConditionExpression='attribute_exists(sk)',
             ExpressionAttributeNames={'#status': 'status'},
@@ -1083,6 +1111,35 @@ def close_voting_session(session_id: str):
 # ============================================
 
 
+def _routed_workspace(session_id: str) -> 'tuple[bool, WorkspaceScope | None]':
+    """Which board a public request's session is on, from the server's own record only: ``(True, None)`` for the
+    deployment's (no routing row), ``(True, scope)`` for an active workspace's (its ``VOTE#{id}`` row,
+    shared/workspace_routing.py ``route_vote_id``), ``(False, None)`` when the row routes nowhere (a workspace deleted
+    or being deleted), which the routes answer as an unknown session. A header naming a workspace is never read here:
+    a phone in the room is nobody's member."""
+    try:
+        routed = route_vote_id(_table(), session_id, _workspaces_table)
+    except Unroutable:
+        return False, None
+    except ApiError:
+        raise
+    except Exception as e:
+        logger.exception(f'Failed to read the route of voting session {_session_ref(session_id)}: {e}')
+        raise ServiceError('Failed to read the voting session') from e
+    return True, routed.scope if routed is not None else None
+
+
+def _public_session(session_id: str | None) -> 'tuple[dict | None, WorkspaceScope | None]':
+    """A public request's session record and the board it scores; ``(None, None)`` for a malformed id (no read at
+    all), an unknown session, or one whose route leads nowhere."""
+    if not session_id:
+        return None, None
+    routable, workspace = _routed_workspace(session_id)
+    if not routable:
+        return None, None
+    return _load_session(session_id, workspace), workspace
+
+
 @app.get('/voting-sessions/<session_id>/config')
 @tracer.capture_method
 def get_ballot_config(session_id: str):
@@ -1101,14 +1158,13 @@ def get_ballot_config(session_id: str):
     rather than an error, because the page's job in that state is to say so in
     words. A room pointing phones at a dead QR otherwise gets a blank screen.
     """
-    validated = _validated_session_id(session_id)
-    item = _load_session(validated) if validated else None
+    item, workspace = _public_session(_validated_session_id(session_id))
     if not item:
         return {
             'success': True,
             'session': {'open': False, 'reason': REASON_NOT_FOUND, 'row_title': '', 'axes': []},
         }
-    if _session_target_gone(item):
+    if _session_target_gone(item, workspace):
         # Refused rather than described: its row title is about a deleted proposal
         # and is not this public route's to keep publishing.
         return _refusal(REASON_GONE)
@@ -1126,16 +1182,16 @@ def get_ballot_config(session_id: str):
             # What the phone scores: the ACTIVE metrics of the workspace's setup,
             # names and scale ends only — weights are the team's business, not a
             # stranger's. Read only for an open room; a closed one shows no form.
-            'axes': axes_mod.public_axes(_scoring_axes()) if is_open else [],
+            'axes': axes_mod.public_axes(_scoring_axes(workspace)) if is_open else [],
         },
     }
 
 
-def _scoring_axes() -> list[dict]:
-    """The deployment's board's scoring setup (one keyed read; the room votes are the deployment's). A failed read is a 500:
-    a ballot checked against a guessed setup could store an archived metric."""
+def _scoring_axes(workspace: 'WorkspaceScope | None') -> list[dict]:
+    """The scoring setup of the board the session scores (one keyed read; ``workspace`` None: the deployment's). A
+    failed read is a 500: a ballot checked against a guessed setup could store an archived metric."""
     try:
-        return axes_mod.read_config(_table(), workspace=None)['axes']  # the room votes: the deployment's
+        return axes_mod.read_config(_table(), workspace=workspace)['axes']
     except ApiError:
         raise
     except Exception as e:
@@ -1143,7 +1199,8 @@ def _scoring_axes() -> list[dict]:
         raise ServiceError('Failed to read the scoring setup') from e
 
 
-def _existing_ballot(row_id: str, session_id: str, raw_ballot_id: Any) -> str | None:
+def _existing_ballot(row_id: str, session_id: str, raw_ballot_id: Any,
+                     workspace: 'WorkspaceScope | None') -> str | None:
     """The ballot id this device already has ON THIS SESSION, or None.
 
     Two checks, and both matter:
@@ -1164,7 +1221,7 @@ def _existing_ballot(row_id: str, session_id: str, raw_ballot_id: Any) -> str | 
     ballot_id = raw_ballot_id.strip()
     try:
         response = _table().get_item(
-            Key={'pk': PRIORITIZATION_PK, 'sk': _ballot_sk(row_id, ballot_id)}
+            Key={'pk': _board_pk(workspace), 'sk': _ballot_sk(row_id, ballot_id)}
         )
     except ApiError:
         raise
@@ -1177,7 +1234,8 @@ def _existing_ballot(row_id: str, session_id: str, raw_ballot_id: Any) -> str | 
     return ballot_id
 
 
-def _hold_open_session(session_id: str, now: datetime, *, claim_slot: bool) -> bool:
+def _hold_open_session(session_id: str, now: datetime, *, claim_slot: bool,
+                       workspace: 'WorkspaceScope | None') -> bool:
     """Assert at WRITE TIME that the session still accepts this ballot, in one
     conditional write. False when it refuses.
 
@@ -1228,7 +1286,7 @@ def _hold_open_session(session_id: str, now: datetime, *, claim_slot: bool) -> b
 
     try:
         _table().update_item(
-            Key={'pk': VOTING_SESSION_PK, 'sk': _session_sk(session_id)},
+            Key=session_key(session_id, workspace=workspace),
             UpdateExpression='SET ' + ', '.join(assignments),
             ConditionExpression=' AND '.join(condition),
             ExpressionAttributeNames={'#status': 'status', '#ttl': 'ttl'},
@@ -1296,8 +1354,10 @@ def _write_ballot(
     note: str | None,
     display_name: str,
     now: datetime,
+    workspace: 'WorkspaceScope | None',
 ) -> None:
-    """Write one anonymous ballot and mark its ROW, in ONE transaction.
+    """Write one anonymous ballot and mark its ROW, in ONE transaction, on the board of ``workspace`` (None: the
+    deployment's).
 
     The ballot lands on its own key, so a device correcting its vote replaces its
     own record and touches nobody else's — the same property that lets two
@@ -1400,14 +1460,14 @@ def _write_ballot(
     transact_items: list[TransactWriteItemTypeDef] = [
         {'Update': {
             'TableName': table.name,
-            'Key': {'pk': PRIORITIZATION_PK, 'sk': _ballot_sk(row_id, ballot_id)},
+            'Key': {'pk': _board_pk(workspace), 'sk': _ballot_sk(row_id, ballot_id)},
             'UpdateExpression': 'SET ' + ', '.join(assignments),
             'ExpressionAttributeNames': names,
             'ExpressionAttributeValues': values,
         }},
         {'Update': {
             'TableName': table.name,
-            'Key': {'pk': PRIORITIZATION_PK, 'sk': f'{ROW_SK_PREFIX}{row_id}'},
+            'Key': {'pk': _board_pk(workspace), 'sk': f'{ROW_SK_PREFIX}{row_id}'},
             # `attribute_exists(sk)` on the ROW rather than on the ballot,
             # because `update_item` is an upsert: without it this would CREATE a
             # bare row record for a row somebody deleted.
@@ -1506,14 +1566,15 @@ def _write_ballot(
     raise ServiceError('Failed to record the ballot')
 
 
-def _reason_the_hold_was_refused(session_id: str, now: datetime, corrected: bool) -> str:
+def _reason_the_hold_was_refused(session_id: str, now: datetime, corrected: bool,
+                                 workspace: 'WorkspaceScope | None') -> str:
     """Name why `_hold_open_session` refused a submission.
 
     The condition is the authority, and it does not say which conjunct failed.
     Re-read to name the reason: by now the session may have been closed, may have
     expired, or may be full, and the room deserves the right sentence.
     """
-    refreshed = _load_session(session_id)
+    refreshed = _load_session(session_id, workspace)
     if not refreshed:
         return REASON_NOT_FOUND
     state = _session_state(refreshed, now)
@@ -1565,8 +1626,11 @@ def submit_ballot(session_id: str):
     """
     validated_session = _validated_session_id(session_id)
     # A malformed link costs no database read (it is refused as not_found below);
-    # its body is still checked, against the default setup.
-    setup_axes = _scoring_axes() if validated_session else axes_mod.default_axes()
+    # its body is still checked, against the default setup. A well-formed one is
+    # routed first (its board's setup, from the server's routing row), and a route
+    # that leads nowhere is answered as an unknown session, after the body's check.
+    routable, workspace = _routed_workspace(validated_session) if validated_session else (False, None)
+    setup_axes = _scoring_axes(workspace) if routable else axes_mod.default_axes()
     try:
         body = json_object_body(app)
         axes = _validated_axes(body, setup_axes)
@@ -1582,7 +1646,7 @@ def submit_ballot(session_id: str):
         return _refusal(REASON_INVALID, e.message)
     display_name = _sanitized_text(body.get('display_name'), MAX_DISPLAY_NAME_LEN)
 
-    item = _load_session(validated_session) if validated_session else None
+    item = _load_session(validated_session, workspace) if validated_session and routable else None
     if not item or not validated_session:
         return _refusal(REASON_NOT_FOUND)
     now = _now()
@@ -1591,8 +1655,8 @@ def submit_ballot(session_id: str):
         # Gone before closed, as `/config` answers (5.35.03, e2e 5.35.02: a closed vote whose
         # row or project was deleted answered 409 `closed` here and 410 `gone` there). Asked
         # only on this refusal path; an open session's row is asserted by the ballot write.
-        return _refusal(REASON_GONE if _session_target_gone(item) else state)
-    if _project_gone(item.get('project_id'), workspace=None):
+        return _refusal(REASON_GONE if _session_target_gone(item, workspace) else state)
+    if _project_gone(item.get('project_id'), workspace=workspace):
         return _refusal(REASON_GONE)
 
     row_id = _session_row_id(item)
@@ -1607,22 +1671,22 @@ def submit_ballot(session_id: str):
         logger.error(f'Voting session {_session_ref(validated_session)} has no usable row_id')
         return _refusal(REASON_CLOSED)
 
-    ballot_id = _existing_ballot(row_id, validated_session, body.get('ballot_id'))
+    ballot_id = _existing_ballot(row_id, validated_session, body.get('ballot_id'), workspace)
     corrected = ballot_id is not None
 
     # BOTH paths pass through the conditional write, and that is the point: a
     # correction consumes no slot, but it must be refused by the same authority a
     # new ballot is. Checking the session only at the read above would let a device
     # amend its vote after the facilitator closed the room.
-    if not _hold_open_session(validated_session, now, claim_slot=not corrected):
-        return _refusal(_reason_the_hold_was_refused(validated_session, now, corrected))
+    if not _hold_open_session(validated_session, now, claim_slot=not corrected, workspace=workspace):
+        return _refusal(_reason_the_hold_was_refused(validated_session, now, corrected, workspace))
 
     if ballot_id is None:
         ballot_id = _minted_ballot_id()
 
     try:
         _write_ballot(row_id, ballot_id, validated_session, axes, note, display_name,
-                      now)
+                      now, workspace)
     except _RowIsGone:
         # The row went between the gone-check above and this write: answered with
         # the same `gone` reason. As a refusal rather than a raise, so the body
@@ -1646,31 +1710,6 @@ def submit_ballot(session_id: str):
 
 # Build the AWS clients during INIT, not on the first request (shared/warm_init.py).
 warm_at_init(get_dynamodb_resource)
-
-
-#: What a request naming a workspace is refused as (3h-S3c): the room votes and their rows are the deployment's.
-ROOM_VOTES_STORE = 'The room votes (api/ballots_handler.py)'
-
-
-def refuse_a_workspace_middleware(app, next_middleware):
-    """Refuse by name, before any route runs, a request that names a workspace (3h-S3c): a workspace's board is its
-    own (``WS#{ws}#PRIORITIZATION``, api/projects_handler.py) and has no room votes yet, so serving it the deployment's
-    rows would act on another board. Decided by the projects seam's flag (shared/project_request_scope.py
-    ``RESOLVE``): off, as until the flip, a header changes nothing, as it never has; on, a request naming any workspace
-    is refused from its header alone, before any read (no membership lookup: there is nothing here it could serve).
-    That holds for the public routes too (a session's config and a ballot's submit): a browser that sends the header
-    there gets this 500, not the page's own refusal, which the web app's side of the room votes (3h-S11) settles."""
-    if app.current_event.http_method.upper() != 'OPTIONS' and project_request_scope.RESOLVE:
-        named = request_header(app.current_event.raw_event, WORKSPACE_HEADER)
-        if isinstance(named, str) and named.strip():
-            refusal = f'{ROOM_VOTES_STORE} is not per workspace yet'
-            # The API's own 500 (`ServiceError`), named, as the projects API's refusals answer until the flip.
-            logger.error(refusal)
-            raise ServiceError(refusal)
-    return next_middleware(app)
-
-
-app.use(middlewares=[refuse_a_workspace_middleware])
 
 
 @api_handler

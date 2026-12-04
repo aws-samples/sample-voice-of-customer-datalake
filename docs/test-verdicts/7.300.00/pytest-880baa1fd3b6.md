@@ -1,12 +1,12 @@
 ---
 item: 7.300.00
 test: voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_member_reads_the_workspaces_own_company_context
-digest: d026fbe0647671cafb9ae155bd669ff4d80d84990f91c40779956883325c68d5
+digest: f4fd76d8ef345021d75504c62550c8da989a2895901cea15309629ff54ebd334
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: 9a3fe8413
-tree: 6aaa9c70970a1a2646ed2c395adefc1e29a2b08e
+sha: d1d9b550a
+tree: 5043985a66c47beb650a4f8e7efbb2b76cb0cada
 checks:
   tests_item: true
   real_path: true
@@ -69,19 +69,19 @@ FAILED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_member_reads_the_workspaces_own_company_context
-============================== 1 passed in 0.86s ===============================
+============================== 1 passed in 0.89s ===============================
 ```
 
 ```
-============================== 1 passed in 0.98s ===============================
+============================== 1 passed in 1.04s ===============================
 ```
 
 ```
-============================== 1 passed in 0.81s ===============================
+============================== 1 passed in 1.04s ===============================
 ```
 
 ## Reasons
@@ -93,3 +93,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:
   names its scope) or rows read back from the tables, not values the handler computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree 5043985a at d1d9b550a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

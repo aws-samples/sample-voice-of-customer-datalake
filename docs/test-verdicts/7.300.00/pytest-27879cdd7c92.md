@@ -1,12 +1,12 @@
 ---
 item: 7.300.00
 test: voc-datalake/lambda/api/test/test_company_context_workspace.py::test_objectives_saved_in_a_workspace_tick_its_onboarding_step
-digest: d026fbe0647671cafb9ae155bd669ff4d80d84990f91c40779956883325c68d5
+digest: f4fd76d8ef345021d75504c62550c8da989a2895901cea15309629ff54ebd334
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: 9a3fe8413
-tree: 6aaa9c70970a1a2646ed2c395adefc1e29a2b08e
+sha: d1d9b550a
+tree: 5043985a66c47beb650a4f8e7efbb2b76cb0cada
 checks:
   tests_item: true
   real_path: true
@@ -60,26 +60,26 @@ ________ test_objectives_saved_in_a_workspace_tick_its_onboarding_step _________
 <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:447: in test_objectives_saved_in_a_workspace_tick_its_onboarding_step
     assert _objectives_ticked(world) is True
 E   AssertionError: assert False is True
-E    +  where False = _objectives_ticked(World(call=<function _caller.<locals>.call at 0xee3732d33d70>, doubles={'cognito': <MagicMock id='261920873639824'>, '...ync' id='261920844825664'>, 'assist': <MagicMock name='invoke_lambda_async' id='261920844828688'>}, deployment_mark=''))
+E    +  where False = _objectives_ticked(World(call=<function _caller.<locals>.call at 0xfb4272728250>, doubles={'cognito': <MagicMock id='276262890336144'>, '...ync' id='276262807553088'>, 'assist': <MagicMock name='invoke_lambda_async' id='276262807556112'>}, deployment_mark=''))
 FAILED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_objectives_saved_in_a_workspace_tick_its_onboarding_step
-============================== 1 failed in 1.11s ===============================
+============================== 1 failed in 1.75s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_objectives_saved_in_a_workspace_tick_its_onboarding_step
-============================== 1 passed in 0.86s ===============================
-```
-
-```
-============================== 1 passed in 0.81s ===============================
-```
-
-```
 ============================== 1 passed in 1.05s ===============================
+```
+
+```
+============================== 1 passed in 1.31s ===============================
+```
+
+```
+============================== 1 passed in 1.58s ===============================
 ```
 
 ## Reasons
@@ -91,3 +91,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:
   names its scope) or rows read back from the tables, not values the handler computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree 5043985a at d1d9b550a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

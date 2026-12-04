@@ -1,12 +1,12 @@
 ---
 item: 7.297.00
 test: voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_every_threaded_pin_route_has_its_isolation_case
-digest: 5c6395d57d4e64d08e29fe970378c527793e9b8e1bacf709239802ea9f0e2a4b
+digest: 35bd49228021f8ead9ccbe59d2362616de1dc3f4d2b3c3190cd6063c30e0fc84
 verdict: ACCEPT
-evaluator: voc-eval/225
+evaluator: voc-eval2/1
 author: voc-mp-g/author
-sha: dd26f0997
-tree: 65319a228d7b03d2917e76c9ae9bd02d8ce6e3ad
+sha: d1d9b550a
+tree: 5043985a66c47beb650a4f8e7efbb2b76cb0cada
 checks:
   tests_item: true
   real_path: true
@@ -50,43 +50,39 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_prototype_pins_workspace.py F          [100%]
-voc-datalake/lambda/api/test/test_prototype_pins_workspace.py:109: in test_every_threaded_pin_route_has_its_isolation_case
+_____________ test_every_threaded_pin_route_has_its_isolation_case _____________
+<scratch>/voc-datalake/lambda/api/test/test_prototype_pins_workspace.py:109: in test_every_threaded_pin_route_has_its_isolation_case
+    assert projects_handler.PIN_ROUTES <= projects_handler.THREADED_ROUTES
 E   AssertionError: assert frozenset({('...essed'), ...}) <= frozenset({('...a_id>'), ...})
 E     
 E     Extra items in the left set:
-E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/<pin_id>/reopen')
-E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/resolve')
-E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/<pin_id>/resolve')
-E     ('GET', '/projects/<project_id>/prototypes/<document_id>/feedback')
 E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/<pin_id>/replies')
-FAILED voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_every_threaded_pin_route_has_its_isolation_case
+E     ('GET', '/projects/<project_id>/prototypes/<document_id>/pins')
+E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/<pin_id>/reopen')
+E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/addressed')
+E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/<pin_id>/resolve')
+E     ('POST', '/projects/<project_id>/prototypes/<document_id>/pins/resolve')
+E     ('GET', '/projects/<project_id>/prototypes/<document_id>/feedback')
+FAILED <scratch>/voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_every_threaded_pin_route_has_its_isolation_case
+============================== 1 failed in 0.68s ===============================
 ```
 
 ## Green
 
-After `projects_handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_prototype_pins_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_prototype_pins_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_prototype_pins_workspace.py::test_every_threaded_pin_route_has_its_isolation_case
+============================== 1 passed in 0.63s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_prototype_pins_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.67s =========================
+============================== 1 passed in 0.60s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.57s ===============================
+```
 
 ## Reasons
 
@@ -98,3 +94,4 @@ voc-datalake/lambda/api/test/test_prototype_pins_workspace.py .          [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/224 on voc-lead's carry of voc-mp-g's 3h-S7 slices as 7.297.00 (tree 7074298d, at dd26f0997), the first record of this test: the Break, Red and Green above are this run's.
 - **Judged** by voc-eval/225 on voc-lead's carry of voc-mp-g's 3h-S7 slices as 7.297.00 (tree 65319a22, at dd26f0997), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 5043985a at d1d9b550a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

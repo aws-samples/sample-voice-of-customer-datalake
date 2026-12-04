@@ -18,6 +18,97 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.301.00] - 2026-12-04
+
+Phase 2's voting sessions per workspace ([docs/multi-workspace.md](docs/multi-workspace.md), "Public and non-user entry
+points"): **a room vote scores its own board, the deployment's or a workspace's, and a phone's ballot finds that board
+only through a record the server wrote.** No behaviour change with the projects' switch off (every deployment not
+built with `-c workspacesNative=true`, 7.294.00): the facilitator routes take the projects API's seam, and no vote can
+be opened in a workspace; with it on, a workspace's facilitator opens and scores its own board's votes.
+
+### Changed
+
+- **The facilitator routes** (`POST /voting-sessions`, `GET /voting-sessions`, `GET /voting-sessions/{id}`,
+  `POST /voting-sessions/{id}/close`, `lambda/api/ballots_handler.py`) take their workspace from the projects seam
+  (`shared/project_request_scope.py`), as the board's routes do since 7.123.00. They replace 7.123.00's refusal of a
+  request naming a workspace. With the seam on, a request naming a workspace acts only on that workspace's votes:
+  - the session, `WS#{ws}#VOTING_SESSION` / `SESSION#{id}`;
+  - the row's open-vote pointer, `WS#{ws}#VOTING_SESSION_ROW`;
+  - the ballots, beside the row on the workspace's own board, `WS#{ws}#PRIORITIZATION`, which the board's read already
+    counts.
+
+  Each route is gated on the row's project in that workspace, with the caller's role there. A non-member, or another
+  workspace's session or row id, gets exactly the 404 of an id that exists nowhere, and nothing changes.
+- **The public routes** (a phone's `GET /voting-sessions/{id}/config` and `POST /voting-sessions/{id}/submit`) never
+  read a header. A vote opened in a workspace first writes its routing row, `VOTE#{id}` / `META` in voc-aggregates
+  (`shared/workspace_routing.py` `claim_vote_route`, conditional), with `workspace_id` and the session's own `ttl`. The
+  phone's id finds the workspace only through it (`route_vote_id`); that workspace's scoring setup decides the form,
+  and the ballot lands on its board. A route to a workspace that is not active, or one naming no workspace, is answered
+  as an unknown session, with nothing written. A vote with no route is the deployment's, as before.
+- **A row's delete closes the room votes of its own board only**
+  (`shared/voting_session_close.py`: every key and function takes `workspace` keyword-only, with no default). A
+  workspace's row id never closes the deployment's vote of the same id, nor the other way round. A project's delete
+  passes its request's workspace the same way. In a workspace that route is still refused until its slice (3h-S4),
+  so only its close is ready.
+- **The workspace delete** sweeps a workspace's sessions and pointers before its board (`board`,
+  `jobs/workspace_delete/sweeps.py`). A routing row is not in the workspace's partitions. It expires with its session
+  (a day at most) and routes nowhere once the workspace is not active.
+- The ballots Lambda's role reads a workspace's membership and status in voc-workspaces (GetItem on `WS#*`, held to the
+  resolver's attributes; no write, no Cognito). Its routing row is in voc-aggregates, under the role's three existing
+  actions.
+  - The resolver's attributes include a workspace's name and slug and a member's role. This is the Lambda two public
+    routes reach, so a flaw in them could read those by key; the public path itself reads only a status. The trade-off
+    is accepted: there is no Query, and it carries no email.
+
+### Upgrade notes
+
+- **Deploy:** the ballots Lambda gains `WORKSPACES_TABLE`, `USER_POOL_ID` (named for the shared resolver; no Cognito
+  grant goes with it) and one read statement; `cdk deploy` updates it in place. No
+  stored row changes, and the deployment's votes keep their keys.
+- Every public request now also reads its `VOTE#{id}` routing row, one strongly consistent GetItem. If that read
+  fails, the route answers the API's 500 and writes nothing; it never falls back to the deployment's board.
+
+### Tests
+
+- `lambda/api/test/test_ballots_routes_workspace.py` (new, 25 cases, the seam on, two workspaces in moto). The first 23
+  are red on the parent commit at their own assertions, but for the one deployment pin; the two added in review (a
+  failed route read) came after. It proves:
+  - a vote opened in A is A's own and routed, and the deployment's has no route;
+  - one row id on two boards gets two votes, and closing A's leaves the deployment's open;
+  - A's viewer cannot open a vote;
+  - B's row or session under A's header, B's header from A's member, and A's session with no header are each refused
+    exactly as an unknown id, changing nothing;
+  - inside A its member finds, reads and closes its vote;
+  - a phone reads A's setup and its ballot lands on A's board only, checked against A's axes;
+  - a header on a public route is ignored;
+  - a route to a deleting workspace, or naming none, answers as an unknown session;
+  - a failed route read is a 500 with nothing written, never the deployment's board;
+  - the row and project closes reach their own board only (the row's through its route too, in
+    `test_board_routes_workspace.py::test_a_workspace_rows_delete_closes_its_own_room_vote`);
+  - with the seam off, a header changes nothing.
+- `lambda/shared/test/test_workspace_routing.py` `TestRouteVoteId`: no row is the deployment's (voc-workspaces never
+  opened); an active workspace routes; the row's exact shape and `ttl`; a deleting, unknown or malformed workspace is
+  unroutable; an id is never taken over; the layer reads a `VOTE#` row and refuses any other shape.
+- `jobs/workspace_delete/test/test_families.py`: a workspace's session and pointer are seeded and gone after the delete
+  (red on the parent's sweeps: both kept).
+- `lib/stacks/api-stack-lambda-iam.test.ts`: the ballots role's one read of voc-workspaces, and its `WORKSPACES_TABLE`.
+- Moved with the code: 7.123.00's two refusal cases and the engagement suite's six "the ballots refuse a workspace"
+  cases are gone (the behaviour they pinned is replaced). `LITERAL_NONE` for `ballots_handler.py` goes from 10 to 0.
+
+### Tenet check
+
+- **D8, each workspace is its own boundary:** advanced. A room's votes land on the board of the workspace the server
+  routed them to, never one a phone or a header names.
+- **D5:** a workspace's votes go with its delete. A routing row holds only the workspace id, and expires.
+- **6, build it as if it is already a service:** the public entry point routes by a server-side record, the forms' and
+  the webhooks' rule (7.06.00).
+- **7, serverless and cost-optimised:** one more strongly consistent GetItem per public request, plus one of the
+  workspace's `META` for a routed vote; no new table or always-on resource.
+- **What it is not:**
+  - no web app change: the room-vote panel stays hidden in a workspace until the panel's own slice;
+  - no export of a workspace's votes (a session lives a day; the board's export is a gap already named in 7.123.00);
+  - no change to where the deployment's votes are kept, or to what a facilitator or a phone sees.
+
 ## [7.300.00] - 2026-12-04
 
 Company context per workspace, part 1 (plumbing; no behaviour change with the projects' switch off): a workspace's

@@ -1,12 +1,12 @@
 ---
 item: 7.123.00
 test: voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_members_row_lands_on_their_workspaces_board_only
-digest: 703368a3e44b2550e4ea802916ea0996174bc56eb42e2b78012f618c5fded908
+digest: edfb019163ddb2c7a5472796fe423f7bf61152d4a53bc55c2594bcbc316fc578
 verdict: ACCEPT
-evaluator: voc-eval/221
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 2c21dbb4c
-tree: 70fee7cb4fa23d12dc33750fe590d17aa5af61b4
+sha: d1d9b550a
+tree: 5043985a66c47beb650a4f8e7efbb2b76cb0cada
 checks:
   tests_item: true
   real_path: true
@@ -38,7 +38,7 @@ The board's partition is the deployment's again (`_board_pk` returns `PRIORITIZA
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -673,7 +673,7 @@
+@@ -701,7 +701,7 @@
      """The board's partition in voc-aggregates for the request's scope: the deployment's ``PRIORITIZATION``, or the
      workspace's own copy of it (``WS#{ws}#PRIORITIZATION``, 3h-S3c), which holds that workspace's rows, ballots,
      scoring setup and legacy scores, and nothing else."""
@@ -52,40 +52,33 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_board_routes_workspace.py F            [100%]
-voc-datalake/lambda/api/test/test_board_routes_workspace.py:168: in test_a_members_row_lands_on_their_workspaces_board_only
+___________ test_a_members_row_lands_on_their_workspaces_board_only ____________
+<scratch>/voc-datalake/lambda/api/test/test_board_routes_workspace.py:169: in test_a_members_row_lands_on_their_workspaces_board_only
+    assert [(item['sk'], item['project_id']) for item in _board(world, BOARD_A)] == [(f'ROW#{row_id}', P_A)]
 E   AssertionError: assert [] == [('ROW#row_pr...00_aaaa0000')]
 E     
 E     Right contains one more item: ('ROW#row_proj_20261127090000_aaaa0000_default', 'proj_20261127090000_aaaa0000')
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_members_row_lands_on_their_workspaces_board_only
-========================= 1 failed, 1 warning in 2.48s =========================
+FAILED <scratch>/voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_members_row_lands_on_their_workspaces_board_only
+============================== 1 failed in 1.15s ===============================
 ```
 
 ## Green
 
-After `projects_handler.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 1.06s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 1.17s =========================
+PASSED <scratch>/voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_members_row_lands_on_their_workspaces_board_only
+============================== 1 passed in 0.87s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 1.13s =========================
+============================== 1 passed in 1.03s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.84s ===============================
+```
 
 ## Reasons
 
@@ -96,8 +89,8 @@ voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
 - **Not a tautology.** Statuses, texts and keys are literals or rows read back from the table.
 - **Stable.** Green 3/3 after the restore (and the whole file, 44 passed, before the breaks); moto, no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
-- **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/127 on voc-lead's carry of voc-mp-e's c81839e23 as 7.220.00 (tree 88ca6bd6, at 24f3a1e74): its file or one it imports changed (S8-4's suites and fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/145 on voc-lead's carry of voc-mp-e's 19987656c as 7.237.00 (tree 9f0816e9, at cf863f02f): S8-5b's workspace threading changed this test's file, which moved its digest; the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/220 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 8aeb3bca, at 2c21dbb4c): its file or one it imports changed (the projects' switch: the request scope and its fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c): its file or one it imports changed (the projects' switch and its landing fix: the request scope, its refusal's sentence and fixtures), which moved its digest. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 5043985a at d1d9b550a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

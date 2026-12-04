@@ -639,6 +639,25 @@ describe('ballots Lambda IAM grants', () => {
     expect([...actions]).toStrictEqual(['dynamodb:GetItem']);
   });
 
+  it('reads only a workspace\'s membership and status in voc-workspaces, and writes nothing there', () => {
+    // A room vote in a workspace (7.301.00): the facilitator routes resolve the caller's membership (the projects seam,
+    // no platform-admin entry), and a phone's routed vote checks its workspace is active. Its VOTE#{id} routing row is
+    // in voc-aggregates, under the three actions above.
+    const onWorkspaces = policyStatementsOf(apiTemplate(), 'BallotsLambdaRole')
+      .filter((s) => s.resource.includes('Workspaces'))
+      .map((s) => ({ actions: s.actions, condition: s.condition }));
+    expect(onWorkspaces).toStrictEqual([{
+      actions: ['dynamodb:GetItem'],
+      condition: {
+        'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['WS#*'] },
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'role', 'status', 'name', 'slug'] },
+        StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+        Null: { 'dynamodb:Attributes': 'false' },
+      },
+    }]);
+    expect(lambdaEnv(apiTemplate(), 'ballots_handler.lambda_handler')).toHaveProperty('WORKSPACES_TABLE');
+  });
+
   it('cannot reach the feedback table or the processing queue', () => {
     // The resource-name matching is the same logical-ID substring approach the
     // metrics grant test above uses, and carries the same caveat: renaming the

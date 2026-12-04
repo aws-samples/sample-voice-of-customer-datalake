@@ -1,12 +1,12 @@
 ---
 item: 7.293.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_report_is_its_operators_alone
-digest: d12237cec430edee8b79093cd2283b5bd3fd8e2c745df3086492cbd797605570
+digest: 288ae7714a69dbf86f3bf0f8b88d32be27233b36d8f625cb3339fd5ef41b92ac
 verdict: ACCEPT
-evaluator: voc-eval/219
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 3682cac03
-tree: 58847d324ffd986b886aa133580ef8623e742835
+sha: d1d9b550a
+tree: 5043985a66c47beb650a4f8e7efbb2b76cb0cada
 checks:
   tests_item: true
   real_path: true
@@ -49,42 +49,35 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:847: in test_the_report_is_its_operators_alone
+____________________ test_the_report_is_its_operators_alone ____________________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:847: in test_the_report_is_its_operators_alone
+    assert script._write({'status': 'refused'}, existing).stat().st_mode & 0o777 == 0o600
 E   AssertionError: assert (33188 & 511) == 384
-E    +  where 33188 = os.stat_result(st_mode=33188, st_ino=12320960, st_dev=66305, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1796398290, st_mtime=1796398290, st_ctime=1796398290).st_mode
-E    +    where os.stat_result(st_mode=33188, st_ino=12320960, st_dev=66305, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1796398290, st_mtime=1796398290, st_ctime=1796398290) = stat()
-E    +      where stat = PosixPath('<tmp_path>/old.json').stat
-E    +        where PosixPath('<tmp_path>/old.json') = <function _write at 0xe36816aa37f0>({'status': 'refused'}, PosixPath('<tmp_path>/old.json'))
-E    +          where <function _write at 0xe36816aa37f0> = <module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>._write
-FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_report_is_its_operators_alone
-========================= 1 failed, 1 warning in 0.42s =========================
+E    +  where 33188 = os.stat_result(st_mode=33188, st_ino=11062505, st_dev=66305, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1796414594, st_mtime=1796414594, st_ctime=1796414594).st_mode
+E    +    where os.stat_result(st_mode=33188, st_ino=11062505, st_dev=66305, st_nlink=1, st_uid=1001, st_gid=1001, st_size=26, st_atime=1796414594, st_mtime=1796414594, st_ctime=1796414594) = stat()
+E    +      where stat = PosixPath('<tmp>').stat
+E    +        where PosixPath('<tmp>') = <function _write at 0xeadc93a1e1f0>({'status': 'refused'}, PosixPath('<tmp>'))
+E    +          where <function _write at 0xeadc93a1e1f0> = <module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>._write
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_report_is_its_operators_alone
+============================== 1 failed in 0.49s ===============================
 ```
 
 ## Green
 
-After `migrate_default.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_report_is_its_operators_alone
+============================== 1 passed in 0.43s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.38s =========================
+============================== 1 passed in 0.41s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.42s ===============================
+```
 
 ## Reasons
 
@@ -95,3 +88,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/219 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 58847d32, at 3682cac03), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 5043985a at d1d9b550a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.286.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_declared_blocker_is_still_unbuilt
-digest: d12237cec430edee8b79093cd2283b5bd3fd8e2c745df3086492cbd797605570
+digest: 288ae7714a69dbf86f3bf0f8b88d32be27233b36d8f625cb3339fd5ef41b92ac
 verdict: ACCEPT
-evaluator: voc-eval/219
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 3682cac03
-tree: 58847d324ffd986b886aa133580ef8623e742835
+sha: d1d9b550a
+tree: 5043985a66c47beb650a4f8e7efbb2b76cb0cada
 checks:
   tests_item: true
   real_path: true
@@ -30,58 +30,48 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-The projects' seam is on (S12a built), so the s12a blocker no longer holds.
+The projects' seam is on (S12a built), so the s12a blocker no longer holds. (Restated by voc-eval2/1 at d1d9b550a with 7.301.00 staged: since 7.294.00 `RESOLVE` is read from the deployment's switch, `resolve_switch(os.environ)`, not a literal; the break is the same, the seam on.)
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/project_request_scope.py b/voc-datalake/lambda/shared/project_request_scope.py
 --- a/voc-datalake/lambda/shared/project_request_scope.py
 +++ b/voc-datalake/lambda/shared/project_request_scope.py
-@@ -49,7 +49,7 @@
- 
- #: Whether the projects API resolves ``X-Workspace-Id`` at all: False until the flip (3h-S12), which turns it on in the
- #: same change as the switch's reader. Never set anywhere else in production code.
--RESOLVE: bool = False
+@@ -67,3 +67,3 @@
+ #: every deployment today). Never set anywhere else in production code; tests turn it on.
+-RESOLVE: bool = resolve_switch(os.environ)
 +RESOLVE: bool = True
- 
- #: The 400 of a deployment write made from a workspace other than default before the flip (the owner's item A).
- SHARED_UNTIL_SWITCHED: Final = ('Projects, people and agents are shared across the deployment until workspaces are '
+
 ```
 
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:309: in test_each_declared_blocker_is_still_unbuilt
+_________________ test_each_declared_blocker_is_still_unbuilt __________________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:309: in test_each_declared_blocker_is_still_unbuilt
+    assert project_request_scope.RESOLVE is False  # 3: S12a turns the projects' seam on
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert True is False
 E    +  where True = <module 'shared.project_request_scope' from '<scratch>/voc-datalake/lambda/shared/project_request_scope.py'>.RESOLVE
-FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_declared_blocker_is_still_unbuilt
-========================= 1 failed, 1 warning in 0.45s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_declared_blocker_is_still_unbuilt
+============================== 1 failed in 0.88s ===============================
 ```
 
 ## Green
 
-After `project_request_scope.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.41s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_declared_blocker_is_still_unbuilt
+============================== 1 passed in 0.47s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+============================== 1 passed in 0.45s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.45s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +84,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Judged** by voc-eval/207 on voc-lead's carry of voc-mp-d's e557e2650 as 7.286.00 (tree 1b965fca, at 44ba4ee03), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/218 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 4a9f68d6, at 3682cac03): its file changed (the families' tests and the readers' new family reader), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/219 on voc-lead's carry of voc-mp-d's 3h-M1b-1 as 7.293.00 (tree 58847d32, at 3682cac03): its file changed (the families' tests and the readers' new family reader), which moved its digest; recorded on the tree with voc-lead's landing fix to migration_families.py. The Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree 5043985a at d1d9b550a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -9,7 +9,11 @@ wrote in ``voc-workspaces``, never from what the caller sent (a header, a body o
   the public config, iframe and submit routes read it first (``route_public_id``). No row: a deployment form, as
   before;
 * a webhook ``POST /webhooks/{plugin}/{ws}``: the ``{ws}`` path value is only the key of the workspace's own
-  ``WS#{ws}`` / ``META`` row (``route_workspace_id``); the scope is built from the row read, not from the path.
+  ``WS#{ws}`` / ``META`` row (``route_workspace_id``); the scope is built from the row read, not from the path;
+* a room vote opened in a workspace has a routing row ``VOTE#{session id}`` / ``META`` in voc-aggregates naming it
+  (``workspace_id``, ``created_at``, and the session's own ``ttl``), written when the vote is opened
+  (``claim_vote_route``); the ballot page's public config and submit read it first (``route_vote_id``). No row: the
+  deployment's vote, as before. It lives in voc-aggregates, beside the session it routes to, so it expires with it.
 
 Either way the workspace must be ``active``: a row naming a malformed, unknown or ``deleting`` workspace raises
 ``Unroutable``, which each route answers exactly as it answers an unknown id (no oracle for which workspace owns
@@ -22,7 +26,7 @@ Reads are strongly consistent, so a deleted form or a workspace set to ``deletin
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -35,6 +39,7 @@ from shared.ws_repo import (
     FORM_LOOKUP_PREFIX,
     LOOKUP_SORT_KEY,
     STATUS_READ_ATTRIBUTES,
+    VOTE_LOOKUP_PREFIX,
     WORKSPACE_FIELD,
     WorkspaceScope,
     scope_from_lookup,
@@ -44,8 +49,10 @@ __all__ = [
     'RoutedWorkspace',
     'Unroutable',
     'claim_lookup',
+    'claim_vote_route',
     'release_lookup',
     'route_public_id',
+    'route_vote_id',
     'route_workspace_id',
     'workspace_payload',
 ]
@@ -129,6 +136,38 @@ def release_lookup(table: Any, form_id: str, scope: WorkspaceScope) -> None:
     except ClientError as error:
         if not is_conditional_check_failure(error):
             raise
+
+
+def vote_route_key(session_id: str) -> dict[str, str]:
+    """``{pk: 'VOTE#{session id}', sk: 'META'}``: a workspace room vote's routing row in voc-aggregates."""
+    if not session_id:
+        raise ValueError('not a vote route key')
+    return {'pk': f'{VOTE_LOOKUP_PREFIX}{session_id}', 'sk': LOOKUP_SORT_KEY}
+
+
+def claim_vote_route(aggregates: Any, session_id: str, scope: WorkspaceScope, at: str, ttl: int) -> None:
+    """Write the routing row of a room vote opened in ``scope`` (a conditional put: a session id already routed raises
+    the ``ConditionalCheckFailedException``, nothing overwritten). It expires with its session (``ttl``, the session's
+    own deadline): a room vote lives at most a day, so its route needs no release. DynamoDB removes the two expired
+    rows separately (each up to about two days late), so a dead vote whose route went first reads as an unknown
+    session rather than as expired: the vote was over either way."""
+    aggregates.put_item(Item={**vote_route_key(session_id), WORKSPACE_FIELD: scope.ws, 'created_at': at, 'ttl': ttl},
+                        ConditionExpression='attribute_not_exists(pk)')
+
+
+def route_vote_id(aggregates: Any, session_id: str, workspaces: Callable[[], Any]) -> RoutedWorkspace | None:
+    """The workspace a room vote's session id belongs to: None when it has no routing row (the deployment's session,
+    served as before), the ``RoutedWorkspace`` of an active workspace (its ``META`` read in ``workspaces()``, opened
+    only for a routed id), else ``Unroutable``. The row is the server's, written when the vote was opened; the caller
+    sends only the id."""
+    row = consistent_item(aggregates, vote_route_key(session_id))
+    if row is None:
+        return None
+    try:
+        scope = scope_from_lookup(row)
+    except ValueError as error:
+        raise Unroutable from error
+    return _routed(workspaces(), scope.ws)
 
 
 def workspace_payload(payload: Mapping[str, Any], source: object) -> dict[str, Any]:

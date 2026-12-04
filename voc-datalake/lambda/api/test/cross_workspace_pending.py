@@ -11,7 +11,9 @@ involves.
 from __future__ import annotations
 
 PHASE_2: dict[str, frozenset[str]] = {
-    # The public ballot finds the workspace from VOTE#{id}.
+    # The room votes (7.301.00): the facilitator routes take the projects API's seam (shared/project_request_scope.py),
+    # off until the flip like every project route, and the public ballot finds the workspace from its VOTE#{id} routing
+    # row. Their two-workspace cases, with the seam on: test_ballots_routes_workspace.py; the flip moves the facilitator routes into CASES.
     'ballots_handler.py': frozenset({
         'GET /voting-sessions',
         'GET /voting-sessions/<session_id>',

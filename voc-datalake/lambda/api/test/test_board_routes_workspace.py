@@ -5,8 +5,8 @@ page, its scoring setup) read the request's scope as the projects API's middlewa
 (shared/project_request_scope.py ``held_scope``). In a workspace every board row, ballot and the setup are rows of the
 workspace's own board partition in voc-aggregates (``WS#{ws}#PRIORITIZATION``, never the deployment's
 ``PRIORITIZATION``), a row's project is read and gated in the workspace, and the "sees every row" bypass is the
-workspace admin's, never the deployment's ``admins`` group. The voting sessions (api/ballots_handler.py, a room vote
-with its own links) stay the deployment's: a workspace row has none, and its delete never touches the deployment's.
+workspace admin's, never the deployment's ``admins`` group. A row's room votes (api/ballots_handler.py, since
+7.301.00) are its own board's: deleting A's row closes A's vote of it, never the deployment's vote of the same id.
 Until the flip (3h-S12) ``RESOLVE`` is off, so every board read and write is the deployment's, exactly as before
 (pinned below).
 
@@ -22,7 +22,8 @@ from typing import Any, Final
 from unittest.mock import patch
 
 import pytest
-from moto_helpers import pk_sk_table, workspace_route_call
+from moto_helpers import pk_sk_table
+from test_ballots_routes_workspace import present, stored_session
 from test_decision_routes_workspace import OTTO, WS_NONE
 from test_decision_routes_workspace import world as decision_world
 from test_project_routes_workspace import ADA, BEA, ED, NOW, P_A, P_B, P_DEP, UNKNOWN, VI, WS_A, WS_B, World, _meta
@@ -277,6 +278,22 @@ def test_a_workspace_viewer_cannot_compose_a_row(world):
     assert _board(world, BOARD_A) == []
 
 
+def _session(world: BoardWorld, session_id: str, scope: WorkspaceScope | None) -> dict:
+    return present(stored_session(world.aggregates, session_id, scope))
+
+
+def _pointer(world: BoardWorld, row_id: str, scope: WorkspaceScope | None) -> dict | None:
+    key = voting_session_close.open_row_session_key(row_id, workspace=scope)
+    return world.aggregates.get_item(Key=key).get('Item')
+
+
+def _open_vote(world: BoardWorld, row_id: str, session_id: str, scope: WorkspaceScope | None) -> None:
+    """An open room vote of ``row_id`` on ``scope``'s board (None: the deployment's)."""
+    world.aggregates.put_item(Item={**voting_session_close.open_row_session_key(row_id, workspace=scope),
+                                    'session_id': session_id})
+    world.aggregates.put_item(Item={**voting_session_close.session_key(session_id, workspace=scope), 'status': 'open'})
+
+
 def _composed_row_with_an_open_vote(world: BoardWorld, claims: dict, project_id: str, ws: str) -> str:
     """A composed (non-default) row of ``project_id``'s board, and an open room vote of the deployment's under its id
     (the default row stays, so the composed one may be deleted)."""
@@ -284,14 +301,13 @@ def _composed_row_with_an_open_vote(world: BoardWorld, claims: dict, project_id:
                              body={'project_id': project_id, 'document_ids': ['prd1']})
     assert status == 200, composed
     row_id = composed['row']['row_id']
-    world.aggregates.put_item(Item={**voting_session_close.open_row_session_key(row_id), 'session_id': 'vs_1'})
-    world.aggregates.put_item(Item={**voting_session_close.session_key('vs_1'), 'status': 'open'})
+    _open_vote(world, row_id, 'vs_1', None)
     return row_id
 
 
 def test_a_workspace_rows_delete_never_closes_the_deployments_room_vote(world):
     """A row id of A's board and an open room vote of the deployment's under the same id: deleting A's row leaves the
-    deployment's vote open (a workspace row has no room vote: the voting sessions are the deployment's)."""
+    deployment's vote open (a row's votes are its own board's)."""
     default = _row_id(world, ED, P_A, WS_A)
     row_id = _composed_row_with_an_open_vote(world, ED, P_A, WS_A)
     # A row's delete is the board admin's: A's admin role, never an editor (nor the deployment's `admins`).
@@ -300,42 +316,21 @@ def test_a_workspace_rows_delete_never_closes_the_deployments_room_vote(world):
     status, answer = world('DELETE', f'/projects/prioritization/rows/{row_id}', ADA, ws=WS_A)
     assert status == 200, answer
     assert [item['sk'] for item in _board(world, BOARD_A)] == [f'ROW#{default}']
-    assert world.aggregates.get_item(Key=voting_session_close.session_key('vs_1'))['Item']['status'] == 'open'
-    assert world.aggregates.get_item(Key=voting_session_close.open_row_session_key(row_id)).get('Item')
+    assert _session(world, 'vs_1', None)['status'] == 'open'
+    assert _pointer(world, row_id, None)
 
 
-def _refused_read() -> Any:
-    raise AssertionError('read before the refusal')
-
-
-@pytest.mark.usefixtures('world')
-def test_the_room_votes_refuse_a_request_naming_a_workspace_before_any_route(monkeypatch, lambda_context):
-    """api/ballots_handler.py: a request whose projects scope names A is refused by name, before its routes read
-    anything (a workspace's board has no room votes: serving it the deployment's would act on another board)."""
-    import ballots_handler
-
-    monkeypatch.setattr(ballots_handler, '_table', _refused_read)
-    with patch.object(ballots_handler, 'logger') as log:
-        status, _answer = workspace_route_call(ballots_handler, lambda_context, 'GET', '/voting-sessions', claims=ED,
-                                               ws=WS_A)
-    assert status == 500
-    assert log.error.call_args.args == (f'{ballots_handler.ROOM_VOTES_STORE} is not per workspace yet',)
-
-
-@pytest.mark.usefixtures('world')
-def test_with_the_seam_off_the_room_votes_ignore_a_header_naming_a_workspace(monkeypatch, lambda_context):
-    """Production today: the room votes' API serves a request naming A as it always has (no refusal, nothing
-    resolved: the projects seam's flag is off)."""
-    import ballots_handler
-    from shared import project_request_scope
-
-    monkeypatch.setattr(project_request_scope, 'RESOLVE', False)
-    with patch.object(ballots_handler, 'logger') as log, \
-            patch.object(project_request_scope, 'request_workspace', side_effect=AssertionError('resolved')):
-        status, _answer = workspace_route_call(ballots_handler, lambda_context, 'GET', '/voting-sessions', claims=ED,
-                                               ws=WS_A)
-    assert f'{ballots_handler.ROOM_VOTES_STORE} is not per workspace yet' not in str(log.mock_calls)
-    assert status != 500
+def test_a_workspace_rows_delete_closes_its_own_room_vote(world):
+    """Deleting A's row closes A's open vote of it and removes its pointer (7.301.00); the deployment's vote of the
+    same id stays open."""
+    _row_id(world, ED, P_A, WS_A)
+    row_id = _composed_row_with_an_open_vote(world, ED, P_A, WS_A)
+    _open_vote(world, row_id, 'vs_a', WorkspaceScope(WS_A))
+    status, answer = world('DELETE', f'/projects/prioritization/rows/{row_id}', ADA, ws=WS_A)
+    assert status == 200, answer
+    assert _session(world, 'vs_a', WorkspaceScope(WS_A))['status'] == 'closed'
+    assert _pointer(world, row_id, WorkspaceScope(WS_A)) is None
+    assert _session(world, 'vs_1', None)['status'] == 'open'
 
 
 # ── The seam off: production, unchanged ──────────────────────────────────────────────────────────────────────────
@@ -361,5 +356,5 @@ def test_with_the_seam_off_a_rows_delete_closes_its_room_vote_whatever_the_heade
     row_id = _composed_row_with_an_open_vote(world, DAN, P_DEP, WS_A)
     status, answer = world('DELETE', f'/projects/prioritization/rows/{row_id}', DAN, ws=WS_A)
     assert status == 200, answer
-    assert world.aggregates.get_item(Key=voting_session_close.session_key('vs_1'))['Item']['status'] == 'closed'
-    assert not world.aggregates.get_item(Key=voting_session_close.open_row_session_key(row_id)).get('Item')
+    assert _session(world, 'vs_1', None)['status'] == 'closed'
+    assert not _pointer(world, row_id, None)

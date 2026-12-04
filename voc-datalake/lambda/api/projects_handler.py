@@ -973,7 +973,7 @@ def api_delete_project(project_id: str):
         raise NotFoundError(project_gate.PROJECT_NOT_FOUND)
     # Its rows stay in the prioritization partition; their open room votes must not
     # (best effort, `shared.voting_session_close`; the ballot routes also refuse them).
-    close_project_sessions(get_aggregates_table(), project_id)
+    close_project_sessions(get_aggregates_table(), project_id, workspace=_request_scope().workspace)
     return result
 
 
@@ -4090,11 +4090,9 @@ def api_delete_prioritization_row(row_id: str):
 
     ballot_sks = _row_ballot_sort_keys(table, path_row_id)
     _transact_delete_row(table, row, path_row_id, ballot_sks, sibling_sk)
-    # Its open room vote ends with it (best effort, `shared.voting_session_close`). The room votes are the deployment's
-    # (api/ballots_handler.py refuses a request naming a workspace, `ROOM_VOTES_STORE`): a workspace's row has none, and its id must
-    # never close the deployment's vote of the same id.
-    if _request_scope().workspace is None:
-        close_row_sessions(table, [path_row_id])
+    # Its open room vote ends with it (best effort, `shared.voting_session_close`), on this row's own board: a
+    # workspace's row id never closes the deployment's vote of the same id, nor the other way round.
+    close_row_sessions(table, [path_row_id], workspace=_request_scope().workspace)
     # THE ONLY TRACE A COMPLETED DELETE LEAVES. `ballots_deleted` is evidence only in
     # the caller's own response body, and every ballot removed here is a durable
     # decision record — so an operator asked "where did the team's score go?" has
