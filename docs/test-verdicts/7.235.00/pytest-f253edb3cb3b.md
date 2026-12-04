@@ -1,12 +1,12 @@
 ---
 item: 7.235.00
 test: voc-datalake/lambda/api/test/test_participants_read_gate.py::test_a_persons_edit_answers_the_stored_person_to_an_administrator_only
-digest: ffc7a7a202cec883e61f1f4dcce2e27d221641ceaf6b149324b01296e4911f8e
+digest: 91ed63a3cd5e4639fe6165d7de329f252d51111c695b62fafb21e496ce83074e
 verdict: ACCEPT
-evaluator: voc-eval/211
+evaluator: voc-eval/213
 author: voc-mp-b/author
-sha: d3f02b10e
-tree: 738d33edf31b8cb9e9bdf1ca5fad36dcaacad0e5
+sha: 03eb5bfa5
+tree: 4aca36de0c5ca1a4d79e1d3b4ed9dfd9e224bec4
 checks:
   tests_item: true
   real_path: true
@@ -36,11 +36,11 @@ Anyone may edit a person by id (the edit's administrator check dropped).
 diff --git a/voc-datalake/lambda/shared/participants_routes.py b/voc-datalake/lambda/shared/participants_routes.py
 --- a/voc-datalake/lambda/shared/participants_routes.py
 +++ b/voc-datalake/lambda/shared/participants_routes.py
-@@ -296,7 +296,6 @@
+@@ -295,7 +295,6 @@
  @tracer.capture_method
  def put_person(person_id: str):
      # (the email probes: an edit by a held id answered whether it exists, and wrote the deployment's person)
--    require_person_ids_reader(_event())
+-    require_admin(_event())
      body = json_object_body(app)
      if 'email' in body:
          raise ValidationError('email cannot be changed: add the new address as a new person')
@@ -52,12 +52,12 @@ diff --git a/voc-datalake/lambda/shared/participants_routes.py b/voc-datalake/la
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_read_gate.py F            [100%]
 voc-datalake/lambda/api/test/test_participants_read_gate.py:145: in test_a_persons_edit_answers_the_stored_person_to_an_administrator_only
-E   AssertionError: assert (200, None) == (403, 'Partic...by their id.')
+E   AssertionError: assert (200, None) == (403, 'Admin access required')
 E     
 E     At index 0 diff: 200 != 403
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_participants_read_gate.py::test_a_persons_edit_answers_the_stored_person_to_an_administrator_only
-========================= 1 failed, 1 warning in 0.77s =========================
+========================= 1 failed, 1 warning in 0.75s =========================
 ```
 
 ## Green
@@ -67,13 +67,13 @@ After `participants_routes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+========================= 1 passed, 1 warning in 0.70s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
 ```
@@ -96,3 +96,4 @@ voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
 - **Re-recorded** by voc-eval/194 on voc-lead's carry of the email probes as 7.276.00 (tree 74215924, at 33fa45225): its file or one it imports changed (the participants routes' non-administrator answers, and the guard's ratchet for participants_routes.py 25 -> 26), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/208 on voc-lead's carry of voc-mp-e's ask cancel, delete and dry run as 7.287.00 (tree 98e55fcb, at 8c628a660): its file or one it imports changed (the asks' new routes and the guard's ratchets), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/211 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 738d33ed, at d3f02b10e): its file or one it imports changed (the participants routes, asks and send job of the follow-ups), which moved its digest. The code its earlier break changed moved, so the break is on the same rule at the code's new place. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/213 on voc-lead's carry of voc-mp-e's follow-ups-3 as 7.290.00 (tree 4aca36de, at 03eb5bfa5): its file or one it imports changed (the by-id writes on the admin gate, the skip's charge inlined, four tests made to say what they mean), which moved its digest. The code its earlier break changed moved, so the break is on the same rule at the code's new place. The Break, Red and Green above are this run's.

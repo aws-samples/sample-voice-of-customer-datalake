@@ -29,9 +29,6 @@ KNOWN, NEW = 'pat@example.com', 'sam@example.com'
 #: What anyone but an administrator is told for a person id (shared/participants_access.py, word for word).
 IDS_REFUSED = ('Participants are shared across the deployment, so only an administrator can name people by '
                'their id: add them by email instead.')
-#: What anyone but an administrator is told for a member's removal or a person's edit by id (word for word).
-ID_WRITES_REFUSED = ('Participants are shared across the deployment, so only an administrator can remove or edit people by '
-                 'their id.')
 #: An ask's body but for its recipients.
 ASK = {'subject': 'Your opinion', 'message': 'Tell us more.', 'link': {'kind': 'form', 'form_id': 'form-1'}}
 
@@ -270,7 +267,7 @@ def test_a_members_removal_and_a_persons_edit_by_id_are_refused_to_anyone_but_an
               ('PUT', '/participants/people/per_0000000000000000', {'name': 'Someone'})]
     for method, path, body in writes:
         status, answer = call(lambda_context, method, path, claims=USER, **({'body': body} if body else {}))
-        assert (status, answer.get('error')) == (403, ID_WRITES_REFUSED), path
+        assert (status, answer.get('error')) == (403, 'Admin access required'), path
     detail = ok(lambda_context, 'GET', f'/participants/people/{person_id}')
     assert (detail['person']['name'], [entry['list_id'] for entry in detail['lists']]) == ('Pat', [list_id])
     # (an administrator's are unchanged)

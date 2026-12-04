@@ -25,7 +25,6 @@ from shared.participants_access import (
     may_read_participants,
     refuse_person_ids,
     require_participants_reader,
-    require_person_ids_reader,
 )
 from shared.participants_asks import asks_of_person
 from shared.participants_erasure import erase_person
@@ -213,7 +212,7 @@ def post_members(list_id: str):
 @tracer.capture_method
 def delete_member(list_id: str, person_id: str):
     # (the email probes: a removal by a held id, then an ask on the list, would test that id against an address)
-    require_person_ids_reader(_event())
+    require_admin(_event())
     table = _table()
     require_list(table, _list_id(list_id), workspace=None)
     if remove_member(table, list_id, _person_id(person_id), workspace=None):
@@ -296,7 +295,7 @@ def get_person_route(person_id: str):
 @tracer.capture_method
 def put_person(person_id: str):
     # (the email probes: an edit by a held id answered whether it exists, and wrote the deployment's person)
-    require_person_ids_reader(_event())
+    require_admin(_event())
     body = json_object_body(app)
     if 'email' in body:
         raise ValidationError('email cannot be changed: add the new address as a new person')

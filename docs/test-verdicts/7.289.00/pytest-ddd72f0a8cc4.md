@@ -1,12 +1,12 @@
 ---
 item: 7.289.00
 test: voc-datalake/lambda/api/test/test_participants_ask_cancel.py::test_a_queued_or_sending_ask_cannot_be_deleted_and_a_finished_one_cannot_be_cancelled
-digest: cf05e6a227d0fb5913db88002b92735e68081ac154277990a75d0edad2bf51bc
+digest: 1201f859871a5dd305788c30b41c912115452772930a4ed673f7f737971f9da2
 verdict: ACCEPT
-evaluator: voc-eval/212
+evaluator: voc-eval/213
 author: voc-mp-e/author
-sha: d3f02b10e
-tree: 97b4b770cc4a60d89caf9c7f60c896eb9e47d0fb
+sha: 03eb5bfa5
+tree: 4aca36de0c5ca1a4d79e1d3b4ed9dfd9e224bec4
 checks:
   tests_item: true
   real_path: true
@@ -30,21 +30,21 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-A queued or sending ask's delete is refused as ask_finished (the cancel's code), not ask_sending.
+A sending ask may be deleted (only a queued one refused).
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/participants_ask_routes.py b/voc-datalake/lambda/shared/participants_ask_routes.py
 --- a/voc-datalake/lambda/shared/participants_ask_routes.py
 +++ b/voc-datalake/lambda/shared/participants_ask_routes.py
-@@ -390,7 +390,7 @@
+@@ -389,7 +389,7 @@
+     is logged (the job's warning: in no recipient row). See
      ``participants_asks.delete_ask``: the unsubscribe links stay working."""
      ask = _own_ask(ask_id)
-     if ask.get('status') in CANCELLABLE:
--        raise ConflictError('ask_sending')
-+        raise ConflictError('ask_finished')
+-    if ask.get('status') in CANCELLABLE:
++    if ask.get('status') == 'queued':
+         raise ConflictError('ask_sending')
      table = _table()
      rows = recipient_rows(table, ask_id, limit=MAX_RECIPIENTS + 1)
-     recipients = delete_ask(table, ask, rows, actor_from_event(_event()))
 ```
 
 ## Red
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/shared/participants_ask_routes.py b/voc-datalak
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py F           [100%]
-voc-datalake/lambda/api/test/test_participants_ask_cancel.py:108: in test_a_queued_or_sending_ask_cannot_be_deleted_and_a_finished_one_cannot_be_cancelled
-E   AssertionError: assert (409, 'ask_finished') == (409, 'ask_sending')
+voc-datalake/lambda/api/test/test_participants_ask_cancel.py:111: in test_a_queued_or_sending_ask_cannot_be_deleted_and_a_finished_one_cannot_be_cancelled
+E   AssertionError: assert (200, None) == (409, 'ask_sending')
 E     
-E     At index 1 diff: 'ask_finished' != 'ask_sending'
+E     At index 0 diff: 200 != 409
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_participants_ask_cancel.py::test_a_queued_or_sending_ask_cannot_be_deleted_and_a_finished_one_cannot_be_cancelled
-========================= 1 failed, 1 warning in 0.76s =========================
+========================= 1 failed, 1 warning in 0.83s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `participants_ask_routes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+========================= 1 passed, 1 warning in 0.81s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+========================= 1 passed, 1 warning in 0.81s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+========================= 1 passed, 1 warning in 0.82s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -90,8 +90,9 @@ voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
 - **Tests the item.** A queued or sending ask cannot be deleted and a finished one cannot be cancelled.
 - **Real path.** The real engagement handler (`engagement_handler.lambda_handler` and the suite's `call`) and the real send job (`participants_send.run`, `_send_one`) over the moto world of the engagement fixtures, with the real participants routes, asks store and the form's attribution (`feedback_form_participants.resolve_participant`); SES is the fixture's stub; nothing of the rule under test mocked.
 - **Not a tautology.** The expected statuses, refusals, counts and stored rows are the test's literals and the code's own constants, not values computed.
-- **Fails on the break.** With the break (a queued or sending ask's delete is refused as ask_finished (the cancel's code), not ask_sending), the test fails at its own assertion.
+- **Fails on the break.** With the break (a sending ask may be deleted (only a queued one refused)), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/211 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 738d33ed, at d3f02b10e), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/212 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 97b4b770, at d3f02b10e): its file changed with voc-lead's landing lint fixes, which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/213 on voc-lead's carry of voc-mp-e's follow-ups-3 as 7.290.00 (tree 4aca36de, at 03eb5bfa5): its file or one it imports changed (the by-id writes on the admin gate, the skip's charge inlined, four tests made to say what they mean), which moved its digest. Its refusals now read `.get('error')`, so its break is its main rule's, a sending ask made deletable, red at its assertion (before, that break crashed it). The Break, Red and Green above are this run's.

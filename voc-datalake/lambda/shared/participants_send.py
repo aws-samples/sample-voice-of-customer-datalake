@@ -39,7 +39,6 @@ from shared.participants_asks import (
     RCPT_SKIPPED,
     bump_count,
     cancel_queued,
-    charge_sender,
     claim_send,
     finish_ask,
     get_ask,
@@ -135,17 +134,22 @@ def _settle(table: Any, ask_id: str, person_id: str, status: str, counter: str, 
 def _send_one(table: Any, ask: Mapping[str, Any], row: Mapping[str, Any], person: Mapping[str, Any] | None,
               settings: Mapping[str, Any], pacer: Pacer) -> None:
     ask_id, person_id = str(ask['ask_id']), str(row['person_id'])
+    sender = str(ask.get(CAP_SENDER_FIELD) or '')
     if person is None:
         _settle(table, ask_id, person_id, RCPT_FAILED, 'failed', error=ERROR_ERASED)
     elif not is_active(person):
-        # (the email probes) A capped sender is charged for the skip as for a send: their own count never tells
-        # who on their list is unsubscribed. Charged only once the row is settled here, so an invocation that runs
-        # again over the same recipient never charges it twice. At most once, not exactly once: a charge that raises
-        # after the settle leaves that skip uncharged (the engagement Lambda does not retry; a rerun finds it settled).
+        # (the email probes) A capped sender's skip is charged as a send, by the very claim a send makes (both
+        # counts or neither: neither count, which their next ask meets as `sender_daily_cap` or `daily_cap`, tells who
+        # on their list is unsubscribed; at a cap it counts nothing, as a refused send). An administrator's ask (no
+        # capped sender) is charged nothing: an administrator reads the people. Charged only once the row is settled
+        # here, so an invocation that runs again over the same recipient never charges it twice. At most once, not
+        # exactly once: a charge that raises after the settle leaves that skip uncharged (the engagement Lambda does
+        # not retry; a rerun finds it settled).
         if settle_recipient(table, ask_id, person_id, RCPT_SKIPPED):
             bump_count(table, ask_id, 'skipped')
-            charge_sender(table, str(ask.get(CAP_SENDER_FIELD) or ''), int(settings['daily_send_cap']))
-    elif (refusal := claim_send(table, int(settings['daily_send_cap']), str(ask.get(CAP_SENDER_FIELD) or ''))) is not None:
+            if sender:
+                claim_send(table, int(settings['daily_send_cap']), sender)
+    elif (refusal := claim_send(table, int(settings['daily_send_cap']), sender)) is not None:
         _settle(table, ask_id, person_id, RCPT_FAILED, 'failed', error=refusal)
     else:
         pacer.wait()

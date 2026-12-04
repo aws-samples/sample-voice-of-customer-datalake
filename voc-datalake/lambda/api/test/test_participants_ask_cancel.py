@@ -105,13 +105,13 @@ def test_a_queued_or_sending_ask_cannot_be_deleted_and_a_finished_one_cannot_be_
     from shared.participants_asks import finish_ask
     ask_id = _ask_to(lambda_context, *EMAILS)
     queued = call(lambda_context, 'DELETE', f'/participants/asks/{ask_id}')
-    assert (queued[0], queued[1]['error']) == (409, 'ask_sending')
+    assert (queued[0], queued[1].get('error')) == (409, 'ask_sending')
     assert finish_ask(world.participants, ask_id, 'sending') is True
     sending = call(lambda_context, 'DELETE', f'/participants/asks/{ask_id}')
-    assert (sending[0], sending[1]['error']) == (409, 'ask_sending')
+    assert (sending[0], sending[1].get('error')) == (409, 'ask_sending')
     run_send_job(lambda_context, world)
     cancelled = call(lambda_context, 'POST', f'/participants/asks/{ask_id}/cancel')
-    assert (cancelled[0], cancelled[1]['error']) == (409, 'ask_finished')
+    assert (cancelled[0], cancelled[1].get('error')) == (409, 'ask_finished')
 
 
 def test_a_cancel_after_the_last_send_stands_and_a_second_cancel_is_refused(world: Any, lambda_context: Any) -> None:
@@ -159,21 +159,26 @@ def test_a_cancelled_ask_is_deletable_at_once_and_its_job_then_writes_nothing(wo
 
 def test_a_delete_during_a_send_lets_one_email_go_logs_it_and_recreates_nothing(world: Any, lambda_context: Any) -> None:
     # (the job checked the ask, then the delete ran while that email went: the next check finds the ask gone)
-    from shared.participants_asks import delete_ask, get_ask, recipient_rows
+    from shared.participants_asks import cancel_ask, delete_ask, get_ask, recipient_rows
     from shared.participants_send import logger as send_logger
     ask_id = _ask_to(lambda_context, *EMAILS)
     ask = get_ask(world.participants, ask_id)
     assert ask is not None
     rows = recipient_rows(world.participants, ask_id)
 
+    cancelled: list[bool] = []
+
     def delete_while_sending(**_: Any) -> dict[str, str]:
         if world.ses.send_email.call_count == 1:
+            # (as the route does: a queued or sending ask is cancelled before it can be deleted)
+            cancelled.append(cancel_ask(world.participants, ask_id, 'admin-sub'))
             delete_ask(world.participants, ask, rows, {'sub': 'admin-sub', 'kind': 'user'})
         return {'MessageId': 'm-1'}
 
     world.ses.send_email.side_effect = delete_while_sending
     with patch.object(send_logger, 'warning') as warned:
         run_send_job(lambda_context, world)
+    assert cancelled == [True]
     assert world.ses.send_email.call_count == 1
     left = world.participants.query(KeyConditionExpression='pk = :p',
                                     ExpressionAttributeValues={':p': f'ASK#{ask_id}'})['Items']

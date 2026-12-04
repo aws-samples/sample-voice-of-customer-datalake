@@ -1,12 +1,12 @@
 ---
 item: 7.289.00
 test: voc-datalake/lambda/api/test/test_participants_ask_cancel.py::test_a_cancelled_ask_is_deletable_at_once_and_its_job_then_writes_nothing
-digest: cf05e6a227d0fb5913db88002b92735e68081ac154277990a75d0edad2bf51bc
+digest: 1201f859871a5dd305788c30b41c912115452772930a4ed673f7f737971f9da2
 verdict: ACCEPT
-evaluator: voc-eval/212
+evaluator: voc-eval/213
 author: voc-mp-e/author
-sha: d3f02b10e
-tree: 97b4b770cc4a60d89caf9c7f60c896eb9e47d0fb
+sha: 03eb5bfa5
+tree: 4aca36de0c5ca1a4d79e1d3b4ed9dfd9e224bec4
 checks:
   tests_item: true
   real_path: true
@@ -54,9 +54,9 @@ collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py F           [100%]
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py:152: in test_a_cancelled_ask_is_deletable_at_once_and_its_job_then_writes_nothing
 voc-datalake/lambda/api/test/engagement_fixtures.py:155: in ok
-E   AssertionError: DELETE /participants/asks/ask_3418c7de74ea73a3 answered 409: {'success': False, 'error': 'ask_sending'}
+E   AssertionError: DELETE /participants/asks/ask_eab4270958f973db answered 409: {'success': False, 'error': 'ask_sending'}
 FAILED voc-datalake/lambda/api/test/test_participants_ask_cancel.py::test_a_cancelled_ask_is_deletable_at_once_and_its_job_then_writes_nothing
-========================= 1 failed, 1 warning in 0.77s =========================
+========================= 1 failed, 1 warning in 0.78s =========================
 ```
 
 ## Green
@@ -66,13 +66,13 @@ After `participants_ask_routes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+========================= 1 passed, 1 warning in 0.79s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
 ```
@@ -93,3 +93,4 @@ voc-datalake/lambda/api/test/test_participants_ask_cancel.py .           [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/211 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 738d33ed, at d3f02b10e), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/212 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 97b4b770, at d3f02b10e): its file changed with voc-lead's landing lint fixes, which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/213 on voc-lead's carry of voc-mp-e's follow-ups-3 as 7.290.00 (tree 4aca36de, at 03eb5bfa5): its file or one it imports changed (the by-id writes on the admin gate, the skip's charge inlined, four tests made to say what they mean), which moved its digest. The Break, Red and Green above are this run's.

@@ -96,8 +96,8 @@ own count is, through the same claim (both counts or neither), so `daily_cap` te
 merge a `person_id` with that person's own address, but `person_ids` from anyone but an administrator are refused
 since 7.285.00 (above).
 A member's removal by id (`DELETE /participants/lists/{list_id}/members/{person_id}`) and a person's edit by id
-(`PUT /participants/people/{person_id}`) are an administrator's too (a 403, "…only an administrator can remove or
-edit people by their id.", `require_person_ids_reader`): a removal then an ask on the caller's own list would have
+(`PUT /participants/people/{person_id}`) are an administrator's too (`require_admin`, a 403 "Admin access
+required", as the deployment's other admin routes answer): a removal then an ask on the caller's own list would have
 tested a held id, and an edit answered whether one exists. A project's unlink of a person by id stays its editors'
 (`DELETE /participants/projects/{project_id}/people/{person_id}`): it answers the same whether the id is linked,
 exists or not, and an ask never reads a project's links. Still to do, for anyone but an administrator: a list they

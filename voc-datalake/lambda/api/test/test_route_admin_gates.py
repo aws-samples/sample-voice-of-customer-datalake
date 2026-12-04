@@ -62,12 +62,8 @@ BOARD_GATE = '_require_board_admin'
 # `require_participants_reader` (``shared.participants_access``, the privacy fix, 12-02): the participants' reads, a
 # deployment administrator only (an `if not api.is_admin(...): raise AuthorizationError`, pinned below).
 PARTICIPANTS_GATE = 'require_participants_reader'
-# `require_person_ids_reader` (the same module, the email probes): a write by a person id in its path, a deployment
-# administrator only (the same shape, pinned below).
-PERSON_IDS_GATE = 'require_person_ids_reader'
 GATE_PRIMITIVES = frozenset({GATE_PRIMITIVE, 'require_admin_caller', 'require_board_admin', 'require_settings_admin',
-                             TWO_PATH_GATE, ERASURE_GATE, AGENTS_GATE, BOARD_GATE, PARTICIPANTS_GATE,
-                             PERSON_IDS_GATE})
+                             TWO_PATH_GATE, ERASURE_GATE, AGENTS_GATE, BOARD_GATE, PARTICIPANTS_GATE})
 SHARED_DIR = API_DIR.parent / 'shared'
 MUTATING_METHODS = frozenset({'post', 'put', 'patch', 'delete'})
 # Top-level statements whose `.value` call runs unconditionally: `f()`, `x = f()`, `x: T = f()`, `return f()`.
@@ -1427,7 +1423,6 @@ def test_every_shared_gate_primitive_is_an_admin_check():
     assert _is_admin_check(board['require_board_admin'])
     participants = _module_functions(ast.parse((SHARED_DIR / 'participants_access.py').read_text(encoding='utf-8')))
     assert _is_admin_check(participants[PARTICIPANTS_GATE])
-    assert _is_admin_check(participants[PERSON_IDS_GATE])
     api_functions = _module_functions(ast.parse((SHARED_DIR / 'api.py').read_text(encoding='utf-8')))
     require_admin = api_functions[GATE_PRIMITIVE]
     assert any(isinstance(stmt, ast.If) and _raises_authorization_error(stmt.body) for stmt in require_admin.body)

@@ -1,12 +1,12 @@
 ---
 item: 7.235.00
 test: voc-datalake/lambda/api/test/test_participants_read_gate.py::test_a_lists_edit_answers_the_stored_list_to_an_administrator_only
-digest: ffc7a7a202cec883e61f1f4dcce2e27d221641ceaf6b149324b01296e4911f8e
+digest: 91ed63a3cd5e4639fe6165d7de329f252d51111c695b62fafb21e496ce83074e
 verdict: ACCEPT
-evaluator: voc-eval/211
+evaluator: voc-eval/213
 author: voc-mp-b/author
-sha: d3f02b10e
-tree: 738d33edf31b8cb9e9bdf1ca5fad36dcaacad0e5
+sha: 03eb5bfa5
+tree: 4aca36de0c5ca1a4d79e1d3b4ed9dfd9e224bec4
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ A list's edit answers the stored list to anyone.
 diff --git a/voc-datalake/lambda/shared/participants_routes.py b/voc-datalake/lambda/shared/participants_routes.py
 --- a/voc-datalake/lambda/shared/participants_routes.py
 +++ b/voc-datalake/lambda/shared/participants_routes.py
-@@ -170,7 +170,7 @@
+@@ -169,7 +169,7 @@
      item = update_list(_table(), _list_id(list_id), fields, workspace=None)
      # (the privacy fix, round 2: the stored list, its count and who made it, is an administrator's to read; anyone
      # else is answered only what they sent)
@@ -53,11 +53,11 @@ diff --git a/voc-datalake/lambda/shared/participants_routes.py b/voc-datalake/la
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_read_gate.py F            [100%]
 voc-datalake/lambda/api/test/test_participants_read_gate.py:159: in test_a_lists_edit_answers_the_stored_list_to_an_administrator_only
-E   AssertionError: assert {'list_id': '...3+00:00', ...} == {'list_id': '...kind': 'beta'}
+E   AssertionError: assert {'list_id': '...1+00:00', ...} == {'list_id': '...kind': 'beta'}
 E     
 E     Omitting 2 identical items, use -vv to show
 E     Left contains 6 more items:
-E     {'created_at': '2026-12-04T12:00:00.642193+00:00',
+E     {'created_at': '2026-12-04T12:00:00.688091+00:00',
 E      'created_by': 'admin-sub',
 E      'description': 'Paid testers',
 E      'member_count': 0,...
@@ -71,19 +71,19 @@ After `participants_routes.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
-========================= 1 passed, 1 warning in 0.71s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+========================= 1 passed, 1 warning in 0.74s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
 ========================= 1 passed, 1 warning in 0.70s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
+========================= 1 passed, 1 warning in 0.69s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -100,3 +100,4 @@ voc-datalake/lambda/api/test/test_participants_read_gate.py .            [100%]
 - **Re-recorded** by voc-eval/194 on voc-lead's carry of the email probes as 7.276.00 (tree 74215924, at 33fa45225): its file or one it imports changed (the participants routes' non-administrator answers, and the guard's ratchet for participants_routes.py 25 -> 26), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/208 on voc-lead's carry of voc-mp-e's ask cancel, delete and dry run as 7.287.00 (tree 98e55fcb, at 8c628a660): its file or one it imports changed (the asks' new routes and the guard's ratchets), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/211 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 738d33ed, at d3f02b10e): its file or one it imports changed (the participants routes, asks and send job of the follow-ups), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/213 on voc-lead's carry of voc-mp-e's follow-ups-3 as 7.290.00 (tree 4aca36de, at 03eb5bfa5): its file or one it imports changed (the by-id writes on the admin gate, the skip's charge inlined, four tests made to say what they mean), which moved its digest. The Break, Red and Green above are this run's.

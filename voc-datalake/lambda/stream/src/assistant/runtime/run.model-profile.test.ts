@@ -67,13 +67,7 @@ describe('the profile model', () => {
 });
 
 describe('a run', () => {
-  it('of an e2e test user runs on the deployment\'s chat model, not Haiku 5.5', async () => {
-    const h = adminPinnedOpus();
-    await run(runBody(), h, claimsWith('users,e2e'));
-    expect(firstCall(h).modelId).toBe(OPUS55);
-  });
-
-  it('of any other user keeps the admin\'s model', async () => {
+  it('of a user outside the e2e group keeps the admin\'s model', async () => {
     const h = adminPinnedOpus();
     await run(runBody(), h, claimsWith('users'));
     expect(firstCall(h).modelId).toBe(OPUS55);

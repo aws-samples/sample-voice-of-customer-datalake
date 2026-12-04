@@ -18,6 +18,57 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.290.00] - 2026-12-04
+
+7.289.00's follow-ups, no behaviour change but the by-id refusal's message: two helpers that were another name for an
+existing one go, and four tests say what they mean.
+
+### Changed
+
+- A member's removal and a person's edit by id (`participants_routes.py` `delete_member`, `put_person`) call
+  `require_admin(_event())`, as the file's other administrator routes do: `participants_access.py`
+  `require_person_ids_reader` was `api.require_admin` with another message, and goes with
+  `PERSON_ID_WRITES_ADMIN_ONLY`. Anyone else's call is still a 403 before anything is read or written; its message is
+  now the deployment's usual "Admin access required". The route inventory loses its `PERSON_IDS_GATE` (both routes stay
+  `ADMIN_ONLY`, now read through `require_admin`).
+- `participants_asks.py` `charge_sender` was `claim_send` behind an `if sender:`: inlined at its one caller, the send
+  job's skip (`participants_send.py` `_send_one`), its comment kept there. Behaviour unchanged.
+- `docs/participants.md` says so.
+
+### Tests
+
+- The one change a caller sees, the by-id refusal's message, is pinned by
+  `test_participants_email_probes.py`'s
+  `test_a_members_removal_and_a_persons_edit_by_id_are_refused_to_anyone_but_an_administrator`
+  (red on 03eb5bfa5 at its message; registered for this item with `feature_gate register`). The rest is held by the
+  tests that already hold it.
+- The item's kind: plumbing, reviewed (`kind feature -> plumbing`, the decision record): the routes, their callers and
+  their answers are unchanged but for the refusal's text, now the deployment's usual one, which the registered unit
+  test pins; nothing an e2e test would see changes.
+- `test_participants_ask_cancel.py`: the delete during a send cancels the ask first, as the route requires of a sending
+  ask (q1); the queued-or-sending test reads each refusal's error with `.get('error')`, so a sending ask made
+  deletable fails at its assertion, not on a KeyError (voc-eval's 13:45 note).
+- `test_participants_read_gate.py`'s person edit asserts the stored company the administrator set, not only that
+  anyone else's did not land (q3); it and `test_participants_email_probes.py`'s refusal test expect
+  "Admin access required".
+- `run.model-profile.test.ts`: `a run > of an e2e test user runs on the deployment's chat model, not Haiku 5.5` is
+  deleted (q4): `the profile model > leaves the chat on the deployment's model…` runs the same chat run and checks the
+  same model (the chat run never asks the profile, and `'e2e'` and `'users,e2e'` parse as the same one). Its entry,
+  accepted and never rejected, leaves the registry with it. `of any other user keeps the admin's model` (not
+  registered) is `of a user outside the e2e group keeps the admin's model`.
+- `test_route_admin_gates.py` loses the gate's pin.
+- Re-recorded by the evaluator (their files changed): the accepted entries of `test_participants_ask_cancel.py`,
+  `test_participants_read_gate.py`, `test_participants_email_probes.py`, `test_route_admin_gates.py` and
+  `run.model-profile.test.ts`. Two now assert something else: the read gate's person edit (the stored company) and
+  the email probes' by-id refusal (the message); that refusal test's 7.289.00 entry holds on the claims still true
+  there (an administrator's only, a 403 before anything is read or written).
+
+**What it is not:** no change to who may call any route or to what a send counts. The trade-off, said: the by-id
+refusal no longer says why (its two neighbours, `PARTICIPANTS_ADMIN_ONLY` and `PERSON_IDS_ADMIN_ONLY`, still do), so an
+API or MCP client reads the deployment's one admin message there, as the lead asked.
+
+Tenets touched: 4, 6 (TENETS.md).
+
 ## [7.289.00] - 2026-12-04
 
 The follow-ups of 7.281.00, 7.282.00, 7.285.00 and 7.287.00: the last two participants routes that took a person id

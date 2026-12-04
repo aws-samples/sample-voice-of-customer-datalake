@@ -388,17 +388,6 @@ def claim_send(table: Any, cap: int, sender: str) -> str | None:
     return DAILY_CAP_REFUSAL
 
 
-def charge_sender(table: Any, sender: str, cap: int) -> None:
-    """Count one recipient against ``sender``'s own cap and the deployment's ``cap`` without sending (the email
-    probes): a capped sender's skipped recipient (an unsubscribed person) is charged as an emailed one is, so neither
-    count, which their next ask meets as ``sender_daily_cap`` or ``daily_cap``, tells who on their list is
-    unsubscribed. An administrator's ask (no capped sender) is charged nothing: an administrator reads the people. At
-    a cap that count counts nothing more, as a refused send does."""
-    if sender:
-        # (the very claim a send makes: both counts or neither, so a refused skip leaves them as a refused send does)
-        claim_send(table, cap, sender)
-
-
 def _give_back(table: Any, sender_key: Mapping[str, str]) -> None:
     """Undo one sender claim; a failure only leaves that sender one email short today (logged)."""
     try:

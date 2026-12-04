@@ -1,12 +1,12 @@
 ---
 item: 7.282.00
 test: voc-datalake/lambda/stream/src/assistant/runtime/run.model-profile.test.ts::the profile model > logs one structured line only when a profile applies
-digest: 84b7da54ba2b8d1545231ca03c33351c7d4f6e6cd543996f34aa3d017e3de640
+digest: 8efc298a55520dd3bd7295194c4ef0ef2ec71c0900030a317488ddebc33e8169
 verdict: ACCEPT
-evaluator: voc-eval/211
+evaluator: voc-eval/213
 author: voc-mp-e/author
-sha: d3f02b10e
-tree: 738d33edf31b8cb9e9bdf1ca5fad36dcaacad0e5
+sha: 03eb5bfa5
+tree: 4aca36de0c5ca1a4d79e1d3b4ed9dfd9e224bec4
 checks:
   tests_item: true
   real_path: true
@@ -52,7 +52,7 @@ diff --git a/voc-datalake/lambda/stream/src/bedrock/model-profile.ts b/voc-datal
 ```
      × logs one structured line only when a profile applies 6ms
  Test Files  1 failed (1)
-      Tests  1 failed | 17 skipped (18)
+      Tests  1 failed | 16 skipped (17)
  FAIL  src/assistant/runtime/run.model-profile.test.ts > the profile model > logs one structured line only when a profile applies
 AssertionError: expected 'global.anthropic.claude-opus-5-5' to be 'global.anthropic.claude-haiku-5-5' // Object.is equality
 Expected: "global.anthropic.claude-haiku-5-5"
@@ -69,19 +69,19 @@ After `model-profile.ts` was copied back and compared byte-identical to the stag
 ```
  ✓ src/assistant/runtime/run.model-profile.test.ts > the profile model > logs one structured line only when a profile applies 2ms
  Test Files  1 passed (1)
-      Tests  1 passed | 17 skipped (18)
+      Tests  1 passed | 16 skipped (17)
 ```
 
 ```
  ✓ src/assistant/runtime/run.model-profile.test.ts > the profile model > logs one structured line only when a profile applies 2ms
  Test Files  1 passed (1)
-      Tests  1 passed | 17 skipped (18)
+      Tests  1 passed | 16 skipped (17)
 ```
 
 ```
  ✓ src/assistant/runtime/run.model-profile.test.ts > the profile model > logs one structured line only when a profile applies 2ms
  Test Files  1 passed (1)
-      Tests  1 passed | 17 skipped (18)
+      Tests  1 passed | 16 skipped (17)
 ```
 
 ## Reasons

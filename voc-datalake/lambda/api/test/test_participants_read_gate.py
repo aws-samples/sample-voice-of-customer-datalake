@@ -19,7 +19,7 @@ import pytest
 from engagement_fixtures import USER, call, engagement_world, event, ok
 from test_route_admin_gates import _is_admin_check, _module_functions
 
-from shared.participants_access import PARTICIPANTS_ADMIN_ONLY, PERSON_ID_WRITES_ADMIN_ONLY
+from shared.participants_access import PARTICIPANTS_ADMIN_ONLY
 
 SHARED = Path(__file__).resolve().parents[2] / 'shared'
 PROJECT = 'proj-public'
@@ -138,13 +138,13 @@ def test_a_persons_edit_answers_the_stored_person_to_an_administrator_only(lambd
     person = ok(lambda_context, 'POST', '/participants/people', 201,
                 body={'email': 'pat@example.com', 'notes': 'Prefers mornings.'})['person']
     path = f"/participants/people/{person['person_id']}"
-    admin = ok(lambda_context, 'PUT', path, body={'title': 'Engineer'})['person']
+    admin = ok(lambda_context, 'PUT', path, body={'title': 'Engineer', 'company': 'Example Labs'})['person']
     assert (admin['email'], admin['notes'], admin['title']) == ('pat@example.com', 'Prefers mornings.', 'Engineer')
     # (and anyone else's edit by id is refused before anything is read or written: the email probes)
     status, answer = call(lambda_context, 'PUT', path, claims=USER, body={'company': 'Example Air'})
-    assert (status, answer.get('error')) == (403, PERSON_ID_WRITES_ADMIN_ONLY)
+    assert (status, answer.get('error')) == (403, 'Admin access required')
     stored = ok(lambda_context, 'GET', path)['person']
-    assert stored.get('company') != 'Example Air'
+    assert stored.get('company') == 'Example Labs'
 
 
 @pytest.mark.usefixtures('world')
