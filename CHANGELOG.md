@@ -18,6 +18,108 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.295.00] - 2026-12-04
+
+The voice sessions take their workspace (slice 3h-S3c of docs/multi-workspace.md's project plan, its voice part; no
+behaviour change with the projects' switch off): with the seam's `RESOLVE` off, as in every deployment not built with
+`-c workspacesNative=true` (7.294.00), every session is the deployment's exactly as before; with it on, the nine
+routes asked in a workspace serve the workspace's rows instead of 7.294.00's `409 not_per_workspace_yet`. Tests turn the seam on to prove the routes, the session store and the
+transcript job are ready. With them, the voice leaves `NOT_YET`.
+
+### Changed
+
+- **The routes threaded** (`api/projects_handler.py` `VOICE_ROUTES`, their own isolation suite in `THREADED_FAMILIES`):
+  a persona's four voice-session routes (the offer, a start, a session's state, End), the product interview's four
+  and `GET /projects/voice/usage`. The offers and a session's state, GETs that write, join `_FRESH_READS`, so a
+  member removed a moment ago in another container is never let write from the warm cache.
+- **A session's project rows are its workspace's** (`shared/voice_sessions.py`, `shared/voice_subjects.py`, each
+  call taking a required `workspace`): the persona, the project's name, the evidence pack (the workspace's reviews,
+  read with the workspace's categories and restricted sources; the person's own access row and the deployment
+  `admins` shortcut are still the deployment's there, the 3h-S3c open point that 3h-S1c owns, as in 7.121.00 and
+  7.195.00), the product interview's form values and its room among the project's sources,
+  the listing pointer (`WS#{ws}#PROJECT#{id}` / `VOICE#{session}`) and the sweep that saves the caller's sessions left
+  without End.
+- **The session row names its workspace**: it stays in its own partition (`VOICE#{session}`, where the relay's IAM
+  holds it), with `workspace_id` beside `project_id`; a session is read only through the workspace's own pointer, and
+  a row that names another workspace is refused even so, so another workspace's session id, or the deployment's,
+  gets exactly the 404 of an id that exists nowhere. The deployment's rows are written as before, with no
+  `workspace_id`; a row that names none is decided by its pointer alone, so the migration into the default workspace
+  (M2), which copies the pointers with the project partitions, needs to rewrite no session row.
+- **The transcript is saved in the session's workspace** (`shared/voice_transcripts.py` `finalize`, the assist work
+  now `per_workspace` and `in_scope`): its job row and event are the workspace's, and a persona interview's document
+  or a product interview's source (its text under `ws/{ws}/`) is written in the workspace's project.
+- **Ending another person's session** takes the projects' admin bypass where the project lives: the deployment's
+  `admins` for the deployment's project, as before, and only the workspace's admin role in a workspace, never the
+  deployment's group there. The bypass is asked only for someone else's session (`end`'s `ends_any` is a callable),
+  so a starter's own End never records an elevation it did not use.
+- **Kept the deployment's, on purpose:** the month's budget (`VOICEUSE#DEPLOYMENT#…`), the live set, a person's day
+  and minute counters and the scratch files keyed by session. There is one voice runtime and one bill, which N
+  workspaces must never multiply; the month's usage route answers the deployment's month to the deployment's admins,
+  in a workspace too. The relay (`lambda/stream/src/voice/`) is unchanged: it never reads a project's partition.
+
+### Open
+
+- **The workspace delete leaves its sessions' own rows** (`VOICE#{session}`: ids, the starter's sub and the meter,
+  never a transcript or audio): its worker reaches only the workspace's `WS#{ws}#` keys. A workspace can start a
+  session only on a deployment with the projects' switch on (7.294.00, off by default); there the gap is open now, so
+  the sweep that follows each project's pointers to its session rows is needed before the switch is turned on for a
+  deployment's people (voc-mp-e's 3h-S4, the project cascade).
+  A session's scratch files (its evidence quotes and the relay's unredacted transcript parts) stay under the
+  deployment-wide `scratch/voice/{session}/` too, as research's working objects do: deleted when the transcript is
+  saved, else expired within 2 days, and reached by no workspace export or delete in between.
+- A workspace's own share of the voice budget, if the maintainers want one, is a later decision; so is where the
+  month's usage route lives (it reads no workspace row, and answers the deployment's `admins` in a workspace too).
+
+### Upgrade notes
+
+- Nothing to do: no workspace reaches these routes until the flip.
+
+### Tests
+
+- `lambda/api/test/test_voice_routes_workspace.py` (new, 65 cases, with the seam on, in moto): the outsiders' 404s
+  before any read, for the month's usage too; B's member addressing A's project gets the 404 of an unknown project;
+  B's session and the deployment's, named under A's project, get the 404 of an unknown session; a row naming another
+  workspace is refused though A's pointer names it, and a pointer copied into A for a row naming none (as the
+  migration copies it) answers its session; a member's start writes A's pointer and a row naming A, with A's
+  persona, project name, evidence pack and category scope, or A's product form; A's full sources refuse a product
+  interview; the month, the live set and the person's counters stay the deployment's; the starter's read and the
+  offer start the transcript job in A, and the job saves the persona interview or the product source in A; A's admin
+  ends another member's session, a deployment admin who is only A's editor does not, and the starter's own End never
+  asks the admin bypass; a viewer starts none; with the seam off, the deployment's as before. Seen red: 34 on the
+  unfixed code; the other 29 green by design (the outsiders' 27 and the seam-off 2); review round 1's two cases red
+  on what they fix: the starter's End with the bypass asked before the starter check, the migrated pointer with the
+  row's `workspace_id` required to equal the scope's.
+- `lambda/shared/test/test_voice_sessions.py` `test_the_starters_own_end_never_asks_who_ends_any` (new, the same
+  rule in the store; red likewise).
+- `lambda/api/test/test_voice_session_routes.py`: End passes the deployment's admin bypass (`ends_any`) and no
+  workspace for the deployment's project.
+- The workspace export's field classification (`jobs/workspace_export/project_fields.py`) names the session row's
+  new `workspace_id` among a session's state, which the export leaves out as before.
+- The changed call shapes in `shared/test/test_voice_sessions.py` and `test_voice_transcripts.py` name the scope;
+  "only its starter or an admin ends it" becomes "or a caller who ends any", the route deciding who that is.
+- The ratchets move: `LITERAL_NONE` loses `voice_session_routes.py` (5), `voice_sessions.py` (5), `voice_subjects.py`
+  (1) and `voice_transcripts.py` (4); test_ws_raw_access.py's accessor counts for `voice_transcripts.py` and the
+  routes' one leave its list.
+- Digests this moves once, for an evaluator to judge again: 9 accepted tests, the keyword guard's ratchet file
+  (7.219.00 3, 7.224.00 3, 7.267.00 3).
+
+### Tenet check
+
+Tenets touched: D8, 6, 7 (TENETS.md).
+
+- D8, each workspace its own boundary: a workspace's voice sessions read and write its own project's rows, are
+  grounded in its own reviews under its own categories and restricted sources (the person's access row is still the
+  deployment's: the 3h-S1c open point), and are answered only in the workspace that started them; the outsider's 404
+  comes before any read, and another workspace's session id is answered as one that does not exist.
+- 6, built as a service: the same sessions and relay per workspace, the deployment's path unchanged.
+- 7, pay per use: one budget and one live set for the deployment's one voice runtime, so workspaces never multiply
+  what an operator set.
+
+- The same bounded reads and writes on the workspace's own partitions: no new hot key and no whole-partition read.
+
+What it is not: not the Validate step (3h-S3c's other part), not the company personas (3h-S3c's library, promote and
+copy), not the workspace delete's sweep of session rows, not the flip.
+
 ## [7.294.00] - 2026-12-04
 
 3h-S12a-1, the projects' switch: `-c workspacesNative=true` turns the projects seam on for a deployment, off by

@@ -53,6 +53,7 @@ from shared.prompt_safety import neutralise_tags
 from shared.s3_versions import delete_every_version
 from shared.text_clip import WHITESPACE_RE
 from shared.voice_sessions import Stores
+from shared.ws_repo import WorkspaceScope
 
 #: The document a persona session's transcript is (a session row's kind, shared/voice_subjects.py).
 PERSONA_INTERVIEW_TYPE: Final = voice_subjects.PERSONA_INTERVIEW
@@ -192,7 +193,8 @@ def _tokens(tokens: Mapping[str, Any], *names: str) -> int:
 
 
 def _log_usage(row: Mapping[str, Any]) -> None:
-    """The session's ``bedrock_usage`` line: speech and text tokens in and out, the deployment's (projects are)."""
+    """The session's ``bedrock_usage`` line: speech and text tokens in and out, counted to the job's attribution (its
+    workspace's in one: shared/assist_jobs.py ``run``)."""
     tokens = counted if isinstance(counted := row.get('tokens'), Mapping) else {}
     usage_meter.log_stream_usage(str(row.get('model_id') or ''), VOICE_OPERATION,
                                  input_tokens=_tokens(tokens, 'speech_in', 'text_in'),
@@ -200,7 +202,7 @@ def _log_usage(row: Mapping[str, Any]) -> None:
 
 
 def _document(stores: Stores, row: Mapping[str, Any], persona_name: str, turns: Sequence[Turn],
-              summarize: Summarize) -> dict[str, Any]:
+              summarize: Summarize, *, workspace: WorkspaceScope | None) -> dict[str, Any]:
     project_id = str(row['project_id'])
     summary, quotes = _summary(turns, persona_name, summarize)
     cited = list(dict.fromkeys(one for turn in turns for one in turn.feedback_ids))
@@ -209,7 +211,7 @@ def _document(stores: Stores, row: Mapping[str, Any], persona_name: str, turns: 
     def build(doc_id: str) -> dict[str, Any]:
         now = stores.now().isoformat()
         return {
-            **document_keys(project_id, f'DOC#{doc_id}', now, workspace=None), 'document_id': doc_id,
+            **document_keys(project_id, f'DOC#{doc_id}', now, workspace=workspace), 'document_id': doc_id,
             'document_type': PERSONA_INTERVIEW_TYPE, 'synthetic': True,
             'title': f'Interview with {persona_name or "a persona"}'[:200] + (f' ({started[:10]})' if started else ''),
             'content': content_markdown(persona_name, turns, summary, quotes),
@@ -223,7 +225,8 @@ def _document(stores: Stores, row: Mapping[str, Any], persona_name: str, turns: 
             'created_at': now, 'updated_at': now,
         }
 
-    return create_counted_project_child(stores.projects, project_id, 'doc', build, now=stores.now(), workspace=None)
+    return create_counted_project_child(stores.projects, project_id, 'doc', build, now=stores.now(),
+                                        workspace=workspace)
 
 
 #: Where a finalized session keeps what it saved: a persona interview's document, a product interview's source.
@@ -265,7 +268,8 @@ def interview_markdown(turns: Sequence[Turn], started: str) -> str:
     return '\n'.join(parts) + '\n'
 
 
-def _save_product_interview(stores: Stores, row: Mapping[str, Any]) -> tuple[str | None, bool]:
+def _save_product_interview(stores: Stores, row: Mapping[str, Any], *,
+                            workspace: WorkspaceScope | None) -> tuple[str | None, bool]:
     """A product interview's turns, every one redacted, as one ``interview`` source: its id (None when nobody
     spoke), and whether it was saved past the project's cap of sources (the project filled up during the interview,
     whose start found room: the interview is kept rather than lost)."""
@@ -281,20 +285,20 @@ def _save_product_interview(stores: Stores, row: Mapping[str, Any]) -> tuple[str
         text=interview_markdown(turns, started), mode='voice',
         created_by={'sub': str(row.get('starter_sub') or ''), 'kind': 'user'}, session_id=sid)
     try:
-        return str(product_sources.save_interview_source(project_id, answers, workspace=None)['doc_id']), False
+        return str(product_sources.save_interview_source(project_id, answers, workspace=workspace)['doc_id']), False
     except ValidationError as refused:
         if refused.code != product_sources.TOO_MANY_SOURCES_CODE:
             raise
     logger.warning('The project filled its sources during a voice interview: the interview is saved past the cap',
                    extra={'session_id': sid, 'project_id': project_id})
     saved = product_sources.save_interview_source(project_id, dataclasses.replace(answers, past_the_cap=True),
-                                                  workspace=None)
+                                                  workspace=workspace)
     return str(saved['doc_id']), True
 
 
-def _finalize_product(stores: Stores, row: Mapping[str, Any]) -> dict[str, Any]:
+def _finalize_product(stores: Stores, row: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> dict[str, Any]:
     try:
-        source_id, over_cap = _save_product_interview(stores, row)
+        source_id, over_cap = _save_product_interview(stores, row, workspace=workspace)
     except Exception:
         _close(stores, row, voice_sessions.STATUS_FAILED, None, SAVED_SOURCE)
         raise
@@ -304,11 +308,15 @@ def _finalize_product(stores: Stores, row: Mapping[str, Any]) -> dict[str, Any]:
     return {SAVED_SOURCE: source_id}
 
 
-def finalize(stores: Stores, config: Mapping[str, Any], *, summarize: Summarize = _default_summarize) -> dict[str, Any]:
-    """The assist job's work: ``{document_id, title}`` for a persona session (``document_id`` None for a session
-    nobody spoke in), ``{source_doc_id}`` for a product interview (None likewise)."""
+def finalize(stores: Stores, config: Mapping[str, Any], *, workspace: WorkspaceScope | None,
+             summarize: Summarize = _default_summarize) -> dict[str, Any]:
+    """The assist job's work in its job's ``workspace`` (None: the deployment's): ``{document_id, title}`` for a
+    persona session (``document_id`` None for a session nobody spoke in), ``{source_doc_id}`` for a product interview
+    (None likewise). The session is read through the workspace's own pointer and must name that workspace
+    (shared/voice_sessions.py ``session_row``); the document or the source is the workspace's project's."""
     subject = voice_subjects.subject_of(config)
-    row = voice_sessions.session_row(stores, str(config['project_id']), subject, str(config['session_id']))
+    row = voice_sessions.session_row(stores, str(config['project_id']), subject, str(config['session_id']),
+                                     workspace=workspace)
     if row.get('status') == voice_sessions.STATUS_FINALIZED:
         if subject.is_product:
             return {SAVED_SOURCE: row.get(SAVED_SOURCE)}
@@ -316,7 +324,7 @@ def finalize(stores: Stores, config: Mapping[str, Any], *, summarize: Summarize 
     if row.get('status') != voice_sessions.STATUS_FINALIZING:
         raise NotFoundError('This voice session has no transcript to save yet')
     if subject.is_product:
-        return _finalize_product(stores, row)
+        return _finalize_product(stores, row, workspace=workspace)
     try:
         evidence = _json_object(stores, voice_sessions.evidence_key(str(row['session_id'])))
         pack = listed if isinstance(listed := evidence.get('evidence'), list) else []
@@ -326,7 +334,7 @@ def finalize(stores: Stores, config: Mapping[str, Any], *, summarize: Summarize 
         turns = _redacted(read_turns(stores, str(row['session_id']), int(row.get('transcript_parts') or 0), allowed),
                           str(row.get('language') or 'en'))
         _log_usage(row)
-        document = _document(stores, row, name, turns, summarize) if turns else None
+        document = _document(stores, row, name, turns, summarize, workspace=workspace) if turns else None
     except Exception:
         _close(stores, row, voice_sessions.STATUS_FAILED, None)
         raise

@@ -86,6 +86,13 @@ class TestLevels:
         status, body, mocks = call(EDITOR, 'POST', f'{SESSION}/end')
         assert (status, body) == (202, {'status': 'finalizing'})
         assert mocks['end'].call_args.args[2:5] == ('p1', voice_subjects.persona('persona_1'), 's-1')
+        assert (mocks['end'].call_args.kwargs['workspace'], mocks['end'].call_args.kwargs['ends_any']()) == (None, False)
+
+    def test_the_deployments_admin_ends_anyones_session_of_the_deployments_project(self, call):
+        """The deployment's project: its `admins` group holds the bypass, as before (a workspace's admin role in a
+        workspace: test_voice_routes_workspace.py)."""
+        status, _body, mocks = call(ADMIN, 'POST', f'{SESSION}/end')
+        assert (status, mocks['end'].call_args.kwargs['ends_any']()) == (202, True)
 
 
 class TestTheMonth:
@@ -126,8 +133,8 @@ def test_the_transcript_job_is_the_assist_worker_s():
     work = projects_handler.ASSIST_WORK[voice_session_routes.ASSIST_VOICE_FINALIZE]
     with patch('shared.voice_transcripts.finalize', return_value={'document_id': 'doc_1'}) as finalize, \
             patch('shared.voice_session_routes._stores', return_value='stores'):
-        assert work.run({'project_id': 'p1'}) == {'document_id': 'doc_1'}
-    finalize.assert_called_once_with('stores', {'project_id': 'p1'})
+        assert work.run({'project_id': 'p1'}, None) == {'document_id': 'doc_1'}
+    finalize.assert_called_once_with('stores', {'project_id': 'p1'}, workspace=None)
 
 
 class TestTheProductInterview:
@@ -174,7 +181,7 @@ class TestTheTranscriptJob:
         monkeypatch.setattr(voice_session_routes.assist_jobs, 'worker_function', lambda: 'worker')
         monkeypatch.setattr(voice_session_routes.assist_jobs, 'start',
                             lambda _pk, _kind, config, **_kw: started.append(config) or {'job_id': 'job-1'})
-        start = voice_session_routes._start_finalize('p1')
+        start = voice_session_routes._start_finalize('p1', voice_session_routes.project_request_scope.DEPLOYMENT)
         assert start({'session_id': 's-1', 'kind': 'product_interview', 'starter_sub': 'sub-ada'}) == 'job-1'
         assert start({'session_id': 's-2', 'persona_id': 'persona_1'}) == 'job-1'
         assert started == [{'project_id': 'p1', 'kind': 'product_interview', 'session_id': 's-1'},

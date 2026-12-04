@@ -388,34 +388,52 @@ class TestEndAndStatus:
             jobs.append(row['session_id'])
             return 'job-1'
 
-        ended = voice.end(store, CONFIG, 'p1', PERSONA, sid, PERSON, start, stop=lambda _c, s: stopped.append(s))
+        ended = voice.end(store, CONFIG, 'p1', PERSONA, sid, PERSON, start, workspace=None, ends_any=lambda: False,
+                          stop=lambda _c, s: stopped.append(s))
         assert (ended['status'], ended['job_id'], ended['end_reason']) == ('finalizing', 'job-1', 'ended_by_person')
-        voice.end(store, CONFIG, 'p1', PERSONA, sid, PERSON, start, stop=lambda _c, s: stopped.append(s))
+        voice.end(store, CONFIG, 'p1', PERSONA, sid, PERSON, start, workspace=None, ends_any=lambda: False,
+                  stop=lambda _c, s: stopped.append(s))
         assert (jobs, stopped) == ([sid], [sid])
         assert sid not in _item(store.aggregates, 'VOICEUSE#LIVE', 'LIVE')['live']
 
-    def test_only_its_starter_or_an_admin_ends_it(self, stores):
+    def test_only_its_starter_or_a_caller_who_ends_any_ends_it(self, stores):
+        """Who ends any session is the route's to say (the projects' admin bypass where the project lives): a deployment
+        admin the route did not give it is refused like anyone else."""
         store, _ = stores
         sid = self._live(store)
-        with pytest.raises(AuthorizationError):
-            voice.end(store, CONFIG, 'p1', PERSONA, sid, OTHER, lambda _row: 'job', stop=lambda *_: None)
-        assert voice.end(store, CONFIG, 'p1', PERSONA, sid, ADMIN, lambda _row: 'job-2',
-                         stop=lambda *_: None)['job_id'] == 'job-2'
+        for caller in (OTHER, ADMIN):
+            with pytest.raises(AuthorizationError):
+                voice.end(store, CONFIG, 'p1', PERSONA, sid, caller, lambda _row: 'job', workspace=None, ends_any=lambda: False,
+                          stop=lambda *_: None)
+        assert voice.end(store, CONFIG, 'p1', PERSONA, sid, OTHER, lambda _row: 'job-2', workspace=None,
+                         ends_any=lambda: True, stop=lambda *_: None)['job_id'] == 'job-2'
+
+    def test_the_starters_own_end_never_asks_who_ends_any(self, stores):
+        """The bypass is asked only for someone else's session: for a platform admin below admin it records the
+        elevation it uses, so a starter's own End must not record one (nor fail on it)."""
+        store, _ = stores
+        sid = self._live(store)
+
+        def never() -> bool:
+            raise AssertionError('the admin bypass was asked for the starter')
+
+        assert voice.end(store, CONFIG, 'p1', PERSONA, sid, PERSON, lambda _row: 'job', workspace=None,
+                         ends_any=never, stop=lambda *_: None)['status'] == 'finalizing'
 
     def test_a_session_is_found_only_under_its_own_project_and_persona(self, stores):
         store, _ = stores
         sid = self._live(store)
         for project, persona in (('p2', 'persona_1'), ('p1', 'persona_2')):
             with pytest.raises(NotFoundError):
-                voice.status(store, project, subjects.persona(persona), sid, PERSON, lambda _row: 'job')
-        assert voice.status(store, 'p1', PERSONA, sid, PERSON, lambda _row: 'job')['status'] == 'live'
+                voice.status(store, project, subjects.persona(persona), sid, PERSON, lambda _row: 'job', workspace=None)
+        assert voice.status(store, 'p1', PERSONA, sid, PERSON, lambda _row: 'job', workspace=None)['status'] == 'live'
 
     def test_an_unused_url_ends_and_its_starter_s_read_saves_it(self, stores):
         store, clock = stores
         sid = _mint(store)['session_id']
         clock['now'] = NOW + timedelta(seconds=90)
-        assert voice.status(store, 'p1', PERSONA, sid, OTHER, lambda _row: 'job')['status'] == 'ended'
-        status = voice.status(store, 'p1', PERSONA, sid, PERSON, lambda _row: 'job-3')
+        assert voice.status(store, 'p1', PERSONA, sid, OTHER, lambda _row: 'job', workspace=None)['status'] == 'ended'
+        status = voice.status(store, 'p1', PERSONA, sid, PERSON, lambda _row: 'job-3', workspace=None)
         assert (status['status'], status['end_reason'], status['job_id']) == ('finalizing', 'disconnected', 'job-3')
 
     def test_an_unused_url_stays_minted_while_the_relay_would_still_take_it(self, stores):
@@ -426,9 +444,9 @@ class TestEndAndStatus:
         sid = _mint(store)['session_id']
         last = int(_item(store.projects, f'VOICE#{sid}', 'SESSION')['connect_by'])
         clock['now'] = datetime.fromtimestamp(last, tz=UTC)
-        assert voice.status(store, 'p1', PERSONA, sid, OTHER, lambda _row: 'job')['status'] == 'minted'
+        assert voice.status(store, 'p1', PERSONA, sid, OTHER, lambda _row: 'job', workspace=None)['status'] == 'minted'
         clock['now'] += timedelta(seconds=1)
-        assert voice.status(store, 'p1', PERSONA, sid, OTHER, lambda _row: 'job')['end_reason'] == 'disconnected'
+        assert voice.status(store, 'p1', PERSONA, sid, OTHER, lambda _row: 'job', workspace=None)['end_reason'] == 'disconnected'
 
     def test_a_failed_job_start_leaves_it_ended_to_retry(self, stores):
         store, _ = stores
@@ -437,7 +455,8 @@ class TestEndAndStatus:
             raise RuntimeError('lambda invoke refused')
 
         with pytest.raises(RuntimeError):
-            voice.end(store, CONFIG, 'p1', PERSONA, sid, PERSON, failing, stop=lambda *_: None)
+            voice.end(store, CONFIG, 'p1', PERSONA, sid, PERSON, failing, workspace=None, ends_any=lambda: False,
+                      stop=lambda *_: None)
         assert _item(store.projects, f'VOICE#{sid}', 'SESSION')['status'] == 'ended'
 
 
@@ -620,23 +639,23 @@ class TestProductSessions:
         product = _mint_product(store)['session_id']
         persona = _mint(store)['session_id']
         with pytest.raises(NotFoundError):
-            voice.status(store, 'p1', PERSONA, product, PERSON, _no_job)
+            voice.status(store, 'p1', PERSONA, product, PERSON, _no_job, workspace=None)
         with pytest.raises(NotFoundError):
-            voice.status(store, 'p1', subjects.PRODUCT, persona, PERSON, _no_job)
-        view = voice.status(store, 'p1', subjects.PRODUCT, product, PERSON, _no_job)
+            voice.status(store, 'p1', subjects.PRODUCT, persona, PERSON, _no_job, workspace=None)
+        view = voice.status(store, 'p1', subjects.PRODUCT, product, PERSON, _no_job, workspace=None)
         assert {k: view[k] for k in ('kind', 'persona_id', 'status', 'transcript_document_id', 'source_doc_id')} == {
             'kind': 'product_interview', 'persona_id': None, 'status': 'minted', 'transcript_document_id': None,
             'source_doc_id': None}
-        assert voice.status(store, 'p1', PERSONA, persona, PERSON, _no_job)['kind'] == 'persona_interview'
+        assert voice.status(store, 'p1', PERSONA, persona, PERSON, _no_job, workspace=None)['kind'] == 'persona_interview'
 
     def test_a_row_written_before_7_72_is_a_persona_s(self, stores):
         store, _ = stores
         sid = _mint(store)['session_id']
-        for key in (voice.session_key(sid), voice.pointer_key('p1', sid)):
+        for key in (voice.session_key(sid), voice.pointer_key('p1', sid, workspace=None)):
             store.projects.update_item(Key=key, UpdateExpression='REMOVE #kind', ExpressionAttributeNames={'#kind': 'kind'})
-        assert voice.status(store, 'p1', PERSONA, sid, PERSON, _no_job)['kind'] == 'persona_interview'
+        assert voice.status(store, 'p1', PERSONA, sid, PERSON, _no_job, workspace=None)['kind'] == 'persona_interview'
         with pytest.raises(NotFoundError):
-            voice.status(store, 'p1', subjects.PRODUCT, sid, PERSON, _no_job)
+            voice.status(store, 'p1', subjects.PRODUCT, sid, PERSON, _no_job, workspace=None)
 
     def test_end_and_the_offer_save_a_product_session_like_a_persona_s(self, stores):
         store, _ = stores
@@ -650,7 +669,8 @@ class TestProductSessions:
 
         store.projects.update_item(Key=voice.session_key(ended), UpdateExpression='SET #s = :live',
                                    ExpressionAttributeNames={'#s': 'status'}, ExpressionAttributeValues={':live': 'live'})
-        view = voice.end(store, CONFIG, 'p1', subjects.PRODUCT, ended, PERSON, start, stop=lambda *_: None)
+        view = voice.end(store, CONFIG, 'p1', subjects.PRODUCT, ended, PERSON, start, workspace=None, ends_any=lambda: False,
+                         stop=lambda *_: None)
         assert (view['status'], view['kind'], view['job_id']) == ('finalizing', 'product_interview', 'job-1')
         TestSessionsLeftUnsaved._relay_ended(store, left)
         voice.offer(store, CONFIG, 'p1', PERSONA, PERSON, start_finalize=start, workspace=None)

@@ -292,8 +292,8 @@ PHASE_3: dict[str, frozenset[str]] = {
         'POST /projects/<project_id>/product-proposals/<proposal_id>/accept',
         'POST /projects/<project_id>/product-proposals/<proposal_id>/dismiss',
     }),
-    # The voice sessions (7.69.00): a project persona's sessions move with projects; the month's usage is the
-    # deployment's (a workspace's own budget comes with them).
+    # The voice sessions (7.69.00): a project persona's sessions move with projects (threaded behind the projects seam
+    # since 7.295.00, so pending here until the flip); the month's usage stays the deployment's (one runtime, one bill).
     'voice_session_routes.py': frozenset({
         'GET /projects/<project_id>/personas/<persona_id>/voice-sessions',
         'GET /projects/<project_id>/personas/<persona_id>/voice-sessions/<session_id>',

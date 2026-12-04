@@ -36,7 +36,8 @@ def stores():
         s3.put_bucket_versioning(Bucket='raw', VersioningConfiguration={'Status': 'Enabled'})
         projects.put_item(Item={'pk': 'PROJECT#p1', 'sk': 'META', 'project_id': 'p1', 'name': 'Checkout',
                                 'document_count': 0})
-        projects.put_item(Item={**voice.pointer_key('p1', SID), 'session_id': SID, 'persona_id': 'persona_1'})
+        projects.put_item(Item={**voice.pointer_key('p1', SID, workspace=None), 'session_id': SID,
+                                'persona_id': 'persona_1'})
         projects.put_item(Item={
             **voice.session_key(SID), 'session_id': SID, 'project_id': 'p1', 'persona_id': 'persona_1',
             'starter_sub': 'sub-ada', 'status': 'finalizing', 'created_at': NOW.isoformat(),
@@ -71,7 +72,7 @@ def _session(store: voice.Stores) -> dict[str, Any]:
 
 def _finalize(store: voice.Stores, summary: str = SUMMARY) -> dict[str, Any]:
     with patch.object(transcripts.usage_meter, 'log_stream_usage') as usage:
-        result = transcripts.finalize(store, CONFIG, summarize=lambda _prompt, _system: summary)
+        result = transcripts.finalize(store, CONFIG, workspace=None, summarize=lambda _prompt, _system: summary)
     return {**result, 'usage': usage}
 
 
@@ -158,7 +159,7 @@ class TestTheProductInterview:
 
     @pytest.fixture
     def product(self, stores):
-        stores.projects.put_item(Item={**voice.pointer_key('p1', PRODUCT_SID), 'session_id': PRODUCT_SID,
+        stores.projects.put_item(Item={**voice.pointer_key('p1', PRODUCT_SID, workspace=None), 'session_id': PRODUCT_SID,
                                        'kind': 'product_interview'})
         stores.projects.put_item(Item={
             **voice.session_key(PRODUCT_SID), 'session_id': PRODUCT_SID, 'project_id': 'p1', 'kind': 'product_interview',
@@ -178,7 +179,7 @@ class TestTheProductInterview:
         with patch.object(transcripts.product_sources, 'save_interview_source',
                           return_value=saved or {'doc_id': 'doc-voice'}) as save, \
                 patch.object(transcripts.usage_meter, 'log_stream_usage') as usage:
-            result = transcripts.finalize(store, PRODUCT_CONFIG, summarize=summarize)
+            result = transcripts.finalize(store, PRODUCT_CONFIG, workspace=None, summarize=summarize)
         assert summarize.call_count == 0
         usage.assert_called_once_with('amazon.nova-2-5-sonic', 'InvokeModelWithBidirectionalStream',
                                       input_tokens=100, output_tokens=20)
@@ -221,21 +222,21 @@ class TestTheProductInterview:
         listed = product.s3.list_object_versions(Bucket='raw', Prefix=voice.scratch_prefix(PRODUCT_SID))
         assert (listed.get('Versions', []), listed.get('DeleteMarkers', [])) == ([], [])
         with patch.object(transcripts.product_sources, 'save_interview_source') as again:
-            assert transcripts.finalize(product, PRODUCT_CONFIG) == {'source_doc_id': 'doc-voice'}
+            assert transcripts.finalize(product, PRODUCT_CONFIG, workspace=None) == {'source_doc_id': 'doc-voice'}
         again.assert_not_called()
 
     def test_a_silent_interview_saves_no_source(self, product):
         product.projects.update_item(Key=voice.session_key(PRODUCT_SID), UpdateExpression='SET transcript_parts = :zero',
                                      ExpressionAttributeValues={':zero': 0})
         with patch.object(transcripts.product_sources, 'save_interview_source') as save:
-            assert transcripts.finalize(product, PRODUCT_CONFIG) == {'source_doc_id': None}
+            assert transcripts.finalize(product, PRODUCT_CONFIG, workspace=None) == {'source_doc_id': None}
         save.assert_not_called()
 
     def test_a_refused_source_marks_it_failed(self, product):
         with patch.object(transcripts.product_sources, 'save_interview_source',
                           side_effect=ValidationError('This project already has 20 sources')), \
                 pytest.raises(ValidationError):
-            transcripts.finalize(product, PRODUCT_CONFIG)
+            transcripts.finalize(product, PRODUCT_CONFIG, workspace=None)
         assert product.projects.get_item(Key=voice.session_key(PRODUCT_SID))['Item']['status'] == 'failed'
 
     def test_a_project_that_filled_up_during_the_interview_still_gets_it_past_the_cap(self, product):
@@ -245,7 +246,7 @@ class TestTheProductInterview:
         with patch.object(transcripts.product_sources, 'save_interview_source',
                           side_effect=[full, {'doc_id': 'doc-voice'}]) as save, \
                 patch.object(transcripts.usage_meter, 'log_stream_usage'):
-            assert transcripts.finalize(product, PRODUCT_CONFIG) == {'source_doc_id': 'doc-voice'}
+            assert transcripts.finalize(product, PRODUCT_CONFIG, workspace=None) == {'source_doc_id': 'doc-voice'}
         assert [call.args[1].past_the_cap for call in save.call_args_list] == [False, True]
         session = product.projects.get_item(Key=voice.session_key(PRODUCT_SID))['Item']
         assert (session['status'], session['source_doc_id'], voice.view(session)['over_source_cap']) == (
@@ -257,6 +258,6 @@ class TestTheProductInterview:
 
     def test_a_product_job_never_saves_a_persona_session_or_the_reverse(self, product):
         with pytest.raises(NotFoundError):
-            transcripts.finalize(product, {**PRODUCT_CONFIG, 'session_id': SID})
+            transcripts.finalize(product, {**PRODUCT_CONFIG, 'session_id': SID}, workspace=None)
         with pytest.raises(NotFoundError):
-            transcripts.finalize(product, {**CONFIG, 'session_id': PRODUCT_SID})
+            transcripts.finalize(product, {**CONFIG, 'session_id': PRODUCT_SID}, workspace=None)

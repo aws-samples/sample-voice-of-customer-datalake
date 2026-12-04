@@ -36,7 +36,8 @@ exported.
   ``evidence_key``, ``persona``, ``seconds``, ``streams``, ``transcript_parts``, ``end_reason``, ``ended_at``,
   ``finalize_job_id``, ``finalized_at``, ``transcript_document_id``, ``source_doc_id`` (7.104.00: a product
   interview's saved source, exported as that source), ``over_source_cap`` (7.104.00: that source was saved past the
-  project's cap of sources), ``live``, ``sessions``: a session's state and meter, not the
+  project's cap of sources), ``workspace_id`` (7.295.00: the workspace a session's row names), ``live``,
+  ``sessions``: a session's state and meter, not the
   project's content (its transcript is a ``persona_interview`` document or a product source, exported as one). The scratch
   evidence object's own ``evidence`` (an S3 field, never a project row's attribute) shares its name with the
   ``evidence`` count of a hand-written validation plan's methodology block (7.68.00), so it is ``EXPORTED`` there;
@@ -69,6 +70,8 @@ EXCLUDED: Final = frozenset({
     'monthly_seconds', 'minutes_left', 'usage_key', 'evidence_key', 'persona', 'seconds', 'streams', 'transcript_parts',
     'end_reason', 'ended_at', 'finalize_job_id', 'finalized_at', 'transcript_document_id', 'live', 'sessions',
     'session_cost_cap_microusd', 'monthly_cost_cap_microusd', 'source_doc_id', 'over_source_cap',
+    # The workspace a session's own row names (7.295.00): the export's own workspace, never the project's content.
+    'workspace_id',
     # The product extract's lock and its JSON schema's words (7.104.00, shared/product_proposals.py, product_extract.py).
     'lock_id', 'started_at', 'started_epoch', 'started_by', 'released_at', 'type', 'properties', 'required', 'items',
     # A product source's read in flight (7.104.00, shared/product_source_routes.py).

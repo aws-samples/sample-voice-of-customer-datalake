@@ -249,9 +249,13 @@ a minute, the deployment's month and its streams, as a persona session does.
 | A product interview's transcript (7.104.00) | voc-projects, a product source (`PRODUCT_DOC#<id>`, `interview`) | as every product source |
 | **Audio** | **nowhere** | **never stored** |
 
-Projects are the deployment's until phase 3 of [multi-workspace](multi-workspace.md), so a session's keys are the
-deployment's too (no `WS#` variant yet), and a workspace's own monthly budget comes with them. The workspace export
-leaves a session's row out (its state and meter, not the project's content) and exports the transcript as a document.
+**In a workspace** (7.295.00, behind phase 3's switch of [multi-workspace](multi-workspace.md), so the deployment's
+until the flip): the persona, the evidence pack, the product form, the listing pointer (`WS#{ws}#PROJECT#{id}` /
+`VOICE#<session>`) and the saved transcript are the workspace's project's, and the session row names its
+`workspace_id`, so a session is answered only in the workspace that started it. The month's budget, the live set, a
+person's day and minute counters and the scratch files stay the deployment's: one runtime, one bill, which workspaces
+never multiply. The workspace export leaves a session's row out (its state and meter, not the project's content) and
+exports the transcript as a document.
 
 **Bedrock model invocation logging** is the account's, not VoC's. If an operator turned it on for the account (Text
 modality, with large-data delivery to S3), it might capture the stream's JSON events, which carry base64 audio. It is

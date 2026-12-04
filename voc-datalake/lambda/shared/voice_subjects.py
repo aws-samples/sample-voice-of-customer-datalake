@@ -23,6 +23,7 @@ from typing import Any, Final, Literal
 from shared.exceptions import ValidationError
 from shared.product_fields import ALL_FIELDS, MAX_QUESTION_CHARS
 from shared.product_proposals import FIELD_ORDER, context_state
+from shared.ws_repo import WorkspaceScope
 
 __all__ = [
     'PERSONA_INTERVIEW', 'PRODUCT', 'VoiceSubject', 'kind_of', 'matches', 'persona', 'product_interview',
@@ -107,19 +108,19 @@ def requested_questions(value: object) -> tuple[tuple[str, str], ...]:
     return tuple(first.items())
 
 
-def _context(projects: Any, project_id: str) -> dict[str, str]:
-    """The project's product context, each field's value as text ('' when unset or the row is missing): the
-    deployment's, as every voice session is (shared/voice_sessions.py ``mint`` refused a workspace first)."""
-    values = context_state(projects, project_id, workspace=None).values
+def _context(projects: Any, project_id: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
+    """The project's product context in ``workspace`` (None: the deployment's), each field's value as text ('' when
+    unset or the row is missing)."""
+    values = context_state(projects, project_id, workspace=workspace).values
     return {field: values[field].strip() for field in FIELD_ORDER}
 
 
-def product_interview(projects: Any, project_id: str,
-                      requested: tuple[tuple[str, str], ...]) -> dict[str, Any]:
-    """The product interview's ``questions`` and ``known`` (evidence.json): the person's questions as asked, else one
-    for each empty field (every field when none is empty), each ``''`` for the relay's default; the filled fields'
-    values, clipped."""
-    context = _context(projects, project_id)
+def product_interview(projects: Any, project_id: str, requested: tuple[tuple[str, str], ...], *,
+                      workspace: WorkspaceScope | None) -> dict[str, Any]:
+    """The product interview's ``questions`` and ``known`` (evidence.json), from ``workspace``'s project: the person's
+    questions as asked, else one for each empty field (every field when none is empty), each ``''`` for the relay's
+    default; the filled fields' values, clipped."""
+    context = _context(projects, project_id, workspace=workspace)
     if requested:
         questions = [{'field': field, 'question': text} for field, text in requested]
     else:

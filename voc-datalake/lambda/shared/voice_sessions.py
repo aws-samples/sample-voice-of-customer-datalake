@@ -34,9 +34,15 @@ The projects API (shared/voice_session_routes.py) decides everything about a ses
   cost cap at the same rate, are checked at the start and by the relay (every minute for the month, at every usage
   event for the session).
 
-Projects are the deployment's until phase 3 (docs/multi-workspace.md), so every key here is the deployment's: a
-session's partition, the month's usage and the live set have no ``WS#`` variant yet, and ``require_deployment``
-refuses a workspace as the persona grounding does.
+**In a workspace** (3h-S3c, the voice; behind the projects' switch, 7.294.00: the deployment's while it is off) the
+project's rows are the workspace's: the persona, the project's name, the evidence pack (the workspace's reviews, under its
+categories and restricted sources), the product interview's form and sources, the listing pointer (``WS#{ws}#PROJECT#{id}`` / ``VOICE#{session}``)
+and the left-sessions sweep; the transcript's job and what it saves follow (shared/voice_transcripts.py). The session
+row stays in its own partition (``VOICE#{session}``, where the relay's IAM holds it) and names its ``workspace_id``;
+a session is answered only through its workspace's own pointer, and ``session_row`` refuses a row that names another
+workspace, so a session is answered only in the workspace that started it. The
+month's budget, the live set, a person's day and minute counters and the scratch files stay the deployment's: one
+runtime and one bill, which N workspaces must never multiply. The relay is unchanged.
 """
 from __future__ import annotations
 
@@ -70,7 +76,7 @@ from shared.exceptions import (
 )
 from shared.logging import logger
 from shared.project_access import Caller
-from shared.project_keys import PROJECT_GATE_STORE, project_pk, require_deployment
+from shared.project_keys import project_pk
 from shared.project_writes import project_meta_key
 from shared.voice_subjects import (
     PERSONA_INTERVIEW,
@@ -237,9 +243,15 @@ def session_key(session_id: str) -> dict[str, str]:
     return {'pk': f'{SESSION_PREFIX}{session_id}', 'sk': SESSION_SK}
 
 
-def pointer_key(project_id: str, session_id: str) -> dict[str, str]:
-    """The project's listing pointer to its session (the projects API's alone: the relay cannot reach ``PROJECT#``)."""
-    return {'pk': project_pk(project_id, workspace=None), 'sk': f'{SESSION_PREFIX}{session_id}'}
+def pointer_key(project_id: str, session_id: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
+    """The project's listing pointer to its session, in ``workspace``'s project partition (None: the deployment's;
+    the projects API's alone: the relay cannot reach ``PROJECT#``)."""
+    return {'pk': project_pk(project_id, workspace=workspace), 'sk': f'{SESSION_PREFIX}{session_id}'}
+
+
+def _workspace_id(workspace: WorkspaceScope | None) -> str | None:
+    """What a session row's ``workspace_id`` says for ``workspace``: its id, or absent (None) for the deployment's."""
+    return workspace.ws if workspace is not None else None
 
 
 def session_keys_of_pointers(keys: Iterable[Mapping[str, str]]) -> list[dict[str, str]]:
@@ -317,14 +329,16 @@ class Stores:
     new_id: Callable[[], str] = field(default=lambda: str(uuid.uuid4()))
 
 
-def _project_persona(stores: Stores, project_id: str, subject: VoiceSubject) -> dict[str, Any] | None:
-    """The subject's persona (None for the product), only in a project: never a company persona nor the library."""
+def _project_persona(stores: Stores, project_id: str, subject: VoiceSubject, *,
+                     workspace: WorkspaceScope | None) -> dict[str, Any] | None:
+    """The subject's persona in ``workspace``'s project (None for the product), only in a project: never a company
+    persona nor the library."""
     if is_company_container(project_id):
         raise ValidationError('Only a project\'s personas and product can be talked to by voice')
     if subject.is_product:
         return None
     persona = stores.projects.get_item(
-        Key={'pk': project_pk(project_id, workspace=None), 'sk': f'PERSONA#{subject.persona_id}'}).get('Item')
+        Key={'pk': project_pk(project_id, workspace=workspace), 'sk': f'PERSONA#{subject.persona_id}'}).get('Item')
     if not isinstance(persona, dict):
         raise NotFoundError('Persona not found')
     return persona
@@ -403,14 +417,15 @@ def offer(stores: Stores, config: VoiceConfig | None, project_id: str, subject: 
           start_finalize: StartFinalize, workspace: WorkspaceScope | None) -> dict[str, Any]:
     """What a session with this subject would be (the consent dialog's figures), or ``{enabled: false}``; first the
     caller's sessions of this project that ended without End are saved (``start_finalize`` starts each one's job).
-    ``sources_full``: a product interview's project holds its sources, so ``mint`` would refuse it."""
-    require_deployment(workspace, PROJECT_GATE_STORE)
+    ``sources_full``: a product interview's project holds its sources, so ``mint`` would refuse it. Every project
+    row is ``workspace``'s; the month and the day's count are the deployment's and the person's (the module
+    docstring)."""
     if config is None:
         return {'enabled': False}
-    persona = _project_persona(stores, project_id, subject)
+    persona = _project_persona(stores, project_id, subject, workspace=workspace)
     now = stores.now()
     voice = _voice_of(project_id, persona)
-    _save_left_sessions(stores, project_id, caller, start_finalize)
+    _save_left_sessions(stores, project_id, caller, start_finalize, workspace=workspace)
     return {
         'enabled': True, 'voice_id': voice, 'voice_gender': VOICES[voice], 'languages': languages(),
         'session_minutes': config.session_minutes, 'minutes_left': _minutes_left(config, _month_used(stores, now)),
@@ -481,20 +496,21 @@ PROFILE_FIELDS: Final = ('persona_id', 'name', 'tagline', 'quotes', 'goals_motiv
 
 
 def _evidence(stores: Stores, project_id: str, persona: Mapping[str, Any],
-              category_scope: CategoryScope) -> list[dict]:
-    """The persona's evidence pack, read as the person (their category and source access): its cited reviews and the
-    fresh ones that match it, at most ``MAX_STORED_EVIDENCE`` + ``MAX_FRESH``, each an id and a screened, clipped
-    quote. The deployment's (``mint`` refused a workspace first)."""
+              category_scope: CategoryScope, *, workspace: WorkspaceScope | None) -> list[dict]:
+    """The persona's evidence pack in ``workspace``, read as the person (``category_scope``, against the workspace's
+    categories and restricted sources: shared/category_gate.py): its cited reviews and the fresh ones that match it,
+    at most ``MAX_STORED_EVIDENCE`` + ``MAX_FRESH``, each an id and a screened, clipped quote
+    (shared/persona_grounding.py: the workspace's own reviews only)."""
     reader = persona_grounding.Reader(projects_table=stores.projects, feedback_table=stores.feedback,
                                       scope=category_scope)
     pack = persona_grounding.evidence_pack(reader, project_id, [str(persona['persona_id'])], '',
-                                           persona_grounding.MAX_FRESH, workspace=None)
+                                           persona_grounding.MAX_FRESH, workspace=workspace)
     personas = pack.get('personas') or []
     return list(personas[0].get('evidence') or []) if personas else []
 
 
-def _project_name(stores: Stores, project_id: str) -> str:
-    meta = stores.projects.get_item(Key=project_meta_key(project_id, workspace=None)).get('Item') or {}
+def _project_name(stores: Stores, project_id: str, *, workspace: WorkspaceScope | None) -> str:
+    meta = stores.projects.get_item(Key=project_meta_key(project_id, workspace=workspace)).get('Item') or {}
     return str(meta.get('name') or '')
 
 
@@ -515,14 +531,15 @@ class _Start:
 
 
 def _subject_input(stores: Stores, project_id: str, persona: Mapping[str, Any] | None, start: _Start,
-                   category_scope: CategoryScope) -> dict[str, Any]:
+                   category_scope: CategoryScope, *, workspace: WorkspaceScope | None) -> dict[str, Any]:
     """What the relay's prompt reads of the subject: the persona's profile and evidence pack, or the product
-    interview's questions and what the form already says."""
+    interview's questions and what the form already says, in ``workspace``."""
     if persona is None:
-        return {'kind': start.talks_to.kind, **product_interview(stores.projects, project_id, start.questions)}
+        return {'kind': start.talks_to.kind,
+                **product_interview(stores.projects, project_id, start.questions, workspace=workspace)}
     return {
         'kind': PERSONA_INTERVIEW, 'persona': {name: persona[name] for name in PROFILE_FIELDS if name in persona},
-        'evidence': _evidence(stores, project_id, persona, category_scope),
+        'evidence': _evidence(stores, project_id, persona, category_scope, workspace=workspace),
     }
 
 
@@ -532,13 +549,18 @@ def _subject_attributes(persona: Mapping[str, Any] | None, start: _Start) -> dic
 
 
 def _write_scratch_and_rows(stores: Stores, config: VoiceConfig, project_id: str, persona: Mapping[str, Any] | None,
-                            start: _Start, scope: CategoryScope) -> None:
+                            start: _Start, scope: CategoryScope, *, workspace: WorkspaceScope | None) -> None:
+    """The evidence file (the deployment's scratch prefix, by session), the session row in its own partition naming
+    ``workspace`` (no ``workspace_id`` for the deployment's, as before), the pointer in ``workspace``'s project and
+    the deployment's month."""
     sid, now = start.session_id, start.now
     usage = usage_key(now)
     subject = _subject_attributes(persona, start)
+    in_workspace = {} if workspace is None else {'workspace_id': workspace.ws}
     evidence = {
-        'version': 1, 'session_id': sid, 'project_id': project_id, 'project_name': _project_name(stores, project_id),
-        **_subject_input(stores, project_id, persona, start, scope),
+        'version': 1, 'session_id': sid, 'project_id': project_id,
+        'project_name': _project_name(stores, project_id, workspace=workspace),
+        **_subject_input(stores, project_id, persona, start, scope, workspace=workspace),
         'voice_id': start.voice_id, 'voice_gender': VOICES[start.voice_id], 'language': start.language,
         'session_seconds': start.session_seconds, 'monthly_seconds': config.monthly_minutes * 60,
         'minutes_left': start.minutes_left, 'usage_key': usage['pk'],
@@ -549,7 +571,7 @@ def _write_scratch_and_rows(stores: Stores, config: VoiceConfig, project_id: str
                          Body=json.dumps(plain(evidence)).encode('utf-8'))
     at = now.isoformat()
     stores.projects.put_item(Item={
-        **session_key(sid), 'session_id': sid, 'project_id': project_id, **subject,
+        **session_key(sid), 'session_id': sid, 'project_id': project_id, **in_workspace, **subject,
         'starter_sub': start.subject, 'status': STATUS_MINTED, 'created_at': at, 'consent_at': at, 'reason': REASON,
         'connect_by': _connect_by(now), 'voice_id': start.voice_id, 'model_id': config.model_id,
         'language': start.language, 'session_seconds': start.session_seconds,
@@ -557,7 +579,8 @@ def _write_scratch_and_rows(stores: Stores, config: VoiceConfig, project_id: str
         'seconds': 0, 'transcript_parts': 0, 'streams': 0,
     }, ConditionExpression='attribute_not_exists(pk)')
     stores.projects.put_item(Item={
-        **pointer_key(project_id, sid), 'session_id': sid, **subject, 'starter_sub': start.subject, 'created_at': at,
+        **pointer_key(project_id, sid, workspace=workspace), 'session_id': sid, **subject, 'starter_sub': start.subject,
+        'created_at': at,
     })
     stores.aggregates.update_item(
         Key=usage, UpdateExpression='ADD sessions :one SET #ttl = if_not_exists(#ttl, :ttl)',
@@ -574,13 +597,13 @@ def _require_consent(body: Mapping[str, Any], talks_to: VoiceSubject) -> None:
 
 def mint(stores: Stores, config: VoiceConfig, project_id: str, talks_to: VoiceSubject, caller: Caller,
          body: Mapping[str, Any], scope: CategoryScope, *, workspace: WorkspaceScope | None) -> dict[str, Any]:
-    """Start a session (the module's checks, in their order) and answer its 60-second URL."""
-    require_deployment(workspace, PROJECT_GATE_STORE)
+    """Start a session in ``workspace``'s project (the module's checks, in their order) and answer its 60-second URL.
+    ``scope`` is the caller's category scope in ``workspace``."""
     subject = _require_person(caller)
     _require_consent(body, talks_to)
     language = _language(body.get('language'))
     questions = requested_questions(body.get('questions')) if talks_to.is_product else ()
-    persona = _project_persona(stores, project_id, talks_to)
+    persona = _project_persona(stores, project_id, talks_to, workspace=workspace)
     _require_source_room(stores, project_id, talks_to, workspace=workspace)
     now = stores.now()
     month = _month_used(stores, now)
@@ -603,7 +626,7 @@ def mint(stores: Stores, config: VoiceConfig, project_id: str, talks_to: VoiceSu
         _uncount(stores.aggregates, day)
         raise
     try:
-        _write_scratch_and_rows(stores, config, project_id, persona, start, scope)
+        _write_scratch_and_rows(stores, config, project_id, persona, start, scope, workspace=workspace)
     except Exception:
         _uncount(stores.aggregates, day)
         release_stream(stores, start.session_id)
@@ -626,14 +649,20 @@ StartFinalize = Callable[[Mapping[str, Any]], str]
 """Start the transcript's assist job for a session row; its job id (the routes' ``assist_jobs.start``)."""
 
 
-def session_row(stores: Stores, project_id: str, subject: VoiceSubject, session_id: str) -> dict[str, Any]:
-    """The session, only through the project's own pointer (the relay can write a session row, never a pointer), so a
-    session is answered and saved only under the project and the subject (the persona, or the product) that started
-    it; 404 otherwise."""
-    pointer = stores.projects.get_item(Key=pointer_key(project_id, session_id), ConsistentRead=True).get('Item')
+def session_row(stores: Stores, project_id: str, subject: VoiceSubject, session_id: str, *,
+                workspace: WorkspaceScope | None) -> dict[str, Any]:
+    """The session, only through the project's own pointer in ``workspace`` (the relay can write a session row, never
+    a pointer), so a session is answered and saved only in the workspace, under the project and the subject (the
+    persona, or the product) that started it: the pointer, written only by ``mint`` in its own scope, is what binds a
+    session to its workspace. A row that names another workspace is refused even so (every scope's rows share the
+    ``VOICE#`` partition family); a row that names none (the deployment's, and one whose pointer the migration into
+    the default workspace copied) is decided by its pointer alone. 404 otherwise, the same for every miss."""
+    pointer = stores.projects.get_item(Key=pointer_key(project_id, session_id, workspace=workspace),
+                                       ConsistentRead=True).get('Item')
     row = stores.projects.get_item(Key=session_key(session_id), ConsistentRead=True).get('Item')
     if (not isinstance(pointer, dict) or not isinstance(row, dict) or not matches(pointer, subject)
-            or row.get('project_id') != project_id or not matches(row, subject)):
+            or row.get('project_id') != project_id or not matches(row, subject)
+            or row.get('workspace_id') not in (None, _workspace_id(workspace))):
         raise NotFoundError('Voice session not found')
     return row
 
@@ -695,36 +724,42 @@ def stop_runtime_session(config: VoiceConfig, session_id: str) -> None:
 
 
 def end(stores: Stores, config: VoiceConfig, project_id: str, talks_to: VoiceSubject, session_id: str, caller: Caller,
-        start_finalize: StartFinalize, *, stop: Callable[[VoiceConfig, str], None] = stop_runtime_session) -> dict:
-    """The person's End: stop the relay if it still runs, mark the session ended, save its transcript."""
+        start_finalize: StartFinalize, *, workspace: WorkspaceScope | None, ends_any: Callable[[], bool],
+        stop: Callable[[VoiceConfig, str], None] = stop_runtime_session) -> dict:
+    """The person's End of a session of ``workspace``'s project: stop the relay if it still runs, mark the session
+    ended, save its transcript. Its starter ends it, or a caller for whom ``ends_any()`` holds (the projects' admin
+    bypass where the project lives: the deployment's ``admins`` for the deployment's, the workspace's admin role in a
+    workspace), asked only for someone else's session, since the bypass may record an elevation it uses."""
     subject = _require_person(caller)
-    row = session_row(stores, project_id, talks_to, session_id)
-    if row.get('starter_sub') != subject and not caller.is_admin:
+    row = session_row(stores, project_id, talks_to, session_id, workspace=workspace)
+    if row.get('starter_sub') != subject and not ends_any():
         raise AuthorizationError('Only the person who started this voice session can end it')
     if row.get('status') in (STATUS_MINTED, STATUS_LIVE):
         stop(config, session_id)
         _mark_ended(stores, session_id, END_BY_PERSON, stores.now())
         release_stream(stores, session_id)
-    return view(_finalize(stores, session_row(stores, project_id, talks_to, session_id), start_finalize))
+    return view(_finalize(stores, session_row(stores, project_id, talks_to, session_id, workspace=workspace),
+                          start_finalize))
 
 
 def status(stores: Stores, project_id: str, subject: VoiceSubject, session_id: str, caller: Caller,
-           start_finalize: StartFinalize) -> dict[str, Any]:
-    """A session's state. A URL never used is ended once the relay would no longer take it (its row's ``connect_by``
-    passed, the deadline the relay reads too: 7.71.04); for its starter, an ended session's transcript is saved now
-    (End may never have been called: a closed tab)."""
-    row = session_row(stores, project_id, subject, session_id)
+           start_finalize: StartFinalize, *, workspace: WorkspaceScope | None) -> dict[str, Any]:
+    """A session's state, in ``workspace``'s project. A URL never used is ended once the relay would no longer take
+    it (its row's ``connect_by`` passed, the deadline the relay reads too: 7.71.04); for its starter, an ended
+    session's transcript is saved now (End may never have been called: a closed tab)."""
+    row = session_row(stores, project_id, subject, session_id, workspace=workspace)
     now = stores.now()
     if row.get('status') == STATUS_MINTED and int(now.timestamp()) > as_count(row.get('connect_by')):
         _mark_ended(stores, session_id, END_NEVER_CONNECTED, now)
         release_stream(stores, session_id)
-        row = session_row(stores, project_id, subject, session_id)
+        row = session_row(stores, project_id, subject, session_id, workspace=workspace)
     if row.get('status') == STATUS_ENDED and caller.subject == row.get('starter_sub'):
         row = _finalize(stores, row, start_finalize)
     return view(row)
 
 
-def _save_left_sessions(stores: Stores, project_id: str, caller: Caller, start_finalize: StartFinalize) -> None:
+def _save_left_sessions(stores: Stores, project_id: str, caller: Caller, start_finalize: StartFinalize, *,
+                        workspace: WorkspaceScope | None) -> None:
     """Save the caller's sessions of this project whose End never came (a closed tab, an End that failed): the relay
     marked them ended, or their URL expired unused, and nothing asked for their transcript. Through the project's own
     pointers, the newest ``LEFT_SESSIONS`` of the caller's, a persona's or the product's, each as its starter's read of
@@ -736,7 +771,7 @@ def _save_left_sessions(stores: Stores, project_id: str, caller: Caller, start_f
             'KeyConditionExpression': 'pk = :pk AND begins_with(sk, :voice)', 'FilterExpression': 'starter_sub = :sub',
             'ProjectionExpression': 'session_id, persona_id, created_at, #kind', 'ExpressionAttributeNames': {
                 '#kind': 'kind'},
-            'ExpressionAttributeValues': {':pk': project_pk(project_id, workspace=None), ':voice': SESSION_PREFIX,
+            'ExpressionAttributeValues': {':pk': project_pk(project_id, workspace=workspace), ':voice': SESSION_PREFIX,
                                           ':sub': caller.subject},
         })
     except Exception:  # noqa: BLE001 - the next offer tries again
@@ -746,7 +781,7 @@ def _save_left_sessions(stores: Stores, project_id: str, caller: Caller, start_f
     for pointer in newest:
         session_id = str(pointer.get('session_id') or '')
         try:
-            status(stores, project_id, subject_of(pointer), session_id, caller, start_finalize)
+            status(stores, project_id, subject_of(pointer), session_id, caller, start_finalize, workspace=workspace)
         except Exception:  # noqa: BLE001 - one session's failure leaves the others and the offer alone
             logger.warning('A voice session left unsaved could not be saved', extra={'session_id': session_id})
 

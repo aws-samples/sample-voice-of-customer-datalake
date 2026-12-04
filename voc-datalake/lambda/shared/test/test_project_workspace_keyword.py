@@ -357,17 +357,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/shared/prototype_feedback.py': 2,
     'lambda/shared/prototype_pins.py': 6,
     'lambda/shared/validation_documents.py': 2,
-    # +3 (3h-S1b): the offer, the mint (beside the caller's `category_scope`) and the transcript job.
-    # +1 (S1c-c): the start's category scope (`_start`).
-    'lambda/shared/voice_session_routes.py': 5,
-    # +1 (3h-S1b): the session's evidence pack (`mint` refused a workspace first; its `category_scope` is categories).
-    'lambda/shared/voice_sessions.py': 5,
-    # 7.104.00: the product interviewer's read of the product context (`context_state`), the deployment's as every
-    # voice session is (`mint` refused a workspace first).
-    'lambda/shared/voice_subjects.py': 1,
-    # +2 (7.104.00): a product interview's transcript saved as a source (`save_interview_source`, and again past the
-    # cap), the deployment's as the persona interview's document is.
-    'lambda/shared/voice_transcripts.py': 4,
+    # (3h-S3c, the voice: voice_session_routes.py 5, voice_sessions.py 5, voice_subjects.py 1 and voice_transcripts.py
+    # 4 left: every call takes the request's or the job's scope.)
     # The bundle scripts and the backfill are the deployment's by design (they refuse a workspace).
     'scripts/project_bundle/exporter.py': 1,
     'scripts/project_bundle/remap.py': 1,

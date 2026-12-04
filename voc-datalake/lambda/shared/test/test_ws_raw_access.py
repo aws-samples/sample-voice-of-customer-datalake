@@ -614,15 +614,15 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # 3h-S8).
     'lambda/shared/product_proposals.py': (3, {'PRODUCTX#': 3}),
     # The voice sessions (7.69.00, docs/voice-personas.md): their keys' one spelling (a session's own partition, the
-    # month's usage, the live set, a person's day and minute: the deployment's until projects move), a session's
-    # evidence put in scratch/, and the routes' handles (the project's persona and pointer rows, the deployment's
-    # feedback for the evidence pack, the caller's category access row and the counters).
+    # month's usage, the live set, a person's day and minute: the deployment's in every scope since 3h-S3c, one runtime
+    # and one bill), a session's evidence put in scratch/, and the routes' handles (the project's persona and pointer
+    # rows, the feedback for the evidence pack, the caller's category access row and the counters). Since 3h-S3c every
+    # project row and the transcript job take the request's or the job's scope (the voice_transcripts.py entry and
+    # the routes' accessor call left).
     'lambda/shared/voice_sessions.py': (3, {'VOICE#': 1, 'VOICEDAY#': 1, 'VOICERATE#': 1, 'VOICEUSE#': 2,
                                             'put_object': 1}),
-    'lambda/shared/voice_transcripts.py': (3, {'project accessor(workspace=None)': 1}),
-    # 3h-S1b: +1 accessor call, the transcript job's start (`assist_jobs.start`).
     'lambda/shared/voice_session_routes.py': (3, {'get_aggregates_table': 2, 'get_feedback_table': 1,
-                                                  'get_projects_table': 1, 'project accessor(workspace=None)': 1}),
+                                                  'get_projects_table': 1}),
     'lambda/shared/library_index.py': (3, {'batch': 2}),
     'lambda/shared/library_objects.py': (3, {'generate_presigned_url': 2, 'put_object': 1}),
     # The autonomous engineering agents (voc-autonomous, merged in 7.35.00; built only with -c engineeringAgents=true,

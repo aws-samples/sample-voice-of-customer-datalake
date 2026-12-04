@@ -373,6 +373,18 @@ JOB_WORK_ROUTES: Final = frozenset({
 #: deployment's), the job row is there and the worker's event (or the research state machine's input) names the
 #: workspace; the persona generator and the research steps run there, and so does research's synchronous fallback.
 PERSONA_RESEARCH_ROUTES: Final = frozenset({('POST', f'{_P}/personas/generate'), ('POST', f'{_P}/research')})
+#: The voice sessions (3h-S3c, the voice; shared/voice_session_routes.py): a persona's four routes, the product
+#: interview's four and the month's usage. The project's rows (the persona, the pointer, the evidence pack under the
+#: workspace's categories and restricted sources, the product form and sources) and the transcript's job and what it
+#: saves are the request's scope's; the session row names its workspace; the month, the live set and a person's
+#: counters stay the deployment's (one runtime, one bill), and so does the month's usage route.
+_VOICE = f'{_PERSONA}/voice-sessions'
+_INTERVIEW = f'{_P}/product-interview/voice-sessions'
+VOICE_ROUTES: Final = frozenset({
+    ('GET', _VOICE), ('POST', _VOICE), ('GET', f'{_VOICE}/<session_id>'), ('POST', f'{_VOICE}/<session_id>/end'),
+    ('GET', _INTERVIEW), ('POST', _INTERVIEW), ('GET', f'{_INTERVIEW}/<session_id>'),
+    ('POST', f'{_INTERVIEW}/<session_id>/end'), ('GET', '/projects/voice/usage'),
+})
 
 #: The route families threaded after 3h-S3a, each proved by an isolation suite of its own (the file named), so the
 #: core routes' suite (test_project_routes_workspace.py) covers exactly ``THREADED_ROUTES`` minus these.
@@ -390,6 +402,7 @@ THREADED_FAMILIES: Final[dict[str, frozenset[tuple[str, str]]]] = {
     'test_generator_routes_workspace.py': GENERATOR_ROUTES,
     'test_job_work_routes_workspace.py': JOB_WORK_ROUTES,
     'test_persona_research_routes_workspace.py': PERSONA_RESEARCH_ROUTES,
+    'test_voice_routes_workspace.py': VOICE_ROUTES,
 }
 
 #: The routes that act in the request's workspace (3h-S3a; the product routes since 3h-S3b, the decisions, the
@@ -415,7 +428,7 @@ def _family(slice_id: str, *routes: tuple[str, str]) -> dict[tuple[str, str], st
 #: workspace each is refused by name before any project row is read (``_request_scope_of``), never served from the
 #: deployment's rows; the flip (3h-S12) needs this map empty.
 NOT_YET: Final[dict[tuple[str, str], str]] = {
-    # The company persona library, the persona copy, the validation and voice.
+    # The company persona library, the persona copy and the validation (the voice has left: VOICE_ROUTES).
     **_family('3h-S3c', ('GET', '/company-personas'), ('POST', '/company-personas/generate'),
               ('POST', '/company-personas/import'), ('GET', '/company-personas/jobs'),
               ('GET', '/company-personas/jobs/<job_id>'), ('PUT', '/company-personas/<persona_id>'),
@@ -425,18 +438,7 @@ NOT_YET: Final[dict[tuple[str, str], str]] = {
               ('GET', f'{_P}/validation'), ('POST', f'{_P}/validation/criteria'),
               ('PUT', f'{_P}/validation/criteria'), ('POST', f'{_P}/validation/plan'),
               ('POST', f'{_P}/validation/synthetic'), ('PUT', f'{_P}/validation/form'),
-              ('POST', f'{_P}/validation/report'),
-              # The voice offers and a session's state are GETs that write (shared/voice_sessions.py `offer` saves the
-              # caller's sessions left without End, `status` ends a URL never used and saves an ended one): when 3h-S3c
-              # threads them, the persona's and the product interview's alike, they join `_FRESH_READS`, so a member
-              # removed a moment ago in another container is not let write from the warm cache (7.109.01).
-              ('GET', f'{_PERSONA}/voice-sessions'), ('POST', f'{_PERSONA}/voice-sessions'),
-              ('GET', f'{_PERSONA}/voice-sessions/<session_id>'),
-              ('POST', f'{_PERSONA}/voice-sessions/<session_id>/end'), ('GET', '/projects/voice/usage'),
-              # The product interview (7.104.00), beside the persona sessions.
-              ('GET', f'{_P}/product-interview/voice-sessions'), ('POST', f'{_P}/product-interview/voice-sessions'),
-              ('GET', f'{_P}/product-interview/voice-sessions/<session_id>'),
-              ('POST', f'{_P}/product-interview/voice-sessions/<session_id>/end')),
+              ('POST', f'{_P}/validation/report')),
     # The project's delete (part 2: its review links, comments and jobs go with it).
     **_family('3h-S4', ('DELETE', _P)),
     # The avatars.
@@ -456,8 +458,11 @@ NOT_YET: Final[dict[tuple[str, str], str]] = {
     # count, the persona import, a documents merge, persona generation and research in its part 5.)
 }
 #: The reads that resolve fresh anyway: the member picker answers addresses, so a member removed a moment ago in
-#: another container must not list them.
-_FRESH_READS: Final = frozenset({('GET', f'{_P}/members/candidates')})
+#: another container must not list them; and the voice offers and a session's state, GETs that write
+#: (shared/voice_sessions.py ``offer`` saves the caller's sessions left without End, ``status`` ends a URL never used
+#: and saves an ended one), so such a member is not let write from the warm cache (7.109.01).
+_FRESH_READS: Final = frozenset({('GET', f'{_P}/members/candidates')}).union(
+    (method, template) for method, template in VOICE_ROUTES if method == 'GET' and template != '/projects/voice/usage')
 #: The writes by method that are reads: the chat context (a POST for its body) resolves from the warm cache.
 _POSTED_READS: Final = frozenset({('POST', f'{_P}/chat-context')})
 
@@ -5892,9 +5897,10 @@ ASSIST_WORK = {
         _walkthrough_draft_work, 'Could not draft the walkthrough. Please try again.'),
     # The Validate step's criteria, plan, synthetic run and report (shared/project_validation_routes.py, 7.68.00).
     **project_validation_routes.ASSIST_WORK,
-    # A voice session's transcript as a persona_interview document (shared/voice_session_routes.py, 7.69.00).
+    # A voice session's transcript as a persona_interview document (shared/voice_session_routes.py, 7.69.00), or a
+    # product interview's as a source, in its job's workspace (3h-S3c, the voice).
     voice_session_routes.ASSIST_VOICE_FINALIZE: assist_jobs.Work(
-        voice_session_routes.finalize_work, voice_session_routes.FINALIZE_FAILED),
+        voice_session_routes.finalize_work, voice_session_routes.FINALIZE_FAILED, per_workspace=True, in_scope=True),
 }
 
 # Document comments and review links (shared/document_review_routes.py, docs/document-review.md). Included

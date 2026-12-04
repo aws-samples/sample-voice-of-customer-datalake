@@ -17530,6 +17530,63 @@
         }
       ],
       "exemption": null
+    },
+    {
+      "id": "7.295.00",
+      "aliases": [
+        "7.295.0"
+      ],
+      "title": "The voice sessions take their workspace (slice 3h-S3c of docs/multi-workspace.md's project plan, its voice part; no production behaviour change): with the seam's RESOLVE off, as in every deployment u…",
+      "source": {
+        "changelog": "7.295.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_voice_routes_workspace.py::test_another_workspaces_session_named_in_a_is_answered_as_one_that_exists_nowhere[status-persona]",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0eddb1d226c8cf31827159dcb1e7e6bc465b1a3d45434ee985de9355259ca72f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_voice_routes_workspace.py::test_a_members_start_lists_the_session_in_their_workspaces_project[persona]",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0eddb1d226c8cf31827159dcb1e7e6bc465b1a3d45434ee985de9355259ca72f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_voice_routes_workspace.py::test_the_transcript_job_saves_the_persona_interview_in_the_workspace",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0eddb1d226c8cf31827159dcb1e7e6bc465b1a3d45434ee985de9355259ca72f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_voice_routes_workspace.py::test_the_deployments_admins_group_ends_no_one_elses_session_in_a_workspace",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0eddb1d226c8cf31827159dcb1e7e6bc465b1a3d45434ee985de9355259ca72f",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }
