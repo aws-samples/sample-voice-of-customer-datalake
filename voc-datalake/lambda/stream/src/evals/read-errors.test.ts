@@ -40,8 +40,8 @@ const ANSWER = 'The plan is approved and running in the background. The plan car
 describe('the rerun at 7.269.00', () => {
   it('(1) tells the model to say a read the service could not answer, quoting its error, even when the work goes ahead', () => {
     expect(BASE_RULES).toContain('If a read tool returns an error you do not fix yourself (a service failed or is unavailable, '
-      + 'a value or a tool was refused), say so in your answer, quoting its error, what that means for what you do next, and '
-      + 'how the user can still stop it if it matters, even when you go on without it.');
+      + 'a value or a tool was refused), say so in your answer, quoting its error, what that means for what you do next, and, '
+      + 'if that error matters, how the user can still stop the work, even when you go on without that result.');
   });
 
   it('(2) reads the same answer after an approved plan the same way in a case that lists no plan result and in one that does', async () => {

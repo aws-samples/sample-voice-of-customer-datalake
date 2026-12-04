@@ -18,6 +18,45 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.280.00] - 2026-12-04
+
+The plan catalogue says what it leaves out, and the read-error rule says what the user can stop (7.273.00's
+follow-ups, from its reviews).
+
+### Fixed
+
+- **plan_catalogue's description** (`assistant/tools/server/plan.ts`) said only that the tools it lists exist even when
+  the page does not load them; since 7.273.00 it leaves out the card-only writes (`plan/schema.ts`
+  `CARD_ONLY_WRITE_TOOLS`), so a model could take an unlisted card write for one that does not exist. It now adds: "A
+  write made only on its own card is never a plan step, so it is not listed here."
+- **The read-error rule** (`assistant/runtime/system-prompt.ts`, 7.273.00) told the model to say "how the user can
+  still stop it if it matters, even when you go on without it", where each "it" could be the error, the read or the
+  work. It now reads: "and, if that error matters, how the user can still stop the work, even when you go on without
+  that result."
+
+### Changed
+
+- `evals/runner.ts`: two comments still gave the tools' default window as 30 days (7.266.00 made it
+  `DEFAULT_WINDOW_DAYS`, 14, for the prompt and the tools alike); they now say so. No code changes there.
+
+### Tests
+
+- `assistant/tools/server/plan-catalogue-card-only.test.ts` (new, red on 7.277.00 at its own assertion: the description
+  lacked the sentence): the description says a card-only write is not listed, and the catalogue lists none of
+  `CARD_ONLY_WRITE_TOOLS`.
+- `evals/read-errors.test.ts` (1) pins the rule's new wording: voc-eval re-records that file's 7.273.00 tests.
+
+### Upgrade notes
+
+- None beyond the usual stream deploy: the assistant's prompt and one tool description change. No route, permission,
+  table or setting changes.
+
+### Tenet check
+
+- 1-7 and D1-D8 untouched: two sentences the model reads, and two comments. What it serves: the person hears which
+  work they can still stop after a read error, and the model does not mistake a card write for a missing tool.
+- **What it is not:** no change to what the catalogue lists, what a plan may hold, or when the rule applies.
+
 ## [7.279.01] - 2026-12-04
 
 Tooling only: one test pins the digit limit 7.279.00's write_notes holds to.

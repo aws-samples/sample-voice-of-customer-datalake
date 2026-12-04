@@ -15692,9 +15692,9 @@
           "file": "voc-datalake/lambda/stream/src/evals/read-errors.test.ts",
           "name": "the rerun at 7.269.00 > (1) tells the model to say a read the service could not answer, quoting its error, even when the work goes ahead",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/192",
-          "accepted_at": "ba24d12c5",
-          "digest": "f10a05cee9ffe3300a478cfa6c61cd8247fa481003abc735df8aa16c5e975953",
+          "accepted_by": "voc-eval/199",
+          "accepted_at": "231762b3c",
+          "digest": "4e739552ecff4014b8dd2978712fa6cdb69c8f53495036e8cdb205f0d154d8aa",
           "verdict": "docs/test-verdicts/7.273.00/vitest-a9205c2e1098.md",
           "rejections": [],
           "replaced_by": "voc-mp-c/carried-by-voc-lead",
@@ -15706,9 +15706,9 @@
           "file": "voc-datalake/lambda/stream/src/evals/read-errors.test.ts",
           "name": "the rerun at 7.269.00 > (2) reads the same answer after an approved plan the same way in a case that lists no plan result and in one that does",
           "written_by": "voc-mp-c/author",
-          "accepted_by": "voc-eval/192",
-          "accepted_at": "ba24d12c5",
-          "digest": "f10a05cee9ffe3300a478cfa6c61cd8247fa481003abc735df8aa16c5e975953",
+          "accepted_by": "voc-eval/199",
+          "accepted_at": "231762b3c",
+          "digest": "4e739552ecff4014b8dd2978712fa6cdb69c8f53495036e8cdb205f0d154d8aa",
           "verdict": "docs/test-verdicts/7.273.00/vitest-084a7248f279.md",
           "rejections": []
         },
@@ -16211,6 +16211,35 @@
         "reviewed_by": "voc-eval/198",
         "reviewed_at": "8a248978c"
       }
+    },
+    {
+      "id": "7.280.00",
+      "aliases": [
+        "7.280.0"
+      ],
+      "title": "The plan catalogue says what it leaves out, and the read-error rule says what the user can stop (7.273.00's follow-ups, from its reviews).",
+      "source": {
+        "changelog": "7.280.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "stream",
+          "file": "voc-datalake/lambda/stream/src/assistant/tools/server/plan-catalogue-card-only.test.ts",
+          "name": "plan_catalogue says a card-only write is not listed > says so in its description, and lists none",
+          "written_by": "voc-mp-c/author",
+          "accepted_by": "voc-eval/199",
+          "accepted_at": "231762b3c",
+          "digest": "738f8b96faf8f500352b6fb4c1d5e1d8d0fdbff3c676ccb1980e49545adc2d00",
+          "verdict": "docs/test-verdicts/7.280.00/vitest-35fe4dc0adfa.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

@@ -69,7 +69,7 @@ export interface Transcript {
   readonly runErrors: readonly string[];
   readonly latencyMs: number;
   /** The page window the run sent (`forwardedProps.days`): what a read tool with no `days` reads. Absent: none sent, so
-   *  the tools' own default (30). */
+   *  the tools' own default (contract.ts DEFAULT_WINDOW_DAYS, 14). */
   readonly pageWindowDays?: number;
 }
 
@@ -99,7 +99,7 @@ const HARNESS_STOPPED = 'a tool reached something the eval does not fake: no mor
 const NOW = new Date('2026-12-02T12:00:00Z');
 
 /** The window the browser sends a person who has not picked one (frontend/src/store/timeRanges.ts DEFAULT_TIME_RANGE,
- *  '14d', by import date as it sends it): with none, the prompt would say 7 days while the tools read 30. */
+ *  '14d', by import date as it sends it); with none, the prompt and the tools take DEFAULT_WINDOW_DAYS, also 14. */
 const PAGE_WINDOW_DAYS = 14;
 
 interface CollectedCall { name: string; args: string; result: string | undefined }

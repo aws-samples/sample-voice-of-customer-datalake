@@ -181,7 +181,8 @@ function catalogueTool(catalogue: CatalogueSource): ServerToolDefinition {
     'Every tool of every page you may plan with, one line each (name | pack | read/write | flags | free-text fields '
       + '— purpose | how a plan reaches it: a read\u2019s plan_lookup call, a write\u2019s step, with its argument names, "?" an '
       + 'optional one), the plan rules, one complete choosing plan and one complete import. Call it first for a request with several steps across '
-      + 'pages; tools listed here exist even when this page does not load them.',
+      + 'pages; tools listed here exist even when this page does not load them. A write made only on its own card is '
+      + 'never a plan step, so it is not listed here.',
     {},
   ), (input, ctx) => {
     parseToolInput(z.object({}).strict(), input);
