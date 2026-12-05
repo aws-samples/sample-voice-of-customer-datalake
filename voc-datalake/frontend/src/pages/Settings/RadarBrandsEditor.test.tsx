@@ -70,12 +70,17 @@ describe('RadarBrandsEditor', () => {
   })
 })
 
+/** Render the editor and open Globex's remove confirmation; the user and the dialog. */
+async function openRemoveGlobex() {
+  const user = userEvent.setup()
+  renderEditor()
+  await user.click(within(await rowOf('Globex')).getByRole('button', { name: 'Remove Globex' }))
+  return { user, dialog: screen.getByRole('dialog', { name: 'Remove Globex from Radar?' }) }
+}
+
 describe('RadarBrandsEditor removing a brand', () => {
   it('asks first, saying its reviews are kept', async () => {
-    const user = userEvent.setup()
-    renderEditor()
-    await user.click(within(await rowOf('Globex')).getByRole('button', { name: 'Remove Globex' }))
-    const dialog = screen.getByRole('dialog', { name: 'Remove Globex from Radar?' })
+    const { user, dialog } = await openRemoveGlobex()
     expect(within(dialog).getByText(/Its stored reviews and releases are kept/)).toBeInTheDocument()
     expect(within(dialog).getByText(/stop importing until you choose another brand/)).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Remove' }))
@@ -85,10 +90,7 @@ describe('RadarBrandsEditor removing a brand', () => {
   it('in a workspace, says the save is refused while a source still names the brand', async () => {
     setCurrentWorkspace({ id: 'ws_acme', slug: 'acme', name: 'Acme Outfitters', role: 'admin' })
     try {
-      const user = userEvent.setup()
-      renderEditor()
-      await user.click(within(await rowOf('Globex')).getByRole('button', { name: 'Remove Globex' }))
-      const dialog = screen.getByRole('dialog', { name: 'Remove Globex from Radar?' })
+      const { dialog } = await openRemoveGlobex()
       expect(within(dialog).getByText(/the save is refused and names them: choose another brand for them first/)).toBeInTheDocument()
       expect(within(dialog).queryByText(/stop importing/)).toBeNull()
     } finally {
