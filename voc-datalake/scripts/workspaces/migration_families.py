@@ -128,6 +128,9 @@ FORMS: Final[tuple[Form, ...]] = (
     # a workspace room vote's routing row (shared/workspace_routing.py claim_vote_route): only a workspace writes one,
     # naming itself, expiring with its session
     *_forms(_AGG, TTL, 'voting_sessions', 'VOTE#', owner='workspace_id'),
+    # a workspace inbox's claim of its address (shared/workspace_routing.py claim_inbox, 7.319.00): only a workspace
+    # writes one, naming itself; it stays as its slug guard does
+    *_forms(_AGG, KEPT, 'email_inbox_claims', 'EMAIL_INBOX#', owner='workspace_id'),
     # the design system's config and REF# references hold object keys under company-context/design/ that M2 must
     # copy and rewrite (7.300.00, and company context's part 2a, the workspace's design objects): no step does yet
     *_forms(_AGG, BLOCKER, 'design_system', 'SETTINGS#design_system', personal=True),  # its editor's username

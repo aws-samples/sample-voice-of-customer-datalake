@@ -44,6 +44,7 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from jobs.workspace_export.pages import TABLE_KEY, items, key, last_key, start
+from shared import email_intake_settings as inbox
 from shared.adoption import rollup_partition
 from shared.categorization import allowed_category_names, load_categories_config
 from shared.company_context import my_context_key
@@ -1212,7 +1213,7 @@ def _done_in_pages(_ctx: Context, _batch: Batch) -> int:
 #: (shared/adoption.py). The design system's (shared/company_context.py ``design_system_key``): its ``config`` row and
 #: its references' ``REF#`` rows share the one partition, so the partition sweep takes both.
 WORKSPACE_SETTINGS_KINDS: Final = ('adoption', 'app_feedback', 'brand', 'categories', 'company_context',
-                                   'design_system', 'dimensions', 'resolved_problems', 'sources')
+                                   'design_system', 'dimensions', 'email_intake', 'resolved_problems', 'sources')
 
 
 def _settings(ctx: Context) -> Iterator[str]:
@@ -1223,6 +1224,8 @@ def _settings(ctx: Context) -> Iterator[str]:
     shared/platform_costs.py: the daily rollup writes none for a workspace that is not active) and its leadership
     view's rollup items (``WS#{ws}#ADOPTION#ROLLUP``, shared/adoption.py, 7.70.00: the same)."""
     yield from (settings_key(ctx.scope.ws, kind)['pk'] for kind in WORKSPACE_SETTINGS_KINDS)
+    # (E1) the inbox's daily counters, beside its settings row
+    yield inbox.workspace_stats_key(ctx.scope.ws, '')['pk']
     yield cost_partition(ctx.scope)
     yield rollup_partition(ctx.scope)
 

@@ -30,6 +30,7 @@ import {
 import { WORKSPACE_PARAMETER_BASE_PATH, grantWorkspaceParametersReadWrite } from '../utils/workspace-secrets';
 import { CIRCUIT_ROW_PARTITIONS, WEB_REVIEW_METHOD_PARTITIONS } from './ingestion-roles';
 import { grantKeyScopedWrites, grantReadAndWrites } from '../utils/table-write-grants';
+import { INBOX_CLAIM_PARTITION } from '../utils/inbox-claims';
 import { WORKSPACE_DESIGN_PREFIX, WORKSPACE_RAW_LAYER_PREFIX } from './core-buckets';
 import { grantWorkspaceVersionDeletes } from '../utils/workspace-object-deletes';
 import {
@@ -418,10 +419,12 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
 
   // Settings API
   const settingsRole = ctx.role('SettingsLambdaRole');
-  // Settings rows, jobs, the erasure lock (conditional PutItem): Put + Update. Its one delete is the morning-brief
-  // subscriber row (BRIEFSUB / USER#<sub>, shared/briefing_subscription.py) when a user turns the brief off.
+  // Settings rows, jobs, the erasure lock (conditional PutItem): Put + Update. Its deletes: the morning-brief
+  // subscriber row (BRIEFSUB / USER#<sub>, shared/briefing_subscription.py) when a user turns the brief off, and a
+  // workspace inbox's claim of its address (E1, EMAIL_INBOX#{local} / META, shared/workspace_routing.py release_inbox,
+  // conditional on the row naming the workspace) when its admins turn it off. Its put is the PutItem above.
   grantReadAndWrites(aggregatesTable, settingsRole, ['PutItem', 'UpdateItem']);
-  grantKeyScopedWrites(aggregatesTable, settingsRole, ['DeleteItem'], ['BRIEFSUB']);
+  grantKeyScopedWrites(aggregatesTable, settingsRole, ['DeleteItem'], ['BRIEFSUB', INBOX_CLAIM_PARTITION]);
   kmsKey.grantEncryptDecrypt(settingsRole);
   // POST /settings/categories/reprocess starts the worker asynchronously.
   const categoryReprocessFunctionName = ctx.uniqueName(CATEGORY_REPROCESS_FUNCTION_BASE_NAME);

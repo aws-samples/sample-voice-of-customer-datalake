@@ -1,12 +1,12 @@
 ---
 item: 7.300.00
 test: voc-datalake/lambda/api/test/test_company_context_workspace.py::test_another_scopes_reference_reads_in_a_workspace_as_one_that_exists_nowhere[another-workspaces]
-digest: 0c05ef38b2c9d06aefcd82dced0fd7e0e3ecc53f7fc62666b438aec6809febed
+digest: 933b9d3e7836f36a0184405751d51c351c1380e279a3e88e99f1c050fef5070c
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: f55325f6b
-tree: dae0178fbcc7b4c3f49eac9b22cf5d94697199da
+sha: 7659a4429
+tree: a0e6dfca67d4bc1cda5f1a13990eca228ff5d2a6
 checks:
   tests_item: true
   real_path: true
@@ -60,12 +60,12 @@ _ test_another_scopes_reference_reads_in_a_workspace_as_one_that_exists_nowhere[
 <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:334: in test_another_scopes_reference_reads_in_a_workspace_as_one_that_exists_nowhere
     assert company_context.get_reference(table, ref_id, workspace=a) == \
 E   AssertionError: assert {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#SETTINGS#design_system', 'sk': 'REF#ref_0000000000b1', 'id': 'ref_0000000000b1', 'kind': 'figma', ...} == None
-E    +  where {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#SETTINGS#design_system', 'sk': 'REF#ref_0000000000b1', 'id': 'ref_0000000000b1', 'kind': 'figma', ...} = <function get_reference at 0xe5056ac824b0>(dynamodb.Table(name='aggregates'), 'ref_0000000000b1', workspace=WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
-E    +    where <function get_reference at 0xe5056ac824b0> = company_context.get_reference
-E    +  and   None = <function get_reference at 0xe5056ac824b0>(dynamodb.Table(name='aggregates'), 'ref_0000000000ff', workspace=WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
-E    +    where <function get_reference at 0xe5056ac824b0> = company_context.get_reference
+E    +  where {'pk': 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9#SETTINGS#design_system', 'sk': 'REF#ref_0000000000b1', 'id': 'ref_0000000000b1', 'kind': 'figma', ...} = <function get_reference at 0xe286dde12f00>(dynamodb.Table(name='aggregates'), 'ref_0000000000b1', workspace=WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
+E    +    where <function get_reference at 0xe286dde12f00> = company_context.get_reference
+E    +  and   None = <function get_reference at 0xe286dde12f00>(dynamodb.Table(name='aggregates'), 'ref_0000000000ff', workspace=WorkspaceScope(ws='ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'))
+E    +    where <function get_reference at 0xe286dde12f00> = company_context.get_reference
 FAILED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_another_scopes_reference_reads_in_a_workspace_as_one_that_exists_nowhere[another-workspaces]
-============================== 1 failed in 0.86s ===============================
+============================== 1 failed in 0.81s ===============================
 ```
 
 ## Green
@@ -74,15 +74,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_another_scopes_reference_reads_in_a_workspace_as_one_that_exists_nowhere[another-workspaces]
-============================== 1 passed in 0.74s ===============================
+============================== 1 passed in 0.78s ===============================
 ```
 
 ```
-============================== 1 passed in 0.73s ===============================
+============================== 1 passed in 0.94s ===============================
 ```
 
 ```
-============================== 1 passed in 0.98s ===============================
+============================== 1 passed in 0.97s ===============================
 ```
 
 ## Reasons
@@ -94,4 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:
   names its scope) or rows read back from the tables, not values the handler computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree dae0178f at f55325f6b (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree a0e6dfca at 7659a4429 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

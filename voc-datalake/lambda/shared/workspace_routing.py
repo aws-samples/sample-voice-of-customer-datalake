@@ -28,7 +28,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
@@ -37,6 +37,7 @@ from shared.workspace import ACTIVE, WorkspaceContext
 from shared.workspace_ids import is_workspace_id, ws_key
 from shared.ws_repo import (
     FORM_LOOKUP_PREFIX,
+    INBOX_LOOKUP_PREFIX,
     LOOKUP_SORT_KEY,
     STATUS_READ_ATTRIBUTES,
     VOTE_LOOKUP_PREFIX,
@@ -133,6 +134,62 @@ def release_lookup(table: Any, form_id: str, scope: WorkspaceScope) -> None:
         table.delete_item(Key=lookup_key(form_id), ConditionExpression='#ws = :ws',
                           ExpressionAttributeNames={'#ws': WORKSPACE_FIELD},
                           ExpressionAttributeValues={':ws': scope.ws})
+    except ClientError as error:
+        if not is_conditional_check_failure(error):
+            raise
+
+
+def inbox_claim_key(local: str) -> dict[str, str]:
+    """``{pk: 'EMAIL_INBOX#{local}', sk: 'META'}`` (``local`` case folded): a workspace inbox's claim of its address's
+    local part in voc-aggregates (E1), naming its workspace; routing configuration, not customer data. ValueError for
+    an empty part or one holding ``#`` or ``@``."""
+    folded = local.casefold()
+    if not folded or '#' in folded or '@' in folded:
+        raise ValueError('not an inbox local part')
+    return {'pk': f'{INBOX_LOOKUP_PREFIX}{folded}', 'sk': LOOKUP_SORT_KEY}
+
+
+#: ``claim_inbox``'s answers: this call wrote the claim, or the workspace held it already (None: another holds it).
+CLAIMED: Final = 'claimed'
+ALREADY_OURS: Final = 'already_ours'
+
+
+def claim_inbox(aggregates: Any, local: str, scope: WorkspaceScope) -> str | None:
+    """Claim ``local`` for ``scope``'s inbox (a put of a new key): ``CLAIMED`` when this call wrote it,
+    ``ALREADY_OURS`` when the workspace held it already, None when another workspace holds it (nothing overwritten either way; the row there
+    read from the failed condition, no extra read). The row names its workspace and nothing else (who turned the
+    address on is its settings row's ``updated_by``)."""
+    try:
+        aggregates.put_item(Item={**inbox_claim_key(local), WORKSPACE_FIELD: scope.ws},
+                            ConditionExpression='attribute_not_exists(pk)',
+                            ReturnValuesOnConditionCheckFailure='ALL_OLD')
+    except ClientError as error:
+        if not is_conditional_check_failure(error):
+            raise
+        held = (error.response.get('Item') or {}).get(WORKSPACE_FIELD)
+        return ALREADY_OURS if held in (scope.ws, {'S': scope.ws}) else None
+    return CLAIMED
+
+
+def claimed_by(aggregates: Any, local: str) -> str | None:
+    """The workspace id the claim of ``local`` names (a consistent read of its key and workspace alone), else None (no
+    claim, or a part no claim can have)."""
+    try:
+        key = inbox_claim_key(local)
+    except ValueError:
+        return None
+    row = consistent_item(aggregates, key, ('pk', 'sk', WORKSPACE_FIELD))
+    ws = (row or {}).get(WORKSPACE_FIELD)
+    return ws if isinstance(ws, str) else None
+
+
+def release_inbox(aggregates: Any, local: str, scope: WorkspaceScope) -> None:
+    """Release ``scope``'s claim of ``local``: only one that names ``scope`` (another workspace's, or none, is left as
+    it is, silently)."""
+    try:
+        aggregates.delete_item(Key=inbox_claim_key(local), ConditionExpression='#ws = :ws',
+                               ExpressionAttributeNames={'#ws': WORKSPACE_FIELD},
+                               ExpressionAttributeValues={':ws': scope.ws})
     except ClientError as error:
         if not is_conditional_check_failure(error):
             raise

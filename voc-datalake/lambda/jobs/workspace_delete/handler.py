@@ -141,6 +141,8 @@ KEPT: Final = {
     'tombstones': 'AUDIT#tombstone#<source> and AUDIT#tombstone#memory, one per deleted item and memory, for good',
     'job_row': 'WSDELETE/{ws}, for good',
     'slug': 'SLUG#{slug}, marked deleted_at and kept: the slug is never reused',
+    'inbox_claim': 'EMAIL_INBOX#{slug} in voc-aggregates (when its address was on), naming the workspace, kept with '
+                   'the slug guard: it routes nothing to a workspace that is not active',
     'idempotency': 'the processing claims in voc-idempotency (no content) until their TTL, at most two days',
     'backups_and_logs': 'point-in-time backups and logs keep what they hold until they expire (TENETS.md D5 gaps)',
 }

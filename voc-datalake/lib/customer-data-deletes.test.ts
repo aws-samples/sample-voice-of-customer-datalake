@@ -19,6 +19,7 @@ import { IamAnyPolicySchema, TemplateResourcesSchema } from './test-support/iam-
 import { synthProcessingTemplate } from './test-support/processing-stack-fixture';
 import { cleanupAssemblyDirs, HARD_DELETE_BUILD, synthApp } from './test-support/synth-app';
 import { byCodeUnit } from './utils/compare';
+import { INBOX_CLAIM_PARTITION } from './utils/inbox-claims';
 
 const RETENTION_ROLE = 'VocProcessingStack/RetentionWorkerRetentionRole';
 /** voc-retention's reads policy (7.84.00): the boards' and memberships' reads and de-identifying updates, attached to
@@ -94,7 +95,13 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
       scope: ['PRIORITIZATION', 'VOTING_SESSION_ROW'],
       why: 'a deleted Prioritization row with its ballots, and a closed vote\'s pointer',
     },
-    [SETTINGS_API]: { scope: ['BRIEFSUB'], why: 'the morning-brief subscriber row when a user turns the brief off' },
+    // E1: a workspace inbox's claim of its address (routing configuration, not customer data; EMAIL_INBOX#{local} /
+    // META, lambda/shared/workspace_routing.py release_inbox, conditional on the row naming the workspace).
+    [SETTINGS_API]: {
+      scope: ['BRIEFSUB', INBOX_CLAIM_PARTITION],
+      why: 'the morning-brief subscriber row when a user turns the brief off; a workspace inbox\'s claim, turned off',
+    },
+    // (E1: a deleted workspace's inbox claim, EMAIL_INBOX#{slug}, stays as its slug guard does; it routes nowhere.)
     [DELETE_ROLE]: WORKSPACE_DELETE,
   },
   ProjectsTable: {
