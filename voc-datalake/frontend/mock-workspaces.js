@@ -67,7 +67,7 @@ const NAME_MAX = 80;
 // The refusals' texts: workspace_members.py, workspace.py, platform_workspaces.py.
 const NOT_FOUND = 'Workspace not found';
 const MEMBER_NOT_FOUND = 'Member not found';
-const NOT_WORKSPACE_ADMIN = 'Workspace admin access required';
+export const NOT_WORKSPACE_ADMIN = 'Workspace admin access required';
 const LAST_ADMIN = 'A workspace needs an admin: make another member an admin first';
 const ALREADY_MEMBER = 'That person is already a member of this workspace';
 const EMAIL_ELSEWHERE = 'An account already uses this email under another spelling: add it as that account writes it';

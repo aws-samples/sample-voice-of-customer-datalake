@@ -24095,6 +24095,65 @@
         "reviewed_by": "voc-eval/233",
         "reviewed_at": "4346cfeed"
       }
+    },
+    {
+      "id": "7.348.00",
+      "aliases": [
+        "7.348.0"
+      ],
+      "title": "Radar's brand claims in a workspace, R3b, the last slice, after 7.339.00 (R3a): what 7.339.00's records review and its own reviews left, and the source profiles' and the walk's tidy-up.",
+      "source": {
+        "changelog": "7.348.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_radar_brand_list_route.py::TestSaving::test_a_workspace_cannot_drop_a_brand_a_saved_source_names_and_hears_which",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bb9b53bd02ff42ec0b53395040de78626950c3f55cb854729f81d7ca44b73e88",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_radar_brand_list.py::TestAWorkspacesListAtASave::test_the_save_reads_the_list_consistently_and_matches_by_key",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "79b57ae8781c44c35feee850c87a8e6c0ba12daf4df683608d8e1c3ef372f711",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_workspace_operator_helpers.py::TestAWorkspacesOwnRadarBrandsOnly::test_the_key_is_compared_as_the_stamp_sends_it_stripped",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1d39d607159b68204e3ee567d19ca2e72b20044270cd6ebaf3df80ee600b8a15",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/radar-workspace-brands.spec.ts",
+          "title": "Radar brands in a workspace: a source names only its own list > in acme, removing a brand a saved scraper names is refused with the server's words; once no source names it, it goes",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6f0bc2fe8acfa92dca8c4c64e0e67fb8549eebe6300afba39262c838d648a218",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "exemption": null
     }
   ]
 }

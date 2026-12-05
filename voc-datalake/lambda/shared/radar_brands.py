@@ -27,6 +27,7 @@ profile brand's key stays valid whether or not it is ever listed.
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -45,9 +46,11 @@ __all__ = [
     'brand_view',
     'effective_brands',
     'load_brand_list',
+    'named_brand_keys',
     'radar_brand_setting',
     'radar_profile_fields',
     'radar_stamp',
+    'sources_naming',
     'validate_brand_list',
     'workspace_lists_brand',
 ]
@@ -238,8 +241,10 @@ def validate_brand_list(body: object) -> list[dict[str, Any]]:
 
 def load_brand_list(table: Any, *, workspace: WorkspaceScope | None) -> list[dict[str, Any]]:
     """The stored brand list of ``workspace`` (the deployment's without one, shared/radar_keys.py; ``[]``
-    when none is saved); ValueError when the stored row is malformed."""
-    item = get_scoped_item(table, radar_settings_key('brands', workspace=workspace), workspace)
+    when none is saved); ValueError when the stored row is malformed. Read strongly consistent, so a brand added a
+    moment ago is seen by a source's save and by the processor's fresh re-read alike (its readers cache or read it
+    once per run, so the half read unit more is small)."""
+    item = get_scoped_item(table, radar_settings_key('brands', workspace=workspace), workspace, ConsistentRead=True)
     if not item:
         return []
     return validate_brand_list({'brands': item.get('brands', [])})
@@ -251,6 +256,33 @@ def workspace_lists_brand(table: Any, scope: WorkspaceScope, key: str) -> bool:
     profile names no Radar brand (``shared/source_profiles.py`` ``workspace_profiles_problem``), so its list is its
     effective brands. ValueError when the stored row is malformed (``load_brand_list``)."""
     return any(brand_key(entry['label']) == key for entry in load_brand_list(table, workspace=scope))
+
+
+def sources_naming(configs: Mapping[str, str], keys: set[str]) -> list[str]:
+    """The saved sources (``configs``: a workspace's config rows' lists, the JSON text by plugin id,
+    shared/plugin_configs.py ``read_all_configs``) whose ``radar_brand`` is one of ``keys``, each as "name (plugin)",
+    in plugin then list order: a scraper's ``name``, a connector's or review page's ``app_name``, else its ``id``, else
+    "an unnamed source". A
+    list that is not one, or an entry that is not an object, names nothing."""
+    return [f'{label} ({plugin})' for plugin, label, key in _stamped_sources(configs) if key in keys]
+
+
+def named_brand_keys(configs: Mapping[str, str]) -> set[str]:
+    """Every Radar brand key one of the saved sources in ``configs`` names (``sources_naming``'s reading)."""
+    return {key for _, _, key in _stamped_sources(configs)}
+
+
+def _stamped_sources(configs: Mapping[str, str]) -> Iterable[tuple[str, object, str]]:
+    """``(plugin, label, key)`` of each saved source in ``configs`` that names a Radar brand (its stamp's key)."""
+    for plugin, text in configs.items():
+        try:
+            entries = json.loads(text)
+        except (TypeError, ValueError):
+            continue
+        for entry in entries if isinstance(entries, list) else []:
+            key = radar_stamp(entry.get('radar_brand')).get('radar_brand_key') if isinstance(entry, Mapping) else None
+            if key:
+                yield plugin, entry.get('name') or entry.get('app_name') or entry.get('id') or 'an unnamed source', key
 
 
 def effective_brands(listed: Iterable[Mapping[str, Any]],

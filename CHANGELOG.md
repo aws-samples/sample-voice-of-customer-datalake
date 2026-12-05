@@ -18,6 +18,69 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.348.00] - 2026-12-05
+
+Radar's brand claims in a workspace, R3b's follow-ups (after 7.347.00, which carried R3b itself): what 7.339.00's records review and
+R3b's own reviews left. (voc-mp-h's 7.348.00 working commit, rebuilt on cd6015189; only its difference from 7.347.00
+lands here.)
+
+### Changed
+
+- **A workspace's brand list cannot leave out a brand its saved sources still name** (`api/radar_handler.py`
+  `PUT /radar/brands`, 7.339.00's records review): a save whose list does not hold a key one of the workspace's saved
+  scrapers, app connectors or review pages names is a 409 naming the brand keys and the sources ("These sources name
+  a Radar brand this list does not hold (rival-co): Rival reviews (webscraper). Remove the Radar brand from each of
+  them first, or keep the brand in the list (renaming a brand changes its key)."), the list kept; their reviews would
+  otherwise be dead-lettered as an unknown brand without a word. It is judged on what the sources name (`shared/radar_brands.py` `named_brand_keys`, `sources_naming`), never
+  on the stored list, so a malformed stored list never blocks the save that repairs it. The sources are read from the
+  workspace's config rows (`WS#{ws}#PLUGIN_CONFIG`, one consistent Query, `plugin_configs.read_all_configs`). It is a
+  check, then a write: a source saved naming a brand while another admin drops it can still pass both, and its
+  reviews are then dead-lettered (failing closed). The deployment's list keeps the gap (its sources live in the shared
+  secret, which the Radar API does not read; docs/radar.md). No new grant (the Radar role's Query on voc-aggregates).
+  The dev mock judges only the brands a save drops (its scrapers and app lists are one set for every scope there).
+- **Every Radar brand-list read is strongly consistent** (`load_brand_list`: `ConsistentRead`, no new grant), so a
+  brand added a moment ago is never refused at a source's save nor at the processor's fresh re-read after an unknown
+  key.
+- **The save's check compares the key stripped** (`ResolvedRoutes.check_radar_brand`), as the setting and the stamp
+  send it (7.339.00's records review).
+- **A workspace job's Radar walk reads only its owner list's `RADAR#` rows** (`jobs/retention/radar_walk.py`, a
+  `BETWEEN` key condition from the last partition read, `retention.workspace_radar_prefix`; the bound `chr(0xFFFF)`,
+  past any brand key's character by `is_brand_key`), never the marker and scan rows named after them.
+- **The dev mock answers as the API does** (`frontend/mock-radar-brands.js`): on `/radar/brands` a named workspace
+  is resolved (`mock-workspaces.js` `resolve`): one the caller cannot enter is the 404, and no list is kept for it;
+  a blank header is the deployment, as the Radar API's resolver reads it; the list is keyed by the resolved id; a
+  non-admin's `PUT` is the 403 (`NOT_WORKSPACE_ADMIN`). A source's save naming a brand with a blank header is the
+  400 its routes' resolver answers (`radarBrandRefusal`), no longer read as deployment-wide (7.339.00's landing
+  review).
+- Docs: scrapers_handler.py's SCOPE docstring says the manual import routes are admin-gated and check a named brand
+  (7.339.00's records review); the processor's `radar_brand_for` docstring no longer says "yet".
+
+### Tests
+
+- `api/test/test_radar_brand_list_route.py`: a workspace's save dropping a brand a saved scraper names is the 409
+  naming it, the list kept (red before); dropping one no source names saves; a malformed stored list does not block
+  the save that repairs it (500 on the first version of this check); a renamed brand is a new key, refused, and the
+  409 says renaming changes the key; an app connector alone naming the brand refuses the drop.
+- `shared/test/test_radar_brand_list.py`: `sources_naming` and `named_brand_keys` (by name, in plugin order, a
+  stripped stamp counted, a list that is not one naming nothing; red before: absent); the save's read is consistent
+  and matches by key.
+- `shared/test/test_workspace_operator_helpers.py`: the key is compared stripped (red on 7.339.00).
+- `shared/test/test_source_profiles_workspace.py`, `api/test/test_settings_workspace_config.py`: the profile refusal's
+  wording (red on 7.339.00's).
+- `jobs/retention/test/test_radar_workspace_erasure.py`: with 30 scan and 30 marker rows named after a review
+  partition, the walk reads none of them from the owner list (red on 7.339.00's `#sk > :after`).
+- `frontend/e2e/tests/radar-workspace-brands.spec.ts` (dev mock): in acme a brand a saved scraper names cannot be
+  dropped, the 409 naming it, and once no source names it the list saves (red with the mock's check off); a
+  workspace id the caller cannot enter gets the 404 on both routes (red with the resolve step removed).
+
+### Tenet check
+
+Tenets touched: D8, 6 (TENETS.md). Trust (T1-T6): a list save no longer silently strands a source's reviews (T5); a
+fresh brand is never refused; a profile's refusal says what to do. Scale (S1-S7): every workspace list save reads the
+workspace's own config partition once (one paged Query; an admin's action); a brand-list read costs half a read unit more (1
+instead of 0.5); a walk reads fewer owner rows; nothing on the deployment's path but the consistent read. One suite
+(O1-O4): no new route, engine or grant. What it is not: the deployment's list still drops a brand its sources name.
+
 ## [7.347.00] - 2026-12-05
 
 Radar's brand claims in a workspace, R3b, the last slice: a workspace's source profile's Radar refusal says what is

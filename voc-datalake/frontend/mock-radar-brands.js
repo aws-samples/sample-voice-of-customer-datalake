@@ -7,6 +7,8 @@
 // may name only a key of it (`radarBrandRefusal`, lambda/shared/workspace_request.py `check_radar_brand`).
 // Stateful for the life of the mock process. Used by mock-radar.js, mock-server.js and mock-sources.js.
 
+import { NOT_WORKSPACE_ADMIN, resolve } from './mock-workspaces.js';
+
 const MAX_BRANDS = 25;
 const MAX_DOMAINS = 10;
 const BRAND_NAME = /^[\p{L}\p{N}_][\p{L}\p{N}_ .&'+-]{0,63}$/u;
@@ -90,11 +92,15 @@ const workspaceBrands = (workspace) => listedBrands(workspaceLists.get(workspace
 
 /**
  * The 400 message for a source's `radar_brand`, or null: the key's format, then inside a workspace a key of that
- * workspace's own list only (check_radar_brand). Deployment-wide only the format, as before 7.339.00.
+ * workspace's own list only (check_radar_brand). Deployment-wide only the format, as before 7.339.00. A header that
+ * is there but blank is the 400 the source routes' resolver answers (shared/workspace.py: never deployment-wide).
  */
 export function radarBrandRefusal(value, req) {
   const error = radarBrandError(value);
   if (error || value === undefined || value === null || value === '') return error;
+  if (typeof req?.headers?.['x-workspace-id'] === 'string' && workspaceOf(req) === null) {
+    return 'The X-Workspace-Id header is required';
+  }
   const workspace = workspaceOf(req);
   if (workspace === null) return null;
   return workspaceBrands(workspace).some((brand) => brand.key === value) ? null : RADAR_BRAND_NOT_IN_WORKSPACE;
@@ -203,6 +209,28 @@ function putBrands(body, shared, workspace) {
     list.push(brand);
   }
   if (workspace !== null) {
+    // api/radar_handler.py `_refuse_dropping_named_brands`: a brand a saved source still names stays. The API judges
+    // on every key the workspace's own sources name; the mock's scrapers and app lists are one set for every scope (the
+    // deployment's `globex` sources among them), so it judges only the brands this save drops.
+    const kept = new Set(list.map((brand) => brand.key));
+    const dropped = new Set(workspaceBrands(workspace).map((brand) => brand.key).filter((key) => !kept.has(key)));
+    const missing = new Set();
+    const names = (value) => {
+      const key = String(value ?? '').trim();
+      if (dropped.has(key)) missing.add(key);
+      return dropped.has(key);
+    };
+    const named = [
+      ...(shared.mockScrapers ?? []).filter((scraper) => names(scraper.radar_brand))
+        .map((scraper) => `${scraper.name || scraper.id || 'an unnamed source'} (webscraper)`),
+      ...Object.entries(shared.mockAppConfigs ?? {}).flatMap(([plugin, apps]) => (Array.isArray(apps) ? apps : [])
+        .filter((app) => names(app?.radar_brand)).map((app) => `${app.app_name || app.id || 'an unnamed source'} (${plugin})`)),
+    ];
+    if (named.length > 0) {
+      const keys = [...missing].sort().join(', ');
+      return [409, { success: false, error: `These sources name a Radar brand this list does not hold (${keys}): ${named.join(', ')}. `
+        + 'Remove the Radar brand from each of them first, or keep the brand in the list (renaming a brand changes its key).' }];
+    }
     workspaceLists.set(workspace, list);
     return [200, { success: true, brands: workspaceBrands(workspace) }];
   }
@@ -212,7 +240,16 @@ function putBrands(body, shared, workspace) {
 
 /** [status, payload] for /radar/brands: GET, PUT, else 405; inside a workspace (`req`'s header) its own list. */
 export function brandListRoute(method, body, shared, req) {
-  const workspace = workspaceOf(req);
+  let workspace = null;
+  // A blank header is the deployment, as the Radar API's resolver reads it (shared/request_workspace.py); a named
+  // workspace the caller cannot enter is its 404, so no list is kept for it. The list is keyed by the resolved
+  // workspace's id, and only its admins may PUT it (the API's settings-admin gate: 403 otherwise).
+  if (workspaceOf(req) !== null) {
+    const entry = resolve(req, shared);
+    if (entry.refusal) return [entry.refusal[0], { success: false, error: entry.refusal[1] }];
+    if (method === 'PUT' && entry.role !== 'admin') return [403, { success: false, error: NOT_WORKSPACE_ADMIN }];
+    workspace = entry.workspace.id;
+  }
   if (method === 'GET') return [200, { brands: workspace === null ? effectiveBrands(shared) : workspaceBrands(workspace) }];
   if (method === 'PUT') return putBrands(body, shared, workspace);
   return [405, { success: false, error: 'Method not allowed' }];

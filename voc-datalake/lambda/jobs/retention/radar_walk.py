@@ -24,8 +24,10 @@ from shared.retention import is_workspace_review_partition, workspace_radar_pref
 from shared.ws_repo import WorkspaceScope, ws_table
 
 #: Past the last of the workspace's `RADAR#…` partitions in the owner list's sort order: U+FFFF sorts after any brand
-#: key's character ([a-z0-9_-]); `RADARID#…` and `RADARSCAN#…` sort after it all (`#` before every letter).
-_PAST_THE_LAST: Final = '￿'
+#: key's character, which is [a-z0-9_-] by the list's own check (shared/radar_brands.py ``is_brand_key``, applied to
+#: every listed brand and to a message's stamp, shared/ingest_schemas.py); `RADARID#…` and `RADARSCAN#…` sort after
+#: it all (`#` before every letter).
+_PAST_THE_LAST: Final = chr(0xFFFF)
 
 
 def owned_review_pages(radar_table: Any, scope: WorkspaceScope, condition: ConditionBase,

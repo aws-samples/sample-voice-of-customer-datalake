@@ -263,6 +263,7 @@ def test_the_owner_list_is_read_for_review_partitions_only(aws):
     owned = f'WS#{WS}#RADAR_OWNED'
     for n in range(30):
         aws['radar'].put_item(Item={'pk': owned, 'sk': f'WS#{WS}#RADARSCAN#run{n:02d}'})
+        aws['radar'].put_item(Item={'pk': owned, 'sk': f'WS#{WS}#RADARID#brand{n:02d}'})
     read: list[str] = []
     real = WorkspaceTable.iter_query
 

@@ -227,11 +227,13 @@ class ResolvedRoutes:
         every message it stamps. Deployment-wide nothing is read, as before. With no voc-radar configured
         (``RADAR_TABLE``) a workspace's brand is refused as a configuration error, never saved unchecked."""
         scope = self.scope()
-        if scope is None or not radar_brand:
+        # Stripped, as the setting and the stamp send it (shared/radar_brands.py radar_brand_setting, radar_stamp).
+        key = str(radar_brand).strip() if radar_brand else ''
+        if scope is None or not key:
             return
         table = configured_table(get_radar_table(), 'RADAR_TABLE')
         try:
-            listed = workspace_lists_brand(table, scope, str(radar_brand))
+            listed = workspace_lists_brand(table, scope, key)
         except (ClientError, BotoCoreError, ValueError) as exc:
             # A DynamoDB fault or a malformed stored list: the fixed 500, as for a resolution; nothing saved.
             logger.exception('Error reading the workspace Radar brand list')

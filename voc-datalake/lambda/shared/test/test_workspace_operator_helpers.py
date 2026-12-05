@@ -226,6 +226,12 @@ class TestAWorkspacesOwnRadarBrandsOnly:
             assert _routes(_context()).check_radar_brand('rival') is None  # returns: no 400 raised
         assert lists.call_args.args == (radar, scope_from_key(f'WS#{WS}#x'), 'rival')
 
+    def test_the_key_is_compared_as_the_stamp_sends_it_stripped(self, radar):
+        """The setting and the stamp strip the key (shared/radar_brands.py), so the check does too."""
+        with patch('shared.workspace_request.workspace_lists_brand', return_value=True) as lists:
+            _routes(_context()).check_radar_brand('  rival \t')
+        assert lists.call_args.args == (radar, scope_from_key(f'WS#{WS}#x'), 'rival')
+
     @pytest.mark.parametrize('brand', ['rival', 'x'])
     @pytest.mark.usefixtures('radar')
     def test_a_brand_its_workspace_does_not_list_is_refused(self, brand):

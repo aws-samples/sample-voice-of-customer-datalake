@@ -10,6 +10,10 @@
  *    and the list shows it.
  * 2. Through the API in acme: a scraper, an app connector and a CSV upload naming the deployment's `globex` get the 400
  *    with the server's exact text; the same scraper without the header is saved (deployment-wide, as before).
+ * 3. 7.348.00 (api/radar_handler.py `_refuse_dropping_named_brands`): in acme's Administration → Sources → Radar,
+ *    removing Rival Co. while a saved scraper names it and pressing Save brands sends acme's `PUT /radar/brands`, gets
+ *    the 409, and the page says why, naming the scraper; the list keeps Rival Co. Once no source names it, the same
+ *    steps remove it.
  *
  * MOCK ONLY: it needs the mock's fictional workspaces (`PUT /__mock/workspaces`, on for the spec and off again
  * afterwards, as workspaces.spec.ts does); mock-radar-brands.js keeps each workspace's list by its header. It deletes
@@ -23,6 +27,7 @@ import { test } from '../lib/test'
 import { apiCall } from '../lib/api'
 import { MOCK, RUN_ID } from '../lib/env'
 import { dialogNamed } from '../lib/dialogs'
+import { expectRefusal } from '../lib/expectedRefusal'
 import { isApi, roleOf, site } from '../lib/fixtures'
 import { isRecord } from '../lib/guards'
 import { SCRAPER_EDITOR, openSourceMenu, sourceTile } from '../lib/sources'
@@ -34,11 +39,17 @@ const NOT_IN_WORKSPACE = "This workspace's Radar has no brand with this key. Add
 const RIVAL = { label: 'Rival Co.', key: 'rival-co', domains: ['rival.example'] } as const
 /** A brand of the deployment's list (mock-radar-brands.js), never one of acme's. */
 const DEPLOYMENT_BRAND = { label: 'Globex', key: 'globex' } as const
-/** scrapers.json radarSource.label and editor.* (English). */
-const TEXT = { radarSource: 'Radar source: reviews of another brand', brand: 'Radar brand', save: 'Save Scraper' } as const
+/** scrapers.json radarSource.label and editor.*, radar.json setup.* and brands.* (English). */
+const TEXT = {
+  radarSource: 'Radar source: reviews of another brand', brand: 'Radar brand', save: 'Save Scraper',
+  brandsTracked: 'Brands tracked', saveBrands: 'Save brands', brandsNotSaved: 'The brands could not be saved.',
+  noBrands: 'No brand is tracked yet.',
+} as const
 
 const SAVED_IN_UI = `e2e-${RUN_ID}-rival-scraper`
-const API_IDS = { refused: `e2e-${RUN_ID}-ws-globex`, deployment: `e2e-${RUN_ID}-deployment-globex` } as const
+const API_IDS = {
+  refused: `e2e-${RUN_ID}-ws-globex`, deployment: `e2e-${RUN_ID}-deployment-globex`, naming: `e2e-${RUN_ID}-ws-rival`,
+} as const
 
 /** Acme's id, read from `GET /me/workspaces` (never copied from the mock). */
 async function acmeId(): Promise<string> {
@@ -58,6 +69,13 @@ async function scraperIdsNamed(name: string): Promise<string[]> {
   return rows.flatMap((row) => (isRecord(row) && row['name'] === name && typeof row['id'] === 'string' ? [row['id']] : []))
 }
 
+/** The ids of the stored scrapers naming Radar brand `key` (a crashed earlier run's included). */
+async function scraperIdsNamingBrand(key: string): Promise<string[]> {
+  const { body } = await apiCall('admin', 'GET', '/scrapers')
+  const rows: unknown[] = isRecord(body) && Array.isArray(body['scrapers']) ? body['scrapers'] : []
+  return rows.flatMap((row) => (isRecord(row) && row['radar_brand'] === key && typeof row['id'] === 'string' ? [row['id']] : []))
+}
+
 const errorOf = (body: unknown): unknown => (isRecord(body) ? body['error'] : undefined)
 
 test.describe('Radar brands in a workspace: a source names only its own list', () => {
@@ -74,7 +92,8 @@ test.describe('Radar brands in a workspace: a source names only its own list', (
   })
 
   test.afterAll(async () => {
-    const ids = [...await scraperIdsNamed(SAVED_IN_UI), API_IDS.refused, API_IDS.deployment]
+    const ids = [...await scraperIdsNamed(SAVED_IN_UI), ...await scraperIdsNamingBrand(RIVAL.key), API_IDS.refused,
+      API_IDS.deployment, API_IDS.naming]
     for (const id of ids) await apiCall('admin', 'DELETE', `/scrapers/${encodeURIComponent(id)}`)
     if (workspace !== '') await apiCall('admin', 'PUT', '/radar/brands', { brands: [] }, { workspace })
     await apiCall('admin', 'PUT', '/__mock/workspaces', { enabled: false })
@@ -91,6 +110,11 @@ test.describe('Radar brands in a workspace: a source names only its own list', (
       .map((b: unknown) => (isRecord(b) ? b['key'] : null))
     expect(keys).toContain(DEPLOYMENT_BRAND.key)
     expect(keys).not.toContain(RIVAL.key)
+    // A workspace id the caller cannot enter gets the resolver's 404, as the API's middleware answers, and no list.
+    const unknown = 'ws_00000000000000000000000000'
+    const putUnknown = { brands: [{ label: RIVAL.label, domains: [] }] }
+    expect((await apiCall('admin', 'PUT', '/radar/brands', putUnknown, { workspace: unknown, expect: [404] })).status).toBe(404)
+    expect((await apiCall('admin', 'GET', '/radar/brands', undefined, { workspace: unknown, expect: [404] })).status).toBe(404)
   })
 
   test('a CSS-selector scraper saved in acme names Rival Co. from acme\'s own list', async ({ page }, testInfo) => {
@@ -147,5 +171,47 @@ test.describe('Radar brands in a workspace: a source names only its own list', (
     const deployment = await apiCall('admin', 'POST', '/scrapers', scraper(API_IDS.deployment))
     expect(deployment.status).toBe(200)
     expect(await scraperIdsNamed(API_IDS.deployment)).toStrictEqual([API_IDS.deployment])
+  })
+
+  test('in acme, removing a brand a saved scraper names is refused with the server\'s words; once no source names it, it goes', async ({ page }, testInfo) => {
+    test.skip(roleOf(testInfo) !== 'admin', 'the Radar brand list is admin-only')
+    const naming = { scraper: { id: API_IDS.naming, name: API_IDS.naming, base_url: 'https://rival.example/reviews', frequency_minutes: 0, radar_brand: RIVAL.key } }
+    expect((await apiCall('admin', 'POST', '/scrapers', naming, { workspace })).status).toBe(200)
+    // Only this test's scraper names Rival Co. (the UI test's, and any a crashed earlier run left, removed).
+    const others = (await scraperIdsNamingBrand(RIVAL.key)).filter((id) => id !== API_IDS.naming)
+    for (const id of others) await apiCall('admin', 'DELETE', `/scrapers/${encodeURIComponent(id)}`)
+
+    // Acme's Administration → Sources → Radar, "Brands tracked": remove Rival Co., confirm, Save brands.
+    await page.goto(site('/dashboard'), { waitUntil: 'domcontentloaded' })
+    await page.getByRole('link', { name: /Acme Outfitters/ }).click()
+    await page.waitForURL(/\/workspace\/acme\/dashboard$/)
+    const brandsPut = /\/radar\/brands$/
+    const removeAndSave = async () => {
+      await page.goto(site('/workspace/acme/admin/sources/radar'), { waitUntil: 'domcontentloaded' })
+      const tracked = page.getByRole('region', { name: TEXT.brandsTracked })
+      await tracked.getByRole('button', { name: `Remove ${RIVAL.label}` }).click()
+      await dialogNamed(page, `Remove ${RIVAL.label} from Radar?`).getByRole('button', { name: 'Remove', exact: true }).click()
+      const request = page.waitForRequest((req) => isApi(req, 'PUT', brandsPut))
+      const response = page.waitForResponse((res) => isApi(res, 'PUT', brandsPut))
+      await page.getByRole('button', { name: TEXT.saveBrands, exact: true }).click()
+      expect((await request).headers()['x-workspace-id']).toBe(workspace)
+      return { tracked, status: (await response).status() }
+    }
+
+    const refused = await expectRefusal(page, { method: 'PUT', path: brandsPut }, [409], removeAndSave)
+    expect(refused.status).toBe(409)
+    // The person reads why and what to do: the server's sentence, naming the scraper.
+    const alert = page.getByRole('alert').filter({ hasText: TEXT.brandsNotSaved })
+    await expect(alert).toContainText(`does not hold (${RIVAL.key}): `)
+    await expect(alert).toContainText(`${API_IDS.naming} (webscraper)`)
+    await expect(alert).toContainText('Remove the Radar brand from each of them first')
+    // Acme's list still holds Rival Co. once the page is read again.
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await expect(refused.tracked.getByText(RIVAL.label, { exact: true })).toBeVisible()
+
+    await apiCall('admin', 'DELETE', `/scrapers/${encodeURIComponent(API_IDS.naming)}`)
+    const removed = await removeAndSave()
+    expect(removed.status).toBe(200)
+    await expect(removed.tracked.getByText(TEXT.noBrands)).toBeVisible()
   })
 })

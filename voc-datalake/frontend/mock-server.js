@@ -1532,7 +1532,7 @@ function handleDomainModules(req, res, url) {
   const send = (status, payload) => sendJson(res, status, payload);
   const shared = {
     collectJson, nextMockId, mockFeedback, mockSourcesStatus, mockSourceRunStatuses, mockSourceRuns,
-    mockScrapers, mockScraperRuns, mockCategoriesConfig,
+    mockScrapers, mockScraperRuns, mockCategoriesConfig, mockAppConfigs,
     mockFeedbackForms, mockFormStats, mockProjectDetails, mockProductJobs,
     attributeFilterOf, sourceProfiles, dimensionsConfig, startOwnerAssistJob, startProjectAssistJob,
     mockProjectSharing, mockCaller: MOCK_CALLER, mockUsers, mockSub,

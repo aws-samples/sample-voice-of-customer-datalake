@@ -17,7 +17,7 @@ Two steps, both in the app: list the brands, then point review sources at them. 
    - **Feed URLs** (`feed_urls`): at most 3 RSS 2.0 or Atom 1.0 feeds of the brand's news, each an `https` URL of at most 500 characters with a public host name (no credentials, no `#fragment`, no IP address). Only their shape is checked when saved; they are fetched at scan time only.
    - **Search terms** (`search_terms`) and **exclude terms** (`exclude_terms`), see [Search terms](#search-terms): at most 8 each, one per line, each 1-60 characters (no double quote, not starting with `-`).
    - A brand's key is its name folded to a slug (`Acme Corp` -> `acme-corp`), so the name needs at least one Latin letter or digit. Names that differ only in case or punctuation fold to the same key and are one brand.
-   - Removing a brand stops its scans and hides it from the page; its stored reviews and releases are kept (re-adding it shows them again).
+   - Removing a brand stops its scans and hides it from the page; its stored reviews and releases are kept (re-adding it shows them again). In a workspace a brand one of its saved sources still names cannot be removed: the save says which sources (see "In a workspace" below).
 2. **Mark its review sources.** On the **Data sources** page (`/scrapers`), tick **Radar source: reviews of another brand** and choose the brand on the source that collects its reviews: a custom scraper, a Web Reviews page, an iOS / Android app connector, or a CSV / JSON upload (pick the brand in the upload dialog). The source saves `radar_brand: <brand key>`. With no brand yet, the checkbox links back to **Administration → Sources → Radar**.
 3. **Run that source.** Every new review from it goes to Radar under that brand, never to your dashboards.
 4. **News** comes from the news scan over the brand list. It runs automatically on the scan cadence (checked daily), or now with **Scan now**: on the **Radar** page under the header (admins, once a brand is tracked) or in **Administration → Sources → Radar**. You can also ask the AI assistant to "scan now" or "look for news" (`run_radar_scan`, one approval card). The first scan looks back 90 days.
@@ -50,6 +50,11 @@ Not yet in a workspace:
   list so the workspace's delete removes it (7.336.00), and an erasure of a person (the deployment's by email, or the
   workspace's own job) and a retention window reach its reviews, their markers and raw copies (7.337.00). A key it
   does not list, another workspace's, the deployment's or one listed nowhere, is refused at the save with one 400.
+  Since 7.348.00 a workspace's brand list cannot drop a brand one of its saved scrapers, app connectors or review
+  pages still names: the save is a 409 naming them (remove the brand from each source first; renaming a brand changes
+  its key). It is a check, then a write: a source saved naming a brand at the moment another admin drops it can pass
+  both, and its reviews are then dead-lettered as an unknown brand (failing closed). The deployment's list
+  keeps that gap: its sources live in the shared secret, which the Radar API does not read.
 
 ## How Radar data stays out of your numbers
 

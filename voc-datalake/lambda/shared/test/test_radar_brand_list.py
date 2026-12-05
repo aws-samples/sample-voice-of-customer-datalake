@@ -1,4 +1,6 @@
 """The Radar brand list, the effective brands, ``radar_brand`` on configs, and the processor's lookup (docs/radar.md)."""
+import json
+from typing import Final
 from unittest.mock import MagicMock
 
 import pytest
@@ -10,13 +12,17 @@ from shared.radar_brands import (
     effective_brands,
     is_brand_key,
     load_brand_list,
+    named_brand_keys,
     radar_brand_setting,
     radar_stamp,
+    sources_naming,
     validate_brand_list,
+    workspace_lists_brand,
 )
 from shared.radar_keys import radar_settings_key
 from shared.radar_routing import BrandLabels, RadarBrandListUnavailableError, UnknownRadarBrandError
 from shared.web_review_targets import TargetError, validated_target
+from shared.ws_repo import WorkspaceScope
 
 
 def _table(brands):
@@ -141,3 +147,46 @@ class TestBrandLabels:
         table.get_item.side_effect = None
         table.get_item.return_value = {'Item': {'brands': [{'label': 'Initech'}]}}
         assert labels.label(table, [], 'initech', workspace=None) == 'Initech'
+
+
+class TestAWorkspacesListAtASave:
+    """7.339.00's follow-up: a source's save reads the workspace's brand list strongly consistent, so a brand an admin
+    added a moment ago is never refused."""
+
+    def test_the_save_reads_the_list_consistently_and_matches_by_key(self):
+        table = MagicMock()
+        table.get_item.return_value = {'Item': {'brands': [{'label': 'Rival Co.', 'domains': []}]}}
+        scope = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+
+        assert workspace_lists_brand(table, scope, 'rival-co') is True
+        assert table.get_item.call_args.kwargs['ConsistentRead'] is True
+        assert table.get_item.call_args.kwargs['Key'] == radar_settings_key('brands', workspace=scope)
+
+
+class TestTheSourcesNamingABrand:
+    """``sources_naming``: which of a workspace's saved scrapers, app connectors and review pages (its config rows'
+    lists, by plugin) name one of the brand keys, so the list's save can refuse to drop a brand still in use."""
+
+    CONFIGS: Final = {
+        'webscraper': json.dumps([{'id': 's1', 'name': 'Rival reviews', 'radar_brand': 'rival-co'},
+                                  {'id': 's2', 'name': 'Our site'}]),
+        'app_reviews_ios': json.dumps([{'id': 'a1', 'app_name': 'Rival app', 'radar_brand': ' rival-co '}]),
+        'web_reviews': json.dumps([{'id': 'p1', 'app_name': 'Other page', 'radar_brand': 'other'}]),
+        'zendesk': 'not json',
+    }
+
+    def test_each_source_naming_a_key_is_named_once_by_its_name_in_plugin_order(self):
+        assert sources_naming(self.CONFIGS, {'rival-co'}) == ['Rival reviews (webscraper)', 'Rival app (app_reviews_ios)']
+
+    def test_the_keys_the_sources_name_each_once_stripped(self):
+        assert named_brand_keys(self.CONFIGS) == {'rival-co', 'other'}
+
+    def test_no_key_or_no_source_names_nothing(self):
+        assert (sources_naming(self.CONFIGS, set()), sources_naming(self.CONFIGS, {'nowhere'})) == ([], [])
+
+    def test_a_source_with_no_name_and_no_id_is_an_unnamed_source_never_none(self):
+        assert sources_naming({'webscraper': json.dumps([{'radar_brand': 'rival-co'}])}, {'rival-co'}) == [
+            'an unnamed source (webscraper)']
+
+    def test_a_list_that_is_no_list_names_nothing_and_never_raises(self):
+        assert sources_naming({'webscraper': json.dumps({'id': 's1'}), 'web_reviews': '[1, null]'}, {'rival-co'}) == []

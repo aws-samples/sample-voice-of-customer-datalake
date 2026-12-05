@@ -49,16 +49,20 @@ from shared.aws import get_dynamodb_resource, invoke_lambda_async
 from shared.category_access import CategoryScope
 from shared.category_gate import scope_for_caller
 from shared.data_version import VersionRead, bump_radar_version
-from shared.exceptions import ConfigurationError, NotFoundError, ServiceError, ValidationError
+from shared.exceptions import ConfigurationError, ConflictError, NotFoundError, ServiceError, ValidationError
 from shared.logging import logger, tracer
 from shared.model_profile import payload_fields
+from shared.plugin_configs import read_all_configs
 from shared.project_gate import caller_from_event
 from shared.radar_all import all_brands_view
 from shared.radar_brands import (
     RadarBrand,
+    brand_key,
     brand_view,
     effective_brands,
     load_brand_list,
+    named_brand_keys,
+    sources_naming,
     validate_brand_list,
 )
 from shared.radar_exa_routes import FAILED_WORKSPACE, settings_view
@@ -281,12 +285,32 @@ def list_brands():
 @app.put('/radar/brands')
 @tracer.capture_method
 def put_brands():
-    """Admin: replace the brand list (Administration -> Sources -> Radar). Stored reviews are never deleted."""
+    """Admin: replace the brand list (Administration -> Sources -> Radar). Stored reviews are never deleted. In a
+    workspace a brand its saved sources still name cannot be dropped (``_refuse_dropping_named_brands``)."""
     brands = _admin_body(validate_brand_list)
-    _put_signed({**radar_settings_key('brands', workspace=_workspace()), 'brands': brands})
+    if (workspace := _workspace()) is not None:
+        _refuse_dropping_named_brands(workspace, brands)
+    _put_signed({**radar_settings_key('brands', workspace=workspace), 'brands': brands})
     _bump()
     logger.info('Radar brand list saved', extra={'brands': len(brands)})
     return {'success': True, **list_brands()}
+
+
+def _refuse_dropping_named_brands(workspace: WorkspaceScope, brands: list[dict[str, Any]]) -> None:
+    """409 when one of the workspace's saved scrapers, app connectors or review pages (its config rows, read
+    consistently in one Query of its own partition) names a brand ``brands`` does not hold. Judged on what the
+    sources name, never on the stored list, so a malformed stored list never blocks the save that repairs it. A
+    check, then a write: a source saved naming a brand while another admin drops it can still pass both (its reviews
+    are then dead-lettered as an unknown brand, failing closed), as the deployment's list always could."""
+    kept = {brand_key(entry['label']) for entry in brands}
+    configs = read_all_configs(ws_table(workspace, _aggregates()))
+    missing = named_brand_keys(configs) - kept
+    named = sources_naming(configs, missing)
+    if named:
+        raise ConflictError(f"These sources name a Radar brand this list does not hold ({', '.join(sorted(missing))}): "
+                            f"{', '.join(named)}. "
+                            'Remove the Radar brand from each of them first, or keep the brand in the list '
+                            '(renaming a brand changes its key).')
 
 
 def _detail_body(scope: CategoryScope, brand: RadarBrand, days: int) -> dict[str, Any]:

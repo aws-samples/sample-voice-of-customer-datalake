@@ -1,13 +1,21 @@
 """GET/PUT /radar/brands and GET /radar/brands/{brand}/reviews/{id} (the brand list, docs/radar.md)."""
+import json
 from decimal import Decimal
+from typing import Final
+from unittest.mock import patch
 
 import pytest
 from category_access_fixtures import RESTRICTED_CLAIMS, RESTRICTED_SUB
 from test_radar_handler import ADMIN, PROFILES, _call, _today, radar_tables
 
+import radar_handler
 from shared.category_access import access_key
 from shared.radar_keys import radar_settings_key
 from shared.radar_store import radar_item, store_item
+from shared.ws_repo import WorkspaceScope
+
+WS: Final = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+SCOPE: Final = WorkspaceScope(WS)
 
 LISTED = [{'label': 'Initech', 'domains': ['initech.com']}, {'label': 'Acme', 'domains': ['acme.io']}]
 
@@ -102,6 +110,64 @@ class TestSaving:
         assert radar.get_item(Key={'pk': 'RADARID#initech', 'sk': 'i1'}).get('Item')
         assert _call(tables, lambda_context, 'GET', '/radar/settings')[1]['settings']['cadence'] == 'daily'
         assert 'initech' not in [b['key'] for b in _brands(tables, lambda_context)]
+
+    @staticmethod
+    def _in_workspace(tables: tuple, lambda_context: object, brands: list[dict], configs: list[dict],
+                      stored: list[object] | None = None) -> tuple:
+        """Save ``brands`` as workspace WS's list, its list holding ``stored`` (Rival Co. and Other by default) and
+        its webscraper row ``configs``; the request's workspace taken as WS (the resolution and the admin gate have
+        their own tests)."""
+        radar, aggregates = tables
+        listed = stored if stored is not None else [{'label': 'Rival Co.', 'domains': []}, {'label': 'Other', 'domains': []}]
+        radar.put_item(Item={**radar_settings_key('brands', workspace=SCOPE), 'brands': listed})
+        aggregates.put_item(Item={'pk': f'WS#{WS}#PLUGIN_CONFIG', 'sk': 'webscraper', 'configs': json.dumps(configs)})
+        with patch.object(radar_handler, '_workspace', return_value=SCOPE), \
+                patch.object(radar_handler, 'route_workspace', return_value=None), \
+                patch.object(radar_handler, 'require_settings_admin'):
+            return _call(tables, lambda_context, 'PUT', '/radar/brands', claims=ADMIN, body={'brands': brands})
+
+    def test_a_workspace_cannot_drop_a_brand_a_saved_source_names_and_hears_which(self, tables, lambda_context):
+        """7.339.00's records review: a brand dropped while a source names it would dead-letter that source's reviews
+        without a word, so the save is a 409 naming the sources, and the list is kept."""
+        radar, _ = tables
+        status, body, _ = self._in_workspace(tables, lambda_context, [{'label': 'Other', 'domains': []}],
+                                             [{'id': 's1', 'name': 'Rival reviews', 'radar_brand': 'rival-co'}])
+
+        assert status == 409
+        assert body['error'].startswith('These sources name a Radar brand this list does not hold (rival-co): '
+                                        'Rival reviews (webscraper). ')
+        kept = radar.get_item(Key=radar_settings_key('brands', workspace=SCOPE))['Item']['brands']
+        assert [b['label'] for b in kept] == ['Rival Co.', 'Other']
+
+    def test_a_malformed_stored_list_never_blocks_the_save_that_repairs_it(self, tables, lambda_context):
+        """The refusal is judged on what the sources name, never on the stored list (the commit review)."""
+        radar, _ = tables
+        status, _, _ = self._in_workspace(tables, lambda_context, [{'label': 'Rival Co.', 'domains': []}],
+                                          [{'id': 's1', 'name': 'Rival reviews', 'radar_brand': 'rival-co'}],
+                                          stored=[{'label': 7}])
+        assert status == 200
+        saved = radar.get_item(Key=radar_settings_key('brands', workspace=SCOPE))['Item']['brands']
+        assert [b['label'] for b in saved] == ['Rival Co.']
+
+    def test_renaming_a_named_brand_is_a_new_key_so_it_is_refused_and_says_why(self, tables, lambda_context):
+        status, body, _ = self._in_workspace(tables, lambda_context,
+                                             [{'label': 'Rival Company', 'domains': []}, {'label': 'Other', 'domains': []}],
+                                             [{'id': 's1', 'name': 'Rival reviews', 'radar_brand': 'rival-co'}])
+        assert status == 409
+        assert 'renaming a brand changes its key' in body['error']
+
+    def test_an_app_connector_alone_naming_the_brand_refuses_the_drop(self, tables, lambda_context):
+        _, aggregates = tables
+        aggregates.put_item(Item={'pk': f'WS#{WS}#PLUGIN_CONFIG', 'sk': 'app_reviews_ios',
+                                  'configs': json.dumps([{'id': 'a1', 'app_name': 'Rival app', 'radar_brand': 'rival-co'}])})
+        status, body, _ = self._in_workspace(tables, lambda_context, [{'label': 'Other', 'domains': []}], [])
+        assert status == 409
+        assert 'Rival app (app_reviews_ios)' in body['error']
+
+    def test_a_workspace_drops_a_brand_no_source_names(self, tables, lambda_context):
+        status, _, _ = self._in_workspace(tables, lambda_context, [{'label': 'Rival Co.', 'domains': []}],
+                                          [{'id': 's1', 'name': 'Rival reviews', 'radar_brand': 'rival-co'}])
+        assert status == 200
 
     def test_saving_the_scan_settings_never_clobbers_the_list(self, tables, lambda_context):
         radar, _ = tables

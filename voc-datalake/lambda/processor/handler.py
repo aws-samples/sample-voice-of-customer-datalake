@@ -1098,8 +1098,8 @@ def radar_brand_for(raw_record: dict, scope: WorkspaceScope | None) -> str | Non
     profiles (``shared.radar_routing``); a key ``scope`` does not hold (another workspace's, the deployment's for a
     workspace, or one that exists nowhere: the same unknown key) or an unreadable list RAISES, so SQS retries and
     then dead-letters it, nothing written. Otherwise, for the deployment, the legacy path: the record's source
-    profile names the brand; a workspace's unstamped record is its own feedback (a workspace profile's brand claims
-    nothing yet).
+    profile names the brand; a workspace's unstamped record is its own feedback (a workspace's profiles name no
+    Radar brand: its sources stamp one, 7.339.00).
 
     FAILS CLOSED: with ``scope``'s source profiles unreadable, no record is stored at
     all (``SourceProfilesUnavailable``, SQS retries), because "not a Radar
