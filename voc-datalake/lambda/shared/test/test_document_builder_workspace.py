@@ -5,16 +5,18 @@ canvas's series checks. What reads or writes a project through the version store
 ``workspace``, None giving the request sent before): ``series_head_version``, ``require_series_head``,
 ``revise_document``, ``prototype_drafts.series_head`` / ``drafted_base`` and the draft's object key. A series'
 feedback (``prototype_feedback.series_pins`` / ``read_feedback``) reads its scope's versions and pins since 3h-S7's
-first part, and the store (``PrototypeStore``, a version's object and its pin form) its scope since the second. What
-reads the deployment's job rows or draft objects, or an incorporation's pins, refuses a workspace
-(``NotPerWorkspaceError``) before anything is sent, under ``PROTOTYPE_BUILDER_STORE``, until the rest of 3h-S7. Revise
+first part, and the store (``PrototypeStore``, a version's object and its pin form) its scope since the second. A
+draft's Apply (its object, its version and its marks and replies) takes its scope since 3h-S7's drafts part 1 (the
+routes' suite: api/test/test_prototype_drafts_workspace.py); what a draft's start and its job write or read (its
+config and pins, its job row, its object) refuses a workspace (``NotPerWorkspaceError``) before anything is sent,
+under ``PROTOTYPE_BUILDER_STORE``, until part 2. Revise
 from comments' evidence and pass take the workspace since 3h-S8 part 3 (api/test/test_document_assists_workspace.py).
 """
 from __future__ import annotations
 
 from collections.abc import Callable
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from moto import mock_aws
@@ -104,10 +106,13 @@ def test_a_drafts_base_is_read_in_its_own_workspace(table):
         prototype_drafts.series_head(table, PROJECT, head, workspace=B)
 
 
-def test_a_drafts_object_key_is_under_its_workspace_and_never_signed():
+def test_a_drafts_object_key_and_signed_path_are_under_its_workspace():
+    """Since 7.356.00 a workspace's draft is signed on its own path, the key one to one (never the deployment's)."""
     assert prototype_draft_s3_key('p1', 'job_1', workspace=None) == 'prototypes/p1/drafts/job_1.html'
     assert prototype_draft_s3_key('p1', 'job_1', workspace=A) == f'ws/{A.ws}/prototypes/p1/drafts/job_1.html'
-    assert prototype_draft_signed_url('p1', 'job_1', 'https://cdn.example/prototypes', workspace=A) is None
+    with patch('shared.cloudfront_signing.sign_url', side_effect=lambda url: url):
+        assert prototype_draft_signed_url('p1', 'job_1', 'https://cdn.example/prototypes', workspace=A) == (
+            f'https://cdn.example/ws/{A.ws}/prototypes/p1/drafts/job_1.html')
 
 
 def _prototype_version(table, scope, allocation: str) -> dict[str, Any]:
@@ -225,9 +230,6 @@ def _refusals() -> list[tuple[str, str, Callable[[Any], Any]]]:
     return [
         ('draft_config', PROTOTYPE_BUILDER_STORE,
          lambda handle: prototype_drafts.draft_config(store(handle), PROJECT, document, ('instruction', 'x'), None)),
-        ('apply_draft', PROTOTYPE_BUILDER_STORE,
-         lambda handle: prototype_drafts.apply_draft(store(handle), PROJECT, {'job_id': 'job_1'}, {}, document,
-                                                     now=STAMP, actor=ACTOR)),
         ('put_draft_html', PROTOTYPE_BUILDER_STORE,
          lambda handle: prototype_drafts.put_draft_html(handle, 'b', PROJECT, 'job_1', '<html>', workspace=A)),
         ('record_draft', PROTOTYPE_BUILDER_STORE,
@@ -237,11 +239,6 @@ def _refusals() -> list[tuple[str, str, Callable[[Any], Any]]]:
         ('selected_pins', PROTOTYPE_BUILDER_STORE,
          lambda handle: prototype_incorporation.selected_pins(handle, handle, PROJECT, document, ['pin_1'],
                                                               workspace=A)),
-        ('incorporate', PROTOTYPE_BUILDER_STORE,
-         lambda handle: prototype_incorporation.incorporate(
-             handle, draft_id='job_1', accepted=[{'pin_id': 'pin_1', 'form_id': 'form_1'}],
-             outcomes=[{'pin_id': 'pin_1', 'outcome': 'done'}], new_document_id='doc_2', actor=ACTOR,
-             llm_metadata=None, now=STAMP, workspace=A)),
     ]
 
 

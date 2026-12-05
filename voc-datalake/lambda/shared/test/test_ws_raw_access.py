@@ -308,7 +308,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # (`assist_jobs.start`). 3h-S8, part 1: -1, the job row (`create_job`) takes the request's scope; part 2: -1,
     # the project assist's start (`assist_jobs.start`) takes it too; part 3: -2, a document's persona review and
     # "Revise from comments" read their document in the request's and the job's scope (`find_document`).
-    'lambda/api/projects_handler.py': (3, {'batch': 1, 'get_aggregates_table': 12, 'get_jobs_table': 3, 'get_projects_table': 16, 'meta.client': 3, 'project accessor(workspace=None)': 3, 'transact': 2}),
+    # 3h-S7's drafts part 1 (7.357.00): -3 accessor calls, a draft's read, Apply and discard read their job row in the
+    # request's scope.
+    'lambda/api/projects_handler.py': (3, {'batch': 1, 'get_aggregates_table': 12, 'get_jobs_table': 3, 'get_projects_table': 16, 'meta.client': 3, 'transact': 2}),
     'lambda/api/radar_handler.py': (3, {'cached_table': 1, 'get_aggregates_table': 1}),
     # Both paths since the S3 import learned workspaces: its object calls name `ws/{ws}/…` keys built from the
     # resolved scope (`_bucket_key`, ws_repo.s3_prefix); its run rows go through shared/s3_import_runs.py's views.
@@ -574,7 +576,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/mcp_oauth_consent_routes.py': (3, {'get_jobs_table': 1, 'get_projects_table': 1}),
     'lambda/shared/mcp_oauth_routes.py': (3, {'get_jobs_table': 1, 'get_projects_table': 1}),
     # voc-wiki's prototype builder (7.33.00): a version's and a draft's HTML, each one write-once put.
-    'lambda/shared/prototype_drafts.py': (3, {'project accessor(workspace=None)': 1, 'put_object': 1}),
+    # 3h-S7's drafts part 1 (7.357.00): -1 accessor call, a draft's object is read in its store's scope.
+    'lambda/shared/prototype_drafts.py': (3, {'put_object': 1}),
     'lambda/shared/prototype_versions.py': (3, {'put_object': 1}),
     # Its DOCUMENT_VERSIONS# is the version partition's one spelling, moved from shared/document_versions.py in 7.27.00;
     # its STATUS# the jobs' status index partition's, shared/assist_jobs.py's own two spellings moved here in 7.29.00.

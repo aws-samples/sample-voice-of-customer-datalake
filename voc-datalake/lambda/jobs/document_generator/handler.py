@@ -1773,7 +1773,8 @@ def _incorporation_input(doc_config: dict) -> tuple[str, list[str], list[str]]:
     table = _aggregates_table()
     if table is None:
         raise RuntimeError('The pins table is not configured.')
-    # deployment: a prototype draft's pins, its job refused in a workspace until 3h-S7's drafts (NOT_YET).
+    # deployment: a prototype draft's pins, its job refused in a workspace until 3h-S7's drafts part 2
+    # (`_per_workspace_work`; the draft's start stays in NOT_YET until then).
     pins = [pin for pin in (get_pin(table, str(entry.get('form_id')), str(entry.get('pin_id')), workspace=None)
                             for entry in accepted_pins(doc_config))
             if pin is not None]

@@ -18,6 +18,67 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.357.00] - 2026-12-05
+
+A prototype's draft is read, applied and discarded in the request's workspace (3h-S7's drafts, part 1, of
+docs/multi-workspace.md's project plan). No production behaviour change: with the seam's `RESOLVE` off, as in every
+deployment until the flip (3h-S12), every draft is the deployment's exactly as before.
+
+### Changed
+
+- **Three draft routes** (`api/projects_handler.py` `DRAFT_ROUTES`, out of `NOT_YET`): the read, Apply and the
+  discard read the prototype, its series, the draft's job row (`WS#{ws}#PROJECT#{id}` / `JOB#…` in voc-jobs) and the
+  draft's object (`ws/{ws}/prototypes/{id}/drafts/…`) in the request's scope.
+  - **The read's** preview is signed on the workspace's own path (7.356.00).
+  - **Apply** writes the next version through the workspace's prototype store: its row, its object and its scoped
+    pin form, with the lookup row claimed. Its marks and replies go to the workspace's own pins
+    (`shared/prototype_incorporation.py` `incorporate`, whose refusal is lifted; `shared/prototype_drafts.py`
+    `apply_draft` too, and a draft's object is read under its scope's key, `_read_draft_html`).
+  - **The discard** deletes the workspace's job row only.
+  - Apply's autonomous-edit check (`_require_autonomous_edit_allowed`) reads the prototype's type in the request's
+    scope. With the deployment's scope an agent's or token's Apply in a workspace would be a 404. A prototype is not
+    gated by the AI-writing mode.
+- **A draft's start stays in `NOT_YET`** (with the walkthrough's draft and the build), and so do its refusals:
+  `draft_config` and `selected_pins`, and the job's writes `put_draft_html`, `record_draft` and
+  `draft_object_exists`. The document generator does not yet run a workspace's draft job (`_per_workspace_work`), so
+  a draft started there could only fail at its job; until part 2 the flip's `NOT_YET` map keeps it named. No
+  workspace draft can exist before then, so the threaded three act on none yet.
+
+### Open
+
+- **Part 2, the draft's start and its job:** the document generator runs a workspace's draft job in its scope. That
+  covers the base and its HTML, the pins (`_incorporation_input`'s `get_pin`), the grounding (the workspace's own
+  company context), the company logo (voc-mp-i's per-workspace design), the project's name, the prior attempt's
+  check, the job row and the draft's object. The start leaves `NOT_YET` with it, its five refusals lift, and the
+  generator role gets its own `ws/{id}/prototypes/*` grant.
+- The walkthrough draft and the build; the pin form lookup grant (an owner decision, 7.355.00).
+
+### Upgrade notes
+
+- Nothing to do.
+
+### Tests
+
+- `lambda/api/test/test_prototype_drafts_workspace.py` (new, the family's isolation suite):
+  - every threaded draft route answers an outsider the one 404 and touches nothing, and B's prototype has no draft
+    in A;
+  - a member's draft is read from A;
+  - Apply is A's next version from A's draft object, its Done pin marked addressed and its Not done pin answered.
+    B's and the deployment's pins of the same ids, and the pins the deployment's partition holds under A's own form
+    id (where an incorporation in the wrong scope would write), are left as they were. Red with the incorporation in
+    the deployment's scope: the deployment's pins under A's form id are marked and answered, and A's stay open. This
+    is the test of Apply's replies in a workspace that 7.354.00 left to this slice;
+  - an autonomous caller's (an MCP token's) Apply in A applies A's draft (red with the deployment's scope in its
+    autonomous-edit check: a 404);
+  - the discard removes A's draft only;
+  - the start in a workspace is `NOT_YET`'s 409, with no job and no invoke;
+  - with the seam off, the deployment's draft is read whatever the header.
+- `lambda/shared/test/test_document_builder_workspace.py`: the refusal cases of `apply_draft` and `incorporate` are
+  gone, those of the start and the job's writes stay, and the draft key's test checks the workspace's signed path.
+- The ratchets move: `LITERAL_NONE` for `api/projects_handler.py` 18 to 12, `shared/prototype_drafts.py` leaves it;
+  `test_ws_raw_access.py`'s accessor counts lose `api/projects_handler.py`'s 3 and `shared/prototype_drafts.py`'s 1.
+- The whole `lambda/api/test`, `lambda/shared/test` and `lambda/jobs` folders pass (34,166).
+
 ## [7.356.01] - 2026-12-05
 
 Two mutation tests brought to 7.351.00 and 7.352.00 (tests only; no behaviour change). The targeted runs of those

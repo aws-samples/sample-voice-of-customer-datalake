@@ -1,7 +1,8 @@
 """Prototype drafts: an editor's instruction, drafted, read, applied or discarded (docs/prototype-builder.md, part 2).
 
 A draft is a finished ``draft_prototype`` job plus ONE write-once object,
-``prototypes/{project_id}/drafts/{job_id}.html`` (``prototype_draft_s3_key``), with no
+``prototypes/{project_id}/drafts/{job_id}.html`` (``prototype_draft_s3_key``; a workspace's under
+``ws/{ws}/``, 3h-S7), with no
 pin-submit metadata. There is no document row until Apply, so a draft is in no list,
 no project read and no Prioritization row. Its detail (the model's summary, the base,
 the instruction, the model that wrote it) is the job row's ``draft`` attribute, which
@@ -114,8 +115,8 @@ def draft_config(store: PrototypeStore, project_id: str, document: Mapping[str, 
 
     ``request`` is ``validated_request``'s answer. A feedback draft's pins are resolved here, before any job
     (``selected_pins``: ids of this series only, flagged ones withheld), and its instruction is the server's.
-    A workspace's store is refused (``PROTOTYPE_BUILDER_STORE``) before anything is read: its job and draft objects
-    are the deployment's until 3h-S7's drafts.
+    A workspace's store is refused (``PROTOTYPE_BUILDER_STORE``) before anything is read: a draft's start stays the
+    deployment's until its job runs in a workspace (3h-S7's drafts, part 2).
     """
     require_deployment(store.workspace, PROTOTYPE_BUILDER_STORE)
     kind, value = request
@@ -194,9 +195,9 @@ def draft_object_exists(s3: Any, bucket: str, project_id: str, draft_id: str, *,
     return True
 
 
-def _read_draft_html(s3: Any, bucket: str, project_id: str, draft_id: str) -> str:
+def _read_draft_html(s3: Any, bucket: str, project_id: str, draft_id: str, *, workspace: WorkspaceScope | None) -> str:
     try:
-        obj = s3.get_object(Bucket=bucket, Key=prototype_draft_s3_key(project_id, draft_id, workspace=None))
+        obj = s3.get_object(Bucket=bucket, Key=prototype_draft_s3_key(project_id, draft_id, workspace=workspace))
     except ClientError as error:
         if is_missing_s3_object(error):
             raise NotFoundError("This draft's HTML is no longer stored: ask for the change again") from error
@@ -323,10 +324,9 @@ def apply_draft(store: PrototypeStore, project_id: str, job: Mapping[str, Any], 
     A series moved past the base is the stale-series 409 (``expected_last_version``), unless
     what moved it is this draft's own version: a concurrent Apply that landed after this call
     looked. That one is answered as the replay it is. Two Applies at the same moment therefore
-    give one version, and both may answer True (each looked before the other landed). A workspace's store is refused
-    (``PROTOTYPE_BUILDER_STORE``) before anything is read: the draft's object is the deployment's until 3h-S7's drafts.
+    give one version, and both may answer True (each looked before the other landed). Everything is read and
+    written in the store's scope (3h-S7's drafts: the draft's object, the series, the version and its pin form).
     """
-    require_deployment(store.workspace, PROTOTYPE_BUILDER_STORE)
     draft_id = str(job['job_id'])
     allocation_id = f'apply:{draft_id}'
     existing = get_versioned_document_by_allocation(store.table, project_id, PROTOTYPE_TYPE, allocation_id,
@@ -370,7 +370,7 @@ def _with_draft_logo(derivation: object, draft: Mapping[str, Any]) -> dict[str, 
 
 def _write_applied_version(store: PrototypeStore, project_id: str, draft: Mapping[str, Any], base: Mapping[str, Any],
                            *, allocation_id: str, draft_id: str, now: str, actor: Mapping[str, str]) -> dict:
-    html = _read_draft_html(store.s3, store.bucket, project_id, draft_id)
+    html = _read_draft_html(store.s3, store.bucket, project_id, draft_id, workspace=store.workspace)
     # A feedback draft's version says only how many pins and how many done: no pin text, no model note.
     feedback = (revision_feedback(_outcomes(draft)) if draft_kind(draft) == KIND_FEEDBACK
                 else str(draft.get('instruction') or '')[:MAX_INSTRUCTION_CHARS])

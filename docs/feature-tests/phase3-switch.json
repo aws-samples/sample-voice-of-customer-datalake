@@ -24562,6 +24562,95 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.357.00",
+      "aliases": [
+        "7.357.0"
+      ],
+      "title": "A prototype's drafts take the request's workspace (3h-S7's drafts, part 1, of docs/multi-workspace.md's project plan).",
+      "source": {
+        "changelog": "7.357.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py::test_every_threaded_draft_route_has_its_isolation_case",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "044489590503c763666b1ae242649b8d40132cc9f702cd9042605b36bfd48296",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py::test_a_members_apply_is_their_workspaces_next_version_with_their_pins_marked_and_answered",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "044489590503c763666b1ae242649b8d40132cc9f702cd9042605b36bfd48296",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py::test_a_drafts_start_stays_refused_in_a_workspace_until_its_job_runs_there",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "268de9c83b1a1a4ba9026d473b344f1f4707159d5b724c0133524ff3eb1f80ef",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-g/author",
+          "replaces": "voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py::test_a_members_draft_starts_in_their_workspace_on_their_series"
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py::test_a_members_draft_is_read_from_their_workspace",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "044489590503c763666b1ae242649b8d40132cc9f702cd9042605b36bfd48296",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py::test_a_members_discard_removes_their_workspaces_draft_only",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "044489590503c763666b1ae242649b8d40132cc9f702cd9042605b36bfd48296",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py::test_with_the_seam_off_a_draft_is_the_deployments_whatever_the_header",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "044489590503c763666b1ae242649b8d40132cc9f702cd9042605b36bfd48296",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py::test_an_autonomous_apply_reads_its_prototype_in_the_workspace",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "88a13a12d654baf1fba9c07023eea7cf7580e82f99e8d21850c51860edf13517",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

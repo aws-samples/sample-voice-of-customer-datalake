@@ -413,6 +413,15 @@ PIN_ROUTES: Final = frozenset({
 PROTOTYPE_ROUTES: Final = frozenset({
     ('GET', f'{_PROTO}/outline'), ('GET', f'{_PROTO}/walkthrough'), ('PUT', f'{_PROTO}/walkthrough'),
 })
+#: A prototype's drafts (3h-S7's drafts, part 1): the read, Apply and the discard read the prototype, its series, the
+#: draft's job row and the draft's object in the request's scope (shared/prototype_drafts.py); Apply's version goes
+#: through that scope's prototype store and its marks and replies to that scope's pins
+#: (shared/prototype_incorporation.py). The start stays in ``NOT_YET`` until the document generator runs a workspace's
+#: draft job in its scope (part 2): before that a draft started in a workspace could only fail at its job.
+DRAFT_ROUTES: Final = frozenset({
+    ('GET', f'{_PROTO}/drafts/<draft_id>'), ('POST', f'{_PROTO}/drafts/<draft_id>/apply'),
+    ('DELETE', f'{_PROTO}/drafts/<draft_id>'),
+})
 
 #: The avatars (3h-S6): a project persona's and a library persona's regenerate check the persona in the request's
 #: scope and start its assist job there; the work regenerates in the job's workspace, the image under that scope's
@@ -459,6 +468,7 @@ THREADED_FAMILIES: Final[dict[str, frozenset[tuple[str, str]]]] = {
     'test_prototype_pins_workspace.py': PIN_ROUTES,
     'test_prototype_routes_workspace.py': PROTOTYPE_ROUTES,
     'test_avatar_routes_workspace.py': AVATAR_ROUTES,
+    'test_prototype_drafts_workspace.py': DRAFT_ROUTES,
 }
 
 #: The routes that act in the request's workspace (3h-S3a; the product routes since 3h-S3b, the decisions, the
@@ -491,10 +501,9 @@ NOT_YET: Final[dict[tuple[str, str], str]] = {
     # (3h-S4 has left whole: the project's delete, its part 2, is DELETE_ROUTES'.)
     # (3h-S6, the avatars, has left whole: both regenerate routes are AVATAR_ROUTES.)
     # The prototypes' drafts and jobs (their pins left in 3h-S7's part 1, the outline and walkthrough in part 2).
-    **_family('3h-S7', ('POST', f'{_PROTO}/drafts'),
-              ('GET', f'{_PROTO}/drafts/<draft_id>'), ('POST', f'{_PROTO}/drafts/<draft_id>/apply'),
-              ('DELETE', f'{_PROTO}/drafts/<draft_id>'),
-              ('POST', f'{_PROTO}/walkthrough/draft'), ('POST', f'{_P}/build-prototype')),
+    # A draft's start, with its job (part 2), the walkthrough's draft and the build.
+    **_family('3h-S7', ('POST', f'{_PROTO}/drafts'), ('POST', f'{_PROTO}/walkthrough/draft'),
+              ('POST', f'{_P}/build-prototype')),
     # (3h-S8, the jobs and the assists, has left whole: the job list and status and the Product tab's extract in its
     # part 1, the three feedback assists in its part 2, a document's persona review and "Revise from comments" in its
     # part 3, the PRD / PR-FAQ, the product report and a decision's Pursue in its part 4, a job's delete, the live
@@ -5449,14 +5458,15 @@ def resolve_addressed_prototype_pins(project_id: str, document_id: str):
 # draft's object. The outline after them is a GET at VIEW.
 
 def _draft_job(project_id: str, document_id: str, draft_id: str) -> tuple[dict, dict, dict]:
-    """``(job row, its draft detail, the draft's base)``, the base a version of ``document_id``'s series; or a 404."""
-    # deployment: a prototype draft, refused in a workspace by name until 3h-S7's drafts (NOT_YET).
-    document = projects.prototype_document(project_id, document_id, workspace=None)
-    job = _project_job_row(project_id, draft_id, workspace=None)
+    """``(job row, its draft detail, the draft's base)``, the base a version of ``document_id``'s series; or a 404.
+    Read in the request's scope (3h-S7's drafts): its prototype, its job row and its series."""
+    workspace = _request_scope().workspace
+    document = projects.prototype_document(project_id, document_id, workspace=workspace)
+    job = _project_job_row(project_id, draft_id, workspace=workspace)
     draft = prototype_drafts.usable_draft(job, now_epoch=int(time.time()))
     if job is None or draft is None:
         raise NotFoundError(prototype_drafts.DRAFT_NOT_FOUND)
-    base = prototype_drafts.drafted_base(get_projects_table(), project_id, document, draft, workspace=None)
+    base = prototype_drafts.drafted_base(get_projects_table(), project_id, document, draft, workspace=workspace)
     return job, dict(draft), base
 
 
@@ -5473,7 +5483,8 @@ def api_start_prototype_draft(project_id: str, document_id: str):
     """
     body = json_object_body(app)
     request = prototype_drafts.validated_request(body)
-    # deployment: a prototype draft, refused in a workspace by name until 3h-S7's drafts (NOT_YET).
+    # deployment: a prototype draft's start, refused in a workspace by name until 3h-S7's drafts part 2 (NOT_YET:
+    # its job, the document generator's, still refuses a workspace's draft).
     document = projects.prototype_document(project_id, document_id, workspace=None)
     config = prototype_drafts.draft_config(projects.prototype_store(workspace=None), project_id, document, request,
                                            body.get('response_language'))
@@ -5488,7 +5499,7 @@ def api_start_prototype_draft(project_id: str, document_id: str):
 def api_get_prototype_draft(project_id: str, document_id: str, draft_id: str):
     """``{draft_id, base_document_id, base_version, instruction, summary, preview_url, completed_at}``."""
     job, draft, _ = _draft_job(project_id, document_id, draft_id)
-    preview_url = prototype_draft_signed_url(project_id, str(job['job_id']), workspace=None)
+    preview_url = prototype_draft_signed_url(project_id, str(job['job_id']), workspace=_request_scope().workspace)
     return prototype_drafts.draft_view(job, draft, preview_url)
 
 
@@ -5501,9 +5512,10 @@ def api_apply_prototype_draft(project_id: str, document_id: str, draft_id: str):
     draft's answer adds ``incorporation: {marked, replied, not_written}``: after the version, on every
     call (a replay finishes the set), its Done pins marked addressed and its Not done reasons posted.
     """
-    _require_autonomous_edit_allowed(project_id, document_id, None)  # a prototype draft: the deployment's (3h-S7)
+    workspace = _request_scope().workspace  # 3h-S7's drafts: the version, its pin form and the pins in the scope
+    _require_autonomous_edit_allowed(project_id, document_id, workspace)
     job, draft, base = _draft_job(project_id, document_id, draft_id)
-    store = projects.prototype_store(workspace=None)  # deployment: a prototype draft (NOT_YET, 3h-S7's drafts)
+    store = projects.prototype_store(workspace=workspace)
     actor = actor_from_event(app.current_event.raw_event)
     item, created = prototype_drafts.apply_draft(store, project_id, job, draft, base, now=now_iso(), actor=actor)
     answer: dict[str, Any] = {'success': True,
@@ -5526,16 +5538,15 @@ def api_discard_prototype_draft(project_id: str, document_id: str, draft_id: str
     be discarded too): any other job is a 404, so this route deletes nothing but drafts. The
     SPA's job DELETE stays; this is the one the MCP tool calls.
     """
-    # deployment: a prototype draft, refused in a workspace by name until 3h-S7's drafts (NOT_YET).
-    document = projects.prototype_document(project_id, document_id, workspace=None)
-    job = _project_job_row(project_id, draft_id, workspace=None)
+    workspace = _request_scope().workspace  # 3h-S7's drafts: the prototype, the job row and the series in the scope
+    document = projects.prototype_document(project_id, document_id, workspace=workspace)
+    job = _project_job_row(project_id, draft_id, workspace=workspace)
     base_id = prototype_drafts.drafted_base_id(job)
     if job is None or base_id is None:
         raise NotFoundError(prototype_drafts.DRAFT_NOT_FOUND)
     prototype_drafts.drafted_base(get_projects_table(), project_id, document, {'base_document_id': base_id},
-                                  workspace=None)
-    # deployment: a prototype draft, refused in a workspace by name until 3h-S7 (NOT_YET), as its reads above.
-    return _delete_job_row(project_id, draft_id, workspace=None)
+                                  workspace=workspace)
+    return _delete_job_row(project_id, draft_id, workspace=workspace)
 
 
 @app.get("/projects/<project_id>/prototypes/<document_id>/outline")

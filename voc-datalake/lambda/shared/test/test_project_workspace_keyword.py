@@ -265,7 +265,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # refused in a workspace name the deployment, each marked: the drafts' start, read, Apply (its store and signed
     # row) and discard, the walkthrough draft's start and its job's work (the outline and the walkthrough read and
     # save pass the request's scope).
-    'lambda/api/projects_handler.py': 14,
+    # -6 (3h-S7's drafts part 1, 7.357.00): a draft's read, Apply and discard take the request's scope (the start
+    # stays the deployment's, marked, until its job runs in a workspace).
+    'lambda/api/projects_handler.py': 8,
     # +3 each (3h-S1b): the caller's own assists outside any project (`start_owned`, `owner_pk`, `get`).
     'lambda/api/scrapers_handler.py': 3,
     # +6 (S1c-b): the company context's and a person's own objectives' routes (their reads and writes), the
@@ -370,7 +372,6 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # (3h-S3c, the Validate step: project_validation.py 2, project_validation_routes.py 9 and validation_documents.py
     # 2 left: every call takes the request's or the job's scope.)
     'lambda/shared/project_writes.py': 1,
-    'lambda/shared/prototype_drafts.py': 1,
     # (3h-S7, part 1: prototype_feedback.py's 2 and prototype_pins.py's 6 left: the series' versions and pins, a pin's
     # row, reply, status and mark take their caller's scope.)
     # (3h-S3c, the voice: voice_session_routes.py 5, voice_sessions.py 5, voice_subjects.py 1 and voice_transcripts.py

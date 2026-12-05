@@ -116,10 +116,12 @@ PROJECT_JOB_WORK_STORE: Final = 'Project job work'
 #: deployment's, and a plan takes its workspace from its own META, so a state that names one is refused (since 7.29.00),
 #: but for the failure states, which mark the run's or the plan's own row failed.
 AGENT_RUNS_STORE: Final = 'Agent runs'
-#: The Prototype builder (docs/prototype-builder.md: shared/prototype_versions.py ``PrototypeStore`` and its HTML
-#: objects, shared/prototype_drafts.py, shared/prototype_feedback.py, shared/prototype_incorporation.py; the series
-#: head of shared/document_versions.py ``series_head_version``): its version rows, draft job rows, pin-form reads and
-#: objects are the deployment's, so a workspace is refused (since the merge in 7.37.00) until the switch (3h).
+#: The Prototype builder's parts still the deployment's (docs/prototype-builder.md; refused since the merge in 7.37.00):
+#: since 3h-S7 the store, its versions, objects and pin forms, a series' pins and feedback and a draft's Apply take
+#: their scope; what still refuses a workspace under this name is a draft's start and its job's writes
+#: (shared/prototype_drafts.py ``draft_config``, ``put_draft_html``, ``record_draft``, ``draft_object_exists``;
+#: shared/prototype_incorporation.py ``selected_pins``) until 3h-S7's drafts part 2, and the Validate card's form
+#: (shared/project_validation_routes.py).
 PROTOTYPE_BUILDER_STORE: Final = 'Prototype builder'
 #: A workspace's registry of its project ids, one row per project, ``WS#{ws}#PROJECT_IDS`` / ``{id}``.
 _PROJECT_REGISTRY: Final = 'PROJECT_IDS'

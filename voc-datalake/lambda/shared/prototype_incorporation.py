@@ -73,7 +73,8 @@ def selected_pins(projects_table: Any, pins_table: Any, project_id: str, documen
 
     Every id must be a pin of ``document``'s series as the Feedback view lists it (the count is named,
     never a pin's text); a flagged pin is withheld; a request whose every pin is withheld is refused.
-    The deployment's pin forms only: a workspace is refused (``PROTOTYPE_BUILDER_STORE``) before any is read.
+    The deployment's pin forms only: a workspace is refused (``PROTOTYPE_BUILDER_STORE``) before any is read, as a
+    draft's start is until its job runs in a workspace (3h-S7's drafts, part 2).
     """
     require_deployment(workspace, PROTOTYPE_BUILDER_STORE)
     by_id = {str(pin.get('pin_id')): pin
@@ -202,9 +203,8 @@ def incorporate(pins_table: Any, *, draft_id: str, accepted: Sequence[Mapping[st
     """Apply's marks and replies, after the version: ``{marked, replied, not_written: [{pin_id, reason}]}``.
 
     Only the outcomes of ``accepted`` pins (the job's stored set) are acted on; marks first, then replies.
-    The deployment's pin forms only: a workspace is refused (``PROTOTYPE_BUILDER_STORE``) until the switch (3h).
+    Written in ``workspace``: each pin of its own pin partition, by the form the job stored for it (3h-S7's drafts).
     """
-    require_deployment(workspace, PROTOTYPE_BUILDER_STORE)
     forms = {str(pin['pin_id']): str(pin['form_id']) for pin in accepted}
     chosen = [outcome for outcome in outcomes if str(outcome.get('pin_id')) in forms]
     answer: dict[str, list] = {'marked': [], 'replied': [], 'not_written': []}
