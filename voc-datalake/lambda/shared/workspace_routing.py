@@ -5,7 +5,9 @@ A public route has no signed-in caller, so no membership to resolve: its workspa
 wrote in ``voc-workspaces``, never from what the caller sent (a header, a body or query field):
 
 * a feedback form created in a workspace has a lookup row ``FORM#{form id}`` / ``META`` naming it (``workspace_id``,
-  ``created_at``), written when the form is created (``claim_lookup``) and removed with it (``release_lookup``);
+  ``created_at``), written when the form is created (``claim_lookup``) and removed with it (``release_lookup``); a
+  prototype version's pin form made in a workspace holds one too (``hold_lookup``, idempotent for a replayed save,
+  3h-S7);
   the public config, iframe and submit routes read it first (``route_public_id``). No row: a deployment form, as
   before;
 * a webhook ``POST /webhooks/{plugin}/{ws}``: the ``{ws}`` path value is only the key of the workspace's own
@@ -57,6 +59,7 @@ __all__ = [
     'claim_lookup',
     'claim_vote_route',
     'claimed_by',
+    'hold_lookup',
     'release_inbox',
     'release_lookup',
     'route_inbox',
@@ -133,6 +136,21 @@ def claim_lookup(table: Any, form_id: str, scope: WorkspaceScope, at: str) -> No
     ``ConditionalCheckFailedException``, nothing overwritten)."""
     table.put_item(Item={**lookup_key(form_id), WORKSPACE_FIELD: scope.ws, 'created_at': at},
                    ConditionExpression='attribute_not_exists(pk)')
+
+
+def hold_lookup(table: Any, form_id: str, scope: WorkspaceScope, at: str) -> None:
+    """``claim_lookup`` for an id a retry may claim again (a prototype version's pin form, 3h-S7: its id is a pure
+    function of the workspace and the version, so a replayed save claims it twice): a row already naming ``scope`` is
+    kept as it is; one naming another workspace raises ``Unroutable`` (it cannot happen for a scoped pin form id, and
+    nothing is overwritten if it ever does)."""
+    try:
+        claim_lookup(table, form_id, scope, at)
+    except ClientError as error:
+        if not is_conditional_check_failure(error):
+            raise
+        row = consistent_item(table, lookup_key(form_id))
+        if row is None or row.get(WORKSPACE_FIELD) != scope.ws:
+            raise Unroutable from error
 
 
 def release_lookup(table: Any, form_id: str, scope: WorkspaceScope) -> None:

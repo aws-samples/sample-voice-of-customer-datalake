@@ -18,6 +18,72 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.352.00] - 2026-12-05
+
+A workspace prototype's testers' pins reach that workspace (part 3a of slice 3h-S7 of docs/multi-workspace.md's
+project plan; no production behaviour change for the deployment's prototypes, one more lookup read on their pin
+submits): with the seam's `RESOLVE` off, as in every deployment until the flip (3h-S12), no workspace pin form exists.
+
+### Changed
+
+- **A workspace pin form has a public lookup row**: a version made in a workspace claims `FORM#{pf_…}` in
+  voc-workspaces naming the workspace before its form is written (`shared/prototype_versions.py` `version_from_html`,
+  through the new `shared/workspace_routing.py` `hold_lookup`, which keeps a row already naming the workspace, as a
+  replayed save claims it again, and never overwrites another's). `PrototypeStore` takes the workspaces table
+  (`lookups`; a workspace's store refuses to be built without it); `api/projects.py` `prototype_store` hands it over.
+- **The public submit routes a pin form to its workspace** (`api/feedback_form_handler.py`): a `pf_` id is now looked
+  up as a workspace form's `ff_` id is (`_ROUTABLE_FORM_ID`); the pin path is taken by a form of the pin type whose id
+  is a pin form's (a forms route never mints one, so a workspace form that only carries the type stays feedback, as
+  before), in any scope; the pin is stored in the form's scope (`WS#{ws}#PINS#…`, from its lookup row, never the
+  request). A deployment pin form has no lookup row and stays the deployment's.
+- **A version's object names its own form's submit URL** (`shared/prototype_pins.py` `prototype_object_metadata`,
+  now with a required `workspace`): a workspace version's metadata names its scoped form, so its standalone widget can
+  post (the prototype CSP's `connect-src`).
+- **A trial's pause keeps a workspace's pin forms out** (`shared/trial_pause.py` `live_forms` skips every `pf_` id):
+  since 7.298.00 a workspace version's pin form is in the workspace's forms partition, which the pause reads; as the
+  design says, a pause never turns a pin form off nor records it (a pin buys no enrichment, and the resume's publish
+  rules would not put it back).
+- **Load and availability:** every public route of a deployment pin form (config, iframe, events, submit) now reads
+  its id's lookup row once (one strongly consistent GetItem on voc-workspaces; no row: the deployment's), as a
+  workspace form's always has, so a voc-workspaces read fault now fails those requests too (a logged 500). The
+  feedback-form role's `FORM#*` grant already covers `pf_` rows. Kept rather than giving scoped ids a prefix of their
+  own: the scoped id is the same `pf_` shape every widget, check and CSP path already accepts.
+
+### Open
+
+- **Before the flip, the projects role needs** its grant on voc-workspaces `FORM#pf_*` lookup rows (PutItem and
+  GetItem), beside 7.299.00's `ws/{id}/prototypes/*`: one CDK slice. Without it every workspace save fails there.
+- A lookup row claimed by a save whose form write then fails, and never retried, routes to no form (its public routes
+  answer 404) and outlives its workspace: the workspace delete finds lookup ids from its form rows. A follow-up:
+  sweep `FORM#pf_*` rows naming the workspace too.
+- The drafts, the walkthrough draft and the build must build their stores through `api/projects.py`
+  `prototype_store` (which hands the lookups over; a store built without them is refused, at run time); the build
+  must also store `pin_form_id` on its versions (7.298.00's Open).
+- The export of `WS#{ws}#PINS#…` (3h-S7's last data part); the drafts, the walkthrough draft and the build (jobs).
+- **Before the flip, with the Validate card's slice:** a v2 body to a workspace pin form is the card's answer, queued
+  as enriched feedback, and the pause skips that form: when the card moves into a workspace, its answers must join the
+  pause (docs/multi-workspace.md's "Trial workspaces" promises it), or the card stays off there.
+
+### Upgrade notes
+
+- Nothing to do: no workspace reaches these routes until the flip.
+
+### Tests
+
+- `lambda/api/test/test_prototype_routes_workspace.py`: a save in A makes a form whose lookup row names A, and a
+  tester's pin through the public submit lands in A's partition and is listed by A's member (red with the pin stored
+  in the deployment's scope, and with no lookup claimed); a deployment save's pin stays the deployment's.
+- `lambda/shared/test/test_document_builder_workspace.py`: a workspace store's version holds its lookup row once (a
+  replay keeps it, another workspace's claim is refused, nothing overwritten).
+- `lambda/shared/test/test_prototype_pin_submit_url.py`: a workspace version's metadata names its own form's submit
+  URL; a workspace widget is not the deployment's document's.
+- `lambda/api/test/prototype_pins_fixtures.py` creates the (empty) voc-workspaces the public submit now reads.
+- `lambda/shared/test/test_trial_pause.py`: a workspace prototype's pin form stays live and unrecorded through the
+  pause (red without the skip: 3 forms paused). `test_document_builder_workspace.py`: a workspace store without the
+  workspaces table is refused.
+- The ratchet moves: `LITERAL_NONE` loses `api/feedback_form_handler.py` (1).
+- Two of these tests read the lookup row with `.get` (full pyright: `Item` is optional).
+
 ## [7.351.00] - 2026-12-05
 
 A prototype's Back to vN and duplicate in a workspace (part 2c of slice 3h-S7 of docs/multi-workspace.md's project

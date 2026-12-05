@@ -411,7 +411,8 @@ class TestThePublicRoutes:
                 assert status == 200
 
     def test_a_workspace_form_carrying_the_pin_type_is_feedback_of_its_workspace(self, world, lambda_context):
-        """Defence in depth: only a deployment form takes the prototype-pin path."""
+        """Defence in depth: only a pin form's ``pf_`` id takes the prototype-pin path (a forms route never mints one),
+        so a workspace's ``ff_`` form that only carries the type is feedback of its workspace."""
         world['aggregates'].put_item(Item={**_form(f'WS#{WS_A}#FEEDBACK_FORM', FORM_A, 'Pin'),
                                            'form_type': 'prototype_pin'})
         with patch.object(h, '_submit_prototype_pin', side_effect=AssertionError('pin path')):

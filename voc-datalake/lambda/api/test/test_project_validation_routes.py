@@ -54,7 +54,7 @@ class Tables:
         prototype_pins.ensure_pin_form(self.aggregates, PROJECT, doc_id, 'Checkout', workspace=None)
         page = inject_pin_widget(HTML, form_id, pin_submit_url(form_id, API_BASE))
         self.s3.put_object(Bucket=BUCKET, Key=prototype_s3_key(PROJECT, doc_id, workspace=None), Body=page.encode(),
-                           Metadata=prototype_pins.prototype_object_metadata(doc_id, page, API_BASE))
+                           Metadata=prototype_pins.prototype_object_metadata(doc_id, page, API_BASE, workspace=None))
         self.projects.put_item(Item={'pk': f'PROJECT#{PROJECT}', 'sk': f'PROTOTYPE#{doc_id}', 'document_id': doc_id,
                                      'document_type': 'prototype', 'prototype_format': 'html', 'version': 1,
                                      'created_at': f'2026-11-20T10:00:0{len(doc_suffix)}Z'})

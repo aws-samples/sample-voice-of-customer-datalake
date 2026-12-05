@@ -24255,6 +24255,83 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.352.00",
+      "aliases": [
+        "7.352.0"
+      ],
+      "title": "A workspace prototype's testers' pins reach that workspace (part 3a of slice 3h-S7 of docs/multi-workspace.md's project plan; no production behaviour change for the deployment's prototypes, one more…",
+      "source": {
+        "changelog": "7.352.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_routes_workspace.py::test_a_workspace_versions_pin_form_routes_its_testers_pins_to_the_workspace",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ce0815168631851bb9419cc2c90bed9344bc3af15e7b0ca0e94df77ced759dd1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_document_builder_workspace.py::test_a_workspace_stores_pin_form_holds_its_public_lookup_row_once",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5f82edd9faa9eda1cf74ad51ec4d0961593ec016799a2be232579cd92dfb2169",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_prototype_pin_submit_url.py::TestObjectMetadata::test_a_workspace_versions_metadata_names_its_own_forms_submit_url",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "065a3fce52e2d55b0e21967471dedc79cb2f7a7b79483c45b3d0763b49d1851e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_routes_workspace.py::test_a_deployment_pin_forms_submit_stays_the_deployments",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ce0815168631851bb9419cc2c90bed9344bc3af15e7b0ca0e94df77ced759dd1",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_document_builder_workspace.py::test_a_workspace_store_without_the_workspaces_table_is_refused",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5f82edd9faa9eda1cf74ad51ec4d0961593ec016799a2be232579cd92dfb2169",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_trial_pause.py::test_a_workspace_prototypes_pin_form_stays_live_and_unrecorded_through_the_pause",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7d8ae54aa28a528350c94e198a39bc615e6af345b11c9f17b203b4ad787e0cb2",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

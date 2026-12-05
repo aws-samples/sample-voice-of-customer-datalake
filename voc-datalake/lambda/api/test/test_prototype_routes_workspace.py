@@ -19,13 +19,14 @@ from unittest.mock import patch
 
 import boto3
 import pytest
-from moto_helpers import object_text, pk_sk_table
+from moto_helpers import object_text, pk_sk_table, rest_event
 from test_decision_routes_workspace import OTTO, WS_NONE
 from test_decision_routes_workspace import world as decision_world
 from test_project_routes_workspace import BEA, ED, P_A, P_B, P_DEP, UNKNOWN, VI, WS_A, WS_B, World
 from test_project_routes_workspace import DEPLOYMENT_ADMIN as DAN
 from test_project_routes_workspace import world as core_world
 
+import feedback_form_handler
 import projects_handler
 from shared import prototype_pins
 from shared.document_versions import persist_versioned_document, versioned_document_id
@@ -106,6 +107,11 @@ def world(decisions: World, monkeypatch: pytest.MonkeyPatch) -> ProtoWorld:
     monkeypatch.setattr(projects, 'get_aggregates_table', lambda: aggregates)
     monkeypatch.setattr(projects, 'get_s3_client', lambda: s3)
     monkeypatch.setattr(projects, 'prototype_signed_url', _signed)
+    # The core world's voc-workspaces (its memberships), where a workspace pin form's lookup row goes; handed over
+    # directly, as shared/tables.py caches a table by its env var across the suite.
+    workspaces = boto3.resource('dynamodb', region_name='us-east-1').Table('workspaces')
+    monkeypatch.setattr(projects, 'get_workspaces_table', lambda: workspaces)
+    monkeypatch.setattr(feedback_form_handler, 'get_workspaces_table', lambda: workspaces)
     return ProtoWorld(decisions, aggregates, s3)
 
 
@@ -350,6 +356,60 @@ def test_a_prototype_duplicated_in_a_workspace_is_copied_under_its_own_keys(worl
     assert 'A one' in html
     assert source_form in html
     assert _outside_a(world) == before
+
+
+# ── A workspace pin form's public submit (3h-S7's submit part) ─────────────────────────────────────────────────────
+
+PIN_BODY: Final = {'text': 'The pay button does nothing', 'pin': {'selector': '#pay', 'route': '/checkout'}}
+
+
+def _submit(world: ProtoWorld, form_id: str) -> tuple[int, Any]:
+    """The PUBLIC ``POST /feedback-forms/{form_id}/submit`` of a pin, no caller, over the world's tables."""
+    event = rest_event('POST', f'/feedback-forms/{form_id}/submit', claims=None, body=PIN_BODY,
+                       path_params={'form_id': form_id})
+    with patch.object(feedback_form_handler, 'aggregates_table', world.aggregates), \
+            patch.object(feedback_form_handler, 'sqs') as sqs:
+        response = feedback_form_handler.lambda_handler(event, world_context())
+    assert not sqs.send_message.called  # a pin is never enqueued
+    return response['statusCode'], json.loads(response['body'])
+
+
+def world_context() -> Any:
+    from unittest.mock import MagicMock
+
+    return MagicMock(function_name='feedback-forms', aws_request_id='req-1')
+
+
+def test_a_workspace_versions_pin_form_routes_its_testers_pins_to_the_workspace(world):
+    """A save in A makes a form with A's own id and its public lookup row naming A; a tester's pin through the public
+    submit lands in A's pin partition, never the deployment's, and A's member lists it."""
+    import boto3
+
+    from shared.workspace_routing import lookup_key
+
+    doc_id = _call(world, 'save', ED, P_A, WS_A, _doc('A'))[1]['document']['document_id']
+    own = prototype_pins.scoped_pin_form_id(doc_id, workspace=SCOPES['A'][1])
+    lookups = boto3.resource('dynamodb', region_name='us-east-1').Table('workspaces')
+    assert lookups.get_item(Key=lookup_key(own)).get('Item', {}).get('workspace_id') == WS_A
+    status, answer = _submit(world, own)
+    assert status == 200, answer
+    stored = world.aggregates.get_item(Key=prototype_pins.pin_key(own, answer['pin_id'], workspace=SCOPES['A'][1]))
+    assert stored['Item']['comment'] == 'The pay button does nothing'
+    assert not world.aggregates.get_item(Key=prototype_pins.pin_key(own, answer['pin_id'], workspace=None)).get('Item')
+    status, listed = world('GET', f'/projects/{P_A}/prototypes/{doc_id}/pins', ED, ws=WS_A)
+    assert (status, [pin['pin_id'] for pin in listed['pins']]) == (200, [answer['pin_id']])
+
+
+def test_a_deployment_pin_forms_submit_stays_the_deployments(world, monkeypatch):
+    """With the seam off, a deployment save makes the deployment's form (no lookup row); its pin is the deployment's."""
+    from shared import project_request_scope
+
+    monkeypatch.setattr(project_request_scope, 'RESOLVE', False)
+    doc_id = _call(world, 'save', DAN, P_DEP, None, _doc('deployment'))[1]['document']['document_id']
+    form_id = prototype_pins.pin_form_id(doc_id)
+    status, answer = _submit(world, form_id)
+    assert status == 200, answer
+    assert world.aggregates.get_item(Key=prototype_pins.pin_key(form_id, answer['pin_id'], workspace=None))['Item']
 
 
 # ── The seam off: production, unchanged ──────────────────────────────────────────────────────────────────────────

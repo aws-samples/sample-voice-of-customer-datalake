@@ -66,6 +66,7 @@ from shared.exceptions import ConflictError, ValidationError
 from shared.logging import logger
 from shared.onboarding import forms_partition
 from shared.platform_workspaces import LISTING_PK
+from shared.prototype_pins import is_pin_form_id
 from shared.timestamps import now_iso, parse_iso
 from shared.trial_state import (
     PAUSED,
@@ -128,13 +129,17 @@ def workspace_scope(ws: str) -> WorkspaceScope:
 
 
 def live_forms(forms: WorkspaceTable, scope: WorkspaceScope) -> list[str]:
-    """The ids of the workspace's forms that are live (``enabled`` true), in sort-key order."""
+    """The ids of the workspace's forms that are live (``enabled`` true), in sort-key order. A prototype's pin form
+    (``pf_``, a workspace version's since 3h-S7) is never one: a pin buys no enrichment, so it is not the intake a
+    pause stops, and the resume's publish rules (``_publish_problem``) would not put it back (docs/multi-workspace.md,
+    "Trial workspaces")."""
     rows = forms.iter_query('pk', forms_partition(scope), sort_condition='begins_with(#sk, :form)',
                             ProjectionExpression='#sk, #enabled', ConsistentRead=True,
                             ExpressionAttributeNames={'#sk': 'sk', '#enabled': 'enabled'},
                             ExpressionAttributeValues={':form': _FORM_PREFIX})
     return [str(row['sk']).removeprefix(_FORM_PREFIX) for row in rows
-            if row.get('enabled') is True and isinstance(row.get('sk'), str) and row['sk'].startswith(_FORM_PREFIX)]
+            if row.get('enabled') is True and isinstance(row.get('sk'), str) and row['sk'].startswith(_FORM_PREFIX)
+            and not is_pin_form_id(str(row['sk']).removeprefix(_FORM_PREFIX))]
 
 
 def _listing_trials(table: Any) -> Iterator[tuple[object, Mapping[str, Any]]]:

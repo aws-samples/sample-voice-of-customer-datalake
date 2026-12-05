@@ -52,10 +52,12 @@ from shared.prototype_pins import (
     inject_pin_widget,
     pin_submit_url,
     prototype_object_metadata,
+    scoped_pin_form_id,
     strip_pin_widget,
 )
 from shared.prototype_walkthrough import extract_steps, inject_walkthrough
 from shared.prototypes import prototype_s3_key
+from shared.workspace_routing import hold_lookup
 from shared.ws_repo import WorkspaceScope
 
 PROTOTYPE_TYPE = 'prototype'
@@ -87,7 +89,7 @@ def put_prototype_html(s3: Any, bucket: str, project_id: str, doc_id: str, html:
         response = s3.put_object(
             Bucket=bucket, Key=key, Body=html.encode('utf-8'),
             ContentType='text/html; charset=utf-8', IfNoneMatch='*',
-            Metadata=prototype_object_metadata(doc_id, html, api_base),
+            Metadata=prototype_object_metadata(doc_id, html, api_base, workspace=workspace),
         )
     except ClientError as error:
         if error.response.get('Error', {}).get('Code') not in S3_CONDITIONAL_WRITE_CONFLICTS:
@@ -115,14 +117,19 @@ class PrototypeStore:
 
     The store keeps its scope (``workspace``, since 3h-S7's store) and every function that takes a store passes
     ``store.workspace`` on: the rows in that scope's project partition, the objects under its prefix, a new version's
-    pin form in its forms partition. What a store still may not do in a workspace (a draft's start and Apply,
-    shared/prototype_drafts.py ``draft_config`` and ``apply_draft``) is refused by those functions themselves.
+    pin form in its forms partition, and (in a workspace) that form's public lookup row in voc-workspaces
+    (``lookups``), so the public submit routes its testers' pins to the workspace. What a store still may not do in a
+    workspace (a draft's start and Apply, shared/prototype_drafts.py ``draft_config`` and ``apply_draft``) is refused by
+    those functions themselves.
     """
 
     def __init__(self, *, table: Any, pins_table: Any, s3: Any, bucket: str, api_base: str | None,
-                 workspace: WorkspaceScope | None) -> None:
+                 workspace: WorkspaceScope | None, lookups: Any = None) -> None:
         if not bucket:
             raise ConfigurationError('Prototype storage not configured')
+        if workspace is not None and lookups is None:
+            raise ConfigurationError("A workspace's prototype store needs the workspaces table (its pin forms' lookups)")
+        self.lookups = lookups
         self.table = table
         self.pins_table = pins_table
         self.s3 = s3
@@ -156,6 +163,9 @@ def version_from_html(store: PrototypeStore, project_id: str, source: Mapping[st
             series_head_version(store.table, project_id, PROTOTYPE_TYPE, base, workspace=store.workspace) != expected_last_version:
         raise ConflictError(STALE_SERIES_MESSAGE)
     doc_id = versioned_document_id(project_id, PROTOTYPE_TYPE, allocation_id)
+    if store.workspace is not None:
+        # The form's public lookup row first: once the form exists, its testers' pins route to this workspace.
+        hold_lookup(store.lookups, scoped_pin_form_id(doc_id, workspace=store.workspace), store.workspace, now)
     form_id = ensure_pin_form(store.pins_table, project_id, doc_id, base, workspace=store.workspace)
     body = strip_pin_widget(html)
     body = inject_walkthrough(body, extract_steps(body) if steps is None else steps)

@@ -357,10 +357,11 @@ _FORM_ID_PATTERN = re.compile(
 FORM_ID_PREFIX = 'ff_'
 DEPLOYMENT_FORM_ID_PREFIX = 'fd_'
 FORM_ID_BYTES = 16
-#: The shape a workspace's form has (new_form_id in a workspace), the only one the public routes look up (FORM#{id});
-#: every other id (a deployment form's `fd_` one, an 8-character one, a pin form's, a hand-seeded one) is the
+#: The shapes the public routes look up (FORM#{id}): a workspace's form (new_form_id in a workspace) and a prototype's
+#: pin form (shared/prototype_pins.py, `pf_`: a workspace version's has a lookup row since 3h-S7's submit part, a
+#: deployment's none); every other id (a deployment form's `fd_` one, an 8-character one, a hand-seeded one) is the
 #: deployment's, with no voc-workspaces read.
-_ROUTABLE_FORM_ID = re.compile(rf'{FORM_ID_PREFIX}[0-9a-f]{{{FORM_ID_BYTES * 2}}}')
+_ROUTABLE_FORM_ID = re.compile(rf'{FORM_ID_PREFIX}[0-9a-f]{{{FORM_ID_BYTES * 2}}}|pf_[0-9a-f]{{16}}')
 
 
 def new_form_id(scope: WorkspaceScope | None = None) -> str:
@@ -1593,20 +1594,19 @@ def _ending_message(form: Mapping[str, Any], ending_id: str | None = None, langu
     return fv2.text_in(ending.get('title'), language or primary, primary) or 'Thank you for your feedback!'
 
 
-def _submit_prototype_pin(form: dict, body: dict) -> dict:
+def _submit_prototype_pin(form: dict, body: dict, scope: WorkspaceScope | None) -> dict:
     """A pin on a prototype (form_type ``prototype_pin``), through the public submit route.
 
-    Stored in this table as a ``PINS#{form_id}`` row — never enqueued for
+    Stored in this table as a ``PINS#{form_id}`` row of the form's scope (``scope``: its lookup row's workspace, never
+    the request's; ``WS#{ws}#PINS#…`` in a workspace, since 3h-S7) — never enqueued for
     enrichment: a prototype tester is not customer voice, and a pin must not buy
     a Bedrock call. Validation, caps, redaction and injection screening are
     shared/prototype_pins.py's. Logs ids only, never content.
     """
     pin = prototype_pins.validate_submission(body)
-    # deployment: only a deployment form takes the pin path (``submit_form_feedback``); a workspace's pin form and its
-    # submit come with the prototype's store (3h-S7).
-    item = prototype_pins.pin_item(form, pin, workspace=None)
+    item = prototype_pins.pin_item(form, pin, workspace=scope)
     try:
-        prototype_pins.put_pin(_forms_table(), item)
+        prototype_pins.put_pin(_forms_table(), item)  # the key is the scope's (``pin_item``)
     except Exception as e:
         logger.exception(f"Error storing pin for form {form.get('form_id')}: {type(e).__name__}")
         raise ServiceError('Failed to save the pin. Please try again.') from e
@@ -1847,8 +1847,9 @@ def submit_form_feedback(form_id: str):
 
     A workspace's form (its lookup row's workspace, never the request's) queues the submission with that
     ``workspace_id`` (``workspace_payload``, after every other field) and keeps its raw copy under
-    ``ws/{ws}/raw/feedback_form/``. Participant asks and prototype pins are the deployment's (phase 3): only a
-    deployment form attributes an answer to an ask or takes the pin path.
+    ``ws/{ws}/raw/feedback_form/``. Participant asks are the deployment's (phase 3): only a deployment form attributes
+    an answer to an ask. A prototype's pin form (its type and its ``pf_`` id) takes the pin path in its own scope: a
+    workspace's (its lookup row names it, 3h-S7) stores the pin in that workspace's partition.
     """
     form_id = _public_form_id(form_id)
     body = _public_body()
@@ -1864,15 +1865,16 @@ def submit_form_feedback(form_id: str):
     form_id, form, routed = _public_form(form_id, 'Failed to load form configuration')
     scope = routed.scope if routed is not None else None
     test_mode = _open_form(form, body)
-    # Defence in depth: no workspace form carries this form_type (only the document generator sets it, on
-    # deployment forms), so `scope is None` changes nothing today; it keeps a pin out of a workspace if one ever does.
-    if scope is None and form.get('form_type') == prototype_pins.FORM_TYPE_PROTOTYPE_PIN:
+    # Only a genuine pin form takes the pin path: its type AND its `pf_` id, which no forms route mints (they mint
+    # `ff_`/`fd_`), so a workspace form that only carries the type is feedback of its workspace. A workspace's pin
+    # form (its lookup row names it, 3h-S7) stores its pins in that workspace's own partition.
+    if form.get('form_type') == prototype_pins.FORM_TYPE_PROTOTYPE_PIN and prototype_pins.is_pin_form_id(form_id):
         # A standalone prototype is sandboxed to an opaque origin, so its widget
         # posts with `Origin: null`; only a pin form's answer echoes that
         # (shared/null_origin_cors.py). Every other form keeps the resolver's CORS.
         null_origin_cors.accept()
         if not v2:
-            return _submit_prototype_pin(form, body)
+            return _submit_prototype_pin(form, body, scope)
         # 7.68.00: a v2 body asks for or answers the validation card, queued as feedback and never a pin (400 when the
         # prototype asks none: shared/prototype_validation.py).
         form = validation_card.validation_form(form)

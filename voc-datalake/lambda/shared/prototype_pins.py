@@ -156,8 +156,8 @@ def new_pin_id(now: datetime | None = None) -> str:
 
 def pins_pk(form_id: str, *, workspace: WorkspaceScope | None) -> str:
     """The pins' partition of a pin form: ``PINS#{form_id}``, a workspace's ``WS#{ws}#PINS#{form_id}`` (the pin routes
-    read and move a workspace's behind the projects seam since 3h-S7's first part; no public submit writes one yet; the
-    retention worker's erasure and the workspace delete reach it)."""
+    read and move a workspace's behind the projects seam since 3h-S7's first part, the public submit writes one for a
+    workspace's pin form since its submit part; the retention worker's erasure and the workspace delete reach it)."""
     return scoped_pk(workspace, f'PINS#{form_id}')
 
 
@@ -212,8 +212,8 @@ def ensure_pin_form(table: Any, project_id: str, document_id: str, title: str, *
     """Create the document's pin form in ``workspace`` if it does not exist yet; return its id.
 
     Conditional put, so a replayed build (same document id) neither duplicates
-    nor overwrites the record — and nothing here ever deletes one. A workspace's form has no public lookup row yet,
-    so the public submit does not find it (a 404, nothing written) until 3h-S7's submit part.
+    nor overwrites the record — and nothing here ever deletes one. A workspace's form is found by the public submit
+    through its lookup row, which its version claims first (shared/prototype_versions.py ``version_from_html``).
     """
     item = pin_form_item(project_id, document_id, title, now_iso(), workspace=workspace)
     try:
@@ -250,13 +250,14 @@ def pin_submit_url(form_id: str, api_base: str | None) -> str | None:
     return f'{base}/feedback-forms/{form_id}/submit'
 
 
-def prototype_object_metadata(document_id: str, html: str, api_base: str | None) -> dict[str, str]:
+def prototype_object_metadata(document_id: str, html: str, api_base: str | None, *,
+                              workspace: WorkspaceScope | None) -> dict[str, str]:
     """S3 user metadata for a prototype object: its pin submit URL, or nothing.
 
-    Only when the HTML carries the widget for THIS document's form, so the CSP
-    never opens a connect-src for a prototype that has no widget to use it.
+    Only when the HTML carries the widget for THIS document's form (``workspace``'s own form id for a version made
+    there, ``scoped_pin_form_id``), so the CSP never opens a connect-src for a prototype that has no widget to use it.
     """
-    url = pin_submit_url(pin_form_id(document_id), api_base)
+    url = pin_submit_url(scoped_pin_form_id(document_id, workspace=workspace), api_base)
     if not url or WIDGET_START not in (html or '') or json.dumps(url) not in html:
         return {}
     return {PIN_SUBMIT_URL_METADATA_KEY: url}

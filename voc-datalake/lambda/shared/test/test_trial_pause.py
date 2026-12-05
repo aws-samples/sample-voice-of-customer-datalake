@@ -130,6 +130,18 @@ def test_at_its_end_the_plugins_and_live_forms_are_turned_off_and_recorded(world
     assert {('plugin_disabled', plugin, 'trial_paused') for plugin in ('webscraper', 'app_reviews_ios')} <= set(kinds)
 
 
+def test_a_workspace_prototypes_pin_form_stays_live_and_unrecorded_through_the_pause(world):
+    """3h-S7: a workspace version's pin form (``pf_``) lives in its forms partition, live; the pause neither turns it
+    off nor records it (a pin buys no enrichment; the resume's publish rules would not put it back)."""
+    pin_form = 'pf_0123456789abcdef'
+    world.aggregates.put_item(Item={'pk': FORMS, 'sk': f'FORM#{pin_form}', 'enabled': True,
+                                    'form_type': 'prototype_pin'})
+    assert pause(world.tables, WS, AFTER_END)['forms'] == 2
+    assert read_meta(world.workspaces, WS)['trial']['paused']['forms'] == ['legacy', 'live']
+    stored = _form(world, pin_form)
+    assert (stored['enabled'], 'updated_by' in stored) == (True, False)
+
+
 def test_nothing_is_deleted_but_the_plugins_own_enable_rows(world):
     """The pin of 7.71.00: the expiry deletes no workspace, form, response, feedback item or audit row. The only delete
     it sends is the existing plugin disable's, of a ``PLUGIN#{plugin}`` / ``WS#{ws}`` row."""

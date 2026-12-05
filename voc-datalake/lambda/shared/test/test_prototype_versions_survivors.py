@@ -85,7 +85,7 @@ class TestTheObjectAVersionIsWrittenAs:
         assert s3.calls == [('put', {
             'Bucket': BUCKET, 'Key': prototype_s3_key(PROJECT, 'doc_1', workspace=None), 'Body': HTML.encode('utf-8'),
             'ContentType': 'text/html; charset=utf-8', 'IfNoneMatch': '*',
-            'Metadata': prototype_object_metadata('doc_1', HTML, API_BASE)})]
+            'Metadata': prototype_object_metadata('doc_1', HTML, API_BASE, workspace=None)})]
         assert identity == {'prototype_etag': '"e1"'}
 
     @pytest.mark.parametrize(('answer', 'identity'), [

@@ -176,7 +176,14 @@ from shared.research_title import research_document_title
 from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.s3_versions import delete_every_version, delete_every_version_of_keys
 from shared.scoped_keys import scoped_object_key
-from shared.tables import get_aggregates_table, get_feedback_table, get_jobs_table, get_projects_table
+from shared.tables import (
+    configured_table,
+    get_aggregates_table,
+    get_feedback_table,
+    get_jobs_table,
+    get_projects_table,
+    get_workspaces_table,
+)
 from shared.timestamps import now_iso
 from shared.voice_sessions import release_workspace_session, session_keys_of_pointers, validated_voice_id
 from shared.workspace import EDITING_ROLES
@@ -3522,9 +3529,11 @@ def prototype_store(*, workspace: WorkspaceScope | None) -> PrototypeStore:
     pins_table = get_aggregates_table()
     if not pins_table:
         raise ConfigurationError('Aggregates table not configured')
+    # A workspace's pin forms claim their public lookup rows in voc-workspaces (the store refuses one without them).
+    lookups = configured_table(get_workspaces_table(), 'Workspaces') if workspace is not None else None
     return PrototypeStore(table=projects_table, pins_table=pins_table, s3=get_s3_client(),
                           bucket=os.environ.get('RAW_DATA_BUCKET', ''),
-                          api_base=os.environ.get(PIN_SUBMIT_API_BASE_ENV), workspace=workspace)
+                          api_base=os.environ.get(PIN_SUBMIT_API_BASE_ENV), workspace=workspace, lookups=lookups)
 
 
 def prototype_document(project_id: str, document_id: str, *, workspace: WorkspaceScope | None) -> dict:

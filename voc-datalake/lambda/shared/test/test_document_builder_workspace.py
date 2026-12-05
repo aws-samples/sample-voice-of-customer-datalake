@@ -159,8 +159,9 @@ def test_a_workspace_stores_version_lives_under_its_own_keys(table):
     s3 = boto3.client('s3', region_name='us-east-1')
     s3.create_bucket(Bucket=STORE_BUCKET)
     pins = create_pk_sk_table('voc-aggregates-store-test')
+    lookups = create_pk_sk_table('voc-workspaces-store-test')
     store = prototype_versions.PrototypeStore(table=table, pins_table=pins, s3=s3, bucket=STORE_BUCKET, api_base=None,
-                                              workspace=A)
+                                              workspace=A, lookups=lookups)
     source = _prototype_version(table, A, 'job_1')
     item = prototype_versions.version_from_html(store, PROJECT, source, '<!DOCTYPE html><html><body>A</body></html>',
                                                 allocation_id='job_2', now=STAMP, provenance={'edit_kind': 'edit'})
@@ -173,13 +174,53 @@ def test_a_workspace_stores_version_lives_under_its_own_keys(table):
     assert own in prototype_versions.version_html(s3, STORE_BUCKET, PROJECT, item, workspace=A)
 
 
+def test_a_workspace_store_without_the_workspaces_table_is_refused():
+    """A workspace's store must be able to claim its pin forms' lookup rows (3h-S7's submit part): without the
+    workspaces table it is never built (the deployment's needs none)."""
+    from shared.exceptions import ConfigurationError
+
+    with pytest.raises(ConfigurationError, match='workspaces table'):
+        prototype_versions.PrototypeStore(table='t', pins_table='p', s3='s', bucket=STORE_BUCKET, api_base=None,
+                                          workspace=A)
+    assert prototype_versions.PrototypeStore(table='t', pins_table='p', s3='s', bucket=STORE_BUCKET, api_base=None,
+                                             workspace=None).lookups is None
+
+
+def test_a_workspace_stores_pin_form_holds_its_public_lookup_row_once(table):
+    """The form's ``FORM#{id}`` lookup row names the workspace (the public submit routes its pins there); a replayed
+    save holds it as it is; a row naming another workspace is never overwritten (Unroutable)."""
+    import boto3
+
+    from shared import prototype_pins
+    from shared.workspace_routing import Unroutable, hold_lookup, lookup_key
+
+    s3 = boto3.client('s3', region_name='us-east-1')
+    s3.create_bucket(Bucket=STORE_BUCKET)
+    pins = create_pk_sk_table('voc-aggregates-lookup-test')
+    lookups = create_pk_sk_table('voc-workspaces-lookup-test')
+    store = prototype_versions.PrototypeStore(table=table, pins_table=pins, s3=s3, bucket=STORE_BUCKET, api_base=None,
+                                              workspace=A, lookups=lookups)
+    source = _prototype_version(table, A, 'job_1')
+    item = prototype_versions.version_from_html(store, PROJECT, source, '<!DOCTYPE html><html><body>A</body></html>',
+                                                allocation_id='job_2', now=STAMP, provenance={'edit_kind': 'edit'})
+    own = prototype_pins.scoped_pin_form_id(item['document_id'], workspace=A)
+    row = lookups.get_item(Key=lookup_key(own)).get('Item')
+    assert row is not None
+    assert row.get('workspace_id') == A.ws
+    hold_lookup(lookups, own, A, '2026-11-16T09:00:00+00:00')
+    assert lookups.get_item(Key=lookup_key(own)).get('Item') == row
+    with pytest.raises(Unroutable):
+        hold_lookup(lookups, own, B, STAMP)
+    assert lookups.get_item(Key=lookup_key(own)).get('Item') == row
+
+
 # ── Refused: the deployment's pin forms, job rows and objects ─────
 
 def _refusals() -> list[tuple[str, str, Callable[[Any], Any]]]:
     document = {'document_id': 'doc_1', 'version': 1}
     def store(handle: Any) -> prototype_versions.PrototypeStore:
         return prototype_versions.PrototypeStore(table=handle, pins_table=handle, s3=handle, bucket=STORE_BUCKET,
-                                                 api_base=None, workspace=A)
+                                                 api_base=None, workspace=A, lookups=handle)
 
     return [
         ('draft_config', PROTOTYPE_BUILDER_STORE,

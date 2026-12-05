@@ -224,9 +224,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     'lambda/agents/nodes/aggregate_reviews.py': 1,
     # +2 (S1c-c): the project pick's categories config (a category's owners, its label); the agents' runs are 3g3.
     'lambda/agents/nodes/select_or_create_project.py': 2,
-    # +1 (3h-S7, part 1): the public submit's pin row (`_submit_prototype_pin`'s `pin_item`), the deployment's: only a
-    # deployment form takes the pin path until a workspace's pin form comes with the prototype's store (marked).
-    'lambda/api/feedback_form_handler.py': 1,
+    # (3h-S7: feedback_form_handler.py's 1, the public submit's pin row, left with the submit part: it is the form's
+    # scope's, from its lookup row.)
     # +1 (3h-S1b): a deleted product doc's citing documents (`mark_citing_documents`).
     # -2 (7.104.00): the Product tab's rows are read and written by their own stores (shared/product_sources.py,
     # shared/product_proposals.py), so the context's read and write, the source rows' listing and the upload's
