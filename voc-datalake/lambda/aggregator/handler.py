@@ -291,6 +291,7 @@ from shared.metric_keys import (
     metric_partition,
     metric_type_partition,
 )
+from shared.migration_writes import is_migration_write
 from shared.source_profile import profile_counter_pks
 from shared.stream_claims import claim as claim_reversal
 from shared.stream_claims import release as release_reversal
@@ -389,6 +390,9 @@ WORKSPACE_SKIPPED_METRIC = "AggregatorWorkspaceRecordsSkipped"
 # INACTIVE_WORKSPACE_METRIC counts a record of a workspace that is not active (`deleting`, or no `META`): its
 # counters are not moved, because the hard delete removes them (and the delete's own REMOVE records arrive here too).
 INACTIVE_WORKSPACE_METRIC = "AggregatorInactiveWorkspaceRecordsSkipped"
+# The migration into default's own inserts and modifies (shared/migration_writes.py): skipped, counted here, never
+# counted into a counter (default's counters are rebuilt from its items, not counted from the copy).
+MIGRATION_WRITE_METRIC = "AggregatorMigrationWritesSkipped"
 
 # --- Two paths: the deployment's counters and each workspace's ----------------
 # 🔑 A STREAM RECORD'S WORKSPACE COMES FROM ITS KEY (docs/multi-workspace.md, "Request
@@ -2420,6 +2424,23 @@ def _skip_unscoped_workspace_record() -> dict:
     return {"status": "skipped", "reason": "unscoped workspace key"}
 
 
+def _is_migration_record(raw: object) -> bool:
+    """Whether the raw stream record is the migration's own insert or modify (shared/migration_writes.py), read
+    from the event's shape (its ``eventName`` and ``dynamodb`` images), as ``record_scope`` reads its key."""
+    if not isinstance(raw, Mapping):
+        return False
+    stream = raw.get('dynamodb')
+    images = stream if isinstance(stream, Mapping) else {}
+    return is_migration_write(raw.get('eventName'), images.get('NewImage'), images.get('OldImage'))
+
+
+def _skip_migration_write() -> dict:
+    """The migration's own insert or modify: counted (``MIGRATION_WRITE_METRIC``) and left alone, no counter and no
+    data version moved."""
+    metrics.add_metric(name=MIGRATION_WRITE_METRIC, unit="Count", value=1)
+    return {"status": "skipped", "reason": "the migration's own write"}
+
+
 def _skip_inactive_workspace_record(scope: WorkspaceScope) -> dict:
     """A record of a workspace that is not active: counted (`INACTIVE_WORKSPACE_METRIC`) and left alone, no counter
     and no data version moved (its hard delete removes the workspace's counters)."""
@@ -2451,6 +2472,8 @@ def record_handler(record: DynamoDBRecord) -> dict:
     event_name = _event_name(record)
     logger.info(f"Processing record: event_name={event_name}")
 
+    if _is_migration_record(getattr(record, 'raw_event', None)):
+        return _skip_migration_write()
     refused, scope = record_scope(getattr(record, 'raw_event', None))
     if refused:
         return _skip_unscoped_workspace_record()
@@ -3078,7 +3101,7 @@ def _run_kind(raw: object) -> tuple[str, WorkspaceScope | None] | None:
     records with a workspace's, nor two workspaces' (see "Two paths"). None for a record handled alone (a `WS#` key
     naming no workspace too, and a record of a workspace that is not active or whose status cannot be read:
     `record_handler` skips the first two and fails the third, so none joins a run's transaction)."""
-    if not isinstance(raw, Mapping):
+    if not isinstance(raw, Mapping) or _is_migration_record(raw):  # the migration's own write: handled alone, skipped
         return None
     refused, scope = record_scope(raw)
     name = raw.get('eventName')

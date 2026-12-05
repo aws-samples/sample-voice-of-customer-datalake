@@ -1,12 +1,12 @@
 ---
 item: 7.286.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_the_handler_imports_in_an_operators_shell_with_no_environment_set
-digest: e4ad95b74178afec397817cccff4587bf1996e7ef75cba31ac42ec064312955a
+digest: 2b93b305787dab0f2ba58a347dfc9beb3d59e27814b3b30738d339457bd882d3
 verdict: ACCEPT
-evaluator: voc-eval/229
+evaluator: voc-eval/230
 author: voc-mp-d/author
-sha: 7b9add4b5
-tree: e67ee2501c24e17224e6f4dd6911d43a613133f7
+sha: 6c53138ce
+tree: fefada38195c2ebcfc6168d9ceb195ddd2611ffa
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The handler is imported without the API folder on the path (an operator's shell 
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -224,8 +224,6 @@
+@@ -226,8 +226,6 @@
  def handler_not_yet() -> Mapping[Any, Any]:
      """api/projects_handler.py's ``NOT_YET``, as the checkout builds it (it is built from calls, so it is imported,
      never parsed); raises SetupError when the module or the map cannot be read (never a pass)."""
@@ -52,10 +52,10 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:600: in test_the_handler_imports_in_an_operators_shell_with_no_environment_set
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:604: in test_the_handler_imports_in_an_operators_shell_with_no_environment_set
 E   AssertionError: lt; print(len(migrate_default.handler_not_yet()))
 E                                                                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
-E       File "<scratch>/voc-datalake/scripts/workspaces/migrate_default.py", line 230, in handler_not_yet
+E       File "<scratch>/voc-datalake/scripts/workspaces/migrate_default.py", line 232, in handler_not_yet
 E         raise SetupError(f'api/projects_handler.py could not be imported: {type(error).__name__}') from error
 E     migrate_default.SetupError: api/projects_handler.py could not be imported: ModuleNotFoundError
 E     
@@ -70,19 +70,19 @@ After `migrate_default.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.94s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 ========================= 1 passed, 1 warning in 0.79s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.86s =========================
+========================= 1 passed, 1 warning in 0.82s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.80s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -101,3 +101,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Re-recorded** by voc-eval/226 on voc-lead's carry of voc-mp-d's M1b-2 and M1b-3 (7.306.00, 7.307.00; at 1af767042): its file grew with the migration's new readers and their tests, which moved its digest. The Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree dae0178f at f55325f6b (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/229 on voc-lead's carry of voc-mp-d's M1b-4 and preconditions 8 and 7 (7.314.00 to 7.316.00, at 7b9add4b5): its file grew with the new checks' tests, which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/230 on voc-lead's carry of voc-mp-d's precondition 0 stream rule and M2a (7.317.00 and 7.318.00, at 6c53138ce): its file grew with the new checks' tests, which moved its digest. The Break, Red and Green above are this run's.

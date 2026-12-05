@@ -1,0 +1,97 @@
+---
+item: 7.318.00
+test: voc-datalake/lambda/aggregator/test/test_migration_writes_skipped.py::test_copied_inserts_never_join_a_coalesced_run_and_the_applications_still_count
+digest: c0262e1a1baa37ed678bf4776a658ee33b8ddfaf4baf1b9b434846290153dab9
+verdict: ACCEPT
+evaluator: voc-eval/230
+author: voc-mp-d/author
+sha: 6c53138ce
+tree: 4cfddbb6fe95c68e43dbe9f88bf5ce9aef409c66
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+Slice 3h-M2a of the migration into default: the stream consumers skip the migration's own writes. An insert or modify whose new image carries the migration's marker and whose old image does not is the migration's own; an application's whole-item put, an edit leaving the marker as it was and every removal never are. The aggregator, the one stream consumer, skips such a record on its one-record path before the scope's status read (counted, no counter or data version moved) and never lets one join a coalesced run; the dry run's precondition 0 imports the rule from the checkout and runs it on stand-in records.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/aggregator/test/test_migration_writes_skipped.py::test_copied_inserts_never_join_a_coalesced_run_and_the_applications_still_count
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake` and `docs` were made equal to the carry's tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 6c53138ce, the carry's HEAD.
+
+## Break
+
+In `handler.py` line 3104, one condition changed: `if not isinstance(raw, Mapping) or _is_migration_record(raw):  # the migration's own write` becomes `if not isinstance(raw, Mapping) and _is_migration_record(raw):  # the migration's own writ`.
+
+```diff
+diff --git a/voc-datalake/lambda/aggregator/handler.py b/voc-datalake/lambda/aggregator/handler.py
+--- a/voc-datalake/lambda/aggregator/handler.py
++++ b/voc-datalake/lambda/aggregator/handler.py
+@@ -3101,7 +3101,7 @@
+     records with a workspace's, nor two workspaces' (see "Two paths"). None for a record handled alone (a `WS#` key
+     naming no workspace too, and a record of a workspace that is not active or whose status cannot be read:
+     `record_handler` skips the first two and fails the third, so none joins a run's transaction)."""
+-    if not isinstance(raw, Mapping) or _is_migration_record(raw):  # the migration's own write: handled alone, skipped
++    if not isinstance(raw, Mapping) and _is_migration_record(raw):  # the migration's own write: handled alone, skipped
+         return None
+     refused, scope = record_scope(raw)
+     name = raw.get('eventName')
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/aggregator/test/test_migration_writes_skipped.py F   [100%]
+voc-datalake/lambda/aggregator/test/test_migration_writes_skipped.py:49: in test_copied_inserts_never_join_a_coalesced_run_and_the_applications_still_count
+E   AssertionError: assert 0 == 2
+E    +  where 0 = <built-in method count of list object at 0xee2c0cbc3040>('AggregatorMigrationWritesSkipped')
+E    +    where <built-in method count of list object at 0xee2c0cbc3040> = ['AggregatesUpdated', 'AggregatesUpdated', 'AggregatesUpdated', 'AggregatesUpdated'].count
+E    +    and   'AggregatorMigrationWritesSkipped' = handler.MIGRATION_WRITE_METRIC
+FAILED voc-datalake/lambda/aggregator/test/test_migration_writes_skipped.py::test_copied_inserts_never_join_a_coalesced_run_and_the_applications_still_count
+========================= 1 failed, 1 warning in 0.44s =========================
+```
+
+## Green
+
+After `handler.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/aggregator/test/test_migration_writes_skipped.py .   [100%]
+========================= 1 passed, 1 warning in 0.44s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/aggregator/test/test_migration_writes_skipped.py .   [100%]
+========================= 1 passed, 1 warning in 0.44s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/aggregator/test/test_migration_writes_skipped.py .   [100%]
+========================= 1 passed, 1 warning in 0.43s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** Copied inserts never join a coalesced run and the applications still count.
+- **Real path.** The real rule (`shared/migration_writes.py`), the aggregator (`lambda/aggregator/handler.py`) over moto tables with the dedupe table, and the dry run (`scripts/workspaces/migrate_default.py`) over the repository's own files; nothing of the rule under test mocked.
+- **Not a tautology.** The expected verdicts, counts, kinds and texts are the test's literals and the design's, not values computed by the code under test.
+- **Fails on the break.** With the break (in `handler.py` line 3104, one condition changed: `if not isinstance(raw, Mapping) or _is_migration_record(raw):  # the migration's own write` becomes `if not isinstance(raw, Mapping) and _is_migration_record(raw):  # the migration's own writ`), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/230 on voc-lead's carry of voc-mp-d's M2a as 7.318.00 (at 6c53138ce, tree fefada38), the first record of this test: the Break, Red and Green above are this run's.
+- **Recorded again** by voc-eval/230 after the carry's landing fix (at 6c53138ce): the aggregator's moto world with the dedupe table became one helper, `aggregator_fixtures.moto_aggregates_with_dedupe`, which moved the test's digest. Same tests and tables; the Break, Red and Green above are this run's.

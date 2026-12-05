@@ -118,7 +118,7 @@ def test_it_is_ready_only_when_every_check_passed_and_none_is_left_unbuilt(scrip
         'families_placed',
         'families_have_workspace_forms',
         's3_prefixes', 'members', 'tokens_and_grants', 'review_links_and_forms', 'webhook_senders',
-        'public_senders_retry', 'freeze_estimate']
+        'public_senders_retry', 'freeze_estimate', 'stream_consumers_skip']
 
 
 def test_the_wait_samples_again_only_the_work_still_busy_and_judges_the_last_sample(script):
@@ -415,7 +415,8 @@ def test_today_it_refuses_on_every_precondition_it_cannot_check_yet_each_named(s
     failed = [check['name'] for check in report['checks'] if not check['passed']]
     assert failed == [name for _number, name, _why in script.DECLARED] + [name for _n, name in script.NOT_BUILT]
     assert {check['precondition'] for check in report['checks'] if check['name'] in
-            {name for _n, name, _w in script.DECLARED}} == {0, 2, 3, 6}
+            {name for _n, name, _w in script.DECLARED}} == {2, 3, 6}
+    assert _check(report, 'stream_consumers_skip')['passed'] is True  # 0: the consumers skip (7.318.00)
     assert _check(report, 'migration_lock')['passed'] is True  # 7: built, and free here (7.316.00)
     assert _check(report, 'erasure_migrating')['passed'] is True  # 8: judged from the checkout since 7.315.00
     # M1b-3 built the last six parts of M1: nothing of it is left refusing as not checked.
@@ -465,6 +466,9 @@ def test_a_checkout_that_is_not_the_release_is_refused_and_its_code_checks_not_j
     assert _check(report, 'default_slug')['detail'] == 'free; reserved not judged: the checkout is not the release'
     assert _check(report, 'erasure_migrating') == {'precondition': 8, 'name': 'erasure_migrating', 'passed': False,
                                                   'detail': 'not judged: the checkout is not the release'}
+    assert _check(report, 'stream_consumers_skip') == {
+        'precondition': 0, 'name': 'stream_consumers_skip', 'passed': False,
+        'detail': 'not judged: the checkout is not the release'}
     assert _check(report, 'retention_home_stripped')['passed']
 
 
@@ -511,7 +515,7 @@ def test_a_bound_reached_refuses_that_check_and_keeps_every_other(script):
     assert _check(report, 'no_project_claims') == {
         'precondition': 5, 'name': 'no_project_claims', 'passed': False,
         'detail': 'not counted: more than 3 pages of voc-projects: raise --max-pages'}
-    assert len(report['checks']) == 20 + len(script.DECLARED) + len(script.NOT_BUILT)
+    assert len(report['checks']) == 21 + len(script.DECLARED) + len(script.NOT_BUILT)
 
 
 def test_a_failure_queue_not_found_refuses_even_with_every_queue_empty(script, monkeypatch):
@@ -607,25 +611,27 @@ def test_the_checkout_version_is_its_package_json(script, tmp_path):
     assert script.checkout_version() == script.checkout_version(script.PACKAGE_JSON)
 
 
+def _fail_imports(monkeypatch: pytest.MonkeyPatch, refused: Any) -> None:
+    """Every ``import`` that ``refused(name, args)`` names raises ImportError, the rest import as before."""
+    import builtins
+
+    real_import = builtins.__import__
+
+    def failing(name, *args, **kwargs):
+        if refused(name, args):
+            raise ImportError('no module')
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, '__import__', failing)
+
+
 def test_each_declared_blocker_is_still_unbuilt(script):
     """Each declared blocker stays declared only while what shows it unbuilt holds: the slice that builds it makes
     its line here fail, and removes the entry with it."""
     from shared import project_request_scope
 
     assert {name for _number, name, _why in script.DECLARED} == {
-        'family_forms', 's12a', 'scheduled_ingestor_runs', 'scheduled_job_runs', 'import_files_waiting',
-        'stream_consumers_skip'}
-    # 0: no stream consumer reads the migration's write marker yet (the slice that teaches each one removes this).
-    # The one DynamoDB stream consumer is the aggregator (lib/stacks/processing-stack-consolidated.ts); the agents'
-    # new-review triggers read on a schedule (agents/heartbeat): both are Python under lambda/. The TypeScript
-    # Lambdas (lambda/stream/src, the chat stream) are read too, so a consumer added there cannot slip past.
-    python = [path for root in ('lambda', 'plugins') for path in (repo_root() / root).rglob('*.py')
-              if not {'test', 'tests'} & set(path.relative_to(repo_root()).parts)]
-    typescript = [path for path in (repo_root() / 'lambda' / 'stream' / 'src').rglob('*.ts')
-                  if not path.name.endswith('.test.ts')]
-    assert len(python) > 500
-    assert len(typescript) > 100  # both scans read real sources, never an empty folder
-    assert [path for path in [*python, *typescript] if 'migrated_at' in path.read_text('utf-8')] == []
+        'family_forms', 's12a', 'scheduled_ingestor_runs', 'scheduled_job_runs', 'import_files_waiting'}
     # 6: a scheduled job's run under way is unseen, and safe only while no schedule has a deployment skip (each one
     # on refuses): the slice that adds the first skip must give these runs a reader and remove the entry.
     assert not script.quiet.SCHEDULE_SKIPS
@@ -644,6 +650,93 @@ def test_each_declared_blocker_is_still_unbuilt(script):
     from shared import radar_store
     assert 'workspace' not in inspect.signature(radar_store.store_item).parameters
     assert project_request_scope.RESOLVE is False  # 3: S12a turns the projects' seam on
+
+
+def test_the_stream_consumers_decide_with_the_one_rule():
+    """The migration's write marker is named in one module only (shared/migration_writes.py), and the one DynamoDB
+    stream consumer (the aggregator: lib/stacks/processing-stack-consolidated.ts's DynamoEventSource) decides with
+    it, so the dry run's check of that decision is the consumers' own. The TypeScript Lambdas are read too, so a
+    consumer added there cannot name the marker apart."""
+    python = [path for root in ('lambda', 'plugins') for path in (repo_root() / root).rglob('*.py')
+              if not {'test', 'tests'} & set(path.relative_to(repo_root()).parts)]
+    typescript = [path for path in (repo_root() / 'lambda' / 'stream' / 'src').rglob('*.ts')
+                  if not path.name.endswith('.test.ts')]
+    assert len(python) > 500
+    assert len(typescript) > 100  # both scans read real sources, never an empty folder
+    naming = [str(path.relative_to(repo_root())) for path in [*python, *typescript]
+              if 'migrated_at' in path.read_text('utf-8')]
+    assert naming == ['lambda/shared/migration_writes.py']
+    aggregator = (repo_root() / 'lambda' / 'aggregator' / 'handler.py').read_text('utf-8')
+    assert 'from shared.migration_writes import is_migration_write' in aggregator
+    cdk = {str(path.relative_to(repo_root())): path.read_text('utf-8') for path in (repo_root() / 'lib').rglob('*.ts')
+           if not path.name.endswith('.test.ts') and 'test-support' not in path.parts}
+    assert len(cdk) > 100
+    # One table with a stream (the feedback table), one consumer of it (the aggregator), and no other way to read a
+    # stream: no raw event-source mapping, no Pipe.
+    assert {name: text.count('StreamViewType.') for name, text in cdk.items() if 'StreamViewType.' in text} == {
+        'lib/stacks/core-stack.ts': 1}
+    assert {name: text.count('DynamoEventSource(') for name, text in cdk.items() if 'DynamoEventSource(' in text} == {
+        'lib/stacks/processing-stack-consolidated.ts': 1}
+    assert 'DynamoEventSource(feedbackT' in cdk['lib/stacks/processing-stack-consolidated.ts']
+    assert [name for name, text in cdk.items()
+            if any(word in text for word in ('EventSourceMapping', 'aws-pipes', 'CfnPipe'))] == []
+
+
+def test_precondition_0s_stream_check_is_judged_from_the_checkouts_rule(script, monkeypatch):
+    from shared import migration_writes
+
+    assert script.consumers_skip_check(True) == script.Check(
+        0, 'stream_consumers_skip', True, "the stream consumers skip the migration's own writes, and only those")
+    assert script.consumers_skip_check(False) == script.Check(
+        0, 'stream_consumers_skip', False, 'not judged: the checkout is not the release')
+    monkeypatch.delattr(migration_writes, 'is_migration_write')
+    with pytest.raises(script.SetupError, match=r'shared/migration_writes\.py has no is_migration_write'):
+        script.consumers_skip_check(True)
+
+
+def _marker(image):
+    return image.get('migrated_at') if isinstance(image, dict) else None
+
+
+#: One wrong rule per probe: each passes every probe but the one it is aimed at.
+_WRONG_RULES = {
+    'modify-only': lambda event, new, old: (  # the copy's insert
+        event == 'MODIFY' and _marker(new) is not None and _marker(new) != _marker(old)),
+    'insert-only': lambda event, new, _old: event == 'INSERT' and _marker(new) is not None,  # the delta's rewrite
+    'skips-every-marked-image': lambda event, new, _old: (  # an edit of a copied item
+        event != 'REMOVE' and _marker(new) is not None),
+    'marker-changed-at-all': lambda event, new, old: event != 'REMOVE' and _marker(new) != _marker(old),  # a put
+    'removals-too': lambda event, new, old: (event == 'REMOVE' and _marker(old) is not None) or (  # a removal
+        event != 'REMOVE' and _marker(new) is not None and _marker(new) != _marker(old)),
+    'applications-too': lambda event, new, old: event == 'INSERT' or (  # an application's write
+        _marker(new) is not None and _marker(new) != _marker(old)),
+}
+
+
+def test_every_probe_is_the_one_some_wrong_rule_fails(script):
+    """No probe can be dropped unnoticed: for each, a wrong rule is right on every other probe and wrong on it."""
+    probes = script._CONSUMER_PROBES
+    for index, probe in enumerate(probes):
+        assert any(all((rule(event, new, old) is skipped) is (other != index)
+                       for other, (event, new, old, skipped) in enumerate(probes))
+                   for rule in _WRONG_RULES.values()), probe
+
+
+@pytest.mark.parametrize('rule', sorted(_WRONG_RULES))
+def test_precondition_0s_stream_check_refuses_each_wrong_rule(script, monkeypatch, rule):
+    from shared import migration_writes
+
+    monkeypatch.setattr(migration_writes, 'is_migration_write', _WRONG_RULES[rule])
+    refused = script.consumers_skip_check(True)
+    assert (refused.passed, refused.detail) == (
+        False, "the stream consumers' decision does not skip the migration's own writes alone")
+
+
+def test_precondition_0s_rule_that_cannot_be_imported_is_a_setup_error(script, monkeypatch):
+    _fail_imports(monkeypatch, lambda name, args: name == 'shared' and bool(args) and bool(args[2])
+                  and 'migration_writes' in args[2])
+    with pytest.raises(script.SetupError, match=r'shared/migration_writes\.py could not be imported: ImportError'):
+        script.consumers_skip_check(True)
 
 
 @pytest.mark.parametrize(('held', 'passed', 'detail'), [
@@ -756,16 +849,7 @@ def test_an_erasure_with_no_decision_is_a_setup_error_never_a_pass(script, monke
 
 
 def test_an_erasure_that_cannot_be_imported_is_a_setup_error_never_a_pass(script, monkeypatch):
-    import builtins
-
-    real_import = builtins.__import__
-
-    def failing(name, *args, **kwargs):
-        if name == 'jobs.retention':
-            raise ImportError('no module')
-        return real_import(name, *args, **kwargs)
-
-    monkeypatch.setattr(builtins, '__import__', failing)
+    _fail_imports(monkeypatch, lambda name, _args: name == 'jobs.retention')
     with pytest.raises(script.SetupError, match=r'jobs/retention/exports\.py could not be imported: ImportError'):
         script.erasure_reaches_check(True)
 

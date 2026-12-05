@@ -1,12 +1,12 @@
 ---
 item: 7.307.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_no_sub_reaches_the_report_or_the_summary_whatever_the_people_tokens_and_projects
-digest: e4ad95b74178afec397817cccff4587bf1996e7ef75cba31ac42ec064312955a
+digest: 2b93b305787dab0f2ba58a347dfc9beb3d59e27814b3b30738d339457bd882d3
 verdict: ACCEPT
-evaluator: voc-eval/229
+evaluator: voc-eval/230
 author: voc-mp-d/author
-sha: 7b9add4b5
-tree: e67ee2501c24e17224e6f4dd6911d43a613133f7
+sha: 6c53138ce
+tree: fefada38195c2ebcfc6168d9ceb195ddd2611ffa
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The report's members block names the members to be (their subs).
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -426,7 +426,7 @@
+@@ -462,7 +462,7 @@
                 + (f' (invite them before the cut-over), the first: {", ".join(naming[:FIRST_IDS])}' if naming else ''))
      return Check(0, 'members', passed, detail), members, {
          **counts, 'projects': len(projects), 'projects_naming_non_members': len(naming),
@@ -54,9 +54,9 @@ collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
 voc-datalake/lambda/shared/test/test_migrate_default_script.py:359: in test_no_sub_reaches_the_report_or_the_summary_whatever_the_people_tokens_and_projects
 E   assert False
-E    +  where False = all(<generator object test_no_sub_reaches_the_report_or_the_summary_whatever_the_people_tokens_and_projects.<locals>.<genexpr> at 0xf6f7438784a0>)
+E    +  where False = all(<generator object test_no_sub_reaches_the_report_or_the_summary_whatever_the_people_tokens_and_projects.<locals>.<genexpr> at 0xefb3456726c0>)
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_no_sub_reaches_the_report_or_the_summary_whatever_the_people_tokens_and_projects
-========================= 1 failed, 1 warning in 0.54s =========================
+========================= 1 failed, 1 warning in 0.51s =========================
 ```
 
 ## Green
@@ -66,19 +66,19 @@ After `migrate_default.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+========================= 1 passed, 1 warning in 0.52s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+========================= 1 passed, 1 warning in 0.56s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+========================= 1 passed, 1 warning in 0.56s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Judged** by voc-eval/226 on voc-lead's carry of voc-mp-d's M1b-2 and M1b-3 as 7.307.00 (at 1af767042, tree 18d7918d), the first record of this test: the Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree dae0178f at f55325f6b (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/229 on voc-lead's carry of voc-mp-d's M1b-4 and preconditions 8 and 7 (7.314.00 to 7.316.00, at 7b9add4b5): its file grew with the new checks' tests, which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/230 on voc-lead's carry of voc-mp-d's precondition 0 stream rule and M2a (7.317.00 and 7.318.00, at 6c53138ce): its file grew with the new checks' tests, which moved its digest. The Break, Red and Green above are this run's.

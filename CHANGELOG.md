@@ -18,6 +18,54 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.318.00] - 2026-12-05
+
+Slice 3h-M2a of the migration into `default` (docs/multi-workspace.md, "Counts, digests and checkpoints"): **the stream
+consumers skip the migration's own writes**, the first of M2's work items, so no page of the copy wakes a consumer. No
+behaviour change today: nothing writes `migrated_at` until M2's copy.
+
+### Added
+
+- `voc-datalake/lambda/shared/migration_writes.py` `is_migration_write`: an INSERT or MODIFY whose new image carries
+  a `migrated_at` its old image does not (an insert carrying one included) is the migration's own; a new image
+  without one (an application's whole-item put), an edit that leaves `migrated_at` as it was, and every REMOVE are
+  never. The stream's own images, compared as they come. The one place the marker is named.
+
+### Changed
+
+- **The aggregator skips it** (`lambda/aggregator/handler.py`), the one DynamoDB stream consumer: on its one-record
+  path before the scope's status read, counted (`AggregatorMigrationWritesSkipped`), no counter and no data version
+  moved; and such a record never joins a coalesced run (handled alone, so skipped). Default's counters are rebuilt
+  from its items during the hold, never counted from the copy.
+- **The dry run checks it** (`stream_consumers_skip`, precondition 0; declared in 7.317.00): the rule imported from
+  the checkout and run on stand-in records (the copy's insert and the delta's rewrite skipped; an application's
+  write, an edit of a copied item and a removal not); not judged when the checkout is not the release.
+
+### Found
+
+- An application that copies a feedback item whole to a new key (none does; a share between workspaces, phase 5,
+  would) must drop `migrated_at`, or the aggregator skips the copy and the importing workspace counts too low.
+- A skipped record moves no `data_version`, and the counters' rebuild bumps none either: M3 must bump default's when
+  writes open, or a cached read of default could outlive the open (TENETS.md D2's gaps).
+
+### Tests
+
+- `test_migration_writes.py`: the rule's cases. `aggregator/test/test_migration_writes_skipped.py`: a copied insert
+  moves no counter, alone and beside application inserts that form a coalesced run (with the dedupe table, as in
+  production: no copied record's claim joins the joint write, and the application's count exactly as alone); a copy
+  under default's `WS#…` keys is skipped before any status read; the delta's rewrite is skipped, an edit of a copy
+  rebuckets, a removal of a copy reverses. The dry run's tests: the check, one wrong rule per probe (each probe the
+  one some wrong rule fails, so none can be dropped unnoticed), a module that cannot be imported, and
+  `test_the_stream_consumers_decide_with_the_one_rule` (the marker named in shared/migration_writes.py alone, the
+  aggregator importing its rule; in lib/, one table with a stream, one `DynamoEventSource` on it, no raw mapping or
+  Pipe).
+
+### Open
+
+- The agents' new-review triggers read on a schedule, not from the stream, so this skip does not reach them;
+  how they treat the rows M2 copies (as new reviews or not) is M2's to settle before its copy runs (voc-mp-d).
+
+
 ## [7.317.00] - 2026-12-05
 
 The migration's dry run (docs/multi-workspace.md, "Counts, digests and checkpoints"): **a precondition the design names
@@ -27,8 +75,8 @@ that M1 neither checked nor declared, now declared.**
 
 - `voc-datalake/scripts/workspaces/migrate_default.py` declares `stream_consumers_skip` (refusing): the design has M1
   refuse while a stream consumer does not skip the migration's own writes (an item whose new image carries a
-  `migrated_at` its old image does not), so M2's copy wakes no consumer, the agents' new-review triggers among them;
-  no consumer does yet. Before, M1 could have come to pass with this unmet. The slice that teaches the consumers
+  `migrated_at` its old image does not), so M2's copy wakes no stream consumer (the aggregator is the one;
+  the agents' new-review triggers read on a schedule, not from the stream: 7.318.00's Open); no consumer does yet. Before, M1 could have come to pass with this unmet. The slice that teaches the consumers
   (M2's work item) turns it into a check.
 
 ### Tests

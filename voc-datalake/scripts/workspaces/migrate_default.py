@@ -37,7 +37,9 @@ What it checks (the design's preconditions, by number):
    (``tokens_and_grants``, counted); its live review links and enabled forms (``review_links_and_forms``: refuses on
    an enabled form whose id no public route routes); the webhook senders of the last 30 days (``webhook_senders``);
    the public senders against the freeze (``public_senders_retry``) and the freeze's lower bound
-   (``freeze_estimate``).
+   (``freeze_estimate``);
+0. (cont.) the stream consumers skip the migration's own writes and only those (``stream_consumers_skip``:
+   shared/migration_writes.py's decision, imported from this checkout and run on stand-in records).
 
 What it cannot check yet, each named and refusing until the slice that builds it (``DECLARED``, each held to the code
 or the design by a test), and the parts of M1 still to build (``NOT_BUILT``, empty since M1b-3): so it never reports
@@ -143,10 +145,6 @@ DECLARED: Final = (
     (6, 'import_files_waiting', ("the import bucket's trigger watches suffixes and an ingested file stays where it "
                                  'was put, so a file waiting cannot be told from one ingested: the import records '
                                  'what it took first')),
-    (0, 'stream_consumers_skip', ("no stream consumer skips the migration's own writes yet (an item whose new image "
-                                  "carries a migrated_at its old image does not: the design's \"Counts, digests and "
-                                  "checkpoints\"), so M2's copy would wake them, the agents' new-review triggers "
-                                  "among them: the slice that teaches the consumers, M2's work item")),
 )
 #: The parts of M1 not built yet, by precondition (0: M1's own counts), each refusing as not checked: none since
 #: M1b-3 built the last six (kept, so a later part of M1 can name itself here first).
@@ -300,6 +298,40 @@ class _StatusOnly:
 
     def get_item(self, **_request: Any) -> dict[str, Any]:
         return {'Item': {'status': self._status}}
+
+
+#: Stand-in stream records the consumers' decision is asked about: (event, new image, old image, skipped?).
+_MARK, _OTHER_MARK = {'S': '2026-12-05T00:00:00+00:00'}, {'S': '2026-12-05T01:00:00+00:00'}
+_CONSUMER_PROBES: Final = (
+    ('INSERT', {'migrated_at': _MARK}, None, True),  # the copy's insert
+    ('MODIFY', {'migrated_at': _OTHER_MARK}, {'migrated_at': _MARK}, True),  # the delta's rewrite
+    ('INSERT', {'pk': {'S': 'x'}}, None, False),  # an application's write
+    ('MODIFY', {'migrated_at': _MARK, 'x': {'S': 'y'}}, {'migrated_at': _MARK}, False),  # an edit of a copied item
+    ('MODIFY', {'pk': {'S': 'x'}}, {'migrated_at': _MARK}, False),  # an application's whole-item put over a copy
+    ('REMOVE', None, {'migrated_at': _MARK}, False),  # never skipped, whoever deleted
+)
+
+
+def consumers_skip_check(judged: bool) -> Check:
+    """Precondition 0 (the design's "Counts, digests and checkpoints"): every stream consumer skips the migration's
+    own writes and only those. The aggregator, the one DynamoDB stream consumer, decides with
+    shared/migration_writes.py ``is_migration_write`` (imported from this checkout), run here on stand-in records:
+    the copy's insert and the delta's rewrite skipped, an application's write, an edit of a copied item and a removal
+    never. A property of the code: not judged when the checkout is not the release; a module that cannot be imported
+    is a setup error, never a pass."""
+    if not judged:
+        return Check(0, 'stream_consumers_skip', False, 'not judged: the checkout is not the release')
+    try:
+        from shared import migration_writes
+    except Exception as error:  # any failure to import is a refusal to judge, named
+        raise SetupError(f'shared/migration_writes.py could not be imported: {type(error).__name__}') from error
+    decide = getattr(migration_writes, 'is_migration_write', None)
+    if not callable(decide):
+        raise SetupError('shared/migration_writes.py has no is_migration_write')
+    right = all(decide(event, new, old) is skipped for event, new, old, skipped in _CONSUMER_PROBES)
+    return Check(0, 'stream_consumers_skip', right,
+                 "the stream consumers skip the migration's own writes, and only those" if right
+                 else "the stream consumers' decision does not skip the migration's own writes alone")
 
 
 def erasure_reaches_check(judged: bool) -> Check:
@@ -587,8 +619,8 @@ def run_dry_run(readers: Readers, *, version: str, clean: bool, not_yet: list[st
         tokens, tokens_info = tokens_check(readers, max_pages, member_subs, now())
         links, links_info = links_and_forms_check(readers, max_pages, now())
         senders, freeze_info = senders_checks(readers, counts, objects)
-        checks += [*family_checks(counts, why), prefixes, members, tokens, links, *senders, *declared_checks(),
-                   *not_built_checks()]
+        checks += [*family_checks(counts, why), prefixes, members, tokens, links, *senders,
+                   consumers_skip_check(release.passed), *declared_checks(), *not_built_checks()]
     except (ClientError, BotoCoreError, RuntimeError, ValueError) as error:  # S0's own errors, as run_check maps them
         return report(ERROR, [], error_code=s0.error_code(error))
     return report(READY if all(check.passed for check in checks) else REFUSED, checks, families=families_block(counts),

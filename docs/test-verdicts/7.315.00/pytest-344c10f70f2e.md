@@ -1,12 +1,12 @@
 ---
 item: 7.315.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_8_refuses_on_the_steps_own_decision_not_on_its_constant[active-only]
-digest: e4ad95b74178afec397817cccff4587bf1996e7ef75cba31ac42ec064312955a
+digest: 2b93b305787dab0f2ba58a347dfc9beb3d59e27814b3b30738d339457bd882d3
 verdict: ACCEPT
-evaluator: voc-eval/229
+evaluator: voc-eval/230
 author: voc-mp-d/author
-sha: 7b9add4b5
-tree: e67ee2501c24e17224e6f4dd6911d43a613133f7
+sha: 6c53138ce
+tree: fefada38195c2ebcfc6168d9ceb195ddd2611ffa
 checks:
   tests_item: true
   real_path: true
@@ -30,13 +30,13 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-In `migrate_default.py` line 321, one condition changed: `'the erasure reaches a migrating workspace as an active one' if reached` becomes `'the erasure reaches a migrating workspace as an active one' if not reached`.
+In `migrate_default.py` line 357, one condition changed: `'the erasure reaches a migrating workspace as an active one' if reached` becomes `'the erasure reaches a migrating workspace as an active one' if not reached`.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -318,7 +318,7 @@
+@@ -354,7 +354,7 @@
      reached = all(decide(_StatusOnly(status), scope) is expected
                    for status, expected in ((ACTIVE, True), (MIGRATING, True), (DELETING, False)))
      return Check(8, 'erasure_migrating', reached,
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:723: in test_precondition_8_refuses_on_the_steps_own_decision_not_on_its_constant
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:822: in test_precondition_8_refuses_on_the_steps_own_decision_not_on_its_constant
 E   assert (False, 'the ...n active one') == (False, "the ...g' workspace")
 E     
 E     At index 1 diff: 'the erasure reaches a migrating workspace as an active one' != "the erasure's exports step does not reach a 'migrating' workspace"
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_8_refuses_on_the_steps_own_decision_not_on_its_constant[active-only]
-========================= 1 failed, 1 warning in 0.66s =========================
+========================= 1 failed, 1 warning in 0.70s =========================
 ```
 
 ## Green
@@ -68,12 +68,6 @@ After `migrate_default.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 ========================= 1 passed, 1 warning in 0.61s =========================
 ```
 
@@ -81,6 +75,12 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 ========================= 1 passed, 1 warning in 0.61s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.68s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/229 on voc-lead's carry of voc-mp-d's M1b-4 and preconditions 8 and 7 as 7.315.00 (at 7b9add4b5, tree e67ee250), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/230 on voc-lead's carry of voc-mp-d's precondition 0 stream rule and M2a (7.317.00 and 7.318.00, at 6c53138ce): its file grew with the new checks' tests, which moved its digest. The Break, Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.316.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_7_reads_the_lock_from_voc_aggregates
-digest: e4ad95b74178afec397817cccff4587bf1996e7ef75cba31ac42ec064312955a
+digest: 2b93b305787dab0f2ba58a347dfc9beb3d59e27814b3b30738d339457bd882d3
 verdict: ACCEPT
-evaluator: voc-eval/229
+evaluator: voc-eval/230
 author: voc-mp-d/author
-sha: 7b9add4b5
-tree: e67ee2501c24e17224e6f4dd6911d43a613133f7
+sha: 6c53138ce
+tree: fefada38195c2ebcfc6168d9ceb195ddd2611ffa
 checks:
   tests_item: true
   real_path: true
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/shared/migration_lock.py b/voc-datalake/lambda/
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:658: in test_precondition_7_reads_the_lock_from_voc_aggregates
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:757: in test_precondition_7_reads_the_lock_from_voc_aggregates
 E   AssertionError: assert None == 'erasure-r1'
-E    +  where None = <function readers_for.<locals>.<lambda> at 0xfb0590d8d850>()
-E    +    where <function readers_for.<locals>.<lambda> at 0xfb0590d8d850> = Readers(s0_outcome=<function readers_for.<locals>.<lambda> at 0xfb0590b9ceb0>, s0_gap=<function readers_for.<locals>.<...aders_for.<locals>.<lambda> at 0xfb0590d8d900>, lock_holder=<function readers_for.<locals>.<lambda> at 0xfb0590d8d850>).lock_holder
-E    +      where Readers(s0_outcome=<function readers_for.<locals>.<lambda> at 0xfb0590b9ceb0>, s0_gap=<function readers_for.<locals>.<...aders_for.<locals>.<lambda> at 0xfb0590d8d900>, lock_holder=<function readers_for.<locals>.<lambda> at 0xfb0590d8d850>) = _wired_readers(<module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>, <shar
+E    +  where None = <function readers_for.<locals>.<lambda> at 0xe33b7f42fed0>()
+E    +    where <function readers_for.<locals>.<lambda> at 0xe33b7f42fed0> = Readers(s0_outcome=<function readers_for.<locals>.<lambda> at 0xe33b7f2e6cf0>, s0_gap=<function readers_for.<locals>.<...aders_for.<locals>.<lambda> at 0xe33b7f42ce00>, lock_holder=<function readers_for.<locals>.<lambda> at 0xe33b7f42fed0>).lock_holder
+E    +      where Readers(s0_outcome=<function readers_for.<locals>.<lambda> at 0xe33b7f2e6cf0>, s0_gap=<function readers_for.<locals>.<...aders_for.<locals>.<lambda> at 0xe33b7f42ce00>, lock_holder=<function readers_for.<locals>.<lambda> at 0xe33b7f42fed0>) = _wired_readers(<module 'migrate_default' from '<scratch>/voc-datalake/scripts/workspaces/migrate_default.py'>, <shar
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_7_reads_the_lock_from_voc_aggregates
-========================= 1 failed, 1 warning in 0.86s =========================
+========================= 1 failed, 1 warning in 0.97s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migration_lock.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
+========================= 1 passed, 1 warning in 0.88s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.76s =========================
+========================= 1 passed, 1 warning in 0.90s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+========================= 1 passed, 1 warning in 0.94s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/229 on voc-lead's carry of voc-mp-d's M1b-4 and preconditions 8 and 7 as 7.316.00 (at 7b9add4b5, tree e67ee250), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/230 on voc-lead's carry of voc-mp-d's precondition 0 stream rule and M2a (7.317.00 and 7.318.00, at 6c53138ce): its file grew with the new checks' tests, which moved its digest. The Break, Red and Green above are this run's.

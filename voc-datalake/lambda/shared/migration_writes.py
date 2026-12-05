@@ -1,0 +1,37 @@
+"""The migration's own writes, as a stream consumer tells them (docs/multi-workspace.md, "Counts, digests and
+checkpoints").
+
+Every item the migration into ``default`` writes (M2's copy, M3's delta) carries ``migrated_at``, set anew by each of
+its writes, beside ``migrated_from`` (its source key); no digest reads either. A stream consumer skips only the
+migration's own inserts and modifies: a record whose new image carries a ``migrated_at`` that differs from its old
+image's (an insert carrying one included). A new image without one, such as an application's whole-item put, is
+never skipped, nor is a later write by anyone else that leaves ``migrated_at`` as it was; a REMOVE is never skipped,
+whoever deleted the item. The images are the stream's own (DynamoDB JSON), compared as they come.
+
+The rule assumes no application writes a copy of an item to a new key whole (that insert would carry the copied
+``migrated_at`` and be skipped): no code does. While default is ``migrating`` no route writes its keys, so a stale
+read-modify-write cannot race the delta there.
+"""
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Final
+
+__all__ = ['is_migration_write']
+
+#: The attribute every write of the migration sets anew (its time), and nothing else writes.
+MIGRATED_AT: Final = 'migrated_at'
+_WRITES: Final = ('INSERT', 'MODIFY')
+
+
+def _marker(image: object) -> object:
+    return image.get(MIGRATED_AT) if isinstance(image, Mapping) else None
+
+
+def is_migration_write(event_name: object, new_image: object, old_image: object) -> bool:
+    """Whether a stream record is the migration's own insert or modify (the module docstring): never a REMOVE,
+    never a record whose new image carries no ``migrated_at``, never one whose ``migrated_at`` is its old image's."""
+    if event_name not in _WRITES:
+        return False
+    marker = _marker(new_image)
+    return marker is not None and marker != _marker(old_image)

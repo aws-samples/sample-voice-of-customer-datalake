@@ -14,8 +14,8 @@ import boto3
 import pytest
 from aws_lambda_powertools.utilities.batch import process_partial_response
 from aws_lambda_powertools.utilities.data_classes.dynamo_db_stream_event import DynamoDBRecord
-from moto import mock_aws
 
+from aggregator.test.aggregator_fixtures import moto_aggregates_with_dedupe
 from aggregator.test.test_removal_run import _item, _raw, _rows
 from shared.data_version import BatchBump
 from shared.test.moto_tables import create_pk_sk_table
@@ -41,12 +41,7 @@ def _keys_only(raw: dict) -> dict:
 
 @pytest.fixture
 def aggregates():
-    with mock_aws():
-        resource = boto3.resource('dynamodb', region_name='us-east-1')
-        resource.create_table(
-            TableName=DEDUPE, KeySchema=[{'AttributeName': 'id', 'KeyType': 'HASH'}],
-            AttributeDefinitions=[{'AttributeName': 'id', 'AttributeType': 'S'}], BillingMode='PAY_PER_REQUEST')
-        yield create_pk_sk_table('agg-workspaces', resource)
+    yield from moto_aggregates_with_dedupe('agg-workspaces', DEDUPE)
 
 
 def _apply(table, records: list[dict], *, coalesce: bool = True, dedupe: str = '',

@@ -2241,9 +2241,17 @@ link's id.
   insert carrying one included); a new image without one, such as an application's whole-item put, is never
   skipped. A REMOVE record is never skipped, whoever deleted the item. A later write by anyone else leaves
   `migrated_at` as it was, so it is seen as any write is, though the attributes stay on the item. M1 refuses while a
-  consumer does not skip so (the agents' new-review triggers among them): declared since 7.317.00
-  (`stream_consumers_skip`, refusing until the slice that teaches the consumers; a test holds it to the code, where
-  no consumer reads `migrated_at` yet). The aggregator counts none of the copy
+  consumer does not skip so (the agents' new-review triggers among them). **Built (M2a, 7.318.00):** the rule is
+  `shared/migration_writes.py` `is_migration_write`, the one place `migrated_at` is named; the aggregator, the one
+  DynamoDB stream consumer (the feedback table's stream), skips such a record on its one-record path and keeps it
+  out of a joint run, counted (`AggregatorMigrationWritesSkipped`); the agents' new-review triggers read on a
+  schedule, not from the stream. M1 judges it from the checkout (`stream_consumers_skip`, declared in 7.317.00: the
+  rule run on stand-in records), and a test holds the marker to that one module and the stream to that one consumer.
+  **Two rules for later slices:** an application that copies a feedback item whole to a new key (a share between
+  workspaces, phase 5) must drop `migrated_at` from the copy, or the aggregator skips it; and since a skipped
+  record moves no `data_version`, M3 must bump default's (`WS#{d}#METRIC#meta`) when writes open, after the
+  counters' rebuild (which bumps nothing), so no cached read of default survives the open.
+  The aggregator counts none of the copy
   anyway (default is not active until the mark; the counters are rebuilt, [the table](#what-moves-the-row-families)).
 - **Whose item it is.** Default's item counts as the migration's own only while its digest equals the digest the
   migration recorded when it wrote it (a digest per item, in its checkpoint records); an item whose digest differs,
