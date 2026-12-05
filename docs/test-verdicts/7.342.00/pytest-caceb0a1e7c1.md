@@ -1,12 +1,12 @@
 ---
 item: 7.342.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_settings.py::test_a_rerun_finds_the_transformed_copy_already_there
-digest: 3bdb23755b0df1d2868d3103b46336bf91188d77be3ad383600c6ae7febb59c2
+digest: 427259a57668be36a8893a480ba8937f356195cfe1112e1d6b1bbbc18b210c2f
 verdict: ACCEPT
-evaluator: voc-eval/233
+evaluator: voc-eval/235
 author: voc-mp-d/author
-sha: 4346cfeed
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: 4040f1ff3
+tree: 193798f9e6ea8aad4b644ba75d13052c48cdb041
 checks:
   tests_item: true
   real_path: true
@@ -60,7 +60,7 @@ E     Left contains 2 more items:
 E     {'listed': 0, 'listed_already': 0}
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_settings.py::test_a_rerun_finds_the_transformed_copy_already_there
-========================= 1 failed, 1 warning in 0.76s =========================
+========================= 1 failed, 1 warning in 0.73s =========================
 ```
 
 ## Green
@@ -70,19 +70,19 @@ After `migration_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_settings.py .          [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_settings.py .          [100%]
-========================= 1 passed, 1 warning in 0.71s =========================
+========================= 1 passed, 1 warning in 0.78s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_settings.py .          [100%]
-========================= 1 passed, 1 warning in 0.76s =========================
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_settings.py .          [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/233 on voc-lead's train 4 as 7.342.00 (at 4346cfeed, tree 4034be68), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/235 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 4040f1ff3): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.

@@ -1,12 +1,12 @@
 ---
 item: 7.342.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_settings.py::test_a_radar_field_that_names_nothing_is_copied_as_a_workspace_would_accept_it[none]
-digest: 3bdb23755b0df1d2868d3103b46336bf91188d77be3ad383600c6ae7febb59c2
+digest: 427259a57668be36a8893a480ba8937f356195cfe1112e1d6b1bbbc18b210c2f
 verdict: ACCEPT
-evaluator: voc-eval/233
+evaluator: voc-eval/235
 author: voc-mp-d/author
-sha: 4346cfeed
-tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+sha: 4040f1ff3
+tree: 193798f9e6ea8aad4b644ba75d13052c48cdb041
 checks:
   tests_item: true
   real_path: true
@@ -30,21 +30,21 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-A copy step that ends with its walk done reports its outcome as a dry run's (`would_copy`), not `copied`. (A break of the rule itself, a blank Radar field refused, crashes this test with a KeyError on `report['outcome']`: voc-mp-d's nit.)
+A profile with a Radar field that names nothing is refused (any `radar_brand` key refuses), not copied as a workspace would accept it.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -644,7 +644,7 @@
-             return stopped_at(reason=stopped.reason, family=stopped.family)
-         pages += 1
-         if after is None:
--            return report(m1.READY, outcome=COPIED, workspace_id=ws, families=_shown(families), pages=pages,
-+            return report(m1.READY, outcome=WOULD_COPY, workspace_id=ws, families=_shown(families), pages=pages,
-                           **lock.shown())
-         cursor = after
-     return report(m1.READY, outcome=MORE_PAGES, workspace_id=ws, families=_shown(families), pages=pages,
+@@ -491,7 +491,7 @@
+     profiles = [{name: value for name, value in profile.items() if name not in WINDOW_FIELDS} for profile in found]
+     # The workspace's own rule, as its save applies it (shared/source_profiles.py): with the windows left out, only
+     # a Radar brand or Radar domains that are set can still fail it.
+-    if workspace_profiles_problem(profiles) is not None:
++    if workspace_profiles_problem(profiles) is not None or any('radar_brand' in p for p in profiles):
+         raise copier.ItemRefused('settings', RADAR_SOURCE_PROFILE)
+     listed = {'sources': profiles} if 'sources' in item else {}  # a row with no list keeps none: never one added
+     if stored is not None:
 ```
 
 ## Red
@@ -53,12 +53,12 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_settings.py F          [100%]
 voc-datalake/lambda/shared/test/test_migrate_copy_settings.py:110: in test_a_radar_field_that_names_nothing_is_copied_as_a_workspace_would_accept_it
-E   AssertionError: assert ('ready', 'would_copy') == ('ready', 'copied')
+E   AssertionError: assert ('refused', None) == ('ready', 'copied')
 E     
-E     At index 1 diff: 'would_copy' != 'copied'
+E     At index 0 diff: 'refused' != 'ready'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_settings.py::test_a_radar_field_that_names_nothing_is_copied_as_a_workspace_would_accept_it[none]
-========================= 1 failed, 1 warning in 0.69s =========================
+========================= 1 failed, 1 warning in 0.81s =========================
 ```
 
 ## Green
@@ -74,13 +74,13 @@ voc-datalake/lambda/shared/test/test_migrate_copy_settings.py .          [100%]
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_settings.py .          [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+========================= 1 passed, 1 warning in 0.69s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_settings.py .          [100%]
-========================= 1 passed, 1 warning in 0.66s =========================
+========================= 1 passed, 1 warning in 0.71s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_settings.py .          [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/233 on voc-lead's train 4 as 7.342.00 (at 4346cfeed, tree 4034be68), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/235 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 4040f1ff3): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.

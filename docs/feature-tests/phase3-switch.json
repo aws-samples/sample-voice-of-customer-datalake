@@ -23105,9 +23105,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_migrate_copy_settings.py::test_each_workspace_kind_is_copied_and_the_deployment_kinds_stay",
           "written_by": "voc-mp-d/author",
-          "accepted_by": "voc-eval/233",
-          "accepted_at": "4346cfeed",
-          "digest": "3bdb23755b0df1d2868d3103b46336bf91188d77be3ad383600c6ae7febb59c2",
+          "accepted_by": "voc-eval/235",
+          "accepted_at": "4040f1ff3",
+          "digest": "427259a57668be36a8893a480ba8937f356195cfe1112e1d6b1bbbc18b210c2f",
           "verdict": "docs/test-verdicts/7.342.00/pytest-d59d63eed604.md",
           "rejections": []
         },
@@ -23115,9 +23115,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_migrate_copy_settings.py::test_sources_is_copied_without_window_fields_and_with_default_pii_allow_when_absent",
           "written_by": "voc-mp-d/author",
-          "accepted_by": "voc-eval/233",
-          "accepted_at": "4346cfeed",
-          "digest": "3bdb23755b0df1d2868d3103b46336bf91188d77be3ad383600c6ae7febb59c2",
+          "accepted_by": "voc-eval/235",
+          "accepted_at": "4040f1ff3",
+          "digest": "427259a57668be36a8893a480ba8937f356195cfe1112e1d6b1bbbc18b210c2f",
           "verdict": "docs/test-verdicts/7.342.00/pytest-c3ceb01bccaf.md",
           "rejections": []
         },
@@ -23125,9 +23125,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_migrate_copy_settings.py::test_a_stored_default_pii_is_kept_as_it_is_with_its_own_setter[redact]",
           "written_by": "voc-mp-d/author",
-          "accepted_by": "voc-eval/233",
-          "accepted_at": "4346cfeed",
-          "digest": "3bdb23755b0df1d2868d3103b46336bf91188d77be3ad383600c6ae7febb59c2",
+          "accepted_by": "voc-eval/235",
+          "accepted_at": "4040f1ff3",
+          "digest": "427259a57668be36a8893a480ba8937f356195cfe1112e1d6b1bbbc18b210c2f",
           "verdict": "docs/test-verdicts/7.342.00/pytest-1fd4a23a76eb.md",
           "rejections": []
         },
@@ -23135,9 +23135,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_migrate_copy_settings.py::test_a_sources_row_a_workspace_refuses_stops_the_step_by_name[a-radar-brand]",
           "written_by": "voc-mp-d/author",
-          "accepted_by": "voc-eval/233",
-          "accepted_at": "4346cfeed",
-          "digest": "3bdb23755b0df1d2868d3103b46336bf91188d77be3ad383600c6ae7febb59c2",
+          "accepted_by": "voc-eval/235",
+          "accepted_at": "4040f1ff3",
+          "digest": "427259a57668be36a8893a480ba8937f356195cfe1112e1d6b1bbbc18b210c2f",
           "verdict": "docs/test-verdicts/7.342.00/pytest-e59c9f19cd06.md",
           "rejections": []
         },
@@ -23145,9 +23145,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_migrate_copy_settings.py::test_a_radar_field_that_names_nothing_is_copied_as_a_workspace_would_accept_it[none]",
           "written_by": "voc-mp-d/author",
-          "accepted_by": "voc-eval/233",
-          "accepted_at": "4346cfeed",
-          "digest": "3bdb23755b0df1d2868d3103b46336bf91188d77be3ad383600c6ae7febb59c2",
+          "accepted_by": "voc-eval/235",
+          "accepted_at": "4040f1ff3",
+          "digest": "427259a57668be36a8893a480ba8937f356195cfe1112e1d6b1bbbc18b210c2f",
           "verdict": "docs/test-verdicts/7.342.00/pytest-f120b2a55bb3.md",
           "rejections": []
         },
@@ -23155,9 +23155,9 @@
           "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_migrate_copy_settings.py::test_a_rerun_finds_the_transformed_copy_already_there",
           "written_by": "voc-mp-d/author",
-          "accepted_by": "voc-eval/233",
-          "accepted_at": "4346cfeed",
-          "digest": "3bdb23755b0df1d2868d3103b46336bf91188d77be3ad383600c6ae7febb59c2",
+          "accepted_by": "voc-eval/235",
+          "accepted_at": "4040f1ff3",
+          "digest": "427259a57668be36a8893a480ba8937f356195cfe1112e1d6b1bbbc18b210c2f",
           "verdict": "docs/test-verdicts/7.342.00/pytest-caceb0a1e7c1.md",
           "rejections": []
         },
@@ -24174,8 +24174,8 @@
           "file": "voc-datalake/frontend/src/pages/Settings/RadarBrandsEditor.test.tsx",
           "name": "RadarBrandsEditor removing a brand > in a workspace, says the save is refused while a source still names the brand",
           "written_by": "voc-mp-h",
-          "accepted_by": "voc-eval/234",
-          "accepted_at": "9b4c9ecb6",
+          "accepted_by": "voc-eval/235",
+          "accepted_at": "4040f1ff3",
           "digest": "f59828f3121134e286a54e60604d6191fd540506e789e24519ad1f50457d33af",
           "verdict": "docs/test-verdicts/7.349.00/vitest-312e9a8a8119.md",
           "rejections": []
@@ -24187,8 +24187,8 @@
           "spec": "voc-datalake/frontend/e2e/tests/radar-workspace-brands.spec.ts",
           "title": "Radar brands in a workspace: a source names only its own list > in acme, removing a brand a saved scraper names is refused with the server's words; once no source names it, it goes",
           "written_by": "voc-mp-h",
-          "accepted_by": "voc-eval/234",
-          "accepted_at": "9b4c9ecb6",
+          "accepted_by": "voc-eval/235",
+          "accepted_at": "4040f1ff3",
           "digest": "4e6b8af536cacf087384dadf6c937a86a9c980f5c48b38f9343942e337483b9a",
           "verdict": "docs/test-verdicts/7.349.00/playwright-6c95b5e6276a.md",
           "rejections": []
@@ -24215,8 +24215,8 @@
         "kind": "no-behaviour",
         "reason": "Docstrings and test-only changes (train 4's follow-ups for the migration lock's docstrings, and the settings copy's tests' .get reads), plus the versions and the CDK baseline's hashes: nothing a route, page, job or stored row does changes, and no test of a behaviour moves (voc-eval, 18:15).",
         "proposed_by": "voc-lead-3h/b4wland",
-        "reviewed_by": null,
-        "reviewed_at": null
+        "reviewed_by": "voc-eval/235",
+        "reviewed_at": "4040f1ff3"
       }
     }
   ]
