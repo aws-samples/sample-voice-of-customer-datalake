@@ -30,8 +30,9 @@ Node.js runs what, and two moderate dependency findings are fixed.
 
 - **`npm run dev` on Windows** failed with `spawn EINVAL`: it started npm with no shell, which Node refuses there since
   its fix for CVE-2024-27980. Under `npm run` it now starts npm's own command-line script with the running Node and
-  no shell, on every platform; started directly on Windows, it runs `npm.cmd` as one quoted command line and refuses
-  an argument holding a `cmd.exe` metacharacter.
+  no shell, on every platform; started directly on Windows, it runs `npm.cmd` as one quoted command line (the
+  backslashes that end a quoted argument doubled, so an argument `C:\a b\` keeps its closing quote) and refuses
+  an argument holding a `cmd.exe` metacharacter or a line end.
 
 ### Security
 
