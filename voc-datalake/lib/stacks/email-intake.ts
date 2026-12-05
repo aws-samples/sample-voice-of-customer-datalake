@@ -42,6 +42,8 @@ import { EMAIL_INTAKE_LAYER_DIR, dependencyLayer } from '../utils/dependency-lay
 import { grantClaudeModels } from '../utils/claude-model-grant';
 import { PII_REDACTION_ENV, piiDetectionStatement } from '../utils/pii-redaction';
 import { appVersion } from '../utils/connector-version';
+import { grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
+import { grantKeyScopedWrites } from '../utils/table-write-grants';
 
 /** `inbound/` and `inbound-raw/` keep an email this many days (plan Q6, option a). */
 export const INBOUND_RETENTION_DAYS = 90;
@@ -58,6 +60,11 @@ const INBOUND_PREFIX = 'inbound/';
 const INBOUND_RAW_PREFIX = 'inbound-raw/';
 /** The email source's folder in the raw lake (its source id, `email_intake`, so a whole-source erasure sweeps it). */
 const RAW_EMAIL_PREFIX = 'raw/email_intake/';
+/** A workspace's watermark directory rows in voc-aggregates (E2, lambda/shared/ws_repo.py watermark_directory_key): its
+ *  hard delete's way to its email dedupe rows. */
+export const WATERMARK_DIRECTORY_PARTITION = 'WS#*#WATERMARK_KEYS';
+/** A workspace's raw copy of its email (E2, shared/raw_copy.py RawTarget with a scope): ws/{ws}/raw/email_intake/. */
+export const WORKSPACE_RAW_EMAIL_PREFIX = 'ws/*/raw/email_intake/';
 const HANDLER = 'email_intake/handler.lambda_handler';
 /**
  * This bundle's own excludes, after the shared lists: re-include its tree (the shared list drops
@@ -96,6 +103,8 @@ export interface EmailIntakeProps {
   readonly rawDataBucket: s3.IBucket;
   readonly watermarksTable: dynamodb.ITable;
   readonly aggregatesTable: dynamodb.ITable;
+  /** voc-workspaces: a claiming workspace's META status only (E2; the claim is in voc-aggregates). */
+  readonly workspacesTable: dynamodb.ITable;
   readonly processingQueue: sqs.IQueue;
   readonly layer: lambda.ILayerVersion;
   readonly denyInsecureTransport: (queue: sqs.Queue) => void;
@@ -193,6 +202,14 @@ function intakeRole(scope: Construct, props: EmailIntakeProps, bucket: s3.Bucket
   props.kmsKey.grantEncryptDecrypt(role);
   // The raw-lake copy (write-once, only when the email source permits one): put under its own prefix only.
   props.rawDataBucket.grantPut(role, `${RAW_EMAIL_PREFIX}*`);
+  // (E2) a workspace's email: its raw copy under its own ws/{ws}/raw/email_intake/ (write-once, by its own profile)
+  props.rawDataBucket.grantPut(role, `${WORKSPACE_RAW_EMAIL_PREFIX}*`);
+  // (E2) the claiming workspace's META status (the stack's status read, held to the key and status attributes):
+  // nothing else of voc-workspaces. The claim itself (EMAIL_INBOX#{local}, lib/utils/inbox-claims.ts) is read with
+  // the GetItem on voc-aggregates below.
+  grantWorkspaceStatusRead(role, props.workspacesTable);
+  // (E2) a workspace's dedupe row is listed first in its watermark directory (a PutItem held to that partition)
+  grantKeyScopedWrites(props.aggregatesTable, role, ['PutItem'], [WATERMARK_DIRECTORY_PARTITION]);
   props.watermarksTable.grant(role, 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem');
   // Caps row, the day's counters, the source profiles and the model picker's settings.
   props.aggregatesTable.grant(role, 'dynamodb:GetItem', 'dynamodb:UpdateItem');
@@ -226,6 +243,8 @@ function intakeFunction(scope: Construct, props: EmailIntakeProps, bucket: s3.Bu
     environment: {
       WATERMARKS_TABLE: props.watermarksTable.tableName,
       AGGREGATES_TABLE: props.aggregatesTable.tableName,
+      // (E2) a claiming workspace's status (lambda/email_intake/handler.py)
+      WORKSPACES_TABLE: props.workspacesTable.tableName,
       INBOUND_BUCKET: bucket.bucketName,
       PROCESSING_QUEUE_URL: props.processingQueue.queueUrl,
       INTAKE_QUEUE_URL: queue.queueUrl,

@@ -212,7 +212,7 @@ export class VocIngestionStack extends VocStack {
     });
 
     // The email inbox: only with -c inboundEmailDomain (docs/email-intake.md)
-    this.createEmailInbox({ watermarksTable, aggregatesTable, accessLogsBucket, rawDataBucket, kmsKey, layer: dependenciesLayer });
+    this.createEmailInbox({ watermarksTable, aggregatesTable, workspacesTable, accessLogsBucket, rawDataBucket, kmsKey, layer: dependenciesLayer });
 
     // Expose secrets ARN for other stacks
     this.secretsArn = apiSecrets.secretArn;
@@ -239,7 +239,7 @@ export class VocIngestionStack extends VocStack {
   }
 
   private createEmailInbox(deps: {
-    watermarksTable: dynamodb.Table; aggregatesTable: dynamodb.Table; accessLogsBucket: s3.Bucket;
+    watermarksTable: dynamodb.Table; aggregatesTable: dynamodb.Table; workspacesTable: dynamodb.ITable; accessLogsBucket: s3.Bucket;
     rawDataBucket: s3.Bucket; kmsKey: kms.Key; layer: lambda.LayerVersion;
   }): void {
     const config = inboundEmailConfig(this.node);

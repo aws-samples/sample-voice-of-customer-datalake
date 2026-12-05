@@ -11,9 +11,9 @@ message is retried by SQS and lands in the DLQ; it is never stored in
 A key missing from a cached list is looked up once more against a fresh read
 before it is refused, so a brand added a moment ago is not dead-lettered.
 
-Each workspace's list is its own (``scope``; shared/radar_keys.py), cached apart from the
-deployment's and from every other workspace's. The processor passes no scope yet (the
-phase-2 cut-over wires it).
+Each workspace's list is its own (``label``'s ``workspace``, keyword-only since 7.305.00;
+shared/radar_keys.py), cached apart from the deployment's and from every other workspace's. The
+processor names the deployment (``workspace=None``) until Radar's brand claims in a workspace (R1).
 """
 
 from __future__ import annotations

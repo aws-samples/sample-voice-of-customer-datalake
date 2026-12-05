@@ -18,6 +18,121 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.331.00] - 2026-12-05
+
+Phase 3's switch, email intake per workspace, part 2 (E2; plumbing): **the email intake worker routes an email to the
+workspace whose inbox claims its address** (the owner's 2026-12-04 per-workspace isolation; E2's question decided by
+voc-mp-b under the owner's standing word, voc-lead.md 00:3x: a directory row beside each dedupe row), on E1's
+redesigned claim (7.319.00).
+
+### Added
+
+- **Routing** (`lambda/email_intake/intake.py` `targets`, `shared/workspace_routing.py` `route_inbox`): each recipient
+  local part at the inbound domain that a workspace claims (`EMAIL_INBOX#{local}` in voc-aggregates, E1; read by
+  `claimed_by`, then the workspace's META status in voc-workspaces, as a room vote's route) is that workspace's while it is
+  active and its settings row reads `address_enabled` (both, never one alone); the email is decided for each such
+  workspace, at most `MAX_WORKSPACES_PER_EMAIL` (5, the rest logged), each on its own. The deployment's aliases (never
+  routed, even if claimed) and a local part no workspace claims are the deployment's, as before; an email naming both
+  is decided for each. An address that is off, or a workspace that is not active, decides nothing (`no_inbox`) and
+  never sends the email to the deployment. Without voc-workspaces (`WORKSPACES_TABLE` unset) every email is the
+  deployment's. Every target is decided before a deferral or an error is raised (one's spent cap or failure never
+  holds back another's decision); each target that deferred counts its own `deferred` (`DeferredError.states`), and
+  when the email comes back every target already decided is a duplicate (its message marked), never decided twice. The
+  deployment's channel is never a workspace's address.
+- **A workspace's own state** (`email_intake/state.py` `IntakeState(workspace=)`, `in_workspace`): its dedupe rows
+  `WS#{ws}#email_intake#…` in voc-watermarks and its caps, counters and model budget in voc-aggregates (E1's keys),
+  every call through the layer (`ws_table`); before each dedupe row its directory row (`WS#{ws}#WATERMARK_KEYS` /
+  `email_intake#…`, `ws_repo.watermark_directory_key`), expiring `DIRECTORY_MARGIN` (3 days) after its row, so the
+  workspace's hard delete finds and deletes every one. The deployment's rows are as before.
+- **Queued for the workspace**: the policy is the workspace's own profile (`policy_message(scope)`), the message
+  stamped through `workspace_payload` from the stored claim, so the processor stores it in the workspace
+  (`message_scope`); its channel is the workspace's address. Its raw copy goes under `ws/{ws}/raw/email_intake/` by
+  its own profile (`raw_keep.keep_raw(scope=)`).
+- `lambda/email_intake/state.py` `IntakeState.routed_inbox` (the claim read in the invocation's voc-aggregates).
+- **IAM** (`lib/stacks/email-intake.ts`): the worker gets `WORKSPACES_TABLE` and the stack's status read of a
+  workspace's META, nothing else of voc-workspaces (the claim is read with its GetItem on voc-aggregates), PutItem on
+  voc-aggregates' `WS#*#WATERMARK_KEYS` only (its directory rows), and puts under `ws/*/raw/email_intake/` in the raw
+  lake; cdk-nag's acknowledgement of `ws/{one id}/raw/email_intake/*` (158 to 159).
+- `api/settings_handler.py` `_address_on`: off while the inbox is not deployed (E1's commit review: GET said on with
+  `address: null`, and a caps-only save asked for an address).
+- `lib/stacks/ingestion-stack.ts`'s `createEmailInbox` call on one line (the file's 400-line limit).
+- docs/email-intake.md "In a workspace"; docs/multi-workspace.md's "Email intake per workspace" and row.
+- 7.305.00's two docstring nits (voc-lead's landing): `shared/radar_routing.py` and `shared/radar_keys.py` name
+  their scope `workspace`, and the processor's brand labels the deployment's until R1.
+
+### Upgrade notes
+
+- **Deploy the ingestion stack, the API stack and VocProcessingStack** (the worker's environment and grants; the
+  settings Lambda's code). No email reaches a workspace until its admins
+  turn its address on (E1), which needs the projects seam (the flip).
+
+### Tests
+
+- `lambda/email_intake/test/test_workspace_inboxes.py` (new):
+  `test_an_email_to_a_workspaces_address_is_queued_for_that_workspace_only`,
+  `test_an_email_to_the_deployments_alias_is_the_deployments_as_before`,
+  `test_an_unclaimed_local_part_is_the_deployments_as_before`,
+  `test_an_email_to_a_workspace_and_the_deployment_is_decided_for_each`,
+  `test_an_address_that_is_off_decides_nothing_and_never_reaches_the_deployment`,
+  `test_a_workspace_that_is_not_active_decides_nothing`, `test_without_voc_workspaces_every_email_is_the_deployments`,
+  `test_a_workspaces_dedupe_rows_are_its_own_and_listed_for_its_delete`,
+  `test_the_same_email_again_is_a_duplicate_in_the_workspace_and_new_to_another`,
+  `test_a_workspaces_caps_and_counters_are_its_own`, `test_at_most_five_workspaces_are_decided_for_one_email`,
+  `test_a_workspaces_state_refuses_a_key_outside_it`,
+  `test_a_workspaces_raw_copy_is_under_its_own_prefix_by_its_own_profile`,
+  `test_a_deployment_alias_never_routes_to_a_workspace_even_if_claimed`,
+  `test_a_workspaces_channel_is_its_own_address_beside_the_deployments`,
+  `test_a_spent_deployment_cap_never_holds_back_a_workspaces_email`,
+  `test_a_workspaces_deferral_is_counted_on_its_own_counters`,
+  `test_a_target_decided_before_an_interruption_is_never_decided_twice`,
+  `test_one_targets_error_lets_the_others_be_decided_then_raises`,
+  `test_the_deployments_channel_is_never_a_workspaces_address`.
+- `lib/stacks/email-intake-workspaces.test.ts` (new): the worker's `WORKSPACES_TABLE`, no claim partition read on
+  voc-workspaces, its `WS#*#WATERMARK_KEYS` PutItem, its raw prefix.
+- `lambda/shared/test/test_inbox_routing.py` (new):
+  `test_an_active_workspaces_claim_routes_to_it_reading_the_claim_in_the_aggregates`,
+  `test_no_claim_is_the_deployments_and_reads_no_status`, `test_a_claim_that_routes_nowhere_is_unroutable` (3 cases: not a workspace id, not active, deleted).
+- `lambda/api/test/test_email_inbox_not_deployed.py` (new): `test_the_address_is_on_when_deployed_with_its_row_and_claim`,
+  `test_the_address_is_off_without_the_inbox_even_with_its_row_and_claim`.
+- **Changed**: `shared/test/test_ws_raw_access.py` (email_intake/handler.py's `Table` 2 to 3: voc-workspaces, its
+  status read through `route_inbox` only); `lib/nag-suppressions.test.ts` (158 to 159).
+- Each of 30 rules is reddened by a one-part break: 8 of the redesign (the claim read in voc-workspaces; the status
+  unread; any id routed; a claim taken as none; the state's own aggregates unused; the address on without the inbox;
+  a claim read on voc-workspaces by IAM; the nag count) and E2's 22 (queued without its workspace; an address that is off routed; an
+  unroutable claim sending the email to the deployment; `route_inbox` ignoring the workspace's status; an unclaimed
+  local part dropped; a deployment alias not the deployment's; no cap on workspaces; routing without voc-workspaces; a
+  workspace's channel the deployment's; its dedupe rows the deployment's; no directory rows; the deployment's caps in
+  a workspace; the deployment's counters in a workspace; its raw copy the deployment's; the deployment's profile for
+  its copy; one target's deferral holding back the rest; a workspace's deferral counted on the deployment's; a key
+  outside the workspace taken; a decided target decided again; one target's error holding back the rest; a workspace's
+  address the deployment's channel; the directory row not outliving its row), bytecode off. The worker's other tests,
+  the raw-access guard, the routing and layer tests and the CDK tests pass.
+- No e2e: no email reaches a workspace with the projects' switch off; the live check comes with the flip's live pass.
+
+### Open
+
+- A workspace's address in Bcc, or one a list rewrote out of To, is not visible in the stored message (SES writes no
+  envelope recipients into it): that email is the deployment's. Deferred (review round 1, should-fix): route on SES's
+  envelope recipients (a receipt-rule SNS or Lambda action) before a workspace's address is opened for people.
+- The inbound spool (`inbound/`, `inbound-raw/`, the attachments' copy) stays the deployment's bucket prefix for a
+  workspace's email too, expiring after its retention as before; the workspace's raw lake copy and its item are its
+  own.
+- A parse-level drop (too large, unparseable, spam, no text) is counted on the deployment's counters: it happens
+  before the recipients are read.
+
+### Tenet check
+
+- **Advanced:** D8 (a workspace's email lands in its own data, on its own state, never the deployment's or another's);
+  D5 (its dedupe rows are listed for its hard delete, no TTL-only gap).
+- **Trust:** the worker reads a META's status of voc-workspaces only, the claim in voc-aggregates; a workspace's rows go through the
+  layer; an address that is off never leaks its mail to the deployment. Tenet 6's gap row names the worker's
+  `ws/*/raw/email_intake/*` put and `WS#*#WATERMARK_KEYS` writes, which only the code keeps to the claiming workspace.
+- **Scale:** one consistent GetItem of the claim, one of META and one of the settings row per workspace recipient; one
+  more PutItem per workspace dedupe row (its directory row); bounded by five workspaces an email and each workspace's
+  daily cap.
+- 1-5, 7, D1-D4, D6, D7 untouched.
+- **What it is not:** no change to the deployment's email, no page change, nothing with the projects' switch off.
+
 ## [7.330.00] - 2026-12-05
 
 Tests only: **7.309.00's first run, end to end on the dev mock.** The dev mock can answer as a deployment born on

@@ -13,7 +13,11 @@ wrote in ``voc-workspaces``, never from what the caller sent (a header, a body o
 * a room vote opened in a workspace has a routing row ``VOTE#{session id}`` / ``META`` in voc-aggregates naming it
   (``workspace_id``, ``created_at``, and the session's own ``ttl``), written when the vote is opened
   (``claim_vote_route``); the ballot page's public config and submit read it first (``route_vote_id``). No row: the
-  deployment's vote, as before. It lives in voc-aggregates, beside the session it routes to, so it expires with it.
+  deployment's vote, as before. It lives in voc-aggregates, beside the session it routes to, so it expires with it;
+* a workspace inbox's address has a claim ``EMAIL_INBOX#{local}`` / ``META`` in voc-aggregates naming it
+  (``workspace_id`` alone), written and released by its admins' settings (``claim_inbox``, ``release_inbox``, E1);
+  the email intake worker reads it (``route_inbox``: ``claimed_by``, then the workspace's status, E2). No claim: the
+  deployment's mail, as before.
 
 Either way the workspace must be ``active``: a row naming a malformed, unknown or ``deleting`` workspace raises
 ``Unroutable``, which each route answers exactly as it answers an unknown id (no oracle for which workspace owns
@@ -49,9 +53,14 @@ from shared.ws_repo import (
 __all__ = [
     'RoutedWorkspace',
     'Unroutable',
+    'claim_inbox',
     'claim_lookup',
     'claim_vote_route',
+    'claimed_by',
+    'inbox_claim_key',
+    'release_inbox',
     'release_lookup',
+    'route_inbox',
     'route_public_id',
     'route_vote_id',
     'route_workspace_id',
@@ -181,6 +190,19 @@ def claimed_by(aggregates: Any, local: str) -> str | None:
     row = consistent_item(aggregates, key, ('pk', 'sk', WORKSPACE_FIELD))
     ws = (row or {}).get(WORKSPACE_FIELD)
     return ws if isinstance(ws, str) else None
+
+
+def route_inbox(aggregates: Any, local: str, workspaces: Any) -> RoutedWorkspace | None:
+    """The workspace a local part at the inbound domain is claimed by (E2): None when no workspace claims it (the
+    deployment's mail, as before), the ``RoutedWorkspace`` of an active workspace (its ``META`` status read in
+    ``workspaces``, as a room vote's route is), else ``Unroutable``. Whether its address is on is its settings row's
+    (the caller checks both, never the claim alone)."""
+    ws = claimed_by(aggregates, local)
+    if ws is None:
+        return None
+    if not is_workspace_id(ws):
+        raise Unroutable
+    return _routed(workspaces, ws)
 
 
 def release_inbox(aggregates: Any, local: str, scope: WorkspaceScope) -> None:

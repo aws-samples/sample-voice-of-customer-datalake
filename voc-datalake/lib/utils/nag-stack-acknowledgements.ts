@@ -44,6 +44,9 @@ export function acknowledgeStackFindings({ core, ingestion, processing, api }: C
       raw.arnForObjects('raw/*'), raw.arnForObjects(`${WORKSPACE_RAW_LAYER_PREFIX}*`), ingestion.s3ImportBucket.arnForObjects('*'),
       raw.arnForObjects(`${WORKSPACE_DESIGN_PREFIX}${LOGO_PREVIEW_NAME}*`),
       raw.arnForObjects(`${WORKSPACE_DESIGN_PREFIX}${DESIGN_ICONS_NAME}*`),
+      // (E2, 7.331.00) a workspace's email: the email inbox's write-once Put of its raw copy under ws/{one id}/raw/email_intake/
+      // (email-intake.ts WORKSPACE_RAW_EMAIL_PREFIX).
+      raw.arnForObjects('ws/*/raw/email_intake/*'),
     ]),
     ...rawDataPrefixSuppressions(raw, [
       'company-context/design/logo_preview_*', 'company-context/design/icons_*', 'raw/email_intake/*',

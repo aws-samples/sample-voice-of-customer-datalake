@@ -343,7 +343,10 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # index row read once a deploy (the index and partition the stack's properties name) and the marker's put.
     'lambda/custom_resources/review_registries_marker.py': (3, {'Table': 1, 'meta.client': 1}),
     'lambda/design_capture/capture_handler.py': (3, {'Table': 1}),
-    'lambda/email_intake/handler.py': (2, {'Table': 2, 'delete_object': 1}),
+    # +1 Table (E2, 7.331.00): voc-workspaces, only a claiming workspace's META status, through
+    # shared/workspace_routing.py route_inbox (the claim is read in voc-aggregates); a workspace's own rows go through
+    # ws_table (email_intake/state.py).
+    'lambda/email_intake/handler.py': (2, {'Table': 3, 'delete_object': 1}),
     'lambda/email_intake/intake.py': (2, {'copy_object': 1}),
     # The raw reader takes its root from the review's own scope (shared/raw_versions.py raw_root), no `raw/` literal.
     # Both paths since 7.13.00: a workspace's job scans and rewrites through `ws_table` (its index partitions from

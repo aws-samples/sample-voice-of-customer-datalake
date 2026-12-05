@@ -4,8 +4,8 @@ workspace's (decision 13).
 Radar is each workspace's (docs/multi-workspace.md, "Per-workspace configuration"): its scan settings and brand list
 live in the workspace's own partition, ``WS#{ws}#SETTINGS#radar`` (``config``, ``brands``), read through
 shared/workspace_config.py ``get_scoped_item`` (so a key outside the workspace never reaches DynamoDB). Without a
-workspace (``scope`` None: a request that names none, the deployment-wide data path) the deployment's
-``SETTINGS#radar``, as before. Its ``version`` row (shared/data_version.py) is each workspace's too, so a write in one
+workspace (``workspace`` None, by name since 7.305.00: a request that names none, the deployment-wide data path)
+the deployment's ``SETTINGS#radar``, as before. Its ``version`` row (shared/data_version.py) is each workspace's too, so a write in one
 workspace invalidates only its own cached Radar reads.
 
 The scan's state rows (``RADARSCAN`` ``LOCK`` and ``LAST``, ``RADARSCAN#{brand}`` ``STATE``) are each workspace's as

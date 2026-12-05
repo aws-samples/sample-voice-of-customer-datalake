@@ -2548,8 +2548,10 @@ def _inbox_view(scope: ProjectScope = DEPLOYMENT) -> dict:
 
 def _address_on(table: Any, caps_row: dict, slug: str, ws: str) -> bool:
     """A workspace's address is on only when its row says so and the claim names it: both, as the worker routes (E2),
-    the page shows and a save that leaves ``address_enabled`` out keeps."""
-    return caps_row.get(inbox.ADDRESS_ENABLED) is True and bool(slug) and claimed_by(table, slug) == ws
+    the page shows and a save that leaves ``address_enabled`` out keeps; off while the inbox is not deployed (no
+    address to answer, and a caps-only save then never asks for one: E1's commit review)."""
+    return (bool(INBOUND_EMAIL_DOMAIN) and caps_row.get(inbox.ADDRESS_ENABLED) is True and bool(slug)
+            and claimed_by(table, slug) == ws)
 
 
 def _wanted_address(body: dict, current: bool) -> bool:

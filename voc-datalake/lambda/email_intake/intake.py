@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from email.message import EmailMessage
 from email.utils import parseaddr
 from typing import Any, Final
@@ -36,9 +36,11 @@ from email_intake import compose, guards, mime, model_calls, text_cleanup
 from email_intake.raw_keep import FILTERED_REASONS, keep_raw
 from email_intake.state import IntakeState
 from shared.converse import BedrockThrottlingError
+from shared.email_intake_settings import ALIASES
 from shared.ingest_schemas import validate_message
 from shared.logging import logger
 from shared.source_policy import policy_message
+from shared.workspace_routing import RoutedWorkspace, Unroutable, workspace_payload
 
 __all__ = [
     'MAX_RAW_BYTES',
@@ -53,15 +55,19 @@ RAW_PREFIX: Final = 'inbound-raw/'
 #: An email larger than this is never read (``too_large``): the handler checks the object's size
 #: before downloading it, and the parser never sees more. SES itself stores up to 40 MB.
 MAX_RAW_BYTES: Final = 25_000_000
+#: How many workspaces one email is decided for at most (E2): the first named, in header order; the rest logged.
+MAX_WORKSPACES_PER_EMAIL: Final = 5
 _AUTH_HEADERS: Final = {'spf': 'X-SES-SPF-Verdict', 'dkim': 'X-SES-DKIM-Verdict', 'dmarc': 'X-SES-DMARC-Verdict'}
 #: A message with less own text than this, carrying a ``.eml``, is a forward-as-attachment.
 _FORWARD_NOTE_MAX_CHARS: Final = 500
 
 
 class DeferredError(Exception):
-    """Keep the email in ``inbound/`` and try again tomorrow (``reason`` says why)."""
+    """Keep the email in ``inbound/`` and try again tomorrow (``reason`` says why). ``states``: the state of each
+    target that deferred (E2: the deployment's, or a workspace's), each counting its own ``deferred``."""
 
     reason = 'deferred'
+    states: tuple[IntakeState, ...] = ()
 
 
 class BudgetSpentError(DeferredError):
@@ -87,6 +93,15 @@ class IntakeContext:
     inbox_domain: str
     #: The raw lake (``RAW_DATA_BUCKET``); '' = no raw copies.
     raw_bucket: str = ''
+    #: voc-workspaces, where a claiming workspace's status is read (E2; the claim is in voc-aggregates); None: no mail
+    #: is a workspace's.
+    workspaces: Any = None
+    #: The workspace this context decides an email for, and the local part it was addressed to (None and '': the
+    #: deployment's).
+    routed: RoutedWorkspace | None = None
+    inbox_local: str = ''
+    #: (the deployment's context) the local parts this email's workspaces were addressed at: never its channel.
+    workspace_locals: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -204,11 +219,12 @@ def _summaries(ctx: IntakeContext, subject: str, attachments: list[mime.Attachme
 
 
 def _queue(ctx: IntakeContext, message: dict[str, Any]) -> bool:
-    """Policy, schema, queue. False when the policy leaves nothing to queue."""
-    policed, _profile = policy_message(message)
+    """Policy, schema, queue. False when the policy leaves nothing to queue. A workspace's email (E2) under its own
+    profile, stamped with its workspace (``workspace_payload``, from the workspace's stored META) after the policy."""
+    policed, _profile = policy_message(message, ctx.state.workspace)
     if policed is None:
         return False
-    validated = validate_message(policed)
+    validated = validate_message(workspace_payload(policed, ctx.routed))
     body = validated.model_dump(mode='json', exclude_none=True)
     ctx.sqs.send_message(QueueUrl=ctx.queue_url, MessageBody=json.dumps(body))
     return True
@@ -322,8 +338,10 @@ def _accept(ctx: IntakeContext, prepared: _Prepared, key: str, thread_id: str, i
     parsed, content = prepared.parsed, prepared.content
     summaries = _summaries(ctx, parsed.subject, content.attachments)
     section = compose.attachments_section(content.attachments, summaries)
-    channel, feedback_type = compose.channel_and_type(
-        mime.recipient_aliases(parsed.message, ctx.inbox_domain), text_cleanup.subject_tags(parsed.subject))
+    # (a workspace's email: its own address is its channel; the deployment's: its aliases, as before)
+    aliases = ([ctx.inbox_local] if ctx.routed is not None else
+               [a for a in mime.recipient_aliases(parsed.message, ctx.inbox_domain) if a not in ctx.workspace_locals])
+    channel, feedback_type = compose.channel_and_type(aliases, text_cleanup.subject_tags(parsed.subject))
     attachments_key = _archive(ctx, key, prepared.item_id)
     item = compose.EmailItem(
         item_id=prepared.item_id, created_at=parsed.created_at, subject=parsed.subject,
@@ -333,7 +351,7 @@ def _accept(ctx: IntakeContext, prepared: _Prepared, key: str, thread_id: str, i
         is_reply=is_reply, forwarded=content.forwarded, auth=_auth_verdicts(parsed.message),
     )
     message = compose.build_message(item)
-    raw_uri = keep_raw(ctx.s3, ctx.raw_bucket, prepared.raw, prepared.item_id)
+    raw_uri = keep_raw(ctx.s3, ctx.raw_bucket, prepared.raw, prepared.item_id, scope=ctx.state.workspace)
     if raw_uri:
         message['s3_raw_uri'] = raw_uri
     if not _queue(ctx, message):
@@ -353,15 +371,96 @@ def _remember(ctx: IntakeContext, prepared: _Prepared, thread_id: str) -> None:
         ctx.state.record_forward(prepared.content_hash, prepared.item_id, prepared.content.forwarder_domain)
 
 
+def _workspace_target(ctx: IntakeContext, local: str) -> IntakeContext | bool | None:
+    """The context deciding the email for the workspace whose address ``local`` is (E2): ``False`` when no workspace
+    claims it (the deployment's, as before); ``None`` when one claims it but is not active or its address is off (the
+    email is decided for no one there, never for the deployment: it was that workspace's address)."""
+    try:
+        routed = ctx.state.routed_inbox(local, ctx.workspaces)
+    except Unroutable:
+        return None
+    if routed is None:
+        return False
+    state = ctx.state.in_workspace(routed.scope)
+    if not state.address_on():
+        return None
+    return replace(ctx, state=state, routed=routed, inbox_local=local)
+
+
+def targets(ctx: IntakeContext, aliases: list[str]) -> tuple[bool, list[IntakeContext]]:
+    """``(whether the deployment decides the email, the workspaces' contexts)``: each recipient local part that a
+    workspace claims, while active with its address on, is that workspace's (at most ``MAX_WORKSPACES_PER_EMAIL``,
+    the rest logged); one of the deployment's aliases, or one no workspace claims, is the deployment's, as before. An
+    email naming no recipient at the domain is the deployment's."""
+    if ctx.workspaces is None or not aliases:
+        return True, []
+    deployment, contexts = False, []
+    for local in aliases:
+        if local in ALIASES:
+            deployment = True
+            continue
+        target = _workspace_target(ctx, local)
+        if target is False:
+            deployment = True
+        elif isinstance(target, IntakeContext):
+            if len(contexts) < MAX_WORKSPACES_PER_EMAIL:
+                contexts.append(target)
+            else:
+                logger.warning('Email names more workspace inboxes than one email is decided for',
+                               extra={'max': MAX_WORKSPACES_PER_EMAIL})
+    return deployment, contexts
+
+
+def _decided(ctx: IntakeContext, prepared: _Prepared, key: str) -> Outcome:
+    outcome = _decide(ctx, prepared, key)
+    if outcome.status != 'accepted' and outcome.reason in FILTERED_REASONS:
+        keep_raw(ctx.s3, ctx.raw_bucket, prepared.raw, prepared.item_id, outcome.reason, scope=ctx.state.workspace)
+    return outcome
+
+
 def process_email(raw: bytes, key: str, ctx: IntakeContext) -> Outcome:
-    """Decide one email. Raises a ``DeferredError`` when it must wait for tomorrow (model budget, daily cap)."""
+    """Decide one email: for the deployment and for each workspace whose address it names (E2), each on its own
+    state, every one before any deferral or error. Raises the first error of a target (after marking every decided
+    target's message, so a retry never decides it twice), else the first ``DeferredError`` when one must wait for
+    tomorrow (model budget, daily cap): SQS brings the email back. The first accepted outcome, else the first."""
     prepared = _prepare(raw, ctx)
     if isinstance(prepared, Outcome):
         return prepared
-    outcome = _decide(ctx, prepared, key)
-    if outcome.status != 'accepted' and outcome.reason in FILTERED_REASONS:
-        keep_raw(ctx.s3, ctx.raw_bucket, raw, prepared.item_id, outcome.reason)
-    return outcome
+    deployment, workspaces = targets(ctx, mime.recipient_aliases(prepared.parsed.message, ctx.inbox_domain))
+    own = replace(ctx, workspace_locals=tuple(w.inbox_local for w in workspaces))
+    outcomes: list[Outcome] = []
+    decided: list[IntakeContext] = []
+    deferred: DeferredError | None = None
+    deferring: list[IntakeState] = []
+    failure: Exception | None = None
+    for target in ([own] if deployment else []) + workspaces:
+        # (each target on its own: one's spent cap or error never holds back another's decision; review rounds 1, 2)
+        try:
+            outcomes.append(_decided(target, prepared, key))
+            decided.append(target)
+        except DeferredError as error:
+            deferred = deferred or error
+            deferring.append(target.state)
+        except Exception as error:  # noqa: BLE001 - raised after every other target is decided
+            failure = failure or error
+    if failure is not None or deferred is not None:
+        # (the email comes back: a target already decided, whatever its outcome, is a duplicate then, never decided
+        # twice; review round 2)
+        for target in decided:
+            try:
+                target.state.mark_message(prepared.item_id)
+            except (ClientError, BotoCoreError):
+                # (the original error or deferral still goes out; the rest are still marked: final GO)
+                logger.exception('A decided target could not be marked before the email comes back')
+        if failure is not None:
+            raise failure
+        if deferred is not None:
+            deferred.states = tuple(deferring)
+            raise deferred
+    if not outcomes:
+        logger.info('Email addressed only to workspace inboxes that are off or not active: decided for no one')
+        return Outcome('dropped', 'no_inbox')
+    return next((outcome for outcome in outcomes if outcome.status == 'accepted'), outcomes[0])
 
 
 def _decide(ctx: IntakeContext, prepared: _Prepared, key: str) -> Outcome:

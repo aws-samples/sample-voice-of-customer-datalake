@@ -370,7 +370,9 @@ describe('cdk-nag acknowledgements', () => {
       // objects (`ws/{one id}/company-context/design/*`), one finding of the API stack's object acknowledgement.
       // 158 -> 160 (7.320.00, part 2b): the settings role's version delete of a workspace's reference copies
       // (`ws/{one id}/company-context/design/logo_preview_*` and `icons_*`), two findings of the same acknowledgement.
-      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 160, used: 160 });
+      // 160 -> 161 (E2, 7.331.00): the email inbox's write-once Put of a workspace's raw copy of its email,
+      // `ws/{one id}/raw/email_intake/*`, a finding of VocIngestionStack's objects' acknowledgement.
+      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 161, used: 161 });
       expect(unusedOf({ declared, used })).toStrictEqual([]);
     });
   });

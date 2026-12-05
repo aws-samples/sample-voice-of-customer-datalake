@@ -48,6 +48,9 @@ def _context() -> IntakeContext:
         queue_url=os.environ['PROCESSING_QUEUE_URL'],
         inbox_domain=os.environ.get('INBOUND_EMAIL_DOMAIN', '').strip().lower(),
         raw_bucket=os.environ.get('RAW_DATA_BUCKET', ''),
+        # (E2) a workspace inbox's status (its claim is in voc-aggregates); without the table every email is the
+        # deployment's
+        workspaces=dynamodb.Table(workspaces) if (workspaces := os.environ.get('WORKSPACES_TABLE', '')) else None,
     )
 
 
@@ -97,11 +100,14 @@ def _defer(ctx: IntakeContext, record: dict[str, Any], error: DeferredError) -> 
     if queue_url and record.get('receiptHandle'):
         ctx.sqs.change_message_visibility(QueueUrl=queue_url, ReceiptHandle=record['receiptHandle'],
                                           VisibilityTimeout=seconds_until_tomorrow())
-    ctx.state.count('deferred')
+    # (each target that deferred counts its own: a workspace's cap never bumps the deployment's counters, E2)
+    for state in error.states or (ctx.state,):
+        state.count('deferred')
     if error.reason == 'daily_cap':
         # Worth an operator's look: a mail flood, or a cap set too low for the real volume.
         metrics.add_metric(name='EmailDailyCapHit', unit='Count', value=1)
-        logger.warning('Email deferred: the overall daily cap is reached', extra={'reason': error.reason})
+        logger.warning('Email deferred: a daily cap is reached', extra={
+            'reason': error.reason, 'workspaces': sum(1 for state in error.states if state.workspace)})
         return
     logger.info('Email deferred: the daily model budget is spent', extra={'reason': error.reason})
 
