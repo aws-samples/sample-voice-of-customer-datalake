@@ -70,7 +70,15 @@ from jobs.workspace_export.agents import ENTITIES as AGENT_ENTITIES
 from jobs.workspace_export.agents import AgentsSource
 from jobs.workspace_export.agents import check_cursor as check_agents_cursor
 from jobs.workspace_export.conversations import ConversationCount, carried_state, fresh_state
-from jobs.workspace_export.entities import ENTITIES, FILE_CAP, ExportRefused, Source, encode_row, manifest
+from jobs.workspace_export.entities import (
+    ENTITIES,
+    FILE_CAP,
+    ExportRefused,
+    Source,
+    check_pins_cursor,
+    encode_row,
+    manifest,
+)
 from jobs.workspace_export.library import LibrarySource
 from jobs.workspace_export.memory import COUNTED
 from jobs.workspace_export.objects import (
@@ -244,8 +252,9 @@ class RunState:
         objects and memory-count states (a mapping or none; inside them ``ZipState`` checks its offset and entries,
         ``ObjectsState`` its counts and measured rates, and a memory count's own fields are read as before), and the
         conversations' count whole (conversations.py ``carried_state``). A project entity's cursor has its
-        ids checked (projects.py ``check_cursor``), and every key it names is checked by the workspace layer before a
-        Query is sent."""
+        ids checked (projects.py ``check_cursor``), the agents' its entries (agents.py ``check_cursor``), the
+        prototypes' pins' its form id (entities.py ``check_pins_cursor``), and every key a cursor names is checked by
+        the workspace layer before a Query is sent."""
         carried = event.get('run')
         if not isinstance(carried, Mapping):
             return cls()
@@ -272,6 +281,8 @@ class RunState:
             check_cursor(cursor)  # the ids a project entity's cursor carries (projects.py)
         if phase in AGENT_ENTITIES and isinstance(cursor, Mapping):
             check_agents_cursor(cursor)  # the entries the agents' cursor carries (agents.py, 7.80.00)
+        if phase == 'prototype_pins' and isinstance(cursor, Mapping):
+            check_pins_cursor(cursor)  # the pin form a prototype_pins cursor names (entities.py, 3h-S7)
         return cls(
             memory_exported=exported, conversations_counted=counted, projects_exported=projects,
             conversation_count=carried_state(carried.get('conversation_count'), scope),

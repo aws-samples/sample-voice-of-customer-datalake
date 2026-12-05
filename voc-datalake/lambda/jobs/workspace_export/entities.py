@@ -25,7 +25,10 @@ workspace layer (shared/ws_repo.py):
 * from voc-projects (7.62.00, jobs/workspace_export/library.py): the Documents Library's items, ``library``;
 * from voc-agents (7.80.00, jobs/workspace_export/agents.py): the workspace's agents, their pause history and its
   workflows with every saved revision, ``agents_workflows``, found through its registry, each row kind with only the
-  fields it lists.
+  fields it lists;
+* from voc-aggregates (3h-S7): ``prototype_pins``, the testers' pins (replies included) on each of the workspace's
+  prototype pin forms, ``WS#{ws}#PINS#{form}``, the forms found through their ``FORM#pf_…`` rows in its forms
+  partition (which ``feedback_forms`` exports); the pins of the deployment's prototypes are not the workspace's.
 
 The members' conversations in voc-conversations are their own: not included; only how many people have any is
 counted (7.24.00, jobs/workspace_export/conversations.py).
@@ -59,6 +62,7 @@ from shared.import_runs import DETAIL_SK, LIST_PK
 from shared.indexes import FEEDBACK_BY_DATE_INDEX, FEEDBACK_BY_DATE_POSITION
 from shared.metric_keys import APP_FEEDBACK_SENTINEL_FIELD, DAILY_TOTAL_PK, metric_partition
 from shared.onboarding import FEEDBACK_FORM_PK
+from shared.prototype_pins import AI_REPLY_FIELDS, PIN_FORM_SK_PREFIX, is_pin_form_id, pin_forms_pk, pins_pk
 from shared.retention import ERASURE_JOB_PREFIX
 from shared.ws_repo import (
     WorkspaceScope,
@@ -76,10 +80,11 @@ __all__ = ['ENTITIES', 'FILE_CAP', 'ExportRefused', 'Source', 'encode_row', 'man
 #: objects, the memory counts, the conversations' count and the completion). A checkpoint names its phase, so an entity added in any position
 #: never shifts a running export onto another: one that was past it across a deploy finishes without it (its count
 #: reads 0), one that was before it writes it. A checkpoint from before phases were named is read by the 4b order.
-#: The project entities (7.39.00) come last, after the memory's; the agents' (7.80.00) after the library's.
+#: The project entities (7.39.00) come after the memory's; the agents' (7.80.00) after the library's; the
+#: prototypes' pins (7.353.00, 3h-S7) last.
 ENTITIES: Final = ('feedback', 'plugin_configs', 'feedback_forms', 'import_runs', 'erasure_jobs', 'workspace',
                    'members', 'audit', 'plugin_config_history', *MEMORY_ENTITIES, *PROJECT_ENTITIES,
-                   'feedback_form_tests', *LIBRARY_ENTITIES, *AGENT_ENTITIES)
+                   'feedback_form_tests', *LIBRARY_ENTITIES, *AGENT_ENTITIES, 'prototype_pins')
 #: The most one JSONL file holds (before compression): a longer entity continues in its next file.
 FILE_CAP: Final = 256 * 1024 * 1024
 #: What an export never carries of a row: a hash of a person's value (it could confirm a guessed one): an erasure's
@@ -174,6 +179,10 @@ EXCLUDED: Final = {
                        'and counted in projects.secret_named_fields_refused. The check reads key names only, never '
                        'values: a secret written under an ordinary name (pasted into a document\'s text, say) is '
                        'exported as it was stored.'),
+    'pin_fields': ("prototype_pins exports only the fields it lists (any field added later stays out): never a pin's "
+                   'key (pk, sk), the ids of the replies and marks written once (reply_ids, mark_ids: idempotency '
+                   "only), nor who last moved its status by id (status_by); each reply only its id, writer's id, "
+                   "name, text and time, and for the AI's its kind, model metadata and who approved it."),
 }
 #: Why the conversations are not in the export, in every conversations note.
 _CONVERSATIONS_OWN: Final = ("The members' assistant conversations in the workspace are their own and are not "
@@ -223,6 +232,15 @@ AGENTS_NOTE: Final = (
     "A member's id (an agent's owner, who created, changed or paused it) is exported as the workspace's own "
     'collaboration data. A registry row of a kind this release does not list is skipped and counted '
     '(registry_rows_skipped). No agent run is in a workspace yet: what every agents row leaves out is in excluded.')
+#: What a reader of the prototypes' pins should know (7.353.00, 3h-S7).
+PINS_NOTE: Final = (
+    "The testers' pins on the workspace's prototypes, with their threads (prototype_pins), found through the "
+    "workspace's pin forms (their rows are in feedback_forms). A pin outlives its prototype's and its project's "
+    "delete (the workspace's own delete removes it), so a deleted project's pins are exported too. A tester's comment, "
+    "text snippet, console lines and route were cleared of email addresses when stored; a reply names its writer by "
+    "their id and username (a reply written before 7.48.00 may name them by their address), exported as the "
+    "workspace's own collaboration data. A pin form deleted from the forms page leaves its pins unreachable: they are "
+    'not in this export. What every pin leaves out is in excluded.')
 #: Where a project's product documents are (their records are in projects_documents).
 PRODUCT_DOCUMENTS_NOTE: Final = (
     "A product document's record (PRODUCT_DOC#) is in projects_documents; its upload and its extracted text are "
@@ -237,6 +255,35 @@ def _shown(entity: str, item: Mapping[str, Any]) -> dict[str, Any]:
     """``item`` as the export writes it: without what ``_DROPPED`` leaves out of ``entity``."""
     dropped = _DROPPED.get(entity, ())
     return {name: value for name, value in item.items() if name not in dropped}
+
+
+#: The fields a pin is exported with (3h-S7): what the tester wrote and where (comment, anchor, user_agent, console,
+#: screening), what it is about (form, project, document), its state and the version that addressed it, and its
+#: thread; any field added later stays out until listed here.
+PIN_FIELDS: Final = ('pin_id', 'form_id', 'project_id', 'document_id', 'status', 'flagged', 'created_at', 'updated_at',
+                     'comment', 'anchor', 'user_agent', 'console', 'screening', 'addressed_by', 'replies')
+#: A pin's sort key in its form's partition (shared/prototype_pins.py ``pin_key``): only pins are exported from it.
+_PIN_SK_PREFIX: Final = 'PIN#'
+#: The fields each reply of a pin's thread is exported with (a member's, an agent's or the AI's).
+PIN_REPLY_FIELDS: Final = ('id', 'by', 'name', 'text', 'at', *AI_REPLY_FIELDS)
+
+
+def pin_shown(item: Mapping[str, Any]) -> dict[str, Any]:
+    """A stored pin as the export writes it: only ``PIN_FIELDS``, each reply only ``PIN_REPLY_FIELDS``."""
+    shown = {name: item[name] for name in PIN_FIELDS if name in item}
+    replies = shown.get('replies')
+    if isinstance(replies, list):
+        shown['replies'] = [{name: reply[name] for name in PIN_REPLY_FIELDS if name in reply}
+                            for reply in replies if isinstance(reply, Mapping)]
+    return shown
+
+
+def check_pins_cursor(cursor: Mapping[str, Any]) -> None:
+    """A carried prototype_pins cursor names a pin form id or none (between forms); anything else is a run state no
+    release wrote, refused before its form id reaches a key (``Source._pins_page``)."""
+    form = cursor.get('form')
+    if form is not None and not is_pin_form_id(form):
+        raise ValueError('the pins cursor names no pin form')
 
 
 class ExportRefused(RuntimeError):
@@ -291,10 +338,11 @@ class Source:
     # ── One page ────────────────────────────────────────────────────────────────────────────────────────────
 
     def page(self, entity: str, cursor: Mapping[str, Any]) -> Page:
-        if entity == 'feedback':
-            return self._feedback_page(cursor)
-        if entity == 'import_runs':
-            return self._import_runs_page(cursor)
+        # The entities whose pages this class walks itself (a partition per day, per run, per pin form).
+        own = {'feedback': self._feedback_page, 'import_runs': self._import_runs_page,
+               'prototype_pins': self._pins_page}.get(entity)
+        if own is not None:
+            return own(cursor)
         if entity in MEMORY_ENTITIES:
             # Already only the fields each memory entity lists (memory.py ``FIELDS``).
             return self.memory.page(entity, cursor)
@@ -349,6 +397,35 @@ class Source:
                             {'start': key(summary, TABLE_KEY)}))
         last = last_key(page)
         return Page(rows, {'start': last} if last else None)
+
+    def _pins_page(self, cursor: Mapping[str, Any]) -> Page:
+        """The pins of the workspace's prototype pin forms (3h-S7): its pin forms one at a time from its forms
+        partition (their ``FORM#pf_…`` rows, which feedback_forms exports), each one's pins from its own partition
+        (``WS#{ws}#PINS#{form}``), a page of them at a time. The cursor names the form reached (``form``, None between
+        forms), where the forms' walk resumes (``forms_start``) and the pin after the last (``start``)."""
+        form, forms_start = cursor.get('form'), cursor.get('forms_start')
+        pin_start = cursor.get('start')
+        if not isinstance(form, str):  # None between forms; any other value is refused by check_pins_cursor
+            forms = self._aggregates.query('pk', pin_forms_pk(workspace=self.scope),
+                                           **sort_key('begins_with(#sk, :pin)', {':pin': PIN_FORM_SK_PREFIX}),
+                                           Limit=1, **start(forms_start))
+            found = items(forms)
+            if not found:
+                return Page([], None)
+            form = str(found[0]['sk']).removeprefix('FORM#')
+            forms_start, pin_start = key(found[0], TABLE_KEY), None
+            if not is_pin_form_id(form):
+                # A hand-made id that only starts like a pin form's is no pin form: skipped, as the workspace's
+                # delete and an erasure skip it (jobs/workspace_delete/sweeps.py, jobs/retention/pins.py).
+                return Page([], {'form': None, 'forms_start': forms_start, 'start': None})
+        here = {'form': form, 'forms_start': forms_start}
+        page = self._aggregates.query('pk', pins_pk(form, workspace=self.scope),
+                                      **sort_key('begins_with(#sk, :pin)', {':pin': _PIN_SK_PREFIX}),
+                                      **start(pin_start))
+        rows = [Row(pin_shown(item), {**here, 'start': key(item, TABLE_KEY)}) for item in items(page)]
+        last = last_key(page)
+        return Page(rows, {**here, 'start': last} if last else {'form': None, 'forms_start': forms_start,
+                                                                   'start': None})
 
     # ── The counts check ────────────────────────────────────────────────────────────────────────────────────
 
@@ -468,6 +545,7 @@ def manifest(*, export_id: str, scope: WorkspaceScope, workspace: Mapping[str, A
         'conversations': _conversations_section(conversations),
         'projects': _projects_section(counts, exported=projects_exported),
         'agents': {'note': AGENTS_NOTE, 'registry_rows_skipped': int(counts.get(AGENT_REGISTRY_SKIPPED, 0))},
+        'prototype_pins': {'note': PINS_NOTE},
         'not_per_workspace': {name: {'status': 'not_per_workspace', 'phase': 3, 'count': 0}
                               for name in NOT_PER_WORKSPACE},
         'not_exported': not_exported,

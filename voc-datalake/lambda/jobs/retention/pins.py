@@ -2,7 +2,8 @@
 docs/multi-workspace.md, the project plan's 3g-pin).
 
 A tester's pin on a prototype (shared/prototype_pins.py) lives in voc-aggregates, ``PINS#{form}`` / ``PIN#{pin}`` (a
-workspace's ``WS#{ws}#PINS#{form}``, which no route writes before the switch, 3h), its thread in ``replies``. Until
+workspace's ``WS#{ws}#PINS#{form}``, which the pin routes write since 3h-S7, behind the switch), its thread in
+``replies``. Until
 7.48.00 a member's reply named its writer by their username, else their address (api/projects_handler.py
 ``_pin_actor``); since then by the username, else "Team member". A reply written before may still hold the address,
 in its ``name`` (cut to ``MAX_NAME_CHARS``, as every name the API stored). The tester's own comment, console and route
@@ -20,8 +21,10 @@ conditioned on ``replies`` being as read; on success the outcome is put beside i
 ``MAX_TRIES`` times; past that, if a reply still holds the address, the job fails (``RowKeptChanging``) and an admin
 runs it again (every step is idempotent). A workspace's pins are read and written through the workspace layer
 (shared/ws_repo.py ``ws_table``), the deployment's as the table itself; the deployment's walk refuses a workspace's
-row. No workspace export carries a pin, so a change closes no workspace's exports (an operator's project bundle
-does: scripts/project_bundle/exporter.py, 3g-bundle).
+row. A workspace's export carries its pins since 7.353.00 (``prototype_pins``), so before a workspace's pin is
+changed its exports are closed (exports.py ``note_workspace``), which the ``exports`` phase then clears, as for a
+project row (project_people.py); the deployment has no export of its pins (an operator's project bundle does:
+scripts/project_bundle/exporter.py, 3g-bundle).
 
 How the pins are found, without a Scan (project_people.py walks them as parts of its own walk, and hands over with
 its cursor):
@@ -44,7 +47,7 @@ from typing import Any, Final
 
 from botocore.exceptions import ClientError
 
-from jobs.retention import workspaces
+from jobs.retention import exports, workspaces
 from jobs.retention.deidentify import MAX_TRIES, RowKeptChanging, id_page, same_name
 from shared.aws import is_conditional_check_failure
 from shared.digests import sha256_hex
@@ -163,6 +166,10 @@ class PinReplyEraser:
             replies = replies_without(current.get(REPLIES), self._value)
             if replies is None:
                 return
+            if scope is not None:
+                # Its exports copy the pin since 7.353.00 (prototype_pins): closed before the write, cleared by the
+                # ``exports`` phase, as a project row's are (project_people.py ``_erase_row``).
+                exports.note_workspace(self.run, scope, self._aggregates)
             self._record(scope, record, 'deidentifying')
             if self._write(scope, current, replies):
                 self._record(scope, f'{record}#done', 'deidentified')

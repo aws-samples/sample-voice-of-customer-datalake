@@ -18,6 +18,73 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.353.00] - 2026-12-05
+
+A workspace's export holds its prototypes' pins, and an erasure that changes a workspace's pin closes its exports
+(part 3b of slice 3h-S7 of docs/multi-workspace.md's project plan). With the seam's `RESOLVE` off, as in every
+deployment until the flip (3h-S12), no route writes a workspace pin, so the new entity is empty until either the
+flip or the `default` workspace's migration (3h-M), which moves the deployment's `FEEDBACK_FORM` and `PINS#` rows
+into `default`: from then on `default`'s export carries those pins too.
+
+### Added
+
+- **`prototype_pins` in the workspace export** (`lambda/jobs/workspace_export/entities.py`, the last entity): the
+  testers' pins, with their threads, on each of the workspace's prototype pin forms. The forms are found one at a time
+  through their `FORM#pf_…` rows in the workspace's forms partition (`WS#{ws}#FEEDBACK_FORM`, which `feedback_forms`
+  already exports; a hand-made id only shaped like a pin form's start is skipped, as the workspace delete and an
+  erasure skip it), each form's pins (`PIN#` rows only) read page by page from its own partition,
+  `WS#{ws}#PINS#{form}`, through the workspace layer. Nothing of another workspace's or of the deployment's `PINS#…` is
+  read. The cursor carries the form reached, where the forms' walk resumes and the key of the last pin written (the
+  walk resumes after it), so a hand-over
+  anywhere resumes with no pin twice and none lost. A carried cursor naming anything but a pin form id fails the export
+  as a malformed run (`check_pins_cursor`, from `handler.py` `RunState.from_event`) before its value reaches a key.
+- **Only the fields it lists** (`PIN_FIELDS`, each reply `PIN_REPLY_FIELDS`; any field added later stays out), as every
+  entity since 7.39.00: never a pin's key, the write-once `reply_ids` and `mark_ids`, nor `status_by` (who moved it, by
+  id, as a comment's `by_sub` is left out); the manifest's `excluded` says so (`pin_fields`), and its new
+  `prototype_pins.note` (`PINS_NOTE`) says what a reader should know: a pin outlives its prototype's and its project's
+  delete (the workspace's delete removes it), so a deleted project's pins are exported; the tester's text was cleared
+  of addresses when stored; a reply names its writer by id and username, one written before 7.48.00 possibly by their
+  address; a pin form deleted from the forms page leaves its pins out.
+- **Load:** one Query (Limit 1, a `begins_with` on the forms partition) per `FORM#pf_…` row and one more that finds
+  none left (so every export sends at least one), plus one Query a page of each form's pins (and one more when a
+  hand-over lands just after a form's last pin): reads of the workspace's own partitions only, inside the export's
+  existing `WS#{id}#*` grant on voc-aggregates.
+
+### Fixed
+
+- **An erasure that changes a workspace's pin closes that workspace's exports** (`lambda/jobs/retention/pins.py`
+  `PinReplyEraser.erase`, exports.py `note_workspace`, as a project row's change does): the deployment's erasure by
+  email walks every listed workspace's pins, and a reply named by the address before 7.48.00 is renamed; since the
+  export now copies pins, a completed zip would otherwise keep the address for its download window. The module's
+  "no workspace export carries a pin" is corrected.
+
+### Open
+
+- **Before the flip, with the forms page:** a workspace's pin form deleted from the forms page
+  (`api/feedback_form_handler.py` `delete_form`, no form-type refusal) leaves its `WS#{ws}#PINS#{form}` rows that the
+  export, the workspace delete and an erasure no longer reach (the deployment's 3g-pin2 gap, now in a workspace too):
+  the forms delete either removes a pin form's pins or refuses a pin form, or the walks read its `AUDIT#delete` row.
+- The drafts, the walkthrough draft and the build (jobs) in a workspace: 3h-S7's last part.
+
+### Upgrade notes
+
+- Nothing to do. An export carried over the deploy that is still in an entity before `prototype_pins` writes it
+  (empty today); one already past the entities finishes without it (count 0). Roll back only while no export runs: an
+  earlier release fails an export whose carried phase is `prototype_pins` as a malformed run (export again). The
+  template hashes in `baseline.json` change with the code and the version only.
+
+### Tests
+
+- `lambda/jobs/workspace_export/test/test_handler.py`: a workspace's pins on its pin forms are exported in order with
+  exactly the listed fields (a pin's and each reply's, an unlisted one left out) and the manifest's count, note and
+  exclusion, a form with no pins passed over, a hand-made form id and a row not a pin left out, the same form ids' pins
+  in another workspace and the deployment left out (red before the entity: none exported); with three clock checks an
+  invocation, hand-overs inside a form's pins and between forms resume with every pin once and the count four; a
+  carried cursor naming a partition, a feedback form or a number fails the export as a malformed run (red without the
+  check: the export completed).
+- `lambda/jobs/retention/test/test_pin_erasure.py`: the deployment's erasure by email that de-identifies a reply in A
+  clears A's exports and leaves B's, whose replies never name the address (red without the call: A's zip kept).
+
 ## [7.352.00] - 2026-12-05
 
 A workspace prototype's testers' pins reach that workspace (part 3a of slice 3h-S7 of docs/multi-workspace.md's

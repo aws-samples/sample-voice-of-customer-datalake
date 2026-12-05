@@ -23,6 +23,7 @@ from botocore.exceptions import ClientError
 
 from jobs.retention import deidentify, handler, pins, project_people, runs, workspaces
 from jobs.retention.test.conftest import BUCKET, PROJECTS_TABLE, erasure_rows
+from jobs.retention.test.test_export_erasure import _seed_exports
 from jobs.retention.test.test_named_workspace_erasure import _job as _named_job
 from jobs.retention.test.test_named_workspace_erasure import _job_row
 from jobs.retention.test.test_project_erasure import (
@@ -37,7 +38,7 @@ from jobs.retention.test.test_project_erasure import (
     _walk_to_the_end,
     deployment_project,
 )
-from jobs.retention.test.test_workspace_erasure import JOB_ID, WS, WS_TWO, _tombstones
+from jobs.retention.test.test_workspace_erasure import JOB_ID, WS, WS_TWO, _tombstones, _versions
 from shared import prototype_pins
 from shared.document_comments import MAX_NAME_CHARS, TEAM_MEMBER_NAME
 from shared.project_keys import project_pk
@@ -201,6 +202,21 @@ class TestTheDeploymentsErasureReachesEveryPinReply:
         assert run[runs.DEPLOYMENT_WALKED] is True
         assert runs.PINS_WALKED not in run
         assert runs.deployment_fields({**run, 'field': 'email'})[runs.PINS_WALKED] is False
+
+    def test_a_workspace_whose_pin_reply_is_changed_has_its_exports_cleared(self, aws, worker_context):
+        """A workspace's export holds its pins since 7.353.00 (``prototype_pins``): the deployment's erasure that
+        de-identifies a reply in A closes and clears A's exports; B, whose replies never name the address, keeps its."""
+        _seed(aws)
+        _put_pins(aws, f'doc_{ELSEWHERE}', B, address=OTHER)
+        _seed_exports(aws, WS)
+        _seed_exports(aws, WS_TWO)
+
+        result = _erase_by_email(aws, worker_context, REVIEWER, job_id=JOB_ID)
+
+        assert result['status'] == 'completed'
+        assert [_erased(aws, doc, A) for doc in A_DOCS] == [True, True]
+        assert _versions(aws, f'ws/{WS}/exports/') == []
+        assert _versions(aws, f'ws/{WS_TWO}/exports/') != []
 
     def test_the_pins_are_found_by_keys_and_nothing_is_scanned(self, aws, worker_context):
         _seed(aws)

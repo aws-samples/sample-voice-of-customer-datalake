@@ -7,7 +7,7 @@ import io
 import json
 import zipfile
 from datetime import timedelta
-from typing import Any
+from typing import Any, Final
 from unittest.mock import patch
 
 import pytest
@@ -143,6 +143,103 @@ def test_a_one_invocation_export_holds_every_entity_and_its_manifest(world):
     assert {'memory', 'conversations'}.isdisjoint(manifest['not_per_workspace'])
     assert 'memory' not in manifest['not_exported']
     _assert_only_this_workspaces_exports(world)
+
+
+#: The workspace's pin forms, in sort order: three pins, none, one; and a hand-made id only shaped like one's start.
+PIN_FORMS: Final = ('pf_00000000000000a1', 'pf_00000000000000a5', 'pf_00000000000000b2', 'pf_hand_made')
+#: A reply as the export writes it: the AI's, with its kind, model metadata and approver.
+AI_REPLY: Final = {'id': 'r1', 'by': 'ai', 'name': 'AI', 'text': 'Not done: needs data.', 'at': '2026-11-02T10:00:00Z',
+                   'kind': 'ai', 'llm_metadata': {'model': 'm'}, 'approved_by': {'sub': 'sub-ada', 'kind': 'user'}}
+
+
+def _pin(form_id: str, pin: str) -> dict[str, Any]:
+    """A stored pin with every field the pin routes write (its keys, the write-once id sets, who moved it), and one
+    no release lists; its replies a member's and the AI's, each with a field no release lists."""
+    return {'pk': f'WS#{WS}#PINS#{form_id}', 'sk': f'PIN#{pin}', 'pin_id': pin, 'form_id': form_id,
+            'project_id': 'proj_1', 'document_id': 'doc_1', 'status': 'addressed', 'flagged': False,
+            'created_at': '2026-11-01T10:00:00Z', 'updated_at': '2026-11-02T10:00:00Z', 'comment': f'{pin} text',
+            'anchor': {'selector': '#pay', 'route': '/checkout'}, 'user_agent': 'Browser/1', 'console': ['err'],
+            'screening': [], 'addressed_by': 'rev_2', 'status_by': 'sub-ada', 'reply_ids': {'r1'},
+            'mark_ids': {'m1'}, 'later_field': 'unlisted',
+            'replies': [{'by': 'sub-ada', 'name': 'ada', 'text': 'Thanks', 'at': '2026-11-01T11:00:00Z',
+                         'later_field': 'unlisted'}, {**AI_REPLY, 'later_field': 'unlisted'}]}
+
+
+def _seed_pins(world: World) -> None:
+    """The workspace's pin forms (``FORM#pf_…`` rows in its forms partition, 3h-S7, ``PIN_FORMS``): three pins on the
+    first, none on the second, one on the third, one on the hand-made id; a row not a pin in the first's partition;
+    and pins of the same form id in another workspace's and in the deployment's partitions."""
+    prefix = f'WS#{WS}#'
+    for form_id in PIN_FORMS:
+        world.aggregates.put_item(Item={'pk': f'{prefix}FEEDBACK_FORM', 'sk': f'FORM#{form_id}', 'form_id': form_id,
+                                        'form_type': 'prototype_pin', 'enabled': True})
+    for form_id, pin in ((PIN_FORMS[0], 'pin_1'), (PIN_FORMS[0], 'pin_2'), (PIN_FORMS[0], 'pin_3'),
+                         (PIN_FORMS[2], 'pin_4'), (PIN_FORMS[3], 'pin_hand')):
+        world.aggregates.put_item(Item=_pin(form_id, pin))
+    world.aggregates.put_item(Item={'pk': f'{prefix}PINS#{PIN_FORMS[0]}', 'sk': 'TALLY', 'pin_id': 'not_a_pin'})
+    for pk in (f'WS#{OTHER}#PINS#pf_00000000000000a1', 'PINS#pf_00000000000000a1'):
+        world.aggregates.put_item(Item={'pk': pk, 'sk': 'PIN#pin_x', 'pin_id': 'pin_x', 'comment': 'not ours'})
+
+
+def test_a_workspaces_prototype_pins_are_exported_and_never_another_scopes(world):
+    """3h-S7: each of the workspace's pin forms' pins (``WS#{ws}#PINS#{form}``), replies included, in prototype_pins,
+    each with only the fields it lists (``PIN_FIELDS``, a reply's ``PIN_REPLY_FIELDS``); a form with no pins passed
+    over, a hand-made id and a row not a pin left out; the pin forms themselves stay in feedback_forms; no pin of
+    another workspace or of the deployment."""
+    seed(world)
+    _seed_pins(world)
+    _run(world, queue(world))
+    files = _unzip(world)
+    pins = _jsonl(files, 'prototype_pins')
+    assert [(row['form_id'], row['pin_id']) for row in pins] == [
+        (PIN_FORMS[0], 'pin_1'), (PIN_FORMS[0], 'pin_2'), (PIN_FORMS[0], 'pin_3'), (PIN_FORMS[2], 'pin_4')]
+    listed = set(_pin(PIN_FORMS[0], 'pin_1')) - {'pk', 'sk', 'reply_ids', 'mark_ids', 'status_by', 'later_field'}
+    assert set(pins[0]) == listed == set(entities.PIN_FIELDS)
+    assert pins[0]['replies'] == [{'by': 'sub-ada', 'name': 'ada', 'text': 'Thanks', 'at': '2026-11-01T11:00:00Z'},
+                                  AI_REPLY]
+    assert sorted(row['form_id'] for row in _jsonl(files, 'feedback_forms')) == ['ff_1', *PIN_FORMS]
+    manifest = json.loads(files['manifest.json'])
+    assert manifest['entities']['prototype_pins']['count'] == 4
+    assert manifest['prototype_pins']['note'] == entities.PINS_NOTE
+    assert 'pin_fields' in manifest['excluded']
+
+
+def test_a_workspaces_prototype_pins_resume_across_invocations(world):
+    """Three clock checks an invocation, so hand-overs fall inside a form's pins and between forms: their cursor (the
+    form reached, where the forms' walk resumes and the pin after the last) resumes exactly, no pin twice and none
+    lost, and the count is the rows'."""
+    seed(world)
+    _seed_pins(world)
+    handed: list[dict[str, Any]] = []
+    real_invoke = world.invoke.side_effect
+
+    def keep(function_name: str, payload: dict[str, Any]) -> Any:
+        handed.append(payload)
+        return real_invoke(function_name, payload) if real_invoke else None
+
+    world.invoke.side_effect = keep
+    results = _run(world, queue(world), checks=3, limit=300)
+    assert results[-1]['status'] == 'completed', results[-1]
+    cursors = [payload['run']['cursor'] for payload in handed if payload['run'].get('phase') == 'prototype_pins']
+    # A hand-over inside a form's pins (after the second), and one between forms (past the form with no pins).
+    assert any(cursor.get('form') and cursor.get('start') for cursor in cursors), cursors
+    assert any(cursor.get('form') is None and cursor.get('forms_start') for cursor in cursors), cursors
+    files = _unzip(world)
+    pins = _jsonl(files, 'prototype_pins')
+    assert [row['pin_id'] for row in pins] == ['pin_1', 'pin_2', 'pin_3', 'pin_4']
+    assert json.loads(files['manifest.json'])['entities']['prototype_pins']['count'] == 4
+
+
+@pytest.mark.parametrize('form', ['FEEDBACK_FORM', 'ff_00000000000000a1', 7])
+def test_a_carried_pins_cursor_naming_no_pin_form_fails_the_export(world, form):
+    """A carried prototype_pins cursor whose form is not a pin form id (a partition name, another form kind, a
+    number) fails the export as a malformed run before anything is read, so no carried value names a key."""
+    seed(world)
+    _seed_pins(world)
+    run = {'generation': 0, 'phase': 'prototype_pins', 'cursor': {'form': form, 'forms_start': None, 'start': None}}
+    assert handler.handle_event({**queue(world), 'run': run}, Budget())['status'] == 'failed'
+    row = _row(world)
+    assert (row['status'], row['error']) == ('failed', handler.MALFORMED_RUN)
 
 
 def test_the_job_row_lock_and_notice_after_completion(world):
