@@ -41,7 +41,8 @@ from typing import Any, Final
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))  # shared.*, as migrate_default.py puts it
 
 from shared.migration_writes import MIGRATED_AT
-from shared.ws_repo import WorkspaceScope
+from shared.participants_keys import participants_index_key
+from shared.ws_repo import WorkspaceScope, user_context_owners_pk
 
 #: The copied item's source keys (``{'pk': …, 'sk': …}``), beside ``migrated_at``; no digest reads either.
 MIGRATED_FROM: Final = 'migrated_from'
@@ -49,7 +50,12 @@ MIGRATION_ATTRIBUTES: Final = (MIGRATED_FROM, MIGRATED_AT)
 #: Each walked table's partition attributes, the ones the copy rewrites (shared/ws_repo.py ``PARTITION_ATTRIBUTES``
 #: holds every table's at once: ``source`` is voc-watermarks' key and voc-aggregates' data). A table not listed is
 #: not copied yet (its slice lists it).
-TABLE_PARTITION_ATTRIBUTES: Final[Mapping[str, tuple[str, ...]]] = {'voc-aggregates': ('pk', 'metric_type')}
+TABLE_PARTITION_ATTRIBUTES: Final[Mapping[str, tuple[str, ...]]] = {
+    'voc-aggregates': ('pk', 'metric_type'),
+    # voc-participants (M2 #6): ``pk``, and ``gsi1pk``, the ``LISTS`` / ``PEOPLE`` partitions of its listing index
+    # (shared/participants_keys.py), so a copied list or person is found in default's own listing.
+    'voc-participants': ('pk', 'gsi1pk'),
+}
 #: The checkpoint row's sort key in default's control partition: ``MIGRATION#{table}#{step}``.
 CHECKPOINT_PREFIX: Final = 'MIGRATION#'
 #: The items one Scan page reads at most (``Limit``), so one page's digests of a family fit one record: 5,000 x 32
@@ -143,10 +149,16 @@ class Counts:
     copied: int = 0
     already: int = 0
     changed: int = 0
+    #: A family with a listing row (``LISTINGS``): its rows put new, or already there (a store's own, or an earlier
+    #: run's); counted, and shown, only for such a family.
+    lists: bool = False
+    listed: int = 0
+    listed_already: int = 0
     digests: list[str] = field(default_factory=list)
 
     def as_row(self) -> dict[str, int]:
-        return {'read': self.read, 'copied': self.copied, 'already': self.already, 'changed': self.changed}
+        row = {'read': self.read, 'copied': self.copied, 'already': self.already, 'changed': self.changed}
+        return {**row, 'listed': self.listed, 'listed_already': self.listed_already} if self.lists else row
 
 
 def _ours(there: Mapping[str, Any], copied: Mapping[str, Any]) -> bool:
@@ -200,6 +212,72 @@ def copy_page(items: Iterable[Mapping[str, Any]], table: str, family: str, ws: s
         counts.digests.append(keyed_digest(key, canonical(there)))
 
 
+Listing = Callable[[Mapping[str, Any], str, str], 'dict[str, Any] | None']
+
+
+def _listing_row(key: Mapping[str, str], item: Mapping[str, Any], at: str) -> dict[str, Any]:
+    """The store's own listing key, with the migration's two marks: ``MIGRATED_AT`` (no stream consumer wakes) and
+    ``migrated_from`` naming the source partition (the cleanup's "whose item it is": the migration's own row)."""
+    return {**key, MIGRATED_FROM: {'pk': str(item['pk'])}, MIGRATED_AT: at}
+
+
+def _objectives_listing(item: Mapping[str, Any], ws: str, at: str) -> dict[str, Any] | None:
+    """A person's objectives (``USERCTX#{sub}`` / ``config``) are listed in ``WS#{d}#USERCTX_SUBS`` / ``{sub}``, the
+    key shared/company_context.py ``put_my_context`` writes (shared/ws_repo.py ``user_context_owners_pk``)."""
+    sub = str(item['pk']).removeprefix('USERCTX#')
+    return _listing_row({'pk': user_context_owners_pk(WorkspaceScope(ws)), 'sk': sub}, item, at)
+
+
+def listing_of(table: str, family: str, item: Mapping[str, Any], ws: str) -> dict[str, Any] | None:
+    """The listing row ``item`` (a source item) gets, without the migration's marks' times; None when none."""
+    listing = LISTINGS.get((table, family))
+    return listing(item, ws, '') if listing is not None else None
+
+
+def _participants_listing(item: Mapping[str, Any], ws: str, at: str) -> dict[str, Any] | None:
+    """A list's, a person's or an address guard's partition is listed in ``WS#{d}#PARTICIPANTS``, the key
+    shared/participants_keys.py ``participants_index_key`` gives for its partition in default; the ``LISTS`` /
+    ``PEOPLE`` rows, which that index does not name (its ValueError), list nothing."""
+    scope = WorkspaceScope(ws)
+    try:
+        key = participants_index_key(scope.prefix + str(item['pk']), workspace=scope)
+    except ValueError:
+        return None
+    return _listing_row(key, item, at)
+
+
+#: A family's listing row for each item's partition (the stores' own indexes, which default's hard delete reads:
+#: jobs/workspace_delete/sweeps.py). The source item, default's id and ``at`` give the row, or None.
+LISTINGS: Final[Mapping[tuple[str, str], Listing]] = {('voc-aggregates', 'user_contexts'): _objectives_listing,
+                                                      ('voc-participants', 'participants'): _participants_listing}
+#: By table and family: a family name may have forms in more than one table (``projects``: voc-projects and a
+#: project's links in voc-participants), and a listing goes into its own store's table only.
+LISTING_FAMILIES: Final = frozenset(family for _table, family in LISTINGS)
+
+
+def list_page(items: Iterable[Mapping[str, Any]], table: str, family: str, ws: str, at: str, counts: Counts, *,
+              put_new: Callable[[Mapping[str, Any]], bool]) -> None:
+    """The page's listing rows of ``family`` (``LISTINGS``), one per partition, each put only if new: before the
+    page's items, as the stores list a partition before they write in it, so a run that stops between the two leaves
+    a listed partition with nothing in it, never a copied row default's hard delete cannot find. A taken key is
+    counted (``listed_already``), never compared nor overwritten: the store's own row, an earlier run's, or this
+    run's from an earlier page (a partition the Scan returns over two pages is listed once and counted twice), so
+    ``listed`` is the rows this run wrote and ``listed + listed_already`` no count of partitions."""
+    listing = LISTINGS.get((table, family))
+    if listing is None:
+        return
+    rows = {}
+    for item in items:
+        row = listing(item, ws, at)
+        if row is not None:
+            rows.setdefault((row['pk'], row['sk']), row)
+    for row in rows.values():
+        if put_new(row):
+            counts.listed += 1
+        else:
+            counts.listed_already += 1
+
+
 def checkpoint_key(ws: str, table: str, step: str) -> dict[str, str]:
     return {'pk': f'WS#{ws}', 'sk': f'{CHECKPOINT_PREFIX}{table}#{step}'}
 
@@ -232,7 +310,10 @@ def resumed(row: Mapping[str, Any] | None, names: Sequence[str]) -> Resumed:
         return int((found.get(name) or {}).get(field_name, 0))
 
     families = {name: Counts(read=counted(name, 'read'), copied=counted(name, 'copied'),
-                             already=counted(name, 'already'), changed=counted(name, 'changed')) for name in names}
+                             already=counted(name, 'already'), changed=counted(name, 'changed'),
+                             lists=name in LISTING_FAMILIES, listed=counted(name, 'listed'),
+                             listed_already=counted(name, 'listed_already'))
+                for name in names}
     cursor = (row or {}).get('cursor')
     return Resumed(families, dict(cursor) if cursor else None, int((row or {}).get('pages', 0)),
                    bool((row or {}).get('done')))

@@ -18,6 +18,86 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.346.00] - 2026-12-05
+
+3h-M2's copy of a person's own objectives and of the participants (#5 and #6 of the M2 split), with the listing-row
+hook the stores' indexes need. Only the operator's migration script changes; nothing deployed changes.
+
+### Added
+
+- **The copy step `objectives`** (`scripts/workspaces/migrate_copy.py` `COPY_STEPS`; voc-aggregates, the family
+  `user_contexts`): each person's `USERCTX#{sub}` / `config` under default's prefix, listed in
+  `WS#{d}#USERCTX_SUBS` / `{sub}`, as shared/company_context.py `put_my_context` lists them; a `USERCTX#` with no
+  sub refuses (`unlisted_partition`).
+- **The copy step `participants`** (voc-participants, the family `participants`): the people, their address guards,
+  the lists and their members and the listing rows, `pk` and `gsi1pk` (the `LISTS` / `PEOPLE` partitions of the
+  listing index) under default's prefix (`TABLE_PARTITION_ATTRIBUTES`). Each list's, person's and guard's partition is
+  listed in `WS#{d}#PARTICIPANTS`, by shared/participants_keys.py `participants_index_key` itself. A row whose
+  `gsi1pk` names anything but those two indexes refuses the step (`unknown_listing_index`, `COPY_TRANSFORMS`), never
+  rewritten silently, and so does a row whose partition the index cannot name (a `PERSON#` with no id:
+  `unlisted_partition`), which default's hard delete would never find; a page's rows are checked by their family's
+  rule before any of its listings or copies is written, so a refusal writes nothing. `LISTS` and `PEOPLE` stay forms
+  of the family (the code writes them as the listing index's partitions); a row keyed so is refused the same way.
+  The asks stay a blocker family (M1 refuses while one exists).
+- **A project's links to its lists and people (`PROJECT#{id}` in voc-participants) are not this step's.** Default's
+  hard delete reaches them only through voc-projects' `WS#{d}#PROJECT_IDS` registry, which no copy step writes yet, so
+  a copy of them now would leave rows (each naming who added the link) that a discard of default could not find. They
+  are now their own form of the family `projects` (the name the workspace delete gives them), copied with the
+  projects, after that step writes the registry.
+- A deployment that ever saved the participants' engagement settings or a board audience (voc-participants
+  `SETTINGS` rows, unplaced) is refused by M1 before this step can run, until those are placed.
+- **The listing-row hook** (`scripts/workspaces/migration_copy.py` `LISTINGS`, `list_page`), in the shape agreed with
+  voc-mp-j for #4's conversations, which adds its own entry, keyed by table and family (`projects` has forms in two
+  tables; a listing goes into its own store's only):
+  - a family's listing row per partition its page holds, from the source item, put only if new: a taken key (the
+    store's own row, an earlier run's) is counted `listed_already`, never compared nor overwritten;
+  - **listed before the page's items are copied**, as the stores list a partition before they write in it: a run
+    that stops between the two leaves a listed partition with nothing in it, never a copied row default's hard delete
+    (jobs/workspace_delete/sweeps.py, which reads these indexes) cannot find;
+  - each row's key the store's own function's (`ws_repo.user_context_owners_pk`,
+    `participants_keys.participants_index_key`), with the migration's `MIGRATED_AT` and `migrated_from` (the source
+    partition: the cleanup's "whose item it is");
+  - `listed` and `listed_already` counted, checkpointed and shown only for a family with a listing; every other
+    family's counts are as before (`read = copied + already + changed` untouched; no digest of a listing row).
+    `listed_already` also counts a partition the Scan returns over two pages (listed on the first, taken on the
+    next), so `listed` is the rows this run wrote, and the two together no count of partitions.
+
+### Changed
+
+- **Only a person's objectives move** (`scripts/workspaces/migration_families.py`): `user_contexts` is now
+  `USERCTX#` with the sort key `config`, MOVES, and the rest of the partition (the onboarding checklist, the briefing
+  preferences) is the new KEPT family `person_preferences`, as the design's row and `company_context.my_context_key`
+  say. Before, every `USERCTX#` row was `user_contexts`, so #5's copy would have carried those rows into default.
+
+### Tests
+
+- `lambda/shared/test/test_migrate_copy_objectives.py` (7) and `test_migrate_copy_participants.py` (10), against
+  moto: the dry run counts the family only; every row moves under default's keys (`gsi1pk` too); each person, list
+  and guard is listed once, marked as the migration's; a project's links are left for the projects; an unknown
+  listing index refuses; a person with preferences only is neither copied nor listed; the listing goes in before the
+  rows it lists; a listing already there is counted and kept; a page redone writes nothing twice; another table is
+  left alone. On voc-mp-d's 41fd9e654 (this change's parent) they fail at the step's lookup (no `objectives` or
+  `participants` step); each piece is pinned on its own too: the hook's suite fails without `list_page`, the
+  split's cases without it.
+- `lambda/shared/test/test_migration_copy_listings.py` (10): the hook's rows and their marks, counts, dedupe, the
+  taken key, a family with no listing, the checkpoint's resume, the `USERCTX#` split and a project's links' family.
+- `lambda/shared/test/migrate_scripts.py`: `copy_deployment` takes other family tables (`tables=`) and `copies_of` a
+  table; `migrate_copy_script`, `run_copy_step` and `recording_puts` for the new copy suites (the runs and settings
+  suites keep their own fixtures for now).
+
+### Upgrade notes
+
+- None: the operator's script only. An operator runs `objectives` and `participants` after `members`, as the other
+  copy steps, each with its dry run first.
+
+### Tenet check
+
+- D8 advanced (the copy keeps each store's own index, so default's hard delete reaches every copied row); D1 (nothing
+  of the deployment's deleted or changed: M2's rule), D5 (personal data: people's addresses and objectives copied
+  under the migration's keyed digests and counts, never printed; a project's links held back until default's delete
+  can reach them) and 1-7 untouched. **What it is not:** the conversations' listing (#4, voc-mp-j), a project's links
+  (the projects' copy), the asks (a blocker), and M3's cut-over.
+
 ## [7.345.00] - 2026-12-05
 
 Slice 3h-M2f of the migration into `default` (docs/multi-workspace.md, the row families' "Feedback forms" and

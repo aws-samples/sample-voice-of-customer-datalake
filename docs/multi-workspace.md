@@ -2537,6 +2537,18 @@ link's id.
     reach before its step lands. This is M2's window: addition 1 asks the reach until the cleanup (or the discard)
     has ended, so M3, which first writes default `active`, extends it to the time after the mark before it does (its
     precondition below).
+  - **A person's objectives and the participants (#5 and #6, 7.346.00):** `migrate_copy.py objectives` copies
+    `USERCTX#{sub}` / `config` only (the families' `user_contexts`, now `sk` `config`; the onboarding and briefing
+    rows are the KEPT `person_preferences`), and `migrate_copy.py participants` copies voc-participants' people,
+    guards, lists and memberships, `pk` and `gsi1pk` under default's prefix (an unknown `gsi1pk` refuses). A
+    project's links there are the `projects` family's: default's delete reaches them only through
+    `WS#{d}#PROJECT_IDS`, so they move with the projects' copy, after it writes that registry.
+    - They use the engine's **listing-row hook** (`LISTINGS`, `list_page` in `migration_copy.py`): each partition a
+      page holds is listed in its store's own index first (`WS#{d}#USERCTX_SUBS` / `{sub}`; `WS#{d}#PARTICIPANTS` /
+      the partition), its key built by the store's own function, with `MIGRATED_AT` and `migrated_from`, put only if
+      new, so default's hard delete, which reads those indexes, finds every copied row even after a stop between
+      the two. Counted `listed` / `listed_already` for a listing family only (a partition the Scan returns over two
+      pages counts in both). #4's conversations adds `CONVERSANTS` to it.
   - Not yet: the per-partition digest compare against default read back (M3's verify reads the digest records), and
     every other family, one slice each.
 - **Personal data (addition 1).** M1 and M2 count, per family, the rows holding a person's data: a review with an

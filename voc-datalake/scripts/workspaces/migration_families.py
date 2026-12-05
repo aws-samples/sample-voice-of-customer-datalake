@@ -124,7 +124,10 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms(_AGG, TTL, 'form_sessions', 'FEEDBACK_FORM', 'FEEDBACK_FORM_TEST', sk='FORMDRAFT#', personal=True),
     *_forms(_AGG, TTL, 'form_sessions', 'FEEDBACK_FORM', 'FEEDBACK_FORM_TEST', sk='FORMREPORTRATE#', personal=True),
     *_forms(_AGG, MOVES, 'prototype_pins', 'PINS#', personal=True),
-    *_forms(_AGG, MOVES, 'user_contexts', 'USERCTX#', personal=True),
+    # A person's own objectives move (``config``); the rest of their ``USERCTX#{sub}`` (the onboarding checklist, the
+    # briefing preferences) stays theirs, deployment-wide (shared/company_context.py ``my_context_key``).
+    *_forms(_AGG, MOVES, 'user_contexts', 'USERCTX#', personal=True, sk='config'),
+    *_forms(_AGG, KEPT, 'person_preferences', 'USERCTX#', personal=True),
     *_forms(_AGG, MOVES, 'board', 'PRIORITIZATION', personal=True),
     # a room vote lives at most a day: every session and its row's pointer carries the session's ttl (V1, 7.301.00)
     *_forms(_AGG, TTL, 'voting_sessions', 'VOTING_SESSION', 'VOTING_SESSION_ROW', personal=True),
@@ -179,8 +182,14 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms('voc-memory', MOVES, 'memory', 'MEM#', 'MEMCURSOR', 'MEMIMPORT', 'MEMEVT#', personal=True),
     *_forms('voc-conversations', MOVES, 'conversations', 'USER#', personal=True),
     *_forms('voc-conversations', KEPT, 'audit', 'AUDIT#', personal=True),
-    *_forms('voc-participants', MOVES, 'participants', 'PERSON#', 'EMAIL#', 'LIST#', 'PEOPLE', 'LISTS', 'PROJECT#',
-            personal=True),
+    # ``PEOPLE`` and ``LISTS`` are the listing index's partitions (``gsi1pk``), placed because the code writes them as
+    # key forms (test_migration_families_sweep.py holds every one); no row is keyed so, and the copy refuses one
+    # (migrate_copy.py ``participants_item``: ``unlisted_partition``).
+    *_forms('voc-participants', MOVES, 'participants', 'PERSON#', 'EMAIL#', 'LIST#', 'PEOPLE', 'LISTS', personal=True),
+    # A project's links to its lists and people (``PROJECT#{id}``, each naming who added it): default's hard delete
+    # reaches them only through voc-projects' ``WS#{d}#PROJECT_IDS`` registry (jobs/workspace_delete/sweeps.py), so
+    # they move with the projects' copy, after it writes that registry, never with the participants'.
+    *_forms('voc-participants', MOVES, 'projects', 'PROJECT#', personal=True),
     # an ask's mirror in its person's partition (participants_asks.py): the ask's, not the person's
     *_forms('voc-participants', BLOCKER, 'participant_asks', 'PERSON#', sk='ASK#', personal=True),
     *_forms('voc-participants', BLOCKER, 'participant_asks', 'ASK#', 'TOKEN#', 'SENDCOUNT#', personal=True),

@@ -436,6 +436,14 @@ COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
     'runs': ('voc-aggregates', ('source_runs', 'scraper_runs', 'import_runs', 'circuits', 'web_review_methods')),
     'settings': ('voc-aggregates', ('settings',)),
     'forms': ('voc-aggregates', ('feedback_forms', 'prototype_pins')),
+    # M2 #5: a person's own objectives (``USERCTX#{sub}`` / ``config`` only: the onboarding and briefing rows stay the
+    # person's, deployment-wide), each listed in ``WS#{d}#USERCTX_SUBS`` (migration_copy.py ``LISTINGS``).
+    'objectives': ('voc-aggregates', ('user_contexts',)),
+    # M2 #6: the people, their address guards, the lists and their members and the listing rows; each list's,
+    # person's and guard's partition listed in ``WS#{d}#PARTICIPANTS``. A project's links move with the projects
+    # (``projects``, as the workspace delete names them); the asks are a blocker (M1).
+    # M1 refuses a deployment holding the participants' ``SETTINGS`` rows (engagement, board audience), unplaced.
+    'participants': ('voc-participants', ('participants',)),
 }
 
 
@@ -479,7 +487,45 @@ def settings_item(item: dict[str, Any]) -> dict[str, Any]:
 
 
 #: Each family's own rewrite after its keys' (migration_copy.py ``Transform``); a family not named copies as it is.
-COPY_TRANSFORMS: Final[Mapping[str, copier.Transform]] = {'settings': settings_item}
+#: The listing index's partitions a participants row may name (``gsi1pk``: shared/participants_keys.py
+#: ``people_index_pk``, ``lists_index_pk``); any other is refused, never rewritten silently.
+PARTICIPANT_LISTING_INDEXES: Final = frozenset({'LISTS', 'PEOPLE'})
+UNKNOWN_LISTING_INDEX: Final = 'unknown_listing_index'
+
+
+#: A row of a listing family whose partition its store's index cannot name (a ``LISTS`` or ``PEOPLE`` row, a
+#: ``PERSON#`` with no id, a ``USERCTX#`` with no sub): a copy of it is one default's hard delete would never find.
+UNLISTED_PARTITION: Final = 'unlisted_partition'
+
+
+def _listed_or_refused(table: str, family: str, item: dict[str, Any]) -> None:
+    source = {'pk': item[copier.MIGRATED_FROM]['pk']}
+    ws = str(item['pk']).split('#', 2)[1]
+    if copier.listing_of(table, family, source, ws) is None:
+        raise copier.ItemRefused(family, UNLISTED_PARTITION)
+
+
+def participants_item(item: dict[str, Any]) -> dict[str, Any]:
+    """The participants family's rule: each row as the keys' rewrite left it, but a ``gsi1pk`` naming anything but
+    the people's or the lists' listing index (``PARTICIPANT_LISTING_INDEXES``, under default's prefix) refuses
+    (``unknown_listing_index``), and so does a row whose partition the index cannot name (``unlisted_partition``)."""
+    index = item.get('gsi1pk')
+    if index is not None and str(index).split('#', 2)[-1] not in PARTICIPANT_LISTING_INDEXES:
+        raise copier.ItemRefused('participants', UNKNOWN_LISTING_INDEX)
+    _listed_or_refused('voc-participants', 'participants', item)
+    return item
+
+
+def objectives_item(item: dict[str, Any]) -> dict[str, Any]:
+    """A person's objectives as they are, but a ``USERCTX#`` with no sub (no listing key) refuses
+    (``unlisted_partition``)."""
+    if not str(item[copier.MIGRATED_FROM]['pk']).removeprefix('USERCTX#'):
+        raise copier.ItemRefused('user_contexts', UNLISTED_PARTITION)
+    return item
+
+
+COPY_TRANSFORMS: Final[Mapping[str, copier.Transform]] = {'settings': settings_item, 'participants': participants_item,
+                                                          'user_contexts': objectives_item}
 WOULD_COPY: Final = 'would_copy'
 COPIED: Final = 'copied'
 MORE_PAGES: Final = 'more_pages'
@@ -614,7 +660,16 @@ def _copy_one_page(store: Store, step: str, ws: str, key: bytes, families: Mappi
         raise CheckpointMoved
     items, after = store.scan_page(table, cursor)
     at = now().isoformat()
-    for name, rows in _family_rows(items, table, names).items():
+    by_family = _family_rows(items, table, names)
+    for name, rows in by_family.items():  # every row its family's rule refuses stops the page before any write
+        transform = COPY_TRANSFORMS.get(name)
+        if transform is None:
+            continue
+        for row in rows:
+            transform(copier.copied_item(row, table, name, ws, at))
+    for name, rows in by_family.items():
+        # Listed first, as the stores do: no copied row default's hard delete cannot find (M2 #5, #6).
+        copier.list_page(rows, table, name, ws, at, families[name], put_new=lambda item: store.put_copy(table, item))
         copier.copy_page(rows, table, name, ws, at, key, families[name],
                          put_new=lambda item: store.put_copy(table, item),
                          existing=lambda item: store.read_copy(table, item),
