@@ -5,8 +5,8 @@ digest: 5afb8fa95139451014b1b96a887e9ffae070e0f327da381b108d506148a58935
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: c92ac348ab54b355f2b520c35aca205fe040abac
-tree: f9877e613d9b0839a347874122bdcdf655a64535
+sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -28,11 +28,11 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-The clear's condition dropped: the address is removed whatever the ask holds now (`ConditionExpression='#e = :e'` and its value removed in `_clear_sender`). In my scratch tree at the train's tip (c92ac348a, the same code as voc-mp-work's HEAD); restored and checked byte for byte.
+The clear's condition dropped: the address is removed whatever the ask holds now (`ConditionExpression='#e = :e'` and its value removed in `_clear_sender`). In my scratch tree at the train's landing-fixes commit (3a35cad73, voc-mp-work's HEAD); restored and checked byte for byte.
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/participants.py b/voc-datalake/lambda/jobs/retention/participants.py
-index c34e447ab..a1c10b805 100644
+index 8836c0d18..ef45cef1e 100644
 --- a/voc-datalake/lambda/jobs/retention/participants.py
 +++ b/voc-datalake/lambda/jobs/retention/participants.py
 @@ -409,8 +409,8 @@ class ParticipantEraser:
@@ -54,15 +54,15 @@ The test file run on this break (2 of 101 red); this test's section, red at its 
 
 ```
 _ TestTheAsksSenders.test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing _
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:398: in test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing
+voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:399: in test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing
     assert again._run.get(ASK_SENDER_COUNTER) is None
 E   AssertionError: assert 1 is None
-E    +  where 1 = <built-in method get of dict object at 0xf858e894d700>('ask_senders_cleared')
-E    +    where <built-in method get of dict object at 0xf858e894d700> = {'mode': 'erase', 'run_id': '0ae914f3ca38', 'started_at': '2026-12-05T12:00:04.285648+00:00', 'generation': 0, ...}.get
-E    +      where {'mode': 'erase', 'run_id': '0ae914f3ca38', 'started_at': '2026-12-05T12:00:04.285648+00:00', 'generation': 0, ...} = <jobs.retention.participants.ParticipantEraser object at 0xf858e8c7ee50>._run
+E    +  where 1 = <built-in method get of dict object at 0xed6d53406b00>('ask_senders_cleared')
+E    +    where <built-in method get of dict object at 0xed6d53406b00> = {'mode': 'erase', 'run_id': 'ae5d48fe06cf', 'started_at': '2026-12-05T12:00:06.320854+00:00', 'generation': 0, ...}.get
+E    +      where {'mode': 'erase', 'run_id': 'ae5d48fe06cf', 'started_at': '2026-12-05T12:00:06.320854+00:00', 'generation': 0, ...} = <jobs.retention.participants.ParticipantEraser object at 0xed6d533d13d0>._run
 
 FAILED voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing
-======================== 2 failed, 99 passed in 26.61s =========================
+======================== 2 failed, 99 passed in 34.04s =========================
 ```
 
 ## Green
@@ -79,7 +79,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
 
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 0.36s ===============================
 ```
 
 ```
@@ -92,7 +92,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
 
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 0.34s ===============================
 ```
 
 ```
@@ -105,7 +105,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
 
-============================== 1 passed in 0.39s ===============================
+============================== 1 passed in 0.36s ===============================
 ```
 
 ## Reasons

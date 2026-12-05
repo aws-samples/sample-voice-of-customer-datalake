@@ -1,12 +1,12 @@
 ---
 item: 7.129.00
 test: voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_every_threaded_comment_route_has_its_isolation_case
-digest: 0ff4f65fc1f170a1b7dfd43165baa7b98ee1c59db6ebe7de4204826e393f9e0b
+digest: b4978a2a9691274d0256d45fc3057091d229c27f117511e3abf566159ce1c0b5
 verdict: ACCEPT
-evaluator: voc-eval/228
+evaluator: voc-eval/231
 author: voc-mp-d/author
-sha: 1af767042
-tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
+sha: 3a35cad73
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -41,7 +41,7 @@ The comment routes are put back under NOT_YET (3h-S5), refused in a workspace ag
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -498,6 +498,7 @@
+@@ -500,6 +500,7 @@
      # part 3, the PRD / PR-FAQ, the product report and a decision's Pursue in its part 4, a job's delete, the live
      # count, the persona import, a documents merge, persona generation and research in its part 5.)
  }
@@ -58,12 +58,12 @@ collected 1 item
 voc-datalake/lambda/api/test/test_comment_routes_workspace.py F          [100%]
 voc-datalake/lambda/api/test/test_comment_routes_workspace.py:148: in test_every_threaded_comment_route_has_its_isolation_case
 E   AssertionError: assert False
-E    +  where False = <built-in method isdisjoint of frozenset object at 0xe2a61af61000>({('PUT', '/projects/<project_id>/validation/form'): '3h-S7', ('DELETE', '/projects/<project_id>'): '3h-S4', ('POST', '...ment_id>/drafts'): '3h-S7', ('GET', '/projects/<project_id>/prototypes/<document_id>/drafts/<draft_id>'): '3h-S7', ...})
-E    +    where <built-in method isdisjoint of frozenset object at 0xe2a61af61000> = frozenset({('DELETE', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>'), ('GET', '/projects/<pro...<comment_id>/replies'), ('POST', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>/resolve'), ...}).isdisjoint
+E    +  where False = <built-in method isdisjoint of frozenset object at 0xf1f26e781c40>({('PUT', '/projects/<project_id>/validation/form'): '3h-S7', ('POST', '/projects/<project_id>/prototypes/<document_id>...raft_id>'): '3h-S7', ('POST', '/projects/<project_id>/prototypes/<document_id>/drafts/<draft_id>/apply'): '3h-S7', ...})
+E    +    where <built-in method isdisjoint of frozenset object at 0xf1f26e781c40> = frozenset({('DELETE', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>'), ('GET', '/projects/<pro...<comment_id>/replies'), ('POST', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>/resolve'), ...}).isdisjoint
 E    +      where frozenset({('DELETE', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>'), ('GET', '/projects/<pro...<comment_id>/replies'), ('POST', '/projects/<project_id>/documents/<document_id>/comments/<comment_id>/resolve'), ...}) = projects_handler.COMMENT_ROUTES
-E    +    and   {('PUT', '/projects/<project_id>/validation/form'): '3h-S7', ('DELETE', '/projects/<project_id>'): '3h-S4', ('POST', '...ment_id>/drafts'): '3h-S7', ('GET', '/projects/<project_id>/prototypes/<document_id>/drafts/<draft_id>'): '3h-S7', ...} = projects_handler.NOT_YET
+E    +    and   {('PUT', '/projects/<project_id>/validation/form'): '3h-S7', ('POST', '/projects/<project_id>/prototypes/<document_id>...raft_id>'): '3h-S7', ('POST', '/projects/<project_id>/prototypes/<document_id>/drafts/<draft_id>/apply'): '3h-S7', ...} = projects_handler.NOT_YET
 FAILED voc-datalake/lambda/api/test/test_comment_routes_workspace.py::test_every_threaded_comment_route_has_its_isolation_case
-========================= 1 failed, 1 warning in 0.64s =========================
+========================= 1 failed, 1 warning in 0.65s =========================
 ```
 
 ## Green
@@ -73,12 +73,6 @@ After `projects_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_comment_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_comment_routes_workspace.py .          [100%]
 ========================= 1 passed, 1 warning in 0.61s =========================
 ```
 
@@ -86,6 +80,12 @@ voc-datalake/lambda/api/test/test_comment_routes_workspace.py .          [100%]
 collected 1 item
 voc-datalake/lambda/api/test/test_comment_routes_workspace.py .          [100%]
 ========================= 1 passed, 1 warning in 0.61s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_comment_routes_workspace.py .          [100%]
+========================= 1 passed, 1 warning in 0.62s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -105,3 +105,4 @@ voc-datalake/lambda/api/test/test_comment_routes_workspace.py .          [100%]
 - **Re-recorded** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c): its file or one it imports changed (the projects' switch and its landing fix: the request scope, its refusal's sentence and fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.

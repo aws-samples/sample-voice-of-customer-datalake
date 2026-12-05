@@ -1,12 +1,12 @@
 ---
 item: 7.310.00
 test: voc-datalake/lib/stacks/retention-defaults-seed.test.ts::a born deployment's platform retention defaults (3h-S12a: written, never inferred) > carries the audit-row guard's non-writer Deny on voc-aggregates (it writes no audit row)
-digest: d5af53567594099be7cab9df4163dc30a3fda821d11460363709888bcc57bd74
+digest: 863047c17275426fb12c836ee08da7582961fbf0fcad768a00f07ba0e360adbe
 verdict: ACCEPT
-evaluator: voc-eval/227
+evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: 1af767042
-tree: 18d7918d38b858299ac6e158f9285b1c31f65f2b
+sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ M0c's born row: a deployment born on workspaces gets its platform retention row,
 cd voc-datalake && bash ../scripts/pinned.sh npx vitest run --testTimeout 30000 --hookTimeout 30000 lib/stacks/retention-defaults-seed.test.ts -t '^a born deployment'"'"'s platform retention defaults \(3h-S12a: written, never inferred\) > carries the audit-row guard'"'"'s non-writer Deny on voc-aggregates \(it writes no audit row\)$'
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake` and `docs` were made equal to the carry's tree (the `tree` above), with vitest. The author's tree was not edited. Recorded at 1af767042, the carry's HEAD.
+Each run below is this command with `--reporter=verbose` appended (it prints each test's line; nothing else of the run changes).
 
 ## Break
 
@@ -49,33 +49,30 @@ diff --git a/voc-datalake/lib/utils/audit-row-guard.ts b/voc-datalake/lib/utils/
 
 ## Red
 
+The recorded break replayed on this tree:
+
 ```
-     × carries the audit-row guard's non-writer Deny on voc-aggregates (it writes no audit row) 27ms
+ × lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > carries the audit-row guard's non-writer Deny on voc-aggregates (it writes no audit row) 6ms
  Test Files  1 failed (1)
       Tests  1 failed | 8 skipped (9)
-  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > carries the audit-row guard's non-writer Deny on voc-aggregates (it writes no audit row)
 AssertionError: expected [ 'dynamodb:BatchWriteItem', …(2) ] to strictly equal [ 'dynamodb:BatchWriteItem', …(3) ]
 - Expected
 + Received
--   "dynamodb:PutItem",
- ❯ lib/stacks/retention-defaults-seed.test.ts:148:90
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `audit-row-guard.ts` was copied back and compared byte-identical to the staged file:
+Three runs after restoring (byte-equal), one at a time.
 
 ```
- ✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > carries the audit-row guard's non-writer Deny on voc-aggregates (it writes no audit row) 15ms
+ ✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > carries the audit-row guard's non-writer Deny on voc-aggregates (it writes no audit row) 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 8 skipped (9)
 ```
 
 ```
- ✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > carries the audit-row guard's non-writer Deny on voc-aggregates (it writes no audit row) 6ms
+ ✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > carries the audit-row guard's non-writer Deny on voc-aggregates (it writes no audit row) 5ms
  Test Files  1 passed (1)
       Tests  1 passed | 8 skipped (9)
 ```
@@ -95,3 +92,4 @@ After `audit-row-guard.ts` was copied back and compared byte-identical to the st
 - **Fails on the break.** With the break (the audit-row guard's non-writer Deny leaves PutItem out), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: the train's stack edits (7.326.00's deployed record among them) changed a test helper this file imports, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written, the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

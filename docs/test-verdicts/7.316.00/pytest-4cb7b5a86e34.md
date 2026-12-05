@@ -1,12 +1,12 @@
 ---
 item: 7.316.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_an_erasure_takes_the_lock_for_its_run_and_frees_it_at_the_end
-digest: 04360fdfc64664979a0b3e810d3845f84d93d10776c5cadd1a3c3c9e7aa9a993
+digest: 8a69b18cd4917f6ea306a9a97b3b0114e112ad6393874f87470351a532837507
 verdict: ACCEPT
-evaluator: voc-eval/229
+evaluator: voc-eval/231
 author: voc-mp-d/author
-sha: 7b9add4b5
-tree: e67ee2501c24e17224e6f4dd6911d43a613133f7
+sha: 3a35cad73
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -52,14 +52,14 @@ diff --git a/voc-datalake/lambda/shared/migration_lock.py b/voc-datalake/lambda/
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py F         [100%]
-voc-datalake/lambda/jobs/retention/test/test_migration_hold.py:162: in test_an_erasure_takes_the_lock_for_its_run_and_frees_it_at_the_end
-E   AssertionError: assert 'erasure-5a82fc06e3fb' is None
-E    +  where 'erasure-5a82fc06e3fb' = <function holder at 0xff73b77db8a0>(dynamodb.Table(name='test-aggregates'), datetime.datetime(2026, 12, 5, 12, 0, 0, 471383, tzinfo=datetime.timezone.utc))
-E    +    where <function holder at 0xff73b77db8a0> = migration_lock.holder
-E    +    and   datetime.datetime(2026, 12, 5, 12, 0, 0, 471383, tzinfo=datetime.timezone.utc) = <built-in method now of type object at 0xb9a468ea2cb8>(datetime.timezone.utc)
-E    +      where <built-in method now of type object at 0xb9a468ea2cb8> = datetime.now
+voc-datalake/lambda/jobs/retention/test/test_migration_hold.py:172: in test_an_erasure_takes_the_lock_for_its_run_and_frees_it_at_the_end
+E   AssertionError: assert 'erasure-b08cc3d1e374' is None
+E    +  where 'erasure-b08cc3d1e374' = <function holder at 0xe6b25a401d20>(dynamodb.Table(name='test-aggregates'), datetime.datetime(2026, 12, 5, 12, 0, 0, 377353, tzinfo=datetime.timezone.utc))
+E    +    where <function holder at 0xe6b25a401d20> = migration_lock.holder
+E    +    and   datetime.datetime(2026, 12, 5, 12, 0, 0, 377353, tzinfo=datetime.timezone.utc) = <built-in method now of type object at 0xb2f2dce02cb8>(datetime.timezone.utc)
+E    +      where <built-in method now of type object at 0xb2f2dce02cb8> = datetime.now
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_an_erasure_takes_the_lock_for_its_run_and_frees_it_at_the_end
-========================= 1 failed, 1 warning in 0.58s =========================
+========================= 1 failed, 1 warning in 0.47s =========================
 ```
 
 ## Green
@@ -69,19 +69,19 @@ After `migration_lock.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
-========================= 1 passed, 1 warning in 0.52s =========================
+========================= 1 passed, 1 warning in 0.43s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
-========================= 1 passed, 1 warning in 0.51s =========================
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +95,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/229 on voc-lead's carry of voc-mp-d's M1b-4 and preconditions 8 and 7 as 7.316.00 (at 7b9add4b5, tree e67ee250), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.

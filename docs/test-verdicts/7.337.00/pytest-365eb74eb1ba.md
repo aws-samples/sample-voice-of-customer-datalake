@@ -1,0 +1,96 @@
+---
+item: 7.337.00
+test: voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_a_workspaces_job_reaches_its_own_radar_review_only[email-jane@example.com]
+digest: de1ccce5b5acf91db708b340213c9165a74ed4ebe374989711a0da0f0eba895b
+verdict: ACCEPT
+evaluator: voc-eval/231
+author: voc-mp-h/author
+sha: 3a35cad73
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+Radar's brand claims R2: voc-retention reaches a workspace's Radar reviews (a deployment's erasure by email and a window every scope's; a job that names a workspace its own only, by its owner list, never a Scan), each workspace's own Radar version bumped; the processor's switch on.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q 'voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_a_workspaces_job_reaches_its_own_radar_review_only[email-jane@example.com]'
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake`, `docs` and `scripts` were made equal to the train's landing-fixes commit (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 3a35cad73, the train with its landing fixes.
+
+## Break
+
+A job that names a workspace walks no Radar phase (its own reviews left).
+
+```diff
+diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda/jobs/retention/handler.py
+--- a/voc-datalake/lambda/jobs/retention/handler.py
++++ b/voc-datalake/lambda/jobs/retention/handler.py
+@@ -928,7 +928,7 @@
+     # person's erasure or a window (``shared/retention.py`` ``_store_items``).
+     radar_phase = [PHASE_RADAR] if STORE_RADAR in walk.tables else []
+     if walk.run.get('workspace_id'):
+-        return [*phases, *radar_phase, *projects_phase, *ballots_phase, *exports_phase, *workspace_lineage]
++        return [*phases, *projects_phase, *ballots_phase, *exports_phase, *workspace_lineage]
+     phases.extend(radar_phase)
+     if boards.STORE_BOARDS in walk.tables and boards.applies(walk.run):
+         phases.append(PHASE_BOARDS)
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py F [100%]
+voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py:202: in test_a_workspaces_job_reaches_its_own_radar_review_only
+E   AssertionError: assert ('completed', 0) == ('completed', 1)
+E     
+E     At index 1 diff: 0 != 1
+E     Use -v to get more diff
+FAILED voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_a_workspaces_job_reaches_its_own_radar_review_only[email-jane@example.com]
+========================= 1 failed, 1 warning in 0.51s =========================
+```
+
+## Green
+
+After `handler.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
+========================= 1 passed, 1 warning in 0.50s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
+========================= 1 passed, 1 warning in 0.49s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
+========================= 1 passed, 1 warning in 0.50s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** A workspaces job reaches its own radar review only.
+- **Real path.** The real retention worker (`jobs/retention`: its handler, Radar walk and copies) over moto tables and S3; nothing of the rule under test mocked.
+- **Not a tautology.** The expected verdicts, counts, keys and texts are the test's literals and the design's, not values computed by the code under test.
+- **Fails on the break.** With the break (a job that names a workspace walks no Radar phase (its own reviews left)), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/231 on voc-lead's train as 7.337.00 (at 3a35cad73, tree 6d50bd37), the first record of this test: the Break, Red and Green above are this run's.

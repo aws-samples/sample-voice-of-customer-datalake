@@ -1,12 +1,12 @@
 ---
 item: 7.309.00
 test: voc-datalake/frontend/src/workspace/WorkspaceGate.firstRun.test.tsx::the first run where GET /me/workspaces says a workspace is required > shows a platform admin "Create your first workspace" with the console's form open when no workspace exists, and no page behind it
-digest: 605ef8016a3bd9c2b3dcbb7a24e310489c6a7bf1c264f7a9250988880600108c
+digest: 24ab8d0f24d1531cc50eb746c12bc7f3f46340e84def2782d5cbf17b74d29de3
 verdict: ACCEPT
-evaluator: voc-eval/227
+evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: 1af767042
-tree: 18d7918d38b858299ac6e158f9285b1c31f65f2b
+sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ checks:
 bash scripts/pinned.sh npx --prefix voc-datalake/frontend vitest run --root voc-datalake/frontend src/workspace/WorkspaceGate.firstRun.test.tsx -t '^the first run where GET \/me\/workspaces says a workspace is required > shows a platform admin "Create your first workspace" with the console'"'"'s form open when no workspace exists, and no page behind it$'
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake` and `docs` were made equal to the carry's tree (the `tree` above), with vitest. The author's tree was not edited. Recorded at 1af767042, the carry's HEAD.
+Each run below is this command with `--reporter=verbose` appended (it prints each test's line; nothing else of the run changes).
 
 ## Break
 
@@ -49,36 +49,34 @@ diff --git a/voc-datalake/frontend/src/workspace/WorkspaceChoice.tsx b/voc-datal
 
 ## Red
 
+The recorded break replayed on this tree:
+
 ```
-     × shows a platform admin "Create your first workspace" with the console's form open when no workspace exists, and no page behind it 5023ms
+ × src/workspace/WorkspaceGate.firstRun.test.tsx > the first run where GET /me/workspaces says a workspace is required > shows a platform admin "Create your first workspace" with the console's form open when no workspace exists, and no page behind it 5022ms
  Test Files  1 failed (1)
       Tests  1 failed | 10 skipped (11)
  FAIL  src/workspace/WorkspaceGate.firstRun.test.tsx > the first run where GET /me/workspaces says a workspace is required > shows a platform admin "Create your first workspace" with the console's form open when no workspace exists, and no page behind it
 TestingLibraryElementError: Unable to find role="heading" and name "Create your first workspace"
- ❯ waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:163:27
- ❯ src/workspace/WorkspaceGate.firstRun.test.tsx:93:25
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `WorkspaceChoice.tsx` was copied back and compared byte-identical to the staged file:
+Three runs after restoring (byte-equal), one at a time.
 
 ```
- ✓ src/workspace/WorkspaceGate.firstRun.test.tsx > the first run where GET /me/workspaces says a workspace is required > shows a platform admin "Create your first workspace" with the console's form open when no workspace exists, and no page behind it 100ms
- Test Files  1 passed (1)
-      Tests  1 passed | 10 skipped (11)
-```
-
-```
- ✓ src/workspace/WorkspaceGate.firstRun.test.tsx > the first run where GET /me/workspaces says a workspace is required > shows a platform admin "Create your first workspace" with the console's form open when no workspace exists, and no page behind it 100ms
+ ✓ src/workspace/WorkspaceGate.firstRun.test.tsx > the first run where GET /me/workspaces says a workspace is required > shows a platform admin "Create your first workspace" with the console's form open when no workspace exists, and no page behind it 97ms
  Test Files  1 passed (1)
       Tests  1 passed | 10 skipped (11)
 ```
 
 ```
  ✓ src/workspace/WorkspaceGate.firstRun.test.tsx > the first run where GET /me/workspaces says a workspace is required > shows a platform admin "Create your first workspace" with the console's form open when no workspace exists, and no page behind it 101ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 10 skipped (11)
+```
+
+```
+ ✓ src/workspace/WorkspaceGate.firstRun.test.tsx > the first run where GET /me/workspaces says a workspace is required > shows a platform admin "Create your first workspace" with the console's form open when no workspace exists, and no page behind it 98ms
  Test Files  1 passed (1)
       Tests  1 passed | 10 skipped (11)
 ```
@@ -92,3 +90,4 @@ After `WorkspaceChoice.tsx` was copied back and compared byte-identical to the s
 - **Fails on the break.** With the break (the first run is titled as the platform choice, not "Create your first workspace"), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Re-recorded** by voc-eval3/1: on the train's 7.330.00 (at 3a35cad73): WorkspaceGate.firstRun.test.tsx changed (one case retitled, not this one), so this test's digest moved; its assertions are unchanged. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

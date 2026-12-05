@@ -1,12 +1,12 @@
 ---
 item: 7.301.00
 test: voc-datalake/lambda/api/test/test_ballots_routes_workspace.py::test_with_the_seam_off_a_header_changes_nothing
-digest: 3ba0507fc4aed19d4c065786f1a8d0f5456d8ca381e96a10fe0d9e931b49de1a
+digest: e3d693a685e837fb81dcfa968d439fd0739bd884ff2368acafc34c05c86e678f
 verdict: ACCEPT
-evaluator: voc-eval/228
+evaluator: voc-eval/231
 author: voc-mp-j/author
-sha: 1af767042
-tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
+sha: 3a35cad73
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -76,7 +76,7 @@ voc-datalake/lambda/api/test/test_ballots_routes_workspace.py:95: in _open
 E   AssertionError: {'success': False, 'error': 'Workspace not found'}
 E   assert 404 == 200
 FAILED voc-datalake/lambda/api/test/test_ballots_routes_workspace.py::test_with_the_seam_off_a_header_changes_nothing
-========================= 1 failed, 1 warning in 0.91s =========================
+========================= 1 failed, 1 warning in 0.79s =========================
 ```
 
 ## Green
@@ -86,19 +86,19 @@ After `ballots_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.87s =========================
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.88s =========================
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.85s =========================
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -114,3 +114,4 @@ voc-datalake/lambda/api/test/test_ballots_routes_workspace.py .          [100%]
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.

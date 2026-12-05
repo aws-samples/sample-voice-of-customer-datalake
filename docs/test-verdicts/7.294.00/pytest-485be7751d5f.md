@@ -1,12 +1,12 @@
 ---
 item: 7.294.00
 test: voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_a_company_persona_called_library_is_no_documents_library_route
-digest: 4acbf016dfd128100ba5540165bbf199a3bdb04f85acfe838c1cfad5d8d562f4
+digest: 1711c7ead4833e6ef03fb90a5696cf95c2ab6a6686f4307924525ff07646a74e
 verdict: ACCEPT
-evaluator: voc-eval/228
+evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: 1af767042
-tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
+sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -49,38 +49,82 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_project_routes_workspace.py F          [100%]
-voc-datalake/lambda/api/test/test_project_routes_workspace.py:544: in test_a_company_persona_called_library_is_no_documents_library_route
+_____ test_a_company_persona_called_library_is_no_documents_library_route ______
+voc-datalake/lambda/api/test/test_project_routes_workspace.py:545: in test_a_company_persona_called_library_is_no_documents_library_route
+    assert resolved
 E   assert []
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"answer:442","message":"Authorization error: Admin access required","timestamp":"2026-12-05 12:00:00,615+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='274963757509536'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='274963757509872'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='274963757507520'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='274963757506848'>","workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"lambda_handler:6083","message":"Returning response","timestamp":"2026-12-05 12:00:00,616+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='274963757509536'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='274963757509872'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='274963757507520'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='274963757506848'>","status_code":403,"workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,616+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='274963757509536'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='274963757507520'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='274963757506848'>","cpu_ms":2.5,"wall_ms":2.5,"cpu_pct_of_allocation":690.8,"workspace_id":"UNATTRIBUTED"}
+{"_aws":{"Timestamp":1796472000616,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='274963757509536'>","service":"test-voc-api","ColdStart":[1.0]}
+------------------------------ Captured log call -------------------------------
+ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'shared.company_personas_routes.update_company_persona' method
+Traceback (most recent call last):
+  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/aws_lambda_powertools/tracing/tracer.py", line 712, in decorate
+    response = method(*args, **kwargs)
+  File "<scratch>/voc-datalake/lambda/shared/company_personas_routes.py", line 201, in update_company_persona
+    require_library_admin()
+    ~~~~~~~~~~~~~~~~~~~~~^^
+  File "<scratch>/voc-datalake/lambda/shared/company_personas_routes.py", line 107, in require_library_admin
+    require_admin_caller(request_caller())
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "<scratch>/voc-datalake/lambda/shared/project_gate.py", line 55, in require_admin_caller
+    raise AuthorizationError('Admin access required')
+shared.exceptions.AuthorizationError: Admin access required
+INFO     test-voc-api:api.py:442 Authorization error: Admin access required
+INFO     test-voc-api:projects_handler.py:6083 Returning response
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_a_company_persona_called_library_is_no_documents_library_route
-========================= 1 failed, 1 warning in 0.77s =========================
+============================== 1 failed in 0.72s ===============================
 ```
 
 ## Green
 
-After `projects_handler.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+
+============================== 1 passed in 0.70s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
+
+============================== 1 passed in 0.74s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
+
+============================== 1 passed in 0.94s ===============================
+```
 
 ## Reasons
 
@@ -93,3 +137,4 @@ voc-datalake/lambda/api/test/test_project_routes_workspace.py .          [100%]
 - **Judged** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c), the first record of this test: the Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: 7.324.00 (3h-S4 part 2, a project's delete in a workspace) and its landing fixes changed this test's file or a test module it imports, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.

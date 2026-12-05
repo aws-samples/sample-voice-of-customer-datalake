@@ -1,12 +1,12 @@
 ---
 item: 7.282.00
 test: voc-datalake/lambda/stream/src/assistant/runtime/run.model-profile.test.ts::the profile model > logs one structured line only when a profile applies
-digest: 8efc298a55520dd3bd7295194c4ef0ef2ec71c0900030a317488ddebc33e8169
+digest: e25e2a5d0b06242faafff4f8e88539db35709208d0ebafec674e28741d771b42
 verdict: ACCEPT
-evaluator: voc-eval/213
+evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: 03eb5bfa5
-tree: 4aca36de0c5ca1a4d79e1d3b4ed9dfd9e224bec4
+sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ An e2e test user's chat and its capacity fallback run on the deployment's chat m
 bash scripts/pinned.sh npx --prefix voc-datalake/lambda/stream vitest run --root voc-datalake/lambda/stream src/assistant/runtime/run.model-profile.test.ts -t '^the profile model > logs one structured line only when a profile applies$'
 ```
 
-Every run below is this command (the three green runs with `--reporter=verbose` added: the same selection), from the root of a scratch tree whose `voc-datalake` was made equal to the carry's staged tree (the `tree` above). The author's tree was not edited. Recorded at 1f718b081, the carry's base.
+Each run below is this command with `--reporter=verbose` appended (it prints each test's line; nothing else of the run changes).
 
 ## Break
 
@@ -49,39 +49,36 @@ diff --git a/voc-datalake/lambda/stream/src/bedrock/model-profile.ts b/voc-datal
 
 ## Red
 
+The recorded break replayed on this tree:
+
 ```
-     × logs one structured line only when a profile applies 6ms
+ × src/assistant/runtime/run.model-profile.test.ts > the profile model > logs one structured line only when a profile applies 5ms
  Test Files  1 failed (1)
-      Tests  1 failed | 16 skipped (17)
+      Tests  1 failed | 15 skipped (16)
  FAIL  src/assistant/runtime/run.model-profile.test.ts > the profile model > logs one structured line only when a profile applies
 AssertionError: expected 'global.anthropic.claude-opus-5-5' to be 'global.anthropic.claude-haiku-5-5' // Object.is equality
-Expected: "global.anthropic.claude-haiku-5-5"
-Received: "global.anthropic.claude-opus-5-5"
- ❯ src/assistant/runtime/run.model-profile.test.ts:64:60
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `model-profile.ts` was copied back and compared byte-identical to the staged file:
+Three runs after restoring (byte-equal), one at a time.
 
 ```
- ✓ src/assistant/runtime/run.model-profile.test.ts > the profile model > logs one structured line only when a profile applies 2ms
+ ✓ src/assistant/runtime/run.model-profile.test.ts > the profile model > logs one structured line only when a profile applies 3ms
  Test Files  1 passed (1)
-      Tests  1 passed | 16 skipped (17)
-```
-
-```
- ✓ src/assistant/runtime/run.model-profile.test.ts > the profile model > logs one structured line only when a profile applies 2ms
- Test Files  1 passed (1)
-      Tests  1 passed | 16 skipped (17)
+      Tests  1 passed | 15 skipped (16)
 ```
 
 ```
  ✓ src/assistant/runtime/run.model-profile.test.ts > the profile model > logs one structured line only when a profile applies 2ms
  Test Files  1 passed (1)
-      Tests  1 passed | 16 skipped (17)
+      Tests  1 passed | 15 skipped (16)
+```
+
+```
+ ✓ src/assistant/runtime/run.model-profile.test.ts > the profile model > logs one structured line only when a profile applies 2ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 15 skipped (16)
 ```
 
 ## Reasons
@@ -93,3 +90,4 @@ After `model-profile.ts` was copied back and compared byte-identical to the stag
 - **Fails on the break.** With the break (no caller is profiled: every e2e surface runs on the deployment's models), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: 7.328.00 (the e2e fallback's removal) changed run.model-profile.test.ts's neighbours (the stream's model-profile and fallback modules it imports), so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written, the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

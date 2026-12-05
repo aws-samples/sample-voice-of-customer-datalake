@@ -5,8 +5,8 @@ digest: ed10c63064cea29ddca55b83bb8d8a2f4d5bec7089f59f6e4393354b74027696
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: c92ac348ab54b355f2b520c35aca205fe040abac
-tree: f9877e613d9b0839a347874122bdcdf655a64535
+sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -28,7 +28,7 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-The send job uses the ask as read at its start, not as each send's own read finds it: `_send_one(table, current, …)` made `_send_one(table, ask, …)` in `shared/participants_send.py`. In my scratch tree at the train's tip (c92ac348a, the same code as voc-mp-work's HEAD); restored and checked byte for byte.
+The send job uses the ask as read at its start, not as each send's own read finds it: `_send_one(table, current, …)` made `_send_one(table, ask, …)` in `shared/participants_send.py`. In my scratch tree at the train's landing-fixes commit (3a35cad73, voc-mp-work's HEAD); restored and checked byte for byte.
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/participants_send.py b/voc-datalake/lambda/shared/participants_send.py
@@ -52,7 +52,7 @@ The test file run on this break (1 of 2 red, this one); this test's section, red
 
 ```
 _ test_an_ask_still_sending_sends_without_a_reply_to_once_its_senders_address_is_removed _
-voc-datalake/lambda/api/test/test_participants_ask_sender_erasure.py:49: in test_an_ask_still_sending_sends_without_a_reply_to_once_its_senders_address_is_removed
+voc-datalake/lambda/api/test/test_participants_ask_sender_erasure.py:50: in test_an_ask_still_sending_sends_without_a_reply_to_once_its_senders_address_is_removed
     assert _reply_tos(world) == [['ada@example.com'], None, None]
 E   AssertionError: assert [['ada@exampl...example.com']] == [['ada@exampl...], None, None]
 E     
@@ -60,7 +60,7 @@ E     At index 1 diff: ['ada@example.com'] != None
 E     Use -v to get more diff
 
 FAILED voc-datalake/lambda/api/test/test_participants_ask_sender_erasure.py::test_an_ask_still_sending_sends_without_a_reply_to_once_its_senders_address_is_removed
-========================= 1 failed, 1 passed in 0.98s ==========================
+========================= 1 failed, 1 passed in 0.85s ==========================
 ```
 
 ## Green
@@ -77,7 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_participants_ask_sender_erasure.py .   [100%]
 
-============================== 1 passed in 0.91s ===============================
+============================== 1 passed in 0.73s ===============================
 ```
 
 ```
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_participants_ask_sender_erasure.py .   [100%]
 
-============================== 1 passed in 0.88s ===============================
+============================== 1 passed in 0.69s ===============================
 ```
 
 ```
@@ -103,7 +103,7 @@ collected 1 item
 
 voc-datalake/lambda/api/test/test_participants_ask_sender_erasure.py .   [100%]
 
-============================== 1 passed in 0.89s ===============================
+============================== 1 passed in 0.69s ===============================
 ```
 
 ## Reasons

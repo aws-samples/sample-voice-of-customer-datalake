@@ -5,8 +5,8 @@ digest: ff8c9287692414a9c80a943c8efe78d45c94eadfc3c3dbda233df2af6a7bc1b1
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: c92ac348ab54b355f2b520c35aca205fe040abac
-tree: f9877e613d9b0839a347874122bdcdf655a64535
+sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -28,14 +28,14 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-The sweep no longer releases the session rows: the `_release_sessions(ctx, batch.rows)` call in `jobs/workspace_delete/sweeps.py` replaced by `pass`. In my scratch tree at the train's tip (c92ac348a, the same code as voc-mp-work's HEAD); restored and checked byte for byte.
+The sweep no longer releases the session rows: the `_release_sessions(ctx, batch.rows)` call in `jobs/workspace_delete/sweeps.py` replaced by `pass`. In my scratch tree at the train's landing-fixes commit (3a35cad73, voc-mp-work's HEAD); restored and checked byte for byte.
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
-index 31923ee7a..9a074b9fe 100644
+index 9ea3e5a16..688c0db5c 100644
 --- a/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
 +++ b/voc-datalake/lambda/jobs/workspace_delete/sweeps.py
-@@ -1114,7 +1114,7 @@ def _delete_project_rows(ctx: Context, batch: Batch) -> int:
+@@ -1110,7 +1110,7 @@ def _delete_project_rows(ctx: Context, batch: Batch) -> int:
      """A page's rows, each by its table's key, in the table its partition is in; first the voice session rows its
      pointers name (``_release_sessions``), so a delete stopped between the two finds the pointers again, and through
      them the rows still left."""
@@ -60,7 +60,7 @@ E     At index 0 diff: {'pk': 'VOICE#vs_proj_c7d8_live', 'sk': 'SESSION', 'sessi
 E     Use -v to get more diff
 
 FAILED voc-datalake/lambda/jobs/workspace_delete/test/test_voice_sessions.py::test_the_delete_removes_every_session_row_of_its_projects_and_no_other
-========================= 5 failed, 1 passed in 5.34s ==========================
+========================= 5 failed, 1 passed in 5.19s ==========================
 ```
 
 ## Green
@@ -77,7 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/workspace_delete/test/test_voice_sessions.py .  [100%]
 
-============================== 1 passed in 2.40s ===============================
+============================== 1 passed in 2.55s ===============================
 ```
 
 ```
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/workspace_delete/test/test_voice_sessions.py .  [100%]
 
-============================== 1 passed in 2.42s ===============================
+============================== 1 passed in 2.39s ===============================
 ```
 
 ```
@@ -103,7 +103,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/workspace_delete/test/test_voice_sessions.py .  [100%]
 
-============================== 1 passed in 2.44s ===============================
+============================== 1 passed in 2.29s ===============================
 ```
 
 ## Reasons

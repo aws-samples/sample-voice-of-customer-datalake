@@ -1,12 +1,12 @@
 ---
 item: 7.268.00
 test: voc-datalake/lib/stacks/api-stack-mcp-global.test.ts::MCP token API IAM > writes only the global token partition, and reads project META and claims only to check a pin
-digest: aae5ec573a2183d60c7f342e198eb287a318bb21e90b510077d774a4dc2da9e2
+digest: 9ed43b241b15b891fbae40e0d6c109e20e8454adf5a6afb7d8946e44ad472ba5
 verdict: ACCEPT
-evaluator: voc-eval/228
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 1af767042
-tree: 2b36955e7a57b90a4eca4fec87a497811e3b4539
+sha: 3a35cad73
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -49,42 +49,34 @@ diff --git a/voc-datalake/lib/stacks/global-mcp.ts b/voc-datalake/lib/stacks/glo
 ## Red
 
 ```
-     × writes only the global token partition, and reads project META and claims only to check a pin 7ms
- Test Files  1 failed (1)
-      Tests  1 failed | 22 skipped (23)
-  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+   → expected { …(3) } to strictly equal { …(4) }
  FAIL  lib/stacks/api-stack-mcp-global.test.ts > MCP token API IAM > writes only the global token partition, and reads project META and claims only to check a pin
 AssertionError: expected { …(3) } to strictly equal { …(4) }
 - Expected
 + Received
--   "{\"ForAllValues:StringLike\":{\"dynamodb:LeadingKeys\":[\"WS#ws_??????????????????????????#PROJECT#*\"]}}": [
--     "dynamodb:GetItem",
--   ],
- ❯ lib/stacks/api-stack-mcp-global.test.ts:215:25
+    215|     expect(byPartition).toStrictEqual({
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `global-mcp.ts` was copied back and compared byte-identical to the staged file:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/stacks/api-stack-mcp-global.test.ts > MCP token API IAM > writes only the global token partition, and reads project META and claims only to check a pin 4ms
- Test Files  1 passed (1)
-      Tests  1 passed | 22 skipped (23)
-```
-
-```
- ✓ lib/stacks/api-stack-mcp-global.test.ts > MCP token API IAM > writes only the global token partition, and reads project META and claims only to check a pin 4ms
- Test Files  1 passed (1)
-      Tests  1 passed | 22 skipped (23)
+✓ lib/stacks/api-stack-mcp-global.test.ts > MCP token API IAM > writes only the global token partition, and reads project META and claims only to check a pin 4ms
+Test Files  1 passed (1)
+Tests  1 passed | 22 skipped (23)
 ```
 
 ```
- ✓ lib/stacks/api-stack-mcp-global.test.ts > MCP token API IAM > writes only the global token partition, and reads project META and claims only to check a pin 4ms
- Test Files  1 passed (1)
-      Tests  1 passed | 22 skipped (23)
+✓ lib/stacks/api-stack-mcp-global.test.ts > MCP token API IAM > writes only the global token partition, and reads project META and claims only to check a pin 4ms
+Test Files  1 passed (1)
+Tests  1 passed | 22 skipped (23)
+```
+
+```
+✓ lib/stacks/api-stack-mcp-global.test.ts > MCP token API IAM > writes only the global token partition, and reads project META and claims only to check a pin 4ms
+Test Files  1 passed (1)
+Tests  1 passed | 22 skipped (23)
 ```
 
 ## Reasons
@@ -96,3 +88,4 @@ After `global-mcp.ts` was copied back and compared byte-identical to the staged 
 - **Fails on the break.** With the break (the token API's role is not granted a workspace project's META for the pin), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval2/1 on tree 6d50bd37 at 3a35cad73 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

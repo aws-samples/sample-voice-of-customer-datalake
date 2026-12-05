@@ -1,12 +1,12 @@
 ---
 item: 7.276.00
 test: voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_new_ask_naming_a_list_answers_no_count_to_a_non_administrator
-digest: 5ba26be6fca566ba7324c79ab04a9eb91acba5ad8f6d5a28fce8db0afe5f775d
+digest: 3c7c5111e3ec9d10b8ed1b9febf4c933f8b60ac36120ab766965069ec1620faa
 verdict: ACCEPT
-evaluator: voc-eval/216
+evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: 8d7e16989
-tree: 42351483162fafede37b7c9b7a3e76aeee43a4ac
+sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -49,38 +49,79 @@ diff --git a/voc-datalake/lambda/shared/participants_ask_routes.py b/voc-datalak
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_participants_email_probes.py F         [100%]
+_____ test_a_new_ask_naming_a_list_answers_no_count_to_a_non_administrator _____
 voc-datalake/lambda/api/test/test_participants_email_probes.py:140: in test_a_new_ask_naming_a_list_answers_no_count_to_a_non_administrator
-E   AssertionError: assert 'counts' not in {'ask_id': 'ask_0870bd680c476a2e', 'subject': 'Your opinion', 'message': 'Tell us more.', 'link': {'kind': 'form', 'form_id': 'form-1', 'url': 'https://abc123.execute-api.us-east-1.amazonaws.com/v1/feedback-forms/form-1/iframe'}, ...}
+    assert 'counts' not in answer['ask']
+E   AssertionError: assert 'counts' not in {'ask_id': 'ask_f739bd3f6da349dc', 'subject': 'Your opinion', 'message': 'Tell us more.', 'link': {'kind': 'form', 'form_id': 'form-1', 'url': 'https://abc123.execute-api.us-east-1.amazonaws.com/v1/feedback-forms/form-1/iframe'}, ...}
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"post_person:285","message":"Participant created","timestamp":"2026-12-05 12:00:00,596+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='256306561399984'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='256306561400320'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='256306559385680'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='256306559386016'>","person_id":"per_07fd794aa3f0f4c7","lists":0,"workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,598+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='256306561399984'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='256306559385680'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='256306559386016'>","cpu_ms":66.7,"wall_ms":66.7,"cpu_pct_of_allocation":691.0,"workspace_id":"DEPLOYMENT"}
+{"_aws":{"Timestamp":1796472000598,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='256306561399984'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,600+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='256306561399984'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='256306559385680'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='256306559386016'>","cpu_ms":2.6,"wall_ms":2.6,"cpu_pct_of_allocation":690.6,"workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,602+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='256306561399984'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='256306559385680'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='256306559386016'>","cpu_ms":1.4,"wall_ms":1.4,"cpu_pct_of_allocation":690.5,"workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"post_members:210","message":"List members added","timestamp":"2026-12-05 12:00:00,613+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='256306561399984'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='256306561400320'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='256306559385680'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='256306559386016'>","list_id":"lst_f37545a4d8554bfd","added":1,"people_created":0,"rejected":0,"workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,613+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='256306561399984'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='256306559385680'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='256306559386016'>","cpu_ms":11.0,"wall_ms":11.0,"cpu_pct_of_allocation":690.9,"workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"post_ask:301","message":"Ask created","timestamp":"2026-12-05 12:00:00,627+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='256306561399984'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='256306561400320'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='256306559385680'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='256306559386016'>","ask_id":"ask_f739bd3f6da349dc","recipients":1,"active":1,"workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,627+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='256306561399984'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='256306559385680'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='256306559386016'>","cpu_ms":13.3,"wall_ms":13.3,"cpu_pct_of_allocation":691.0,"workspace_id":"UNATTRIBUTED"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc-api:participants_routes.py:285 Participant created
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+INFO     test-voc-api:participants_routes.py:210 List members added
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+INFO     test-voc-api:participants_ask_routes.py:301 Ask created
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_new_ask_naming_a_list_answers_no_count_to_a_non_administrator
-========================= 1 failed, 1 warning in 0.78s =========================
+============================== 1 failed in 0.72s ===============================
 ```
 
 ## Green
 
-After `participants_ask_routes.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+
+============================== 1 passed in 0.67s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+
+============================== 1 passed in 0.72s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.77s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
+
+============================== 1 passed in 0.71s ===============================
+```
 
 ## Reasons
 
@@ -98,3 +139,4 @@ voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
 - **Re-recorded** by voc-eval/212 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 97b4b770, at d3f02b10e): its file changed with voc-lead's landing lint fixes, which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/213 on voc-lead's carry of voc-mp-e's follow-ups-3 as 7.290.00 (tree 4aca36de, at 03eb5bfa5): its file or one it imports changed (the by-id writes on the admin gate, the skip's charge inlined, four tests made to say what they mean), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/216 on voc-lead's carry of voc-mp-e's list ownership as 7.292.00 (tree 42351483, at 8d7e16989): its file or one it imports changed (a list anyone else names must be their own), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: 7.329.00 (list-owner-2) changed test_participants_email_probes.py (three new tests and their helpers), so this test's digest moved; its assertions are unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.

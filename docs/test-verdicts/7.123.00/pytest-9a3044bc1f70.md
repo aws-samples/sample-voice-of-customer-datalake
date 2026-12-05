@@ -1,12 +1,12 @@
 ---
 item: 7.123.00
 test: voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_workspace_rows_delete_never_closes_the_deployments_room_vote
-digest: 1b77ea4d53c6e56c0a114fdc8761d0d3e179980502af11012c3523feb316bb2c
+digest: f7d66eb7c5923fc4ebe9068e20c2b6f22dac0aaf4e3092df397de186fa9c7a80
 verdict: ACCEPT
-evaluator: voc-eval/228
+evaluator: voc-eval/231
 author: voc-mp-d/author
-sha: 1af767042
-tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
+sha: 3a35cad73
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -38,7 +38,7 @@ A row's delete closes the deployment's room vote of that id whatever the request
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -4115,7 +4115,7 @@
+@@ -4120,7 +4120,7 @@
      _transact_delete_row(table, row, path_row_id, ballot_sks, sibling_sk)
      # Its open room vote ends with it (best effort, `shared.voting_session_close`), on this row's own board: a
      # workspace's row id never closes the deployment's vote of the same id, nor the other way round.
@@ -60,7 +60,7 @@ E
 E     - open
 E     + closed
 FAILED voc-datalake/lambda/api/test/test_board_routes_workspace.py::test_a_workspace_rows_delete_never_closes_the_deployments_room_vote
-========================= 1 failed, 1 warning in 0.85s =========================
+========================= 1 failed, 1 warning in 0.88s =========================
 ```
 
 ## Green
@@ -70,19 +70,19 @@ After `projects_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.80s =========================
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.78s =========================
+========================= 1 passed, 1 warning in 0.84s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -102,3 +102,4 @@ voc-datalake/lambda/api/test/test_board_routes_workspace.py .            [100%]
 - **Re-recorded** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c): its file or one it imports changed (the projects' switch and its landing fix: the request scope, its refusal's sentence and fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.

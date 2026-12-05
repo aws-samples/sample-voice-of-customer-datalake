@@ -1,0 +1,96 @@
+---
+item: 7.337.00
+test: voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_a_workspaces_job_bumps_its_own_radar_version_and_never_the_deployments
+digest: de1ccce5b5acf91db708b340213c9165a74ed4ebe374989711a0da0f0eba895b
+verdict: ACCEPT
+evaluator: voc-eval/231
+author: voc-mp-h/author
+sha: 3a35cad73
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+Radar's brand claims R2: voc-retention reaches a workspace's Radar reviews (a deployment's erasure by email and a window every scope's; a job that names a workspace its own only, by its owner list, never a Scan), each workspace's own Radar version bumped; the processor's switch on.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_a_workspaces_job_bumps_its_own_radar_version_and_never_the_deployments
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake`, `docs` and `scripts` were made equal to the train's landing-fixes commit (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 3a35cad73, the train with its landing fixes.
+
+## Break
+
+Each workspace whose Radar review went bumps the deployment's Radar version, not its own.
+
+```diff
+diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda/jobs/retention/handler.py
+--- a/voc-datalake/lambda/jobs/retention/handler.py
++++ b/voc-datalake/lambda/jobs/retention/handler.py
+@@ -1082,7 +1082,7 @@
+             # Each workspace whose Radar review went: its own Radar version; the deployment's only when one of the
+             # deployment's own reviews went (a workspace's job reaches its own reviews only).
+             for ws in state.get(RADAR_WORKSPACES) or []:
+-                bump_radar_version(tables[STORE_RADAR], scope_from_message({WORKSPACE_FIELD: ws}))
++                bump_radar_version(tables[STORE_RADAR])
+             if named is None and _deployment_radar_items(state) > before[3]:
+                 bump_radar_version(tables[STORE_RADAR])
+ 
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py F [100%]
+voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py:211: in test_a_workspaces_job_bumps_its_own_radar_version_and_never_the_deployments
+E   assert (False, True, False) == (True, False, False)
+E     
+E     At index 0 diff: False != True
+E     Use -v to get more diff
+FAILED voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_a_workspaces_job_bumps_its_own_radar_version_and_never_the_deployments
+========================= 1 failed, 1 warning in 0.50s =========================
+```
+
+## Green
+
+After `handler.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
+========================= 1 passed, 1 warning in 0.46s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
+========================= 1 passed, 1 warning in 0.45s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
+========================= 1 passed, 1 warning in 0.45s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** A workspaces job bumps its own radar version and never the deployments.
+- **Real path.** The real retention worker (`jobs/retention`: its handler, Radar walk and copies) over moto tables and S3; nothing of the rule under test mocked.
+- **Not a tautology.** The expected verdicts, counts, keys and texts are the test's literals and the design's, not values computed by the code under test.
+- **Fails on the break.** With the break (each workspace whose Radar review went bumps the deployment's Radar version, not its own), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/231 on voc-lead's train as 7.337.00 (at 3a35cad73, tree 6d50bd37), the first record of this test: the Break, Red and Green above are this run's.

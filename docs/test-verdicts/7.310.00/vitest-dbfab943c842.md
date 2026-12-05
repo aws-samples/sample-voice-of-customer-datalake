@@ -1,12 +1,12 @@
 ---
 item: 7.310.00
 test: voc-datalake/lib/stacks/retention-defaults-seed.test.ts::a born deployment's platform retention defaults (3h-S12a: written, never inferred) > runs the Python handler inline, within the inline ceiling, given the switch it reads
-digest: d5af53567594099be7cab9df4163dc30a3fda821d11460363709888bcc57bd74
+digest: 863047c17275426fb12c836ee08da7582961fbf0fcad768a00f07ba0e360adbe
 verdict: ACCEPT
-evaluator: voc-eval/227
+evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: 1af767042
-tree: 18d7918d38b858299ac6e158f9285b1c31f65f2b
+sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ M0c's born row: a deployment born on workspaces gets its platform retention row,
 cd voc-datalake && bash ../scripts/pinned.sh npx vitest run --testTimeout 30000 --hookTimeout 30000 lib/stacks/retention-defaults-seed.test.ts -t '^a born deployment'"'"'s platform retention defaults \(3h-S12a: written, never inferred\) > runs the Python handler inline, within the inline ceiling, given the switch it reads$'
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake` and `docs` were made equal to the carry's tree (the `tree` above), with vitest. The author's tree was not edited. Recorded at 1af767042, the carry's HEAD.
+Each run below is this command with `--reporter=verbose` appended (it prints each test's line; nothing else of the run changes).
 
 ## Break
 
@@ -49,53 +49,21 @@ diff --git a/voc-datalake/lambda/custom_resources/retention_defaults_born.py b/v
 
 ## Red
 
+The recorded break replayed on this tree:
+
 ```
-     × runs the Python handler inline, within the inline ceiling, given the switch it reads 9ms
+ × lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > runs the Python handler inline, within the inline ceiling, given the switch it reads 13ms
  Test Files  1 failed (1)
       Tests  1 failed | 8 skipped (9)
-  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > runs the Python handler inline, within the inline ceiling, given the switch it reads
 AssertionError: expected '"""A born deployment\'s platform rete…' to contain 'SWITCH = (\'PROJECTS_RESOLVE\', \'tru…'
 - Expected
 + Received
-- SWITCH = ('PROJECTS_RESOLVE', 'true')
-+ """A born deployment's platform retention row (3h-S12a; lib/stacks/retention-defaults-seed.ts).
-+ On Create, with the switch on, while its own stack is CREATE_IN_PROGRESS on a table no older than it, and when no
-+ source profile holds a window: PLATFORM#retention, empty and stripped, never over a row already there. Else nothing
-+ (the windows move with MOVE). Update and Delete do nothing; a failed read raises.
-+ """
-+ import logging
-+ import os
-+ from datetime import UTC, datetime
-+ import boto3
-+ from boto3.dynamodb.types import TypeDeserializer
-+ logger = logging.getLogger()
-+ logger.setLevel(logging.INFO)
-+ #: A test holds each to shared/'s.
-+ ROW_KEY = {'pk': 'PLATFORM#retention', 'sk': 'config'}
-+ PROFILES_KEY = {'pk': 'SETTINGS#sources', 'sk': 'config'}
-+ WINDOW_FIELDS = ('retention_days', 'retention_legal_basis')
-+ STATE = 'stripped'
-+ SWITCH = ('PROJECTS_RESOLVE', 'True')
-+ MOVE = 'scripts/retention/move_windows.py'
-+ _REQUIRED = ('TableName', 'Release')
-+ PHYSICAL_ID = 'voc-retention-defaults-born'
-+ def handler(event, _context):
-+     return seed(event, boto3.client('cloudformation'), boto3.client('dynamodb'), os.environ)
-+ def seed(event, cloudformation, dynamodb, env):
-+     if event.get('RequestType') != 'Create':
-+         return _answer('skipped')
-+     props = event.get('ResourceProperties', {})
-+     if missing := [name for name in _REQUIRED if not props.get(name)]:
-+         raise ValueError(f'{", ".join(_REQUIRED)} are required (missing {", ".join(missing)})')
-+     if env.get(SWITCH[0]) != SWITCH[1]:
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `retention_defaults_born.py` was copied back and compared byte-identical to the staged file:
+Three runs after restoring (byte-equal), one at a time.
 
 ```
  ✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > runs the Python handler inline, within the inline ceiling, given the switch it reads 4ms
@@ -124,3 +92,4 @@ After `retention_defaults_born.py` was copied back and compared byte-identical t
 - **Fails on the break.** With the break (the handler reads the switch's value as `True`, not the deployment's `true`), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: the train's stack edits (7.326.00's deployed record among them) changed a test helper this file imports, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written, the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

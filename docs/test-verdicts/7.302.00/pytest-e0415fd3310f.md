@@ -1,12 +1,12 @@
 ---
 item: 7.302.00
 test: voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_every_threaded_library_route_has_its_isolation_case
-digest: fb31db72c042e5529322aaf0276f6911605f3d938a1a64a0fefac5f0be676ea3
+digest: 79930f77c34af035af84a18b85983da9e3fe183dbe61c1eb2fd9d9353c07e493
 verdict: ACCEPT
-evaluator: voc-eval/228
+evaluator: voc-eval/231
 author: voc-mp-c/author
-sha: 1af767042
-tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
+sha: 3a35cad73
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -45,7 +45,7 @@ The note route is left out of `COMPANY_PERSONA_ROUTES`. In the scratch tree.
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -424,7 +424,6 @@
+@@ -427,7 +427,6 @@
      ('GET', '/company-personas'), ('POST', '/company-personas/generate'), ('POST', '/company-personas/import'),
      ('GET', '/company-personas/jobs'), ('GET', '/company-personas/jobs/<job_id>'),
      ('PUT', '/company-personas/<persona_id>'), ('DELETE', '/company-personas/<persona_id>'),
@@ -67,7 +67,7 @@ E     Extra items in the left set:
 E     ('POST', '/company-personas/<persona_id>/notes')
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_company_personas_workspace.py::test_every_threaded_library_route_has_its_isolation_case
-========================= 1 failed, 1 warning in 0.70s =========================
+========================= 1 failed, 1 warning in 0.65s =========================
 ```
 
 ## Green
@@ -77,19 +77,19 @@ After `projects_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.96s =========================
+========================= 1 passed, 1 warning in 0.61s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.79s =========================
+========================= 1 passed, 1 warning in 0.60s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+========================= 1 passed, 1 warning in 0.61s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -103,3 +103,4 @@ voc-datalake/lambda/api/test/test_company_personas_workspace.py .        [100%]
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.

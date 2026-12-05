@@ -1,12 +1,12 @@
 ---
 item: 7.318.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_0s_stream_check_is_judged_from_the_checkouts_rule
-digest: 2b93b305787dab0f2ba58a347dfc9beb3d59e27814b3b30738d339457bd882d3
+digest: 66447bde118a3ca3b87f757e2da8a718bc4f1021f3a85d570de73de5ee865331
 verdict: ACCEPT
-evaluator: voc-eval/230
+evaluator: voc-eval/231
 author: voc-mp-d/author
-sha: 6c53138ce
-tree: fefada38195c2ebcfc6168d9ceb195ddd2611ffa
+sha: 3a35cad73
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `migrate_default.py` line 323, one condition changed: `return Check(0, 'strea
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -320,7 +320,7 @@
+@@ -323,7 +323,7 @@
      never. A property of the code: not judged when the checkout is not the release; a module that cannot be imported
      is a setup error, never a pass."""
      if not judged:
@@ -52,7 +52,7 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:676: in test_precondition_0s_stream_check_is_judged_from_the_checkouts_rule
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:690: in test_precondition_0s_stream_check_is_judged_from_the_checkouts_rule
 E   AssertionError: assert Check(precond... the release') == Check(precond... the release')
 E     
 E     Omitting 3 identical items, use -vv to show
@@ -71,19 +71,19 @@ After `migrate_default.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.57s =========================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.56s =========================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/230 on voc-lead's carry of voc-mp-d's M2a as 7.318.00 (at 6c53138ce, tree fefada38), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.

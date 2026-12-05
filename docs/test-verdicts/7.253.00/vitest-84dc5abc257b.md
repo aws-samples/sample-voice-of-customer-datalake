@@ -1,12 +1,12 @@
 ---
 item: 7.253.00
 test: voc-datalake/lib/stacks/api-stack-scrapers-last-imports.test.ts::the scrapers API reads the last-run watermarks > touches voc-watermarks in no other statement
-digest: 13afb4b46d7239e56f198bc9f373d319746e1c43bc70322f15a198937f886fc1
+digest: 4a577ea5c475778f60902da49f2a20eac8b25aecc8c0cca057ec580cee96dec4
 verdict: ACCEPT
-evaluator: voc-eval/228
+evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 1af767042
-tree: 2b36955e7a57b90a4eca4fec87a497811e3b4539
+sha: 3a35cad73
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -50,40 +50,34 @@ diff --git a/voc-datalake/lib/stacks/api-data-lambdas.ts b/voc-datalake/lib/stac
 ## Red
 
 ```
-     × touches voc-watermarks in no other statement 7ms
- Test Files  1 failed (1)
-      Tests  1 failed | 2 skipped (3)
-  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+   → expected [ [ 'dynamodb:BatchGetItem', …(1) ] ] to strictly equal [ [ 'dynamodb:BatchGetItem' ] ]
  FAIL  lib/stacks/api-stack-scrapers-last-imports.test.ts > the scrapers API reads the last-run watermarks > touches voc-watermarks in no other statement
 AssertionError: expected [ [ 'dynamodb:BatchGetItem', …(1) ] ] to strictly equal [ [ 'dynamodb:BatchGetItem' ] ]
 - Expected
 + Received
-+     "dynamodb:GetItem",
- ❯ lib/stacks/api-stack-scrapers-last-imports.test.ts:43:42
+     43|     expect(others.map((s) => s.actions)).toStrictEqual([['dynamodb:Bat…
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `api-data-lambdas.ts` was copied back and compared byte-identical to the staged file:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/stacks/api-stack-scrapers-last-imports.test.ts > the scrapers API reads the last-run watermarks > touches voc-watermarks in no other statement 5ms
- Test Files  1 passed (1)
-      Tests  1 passed | 2 skipped (3)
-```
-
-```
- ✓ lib/stacks/api-stack-scrapers-last-imports.test.ts > the scrapers API reads the last-run watermarks > touches voc-watermarks in no other statement 5ms
- Test Files  1 passed (1)
-      Tests  1 passed | 2 skipped (3)
+✓ lib/stacks/api-stack-scrapers-last-imports.test.ts > the scrapers API reads the last-run watermarks > touches voc-watermarks in no other statement 5ms
+Test Files  1 passed (1)
+Tests  1 passed | 2 skipped (3)
 ```
 
 ```
- ✓ lib/stacks/api-stack-scrapers-last-imports.test.ts > the scrapers API reads the last-run watermarks > touches voc-watermarks in no other statement 5ms
- Test Files  1 passed (1)
-      Tests  1 passed | 2 skipped (3)
+✓ lib/stacks/api-stack-scrapers-last-imports.test.ts > the scrapers API reads the last-run watermarks > touches voc-watermarks in no other statement 5ms
+Test Files  1 passed (1)
+Tests  1 passed | 2 skipped (3)
+```
+
+```
+✓ lib/stacks/api-stack-scrapers-last-imports.test.ts > the scrapers API reads the last-run watermarks > touches voc-watermarks in no other statement 5ms
+Test Files  1 passed (1)
+Tests  1 passed | 2 skipped (3)
 ```
 
 ## Reasons
@@ -95,3 +89,4 @@ After `api-data-lambdas.ts` was copied back and compared byte-identical to the s
 - **Fails on the break.** With the break (the scrapers role may GetItem as well), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval2/1 on tree 6d50bd37 at 3a35cad73 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

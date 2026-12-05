@@ -1,12 +1,12 @@
 ---
 item: 7.281.00
 test: voc-datalake/lambda/api/test/test_participants_email_probes.py::test_an_ask_naming_another_users_list_is_answered_as_an_unknown_list
-digest: 5ba26be6fca566ba7324c79ab04a9eb91acba5ad8f6d5a28fce8db0afe5f775d
+digest: 3c7c5111e3ec9d10b8ed1b9febf4c933f8b60ac36120ab766965069ec1620faa
 verdict: ACCEPT
-evaluator: voc-eval/216
+evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: 8d7e16989
-tree: 42351483162fafede37b7c9b7a3e76aeee43a4ac
+sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -34,57 +34,109 @@ An ask naming another user's list is taken (its size measurable against the send
 
 ```diff
 diff --git a/voc-datalake/lambda/shared/participants_ask_routes.py b/voc-datalake/lambda/shared/participants_ask_routes.py
+index ccf9d41e8..df2541324 100644
 --- a/voc-datalake/lambda/shared/participants_ask_routes.py
 +++ b/voc-datalake/lambda/shared/participants_ask_routes.py
-@@ -213,8 +213,7 @@
+@@ -209,7 +209,7 @@ def _recipients(table: Any, body: Mapping[str, Any], event: dict[str, Any]) -> l
+     measured through ``too_many_recipients`` against the sender's cap."""
      list_ids = id_list(body.get('list_ids'), 'list_ids', LIST_PREFIX, MAX_LIST_IDS)
      person_ids = id_list(body.get('person_ids'), 'person_ids', PERSON_PREFIX, MAX_RECIPIENTS)
-     lists = get_lists(table, list_ids, workspace=None)
--    if len(lists) != len(list_ids) or (owner is not None and any(item.get('created_by') != owner
--                                                                 for item in lists.values())):
-+    if len(lists) != len(list_ids):
-         raise NotFoundError(LIST_NOT_FOUND)
+-    own_lists(event, table, list_ids)
++    pass
      ordered: dict[str, None] = {}
      for list_id in list_ids:
+         ordered.update(dict.fromkeys(member_ids(table, list_id, limit=MAX_RECIPIENTS + 1, workspace=None)))
 ```
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_participants_email_probes.py F         [100%]
-voc-datalake/lambda/api/test/test_participants_email_probes.py:176: in test_an_ask_naming_another_users_list_is_answered_as_an_unknown_list
-E   AssertionError: assert (400, {'succe..._recipients'}) == (404, {'succe...t not found'})
-E     
-E     At index 0 diff: 400 != 404
-E     Use -v to get more diff
+_____ test_an_ask_naming_another_users_list_is_answered_as_an_unknown_list _____
+voc-datalake/lambda/api/test/test_participants_email_probes.py:177: in test_an_ask_naming_another_users_list_is_answered_as_an_unknown_list
+    assert answers[0][0] == 404
+E   assert 400 == 404
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,509+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='255190105537376'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='255190105538048'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='255190105604176'>","cpu_ms":3.8,"wall_ms":3.8,"cpu_pct_of_allocation":691.0,"workspace_id":"DEPLOYMENT"}
+{"_aws":{"Timestamp":1796472000554,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='255190105537376'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"answer:442","message":"Validation error: no_recipients","timestamp":"2026-12-05 12:00:00,558+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='255190105537376'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='255190105537712'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='255190105538048'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='255190105604176'>","workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,559+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='255190105537376'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='255190105538048'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='255190105604176'>","cpu_ms":4.7,"wall_ms":4.7,"cpu_pct_of_allocation":691.0,"workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"answer:442","message":"Validation error: no_recipients","timestamp":"2026-12-05 12:00:00,562+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='255190105537376'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='255190105537712'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='255190105538048'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='255190105604176'>","workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,562+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='255190105537376'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='255190105538048'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='255190105604176'>","cpu_ms":2.8,"wall_ms":2.8,"cpu_pct_of_allocation":691.0,"workspace_id":"UNATTRIBUTED"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'shared.participants_ask_routes.post_ask' method
+Traceback (most recent call last):
+  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/aws_lambda_powertools/tracing/tracer.py", line 712, in decorate
+    response = method(*args, **kwargs)
+  File "<scratch>/voc-datalake/lambda/shared/participants_ask_routes.py", line 294, in post_ask
+    _check_capacity(table, active if admin else len(recipients), capped_sender)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<scratch>/voc-datalake/lambda/shared/participants_ask_routes.py", line 239, in _check_capacity
+    raise ValidationError('no_recipients')
+shared.exceptions.ValidationError: no_recipients
+INFO     test-voc-api:api.py:442 Validation error: no_recipients
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+ERROR    aws_lambda_powertools.tracing.tracer:tracer.py:720 Exception received from 'shared.participants_ask_routes.post_ask' method
+Traceback (most recent call last):
+  File "<home>/workspace/sample-voice-of-customer-datalake/voc-datalake/.venv/lib/python3.15/site-packages/aws_lambda_powertools/tracing/tracer.py", line 712, in decorate
+    response = method(*args, **kwargs)
+  File "<scratch>/voc-datalake/lambda/shared/participants_ask_routes.py", line 294, in post_ask
+    _check_capacity(table, active if admin else len(recipients), capped_sender)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<scratch>/voc-datalake/lambda/shared/participants_ask_routes.py", line 239, in _check_capacity
+    raise ValidationError('no_recipients')
+shared.exceptions.ValidationError: no_recipients
+INFO     test-voc-api:api.py:442 Validation error: no_recipients
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_participants_email_probes.py::test_an_ask_naming_another_users_list_is_answered_as_an_unknown_list
-========================= 1 failed, 1 warning in 0.72s =========================
+============================== 1 failed in 0.65s ===============================
 ```
 
 ## Green
 
-After `participants_ask_routes.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
+
+============================== 1 passed in 0.62s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.68s =========================
+
+============================== 1 passed in 0.62s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.67s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
+
+============================== 1 passed in 0.66s ===============================
+```
 
 ## Reasons
 
@@ -102,3 +154,4 @@ voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
 - **Re-recorded** by voc-eval/212 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 97b4b770, at d3f02b10e): its file changed with voc-lead's landing lint fixes, which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/213 on voc-lead's carry of voc-mp-e's follow-ups-3 as 7.290.00 (tree 4aca36de, at 03eb5bfa5): its file or one it imports changed (the by-id writes on the admin gate, the skip's charge inlined, four tests made to say what they mean), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/216 on voc-lead's carry of voc-mp-e's list ownership as 7.292.00 (tree 42351483, at 8d7e16989): its file or one it imports changed (a list anyone else names must be their own), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: 7.329.00 (list-owner-2) changed test_participants_email_probes.py, so this test's digest moved, and moved the ask's owner check into own_lists, so the recorded break no longer applied: the same break (the ask's lists no longer held to their owner) was made on today's code by dropping the ask's own_lists call; the diff above is the new one. The Break above is the recorded one, replayed; the Red and Green above are this run's.

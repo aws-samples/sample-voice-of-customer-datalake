@@ -1,12 +1,12 @@
 ---
 item: 7.308.00
 test: voc-datalake/lib/utils/workspaces-native.test.ts::the switch recorded per deployment prefix (3h-S12a-2a) > refuses a -c that turns on the false cdk.context.json records for this prefix, with no word of stranding
-digest: 1284424a3a725e8581a8f470518366aa4da49d9c31c2eaf4d92edfa1f3d9615e
+digest: 1e524bd382ed79607c63fc4075447fd96bb627535ed4d6ef2e23fa649aa38b4b
 verdict: ACCEPT
-evaluator: voc-eval/227
+evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: 1af767042
-tree: 18d7918d38b858299ac6e158f9285b1c31f65f2b
+sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ checks:
 cd voc-datalake && bash ../scripts/pinned.sh npx vitest run --testTimeout 30000 --hookTimeout 30000 lib/utils/workspaces-native.test.ts -t '^the switch recorded per deployment prefix \(3h-S12a-2a\) > refuses a -c that turns on the false cdk\.context\.json records for this prefix, with no word of stranding$'
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake` and `docs` were made equal to the carry's tree (the `tree` above), with vitest. The author's tree was not edited. Recorded at 1af767042, the carry's HEAD.
+Each run below is this command with `--reporter=verbose` appended (it prints each test's line; nothing else of the run changes).
 
 ## Break
 
@@ -49,40 +49,38 @@ diff --git a/voc-datalake/lib/utils/workspaces-native.ts b/voc-datalake/lib/util
 
 ## Red
 
+The recorded break replayed on this tree:
+
 ```
-     × refuses a -c that turns on the false cdk.context.json records for this prefix, with no word of stranding 5ms
+ × lib/utils/workspaces-native.test.ts > the switch recorded per deployment prefix (3h-S12a-2a) > refuses a -c that turns on the false cdk.context.json records for this prefix, with no word of stranding 5ms
  Test Files  1 failed (1)
-      Tests  1 failed | 21 skipped (22)
-  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+      Tests  1 failed | 32 skipped (33)
  FAIL  lib/utils/workspaces-native.test.ts > the switch recorded per deployment prefix (3h-S12a-2a) > refuses a -c that turns on the false cdk.context.json records for this prefix, with no word of stranding
 AssertionError: expected [Function] to throw error matching /^-c workspacesNative=true contradicts…/ but got '-c workspacesNative=true contradicts …'
 - Expected:
 + Received:
- ❯ lib/utils/workspaces-native.test.ts:83:8
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `workspaces-native.ts` was copied back and compared byte-identical to the staged file:
+Three runs after restoring (byte-equal), one at a time.
 
 ```
  ✓ lib/utils/workspaces-native.test.ts > the switch recorded per deployment prefix (3h-S12a-2a) > refuses a -c that turns on the false cdk.context.json records for this prefix, with no word of stranding 2ms
  Test Files  1 passed (1)
-      Tests  1 passed | 21 skipped (22)
-```
-
-```
- ✓ lib/utils/workspaces-native.test.ts > the switch recorded per deployment prefix (3h-S12a-2a) > refuses a -c that turns on the false cdk.context.json records for this prefix, with no word of stranding 2ms
- Test Files  1 passed (1)
-      Tests  1 passed | 21 skipped (22)
+      Tests  1 passed | 32 skipped (33)
 ```
 
 ```
  ✓ lib/utils/workspaces-native.test.ts > the switch recorded per deployment prefix (3h-S12a-2a) > refuses a -c that turns on the false cdk.context.json records for this prefix, with no word of stranding 2ms
  Test Files  1 passed (1)
-      Tests  1 passed | 21 skipped (22)
+      Tests  1 passed | 32 skipped (33)
+```
+
+```
+ ✓ lib/utils/workspaces-native.test.ts > the switch recorded per deployment prefix (3h-S12a-2a) > refuses a -c that turns on the false cdk.context.json records for this prefix, with no word of stranding 2ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 32 skipped (33)
 ```
 
 ## Reasons
@@ -94,3 +92,4 @@ After `workspaces-native.ts` was copied back and compared byte-identical to the 
 - **Fails on the break.** With the break (the contradiction's message always warns of stranding, a turn-on against a record of off too), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: 7.326.00 (the switch's deployed record) changed this test's file or a test helper it imports, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written, the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

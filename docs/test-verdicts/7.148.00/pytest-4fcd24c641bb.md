@@ -1,12 +1,12 @@
 ---
 item: 7.148.00
 test: voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_no_link_is_made_once_the_projects_delete_has_begun
-digest: 84d1ae45565fad3fb1642f225c8a9e1840433130650a6964193728e1f06f79e8
+digest: 5168192177e27a4f09531a3b123a274b408369b94777db9f7d8390528d08f602
 verdict: ACCEPT
-evaluator: voc-eval/103
+evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: cccce378b
-tree: bfe275fe48133fd9afabe0da794451e8b265cdc5
+sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -48,38 +48,61 @@ diff --git a/voc-datalake/lambda/shared/document_share.py b/voc-datalake/lambda/
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_project_delete_review_links.py F       [100%]
+___________ test_no_link_is_made_once_the_projects_delete_has_begun ____________
 voc-datalake/lambda/api/test/test_project_delete_review_links.py:216: in test_no_link_is_made_once_the_projects_delete_has_begun
+    with pytest.raises(ConflictError, match='being deleted'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE ConflictError
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_project_delete_review_links.py::test_no_link_is_made_once_the_projects_delete_has_begun
-========================= 1 failed, 1 warning in 0.77s =========================
+============================== 1 failed in 0.67s ===============================
 ```
 
 ## Green
 
-After `document_share.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
+
+============================== 1 passed in 0.66s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
-========================= 1 passed, 1 warning in 0.72s =========================
+
+============================== 1 passed in 0.65s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
+
+============================== 1 passed in 0.66s ===============================
+```
 
 ## Reasons
 
@@ -92,3 +115,4 @@ voc-datalake/lambda/api/test/test_project_delete_review_links.py .       [100%]
 - **Judged again** by voc-eval2/1 on tree aa1cb7fd at e47b74861 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/102 on voc-lead's carry of 7.163.00 as 7.199.00 (tree cfad9b02, at 747e4d4af; this release moved the test's digest, or carried it): the same behaviour break; the Break, Red and Green above are this run's.
 - **Judged again** by voc-eval/103 on voc-lead's carry of 7.166.00 as 7.200.00 (tree bfe275fe, at cccce378b; this release moved the test's digest, or carried it): the same behaviour break; the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: 7.324.00 (3h-S4 part 2, a project's delete in a workspace) and its landing fixes changed this test's file or a test module it imports, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.

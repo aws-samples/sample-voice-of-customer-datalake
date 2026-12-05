@@ -1,12 +1,12 @@
 ---
 item: 7.203.00
 test: voc-datalake/lib/stacks/api-generator-source-read.test.ts::the document generator's read of the product sources > starts no key with a wildcard
-digest: 64eca777023204868b2cc09ab6502577488e847edf2469e9ae18d56af84ec899
+digest: 1612b927cdf435e6d46d7854278313ae338fd0a960618da0b8ec1636fe5cc2bb
 verdict: ACCEPT
-evaluator: voc-eval/228
+evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 1af767042
-tree: 2b36955e7a57b90a4eca4fec87a497811e3b4539
+sha: 3a35cad73
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -50,43 +50,33 @@ diff --git a/voc-datalake/lib/stacks/api-job-lambdas.ts b/voc-datalake/lib/stack
 ## Red
 
 ```
-     × starts no key with a wildcard 8ms
- Test Files  1 failed (1)
-      Tests  1 failed | 2 skipped (3)
-  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+   → expected [ Array(1) ] to strictly equal []
  FAIL  lib/stacks/api-generator-source-read.test.ts > the document generator's read of the product sources > starts no key with a wildcard
 AssertionError: expected [ Array(1) ] to strictly equal []
 - Expected
 + Received
-- []
-+ [
-+   "*projects/*/product_docs/extracted/*",
-+ ]
- ❯ lib/stacks/api-generator-source-read.test.ts:46:59
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `api-job-lambdas.ts` was copied back and compared byte-identical to the staged file:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/stacks/api-generator-source-read.test.ts > the document generator's read of the product sources > starts no key with a wildcard 6ms
- Test Files  1 passed (1)
-      Tests  1 passed | 2 skipped (3)
-```
-
-```
- ✓ lib/stacks/api-generator-source-read.test.ts > the document generator's read of the product sources > starts no key with a wildcard 5ms
- Test Files  1 passed (1)
-      Tests  1 passed | 2 skipped (3)
+✓ lib/stacks/api-generator-source-read.test.ts > the document generator's read of the product sources > starts no key with a wildcard 5ms
+Test Files  1 passed (1)
+Tests  1 passed | 2 skipped (3)
 ```
 
 ```
- ✓ lib/stacks/api-generator-source-read.test.ts > the document generator's read of the product sources > starts no key with a wildcard 5ms
- Test Files  1 passed (1)
-      Tests  1 passed | 2 skipped (3)
+✓ lib/stacks/api-generator-source-read.test.ts > the document generator's read of the product sources > starts no key with a wildcard 6ms
+Test Files  1 passed (1)
+Tests  1 passed | 2 skipped (3)
+```
+
+```
+✓ lib/stacks/api-generator-source-read.test.ts > the document generator's read of the product sources > starts no key with a wildcard 6ms
+Test Files  1 passed (1)
+Tests  1 passed | 2 skipped (3)
 ```
 
 ## Reasons
@@ -98,3 +88,4 @@ After `api-job-lambdas.ts` was copied back and compared byte-identical to the st
 - **Fails on the break.** With the break (the read put back as it was in 7.194.00: one pattern with a leading wildcard for every scope's text, in the scratch tree), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval2/1 on tree 6d50bd37 at 3a35cad73 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

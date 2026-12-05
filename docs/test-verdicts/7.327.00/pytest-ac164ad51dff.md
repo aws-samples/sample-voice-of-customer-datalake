@@ -5,8 +5,8 @@ digest: 5afb8fa95139451014b1b96a887e9ffae070e0f327da381b108d506148a58935
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: c92ac348ab54b355f2b520c35aca205fe040abac
-tree: f9877e613d9b0839a347874122bdcdf655a64535
+sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -28,24 +28,24 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-The asks' query reads whole items: its `Select='SPECIFIC_ATTRIBUTES'`, projection and names removed. In my scratch tree at the train's tip (c92ac348a, the same code as voc-mp-work's HEAD); restored and checked byte for byte.
+The asks' query reads whole items: its `Select='SPECIFIC_ATTRIBUTES'`, projection and names removed. In my scratch tree at the train's landing-fixes commit (3a35cad73, voc-mp-work's HEAD); restored and checked byte for byte.
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/participants.py b/voc-datalake/lambda/jobs/retention/participants.py
-index c34e447ab..82beb442e 100644
+index 8836c0d18..769243ad1 100644
 --- a/voc-datalake/lambda/jobs/retention/participants.py
 +++ b/voc-datalake/lambda/jobs/retention/participants.py
-@@ -385,9 +385,7 @@ class ParticipantEraser:
-         start = checked_position(carried)
+@@ -386,9 +386,7 @@ class ParticipantEraser:
+         resume: dict[str, Any] = {'ExclusiveStartKey': start} if start else {}
          # (the job's own scope, the deployment's here: a workspace's view would refuse the deployment's listing)
          page = table_view(job_scope(self._run), self._participants).query(
 -            'gsi1pk', ASKS_PARTITION, IndexName=PARTICIPANTS_LISTING_INDEX, Select='SPECIFIC_ATTRIBUTES',
 -            ProjectionExpression='#k, #sk, #e', Limit=ASK_PAGE,
--            ExpressionAttributeNames={'#k': 'pk', '#sk': 'sk', '#e': SENDER_EMAIL_FIELD},
-+            'gsi1pk', ASKS_PARTITION, IndexName=PARTICIPANTS_LISTING_INDEX, Limit=ASK_PAGE,
-             **({'ExclusiveStartKey': start} if start else {}))
+-            ExpressionAttributeNames={'#k': 'pk', '#sk': 'sk', '#e': SENDER_EMAIL_FIELD}, **resume)
++            'gsi1pk', ASKS_PARTITION, IndexName=PARTICIPANTS_LISTING_INDEX, Limit=ASK_PAGE, **resume)
          for row in page.get('Items', []):
              sender = row.get(SENDER_EMAIL_FIELD)
+             if isinstance(sender, str) and guard_address(sender) == self._address:
 ```
 
 ## Red
@@ -54,13 +54,13 @@ The test file run on this break (1 of 101 red, this one); this test's section, r
 
 ```
 __________ TestTheAsksSenders.test_the_asks_query_names_what_it_reads __________
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:433: in test_the_asks_query_names_what_it_reads
+voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:423: in test_the_asks_query_names_what_it_reads
     assert (body['Select'], body['Limit'], _query_partition(body)) == (
             ^^^^^^^^^^^^^^
 E   KeyError: 'Select'
 
 FAILED voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_the_asks_query_names_what_it_reads
-======================== 1 failed, 100 passed in 34.02s ========================
+======================== 1 failed, 100 passed in 21.97s ========================
 ```
 
 ## Green
@@ -77,7 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
 
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.34s ===============================
 ```
 
 ```
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
 
-============================== 1 passed in 0.37s ===============================
+============================== 1 passed in 0.34s ===============================
 ```
 
 ```
@@ -103,7 +103,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
 
-============================== 1 passed in 0.38s ===============================
+============================== 1 passed in 0.33s ===============================
 ```
 
 ## Reasons

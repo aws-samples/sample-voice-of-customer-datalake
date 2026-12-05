@@ -1,12 +1,12 @@
 ---
 item: 7.200.00
 test: voc-datalake/lambda/api/test/test_project_delete_threads.py::test_each_series_is_recorded_once_with_its_thread_count_and_no_content
-digest: b79aca1884967bb4a11b27b7974640a72065a1052abd2a89d0c22779c930ea89
+digest: 2d6caa2f7e8dd70d559d6654c7f03ea8231205bd215339a22e59b0083430a3c9
 verdict: ACCEPT
-evaluator: voc-eval/103
+evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: cccce378b
-tree: bfe275fe48133fd9afabe0da794451e8b265cdc5
+sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -49,41 +49,78 @@ diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/proje
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_project_delete_threads.py F            [100%]
+____ test_each_series_is_recorded_once_with_its_thread_count_and_no_content ____
 voc-datalake/lambda/api/test/test_project_delete_threads.py:93: in test_each_series_is_recorded_once_with_its_thread_count_and_no_content
+    assert [(row['sk'], row['target'], row['threads_deleted'], row['actor']) for row in audits] == [
 E   AssertionError: assert [] == [('comment_se...nd': 'user'})]
 E     
 E     Right contains one more item: ('comment_series#p1#ser_48ccef65df6cecf66ac635c6', {'project_id': 'p1', 'series_id': 'ser_48ccef65df6cecf66ac635c6'}, 2, {'sub': 'owner-sub', 'kind': 'user'})
 E     Use -v to get more diff
+---------------------------- Captured stdout setup -----------------------------
+{"level":"INFO","location":"lambda_handler:6083","message":"Returning response","timestamp":"2026-12-05 12:00:00,613+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='275363754566928'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='275363754567936'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='275363754568272'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='275363754568608'>","status_code":200,"workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,614+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='275363754566928'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='275363754568272'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='275363754568608'>","cpu_ms":14.5,"wall_ms":14.5,"cpu_pct_of_allocation":691.0,"workspace_id":"UNATTRIBUTED"}
+{"_aws":{"Timestamp":1796472000614,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='275363754566928'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"lambda_handler:6083","message":"Returning response","timestamp":"2026-12-05 12:00:00,622+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='275363754566928'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='275363754567936'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='275363754568272'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='275363754568608'>","status_code":200,"workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,623+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='275363754566928'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='275363754568272'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='275363754568608'>","cpu_ms":8.4,"wall_ms":8.4,"cpu_pct_of_allocation":690.9,"workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"lambda_handler:6083","message":"Returning response","timestamp":"2026-12-05 12:00:00,634+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='275363754566928'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='275363754567936'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='275363754568272'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='275363754568608'>","status_code":200,"workspace_id":"UNATTRIBUTED"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,634+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='275363754566928'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='275363754568272'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='275363754568608'>","cpu_ms":11.3,"wall_ms":11.3,"cpu_pct_of_allocation":690.9,"workspace_id":"UNATTRIBUTED"}
+------------------------------ Captured log setup ------------------------------
+INFO     test-voc-api:projects_handler.py:6083 Returning response
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+INFO     test-voc-api:projects_handler.py:6083 Returning response
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+INFO     test-voc-api:projects_handler.py:6083 Returning response
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_project_delete_threads.py::test_each_series_is_recorded_once_with_its_thread_count_and_no_content
-========================= 1 failed, 1 warning in 0.81s =========================
+============================== 1 failed in 0.75s ===============================
 ```
 
 ## Green
 
-After `projects.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_project_delete_threads.py .            [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+
+============================== 1 passed in 0.72s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_project_delete_threads.py .            [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
+
+============================== 1 passed in 0.71s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/api/test/test_project_delete_threads.py .            [100%]
-========================= 1 passed, 1 warning in 0.73s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/api/test/test_project_delete_threads.py .            [100%]
+
+============================== 1 passed in 0.71s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +131,4 @@ voc-datalake/lambda/api/test/test_project_delete_threads.py .            [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval/103 on voc-lead's carry of 7.166.00 as 7.200.00 (tree bfe275fe, at cccce378b; this release moved the test's digest, or carried it): the same behaviour break; the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: 7.324.00 (3h-S4 part 2, a project's delete in a workspace) and its landing fixes changed this test's file or a test module it imports, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.

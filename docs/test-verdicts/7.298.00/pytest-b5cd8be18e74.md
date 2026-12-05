@@ -1,12 +1,12 @@
 ---
 item: 7.298.00
 test: voc-datalake/lambda/api/test/test_prototype_routes_workspace.py::test_every_threaded_prototype_route_has_its_isolation_case
-digest: a18c377f7c5b7d35b5011c79ec43c5ca25156a4e6446f3086c2722b74e1cf1df
+digest: c98f67c7b0d60f26fdbefca653236c9f4e34c04e19e7d504898b10478742e274
 verdict: ACCEPT
-evaluator: voc-eval/228
+evaluator: voc-eval/231
 author: voc-mp-g/author
-sha: 1af767042
-tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
+sha: 3a35cad73
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ The prototype routes are left out of `THREADED_ROUTES` (their family no longer j
 diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/api/projects_handler.py
 --- a/voc-datalake/lambda/api/projects_handler.py
 +++ b/voc-datalake/lambda/api/projects_handler.py
-@@ -470,7 +470,7 @@
+@@ -473,7 +473,7 @@
      ('POST', f'{_P}/documents'), ('PUT', _DOC), ('GET', f'{_DOC}/versions'),
      ('POST', f'{_DOC}/versions/<version_id>/restore'), ('POST', f'{_DOC}/duplicate'),
      ('PUT', _PERSONA), ('PUT', f'{_PERSONA}/protection'), ('POST', f'{_PERSONA}/notes'),
@@ -53,19 +53,25 @@ diff --git a/voc-datalake/lambda/api/projects_handler.py b/voc-datalake/lambda/a
 collected 1 item
 voc-datalake/lambda/api/test/test_prototype_routes_workspace.py F        [100%]
 voc-datalake/lambda/api/test/test_prototype_routes_workspace.py:133: in test_every_threaded_prototype_route_has_its_isolation_case
-E   AssertionError: assert frozenset({('...alkthrough')}) <= frozenset({('..._sub>'), ...})
+E   AssertionError: assert frozenset({('...alkthrough')}) <= frozenset({('...b_id>'), ...})
 E     
 E     Extra items in the left set:
-E     ('GET', '/projects/<project_id>/prototypes/<document_id>/walkthrough')
-E     ('PUT', '/projects/<project_id>/prototypes/<document_id>/walkthrough')
 E     ('GET', '/projects/<project_id>/prototypes/<document_id>/outline')
+E     ('PUT', '/projects/<project_id>/prototypes/<document_id>/walkthrough')
+E     ('GET', '/projects/<project_id>/prototypes/<document_id>/walkthrough')
 FAILED voc-datalake/lambda/api/test/test_prototype_routes_workspace.py::test_every_threaded_prototype_route_has_its_isolation_case
-========================= 1 failed, 1 warning in 0.66s =========================
+========================= 1 failed, 1 warning in 0.70s =========================
 ```
 
 ## Green
 
 After `projects_handler.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_prototype_routes_workspace.py .        [100%]
+========================= 1 passed, 1 warning in 0.63s =========================
+```
 
 ```
 collected 1 item
@@ -77,12 +83,6 @@ voc-datalake/lambda/api/test/test_prototype_routes_workspace.py .        [100%]
 collected 1 item
 voc-datalake/lambda/api/test/test_prototype_routes_workspace.py .        [100%]
 ========================= 1 passed, 1 warning in 0.61s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_prototype_routes_workspace.py .        [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -99,3 +99,4 @@ voc-datalake/lambda/api/test/test_prototype_routes_workspace.py .        [100%]
 - **Judged** by voc-eval/225 on voc-lead's carry of voc-mp-g's 3h-S7 slices as 7.298.00 (tree 65319a22, at dd26f0997), the first record of this test: the Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.

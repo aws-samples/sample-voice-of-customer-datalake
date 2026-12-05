@@ -1,12 +1,12 @@
 ---
 item: 7.109.01
 test: voc-datalake/lambda/jobs/retention/test/test_project_erasure.py::TestAnErasureByEmailReachesTheWorkspacesProjects::test_a_workspaces_product_context_and_a_proposals_left_out_source_are_judged_by_their_routes
-digest: e1972998ea69113a310216000adf4c1b553c37179de5ba8aa13b83249e462c57
+digest: 92ae2c8ff5a98bdabb2a13c7126f150c9de07aa44a4edba74d250e2221c30bdd
 verdict: ACCEPT
-evaluator: voc-eval/67
+evaluator: voc-eval/231
 author: voc-p7109-01/author
-sha: 521b43e37
-tree: 804db9ffa2660b9e906d4d265d2e03e53062077b
+sha: 3a35cad73
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -41,7 +41,7 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 diff --git a/voc-datalake/lambda/jobs/retention/project_people.py b/voc-datalake/lambda/jobs/retention/project_people.py
 --- a/voc-datalake/lambda/jobs/retention/project_people.py
 +++ b/voc-datalake/lambda/jobs/retention/project_people.py
-@@ -994,8 +994,7 @@
+@@ -995,8 +995,7 @@
               if isinstance(entry.get(name), str)]
      for entry in entries:
          texts.extend(_texts_at(entry.get('citations'), 'quote'))
@@ -64,7 +64,7 @@ E
 E     Right contains one more item: 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/projects/proj_live_000001/product-proposals/pp_20261126T120005000000Z_ffffffffffff'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/jobs/retention/test/test_project_erasure.py::TestAnErasureByEmailReachesTheWorkspacesProjects::test_a_workspaces_product_context_and_a_proposals_left_out_source_are_judged_by_their_routes
-========================= 1 failed, 1 warning in 0.55s =========================
+========================= 1 failed, 1 warning in 0.64s =========================
 ```
 
 ## Green
@@ -80,13 +80,13 @@ voc-datalake/lambda/jobs/retention/test/test_project_erasure.py .        [100%]
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_project_erasure.py .        [100%]
-========================= 1 passed, 1 warning in 0.53s =========================
+========================= 1 passed, 1 warning in 0.60s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_project_erasure.py .        [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+========================= 1 passed, 1 warning in 0.58s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -124,3 +124,4 @@ voc-datalake/lambda/jobs/retention/test/test_project_erasure.py .        [100%]
 - **Judged again** by voc-eval/28 on tree 494f2e2d (the test file or a suite it imports changed, so its digest moved): the Break, Red and Green above are that run's, made in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Judged again** by voc-eval/32 on the carried tree (1884a770, recorded at d8e375dab), with this verdict's original break. voc-eval/28's re-record used another break (`_context` reading the deployment's partition), which was red only by a KeyError before the test's assertion and should not have been accepted; it is replaced by this run's Break, Red and Green, red at the assertion.
 - **Judged again** (voc-eval/67, tree 804db9ff: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/jobs/retention/project_people.py) red at line 412, green 3/3 (0.44, 0.44, 0.44 s).
+- **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.

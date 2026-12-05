@@ -5,8 +5,8 @@ digest: 5afb8fa95139451014b1b96a887e9ffae070e0f327da381b108d506148a58935
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: c92ac348ab54b355f2b520c35aca205fe040abac
-tree: f9877e613d9b0839a347874122bdcdf655a64535
+sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -28,15 +28,15 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-The address compared as stored, not by the guard's rule (any case, spaces around): `guard_address(sender) == self._address` made `sender == self._address` in `jobs/retention/participants.py`. In my scratch tree at the train's tip (c92ac348a, the same code as voc-mp-work's HEAD); restored and checked byte for byte.
+The address compared as stored, not by the guard's rule (any case, spaces around): `guard_address(sender) == self._address` made `sender == self._address` in `jobs/retention/participants.py`. In my scratch tree at the train's landing-fixes commit (3a35cad73, voc-mp-work's HEAD); restored and checked byte for byte.
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/participants.py b/voc-datalake/lambda/jobs/retention/participants.py
-index c34e447ab..2f6285069 100644
+index 8836c0d18..e7722d584 100644
 --- a/voc-datalake/lambda/jobs/retention/participants.py
 +++ b/voc-datalake/lambda/jobs/retention/participants.py
 @@ -391,7 +391,7 @@ class ParticipantEraser:
-             **({'ExclusiveStartKey': start} if start else {}))
+             ExpressionAttributeNames={'#k': 'pk', '#sk': 'sk', '#e': SENDER_EMAIL_FIELD}, **resume)
          for row in page.get('Items', []):
              sender = row.get(SENDER_EMAIL_FIELD)
 -            if isinstance(sender, str) and guard_address(sender) == self._address:
@@ -52,7 +52,7 @@ The test file run on this break (1 of 101 red, this one); this test's section, r
 
 ```
 _ TestTheAsksSenders.test_the_deployments_erasure_removes_the_address_from_each_of_its_holders_asks_and_records_each _
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:311: in test_the_deployments_erasure_removes_the_address_from_each_of_its_holders_asks_and_records_each
+voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:312: in test_the_deployments_erasure_removes_the_address_from_each_of_its_holders_asks_and_records_each
     assert [_sender(people, ask_id) for ask_id in mine] == [None, None]
 E   AssertionError: assert [None, 'Partn...@Example.COM'] == [None, None]
 E     
@@ -60,7 +60,7 @@ E     At index 1 diff: 'Partner.Contact@Example.COM' != None
 E     Use -v to get more diff
 
 FAILED voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_the_deployments_erasure_removes_the_address_from_each_of_its_holders_asks_and_records_each
-======================== 1 failed, 100 passed in 22.51s ========================
+======================== 1 failed, 100 passed in 20.70s ========================
 ```
 
 ## Green
@@ -77,7 +77,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
 
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
@@ -90,7 +90,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
 
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.44s ===============================
 ```
 
 ```
@@ -103,7 +103,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
 
-============================== 1 passed in 0.47s ===============================
+============================== 1 passed in 0.43s ===============================
 ```
 
 ## Reasons

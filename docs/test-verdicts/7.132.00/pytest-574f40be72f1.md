@@ -1,12 +1,12 @@
 ---
 item: 7.132.00
 test: voc-datalake/lambda/api/test/test_review_links_workspace.py::test_a_link_made_in_a_workspace_is_its_own_row_routed_from_the_deployment
-digest: 459471090e42e00416cd7046d985fb7168cf1c5fa5d7473cda343288e6c8b4aa
+digest: 6758f468a4c44a2fbe1a82e7e35a785a281916f48f9dd0861099d60659ec9129
 verdict: ACCEPT
-evaluator: voc-eval/228
+evaluator: voc-eval/231
 author: voc-mp-d/author
-sha: 1af767042
-tree: 447d95b6ca3acc2046d0ba792c4a023ad7938c7a
+sha: 3a35cad73
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -38,7 +38,7 @@ A workspace link's create no longer writes its routing row in the deployment (`o
 diff --git a/voc-datalake/lambda/shared/document_share.py b/voc-datalake/lambda/shared/document_share.py
 --- a/voc-datalake/lambda/shared/document_share.py
 +++ b/voc-datalake/lambda/shared/document_share.py
-@@ -190,7 +190,7 @@
+@@ -191,7 +191,7 @@
      # Its index in the transaction sent: a workspace's one outside entry (the route) goes first (shared/project_writes.py).
      fence_index = len(entries) - 1 + (route is not None)
      try:
@@ -57,12 +57,18 @@ voc-datalake/lambda/api/test/test_review_links_workspace.py F            [100%]
 voc-datalake/lambda/api/test/test_review_links_workspace.py:126: in test_a_link_made_in_a_workspace_is_its_own_row_routed_from_the_deployment
 E   assert None is not None
 FAILED voc-datalake/lambda/api/test/test_review_links_workspace.py::test_a_link_made_in_a_workspace_is_its_own_row_routed_from_the_deployment
-========================= 1 failed, 1 warning in 0.89s =========================
+========================= 1 failed, 1 warning in 0.87s =========================
 ```
 
 ## Green
 
 After `document_share.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/api/test/test_review_links_workspace.py .            [100%]
+========================= 1 passed, 1 warning in 0.83s =========================
+```
 
 ```
 collected 1 item
@@ -74,12 +80,6 @@ voc-datalake/lambda/api/test/test_review_links_workspace.py .            [100%]
 collected 1 item
 voc-datalake/lambda/api/test/test_review_links_workspace.py .            [100%]
 ========================= 1 passed, 1 warning in 0.83s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/api/test/test_review_links_workspace.py .            [100%]
-========================= 1 passed, 1 warning in 0.81s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -98,3 +98,4 @@ voc-datalake/lambda/api/test/test_review_links_workspace.py .            [100%]
 - **Re-recorded** by voc-eval/221 on voc-lead's carry of voc-mp-e's 3h-S12a-1 as 7.294.00 (tree 70fee7cb, at 2c21dbb4c): its file or one it imports changed (the projects' switch and its landing fix: the request scope, its refusal's sentence and fixtures), which moved its digest. The Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree 3ae5d0e2 at bd21202f1 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Re-recorded** by voc-eval/228 on voc-lead's carry of the five (7.306.00 to 7.310.00) and its landing fixes (tree 447d95b6, at 1af767042): its file or one it imports changed (S12a-2a's 409 for a request naming no workspace, and the landing's suite fixes), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.

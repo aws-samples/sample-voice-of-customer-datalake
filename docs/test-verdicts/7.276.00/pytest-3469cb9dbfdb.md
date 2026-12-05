@@ -1,12 +1,12 @@
 ---
 item: 7.276.00
 test: voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_repeated_address_counts_once_known_or_new
-digest: 5ba26be6fca566ba7324c79ab04a9eb91acba5ad8f6d5a28fce8db0afe5f775d
+digest: 3c7c5111e3ec9d10b8ed1b9febf4c933f8b60ac36120ab766965069ec1620faa
 verdict: ACCEPT
-evaluator: voc-eval/216
+evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: 8d7e16989
-tree: 42351483162fafede37b7c9b7a3e76aeee43a4ac
+sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -47,41 +47,80 @@ diff --git a/voc-datalake/lambda/shared/participants_intake.py b/voc-datalake/la
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_participants_email_probes.py F         [100%]
+_______________ test_a_repeated_address_counts_once_known_or_new _______________
 voc-datalake/lambda/api/test/test_participants_email_probes.py:91: in test_a_repeated_address_counts_once_known_or_new
+    assert known == new == (200, {'accepted': 1, 'rejected': []})
 E   AssertionError: assert (200, {'accep...ejected': []}) == (200, {'accep...ejected': []})
 E     
 E     At index 1 diff: {'accepted': 2, 'rejected': []} != {'accepted': 1, 'rejected': []}
 E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"post_person:285","message":"Participant created","timestamp":"2026-12-05 12:00:00,608+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='247895602968432'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='247895602968768'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='247895602969104'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='247895602969440'>","person_id":"per_c7f2549ac78455c9","lists":0,"workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,609+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='247895602968432'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='247895602969104'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='247895602969440'>","cpu_ms":69.5,"wall_ms":69.5,"cpu_pct_of_allocation":691.0,"workspace_id":"DEPLOYMENT"}
+{"_aws":{"Timestamp":1796472000610,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='247895602968432'>","service":"test-voc-api","ColdStart":[1.0]}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,613+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='247895602968432'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='247895602969104'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='247895602969440'>","cpu_ms":3.0,"wall_ms":3.0,"cpu_pct_of_allocation":690.7,"workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"post_members:210","message":"List members added","timestamp":"2026-12-05 12:00:00,626+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='247895602968432'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='247895602968768'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='247895602969104'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='247895602969440'>","list_id":"lst_9049055934072ad2","added":1,"people_created":0,"rejected":0,"workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,626+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='247895602968432'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='247895602969104'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='247895602969440'>","cpu_ms":12.9,"wall_ms":12.9,"cpu_pct_of_allocation":691.0,"workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"post_members:210","message":"List members added","timestamp":"2026-12-05 12:00:00,637+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='247895602968432'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='247895602968768'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='247895602969104'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='247895602969440'>","list_id":"lst_9049055934072ad2","added":1,"people_created":1,"rejected":0,"workspace_id":"DEPLOYMENT"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,638+0000","service":"test-voc-api","cold_start":false,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='247895602968432'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='247895602969104'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='247895602969440'>","cpu_ms":11.4,"wall_ms":11.4,"cpu_pct_of_allocation":691.0,"workspace_id":"DEPLOYMENT"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc-api:participants_routes.py:285 Participant created
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+INFO     test-voc-api:participants_routes.py:210 List members added
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+INFO     test-voc-api:participants_routes.py:210 List members added
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_repeated_address_counts_once_known_or_new
-========================= 1 failed, 1 warning in 0.84s =========================
+============================== 1 failed in 0.74s ===============================
 ```
 
 ## Green
 
-After `participants_intake.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.76s =========================
+
+============================== 1 passed in 0.68s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.75s =========================
+
+============================== 1 passed in 0.66s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
-========================= 1 passed, 1 warning in 0.76s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
+
+============================== 1 passed in 0.63s ===============================
+```
 
 ## Reasons
 
@@ -99,3 +138,4 @@ voc-datalake/lambda/api/test/test_participants_email_probes.py .         [100%]
 - **Re-recorded** by voc-eval/212 on voc-lead's carry of voc-mp-e's follow-ups-2 as 7.289.00 (tree 97b4b770, at d3f02b10e): its file changed with voc-lead's landing lint fixes, which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/213 on voc-lead's carry of voc-mp-e's follow-ups-3 as 7.290.00 (tree 4aca36de, at 03eb5bfa5): its file or one it imports changed (the by-id writes on the admin gate, the skip's charge inlined, four tests made to say what they mean), which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/216 on voc-lead's carry of voc-mp-e's list ownership as 7.292.00 (tree 42351483, at 8d7e16989): its file or one it imports changed (a list anyone else names must be their own), which moved its digest. The Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: 7.329.00 (list-owner-2) changed test_participants_email_probes.py (three new tests and their helpers), so this test's digest moved; its assertions are unchanged. The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.199.00
 test: voc-datalake/lambda/api/test/test_project_delete_audit_row.py::test_an_older_deletes_row_counts_only_for_its_own_project[this-projects-row]
-digest: 4917f55168c9c5ee4889771bd74398d56c6e25816fdbc523863a1cf83e6a68ec
+digest: a6c191fabda7a6eb0d93ec06e2e2fbd2bcb9304cdbf6a1624cd9975172d28932
 verdict: ACCEPT
-evaluator: voc-eval/102
+evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 747e4d4af
-tree: cfad9b02cbae661eae4c82d54ae160e63d4ab803
+sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -33,59 +33,86 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 An older delete's `<iso>#<uuid>` row is never looked for.
 
 ```diff
-diff --git a/voc-datalake/lambda/api/projects.py b/voc-datalake/lambda/api/projects.py
---- a/voc-datalake/lambda/api/projects.py
-+++ b/voc-datalake/lambda/api/projects.py
-@@ -1582,7 +1582,7 @@
-         'KeyConditionExpression': Key('pk').eq(AUDIT_PK) & Key('sk').between(*older_keys), 'ConsistentRead': True,
+diff --git a/voc-datalake/lambda/shared/project_delete_record.py b/voc-datalake/lambda/shared/project_delete_record.py
+index e8594c415..9c3172622 100644
+--- a/voc-datalake/lambda/shared/project_delete_record.py
++++ b/voc-datalake/lambda/shared/project_delete_record.py
+@@ -82,7 +82,7 @@ def project_delete_recorded(table: Any, project_id: str, meta: Mapping[str, Any]
+         'ConsistentRead': True,
          'FilterExpression': Attr('kind').eq('project') & Attr('target.project_id').eq(project_id)
          & Attr('target.workspace').not_exists()})
 -    return next(iter(older), None) is not None
 +    return False
  
  
- def _record_a_finished_delete(project_id: str, meta: Mapping[str, Any], actor: Mapping[str, str] | None) -> dict:
+ def project_record_id(project_id: str, *, workspace: WorkspaceScope | None) -> str:
 ```
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/api/test/test_project_delete_audit_row.py F          [100%]
+_ test_an_older_deletes_row_counts_only_for_its_own_project[this-projects-row] _
 voc-datalake/lambda/api/test/test_project_delete_audit_row.py:105: in test_an_older_deletes_row_counts_only_for_its_own_project
+    assert _delete(ADMIN) == {'success': True, 'recorded': not older_row_counts}
 E   AssertionError: assert {'success': T...corded': True} == {'success': T...orded': False}
 E     
 E     Omitting 1 identical items, use -vv to show
 E     Differing items:
 E     {'recorded': True} != {'recorded': False}
 E     Use -v to get more diff
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"_record_a_finished_delete:1666","message":"Recorded a finished project delete that had no audit row","timestamp":"2026-12-05 12:00:00,613+0000","service":"test-voc-api","project_id":"p1","workspace_id":"UNATTRIBUTED"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc-api:projects.py:1666 Recorded a finished project delete that had no audit row
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/api/test/test_project_delete_audit_row.py::test_an_older_deletes_row_counts_only_for_its_own_project[this-projects-row]
-========================= 1 failed, 1 warning in 0.71s =========================
+============================== 1 failed in 0.71s ===============================
 ```
 
 ## Green
 
-After `projects.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_project_delete_audit_row.py .          [100%]
-========================= 1 passed, 1 warning in 0.67s =========================
+
+============================== 1 passed in 0.68s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/api/test/test_project_delete_audit_row.py .          [100%]
-========================= 1 passed, 1 warning in 0.65s =========================
+
+============================== 1 passed in 0.67s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/api/test/test_project_delete_audit_row.py .          [100%]
-========================= 1 passed, 1 warning in 0.65s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/api/test/test_project_delete_audit_row.py .          [100%]
+
+============================== 1 passed in 0.67s ===============================
+```
 
 ## Reasons
 
@@ -97,3 +124,4 @@ voc-datalake/lambda/api/test/test_project_delete_audit_row.py .          [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** (voc-eval/62, tree 5782bd2e: an imported test suite changed, so the digest moved): the same break (voc-datalake/lambda/api/projects.py) red at line 105, green 3/3 (0.82, 0.78, 0.82 s).
 - **Judged again** by voc-eval/102 on voc-lead's carry of 7.163.00 as 7.199.00 (tree cfad9b02, at 747e4d4af; this release moved the test's digest, or carried it): the same behaviour break; the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: 7.324.00 (3h-S4 part 2, a project's delete in a workspace) and its landing fixes changed this test's file or a test module it imports, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.

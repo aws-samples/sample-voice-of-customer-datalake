@@ -1,12 +1,12 @@
 ---
 item: 7.310.00
 test: voc-datalake/lib/stacks/retention-defaults-seed.test.ts::a born deployment's platform retention defaults (3h-S12a: written, never inferred) > uses the aggregates table's key only
-digest: d5af53567594099be7cab9df4163dc30a3fda821d11460363709888bcc57bd74
+digest: 863047c17275426fb12c836ee08da7582961fbf0fcad768a00f07ba0e360adbe
 verdict: ACCEPT
-evaluator: voc-eval/227
+evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: 1af767042
-tree: 18d7918d38b858299ac6e158f9285b1c31f65f2b
+sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -26,7 +26,7 @@ M0c's born row: a deployment born on workspaces gets its platform retention row,
 cd voc-datalake && bash ../scripts/pinned.sh npx vitest run --testTimeout 30000 --hookTimeout 30000 lib/stacks/retention-defaults-seed.test.ts -t '^a born deployment'"'"'s platform retention defaults \(3h-S12a: written, never inferred\) > uses the aggregates table'"'"'s key only$'
 ```
 
-Every run below is this command, run from the root of a scratch tree whose `voc-datalake` and `docs` were made equal to the carry's tree (the `tree` above), with vitest. The author's tree was not edited. Recorded at 1af767042, the carry's HEAD.
+Each run below is this command with `--reporter=verbose` appended (it prints each test's line; nothing else of the run changes).
 
 ## Break
 
@@ -48,38 +48,36 @@ diff --git a/voc-datalake/lib/stacks/retention-defaults-seed.ts b/voc-datalake/l
 
 ## Red
 
+The recorded break replayed on this tree:
+
 ```
-     × uses the aggregates table's key only 21ms
+ × lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > uses the aggregates table's key only 7ms
  Test Files  1 failed (1)
       Tests  1 failed | 8 skipped (9)
-  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > uses the aggregates table's key only
 AssertionError: expected '*' to strictly equal { 'Fn::GetAtt': [ …(2) ] }
 - Expected:
 + Received:
- ❯ lib/stacks/retention-defaults-seed.test.ts:141:34
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `retention-defaults-seed.ts` was copied back and compared byte-identical to the staged file:
+Three runs after restoring (byte-equal), one at a time.
 
 ```
- ✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > uses the aggregates table's key only 42ms
+ ✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > uses the aggregates table's key only 6ms
  Test Files  1 passed (1)
       Tests  1 passed | 8 skipped (9)
 ```
 
 ```
- ✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > uses the aggregates table's key only 19ms
+ ✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > uses the aggregates table's key only 6ms
  Test Files  1 passed (1)
       Tests  1 passed | 8 skipped (9)
 ```
 
 ```
- ✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > uses the aggregates table's key only 36ms
+ ✓ lib/stacks/retention-defaults-seed.test.ts > a born deployment's platform retention defaults (3h-S12a: written, never inferred) > uses the aggregates table's key only 6ms
  Test Files  1 passed (1)
       Tests  1 passed | 8 skipped (9)
 ```
@@ -93,3 +91,4 @@ After `retention-defaults-seed.ts` was copied back and compared byte-identical t
 - **Fails on the break.** With the break (the seed's role may decrypt with any key), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Re-recorded** by voc-eval3/1: on the train at 3a35cad73: the train's stack edits (7.326.00's deployed record among them) changed a test helper this file imports, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written, the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

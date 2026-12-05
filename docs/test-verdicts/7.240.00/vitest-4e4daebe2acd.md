@@ -1,12 +1,12 @@
 ---
 item: 7.240.00
 test: voc-datalake/lib/stacks/api-stack-engagement.test.ts::voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip)
-digest: b07d3ba1c27990bd6509f368959258d59f78544a48a80f4ba10234690b12b84c
+digest: ba1bb39e78faf08333858e7623c0d760b9b91112840e6fbbff49ebcb5f5eace7
 verdict: ACCEPT
-evaluator: voc-eval/228
+evaluator: voc-eval2/1
 author: voc-mp-c/author
-sha: 1af767042
-tree: 2b36955e7a57b90a4eca4fec87a497811e3b4539
+sha: 3a35cad73
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -50,46 +50,33 @@ diff --git a/voc-datalake/lib/stacks/api-participants-lambda.ts b/voc-datalake/l
 ## Red
 
 ```
-     × only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 6ms
- Test Files  1 failed (1)
-      Tests  1 failed | 22 skipped (23)
-  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+   → expected [ 'dynamodb:BatchGetItem', …(7) ] to strictly equal [ 'dynamodb:GetItem' ]
  FAIL  lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip)
 AssertionError: expected [ 'dynamodb:BatchGetItem', …(7) ] to strictly equal [ 'dynamodb:GetItem' ]
 - Expected
 + Received
-+   "dynamodb:BatchGetItem",
-+   "dynamodb:ConditionCheckItem",
-+   "dynamodb:DescribeTable",
-+   "dynamodb:GetRecords",
-+   "dynamodb:GetShardIterator",
-+   "dynamodb:Query",
-+   "dynamodb:Scan",
- ❯ lib/stacks/api-stack-engagement.test.ts:120:64
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `api-participants-lambda.ts` was copied back and compared byte-identical to the staged file:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 4ms
- Test Files  1 passed (1)
-      Tests  1 passed | 22 skipped (23)
-```
-
-```
- ✓ lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 4ms
- Test Files  1 passed (1)
-      Tests  1 passed | 22 skipped (23)
+✓ lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 4ms
+Test Files  1 passed (1)
+Tests  1 passed | 22 skipped (23)
 ```
 
 ```
- ✓ lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 4ms
- Test Files  1 passed (1)
-      Tests  1 passed | 22 skipped (23)
+✓ lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 4ms
+Test Files  1 passed (1)
+Tests  1 passed | 22 skipped (23)
+```
+
+```
+✓ lib/stacks/api-stack-engagement.test.ts > voc-engagement-api IAM > only GetItems the workspaces table, for the workspace a write names (the refusal before the flip) 4ms
+Test Files  1 passed (1)
+Tests  1 passed | 22 skipped (23)
 ```
 
 ## Reasons
@@ -101,3 +88,4 @@ After `api-participants-lambda.ts` was copied back and compared byte-identical t
 - **Fails on the break.** With the break (the engagement API may Query and Scan the workspaces table), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval2/1 on tree 6d50bd37 at 3a35cad73 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

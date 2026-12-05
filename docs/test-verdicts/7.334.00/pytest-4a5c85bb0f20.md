@@ -1,0 +1,93 @@
+---
+item: 7.334.00
+test: voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_the_add_refuses_a_workspace_that_is_not_the_migrations_migrating_one[opened]
+digest: c648e1f932ca76d0c92f73b7930189c4eec03a35070f605f4fc6608478ba3d68
+verdict: ACCEPT
+evaluator: voc-eval/231
+author: voc-mp-d/author
+sha: 3a35cad73
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+Slice 3h-M2c of the migration into default: the copy's member pass makes default's members from the deployment's groups, under the lock, each add checked against default reading `migrating` and made by the migration, recorded as the migration's; a rerun adds nothing; a member at another role refuses; the rows it writes stay out of "my workspaces" until M3 opens default.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q 'voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_the_add_refuses_a_workspace_that_is_not_the_migrations_migrating_one[opened]'
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake`, `docs` and `scripts` were made equal to the train's landing-fixes commit (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 3a35cad73, the train with its landing fixes.
+
+## Break
+
+The migration's add checks only that the workspace reads `migrating`, not that the migration made it.
+
+```diff
+diff --git a/voc-datalake/lambda/shared/workspace_members.py b/voc-datalake/lambda/shared/workspace_members.py
+--- a/voc-datalake/lambda/shared/workspace_members.py
++++ b/voc-datalake/lambda/shared/workspace_members.py
+@@ -483,7 +483,7 @@
+         *_membership_puts(table.name, ws, account.sub, _member_row(account, role, actor),
+                           {'name': name, 'slug': slug, 'role': role, MIGRATION_PENDING: True}),
+         {'ConditionCheck': {'TableName': table.name, 'Key': {'pk': ws_key(ws), 'sk': 'META'},
+-                            'ConditionExpression': '#status = :migrating AND created_by = :actor',
++                            'ConditionExpression': '#status = :migrating OR created_by = :actor',
+                             'ExpressionAttributeNames': {'#status': 'status'},
+                             'ExpressionAttributeValues': {':migrating': MIGRATING, ':actor': actor}}},
+     ]
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_members.py F           [100%]
+voc-datalake/lambda/shared/test/test_migrate_copy_members.py:255: in test_the_add_refuses_a_workspace_that_is_not_the_migrations_migrating_one
+E   Failed: DID NOT RAISE NotFoundError
+FAILED voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_the_add_refuses_a_workspace_that_is_not_the_migrations_migrating_one[opened]
+========================= 1 failed, 1 warning in 0.75s =========================
+```
+
+## Green
+
+After `workspace_members.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
+========================= 1 passed, 1 warning in 0.63s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
+========================= 1 passed, 1 warning in 0.62s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
+========================= 1 passed, 1 warning in 0.63s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** The add refuses a workspace that is not the migrations migrating one.
+- **Real path.** The real member pass (`migrate_copy.py`, `shared/workspace_members.py`, `shared/workspace.py`) over moto tables and stubbed Cognito listings; nothing of the rule under test mocked.
+- **Not a tautology.** The expected verdicts, counts, keys and texts are the test's literals and the design's, not values computed by the code under test.
+- **Fails on the break.** With the break (the migration's add checks only that the workspace reads `migrating`, not that the migration made it), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/231 on voc-lead's train as 7.334.00 (at 3a35cad73, tree 6d50bd37), the first record of this test: the Break, Red and Green above are this run's.

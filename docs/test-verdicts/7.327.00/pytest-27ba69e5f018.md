@@ -5,8 +5,8 @@ digest: 5afb8fa95139451014b1b96a887e9ffae070e0f327da381b108d506148a58935
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: c92ac348ab54b355f2b520c35aca205fe040abac
-tree: f9877e613d9b0839a347874122bdcdf655a64535
+sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -28,11 +28,11 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-A carried position taken unchecked: `start = checked_position(carried)` made `start = carried`. In my scratch tree at the train's tip (c92ac348a, the same code as voc-mp-work's HEAD); restored and checked byte for byte.
+A carried position taken unchecked: `start = checked_position(carried)` made `start = carried`. In my scratch tree at the train's landing-fixes commit (3a35cad73, voc-mp-work's HEAD); restored and checked byte for byte.
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/participants.py b/voc-datalake/lambda/jobs/retention/participants.py
-index c34e447ab..8a6905815 100644
+index 8836c0d18..107db8615 100644
 --- a/voc-datalake/lambda/jobs/retention/participants.py
 +++ b/voc-datalake/lambda/jobs/retention/participants.py
 @@ -382,7 +382,7 @@ class ParticipantEraser:
@@ -41,9 +41,9 @@ index c34e447ab..8a6905815 100644
          the erased one recorded, then cleared; the cursor's part for the next step (where it starts, whether done)."""
 -        start = checked_position(carried)
 +        start = carried
+         resume: dict[str, Any] = {'ExclusiveStartKey': start} if start else {}
          # (the job's own scope, the deployment's here: a workspace's view would refuse the deployment's listing)
          page = table_view(job_scope(self._run), self._participants).query(
-             'gsi1pk', ASKS_PARTITION, IndexName=PARTICIPANTS_LISTING_INDEX, Select='SPECIFIC_ATTRIBUTES',
 ```
 
 ## Red
@@ -52,13 +52,13 @@ The test file run on this break (5 of 101 red: every malformed case); this test'
 
 ```
 _ TestTheAsksSenders.test_a_malformed_carried_position_fails_the_step[three-keys] _
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:408: in test_a_malformed_carried_position_fails_the_step
+voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:409: in test_a_malformed_carried_position_fails_the_step
     with pytest.raises(ValueError, match="asks' listing"):
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE ValueError
 
 FAILED voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_a_malformed_carried_position_fails_the_step[three-keys]
-======================== 5 failed, 96 passed in 21.94s =========================
+======================== 5 failed, 96 passed in 24.34s =========================
 ```
 
 ## Green
@@ -75,7 +75,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
 
-============================== 1 passed in 0.37s ===============================
+============================== 1 passed in 0.34s ===============================
 ```
 
 ```
@@ -88,7 +88,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
 
-============================== 1 passed in 0.37s ===============================
+============================== 1 passed in 0.34s ===============================
 ```
 
 ```
@@ -101,7 +101,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
 
-============================== 1 passed in 0.37s ===============================
+============================== 1 passed in 0.34s ===============================
 ```
 
 ## Reasons

@@ -5,8 +5,8 @@ digest: 5afb8fa95139451014b1b96a887e9ffae070e0f327da381b108d506148a58935
 verdict: ACCEPT
 evaluator: voc-eval3/1
 author: voc-mp-e/author
-sha: c92ac348ab54b355f2b520c35aca205fe040abac
-tree: f9877e613d9b0839a347874122bdcdf655a64535
+sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -28,11 +28,11 @@ bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc
 
 ## Break
 
-The asks' walk switched off: the step's `if only is None and here.get(_ASKS_DONE) is not True:` made `if False:` in `jobs/retention/participants.py`. In my scratch tree at the train's tip (c92ac348a, the same code as voc-mp-work's HEAD); restored and checked byte for byte.
+The asks' walk switched off: the step's `if only is None and here.get(_ASKS_DONE) is not True:` made `if False:` in `jobs/retention/participants.py`. In my scratch tree at the train's landing-fixes commit (3a35cad73, voc-mp-work's HEAD); restored and checked byte for byte.
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/participants.py b/voc-datalake/lambda/jobs/retention/participants.py
-index c34e447ab..215ac85c0 100644
+index 8836c0d18..8be5851b7 100644
 --- a/voc-datalake/lambda/jobs/retention/participants.py
 +++ b/voc-datalake/lambda/jobs/retention/participants.py
 @@ -355,7 +355,7 @@ class ParticipantEraser:
@@ -52,13 +52,13 @@ The test file run on this break (9 of 101 red); this test's section, red at its 
 
 ```
 ____________ test_every_call_on_voc_participants_is_one_iam_grants _____________
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:1581: in test_every_call_on_voc_participants_is_one_iam_grants
+voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:1584: in test_every_call_on_voc_participants_is_one_iam_grants
     assert _sender(people, sent) is None
 E   AssertionError: assert 'partner.contact@example.com' is None
-E    +  where 'partner.contact@example.com' = _sender(dynamodb.Table(name='test-participants'), 'ask_082e5a38627a6237')
+E    +  where 'partner.contact@example.com' = _sender(dynamodb.Table(name='test-participants'), 'ask_05cf24aca9859d5f')
 
 FAILED voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::test_every_call_on_voc_participants_is_one_iam_grants
-======================== 9 failed, 92 passed in 32.98s =========================
+======================== 9 failed, 92 passed in 36.11s =========================
 ```
 
 ## Green
@@ -75,7 +75,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
 
-============================== 1 passed in 0.67s ===============================
+============================== 1 passed in 0.59s ===============================
 ```
 
 ```
@@ -88,7 +88,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
 
-============================== 1 passed in 0.81s ===============================
+============================== 1 passed in 0.60s ===============================
 ```
 
 ```
@@ -101,7 +101,7 @@ collected 1 item
 
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
 
-============================== 1 passed in 0.71s ===============================
+============================== 1 passed in 0.60s ===============================
 ```
 
 ## Reasons

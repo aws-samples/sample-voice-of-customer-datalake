@@ -1,12 +1,12 @@
 ---
 item: 7.233.00
 test: voc-datalake/lib/stacks/plan-runtime.test.ts::voc-plan-step (VocProcessingStack) > checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1)
-digest: f2f4329d9e23443d2b7559cfa97bed9eb1bb9bcd496f3a1d6afc509ff5742f0b
+digest: b0fcced15c822f05dd35db81ff33b09bc2af1a5012e8453d9a17c806a26eea93
 verdict: ACCEPT
-evaluator: voc-eval/214
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: b2146e06e
-tree: ac537e10e538e37b326a8882b1ab6d0ed93c4ebb
+sha: 3a35cad73
+tree: 6d50bd377617f86a683cd066d7f8637b37b34377
 checks:
   tests_item: true
   real_path: true
@@ -51,69 +51,34 @@ diff --git a/voc-datalake/lib/utils/workspace-resolution-grants.ts b/voc-datalak
 ## Red
 
 ```
-     × checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1) 8ms
- Test Files  1 failed (1)
-      Tests  1 failed | 11 skipped (12)
-  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+   → expected [ { Action: [ …(6) ], …(1) }, …(1) ] to strictly equal [ Array(1) ]
  FAIL  lib/stacks/plan-runtime.test.ts > voc-plan-step (VocProcessingStack) > checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1)
 AssertionError: expected [ { Action: [ …(6) ], …(1) }, …(1) ] to strictly equal [ Array(1) ]
 - Expected
 + Received
--     "Action": "dynamodb:GetItem",
--     "Condition": {
--       "ForAllValues:StringEquals": {
--         "dynamodb:Attributes": [
--           "pk",
--           "sk",
--           "role",
--           "status",
--         ],
--       },
--       "ForAllValues:StringLike": {
--         "dynamodb:LeadingKeys": [
--           "WS#*",
-+     "Action": [
-+       "dynamodb:BatchGetItem",
-+       "dynamodb:Query",
-+       "dynamodb:GetItem",
-+       "dynamodb:Scan",
-+       "dynamodb:ConditionCheckItem",
-+       "dynamodb:DescribeTable",
-+     "Resource": [
-+       {
-+         "Fn::ImportValue": "TestDeps:ExportsOutputFnGetAttWorkspaces72022D37Arn7DCD80D2",
--       "Null": {
--         "dynamodb:Attributes": "false",
-+       {
-+         "Fn::Join": [
-+           "",
-+           [
-+             {
-+               "Fn::ImportValue": "TestDeps:ExportsOutputFnGetAttWorkspaces72022D37Arn7DCD80D2",
+    119|     expect(raw).toStrictEqual([heldTo(['pk', 'sk', 'role', 'status'])]…
 ```
-
-The failure is the test's own expectation, shown above.
 
 ## Green
 
-After `workspace-resolution-grants.ts` was copied back and compared byte-identical to the staged file:
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
 
 ```
- ✓ lib/stacks/plan-runtime.test.ts > voc-plan-step (VocProcessingStack) > checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1) 5ms
- Test Files  1 passed (1)
-      Tests  1 passed | 11 skipped (12)
-```
-
-```
- ✓ lib/stacks/plan-runtime.test.ts > voc-plan-step (VocProcessingStack) > checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1) 6ms
- Test Files  1 passed (1)
-      Tests  1 passed | 11 skipped (12)
+✓ lib/stacks/plan-runtime.test.ts > voc-plan-step (VocProcessingStack) > checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1) 6ms
+Test Files  1 passed (1)
+Tests  1 passed | 11 skipped (12)
 ```
 
 ```
- ✓ lib/stacks/plan-runtime.test.ts > voc-plan-step (VocProcessingStack) > checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1) 6ms
- Test Files  1 passed (1)
-      Tests  1 passed | 11 skipped (12)
+✓ lib/stacks/plan-runtime.test.ts > voc-plan-step (VocProcessingStack) > checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1) 6ms
+Test Files  1 passed (1)
+Tests  1 passed | 11 skipped (12)
+```
+
+```
+✓ lib/stacks/plan-runtime.test.ts > voc-plan-step (VocProcessingStack) > checks a think step's workspace membership with one GetItem held to the role and status keys (B slice 1) 6ms
+Test Files  1 passed (1)
+Tests  1 passed | 11 skipped (12)
 ```
 
 ## Reasons
@@ -125,3 +90,4 @@ After `workspace-resolution-grants.ts` was copied back and compared byte-identic
 - **Fails on the break.** With the break (the plan step's role reads the whole workspaces table (no key or attribute condition)), the test fails at its own assertion.
 - **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
 - **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.
+- **Judged again** by voc-eval2/1 on tree 6d50bd37 at 3a35cad73 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
