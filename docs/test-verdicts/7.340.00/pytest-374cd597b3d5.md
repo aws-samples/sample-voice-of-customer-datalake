@@ -5,8 +5,8 @@ digest: 7650589aae201bcb781a7148f8271f84a2948a28674a357cd87b3d7bc80cb179
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: df3b7bf75
-tree: 5c332b8ad31c36167a23f16975dc69dd4eacb739
+sha: 0999139bb
+tree: 7408e547c93b8eabe819f2c5a6e65d55ba0d4bc0
 checks:
   tests_item: true
   real_path: true
@@ -41,7 +41,7 @@ Email intake per workspace, part 3 (E3): an email is routed on SES's envelope re
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_an_envelope_that_is_not_a_list_of_addresses_is_no_envelope
 ```
 
-Every run below is this command, run from the root of a scratch tree checked out at df3b7bf75 (its files made equal to the author's staged tree, 5c332b8a, nothing unstaged there). `-c`, `--rootdir` and the node id point into that tree (`<scratch>`), and `-rA` was added to
+Every run below is this command, run from the root of a scratch tree checked out at 0999139bb (voc-lead's carry of E3 as 7.340.00, committed, nothing unstaged). `-c`, `--rootdir` and the node id point into that tree (`<scratch>`), and `-rA` was added to
 show the passing line. Interpreter: CPython 3.15.2. The author's tree was not edited.
 
 ## Break
@@ -67,7 +67,7 @@ E
 E     At index 0 diff: ('test-inbound-bucket', 'inbound/abc', ('a', 'c', 'm', 'e', '@', 'v', 'o', 'c', '.', 'e', 'x', 'a', 'm', 'p', 'l', 'e', '.', 'c', 'o', 'm')) != ('test-inbound-bucket', 'inbound/abc', None)
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_an_envelope_that_is_not_a_list_of_addresses_is_no_envelope
-============================== 1 failed in 0.30s ===============================
+============================== 1 failed in 0.12s ===============================
 ```
 
 ## Green
@@ -80,11 +80,11 @@ PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py:
 ```
 
 ```
-============================== 1 passed in 0.09s ===============================
+============================== 1 passed in 0.08s ===============================
 ```
 
 ```
-============================== 1 passed in 0.27s ===============================
+============================== 1 passed in 0.08s ===============================
 ```
 
 ## Reasons

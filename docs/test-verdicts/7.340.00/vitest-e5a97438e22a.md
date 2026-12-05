@@ -5,8 +5,8 @@ digest: 5aa3ab83510eecaa47175e7bafb923dc0b1353f6613401477b37691b4bd5dc38
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: df3b7bf75
-tree: 5c332b8ad31c36167a23f16975dc69dd4eacb739
+sha: 0999139bb
+tree: 7408e547c93b8eabe819f2c5a6e65d55ba0d4bc0
 checks:
   tests_item: true
   real_path: true
@@ -40,7 +40,7 @@ Email intake per workspace, part 3 (E3): an email is routed on SES's envelope re
 cd voc-datalake && bash ../scripts/pinned.sh npx vitest run --testTimeout 30000 --hookTimeout 30000 lib/stacks/email-intake-envelope.test.ts -t '^email inbox: routed on the envelope \(E3\) > delivers the notification raw to the intake queue, which only the topic may send to$'
 ```
 
-Every run below is this command, run from the root of a scratch tree checked out at df3b7bf75 (its files made equal to the author's staged tree, 5c332b8a, nothing unstaged there), with vitest; `--reporter=verbose` was added to show the passing line. The author's tree was
+Every run below is this command, run from the root of a scratch tree checked out at 0999139bb (voc-lead's carry of E3 as 7.340.00, committed, nothing unstaged), with vitest; `--reporter=verbose` was added to show the passing line. The author's tree was
 not edited.
 
 ## Break
@@ -78,13 +78,13 @@ Tests  1 passed | 11 skipped (12)
 ```
 
 ```
-✓ lib/stacks/email-intake-envelope.test.ts > email inbox: routed on the envelope (E3) > delivers the notification raw to the intake queue, which only the topic may send to 10ms
+✓ lib/stacks/email-intake-envelope.test.ts > email inbox: routed on the envelope (E3) > delivers the notification raw to the intake queue, which only the topic may send to 5ms
 Test Files  1 passed (1)
 Tests  1 passed | 11 skipped (12)
 ```
 
 ```
-✓ lib/stacks/email-intake-envelope.test.ts > email inbox: routed on the envelope (E3) > delivers the notification raw to the intake queue, which only the topic may send to 5ms
+✓ lib/stacks/email-intake-envelope.test.ts > email inbox: routed on the envelope (E3) > delivers the notification raw to the intake queue, which only the topic may send to 4ms
 Test Files  1 passed (1)
 Tests  1 passed | 11 skipped (12)
 ```

@@ -79,6 +79,15 @@ regexTarget = "match"
 regexes = ['''_SECRET_HEX = ['"]fedcba9876543210['"]''']
 
 [[allowlists]]
+description = """S3 object keys in E3's envelope routing test (7.340.00): `key='inbound/abc123'` names a stored email's
+object under the inbound prefix, not a credential. Only that file and that key shape."""
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^voc-datalake/lambda/email_intake/test/test_envelope_routing\.py$''']
+regexTarget = "line"
+regexes = ['''key='inbound/[a-z0-9]+'''']
+
+[[allowlists]]
 description = """A made-up access key id in the deployed record's read test (7.326.00): the test checks that a failed
 read's message has its ARN, account and access key replaced (`<access key>`) before it is shown. Not a credential;
 only that literal, only that file."""

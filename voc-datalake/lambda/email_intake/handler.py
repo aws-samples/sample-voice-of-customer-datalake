@@ -76,7 +76,9 @@ def _envelope(receipt: dict[str, Any]) -> tuple[str, ...] | None:
 def _ses_email(notification: dict[str, Any]) -> list[tuple[str, str, tuple[str, ...] | None]]:
     """SES's receipt notification of the rule's S3 action: ``(bucket, key, its envelope recipients)``."""
     receipt = notification.get('receipt')
-    action = receipt.get('action') if isinstance(receipt, dict) else None
+    if not isinstance(receipt, dict):
+        return []
+    action = receipt.get('action')
     if notification.get('notificationType') != 'Received' or not isinstance(action, dict) or action.get('type') != 'S3':
         return []
     bucket, key = action.get('bucketName'), action.get('objectKey')

@@ -5,8 +5,8 @@ digest: 7650589aae201bcb781a7148f8271f84a2948a28674a357cd87b3d7bc80cb179
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: df3b7bf75
-tree: 5c332b8ad31c36167a23f16975dc69dd4eacb739
+sha: 0999139bb
+tree: 7408e547c93b8eabe819f2c5a6e65d55ba0d4bc0
 checks:
   tests_item: true
   real_path: true
@@ -41,7 +41,7 @@ Email intake per workspace, part 3 (E3): an email is routed on SES's envelope re
 bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_the_worker_ignores_an_ses_notification_for_another_bucket
 ```
 
-Every run below is this command, run from the root of a scratch tree checked out at df3b7bf75 (its files made equal to the author's staged tree, 5c332b8a, nothing unstaged there). `-c`, `--rootdir` and the node id point into that tree (`<scratch>`), and `-rA` was added to
+Every run below is this command, run from the root of a scratch tree checked out at 0999139bb (voc-lead's carry of E3 as 7.340.00, committed, nothing unstaged). `-c`, `--rootdir` and the node id point into that tree (`<scratch>`), and `-rA` was added to
 show the passing line. Interpreter: CPython 3.15.2. The author's tree was not edited.
 
 ## Break
@@ -68,7 +68,7 @@ E
 E     Left contains one more item: {'id': 'em_02ef8598611a6cf417a0d1067030b147', 'source_platform': 'email_intake', 'text': 'Hello,\n\nThe checkout fails...my card. It says "card declined"\nalthough the card works everywhere else.', 'created_at': '2026-03-02T09:00:00Z', ...}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_the_worker_ignores_an_ses_notification_for_another_bucket
-============================== 1 failed in 0.74s ===============================
+============================== 1 failed in 0.41s ===============================
 ```
 
 ## Green
@@ -77,15 +77,15 @@ Restored from a byte copy (byte-equal to the committed file), then three runs of
 
 ```
 PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_the_worker_ignores_an_ses_notification_for_another_bucket
-============================== 1 passed in 0.48s ===============================
+============================== 1 passed in 0.30s ===============================
 ```
 
 ```
-============================== 1 passed in 0.32s ===============================
+============================== 1 passed in 0.30s ===============================
 ```
 
 ```
-============================== 1 passed in 0.33s ===============================
+============================== 1 passed in 0.30s ===============================
 ```
 
 ## Reasons
