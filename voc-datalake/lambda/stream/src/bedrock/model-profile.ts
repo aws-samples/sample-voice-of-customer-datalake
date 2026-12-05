@@ -1,27 +1,26 @@
 /**
  * The e2e model profile for the stream Lambdas (since 5.63.00). MIRRORS
- * lambda/shared/model_profile.py and model_config.py's PROFILE_MODELS / PROFILE_FALLBACKS
- * (lib/stacks/core-e2e-group.test.ts reads this file).
+ * lambda/shared/model_profile.py and model_config.py's PROFILE_MODELS (lib/stacks/core-e2e-group.test.ts reads this
+ * file). The Python Lambdas' capacity fallback under the profile (model_config.py's profile chain) has no copy here:
+ * the chat, the one stream surface with a fallback chain, is not profiled.
  *
- * A caller in the Cognito group `e2e` (the production e2e test users) runs every model call
- * on Haiku 5.5, whatever the admin picked; the capacity fallback stays on Haiku. The chat is not
- * profiled (the owner, 2026-12-04): runtime/run.ts and runtime/loop.ts never ask it, so an e2e user's
- * chat runs on the deployment's chat model, as anyone's, and a live check judges the model users get. The profile
- * is derived ONLY from verified claims: `voc-chat-stream` reads the API Gateway Cognito
- * authorizer's `cognito:groups`, `voc-plan-step` the claims the conductor built after
- * re-reading the approver's groups in Cognito. Nothing in a request body can set it.
+ * A caller in the Cognito group `e2e` (the production e2e test users) runs every model call on Haiku 5.5, whatever
+ * the admin picked. The chat is not profiled (the owner, 2026-12-04): runtime/run.ts and runtime/loop.ts never ask
+ * it, so an e2e user's chat runs on the deployment's chat model, as anyone's, and a live check judges the model users
+ * get. The profile is derived ONLY from verified claims: `voc-chat-stream` reads the API Gateway Cognito
+ * authorizer's `cognito:groups`, `voc-plan-step` the claims the conductor built after re-reading the approver's
+ * groups in Cognito. Nothing in a request body can set it.
  */
 import { parseGroups } from '../assistant/runtime/event.js';
 
 const E2E_GROUP = 'e2e';
 const E2E_PROFILE = 'e2e';
-export type ModelProfile = typeof E2E_PROFILE;
+// (file-local: no other module names the profile type)
+type ModelProfile = typeof E2E_PROFILE;
 
 const HAIKU55 = 'global.anthropic.claude-haiku-5-5';
-const HAIKU45 = 'global.anthropic.claude-haiku-4-5-20251001-v1:0';
 
 export const PROFILE_MODELS: Readonly<Record<ModelProfile, string>> = { e2e: HAIKU55 };
-export const PROFILE_FALLBACKS: Readonly<Record<ModelProfile, readonly string[]>> = { e2e: [HAIKU55, HAIKU45] };
 
 /** The profile of a caller with the verified `cognito:groups` claim `groups`, if any. */
 export function profileForGroups(groups: string | undefined): ModelProfile | undefined {

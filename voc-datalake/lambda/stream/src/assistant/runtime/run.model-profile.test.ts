@@ -1,9 +1,8 @@
 /**
- * The e2e model profile in the streaming assistant (bedrock/model-profile.ts): a caller whose
- * VERIFIED `cognito:groups` holds `e2e` runs on Haiku 5.5 whatever the admin picked, the capacity
- * fallback stays on Haiku, and nothing in the request body can switch it on. The chat is the one
- * surface it leaves alone (the owner, 2026-12-04): an e2e user's chat runs, and falls back, on the
- * deployment's chat model as anyone's does; the plan step (`agent_worker`) keeps Haiku 5.5.
+ * The e2e model profile in the streaming assistant (bedrock/model-profile.ts): a caller whose VERIFIED
+ * `cognito:groups` holds `e2e` runs on Haiku 5.5 whatever the admin picked, and nothing in the request body can
+ * switch it on. The chat is the one surface it leaves alone (the owner, 2026-12-04): an e2e user's chat runs, and
+ * falls back, on the deployment's chat model as anyone's does; the plan step (`agent_worker`) keeps Haiku 5.5.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cooldownUntil, fallbackChain } from '../../bedrock/model-fallback.js';
@@ -17,7 +16,6 @@ afterEach(() => cooldownUntil.clear());
 const OPUS55 = 'global.anthropic.claude-opus-5-5';
 const SONNET55 = 'global.anthropic.claude-sonnet-5-5';
 const HAIKU55 = 'global.anthropic.claude-haiku-5-5';
-const HAIKU45 = 'global.anthropic.claude-haiku-4-5-20251001-v1:0';
 
 const claimsWith = (groups: string) => ({ sub: 'user-sub-1', 'cognito:groups': groups, email: 'a@example.com' });
 
@@ -42,11 +40,6 @@ describe('the profile model', () => {
     expect(PROFILE_MODELS).toStrictEqual({ e2e: HAIKU55 });
     expect(applyModelProfile(OPUS55, undefined)).toBe(OPUS55);
     expect(applyModelProfile(OPUS55, 'e2e')).toBe(HAIKU55);
-  });
-
-  it('keeps the capacity fallback on Haiku', () => {
-    expect(fallbackChain(OPUS55, 'e2e')).toStrictEqual([HAIKU55, HAIKU45]);
-    expect(fallbackChain(OPUS55)).toContain(SONNET55);
   });
 
   it('leaves the chat on the deployment\'s model, and keeps every other surface on Haiku 5.5', async () => {

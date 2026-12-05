@@ -21437,6 +21437,35 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.328.00",
+      "aliases": [
+        "7.328.0"
+      ],
+      "title": "The stream Lambdas' e2e capacity fallback, unused since the chat stopped asking the profile, is removed; the grant check reads the chain the e2e users' calls can still land on, the Python Lambdas'.",
+      "source": {
+        "changelog": "7.328.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/core-e2e-group.test.ts",
+          "name": "the e2e Cognito group > keeps its capacity fallback in the Python runtime alone, which the grant check reads (the chat is unprofiled)",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "34229c62a78e72ce345151b3c7fa4c1ab39b2d1d2e6b4daaf53d8f7ba3dbe366",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

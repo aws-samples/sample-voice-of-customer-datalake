@@ -17,6 +17,8 @@
  * Statements are read from inline (`AWS::IAM::Policy`) AND customer-managed (`AWS::IAM::ManagedPolicy`)
  * policies, attributed to every role in their `Roles`. Not a `*.test.ts` file, so vitest never runs it.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { z } from 'zod';
 
 import { sourceStringConstant } from './cross-language-invariants';
@@ -140,13 +142,17 @@ function grantsPart(statement: ClaudeStatement, part: RequiredPart): boolean {
 }
 
 /**
- * The e2e profile's model and its capacity fallback, read from the stream Lambda's copy
- * (lambda/stream/src/bedrock/model-profile.ts `HAIKU55` / `HAIKU45`, the file core-e2e-group.test.ts
- * pins against the Python side), so the grant check follows a model change there.
+ * The e2e profile's model and its capacity fallback, read from the one chain that runs them: the Python Lambdas'
+ * (lambda/shared/model_config.py `PROFILE_FALLBACKS`, its names resolved to their ids; the stream Lambdas keep no
+ * chain of their own, the chat being unprofiled), so the grant check follows a model change there. Throws when the
+ * line is not the one-profile form it reads.
  */
 export function e2eProfileModels(): string[] {
-  const file = ['lambda', 'stream', 'src', 'bedrock', 'model-profile.ts'];
-  return [sourceStringConstant('HAIKU55', ...file), sourceStringConstant('HAIKU45', ...file)];
+  const file = ['lambda', 'shared', 'model_config.py'];
+  const source = readFileSync(join(__dirname, '..', '..', ...file), 'utf-8');
+  const chain = /^PROFILE_FALLBACKS = \{E2E_PROFILE: \(([A-Z0-9_, ]+)\)\}$/m.exec(source)?.[1];
+  if (chain === undefined) throw new Error('could not read PROFILE_FALLBACKS from lambda/shared/model_config.py');
+  return chain.split(',').map((name) => name.trim()).filter(Boolean).map((name) => sourceStringConstant(name, ...file));
 }
 
 /**

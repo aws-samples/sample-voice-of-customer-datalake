@@ -18,6 +18,40 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.328.00] - 2026-12-05
+
+The stream Lambdas' e2e capacity fallback, unused since the chat stopped asking the profile, is removed; the grant
+check reads the chain the e2e users' calls can still land on, the Python Lambdas'.
+
+### Removed
+
+- `lambda/stream/src/bedrock/model-fallback.ts` `fallbackChain`'s profile branch, and `model-profile.ts`
+  `PROFILE_FALLBACKS` with its `HAIKU45`: their one caller, the chat's loop, passes no profile since 7.289.00 (whose
+  entry kept the branch for this: the chat is not profiled), and the plan step, the stream's one profiled surface,
+  has no fallback chain. Behaviour unchanged: no call reached the branch. `ModelProfile` is no longer exported
+  (nothing imports it).
+
+### Changed
+
+- `lib/test-support/bedrock-grants.ts` `e2eProfileModels`, the models the grant check makes every role hold for an
+  e2e user, reads `lambda/shared/model_config.py` `PROFILE_FALLBACKS` (its names resolved to their ids), the Python
+  Lambdas' chain under the profile, instead of the stream's copy, which is gone. The same two models today (Haiku 5.5
+  and Haiku 4.5); a change of the Python chain now moves the check with it. `cross-language-invariants.ts`
+  `sourceStringConstant` reads double-quoted constants too (model_config.py writes its ids so).
+
+### Tests
+
+- Red on 03eb5bfa5 (7.289.00) with the three releases before it, at its own assertion (for the evaluator to run):
+  `lib/stacks/core-e2e-group.test.ts` `keeps its capacity fallback in the Python runtime alone, which the grant
+  check reads (the chat is unprofiled)`.
+- Changed to follow: `run.model-profile.test.ts` loses `keeps the capacity fallback on Haiku` (not registered; it
+  pinned the removed branch). For the evaluator to re-record (their file changed): `run.model-profile.test.ts`'s three
+  accepted entries (7.282.00; follow-ups-3 deleted the fourth and moved these once).
+
+**What it is not:** no change to any model a user runs on, to the Python Lambdas' profile or chain, or to a grant.
+
+Tenets touched: 6 (TENETS.md).
+
 ## [7.327.00] - 2026-12-05
 
 An erasure by email removes the address from the asks its holder sent (7.287.00's follow-up).
