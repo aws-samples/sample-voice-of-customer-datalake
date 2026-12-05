@@ -18,6 +18,58 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.341.00] - 2026-12-05
+
+Company context per workspace, two more follow-ups of part 2b (no behaviour change with the projects' switch off):
+the settings worker reads a workspace's tokens only for a reference that uses them, and no design worker (the
+settings worker's refresh, voc-design-capture's capture and logo render) writes in a workspace that is not active.
+
+### Changed
+
+- **A token read only where the kind uses it** (7.323.00's open item): `shared/design_references.py`
+  `process_reference_event` hands its collaborators' builder the reference's kind, read with the row, and the
+  settings worker reads a workspace's tokens, strictly, only for a kind in `TOKEN_KINDS` (Figma, GitHub;
+  `api/settings_handler.py` `_reference_deps`); any other kind reads none. An unreadable token store no longer stops
+  a screenshot's or an HTML upload's refresh; a Figma or GitHub reference still records the error to try again.
+- **No design worker writes in a workspace that is not active** (7.322.00's open item): the settings worker's
+  refresh (`shared/design_references.py` `process_reference_event`), voc-design-capture's capture and its logo
+  render check the workspace's `META` status first (`workspace_may_be_written`, with the container's
+  `shared/ws_repo.py` `WorkspaceStatusCheck`, `workspace_status_check`, as the processor, the aggregator and the
+  ingestors do), so a workspace being deleted gets no browser session, object or row write from them. Without a
+  status check (no `WORKSPACES_TABLE`), a workspace's event is skipped: fail closed. A status read that fails raises,
+  and the invocation fails rather than writing under a guessed status. The settings worker's read rides its
+  workspace resolution's GetItem on `WS#*`. The deployment's references are unchanged.
+
+### Upgrade notes
+
+- **Deploy:** voc-design-capture's role (VocIngestionStack) gains GetItem on voc-workspaces' `WS#*` rows held to
+  `pk`, `sk` and `status` (`grantWorkspaceStatusRead`, as the ingestors have), and its environment
+  `WORKSPACES_TABLE`. The next `cdk deploy` updates them in place. No stored data changes.
+
+### Tests
+
+- `lambda/api/test/test_design_objects_workspace.py`, new: a workspace's upload refresh never waits on its tokens
+  (an unreadable store, the upload still processed with none); a workspace's refresh is skipped while the workspace
+  is not active, and without a status check (its stubbed read answers as a real one, so a break that lets it run
+  fails at the assertion). The worker helper takes the kind; the refreshes take the real check; 7.323.00's no-tokens
+  case names a Figma kind, so it reaches the strict read. Red on df3b7bf75 (7.337.01).
+- `design_capture/test_design_capture_worker.py`, new: a workspace that is not active is never captured (no
+  session, no object, its row unchanged); the handler hands both actions the container's status check, and none
+  without the table (a workspace's event then skipped). Red on df3b7bf75.
+- `design_capture/test_inline_and_github_svg_logo.py`, new: a workspace that is not active gets no render.
+- `lib/stacks/design-capture.test.ts`, new: the role's status read and `WORKSPACES_TABLE`; the design-system pin
+  leaves the status read out. `lib/stacks/ingestion-stack.test.ts`: the roles reading voc-workspaces' status gain the
+  capture's (3 to 4).
+
+### Tenet check
+
+- **D5 (customer data is never removed; a legal obligation is the only exception)** advanced: a workspace being
+  deleted, that exception, gets no new design objects or rows from any design worker, as from every other writer, so
+  its hard delete reaches every copy rather than racing them. **D8 (each workspace is its own boundary)** held.
+  **6 (build it as if it is already a service)** held: a fault of one store no longer fails a read that does not
+  use it. 1-5, 7, D1-D4, D6 and D7 untouched. **What it is not:** the deployment's references, the tokens' storage
+  and the hard delete are unchanged.
+
 ## [7.340.00] - 2026-12-05
 
 Phase 3's switch, email intake per workspace, part 3 (E3; a feature: the deployment's mail changes now, its delivery

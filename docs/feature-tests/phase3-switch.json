@@ -23018,6 +23018,75 @@
         "reviewed_by": "voc-eval2/1",
         "reviewed_at": "0999139bb"
       }
+    },
+    {
+      "id": "7.341.00",
+      "aliases": [
+        "7.341.0"
+      ],
+      "title": "Company context per workspace, two more follow-ups of part 2b (no behaviour change with the projects' switch off): the settings worker reads a workspace's tokens only for a reference that uses them,…",
+      "source": {
+        "changelog": "7.341.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_upload_refresh_never_waits_on_its_tokens",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "98f377705b44a967a9409e3e1f0060b420f0cafd9cf4e2aecbddfae07e403805",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_refresh_is_skipped_while_the_workspace_is_not_active",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "98f377705b44a967a9409e3e1f0060b420f0cafd9cf4e2aecbddfae07e403805",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/design_capture/test_design_capture_worker.py::TestAWorkspacesWebsiteReference::test_a_workspace_that_is_not_active_is_never_captured",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ab8ce0ed218466a87700e5e20abdaadf78fb83cc259281eb4cf80411c058c614",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/design_capture/test_inline_and_github_svg_logo.py::TestAWorkspacesGithubSvgLogo::test_a_workspace_that_is_not_active_gets_no_render",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e8b33f9a00388462c6e700b5e3fa879dc1bc08a6852e53fc731c2252d9223fcb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/design-capture.test.ts",
+          "name": "voc-design-capture in VocIngestionStack > reads a workspace's META status only on voc-workspaces, and is told the table (7.349.00)",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "83491c76d048d8f1eb63802d1b75687a2becbe63a930aba408a3e41ef7aff862",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

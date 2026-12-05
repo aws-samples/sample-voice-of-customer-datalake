@@ -50,6 +50,7 @@ def world(contexts: World, monkeypatch: pytest.MonkeyPatch) -> World:
     # The archive's audit reaches voc-workspaces through shared/tables.py's process cache: a table opened here is
     # bound to this test's moto mock, so the cache is this test's own and the one before comes back after it.
     monkeypatch.setattr(tables, '_cache', {})
+    monkeypatch.setattr(design_references, '_STATUS', [])   # the design workers' status check, this test's own
     # A workspace's design-tool tokens: its SSM parameter (moto), under the prefix CDK hands the settings Lambda.
     ssm = boto3.client('ssm', region_name='us-east-1')
     monkeypatch.setattr(settings_handler, 'get_ssm_client', lambda: ssm)
@@ -377,13 +378,21 @@ def test_a_workspaces_reference_preview_is_signed_from_its_own_prefix(world: Wor
 # ── The settings worker ───────────────────────────────────────────────────────────────────────────────────────────
 
 def _deps(seen: list) -> Any:
-    def make(workspace: WorkspaceScope | None) -> design_references.ProcessDeps:
+    def make(workspace: WorkspaceScope | None, _kind: object = None) -> design_references.ProcessDeps:
         seen.append(workspace)
         return design_references.ProcessDeps(
             s3=_s3(), bucket=BUCKET, secrets={}, summarise=lambda _digest: '{"summary": "s"}',
             summarise_image=lambda _image, _format, _facts='': f'{{"summary": "{A_MARK} screen"}}',
             workspace=workspace)
     return make
+
+
+def _refresh(ref_id: str, make_deps: Any) -> dict:
+    """The settings worker's refresh of A's reference, with the worker's real status check (A is active in the
+    world's voc-workspaces)."""
+    return design_references.process_reference_event(
+        _table(), {'action': 'design_reference_refresh', 'ref_id': ref_id, 'workspace_id': WS_A}, make_deps,
+        workspace_active=design_references.workspace_status_check())
 
 
 def _screenshot(ref_id: str, key: str) -> None:
@@ -398,8 +407,7 @@ def test_the_worker_reads_a_workspaces_upload_in_the_workspace():
     _screenshot(ref_id, f'{A_PREFIX}{ref_id}.png')
     _put(f'{A_PREFIX}{ref_id}.png')
     seen: list = []
-    answer = design_references.process_reference_event(
-        _table(), {'action': 'design_reference_refresh', 'ref_id': ref_id, 'workspace_id': WS_A}, _deps(seen))
+    answer = _refresh(ref_id, _deps(seen))
     assert answer == {'status': 'ready'}
     assert seen == [WorkspaceScope(WS_A)]
     assert _row(f'WS#{WS_A}#SETTINGS#design_system', f'REF#{ref_id}')['status'] == 'ready'
@@ -410,8 +418,7 @@ def test_the_worker_never_reads_an_upload_outside_the_references_scope():
     ref_id = 'ref_0000000000a8'
     _screenshot(ref_id, f'{DEPLOYMENT_PREFIX}{ref_id}.png')
     _put(f'{DEPLOYMENT_PREFIX}{ref_id}.png')
-    answer = design_references.process_reference_event(
-        _table(), {'action': 'design_reference_refresh', 'ref_id': ref_id, 'workspace_id': WS_A}, _deps([]))
+    answer = _refresh(ref_id, _deps([]))
     assert answer == {'status': 'error'}
     assert _row(f'WS#{WS_A}#SETTINGS#design_system', f'REF#{ref_id}')['error'] == 'This reference has no uploaded file'
 
@@ -435,21 +442,39 @@ def test_a_workspaces_worker_takes_its_own_tokens_never_the_deployments(monkeypa
 
 
 @pytest.mark.usefixtures('world')
+def test_a_workspaces_refresh_is_skipped_while_the_workspace_is_not_active(monkeypatch: pytest.MonkeyPatch):
+    """A workspace being deleted gets nothing new from the settings worker either: its refresh reads nothing and
+    writes nothing (7.341.00); without a status check it is skipped too (fail closed)."""
+    fetched: list = []
+    # A read that runs answers as a real one does, so a break that lets it run fails at the assertion below.
+    monkeypatch.setattr(design_references, 'process_reference',
+                        lambda *args: fetched.append(args) or {'status': 'ready'})
+    before = _rows()
+    event = {'action': 'design_reference_refresh', 'ref_id': REF_A, 'workspace_id': WS_A}
+    deleting = design_references.process_reference_event(_table(), event, settings_handler._reference_deps,
+                                                         workspace_active=lambda _scope: False)
+    unchecked = design_references.process_reference_event(_table(), event, settings_handler._reference_deps)
+    assert (deleting, unchecked, fetched, _rows()) == ({'status': 'skipped'}, {'status': 'skipped'}, [], before)
+
+
+def _throttle_token_reads(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every read of the token store throttled (an SSM fault the worker must not read as "no tokens")."""
+    def throttled(**_request: Any) -> dict:
+        raise ClientError({'Error': {'Code': 'ThrottlingException', 'Message': 'x'}}, 'GetParameter')
+
+    monkeypatch.setattr(_ssm(), 'get_parameter', throttled)
+
+
+@pytest.mark.usefixtures('world')
 def test_a_workspaces_refresh_whose_tokens_cannot_be_read_is_an_error_to_retry(monkeypatch: pytest.MonkeyPatch):
     """An SSM fault or throttle on the workspace's tokens is never read as "no tokens" by the worker (a Figma file
     would then read as one the reader cannot open): the reference records an error saying to try again, and nothing
     is fetched. The design system's view still reads it as none (it shows only whether a token is set)."""
     _save_tokens(WS_A, {'figma_token': 'a-figma'})
-
-    def throttled(**_request: Any) -> dict:
-        raise ClientError({'Error': {'Code': 'ThrottlingException', 'Message': 'x'}}, 'GetParameter')
-
-    monkeypatch.setattr(_ssm(), 'get_parameter', throttled)
+    _throttle_token_reads(monkeypatch)
     fetched: list = []
     monkeypatch.setattr(design_references, 'process_reference', lambda *args: fetched.append(args))
-    answer = design_references.process_reference_event(
-        _table(), {'action': 'design_reference_refresh', 'ref_id': REF_A, 'workspace_id': WS_A},
-        settings_handler._reference_deps)
+    answer = _refresh(REF_A, settings_handler._reference_deps)
     assert answer == {'status': 'error'}
     assert fetched == []
     row = _row(f'WS#{WS_A}#SETTINGS#design_system', f'REF#{REF_A}')
@@ -458,10 +483,26 @@ def test_a_workspaces_refresh_whose_tokens_cannot_be_read_is_an_error_to_retry(m
 
 
 @pytest.mark.usefixtures('world')
+def test_a_workspaces_upload_refresh_never_waits_on_its_tokens(monkeypatch: pytest.MonkeyPatch):
+    """A screenshot or HTML reference uses no design-tool token, so an unreadable token store never stops its refresh
+    (7.344.00 read the tokens strictly before the reference's kind was known)."""
+    ref_id = 'ref_0000000000b1'
+    _screenshot(ref_id, f'{A_PREFIX}{ref_id}.png')
+    _throttle_token_reads(monkeypatch)
+    processed: list = []
+    monkeypatch.setattr(design_references, 'process_reference',
+                        lambda _table, item, deps: processed.append((item['id'], deps.secrets)) or {'status': 'ready'})
+    answer = _refresh(ref_id, settings_handler._reference_deps)
+    assert answer == {'status': 'ready'}
+    assert processed == [(ref_id, {})]
+
+
+@pytest.mark.usefixtures('world')
 def test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error():
     """The worker's strict read tells unreadable from none: a workspace that saved no tokens (no parameter at all)
-    refreshes with no tokens, as before, never the "could not be read" error."""
-    assert settings_handler._reference_deps(WorkspaceScope(WS_A)).secrets == {}
+    refreshes with no tokens, as before, never the "could not be read" error (a Figma reference: a kind that reads
+    them strictly, since 7.341.00)."""
+    assert settings_handler._reference_deps(WorkspaceScope(WS_A), 'figma').secrets == {}
 
 
 @pytest.mark.usefixtures('world')

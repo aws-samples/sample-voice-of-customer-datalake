@@ -122,6 +122,13 @@ class CaptureDeps:
     sleep: Callable[[float], None] = field(default_factory=lambda: time.sleep)
     clock: Callable[[], float] = field(default_factory=lambda: time.monotonic)
     now: Callable[[], str] = field(default_factory=lambda: now_iso)
+    #: Whether a workspace is active (shared/ws_repo.py ``WorkspaceStatusCheck``): a workspace's capture runs only while
+    #: it is, as every writer of a workspace's data. None, never handed one: a workspace's event is skipped.
+    workspace_active: Callable[[WorkspaceScope], bool] | None = None
+
+
+#: shared/design_references.py's, the one rule of every design worker (the settings worker's too).
+workspace_may_be_written = design_references.workspace_may_be_written
 
 
 @dataclass
@@ -398,6 +405,9 @@ def run_capture(event: dict, deps: CaptureDeps) -> dict:
         workspace = design_references.attributed_event_scope(event)
     except ValueError:
         logger.warning('Design capture skipped (the event names no valid workspace)')
+        return {'status': 'skipped'}
+    if not workspace_may_be_written(workspace, deps.workspace_active):
+        logger.info('Design capture skipped (the workspace is not active)')
         return {'status': 'skipped'}
     item = _target(deps, event.get('ref_id'), workspace)
     if item is None:

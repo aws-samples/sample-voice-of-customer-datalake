@@ -206,7 +206,7 @@ export class VocIngestionStack extends VocStack {
 
     // Live-website design references (docs/company-context.md): one page in the managed browser.
     createDesignCapture(this, {
-      aggregatesTable, rawDataBucket, kmsKey, layer: dependenciesLayer, allPluginIds,
+      aggregatesTable, workspacesTable, rawDataBucket, kmsKey, layer: dependenciesLayer, allPluginIds,
       functionName: this.uniqueName(DESIGN_CAPTURE_FUNCTION_BASE_NAME),
       logGroupName: this.uniqueName(`/aws/lambda/${DESIGN_CAPTURE_FUNCTION_BASE_NAME}`),
     });

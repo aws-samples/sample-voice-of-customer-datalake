@@ -162,10 +162,11 @@ def _event(svg: str = INLINE, fetched_at: str = FETCHED) -> dict:
     return render_event(REF_ID, SvgLogo('brand/logo.svg', RAW_SVG_URL, svg), fetched_at, workspace=None)
 
 
-def _job(table, s3, cdp, event):  # noqa: F811 — pytest fixture parameter named like the imported fixture
+def _job(table, s3, cdp, event, *, active: bool = True):  # noqa: F811 — pytest fixture parameter named like the imported fixture
     sessions: list[int] = []
     cdp._targets = 1   # no page tab in this job: the render tab is the fake's ``s2`` (its PNG answer)
-    return logo_job.run_logo_render(event, table, _kit(cdp, sessions), s3, 'raw'), sessions
+    return logo_job.run_logo_render(event, table, _kit(cdp, sessions), s3, 'raw',
+                                    workspace_active=lambda _scope: active), sessions
 
 
 class TestAWorkspacesGithubSvgLogo:
@@ -188,6 +189,19 @@ class TestAWorkspacesGithubSvgLogo:
         keys = [str(o.get('Key')) for o in s3.list_objects_v2(Bucket='raw').get('Contents', [])]
         assert keys
         assert all(key.startswith(f'ws/{self.WS}/') for key in keys)
+
+    def test_a_workspace_that_is_not_active_gets_no_render(self, table, s3):  # noqa: F811 — pytest fixture parameter named like the imported fixture
+        """A workspace being deleted gets nothing new: no browser session, no object, its row unchanged."""
+        _github_row(table, pk=f'WS#{self.WS}#SETTINGS#design_system')
+        event = render_event(REF_ID, SvgLogo('brand/logo.svg', RAW_SVG_URL, INLINE), FETCHED,
+                             workspace=WorkspaceScope(self.WS))
+        result, sessions = _job(table, s3, FakeCdp(_styles(), render_answer=BOX, logo_png=LOGO_PNG), event,
+                                active=False)
+        assert (result, sessions) == ({'status': 'skipped'}, [])
+        own = get_reference(table, REF_ID, workspace=WorkspaceScope(self.WS))
+        assert own is not None
+        assert 'logo' not in own['extracted_design']
+        assert s3.list_objects_v2(Bucket='raw').get('KeyCount') == 0
 
     def test_an_event_whose_workspace_is_no_workspace_is_skipped(self, table, s3):  # noqa: F811 — pytest fixture parameter named like the imported fixture
         _github_row(table)

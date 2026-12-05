@@ -47,9 +47,10 @@ from shared.image_limits import MAX_IMAGE_BYTES
 from shared.ingest_tables import table_view
 from shared.logging import logger
 from shared.prompt_safety import neutralise_tags
+from shared.tables import get_workspaces_table
 from shared.tailwind_components import Theme, components_from_source
 from shared.timestamps import now_iso
-from shared.ws_repo import WorkspaceScope, event_scope
+from shared.ws_repo import WorkspaceScope, WorkspaceStatusCheck, event_scope
 
 FIGMA_API = 'https://api.figma.com/v1'
 HTTP_TIMEOUT = (4, 8)  # (connect, read) seconds — the worker shares one invocation
@@ -647,6 +648,11 @@ def process_reference(table: Any, item: dict, deps: ProcessDeps) -> dict:
     return outcome
 
 
+#: The reference kinds whose read uses the design-tool tokens (``figma_digest``'s and the GitHub reads'
+#: ``deps.secrets``); every other kind reads none.
+TOKEN_KINDS: Final = frozenset({'figma', 'github'})
+
+
 class DepsUnavailable(RuntimeError):
     """A collaborator a reference's read needs cannot be had now (a workspace's design-tool tokens unreadable): the
     reference records the message as an error to try again (``process_reference_event``)."""
@@ -662,8 +668,38 @@ def attributed_event_scope(event: Mapping[str, Any]) -> WorkspaceScope | None:
     return workspace
 
 
+#: This warm container's status check of a workspace (shared/ws_repo.py ``WorkspaceStatusCheck``: its own cache).
+_STATUS: list[WorkspaceStatusCheck] = []
+
+
+def workspace_status_check() -> WorkspaceStatusCheck | None:
+    """A design worker's status check on voc-workspaces (shared/tables.py ``get_workspaces_table``,
+    ``WORKSPACES_TABLE``), one per container; None without the table, so a workspace's event is skipped
+    (``workspace_may_be_written``), never written unchecked."""
+    if not _STATUS:
+        table = get_workspaces_table()
+        if table is None:
+            return None
+        _STATUS.append(WorkspaceStatusCheck(table))
+    return _STATUS[0]
+
+
+def workspace_may_be_written(workspace: WorkspaceScope | None,
+                             workspace_active: Callable[[WorkspaceScope], bool] | None) -> bool:
+    """Whether a design worker may write in ``workspace`` (the deployment always; a workspace only while it is active,
+    as every writer of a workspace's data, and never without a status check: fail closed). A failed status read
+    raises, so the invocation fails and is not run under a guessed status."""
+    if workspace is None:
+        return True
+    if workspace_active is None:
+        logger.warning('Design worker skipped: no workspace status check')
+        return False
+    return workspace_active(workspace)
+
+
 def process_reference_event(table: Any, event: Mapping[str, Any],
-                            make_deps: Callable[[WorkspaceScope | None], ProcessDeps]) -> dict:
+                            make_deps: Callable[[WorkspaceScope | None, object], ProcessDeps], *,
+                            workspace_active: Callable[[WorkspaceScope], bool] | None = None) -> dict:
     """The settings worker's refresh event: process the reference it names, in the scope it names (``workspace_id``,
     written by the settings API from the request's resolved membership; none: the deployment's) → ``{status}``.
 
@@ -674,13 +710,17 @@ def process_reference_event(table: Any, event: Mapping[str, Any],
     except ValueError:
         logger.warning('Design reference refresh skipped (the event names no valid workspace)')
         return {'status': 'skipped'}
+    if not workspace_may_be_written(workspace, workspace_active):
+        logger.info('Design reference refresh skipped (the workspace is not active)')
+        return {'status': 'skipped'}
     ref_id = event.get('ref_id')
     item = get_reference(table, ref_id, workspace=workspace) if isinstance(ref_id, str) else None
     if not item or item.get('status') == 'archived':
         logger.info('Design reference refresh skipped (missing or archived)')
         return {'status': 'skipped'}
     try:
-        deps = make_deps(workspace)
+        # The reference's kind is known now: only a kind that uses the design-tool tokens needs them read (7.341.00).
+        deps = make_deps(workspace, item.get('kind'))
     except DepsUnavailable as exc:
         # Recorded as an error to try again, never read as a collaborator that is not there (no tokens).
         now = now_iso()

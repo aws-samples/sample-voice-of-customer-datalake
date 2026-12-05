@@ -326,8 +326,11 @@ describe('VocIngestionStack scheduled tick fan-out grants', () => {
   it('lets every ingestor role GetItem voc-workspaces WS# rows held to pk, sk and status, and nothing more', () => {
     // plugins/_shared/base_ingestor.py workspace_active (lambda/shared/ws_repo.py workspace_is_active): a run in a
     // workspace, and the tick per workspace, stop for one that is not active (slice 4d-1 of the hard delete).
-    const roles = [...new Set([...scheduledIngestors().map((s) => s.roleId), s3ImportIngestor().Role['Fn::GetAtt'][0]])];
-    expect(roles).toHaveLength(3);
+    // And voc-design-capture's (7.341.00): a workspace's capture or logo render writes only while it is active.
+    const capture = Object.keys(template.findResources('AWS::IAM::Role')).filter((id) => id.startsWith('DesignCaptureRole'));
+    const roles = [...new Set([...scheduledIngestors().map((s) => s.roleId), s3ImportIngestor().Role['Fn::GetAtt'][0],
+      ...capture])];
+    expect(roles).toHaveLength(4);
     const reads = grantsOf(template, 'dynamodb:GetItem')
       .filter((grant) => JSON.stringify(grant.resource).includes('Workspaces'));
     expect(reads.map((grant) => grant.roles).flat().sort(byCodeUnit)).toStrictEqual([...roles].sort(byCodeUnit));

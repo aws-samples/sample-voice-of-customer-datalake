@@ -15,6 +15,8 @@
  *   preview, downloaded through the SSRF-guarded fetch, or the PNG the browser rendered from an SVG logo and
  *   its sanitised SVG) and `company-context/design/icons_*` (the page's icons, copied locally), and the same two
  *   under a tenant workspace's `ws/{one id}/company-context/design/`; no read, no delete, no other prefix;
+ * - since 7.341.00, GetItem of a workspace's `META` status in voc-workspaces (the capture and the render skip a
+ *   workspace that is not active);
  * - nothing else: no secrets, no queue.
  *
  * The bundle is the worker (lambda/design_capture), the three web_reviews browser modules flat beside
@@ -37,6 +39,7 @@ import { pythonLambdaAsset } from '../utils/python-lambda-asset';
 import { DESIGN_CAPTURE_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { BROWSER_STREAM_SUPPRESSION, managedBrowserStatements } from './ingestion-roles';
 import { WORKSPACE_DESIGN_PREFIX, WORKSPACE_ID_PATTERN } from './core-buckets';
+import { grantWorkspaceStatusRead } from '../utils/workspace-resolution-grants';
 
 /** The aggregates partitions the worker reads (shared/company_context.py, shared/model_config.py). */
 export const DESIGN_SYSTEM_PARTITION = 'SETTINGS#design_system';
@@ -60,6 +63,8 @@ const BROWSER_PLUGIN = 'web_reviews';
 
 export interface DesignCaptureProps {
   aggregatesTable: dynamodb.ITable;
+  /** voc-workspaces: a workspace's `META` status, read before a workspace's capture or render writes anything. */
+  workspacesTable: dynamodb.ITable;
   rawDataBucket: s3.IBucket;
   kmsKey: kms.IKey;
   layer: lambda.ILayerVersion;
@@ -117,6 +122,9 @@ function designCaptureRole(stack: cdk.Stack, props: DesignCaptureProps): iam.Rol
     ],
   }));
   kmsKey.grantEncryptDecrypt(role);
+  // A workspace's capture or render writes only while the workspace is active, as every writer of a workspace's
+  // data: its `META` status alone (lambda/shared/ws_repo.py workspace_is_active), never a name, slug or member.
+  grantWorkspaceStatusRead(role, props.workspacesTable);
   acknowledgeNag(role, [BROWSER_STREAM_SUPPRESSION]);
   return role;
 }
@@ -137,6 +145,7 @@ export function createDesignCapture(stack: cdk.Stack, props: DesignCaptureProps)
     maxEventAge: cdk.Duration.hours(1),
     environment: {
       AGGREGATES_TABLE: aggregatesTable.tableName,
+      WORKSPACES_TABLE: props.workspacesTable.tableName,
       RAW_DATA_BUCKET: rawDataBucket.bucketName,
       POWERTOOLS_SERVICE_NAME: DESIGN_CAPTURE_FUNCTION_BASE_NAME,
       LOG_LEVEL: 'INFO',

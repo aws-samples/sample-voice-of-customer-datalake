@@ -28,7 +28,7 @@ from collections.abc import Callable
 from typing import Any, Final
 
 from botocore.exceptions import ClientError
-from capture_worker import BrowserKit
+from capture_worker import BrowserKit, workspace_may_be_written
 from logo_render import Cdp, render_svg_logo
 from raster_logo import shrink_raster
 
@@ -43,6 +43,7 @@ from shared.design_logo_render import (
 )
 from shared.ingest_tables import table_view
 from shared.logging import logger
+from shared.ws_repo import WorkspaceScope
 
 #: One logo in a blank tab, far less than a page capture's 120 s: a 5 MB raster took 26 s live (three draws at
 #: 1024/768/512 px), so 90 s leaves room for a slow session. Billed only while it runs.
@@ -119,15 +120,21 @@ def _write(table: Any, request: RenderRequest, attribute: str, value: object) ->
 
 
 def run_logo_render(event: dict, table: Any, kit: BrowserKit, s3: Any, bucket: str,
-                    fetch: design_icons.Fetch | None = None) -> dict:
+                    fetch: design_icons.Fetch | None = None, *,
+                    workspace_active: Callable[[WorkspaceScope], bool] | None = None) -> dict:
     """Render one GitHub reference's logo and record it (or the note) on the reference.
 
     ``fetch`` is the raster download (None = ``shared.http_utils.fetch_public_url``, the SSRF-guarded fetch).
+    ``workspace_active`` is the status check of a workspace's request (``capture_worker.workspace_may_be_written``): a
+    workspace that is not active gets nothing new, no browser session included.
     """
     request = parse_render_event(event)
     # The render's log lines (it calls no model) are counted to the request's scope; a malformed one to no one.
     usage_meter.attribute(usage_meter.UNATTRIBUTED if request is None
                           else None if request.workspace is None else request.workspace.ws)
+    if request is not None and not workspace_may_be_written(request.workspace, workspace_active):
+        logger.info('Logo render skipped (the workspace is not active)')
+        return {'status': 'skipped'}
     design = _current(table, request) if request else None
     if request is None or design is None:
         logger.info('Logo render skipped (malformed, archived, refreshed or not ready)')

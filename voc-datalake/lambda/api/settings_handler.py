@@ -2146,14 +2146,24 @@ def _process_reference_event(event: dict) -> dict:
     large raster logo is handed to the browser with the reference's scope in its event (a workspace's too, since part
     2b), which draws it and stores it there. A reference that is not in the named scope (another's, or a deleted
     workspace's) is skipped."""
-    return design_references.process_reference_event(_configured_table(), event, _reference_deps)
+    # The workspace's status read rides the role's workspace resolution (its GetItem on voc-workspaces' ``WS#*``).
+    return design_references.process_reference_event(_configured_table(), event, _reference_deps,
+                                                     workspace_active=design_references.workspace_status_check())
 
 
-def _reference_deps(workspace: WorkspaceScope | None) -> design_references.ProcessDeps:
-    """The settings worker's collaborators for a reference of ``workspace``'s scope (see ``_process_reference_event``:
-    its scope's own tokens, and the logo render hand-off whose event names the scope)."""
+def _reference_deps(workspace: WorkspaceScope | None, kind: object = None) -> design_references.ProcessDeps:
+    """The settings worker's collaborators for a reference of ``workspace``'s scope and ``kind`` (see
+    ``_process_reference_event``: its scope's own tokens, and the logo render hand-off whose event names the scope).
+    The tokens are read, strictly, only for a kind that uses them (``design_references.TOKEN_KINDS``); any other kind
+    reads none, so an unreadable token store never stops an upload's refresh. No kind (a caller outside the worker)
+    reads them leniently, as the view does."""
+    uses_tokens = isinstance(kind, str) and kind in design_references.TOKEN_KINDS
+    if kind is None:
+        secrets = _design_tokens(workspace)
+    else:
+        secrets = _design_tokens(workspace, strict=True) if uses_tokens else {}
     return design_references.ProcessDeps(
-        s3=get_s3_client(), bucket=RAW_DATA_BUCKET, secrets=_design_tokens(workspace, strict=True),
+        s3=get_s3_client(), bucket=RAW_DATA_BUCKET, secrets=secrets,
         summarise=design_references.summarise_text, summarise_image=design_references.summarise_image,
         start_logo_render=_start_logo_render if DESIGN_CAPTURE_FUNCTION else None,
         workspace=workspace,

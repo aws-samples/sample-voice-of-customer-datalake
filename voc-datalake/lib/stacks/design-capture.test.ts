@@ -81,8 +81,19 @@ describe('voc-design-capture in VocIngestionStack', () => {
     ]);
   });
 
+  // The status read of voc-workspaces (grantWorkspaceStatusRead) is told apart by its attribute condition.
+  const isStatusRead = (s: { condition?: unknown }) =>
+    String(JSON.stringify(s.condition)).includes('dynamodb:Attributes');
+
+  it('reads a workspace\'s META status only on voc-workspaces, and is told the table (7.341.00)', () => {
+    const status = statements().filter(isStatusRead);
+    expect(status.map((s) => s.actions)).toStrictEqual([['dynamodb:GetItem']]);
+    expect(JSON.stringify(status[0]?.condition)).toContain('"dynamodb:Attributes":["pk","sk","status"]');
+    expect(serviceEnvironmentOf(template).WORKSPACES_TABLE).toBeDefined();
+  });
+
   it('reads and writes only the design-system rows, the deployment\'s and one workspace\'s (plus the model picks)', () => {
-    const dynamo = statements().filter((s) => s.actions.some((a) => a.startsWith('dynamodb:')));
+    const dynamo = statements().filter((s) => s.actions.some((a) => a.startsWith('dynamodb:')) && !isStatusRead(s));
     const workspace = `WS#ws_${'?'.repeat(26)}#SETTINGS#design_system`;
     expect(WORKSPACE_DESIGN_SYSTEM_PARTITION).toBe(workspace);
     expect(dynamo.map((s) => [s.actions, s.condition])).toStrictEqual([
