@@ -1,18 +1,24 @@
 /**
  * The email inbox (docs/email-intake.md), VocIngestionStack, created ONLY with `-c inboundEmailDomain`:
  *
- *   sender -> MX -> SES receiving (spam/virus scan) -> S3 `inbound/` -> SQS `voc-email-intake` (+DLQ)
- *     -> `voc-email-intake` Lambda -> the processing queue
+ *   sender -> MX -> SES receiving (spam/virus scan) -> S3 `inbound/`, then its receipt notification
+ *     -> SNS `voc-email-intake` -> SQS `voc-email-intake` (+DLQ) -> `voc-email-intake` Lambda -> the processing queue
  *
  * - The inbound bucket is private, versioned, KMS-encrypted (the platform key) and access-logged
  *   (`createPrivateVersionedBucket`); `inbound/` (as SES wrote it) and `inbound-raw/` (the original
  *   of every accepted email) expire after INBOUND_RETENTION_DAYS.
  * - SES may write ONLY `inbound/*`, and only for THIS receipt rule (`aws:SourceAccount` +
  *   `aws:SourceArn`). Its KMS use goes through S3 for this bucket only (`kms:ViaService` +
- *   the `aws:s3:arn` encryption context); S3's use of the key for the notification goes through
- *   SQS for this queue only (the `aws:sqs:arn` encryption context). Both statements name the
- *   bucket and queue by their deterministic names, so the platform key's policy (VocCoreStack)
- *   takes no reference to this stack.
+ *   the `aws:s3:arn` encryption context).
+ * - E3: the rule's S3 action publishes SES's receipt notification (the object's key and the
+ *   envelope recipients, so a Bcc'd workspace address routes; lambda/email_intake/handler.py
+ *   notified_emails) to the intake topic, which only this rule may publish to; the topic delivers
+ *   it raw to the intake queue, which only this topic may send to. The S3 event it replaces named
+ *   no envelope (its queue and key statements stay one release, for the cut-over). A delivery the
+ *   topic cannot make goes to the intake DLQ, which is alarmed. SES's key use for the topic is held
+ *   to this rule, the topic's to the queue and the DLQ (the `aws:sqs:arn` encryption context) and
+ *   this topic. The key statements name the bucket, topic and queues by their deterministic names,
+ *   so the platform key's policy (VocCoreStack) takes no reference to this stack.
  * - The rule joins an EXISTING rule set (`-c inboundEmailRuleSet`) or a new one of ours, which is
  *   never activated here (see lib/utils/inbound-email.ts).
  * - With a hosted zone CDK writes the MX record and the identity's DKIM CNAMEs; without one the
@@ -29,9 +35,10 @@ import { LOG_RETENTION } from '../utils/log-retention';
 import * as route53 from 'aws-cdk-lib/aws-route53';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as ses from 'aws-cdk-lib/aws-ses';
+import * as sns from 'aws-cdk-lib/aws-sns';
 import * as sqs from 'aws-cdk-lib/aws-sqs';
 import { acknowledgeNag, resourceFinding } from '../utils/nag-ack';
-import type { Construct } from 'constructs';
+import type { Construct, IDependable } from 'constructs';
 
 import { createPrivateVersionedBucket } from './core-buckets';
 import { dataProtectionOf } from '../utils/data-protection';
@@ -55,7 +62,7 @@ export const INTAKE_MAX_RECEIVE_COUNT = 8;
 /** At most this many intake workers at once: bounds Bedrock/Comprehend spend under a mail burst. */
 export const INTAKE_MAX_CONCURRENCY = 2;
 const INTAKE_BATCH_SIZE = 5;
-/** The prefix SES writes; the S3 notification, the bucket policy and the Lambda all key on it. */
+/** The prefix SES writes; the receipt rule's action, the bucket policy and the Lambda all key on it. */
 const INBOUND_PREFIX = 'inbound/';
 const INBOUND_RAW_PREFIX = 'inbound-raw/';
 /** The email source's folder in the raw lake (its source id, `email_intake`, so a whole-source erasure sweeps it). */
@@ -108,24 +115,6 @@ export interface EmailIntakeProps {
   readonly processingQueue: sqs.IQueue;
   readonly layer: lambda.ILayerVersion;
   readonly denyInsecureTransport: (queue: sqs.Queue) => void;
-}
-
-/** S3 -> SQS without SqsDestination's unconditioned key-policy statement (see the file comment). */
-class ScopedQueueDestination implements s3.IBucketNotificationDestination {
-  constructor(private readonly queue: sqs.Queue, private readonly bucketArn: string) {}
-
-  bind(): s3.BucketNotificationDestinationConfig {
-    // A queue resource-policy statement, NOT grantSendMessages: on a KMS queue that would also add
-    // the principal (with this bucket's ARN) to the platform key's policy in VocCoreStack, a
-    // cross-stack cycle. keyStatements() grants S3 the key, scoped to this queue.
-    this.queue.addToResourcePolicy(new iam.PolicyStatement({
-      principals: [new iam.ServicePrincipal('s3.amazonaws.com')],
-      actions: ['sqs:SendMessage', 'sqs:GetQueueAttributes', 'sqs:GetQueueUrl'],
-      resources: [this.queue.queueArn],
-      conditions: { ArnLike: { 'aws:SourceArn': this.bucketArn }, StringEquals: { 'aws:SourceAccount': cdk.Aws.ACCOUNT_ID } },
-    }));
-    return { arn: this.queue.queueArn, type: s3.BucketNotificationDestinationType.QUEUE, dependencies: [this.queue] };
-  }
 }
 
 function inboundBucket(scope: Construct, props: EmailIntakeProps): s3.Bucket {
@@ -273,10 +262,22 @@ function ruleArn(config: InboundEmailConfig, names: EmailIntakeNames): string {
   return `arn:${cdk.Aws.PARTITION}:ses:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:receipt-rule-set/${ruleSet}:receipt-rule/${names.rule}`;
 }
 
+/** E3: the intake topic and its policy (the receipt rule waits for it). */
+interface IntakeTopic {
+  readonly topic: sns.Topic;
+  readonly policy?: IDependable;
+  readonly subscription: IDependable;
+}
+
+/** E3: the intake topic takes the intake queue's name (one deterministic name each kind, `voc-email-intake`). */
+function topicArn(names: EmailIntakeNames): string {
+  return `arn:${cdk.Aws.PARTITION}:sns:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:${names.queue}`;
+}
+
 /**
- * The platform key may serve SES (through S3, for this bucket) and S3 (through SQS, for this queue),
- * each only when the call comes from this account and from THIS receipt rule / THIS bucket
- * (`aws:SourceAccount` + `aws:SourceArn`, the confused-deputy guard).
+ * The platform key may serve SES (through S3, for this bucket; and for its notification to this
+ * topic) and SNS (through SQS, for this queue), each only when the call comes from this account and
+ * from THIS receipt rule / THIS topic (`aws:SourceAccount` + `aws:SourceArn`, the confused-deputy guard).
  */
 function keyStatements(props: EmailIntakeProps): void {
   const bucketArn = `arn:${cdk.Aws.PARTITION}:s3:::${props.names.bucket}`;
@@ -292,6 +293,16 @@ function keyStatements(props: EmailIntakeProps): void {
       ArnLike: { 'aws:SourceArn': ruleArn(props.config, props.names) },
     },
   }));
+  // (E3) SES publishes the receipt notification to the KMS-encrypted intake topic
+  props.kmsKey.addToResourcePolicy(new iam.PolicyStatement({
+    sid: 'InboundEmailSesPublishesTheIntakeTopic',
+    principals: [new iam.ServicePrincipal('ses.amazonaws.com')],
+    actions: ['kms:GenerateDataKey*', 'kms:Decrypt'],
+    resources: ['*'],
+    conditions: { StringEquals: sourceAccount, ArnLike: { 'aws:SourceArn': ruleArn(props.config, props.names) } },
+  }));
+  // (E3, the cut-over: kept one release so the S3 event still queues until the rule names the topic; VocCoreStack
+  // deploys first. Its queue statement is in cutOverStatement(). The release after 7.340.00 removes both.)
   props.kmsKey.addToResourcePolicy(new iam.PolicyStatement({
     sid: 'InboundEmailS3NotifiesTheIntakeQueue',
     principals: [new iam.ServicePrincipal('s3.amazonaws.com')],
@@ -306,9 +317,81 @@ function keyStatements(props: EmailIntakeProps): void {
       ArnLike: { 'aws:SourceArn': bucketArn },
     },
   }));
+  props.kmsKey.addToResourcePolicy(new iam.PolicyStatement({
+    sid: 'InboundEmailTopicDeliversToTheIntakeQueue',
+    principals: [new iam.ServicePrincipal('sns.amazonaws.com')],
+    actions: ['kms:GenerateDataKey*', 'kms:Decrypt'],
+    resources: ['*'],
+    conditions: {
+      StringEquals: {
+        'kms:EncryptionContext:aws:sqs:arn': [props.names.queue, props.names.dlq]
+          .map((name) => `arn:${cdk.Aws.PARTITION}:sqs:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:${name}`),
+        ...sourceAccount,
+      },
+      ArnLike: { 'aws:SourceArn': topicArn(props.names) },
+    },
+  }));
 }
 
-function receiptRule(scope: Construct, props: EmailIntakeProps, bucket: s3.Bucket): void {
+/**
+ * E3: the topic SES publishes each email's receipt notification to (only from THIS rule), delivered
+ * raw to the intake queue (which only THIS topic may send to). A queue resource-policy statement and
+ * a plain subscription, NOT SqsSubscription: on a KMS queue that would add the topic's ARN to the
+ * platform key's policy in VocCoreStack, a cross-stack cycle; keyStatements() grants SNS the key.
+ */
+function intakeTopic(scope: Construct, props: EmailIntakeProps, queue: sqs.Queue, dlq: sqs.Queue): IntakeTopic {
+  const topic = new sns.Topic(scope, 'EmailIntakeTopic', {
+    topicName: props.names.queue, masterKey: props.kmsKey, enforceSSL: true,
+  });
+  // (the notification decides where an email goes: no one else in the account may publish one)
+  topic.addToResourcePolicy(new iam.PolicyStatement({
+    sid: 'OnlyThisRulePublishes',
+    effect: iam.Effect.DENY,
+    principals: [new iam.AnyPrincipal()],
+    actions: ['sns:Publish'],
+    resources: [topic.topicArn],
+    conditions: { ArnNotLike: { 'aws:SourceArn': ruleArn(props.config, props.names) } },
+  }));
+  const { policyDependable } = topic.addToResourcePolicy(new iam.PolicyStatement({
+    sid: 'SesPublishesReceiptNotifications',
+    principals: [new iam.ServicePrincipal('ses.amazonaws.com')],
+    actions: ['sns:Publish'],
+    resources: [topic.topicArn],
+    conditions: {
+      StringEquals: { 'aws:SourceAccount': cdk.Aws.ACCOUNT_ID },
+      ArnLike: { 'aws:SourceArn': ruleArn(props.config, props.names) },
+    },
+  }));
+  queue.addToResourcePolicy(new iam.PolicyStatement({
+    principals: [new iam.ServicePrincipal('sns.amazonaws.com')],
+    actions: ['sqs:SendMessage'],
+    resources: [queue.queueArn],
+    conditions: { ArnEquals: { 'aws:SourceArn': topic.topicArn } },
+  }));
+  // (a delivery SNS cannot make, e.g. the queue's key refusing it, lands in the alarmed intake DLQ: never silent)
+  const subscription = new sns.Subscription(scope, 'EmailIntakeSubscription', {
+    topic, protocol: sns.SubscriptionProtocol.SQS, endpoint: queue.queueArn, rawMessageDelivery: true, deadLetterQueue: dlq,
+  });
+  return { topic, policy: policyDependable, subscription };
+}
+
+/**
+ * E3, the cut-over (removed the release after 7.340.00): S3 may still send its event to the queue, from this bucket
+ * only, while a deploy replaces the S3 notification with the topic. CloudFormation deletes the notification only in
+ * its cleanup, after the rule names the topic, so no email goes unqueued; one queued both ways is decided once (the
+ * second finds its object gone, lambda/email_intake/handler.py).
+ */
+function cutOverStatement(queue: sqs.Queue, bucket: s3.Bucket): void {
+  queue.addToResourcePolicy(new iam.PolicyStatement({
+    principals: [new iam.ServicePrincipal('s3.amazonaws.com')],
+    actions: ['sqs:SendMessage', 'sqs:GetQueueAttributes', 'sqs:GetQueueUrl'],
+    resources: [queue.queueArn],
+    conditions: { ArnLike: { 'aws:SourceArn': bucket.bucketArn }, StringEquals: { 'aws:SourceAccount': cdk.Aws.ACCOUNT_ID } },
+  }));
+}
+
+function receiptRule(scope: Construct, props: EmailIntakeProps, bucket: s3.Bucket,
+  notify: IntakeTopic): void {
   const { config, names } = props;
   const policy = bucket.addToResourcePolicy(new iam.PolicyStatement({
     sid: 'SesWritesInboundEmail',
@@ -330,11 +413,16 @@ function receiptRule(scope: Construct, props: EmailIntakeProps, bucket: s3.Bucke
       scanEnabled: true,
       // Public senders: TLS is accepted, never required.
       tlsPolicy: 'Optional',
-      actions: [{ s3Action: { bucketName: bucket.bucketName, objectKeyPrefix: INBOUND_PREFIX } }],
+      // (E3) the receipt notification, with the envelope recipients, goes to the intake topic
+      actions: [{ s3Action: { bucketName: bucket.bucketName, objectKeyPrefix: INBOUND_PREFIX, topicArn: notify.topic.topicArn } }],
     },
   });
   // SES writes a setup object while the rule is created: the bucket policy must exist first.
   if (policy.policyDependable) rule.node.addDependency(policy.policyDependable);
+  // (E3) and SES checks it may publish to the topic: the topic policy too; and it publishes only once the topic
+  // delivers to the queue.
+  if (notify.policy) rule.node.addDependency(notify.policy);
+  rule.node.addDependency(notify.subscription);
   if (config.existingRuleSet === undefined) {
     const ruleSet = new ses.CfnReceiptRuleSet(scope, 'InboundEmailRuleSet', { ruleSetName });
     rule.addResourceDependency(ruleSet);
@@ -381,10 +469,10 @@ export function createEmailIntake(scope: Construct, props: EmailIntakeProps): vo
   const bucket = inboundBucket(scope, props);
   const { queue, dlq } = intakeQueues(scope, props);
   keyStatements(props);
-  bucket.addEventNotification(s3.EventType.OBJECT_CREATED, new ScopedQueueDestination(queue, bucket.bucketArn),
-    { prefix: INBOUND_PREFIX });
+  const notify = intakeTopic(scope, props, queue, dlq);
+  cutOverStatement(queue, bucket);
   intakeFunction(scope, props, bucket, queue);
-  receiptRule(scope, props, bucket);
+  receiptRule(scope, props, bucket, notify);
   dnsRecords(scope, props.config);
   new cdk.CfnOutput(scope, 'InboundEmailAddresses', {
     value: INBOX_ALIASES.map((alias) => `${alias}@${props.config.domain}`).join(','),

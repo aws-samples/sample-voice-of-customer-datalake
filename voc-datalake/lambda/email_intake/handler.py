@@ -1,7 +1,10 @@
-"""``voc-email-intake``: SQS (S3 ``ObjectCreated`` under ``inbound/``) -> one processing-queue message per email.
+"""``voc-email-intake``: SQS (SES's receipt notification) -> one processing-queue message per email.
 
-SES receiving stores each email in the inbound bucket; S3 notifies the ``voc-email-intake``
-queue; this worker decides each email (``email_intake.intake``) and reports partial batch
+SES receiving stores each email in the inbound bucket and publishes its receipt notification
+(the object's key and the envelope recipients, E3) to the intake topic, which delivers it raw
+to the ``voc-email-intake`` queue (an S3 ``ObjectCreated`` event queued before E3 is still
+read: it names no envelope); this worker decides each email (``email_intake.intake``, routed on
+the envelope) and reports partial batch
 failures, so one bad email never re-runs its neighbours. An email past the daily model
 budget or the overall daily cap is DEFERRED: its SQS message is made invisible until the
 next UTC day and reported as failed, so SQS redelivers it then (``maxReceiveCount`` leaves
@@ -34,6 +37,9 @@ MAX_VISIBILITY_SECONDS: Final = 43_200
 MIN_DEFER_SECONDS: Final = 60
 #: Deferred mail comes back a few minutes into the new UTC day, after the counters roll over.
 DEFER_UNTIL_MINUTE: Final = 5
+#: A kept email's message (E3: no envelope, its headers naming a workspace inbox) comes back after this long: by then
+#: its SES notification has decided it (the retry finds its object gone), else it ends in the alarmed DLQ.
+KEPT_RETRY_SECONDS: Final = 900
 
 
 def _context() -> IntakeContext:
@@ -54,6 +60,44 @@ def _context() -> IntakeContext:
     )
 
 
+def _email_key(key: str) -> bool:
+    return key.startswith(INBOUND_PREFIX) and not key.endswith(SES_SETUP_OBJECT)
+
+
+def _envelope(receipt: dict[str, Any]) -> tuple[str, ...] | None:
+    """The strings of ``receipt.recipients`` (an empty envelope when it holds none: delivered nowhere at the domain);
+    None when it is not a list (no envelope)."""
+    recipients = receipt.get('recipients')
+    if not isinstance(recipients, list):
+        return None
+    return tuple(r for r in recipients if isinstance(r, str))
+
+
+def _ses_email(notification: dict[str, Any]) -> list[tuple[str, str, tuple[str, ...] | None]]:
+    """SES's receipt notification of the rule's S3 action: ``(bucket, key, its envelope recipients)``."""
+    receipt = notification.get('receipt')
+    action = receipt.get('action') if isinstance(receipt, dict) else None
+    if notification.get('notificationType') != 'Received' or not isinstance(action, dict) or action.get('type') != 'S3':
+        return []
+    bucket, key = action.get('bucketName'), action.get('objectKey')
+    if not isinstance(bucket, str) or not isinstance(key, str) or not _email_key(key):
+        return []
+    return [(bucket, key, _envelope(receipt))]
+
+
+def notified_emails(body: str) -> list[tuple[str, str, tuple[str, ...] | None]]:
+    """``(bucket, key, envelope)`` of every email a queued message names: SES's receipt notification names its
+    envelope recipients (E3); an S3 event names none (``None``: the email is routed on its headers' deployment
+    aliases only, ``intake.process_email``)."""
+    try:
+        notification = json.loads(body)
+    except json.JSONDecodeError:
+        return []
+    if isinstance(notification, dict) and 'notificationType' in notification:
+        return _ses_email(notification)
+    return [(bucket, key, None) for bucket, key in object_keys(body)]
+
+
 def object_keys(body: str) -> list[tuple[str, str]]:
     """``(bucket, key)`` of every email object an S3 notification names (the test event names none)."""
     try:
@@ -65,7 +109,7 @@ def object_keys(body: str) -> list[tuple[str, str]]:
         s3 = record.get('s3') if isinstance(record, dict) else None
         bucket = ((s3 or {}).get('bucket') or {}).get('name')
         key = unquote_plus(((s3 or {}).get('object') or {}).get('key') or '')
-        if isinstance(bucket, str) and key.startswith(INBOUND_PREFIX) and not key.endswith(SES_SETUP_OBJECT):
+        if isinstance(bucket, str) and _email_key(key):
             keys.append((bucket, key))
     return keys
 
@@ -76,21 +120,24 @@ def seconds_until_tomorrow(now: datetime | None = None) -> int:
     return max(MIN_DEFER_SECONDS, min(MAX_VISIBILITY_SECONDS, int((midnight - current).total_seconds())))
 
 
-def _decide(ctx: IntakeContext, key: str) -> Outcome:
+def _decide(ctx: IntakeContext, key: str, envelope: tuple[str, ...] | None) -> Outcome:
     """The size first (HeadObject, covered by ``s3:GetObject``): an oversized email is never downloaded."""
     size = int(ctx.s3.head_object(Bucket=ctx.bucket, Key=key).get('ContentLength', 0))
     if size > MAX_RAW_BYTES:
         return drop(ctx, 'too_large')
     raw = ctx.s3.get_object(Bucket=ctx.bucket, Key=key)['Body'].read()
-    return process_email(raw, key, ctx)
+    return process_email(raw, key, ctx, envelope=envelope)
 
 
-def _handle_object(ctx: IntakeContext, key: str) -> Outcome:
-    outcome = _decide(ctx, key)
-    # The decision is made: the only copy left is the restricted inbound-raw/ one (accepted mail).
-    ctx.s3.delete_object(Bucket=ctx.bucket, Key=key)
-    logger.info('Email decided', extra={'status': outcome.status, 'reason': outcome.reason,
-                                        'item_id': outcome.item_id})
+def _handle_object(ctx: IntakeContext, key: str, envelope: tuple[str, ...] | None) -> Outcome:
+    outcome = _decide(ctx, key, envelope)
+    if outcome.status != 'kept':
+        # The decision is made: the only copy left is the restricted inbound-raw/ one (accepted mail). (A kept email,
+        # decided for no one, stays for its envelope, and its message comes back: E3, _handle_record.)
+        ctx.s3.delete_object(Bucket=ctx.bucket, Key=key)
+    # (a kept email is decided for no one yet: its EmailKept counts each delivery of its message, up to the receives)
+    logger.info('Email kept' if outcome.status == 'kept' else 'Email decided',
+                extra={'status': outcome.status, 'reason': outcome.reason, 'item_id': outcome.item_id})
     metrics.add_metric(name=f'Email{outcome.status.capitalize()}', unit='Count', value=1)
     return outcome
 
@@ -112,14 +159,23 @@ def _defer(ctx: IntakeContext, record: dict[str, Any], error: DeferredError) -> 
     logger.info('Email deferred: the daily model budget is spent', extra={'reason': error.reason})
 
 
+def _retry_kept(ctx: IntakeContext, record: dict[str, Any]) -> None:
+    queue_url = os.environ.get('INTAKE_QUEUE_URL', '')
+    if queue_url and record.get('receiptHandle'):
+        ctx.sqs.change_message_visibility(QueueUrl=queue_url, ReceiptHandle=record['receiptHandle'],
+                                          VisibilityTimeout=KEPT_RETRY_SECONDS)
+
+
 def _handle_record(ctx: IntakeContext, record: dict[str, Any]) -> bool:
-    """True when the record is done; False when SQS must deliver it again."""
-    for bucket, key in object_keys(str(record.get('body', ''))):
+    """True when the record is done; False when SQS must deliver it again (a deferral; a kept email, E3)."""
+    for bucket, key, envelope in notified_emails(str(record.get('body', ''))):
         if bucket != ctx.bucket:
             logger.warning('Notification for another bucket ignored')
             continue
         try:
-            _handle_object(ctx, key)
+            if _handle_object(ctx, key, envelope).status == 'kept':
+                _retry_kept(ctx, record)
+                return False
         except DeferredError as error:
             _defer(ctx, record, error)
             return False

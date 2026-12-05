@@ -22750,6 +22750,274 @@
         }
       ],
       "exemption": null
+    },
+    {
+      "id": "7.340.00",
+      "aliases": [
+        "7.340.0"
+      ],
+      "title": "Phase 3's switch, email intake per workspace, part 3 (E3; a feature: the deployment's mail changes now, its delivery path and its channel, voc-eval2 08:56): an email is routed on SES's envelope recip…",
+      "source": {
+        "changelog": "7.340.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_a_bccd_workspace_address_is_that_workspaces",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "df3b7bf75",
+          "digest": "7650589aae201bcb781a7148f8271f84a2948a28674a357cd87b3d7bc80cb179",
+          "verdict": "docs/test-verdicts/7.340.00/pytest-a7d1425c42dd.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_a_visible_workspace_address_the_envelope_does_not_name_is_never_that_workspaces",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "df3b7bf75",
+          "digest": "7650589aae201bcb781a7148f8271f84a2948a28674a357cd87b3d7bc80cb179",
+          "verdict": "docs/test-verdicts/7.340.00/pytest-83fc086f80cb.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_a_visible_workspace_address_beside_an_envelope_of_the_deployment_stays_out_of_the_workspace",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "df3b7bf75",
+          "digest": "7650589aae201bcb781a7148f8271f84a2948a28674a357cd87b3d7bc80cb179",
+          "verdict": "docs/test-verdicts/7.340.00/pytest-1b7874d09cfb.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_an_envelope_naming_two_workspaces_decides_the_email_in_each_on_its_own",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "df3b7bf75",
+          "digest": "7650589aae201bcb781a7148f8271f84a2948a28674a357cd87b3d7bc80cb179",
+          "verdict": "docs/test-verdicts/7.340.00/pytest-870f83f7276b.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_an_envelope_address_is_matched_without_its_tag_and_case",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "df3b7bf75",
+          "digest": "7650589aae201bcb781a7148f8271f84a2948a28674a357cd87b3d7bc80cb179",
+          "verdict": "docs/test-verdicts/7.340.00/pytest-c89f422d129d.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_an_envelope_recipient_at_another_domain_routes_nowhere_but_the_deployment",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "df3b7bf75",
+          "digest": "7650589aae201bcb781a7148f8271f84a2948a28674a357cd87b3d7bc80cb179",
+          "verdict": "docs/test-verdicts/7.340.00/pytest-8ff8e5a88a00.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_a_bccd_deployment_alias_names_the_deployments_channel",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "df3b7bf75",
+          "digest": "7650589aae201bcb781a7148f8271f84a2948a28674a357cd87b3d7bc80cb179",
+          "verdict": "docs/test-verdicts/7.340.00/pytest-9dba9243ebb3.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_without_an_envelope_an_email_naming_a_workspace_inbox_is_kept_undecided",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "df3b7bf75",
+          "digest": "7650589aae201bcb781a7148f8271f84a2948a28674a357cd87b3d7bc80cb179",
+          "verdict": "docs/test-verdicts/7.340.00/pytest-16df5851ade3.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_without_an_envelope_the_deployments_aliases_are_decided_as_before",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "df3b7bf75",
+          "digest": "7650589aae201bcb781a7148f8271f84a2948a28674a357cd87b3d7bc80cb179",
+          "verdict": "docs/test-verdicts/7.340.00/pytest-cd341b088230.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_a_paused_workspaces_address_is_never_the_deployments_channel",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "df3b7bf75",
+          "digest": "7650589aae201bcb781a7148f8271f84a2948a28674a357cd87b3d7bc80cb179",
+          "verdict": "docs/test-verdicts/7.340.00/pytest-da712cd7ef5f.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_the_first_five_workspaces_in_the_envelopes_order_are_decided",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "df3b7bf75",
+          "digest": "7650589aae201bcb781a7148f8271f84a2948a28674a357cd87b3d7bc80cb179",
+          "verdict": "docs/test-verdicts/7.340.00/pytest-9db961813806.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_an_empty_envelope_is_delivered_nowhere_at_the_domain",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "df3b7bf75",
+          "digest": "7650589aae201bcb781a7148f8271f84a2948a28674a357cd87b3d7bc80cb179",
+          "verdict": "docs/test-verdicts/7.340.00/pytest-6bab212da2f4.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_an_ses_notification_names_its_object_and_its_envelope",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "df3b7bf75",
+          "digest": "7650589aae201bcb781a7148f8271f84a2948a28674a357cd87b3d7bc80cb179",
+          "verdict": "docs/test-verdicts/7.340.00/pytest-6fba0d677402.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_an_s3_event_names_its_object_without_an_envelope",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "df3b7bf75",
+          "digest": "7650589aae201bcb781a7148f8271f84a2948a28674a357cd87b3d7bc80cb179",
+          "verdict": "docs/test-verdicts/7.340.00/pytest-8bfbb22e21ef.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_any_other_notification_names_no_email[setup]",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "df3b7bf75",
+          "digest": "7650589aae201bcb781a7148f8271f84a2948a28674a357cd87b3d7bc80cb179",
+          "verdict": "docs/test-verdicts/7.340.00/pytest-025693c149f8.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_an_envelope_that_is_not_a_list_of_addresses_is_no_envelope",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "df3b7bf75",
+          "digest": "7650589aae201bcb781a7148f8271f84a2948a28674a357cd87b3d7bc80cb179",
+          "verdict": "docs/test-verdicts/7.340.00/pytest-374cd597b3d5.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_the_worker_routes_an_ses_notification_on_its_envelope",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "df3b7bf75",
+          "digest": "7650589aae201bcb781a7148f8271f84a2948a28674a357cd87b3d7bc80cb179",
+          "verdict": "docs/test-verdicts/7.340.00/pytest-9880924fe49c.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_the_worker_ignores_an_ses_notification_for_another_bucket",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "df3b7bf75",
+          "digest": "7650589aae201bcb781a7148f8271f84a2948a28674a357cd87b3d7bc80cb179",
+          "verdict": "docs/test-verdicts/7.340.00/pytest-43c145c21a2f.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_the_worker_leaves_a_kept_email_in_inbound_and_its_message_comes_back",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "df3b7bf75",
+          "digest": "7650589aae201bcb781a7148f8271f84a2948a28674a357cd87b3d7bc80cb179",
+          "verdict": "docs/test-verdicts/7.340.00/pytest-337f537745db.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_envelope_routing.py::test_an_email_queued_both_ways_in_the_cut_over_is_decided_once",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "df3b7bf75",
+          "digest": "7650589aae201bcb781a7148f8271f84a2948a28674a357cd87b3d7bc80cb179",
+          "verdict": "docs/test-verdicts/7.340.00/pytest-28edb2e30d0b.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_state_config_read.py::test_address_on_and_caps_read_the_settings_row_once",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "df3b7bf75",
+          "digest": "3cb2635364bcaa19a871d57de78e8553198197cfdc7c7822645567e30e112c2d",
+          "verdict": "docs/test-verdicts/7.340.00/pytest-42f390e794b6.md",
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/email_intake/test/test_state_config_read.py::test_a_missing_row_reads_the_defaults_and_off_once",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "df3b7bf75",
+          "digest": "3cb2635364bcaa19a871d57de78e8553198197cfdc7c7822645567e30e112c2d",
+          "verdict": "docs/test-verdicts/7.340.00/pytest-7cfca561e790.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/email-intake-envelope.test.ts",
+          "name": "email inbox: routed on the envelope (E3) > lets only this rule publish to the topic",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "df3b7bf75",
+          "digest": "5aa3ab83510eecaa47175e7bafb923dc0b1353f6613401477b37691b4bd5dc38",
+          "verdict": "docs/test-verdicts/7.340.00/vitest-aa8e5f8260b5.md",
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/email-intake-envelope.test.ts",
+          "name": "email inbox: routed on the envelope (E3) > delivers the notification raw to the intake queue, which only the topic may send to",
+          "written_by": "voc-mp-b/author",
+          "accepted_by": "voc-eval2/1",
+          "accepted_at": "df3b7bf75",
+          "digest": "5aa3ab83510eecaa47175e7bafb923dc0b1353f6613401477b37691b4bd5dc38",
+          "verdict": "docs/test-verdicts/7.340.00/vitest-e5a97438e22a.md",
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "live-only",
+        "reason": "The deployment's mail path changes with the deploy (SES -> the intake topic -> the intake queue) and only a live deployment can show it: right after the deploy, a mail to feedback@ and one with an alias in Bcc each show up as feedback with the right channel (the upgrade note). A workspace's Bcc'd address is checked with the flip's live pass.",
+        "proposed_by": "voc-mp-b/author",
+        "reviewed_by": "voc-eval2/1",
+        "reviewed_at": "df3b7bf75"
+      }
     }
   ]
 }

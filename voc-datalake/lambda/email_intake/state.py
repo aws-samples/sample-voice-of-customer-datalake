@@ -127,6 +127,8 @@ class IntakeState:
         self._aggregates = _Rows(aggregates, workspace, 'pk')
         self.day = day
         self._caps: dict[str, int] | None = None
+        #: The inbox's settings row (its caps, and in a workspace whether its address answers), read once.
+        self._config_row: dict[str, Any] | None = None
 
     def routed_inbox(self, local: str, workspaces: Any) -> RoutedWorkspace | None:
         """The workspace whose inbox claims ``local`` (``route_inbox``: its claim in voc-aggregates, its status in
@@ -164,16 +166,20 @@ class IntakeState:
         deployment, whose aliases always answer."""
         if self.workspace is None:
             return False
-        row = self._aggregates.get(self._config_key()).get('Item') or {}
-        return row.get(ADDRESS_ENABLED) is True
+        return self._config().get(ADDRESS_ENABLED) is True
 
     # -- caps and counters ---------------------------------------------------------------
 
     def caps(self) -> dict[str, int]:
         if self._caps is None:
-            row = self._aggregates.get(self._config_key()).get('Item')
-            self._caps = caps_from_row(row)
+            self._caps = caps_from_row(self._config())
         return self._caps
+
+    def _config(self) -> dict[str, Any]:
+        """The inbox's settings row (none: ``{}``), read once for ``caps`` and ``address_on`` (E2's commit review)."""
+        if self._config_row is None:
+            self._config_row = self._aggregates.get(self._config_key()).get('Item') or {}
+        return self._config_row
 
     def count(self, counter: str, amount: int = 1) -> None:
         """``ADD counter :amount`` on today's stats row."""

@@ -1,6 +1,8 @@
 """Fixtures for the email intake worker: moto watermarks + aggregates tables, the inbound
-bucket and the processing queue, and the two model calls replaced by fakes (no Bedrock)."""
+bucket and the processing queue, and the two model calls replaced by fakes (no Bedrock); two
+workspaces whose inboxes are on (E2, E3)."""
 import json
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -11,8 +13,10 @@ from moto import mock_aws
 from email_intake import intake, model_calls
 from email_intake.intake import IntakeContext
 from email_intake.state import IntakeState
+from shared import email_intake_settings as inbox
 from shared import source_profiles
 from shared.test.moto_tables import create_pk_sk_table
+from shared.workspace_routing import inbox_claim_key
 
 FIXTURES = Path(__file__).parent / 'fixtures'
 BUCKET = 'test-inbound-bucket'
@@ -20,10 +24,20 @@ DOMAIN = 'voc.example.com'
 DAY = '2026-03-02'
 #: shared.source_profiles reads AGGREGATES_TABLE, which the root conftest defaults to this.
 AGGREGATES = 'test-aggregates'
+#: Two workspaces, ``acme`` and ``bikes``, each claiming its slug as its address (``workspaces``).
+WS_A = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+WS_B = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
 
 
 def fixture_bytes(name: str) -> bytes:
     return (FIXTURES / name).read_bytes()
+
+
+def mail(to: str, message_id: str = '<root-001@customer.example>') -> bytes:
+    """new.eml addressed (its To) to ``to``, with ``message_id`` as its root Message-ID."""
+    raw = fixture_bytes('new.eml').decode()
+    raw = raw.replace('To: feedback@voc.example.com', f'To: {to}', 1)
+    return raw.replace('<root-001@customer.example>', message_id, 1).encode()
 
 
 @pytest.fixture
@@ -95,3 +109,18 @@ def run(aws, ctx, name: str, raw: bytes | None = None):
 def queued(aws) -> list[dict]:
     messages = aws['sqs'].receive_message(QueueUrl=aws['queue_url'], MaxNumberOfMessages=10).get('Messages', [])
     return [json.loads(message['Body']) for message in messages]
+
+
+@pytest.fixture
+def workspaces(aws):
+    table = create_pk_sk_table('test-workspaces', aws['resource'])
+    for ws, slug in ((WS_A, 'acme'), (WS_B, 'bikes')):
+        table.put_item(Item={'pk': f'WS#{ws}', 'sk': 'META', 'slug': slug, 'status': 'active'})
+        aws['aggregates'].put_item(Item={**inbox_claim_key(slug), 'workspace_id': ws})
+        aws['aggregates'].put_item(Item={**inbox.workspace_config_key(ws), inbox.ADDRESS_ENABLED: True})
+    return table
+
+
+@pytest.fixture
+def routed_ctx(ctx, workspaces):
+    return replace(ctx, workspaces=workspaces)

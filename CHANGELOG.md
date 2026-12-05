@@ -18,6 +18,131 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.340.00] - 2026-12-05
+
+Phase 3's switch, email intake per workspace, part 3 (E3; a feature: the deployment's mail changes now, its delivery
+path and its channel, voc-eval2 08:56): **an email is routed on SES's envelope
+recipients**, so a Bcc'd workspace address is that workspace's, never the visible To/Cc alone (7.331.00's Open; the
+owner's standing word, the Mac VoC 03:06 UTC: "E3 is approved").
+
+### Added
+
+- **The envelope** (`lambda/email_intake/handler.py` `notified_emails`): the intake queue's message is SES's receipt
+  notification (`notificationType` `Received`, an `S3` action), naming its object (`receipt.action.bucketName`,
+  `objectKey`, under `inbound/`) and the envelope recipients (the strings of the `receipt.recipients` list; a list with
+  none is an empty envelope, delivered nowhere at the domain; anything else, no envelope). Any other notification
+  names no email. An S3 event is read as before and names no envelope.
+- **Routing** (`intake.process_email(envelope=)`, `_routed`, `_targets`; `mime.envelope_aliases`): the local parts at
+  the inbound domain that route are the envelope's (lower-cased, tag dropped, as a header's; in SES's order for the
+  five-workspace cap), so a Bcc'd workspace address is that workspace's and a workspace address in the headers that
+  the envelope does not name is not. **Without an envelope** (an S3 event: queued before E3, or during the cut-over's
+  overlap below), an email whose headers name a workspace inbox is decided for no one and **kept** in `inbound/`
+  (`Outcome('kept', 'no_envelope')`, the `EmailKept` metric; the handler does not delete it), so a header never routes
+  and no email is lost: its message is not acknowledged and comes back after `KEPT_RETRY_SECONDS` (15 minutes), by
+  when its SES notification has decided it (the retry finds its object gone); one with none (a message queued before
+  E3) ends in the intake DLQ after 8 receives, which is alarmed. One naming no workspace inbox is the deployment's, as
+  before.
+- **The deployment's channel** is the alias the email was delivered to (the envelope's), no longer the headers': a
+  Bcc'd `bugs@` is `bugs`, and a list whose envelope is `feedback@` while its To shows `bugs@` is `feedback`. Every
+  local part a workspace claims, routed or not (its address off, the workspace not active), is kept out of it.
+- **The notification path** (`lib/stacks/email-intake.ts`): the rule's S3 action publishes to a new topic,
+  `voc-email-intake` (the queue's name; the platform key, TLS only), which only this rule may publish to
+  (`aws:SourceAccount` + `aws:SourceArn`; an explicit Deny for any other source; the rule is created after that
+  policy and the subscription); a raw-delivery subscription hands it to the intake queue, which this topic may send to (`aws:SourceArn`),
+  and a delivery it cannot make to the intake DLQ (alarmed), so a broken topic path is never silent.
+  The S3 event notification is gone. The key gains `InboundEmailSesPublishesTheIntakeTopic` (SES, from this rule) and
+  `InboundEmailTopicDeliversToTheIntakeQueue` (SNS, the queue's and the DLQ's encryption context, from this topic),
+  naming the topic and queues by their deterministic names, so VocCoreStack still takes no reference to the ingestion stack.
+  **The cut-over:** S3's key statement (`InboundEmailS3NotifiesTheIntakeQueue`) and its queue statement stay for this
+  release (`cutOverStatement`), so the S3 event still queues while VocCoreStack is deployed ahead of the rule.
+- `email_intake/state.py`: `address_on` and `caps` read the inbox's settings row once (`_config`; E2's commit
+  review), one GetItem a workspace recipient.
+- docs/email-intake.md's flow, "In a workspace" and a note that SES's notification carries the email's headers into
+  the (KMS-encrypted, 14-day) intake queue and DLQ; docs/multi-workspace.md's "Email intake per workspace" and row.
+
+### Upgrade notes
+
+- **Deploy the core stack first** (the key's two new statements; S3's is kept), **then the ingestion stack** (the
+  topic, its subscription, the rule's action). No email goes unqueued: until the rule names the topic the S3 event
+  still queues, and CloudFormation deletes the old notification only in its cleanup, after the rule's update. In that
+  overlap an email may be queued both ways: it is decided once (the second message finds its object gone; one naming
+  a workspace inbox is kept by the S3 event and decided by its SES notification; one whose headers name only the
+  deployment's aliases may be decided on them, as before E3). No email reaches a workspace before the flip.
+- **Check it live right after this deploy** (the deployment's inbox now depends on the topic): send one email to
+  `feedback@<domain>` and one with an alias in Bcc, and see each show up as feedback with the right channel (`feedback`,
+  and the Bcc'd alias's); nothing in the intake DLQ.
+
+### Tests
+
+- `lambda/email_intake/test/test_envelope_routing.py` (new): `test_a_bccd_workspace_address_is_that_workspaces`,
+  `test_a_visible_workspace_address_the_envelope_does_not_name_is_never_that_workspaces`,
+  `test_a_visible_workspace_address_beside_an_envelope_of_the_deployment_stays_out_of_the_workspace`,
+  `test_an_envelope_naming_two_workspaces_decides_the_email_in_each_on_its_own`,
+  `test_an_envelope_address_is_matched_without_its_tag_and_case`,
+  `test_an_envelope_recipient_at_another_domain_routes_nowhere_but_the_deployment`,
+  `test_a_bccd_deployment_alias_names_the_deployments_channel`,
+  `test_without_an_envelope_an_email_naming_a_workspace_inbox_is_kept_undecided`,
+  `test_without_an_envelope_the_deployments_aliases_are_decided_as_before`,
+  `test_a_paused_workspaces_address_is_never_the_deployments_channel`,
+  `test_the_first_five_workspaces_in_the_envelopes_order_are_decided`,
+  `test_an_empty_envelope_is_delivered_nowhere_at_the_domain`,
+  `test_an_ses_notification_names_its_object_and_its_envelope`,
+  `test_an_s3_event_names_its_object_without_an_envelope`, `test_any_other_notification_names_no_email` (6 cases),
+  `test_an_envelope_that_is_not_a_list_of_addresses_is_no_envelope`,
+  `test_the_worker_routes_an_ses_notification_on_its_envelope`,
+  `test_the_worker_ignores_an_ses_notification_for_another_bucket`,
+  `test_the_worker_leaves_a_kept_email_in_inbound_and_its_message_comes_back`,
+  `test_an_email_queued_both_ways_in_the_cut_over_is_decided_once`. Red first on E2 (the first 20: 19 red).
+- `lambda/email_intake/test/test_state_config_read.py` (new): `test_address_on_and_caps_read_the_settings_row_once`,
+  `test_a_missing_row_reads_the_defaults_and_off_once`.
+- `lib/stacks/email-intake-envelope.test.ts` (new): the topic and its key, the rule's action naming it, its policy
+  (this rule only; the Deny), the rule after it and the subscription, the raw subscription and the queue's policy, its DLQ, no S3 event, the
+  cut-over's statements kept, the two key statements' scopes.
+- **Changed**: `lib/stacks/email-intake.test.ts` (the key statements: the two new ones beside S3's; the rule's action
+  names a topic; two titles); `lambda/email_intake/test/test_workspace_inboxes.py` (`_process` passes the visible To
+  as the envelope: E2's cases are emails delivered there; its two workspaces' fixtures and its `mail` helper moved to
+  the folder's `conftest.py`, which both files use).
+- Each of 31 rules is reddened by a one-part break (the envelope ignored; a workspace routed without an envelope; the
+  deployment's channel from the headers; the envelope's locals not handed on; only routed locals kept out of the
+  channel; a kept email deleted; a kept message acknowledged; a kept message back at once; an empty envelope taken as
+  none; another domain matched; a tag kept; the handler
+  dropping the envelope; any notification type; any action; any key prefix; a non-string recipient kept; a string
+  taken as an envelope; no topic on the action; no raw delivery; the topic policy without its rule; the Deny an Allow;
+  the queue policy without its topic; the rule before the topic policy; the rule before the subscription; no DLQ on the subscription; the DLQ outside
+  SNS's key context; no cut-over queue statement; no cut-over key statement; SNS's key statement without the queue; SES's without the rule; the topic unencrypted), bytecode off. The
+  worker's other tests and the email intake CDK tests pass.
+- **The e2e layer is the live check** (a `live-only` exemption naming it): right after the deploy, a mail to
+  `feedback@` and one with an alias in Bcc each show up as feedback with the right channel. No email reaches a
+  workspace before the flip. SES's delivery to the topic is checked live right after this
+  deploy (the upgrade note), a Bcc'd workspace address with the flip's live pass.
+
+### Open
+
+- **The live check** (the upgrade note): SES publishing to the KMS-encrypted topic (the key statement's
+  `aws:SourceArn`) is verified only by the synthesized policies until a deploy (moto has no SES receipt rules); if
+  SES's KMS call does not carry the rule's ARN, SES cannot publish and mail stays in `inbound/` (a failed SNS-to-SQS
+  delivery, by contrast, lands in the alarmed DLQ). Then tighten the statement with `kms:ViaService` and the topic's
+  encryption context (review round 1).
+- **The release after 7.340.00** removes the cut-over's S3 key and queue statements.
+- **A sweep or alarm for stale `inbound/` objects** (older than the queue's visibility timeout and undeferred), so a
+  lost notification or a misconfigured key fails loudly (review round 1, should-fix): before the flip.
+- Not done: a Deny on the queue for any sender but the topic (review round 1): a DLQ redrive sends as its operator,
+  and a principal of the account who may send to this queue may already write the workspaces' tables.
+- Two copies of one email decided at the same moment both pass `message_seen` (an unconditioned mark; as with S3's
+  at-least-once events before).
+
+### Tenet check
+
+- **Advanced:** D8 (an email is a workspace's only when it was delivered to its address; a forged or stale header
+  never routes into a workspace, and an undecided email is never deleted).
+- **Trust:** the topic takes notifications only from this rule (an explicit Deny for the rest), the queue from the
+  topic (and S3, for the cut-over); the platform key serves each only for them; the envelope comes from SES, never
+  from the message.
+- **Scale:** one SNS publish per received email (pay per use); no new read or key.
+- 1-5, 7, D1-D7 untouched.
+- **What it is not:** no change to what the deployment's inbox accepts (its channel now the alias it was delivered
+  to), no page change, nothing before the flip.
+
 ## [7.339.00] - 2026-12-05
 
 A workspace's scraper, app connector, review page or upload may name a Radar brand of the workspace's own Radar

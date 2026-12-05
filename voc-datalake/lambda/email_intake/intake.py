@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from email.message import EmailMessage
 from email.utils import parseaddr
@@ -55,7 +56,7 @@ RAW_PREFIX: Final = 'inbound-raw/'
 #: An email larger than this is never read (``too_large``): the handler checks the object's size
 #: before downloading it, and the parser never sees more. SES itself stores up to 40 MB.
 MAX_RAW_BYTES: Final = 25_000_000
-#: How many workspaces one email is decided for at most (E2): the first named, in header order; the rest logged.
+#: How many workspaces one email is decided for at most (E2): the first named, in envelope order (E3); the rest logged.
 MAX_WORKSPACES_PER_EMAIL: Final = 5
 _AUTH_HEADERS: Final = {'spf': 'X-SES-SPF-Verdict', 'dkim': 'X-SES-DKIM-Verdict', 'dmarc': 'X-SES-DMARC-Verdict'}
 #: A message with less own text than this, carrying a ``.eml``, is a forward-as-attachment.
@@ -100,13 +101,17 @@ class IntakeContext:
     #: deployment's).
     routed: RoutedWorkspace | None = None
     inbox_local: str = ''
-    #: (the deployment's context) the local parts this email's workspaces were addressed at: never its channel.
+    #: (the deployment's context) the local parts a workspace claims that this email was addressed at, routed or not
+    #: (off, not active): never its channel.
     workspace_locals: tuple[str, ...] = ()
+    #: (the deployment's context) the envelope's local parts at the domain (E3), its channel's choice; None: no
+    #: envelope, the headers' as before.
+    delivered_locals: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
 class Outcome:
-    status: str  # accepted | dropped | deduped
+    status: str  # accepted | dropped | deduped | kept (E3: undecided, left in inbound/ for its envelope)
     reason: str = ''
     item_id: str = ''
 
@@ -338,9 +343,10 @@ def _accept(ctx: IntakeContext, prepared: _Prepared, key: str, thread_id: str, i
     parsed, content = prepared.parsed, prepared.content
     summaries = _summaries(ctx, parsed.subject, content.attachments)
     section = compose.attachments_section(content.attachments, summaries)
-    # (a workspace's email: its own address is its channel; the deployment's: its aliases, as before)
-    aliases = ([ctx.inbox_local] if ctx.routed is not None else
-               [a for a in mime.recipient_aliases(parsed.message, ctx.inbox_domain) if a not in ctx.workspace_locals])
+    # (a workspace's email: its own address is its channel; the deployment's: the aliases it was delivered to, E3)
+    delivered = (ctx.delivered_locals if ctx.delivered_locals is not None
+                 else mime.recipient_aliases(parsed.message, ctx.inbox_domain))
+    aliases = [ctx.inbox_local] if ctx.routed is not None else [a for a in delivered if a not in ctx.workspace_locals]
     channel, feedback_type = compose.channel_and_type(aliases, text_cleanup.subject_tags(parsed.subject))
     attachments_key = _archive(ctx, key, prepared.item_id)
     item = compose.EmailItem(
@@ -388,13 +394,19 @@ def _workspace_target(ctx: IntakeContext, local: str) -> IntakeContext | bool | 
 
 
 def targets(ctx: IntakeContext, aliases: list[str]) -> tuple[bool, list[IntakeContext]]:
-    """``(whether the deployment decides the email, the workspaces' contexts)``: each recipient local part that a
+    """``(whether the deployment decides the email, the workspaces' contexts)``: each delivered local part that a
     workspace claims, while active with its address on, is that workspace's (at most ``MAX_WORKSPACES_PER_EMAIL``,
     the rest logged); one of the deployment's aliases, or one no workspace claims, is the deployment's, as before. An
     email naming no recipient at the domain is the deployment's."""
+    deployment, contexts, _claimed = _targets(ctx, aliases)
+    return deployment, contexts
+
+
+def _targets(ctx: IntakeContext, aliases: list[str]) -> tuple[bool, list[IntakeContext], tuple[str, ...]]:
+    """``targets``, and every local part a workspace claims among ``aliases``, routed or not (off, not active)."""
     if ctx.workspaces is None or not aliases:
-        return True, []
-    deployment, contexts = False, []
+        return True, [], ()
+    deployment, contexts, claimed = False, [], []
     for local in aliases:
         if local in ALIASES:
             deployment = True
@@ -402,13 +414,15 @@ def targets(ctx: IntakeContext, aliases: list[str]) -> tuple[bool, list[IntakeCo
         target = _workspace_target(ctx, local)
         if target is False:
             deployment = True
-        elif isinstance(target, IntakeContext):
+            continue
+        claimed.append(local)
+        if isinstance(target, IntakeContext):
             if len(contexts) < MAX_WORKSPACES_PER_EMAIL:
                 contexts.append(target)
             else:
                 logger.warning('Email names more workspace inboxes than one email is decided for',
                                extra={'max': MAX_WORKSPACES_PER_EMAIL})
-    return deployment, contexts
+    return deployment, contexts, tuple(claimed)
 
 
 def _decided(ctx: IntakeContext, prepared: _Prepared, key: str) -> Outcome:
@@ -418,16 +432,32 @@ def _decided(ctx: IntakeContext, prepared: _Prepared, key: str) -> Outcome:
     return outcome
 
 
-def process_email(raw: bytes, key: str, ctx: IntakeContext) -> Outcome:
-    """Decide one email: for the deployment and for each workspace whose address it names (E2), each on its own
-    state, every one before any deferral or error. Raises the first error of a target (after marking every decided
-    target's message, so a retry never decides it twice), else the first ``DeferredError`` when one must wait for
-    tomorrow (model budget, daily cap): SQS brings the email back. The first accepted outcome, else the first."""
+def _routed(ctx: IntakeContext, parsed: mime.ParsedEmail,
+            envelope: Sequence[str] | None) -> tuple[bool, list[IntakeContext], IntakeContext]:
+    """``targets`` on the envelope's recipients (E3: SES's, a Bcc'd address included), else on the headers (an S3
+    event queued before E3, which names no envelope; ``process_email`` keeps such an email when they name a workspace
+    inbox), and the deployment's context, every claimed local part kept out of its channel."""
+    delivered = None if envelope is None else tuple(mime.envelope_aliases(envelope, ctx.inbox_domain))
+    deployment, workspaces, claimed = _targets(ctx, list(delivered if delivered is not None
+                                                         else mime.recipient_aliases(parsed.message, ctx.inbox_domain)))
+    return deployment, workspaces, replace(ctx, workspace_locals=claimed, delivered_locals=delivered)
+
+
+def process_email(raw: bytes, key: str, ctx: IntakeContext, *, envelope: Sequence[str] | None = None) -> Outcome:
+    """Decide one email: for the deployment and for each workspace whose address it was delivered to (``envelope``,
+    SES's recipients; E2, E3), each on its own state, every one before any deferral or error. Raises the first error
+    of a target (after marking every decided target's message, so a retry never decides it twice), else the first
+    ``DeferredError`` when one must wait for tomorrow (model budget, daily cap): SQS brings the email back. The first
+    accepted outcome, else the first. Without an envelope, an email whose headers name a workspace inbox is decided
+    for no one and ``kept`` (left in ``inbound/``): a header never routes, and its SES notification (the cut-over's
+    overlap) or an operator decides it."""
     prepared = _prepare(raw, ctx)
     if isinstance(prepared, Outcome):
         return prepared
-    deployment, workspaces = targets(ctx, mime.recipient_aliases(prepared.parsed.message, ctx.inbox_domain))
-    own = replace(ctx, workspace_locals=tuple(w.inbox_local for w in workspaces))
+    deployment, workspaces, own = _routed(ctx, prepared.parsed, envelope)
+    if envelope is None and workspaces:
+        logger.warning('Email without an envelope names a workspace inbox in its headers: kept for its envelope')
+        return Outcome('kept', 'no_envelope')
     outcomes: list[Outcome] = []
     decided: list[IntakeContext] = []
     deferred: DeferredError | None = None
