@@ -10,7 +10,7 @@ reserved source id as a new scraper name (``reserved_name_error``).
 from collections.abc import Mapping
 from typing import Any, Final
 
-from shared.source_profiles import RESERVED_SOURCE_IDS
+from shared.source_profiles import reserved_source_use
 
 MAX_SCRAPERS: Final = 50
 # The whole `webscraper_configs` value. Secrets Manager caps the secret at 64 KiB
@@ -43,16 +43,18 @@ def scraper_list_error(raw: str, configs: object) -> str | None:
 
 def reserved_name_error(config: Mapping[str, Any], stored: Mapping[str, Any] | None) -> str | None:
     """Why ``config`` must not be stored under its name, else None: a scraper's name is its items' source id
-    (``source_platform_override``, plugins/webscraper), and a ``RESERVED_SOURCE_IDS`` folder holds whole-file uploads
-    (shared/source_profiles.py). The name stays only when ``stored``, the stored scraper with ``config``'s id (each
-    caller finds it with ``shared.config_write_guard.find_existing``; None for a new id or a config with no id),
-    already had it.
+    (``source_platform_override``, plugins/webscraper), and a reserved source id is not a source's to take
+    (shared/source_profiles.py ``reserved_source_use``: a ``RESERVED_SOURCE_IDS`` folder holds whole-file uploads,
+    a ``RECORD_SOURCE_IDS`` partition an erasure's records). The name stays only when ``stored``, the stored scraper
+    with ``config``'s id (each caller finds it with ``shared.config_write_guard.find_existing``; None for a new id or
+    a config with no id), already had it.
 
     Both writers of the list apply it: ``POST /scrapers`` to the one scraper it saves, ``PUT
     /integrations/webscraper/credentials`` to each scraper of the list it saves.
     """
     name = config.get('name')
     kept = stored is not None and stored.get('name') == name
-    if isinstance(name, str) and name in RESERVED_SOURCE_IDS and not kept:
-        return f'The name "{name}" is reserved for whole-file uploads; choose another name'
+    use = reserved_source_use(name) if isinstance(name, str) else None
+    if use and not kept:
+        return f'The name "{name}" is reserved for {use}; choose another name'
     return None

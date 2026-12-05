@@ -11,7 +11,9 @@
  * The current workspace's rename (its admins; the name trimmed, 1 to 80 characters, no control character) and its
  * delete (mock-workspace-delete.js: the slug typed exactly, a legal basis, no export running; then the one 404).
  * A deployment born on workspaces (`required`, 7.309.00's first run): the list says so, the caller is in none, the
- * projects list and create naming none answer the 409, `empty` and `platformAdmin: false`, and the default once off.
+ * projects list and create naming none answer the 409, a workspace's own projects answer its members only (a platform
+ * admin who is not one gets the one 404, as from the server's projects seam), `empty` and `platformAdmin: false`, and
+ * the default once off.
  *
  * Run: node --test scripts/mock-workspaces.test.mjs
  */
@@ -328,9 +330,20 @@ describe('mock workspaces', () => {
       await born({})
       assert.deepEqual(await call('GET', '/projects'), REFUSED)
       assert.deepEqual(await call('POST', '/projects', { name: 'Trail maps' }), REFUSED)
+      // A workspace the caller made is theirs (its admin): its own list, empty.
+      const [, made] = await call('POST', '/platform/workspaces', { name: 'Field Team', slug: 'field-team' })
+      assert.deepEqual(await inWorkspace(made.workspace.id, 'GET', '/projects'), [200, { projects: [] }])
+    })
+
+    it('answers a platform admin who is not a member the one 404 for a workspace\'s projects', async () => {
+      await born({})
       const { juniper } = await platform()
-      const [status, body] = await inWorkspace(juniper.id, 'GET', '/projects')
-      assert.deepEqual([status, body.projects.map(({ project_id: id }) => id)], [200, ['proj_juniper_maps']])
+      // The workspaces API lets them enter (as admin, elevated), the projects seam does not (elevate=False).
+      const [entered, body] = await current(juniper.id)
+      assert.deepEqual([entered, body.workspace.platform_admin], [200, true])
+      const NOT_FOUND = [404, { success: false, error: 'Workspace not found' }]
+      assert.deepEqual(await inWorkspace(juniper.id, 'GET', '/projects'), NOT_FOUND)
+      assert.deepEqual(await inWorkspace(juniper.id, 'POST', '/projects', { name: 'Trail maps' }), NOT_FOUND)
     })
 
     it('has no workspace at all with empty; the first create makes the caller its admin', async () => {

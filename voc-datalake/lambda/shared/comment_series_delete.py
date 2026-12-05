@@ -120,6 +120,12 @@ def _delete_series(table: Any, project_id: str, series_id: str, workspace: Works
     with table.batch_writer() as batch:  # 25 rows a call: the project's DELETE runs on the API's 30 s path
         for key in keys:
             batch.delete_item(Key=key)
+    # No condition: the project's fence is down before this runs, and a thread is put only in a transaction that
+    # checks it (``put_thread``), so no thread lands after the fence; a row already gone is a no-op. A workspace's
+    # listing row is in that transaction too, so nothing lists its series again. The deployment's registry row is
+    # put before the transaction (``list_deployment_series``), so a put the fence refuses may name the series again
+    # after this delete: an empty partition named, which an erasure reads as nothing and the sweep of older deletes
+    # removes (shared/document_comments.py ``put_thread``).
     table.delete_item(Key=deployment_series_registry_key(project_id, series_id) if workspace is None
                       else comment_series_key(project_id, series_id, workspace=workspace))
     return threads

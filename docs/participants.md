@@ -250,6 +250,8 @@ stay the deployment's ([multi-workspace.md](multi-workspace.md#the-project-plan-
   ([source-policies.md](source-policies.md)). The deployment's erasure also removes the address from every ask its
   holder sent (`created_by_email`, the emails' Reply-To; matched as the guard matches, any case), reading the asks'
   listing a page a step (`gsi1`, `ASKS`, the keys and that address only), each ask recorded first
-  (`AUDIT#tombstone#asks` / the ask id in voc-aggregates: the job, its legal basis and the field, never the address),
-  then the address removed while the ask still holds it; counted as `ask_senders_cleared`. Nothing else of the ask
-  changes. A workspace's own erasure has no asks step (the asks are the deployment's).
+  (`AUDIT#tombstone#asks` / the ask id in voc-aggregates: the job, its legal basis, the field and `deidentified_at`,
+  never the address, and no `deleted_at`: nothing is deleted), then the address removed while the ask still holds it;
+  counted as `ask_senders_cleared`. Nothing else of the ask changes. A workspace's own erasure has no asks step (the
+  asks are the deployment's). `asks` is therefore a reserved source id: no source profile or scraper takes it
+  (`shared/source_profiles.py` `RECORD_SOURCE_IDS`).

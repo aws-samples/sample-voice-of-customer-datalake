@@ -83,6 +83,7 @@ __all__ = [
     'PII_POLICIES',
     'PII_REDACT',
     'PII_SUMMARY_ONLY',
+    'RECORD_SOURCE_IDS',
     'RESERVED_SOURCE_IDS',
     'SOURCES_SETTINGS_KEY',
     'SOURCE_ID_RE',
@@ -94,6 +95,7 @@ __all__ = [
     'load_source_profiles',
     'load_source_settings',
     'profile_for',
+    'reserved_source_use',
     'stored_default_pii',
     'stored_profiles',
     'validate_source_profiles',
@@ -123,6 +125,21 @@ MAX_LABEL_CHARS: Final = 64
 #: saves: only a new one is refused (``validate_source_profiles``' ``stored_ids``). ``manual_import`` and
 #: ``feedback_form`` stay sources: their per-item copies are told apart from their whole files by the item.
 RESERVED_SOURCE_IDS: Final = frozenset({'csv_upload', 'json_upload'})
+#: The ids no source takes because an erasure's own records are filed under them as a source (7.327.00's follow-up):
+#: ``asks``, whose ``AUDIT#tombstone#asks`` partition in voc-aggregates holds the records of the asks an erasure by
+#: email removed a sender's address from (jobs/retention/participants.py ``ASKS_SOURCE``), the partition a source of
+#: that id would keep its items' tombstones in. Refused as the whole-file ids are: a new one only, a stored one kept.
+RECORD_SOURCE_IDS: Final = frozenset({'asks'})
+
+
+def reserved_source_use(source_id: str) -> str | None:
+    """What ``source_id`` is reserved for, as the refusals say it ("this id is reserved for ..."), else None."""
+    if source_id in RESERVED_SOURCE_IDS:
+        return 'whole-file uploads'
+    if source_id in RECORD_SOURCE_IDS:
+        return "the erasure's records"
+    return None
+
 
 _CACHE_TTL_SECONDS: Final = 300
 _ERROR_CACHE_TTL_SECONDS: Final = 30
@@ -222,8 +239,8 @@ def _profile(entry: object, dimensions_config: list[dict[str, Any]] | None, *, s
     source = as_object(entry, 'source profile')
     source_id = _source_id(source)
     what = f'Source "{source_id}"'
-    if strict and source_id in RESERVED_SOURCE_IDS and source_id not in stored_ids:
-        raise ValueError(f'{what}: this id is reserved for whole-file uploads; choose another id')
+    if strict and source_id not in stored_ids and (use := reserved_source_use(source_id)):
+        raise ValueError(f'{what}: this id is reserved for {use}; choose another id')
     retention_days = _retention_days(source, what)
     try:
         tags = validate_tags(source.get('tags'))
@@ -268,8 +285,8 @@ def validate_source_profiles(value: object, dimensions_config: list[dict[str, An
     ``dimension_defaults`` must name configured dimensions and their values
     (exact value names, as the Settings editor offers them), and a profile with
     ``retention_days`` must state its ``retention_legal_basis`` (``shared.legal_basis``). A ``RESERVED_SOURCE_IDS``
-    id is refused unless it is one of ``stored_ids`` (the ids already saved: the PUT replaces the whole list, so a
-    list that keeps a profile saved before 7.109.00 still saves).
+    or ``RECORD_SOURCE_IDS`` id is refused unless it is one of ``stored_ids`` (the ids already saved: the PUT replaces
+    the whole list, so a list that keeps a profile saved before it was reserved still saves).
     """
     return _profiles(value, dimensions_config, strict=True, stored_ids=stored_ids, stored_pii=stored_pii,
                      new_pii=new_pii)

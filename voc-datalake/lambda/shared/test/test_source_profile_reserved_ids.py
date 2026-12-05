@@ -39,6 +39,19 @@ def test_a_stored_profile_named_csv_upload_still_loads():
     assert [profile['id'] for profile in load_source_profiles(table)] == ['csv_upload']
 
 
+def test_a_source_profile_named_asks_is_refused_on_save_its_partition_holding_the_erasures_records():
+    """7.327.00's follow-up: ``AUDIT#tombstone#asks`` holds an erasure's records of the asks it cleared, so a new
+    source of that id would keep its items' tombstones beside them."""
+    with pytest.raises(ValueError, match="^Source \"asks\": this id is reserved for the erasure's records; choose "
+                                         'another id$'):
+        validate_source_profiles([{'id': 'asks'}], [])
+
+
+def test_a_list_that_already_holds_a_profile_named_asks_saves():
+    saved = validate_source_profiles([{'id': 'asks'}, {'id': 'web'}], [], stored_ids={'asks'})
+    assert [profile['id'] for profile in saved] == ['asks', 'web']
+
+
 def test_the_paste_and_form_sources_stay_saveable():
     saved = validate_source_profiles([{'id': 'manual_import'}, {'id': 'feedback_form'}], [])
     assert [profile['id'] for profile in saved] == ['manual_import', 'feedback_form']

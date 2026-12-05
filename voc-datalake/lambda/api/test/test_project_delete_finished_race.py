@@ -169,3 +169,68 @@ def test_a_workspace_finished_delete_without_its_row_gets_one_late_row_naming_th
     [late] = [row for row in _audit(table) if row['sk'] == f'project#{WS}#p1']
     assert (late['target'], late['reason'], late['deleted_at'], 'recorded_at' in late) == (
         {'project_id': 'p1', 'workspace': WS}, projects.LATE_DELETE_RECORD_REASON, '2026-11-20T10:05:00+00:00', True)
+
+
+# ── The registry's mark (7.324.00's commit review, its follow-ups) ──────────────────────────────────────────────
+
+#: B's start, its fence put between A's read of META and A's fence.
+B_START = '2026-11-20T09:59:00+00:00'
+
+
+def _live_project_with_its_registry_row(table: Any) -> dict[str, str]:
+    """A's workspace project, active, and its row in the workspace's registry; the registry row's key."""
+    from shared.project_keys import project_registry_key
+
+    table.put_item(Item={**WS_KEY, 'project_id': 'p1', 'status': 'active'})
+    registry = project_registry_key('p1', workspace=_scope())
+    table.put_item(Item={**registry, 'created_at': '2026-11-20T09:00:00+00:00'})
+    return registry
+
+
+def test_two_first_workspace_runs_mark_the_registry_with_the_fence_that_landed_first(table):
+    """A reads an active META, then B's first run puts its fence before A's: A's fence keeps B's start
+    (``if_not_exists``), and A's registry mark is that time too, META read again after the fence, never A's clock."""
+    import projects
+
+    registry = _live_project_with_its_registry_row(table)
+    real = projects._start_project_deletion
+
+    def b_fences_first(*args: Any, **kwargs: Any) -> Any:
+        table.update_item(Key=WS_KEY, UpdateExpression='SET deletion_started_at = :at, #status = :deleting',
+                          ExpressionAttributeNames={'#status': 'status'},
+                          ExpressionAttributeValues={':at': B_START, ':deleting': 'deleting'})
+        return real(*args, **kwargs)
+
+    with patch.object(projects, '_start_project_deletion', side_effect=b_fences_first), \
+            patch.object(projects, '_delete_project_review_links', side_effect=RuntimeError('A stopped')), \
+            contextlib.suppress(RuntimeError):
+        projects.delete_project('p1', workspace=_scope(), actor=ADMIN)
+    marked = table.get_item(Key=registry, ConsistentRead=True)['Item']
+    fenced = table.get_item(Key=WS_KEY, ConsistentRead=True)['Item']
+    assert (marked['deleted_at'], fenced['deletion_started_at']) == (B_START, B_START)
+
+
+def test_a_workspace_delete_whose_audit_row_fails_after_the_mark_says_so_in_the_log(table):
+    """The mark is down when the project's audit row cannot be written: the project is hidden from the export until a
+    retry, and the log says so, naming the project and the workspace; the error still fails the delete."""
+    import projects
+
+    registry = _live_project_with_its_registry_row(table)
+    with patch.object(projects, 'record_delete_once', side_effect=RuntimeError('audit down')), \
+            patch.object(projects, 'logger') as log, pytest.raises(RuntimeError, match='audit down'):
+        projects.delete_project('p1', workspace=_scope(), actor=ADMIN)
+    log.exception.assert_called_once_with(
+        'A workspace project delete marked its registry row but could not write its audit row: the project is hidden '
+        'until the delete is retried', extra={'project_id': 'p1', 'workspace_id': WS})
+    assert 'deleted_at' in table.get_item(Key=registry, ConsistentRead=True)['Item']
+
+
+def test_a_workspace_delete_with_no_registry_row_logs_nothing_more_when_its_audit_row_fails(table):
+    """No registry row, no mark (``attribute_exists``) and nothing hidden: the error alone, no line saying a mark."""
+    import projects
+
+    table.put_item(Item={**WS_KEY, 'project_id': 'p1', 'status': 'active'})
+    with patch.object(projects, 'record_delete_once', side_effect=RuntimeError('audit down')), \
+            patch.object(projects, 'logger') as log, pytest.raises(RuntimeError, match='audit down'):
+        projects.delete_project('p1', workspace=_scope(), actor=ADMIN)
+    log.exception.assert_not_called()

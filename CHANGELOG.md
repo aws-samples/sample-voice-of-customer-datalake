@@ -18,6 +18,129 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.338.00] - 2026-12-05
+
+7.324.00-7.330.00's deferred follow-ups: what the commit reviews of 7.324.00 to 7.330.00 deferred, in one change.
+With the projects' switch off, what a caller or an operator can see: a reserved source id, `asks` (7.327.00), and the
+synth's advice on a read that failed for a cause other than a denial or the credentials (7.326.00).
+
+### Fixed
+
+- **7.324.00, a project's delete in a workspace** (`lambda/api/projects.py` `delete_project`):
+  - **The registry mark's time in a race of two first runs.** META was read before the fence, so when another first
+    run put its fence between that read and this run's, the fence kept the other run's `deletion_started_at`
+    (`if_not_exists`) while the mark took this run's clock. META is now read again (strongly consistent) after the
+    fence, and the mark takes the start the fence kept, as 7.324.00's notes and the docstring say. One more GetItem
+    per workspace project delete; the deployment's delete sends what it sent.
+  - **A log line when the audit row fails after the mark.** The mark hides the project from the export and the
+    adoption roll-up; if its `AUDIT#delete` row then cannot be written, nothing is deleted or recorded until a retry.
+    When the mark found the project's registry row (`_mark_registry_row_deleted` now answers whether it did), that
+    state is logged (`A workspace project delete marked its registry row but could not write its audit row: the
+    project is hidden until the delete is retried`, with the project and workspace ids); a project with no registry
+    row is hidden from nothing and logs nothing more. The error still fails the request.
+  - `shared/comment_series_delete.py` `_delete_series`: a comment says why the listing row's delete needs no
+    condition: no thread lands after the fence, and a workspace's listing row is written in the thread's own
+    fence-checked transaction; the deployment's registry row is put before that transaction, so a refused put may
+    name the series again (an empty partition, which an erasure reads as nothing and the sweep of older deletes
+    removes).
+- **7.326.00, the switch's deployed record** (`lib/utils/workspaces-native.ts`): the `other` cause (throttling, the
+  network, or an answer without a value; a denial is `denied`'s) now says to retry first, then what to check if it
+  persists: "retry once the error has passed (a throttle, the network); if it persists, check that the parameter
+  holds a value and that the credentials have ssm:GetParameter on it". `bin/voc-datalake.ts`'s comment says that an
+  error `app.synth()` throws (a cdk-nag failure, say) never reaches the refusal callback, so it leaves a stale
+  manifest where it was.
+- **7.327.00, an erasure by email and the asks:**
+  - **`asks` is a reserved source id** (`shared/source_profiles.py` `RECORD_SOURCE_IDS`, `reserved_source_use`): an
+    erasure files its records of the asks it cleared under `AUDIT#tombstone#asks` (`jobs/retention/participants.py`
+    `ASKS_SOURCE`), the partition a source of that id would keep its items' tombstones in. A new source profile
+    (`Source "asks": this id is reserved for the erasure's records; choose another id`) and a new or renamed scraper,
+    on both scraper routes (`shared/scraper_limits.py` `reserved_name_error`: `The name "asks" is reserved for the
+    erasure's records; choose another name`), are refused with a 400, as `csv_upload` and `json_upload` are; one
+    stored under it keeps loading and saving. The Sources settings refuse it as a new id too
+    (`sourceDraft.ts` `newIdProblem`, `components:sourcesManager.problems.idReservedRecords`, in the 9 locales).
+    Plugins (their folder names), the CSV and JSON uploads (a profile's id) and an S3 import (`S3 - <folder>`) give
+    no other way to it but one, below (a scraper with no name).
+  - **An ask's record says `deidentified_at`**, never `deleted_at`: the ask stays and only its sender's address goes,
+    so a reader of the audit rows no longer takes the record for a delete. Its other fields are as before.
+  - 7.327.00's upgrade note names VocApiStack (it said "the engagement API's"), and says its baseline hash moves too,
+    by the version bump.
+- **7.329.00**: its summary says "no behaviour change a route can reach" (the empty-subject rule answers a caller no
+  route sends), so it agrees with its own `### Changed`; the phrase the roadmap gate reads for the kind (plumbing)
+  stays in it.
+- **7.330.00, the dev mock** (`frontend/mock-workspaces.js`): a platform admin who is not a member now gets the one
+  404 for a workspace's projects, the list (`workspaceProjects`) and the create (`refuseWorkspaceCreate`), as the
+  server's projects seam answers them (`shared/project_request_scope.py` `project_scope`, `elevate=False`), in
+  `required` mode as with `resolve`; a member's create is the projects module's, as before. Entering
+  (`GET /me/workspaces/current`, the workspaces API) still lifts them to admin, as the server does. The first run's
+  spec (`e2e/tests/workspace-first-run.spec.ts`) asserts the entry, the header's Admin role and that every call names
+  juniper, none of them a projects answer.
+- `docs/participants.md`, `docs/source-policies.md` and `docs/scrapers.md` say so.
+
+### Upgrade notes
+
+- Deploy VocApiStack (the projects delete, the source profiles' and scrapers' checks), VocProcessingStack (the
+  retention worker's records) and the web app (`sourceDraft.ts` and its message in the 9 locales). The CDK baseline
+  does not move with these code edits (`lib/app-baseline.test.ts` normalizes the asset hashes); only the release's
+  version bump moves it. Nothing to migrate: a source profile or scraper already stored as `asks` keeps working (its
+  items' tombstones then still share `AUDIT#tombstone#asks` with the asks' records, told apart by their fields); an
+  ask's record written before this change keeps its `deleted_at`.
+
+### Tests
+
+- Red on 75fc287ef at their own assertion, green with the change:
+  - `lambda/api/test/test_project_delete_finished_race.py`
+    `test_two_first_workspace_runs_mark_the_registry_with_the_fence_that_landed_first` (the mark took A's clock) and
+    `test_a_workspace_delete_whose_audit_row_fails_after_the_mark_says_so_in_the_log` (no log line);
+  - `lib/utils/workspaces-native.test.ts` `fails the synth closed when the read fails, each cause with its remedy` and
+    `lib/app-workspaces-native.test.ts` `fails the synth closed when the read fails, naming ssm:GetParameter`, the two
+    pins of the `other` cause's advice, now the retry first;
+  - `lambda/shared/test/test_source_profile_reserved_ids.py`
+    `test_a_source_profile_named_asks_is_refused_on_save_its_partition_holding_the_erasures_records`;
+    `lambda/api/test/test_scrapers_handler.py`
+    `TestScraperNamesReservedAsSourceIds::test_a_new_scraper_named_asks_is_a_400_naming_the_erasures_records`;
+    `frontend/src/components/SourcesManager/sourceDraft.test.ts` `refuses asks as a new id: an erasure files its
+    records of the asks under it`;
+  - `lambda/jobs/retention/test/test_participant_erasure.py`
+    `TestTheAsksSenders::test_an_asks_record_says_when_its_address_was_removed_and_never_that_anything_was_deleted`;
+  - `frontend/scripts/mock-workspaces.test.mjs` (node's test runner): `answers a platform admin who is not a member
+    the one 404 for a workspace's projects` (the list and the create); `refuses the projects list and create naming
+    no workspace (409); a workspace gets its own` now reads its own list in a workspace the caller made (it read
+    juniper's as a non-member, the defect).
+- Pins, green before and after: `test_a_list_that_already_holds_a_profile_named_asks_saves` and
+  `test_a_workspace_delete_with_no_registry_row_logs_nothing_more_when_its_audit_row_fails`. New with the change
+  (no `RECORD_SOURCE_IDS` before it): `TestTheAsksSenders::test_the_asks_records_source_is_one_no_source_can_take`,
+  the participants' `ASKS_SOURCE` held in it.
+- The item's kind: its sections hold `### Fixed` only, so it seeds as a fix, which needs a reviewed decision
+  (`kind feature -> fix`) proposed through the roadmap gate (`propose-change`) once the release has its number.
+
+### Tenet check
+
+- **Advanced:** D4 (an erasure's record says what it did: de-identified, not deleted; a hidden, unrecorded delete is
+  logged; the mark's time is the delete's own start in a race too); D5 (no source can file its tombstones beside an
+  erasure's records of the asks); D8 (the dev mock now refuses what the server refuses a non-member, so the mock e2e
+  of the first run proves no more than the server allows); 4 (the reserved id is refused by the API, the web app only
+  mirrors it).
+- **Held:** 6 (the synth's advice by cause, retry first for a transient error); 7 (one GetItem more per workspace
+  project delete, no new resource, index or fixed cost). 1-3, 5, D1-D3, D6, D7 untouched.
+- **What it is not:** no change to who may delete a project or how; no change to the record's other fields, to a
+  feedback item's tombstone or to any other de-identification's record; no new route or grant; no other record
+  source is reserved here (below).
+
+### Follow-ups
+
+- **One action, two field names.** The audit rows now carry `deidentified_at` on an ask's record and `deleted_at` on
+  every other `action: deidentified` record: `jobs/retention/boards.py` (the requests', the +1s' and the job's field
+  records), `jobs/retention/members.py` (a membership's), `jobs/retention/pins.py` and
+  `jobs/retention/project_people.py`. `jobs/retention/copies.py` `tombstone_record` should take the action and stamp
+  the right field for every de-identification together, with their readers, rather than module by module.
+- **The other record sources are valid source ids too**, so a source of the same id would share their
+  `AUDIT#tombstone#<source>` partition, as `asks` would have: `participant`, `memory`, `agent_memory_person`,
+  `workspace_projects`, `deployment_projects`, `feature_requests`, `unknown`, `prioritization`, `workspace_members`.
+  Reserve them in `RECORD_SOURCE_IDS` once it is known which of them a deployment already uses as a real source.
+- **A scraper with no name** takes its URL's host as its source (`plugins/webscraper/ingestor/handler.py`
+  `_scraped_item`: `config.get('name', urlparse(url).netloc)`), so a host of exactly `asks` gets round the
+  reservation: check the host there too, or require a name.
+
 ## [7.337.01] - 2026-12-05
 
 No change to the product: `shared/workspace.py` `MembershipCache.get` and `put` name their key's third part

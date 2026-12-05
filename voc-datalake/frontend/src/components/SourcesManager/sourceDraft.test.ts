@@ -22,6 +22,10 @@ describe('newIdProblem', () => {
     expect(newIdProblem('json_upload', [])).toBe('components:sourcesManager.problems.idReserved')
   })
 
+  it('refuses asks as a new id: an erasure files its records of the asks under it', () => {
+    expect(newIdProblem('asks', [])).toBe('components:sourcesManager.problems.idReservedRecords')
+  })
+
   it('still names a reserved id already in the list as a duplicate', () => {
     expect(newIdProblem('csv_upload', [newProfile('csv_upload')])).toBe('components:sourcesManager.problems.idDuplicate')
   })

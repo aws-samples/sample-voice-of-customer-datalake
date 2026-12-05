@@ -1414,7 +1414,7 @@ def _delete_workspace_session_rows(project_id: str, keys: list[dict[str, str]], 
         release_workspace_session(projects_table, key, project_id, workspace=workspace)
 
 
-def _mark_registry_row_deleted(project_id: str, at: str, *, workspace: WorkspaceScope) -> None:
+def _mark_registry_row_deleted(project_id: str, at: str, *, workspace: WorkspaceScope) -> bool:
     """A workspace project's row in its workspace's registry (``WS#{ws}#PROJECT_IDS`` / ``{id}``), marked deleted
     (``deleted_at``: ``at``, the delete's start as its META keeps it, so a retry writes the same time, and
     ``if_not_exists`` keeps a mark already there) right after the fence and before any sweep (since 3h-S4 part 2).
@@ -1422,8 +1422,9 @@ def _mark_registry_row_deleted(project_id: str, at: str, *, workspace: Workspace
     (shared/project_walk.py ``registry_page``'s ``live``, its ``_is_live``) and the adoption roll-up. The retention
     worker's lineage walk (``registry_step``) and the workspace's hard delete still walk it, on purpose: they must
     reach a deleted project's rows. The row is kept, as the id's claim is (the workspace's own delete removes both).
-    A registry that lacks the row is no error, and none is made (``attribute_exists``)."""
-    _conditional_write(lambda: projects_table.update_item(
+    A registry that lacks the row is no error, and none is made (``attribute_exists``): False then, True when the
+    row is there (marked now, or already)."""
+    return _conditional_write(lambda: projects_table.update_item(
         Key=project_registry_key(project_id, workspace=workspace),
         UpdateExpression='SET deleted_at = if_not_exists(deleted_at, :now)',
         ConditionExpression='attribute_exists(pk)',
@@ -1713,10 +1714,14 @@ def delete_project(project_id: str, *, workspace: WorkspaceScope | None,
         # A finished delete (7.199.00), found by the fence (7.201.00: one path, whether it was finished before this run
         # read META or another run finished it since): only its audit row, if that was lost; never reopened.
         return _record_a_finished_delete(project_id, finished, actor, workspace=workspace)
+    marked = False
     if workspace is not None:
         # The registry's mark with the fence, before any sweep: from here the export skips the project. Its time is
-        # the delete's start as META keeps it (the fence's ``if_not_exists``): a resumed delete's first run's.
-        _mark_registry_row_deleted(project_id, meta.get(PROJECT_DELETION_ATTRIBUTE) or now, workspace=workspace)
+        # the delete's start as META keeps it (the fence's ``if_not_exists``): a resumed delete's first run's, or,
+        # when two first runs race, the run whose fence landed first, so META is read again after the fence.
+        fenced = projects_table.get_item(Key=meta_key, ConsistentRead=True).get('Item') or {}
+        marked = _mark_registry_row_deleted(project_id, fenced.get(PROJECT_DELETION_ATTRIBUTE) or now,
+                                            workspace=workspace)
     # The audit row at the decision (7.199.00): after the fence, before any sweep, once only (``record_delete_once``,
     # a deterministic key). A delete that cannot write it stops with nothing deleted; one that stops later has its
     # row while META says ``deleting``, and its retry finishes it without a second row, the first actor kept.
@@ -1726,10 +1731,21 @@ def delete_project(project_id: str, *, workspace: WorkspaceScope | None,
     # the first one may read its fence and be labelled so too: over-cautious, never false.
     resumed = PROJECT_DELETION_ATTRIBUTE in meta
     began = finish_time(meta, PROJECT_DELETION_ATTRIBUTE) if resumed else None
-    record_delete_once(projects_table, kind='project', record_id=project_record_id(project_id, workspace=workspace),
-                       target=delete_target(workspace, project_id=project_id),
-                       actor=actor, reason=RESUMED_DELETE_RECORD_REASON if resumed else None,
-                       deleted_at=(now_iso(began) if began else UNKNOWN_DELETE_TIME) if resumed else None)
+    try:
+        record_delete_once(projects_table, kind='project',
+                           record_id=project_record_id(project_id, workspace=workspace),
+                           target=delete_target(workspace, project_id=project_id),
+                           actor=actor, reason=RESUMED_DELETE_RECORD_REASON if resumed else None,
+                           deleted_at=(now_iso(began) if began else UNKNOWN_DELETE_TIME) if resumed else None)
+    except Exception:
+        if marked and workspace is not None:
+            # The mark is down: the project is hidden from the export and the adoption roll-up, and nothing is
+            # deleted or recorded until a retry (which writes the row with the resumed reason). Said, so an
+            # operator sees the state. (A project with no registry row is hidden from nothing: the error alone.)
+            logger.exception('A workspace project delete marked its registry row but could not write its audit row: '
+                             'the project is hidden until the delete is retried',
+                             extra={'project_id': project_id, 'workspace_id': workspace.ws})
+        raise
     # The review links before any other sweep: a link outliving its project would still take a reviewer's reply into
     # the deleted series. Each link's audit row first, then its rows; then the series' comment threads (7.200.00),
     # before the documents that name a series go with the partition below.

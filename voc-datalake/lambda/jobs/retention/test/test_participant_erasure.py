@@ -64,6 +64,7 @@ from shared.retention import (
     PARTICIPANT_COUNTER,
 )
 from shared.test.moto_tables import create_table_with_gsi1
+from shared.timestamps import parse_iso
 from shared.ws_repo import WorkspaceScope
 
 PARTICIPANTS_TABLE: Final = 'test-participants'
@@ -322,6 +323,23 @@ class TestTheAsksSenders:
             assert 'partner.contact' not in json.dumps(record, default=str).lower()
         job, audit = erasure_rows(aws, JOB_ID)
         assert (job[ASK_SENDER_COUNTER], audit[ASK_SENDER_COUNTER]) == (2, 2)
+
+    def test_an_asks_record_says_when_its_address_was_removed_and_never_that_anything_was_deleted(
+            self, aws, people, worker_context):
+        """7.327.00's follow-up: the ask stays and only its sender's address goes, so its record carries
+        ``deidentified_at``, never the ``deleted_at`` a reader of the audit rows takes for a delete."""
+        mine = _ask(people, ADDRESS)
+
+        assert _erase(aws, worker_context)['status'] == 'completed'
+
+        record = _ask_records(aws)[mine]
+        assert (record.get('deleted_at'), parse_iso(record.get('deidentified_at')) is not None) == (None, True)
+
+    def test_the_asks_records_source_is_one_no_source_can_take(self):
+        """Its partition, ``AUDIT#tombstone#asks``, is the one a source of that id would keep its tombstones in."""
+        from shared.source_profiles import RECORD_SOURCE_IDS
+
+        assert participants.ASKS_SOURCE in RECORD_SOURCE_IDS
 
     def test_an_erasure_that_removes_no_sender_counts_none(self, aws, people, worker_context):
         theirs = _ask(people, OTHER)

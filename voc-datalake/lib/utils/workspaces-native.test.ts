@@ -164,7 +164,9 @@ describe("the switch's deployed record, read from SSM", () => {
         'export its credentials), or they lack ssm:GetParameter on it (grant it), then synthesize again.');
     const throttled: DeployedRead = { kind: 'failed', error: 'ThrottlingException: x', cause: 'other' };
     await expect(checkDeployedRecord(OFF, answering(throttled)))
-      .rejects.toThrow('stops here: give the credentials ssm:GetParameter on it, or retry once the error has passed');
+      .rejects.toThrow('stops here: retry once the error has passed (a throttle, the network); if it persists, ' +
+        'check that the parameter holds a value and that the credentials have ssm:GetParameter on it, then ' +
+        'synthesize again.');
     const expired: DeployedRead = { kind: 'failed', error: 'ExpiredTokenException: expired', cause: 'credentials' };
     await expect(checkDeployedRecord(OFF, answering(expired))).rejects.toThrow("stops here: the app's own " +
       "credentials were refused or could not be obtained: refresh them, or set AWS_PROFILE to the deploying " +

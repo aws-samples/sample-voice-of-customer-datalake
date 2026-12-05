@@ -90,6 +90,7 @@ const PROBLEMS = {
   idFormat: { messageKey: 'components:sourcesManager.problems.idFormat' },
   idDuplicate: { messageKey: 'components:sourcesManager.problems.idDuplicate' },
   idReserved: { messageKey: 'components:sourcesManager.problems.idReserved' },
+  idReservedRecords: { messageKey: 'components:sourcesManager.problems.idReservedRecords' },
   radarBrand: { messageKey: 'components:sourcesManager.problems.radarBrand' },
 } as const
 
@@ -113,11 +114,14 @@ export function draftProblem(draft: readonly DraftProfile[]): ProfileProblem | n
  * lambda/shared/source_profiles.py `RESERVED_SOURCE_IDS`; a profile already saved under one may stay).
  */
 const RESERVED_SOURCE_IDS: ReadonlySet<string> = new Set(['csv_upload', 'json_upload'])
+/** The ids an erasure files its own records under (`asks`: lambda/shared/source_profiles.py `RECORD_SOURCE_IDS`). */
+const RECORD_SOURCE_IDS: ReadonlySet<string> = new Set(['asks'])
 
 /** Why a new id cannot be added (a translation key), or null. */
 export function newIdProblem(id: string, draft: readonly DraftProfile[]): string | null {
   if (!SOURCE_ID_RE.test(id)) return PROBLEMS.idFormat.messageKey
   if (draft.some((d) => d.profile.id === id)) return PROBLEMS.idDuplicate.messageKey
   if (RESERVED_SOURCE_IDS.has(id)) return PROBLEMS.idReserved.messageKey
+  if (RECORD_SOURCE_IDS.has(id)) return PROBLEMS.idReservedRecords.messageKey
   return null
 }

@@ -87,8 +87,9 @@ job, once its walk of the people ends, reads the asks' listing (``gsi1``, ``ASKS
 of its own) a page of ``ASK_PAGE`` asks a step, their keys and that address only (``SPECIFIC_ATTRIBUTES``, its IAM
 statement's condition), and for each ask whose address is the erased one (``normalize_email``'s rule: any case,
 spaces around) writes this job's record first (``AUDIT#tombstone#asks`` / the ask id in voc-aggregates: the ask, the
-job, its legal basis and the field, never the address; put only if new, so a retry keeps the first), then removes the
-address, only while the ask still holds that spelling (an ask deleted meanwhile stays gone: nothing is created; its
+job, its legal basis, the field and ``deidentified_at``, never the address, and no ``deleted_at``, as nothing is
+deleted; put only if new, so a retry keeps the first), then removes the address, only while the ask still holds that
+spelling (an ask deleted meanwhile stays gone: nothing is created; its
 record stays, naming an ask the job found holding the address). Counted: ``ask_senders_cleared``. The send job reads
 the address before each email (shared/participants_send.py), so an ask still sending sends its later emails without
 a Reply-To (but the one whose read came just before the removal); the emails already sent keep theirs (an email
@@ -163,7 +164,8 @@ _TRIES: Final = 2
 _INDEX_PAGES: Final = 10
 #: The asks the asks' listing step reads at a time (one Query page).
 ASK_PAGE: Final = 100
-#: The asks' records' source: ``AUDIT#tombstone#asks`` in voc-aggregates, one per ask whose sender's address went.
+#: The asks' records' source: ``AUDIT#tombstone#asks`` in voc-aggregates, one per ask whose sender's address went
+#: (reserved, so no source takes it: shared/source_profiles.py ``RECORD_SOURCE_IDS``).
 ASKS_SOURCE: Final = 'asks'
 _PENDING: Final = 'to_erase'
 _REFUSED: Final = 'refused'
@@ -402,6 +404,8 @@ class ParticipantEraser:
         ask_id = str(row['pk']).removeprefix('ASK#')
         record = {**tombstone_record(self._run, ASKS_SOURCE, ask_id, STORE_PARTICIPANTS, now_iso()),
                   'ask_id': ask_id, 'field': SENDER_EMAIL_FIELD, 'action': 'deidentified'}
+        # Nothing is deleted (the ask stays, its address goes): the record's time says so, never ``deleted_at``.
+        record['deidentified_at'] = record.pop('deleted_at')
         try:
             self._aggregates.put_item(Item=record, ConditionExpression='attribute_not_exists(pk)')
         except ClientError as error:

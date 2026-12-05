@@ -711,6 +711,7 @@
       "idFormat": "Use lowercase letters, digits, \"_\" or \"-\" (up to 48).",
       "idDuplicate": "That source already has a profile.",
       "idReserved": "This id is reserved for whole-file uploads; choose another id.",
+      "idReservedRecords": "This id is reserved for the erasure's records; choose another id.",
       "radarBrand": "{{name}}: name the brand this Radar source tracks."
     },
     "radarLegacy": "Radar source for {{brand}}: this source's reviews go to Radar.",

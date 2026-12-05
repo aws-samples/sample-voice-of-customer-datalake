@@ -395,8 +395,10 @@ for (const stack of [ingestionStack, processingStack, apiStack]) suppressReviewe
 // checkDeployedRecord): on, another value, another account's answer, no usable credentials or a failed read, and the
 // synth stops here with no assembly written (autoSynth is off) and a stale manifest an earlier synth left in
 // CDK_OUTDIR removed (the CLI never clears cdk.out), so a checkout that lost its local record does not
-// turn a born deployment's seam off. It changes no template. A synth error keeps its own stack trace (an unhandled
-// rejection), as when app.synth() ran at the top level.
+// turn a born deployment's seam off. It changes no template. app.synth() runs in the first callback, so an error it
+// throws (a cdk-nag failure, say) never reaches the second: it surfaces as an unhandled rejection with its own stack
+// trace, as when app.synth() ran at the top level, and dropStaleManifest does not run for it, so a manifest an
+// earlier synth left in CDK_OUTDIR is not removed then (only a refused read removes one).
 void checkDeployedRecord({
   on: workspacesNative.on, prefix: deploymentPrefix, account: env.account, region: env.region,
   bootstrapQualifier: app.node.tryGetContext('@aws-cdk/core:bootstrapQualifier'),

@@ -179,6 +179,13 @@ class TestScraperNamesReservedAsSourceIds:
         status, body, written = self._save({'id': 's1', 'name': 'json_upload'}, [], api_gateway_event, lambda_context)
         assert (status, 'choose another name' in json.dumps(body), written) == (400, True, False)
 
+    def test_a_new_scraper_named_asks_is_a_400_naming_the_erasures_records(self, api_gateway_event, lambda_context):
+        """7.327.00's follow-up: ``asks`` is the source an erasure files its asks' records under
+        (shared/source_profiles.py ``RECORD_SOURCE_IDS``)."""
+        status, body, written = self._save({'id': 's1', 'name': 'asks'}, [], api_gateway_event, lambda_context)
+        refusal = 'The name \\"asks\\" is reserved for the erasure\'s records; choose another name'
+        assert (status, refusal in json.dumps(body), written) == (400, True, False)
+
     def test_a_stored_scraper_named_csv_upload_still_saves(self, api_gateway_event, lambda_context):
         stored = [{'id': 's1', 'name': 'csv_upload'}]
         status, _, written = self._save({'id': 's1', 'name': 'csv_upload'}, stored, api_gateway_event, lambda_context)

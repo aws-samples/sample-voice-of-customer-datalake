@@ -681,9 +681,10 @@ How it works:
   An ask's sender: the deployment's erasure, once its people are walked, reads the asks' listing (one Query page of
   100 asks a step, their keys and `created_by_email` only, never a Scan) and, for each ask whose sender's address is
   the erased one (any case), writes the job's record first (`AUDIT#tombstone#asks` / the ask id: the job, its legal
-  basis, the field, no address) and then removes `created_by_email`, only while the ask still holds it; counted as
-  `ask_senders_cleared` (the panel lists it). The send job reads the address before each email, so an ask still
-  sending sends its later emails without a Reply-To (but one whose read came just before the removal); emails
+  basis, the field, its time as `deidentified_at`, no address) and then removes `created_by_email`, only while the
+  ask still holds it; counted as `ask_senders_cleared` (the panel lists it). The send job reads the address before
+  each email, so an ask still sending sends its later emails without a Reply-To (but one whose read came just before
+  the removal); emails
   already sent keep it (an email cannot be recalled). A workspace's own erasure skips the asks (they are the
   deployment's). Load: every deployment erasure by email reads every ask kept (no TTL), `ceil(asks / 100)` steps,
   each page billed on the asks' whole items: 10,000 asks are about 100 steps and a few thousand read units. An

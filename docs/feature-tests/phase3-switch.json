@@ -22568,6 +22568,109 @@
         "reviewed_by": "voc-eval3/1",
         "reviewed_at": "d6014ac1db95b423a937f9ab027df7eebd3eca83"
       }
+    },
+    {
+      "id": "7.338.00",
+      "aliases": [
+        "7.338.0"
+      ],
+      "title": "7.324.00-7.330.00's deferred follow-ups: what the commit reviews of 7.324.00 to 7.330.00 deferred, in one change.",
+      "source": {
+        "changelog": "7.338.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_delete_finished_race.py::test_two_first_workspace_runs_mark_the_registry_with_the_fence_that_landed_first",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8555a67bc65d907b9e6d87600362eb37c6c4e5e9b66a7beb1c8b3d91c45ac791",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_delete_finished_race.py::test_a_workspace_delete_whose_audit_row_fails_after_the_mark_says_so_in_the_log",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8555a67bc65d907b9e6d87600362eb37c6c4e5e9b66a7beb1c8b3d91c45ac791",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/utils/workspaces-native.test.ts",
+          "name": "the switch's deployed record, read from SSM > fails the synth closed when the read fails, each cause with its remedy",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "13ca7ed668cd82a713dfacb3844f88da95e2d2791ebc28e2979514cc80e529c6",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/app-workspaces-native.test.ts",
+          "name": "the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails the synth closed when the read fails, naming ssm:GetParameter",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "79f14eb2dcbf8c6ce5bf3afd4ca450b4fd62ed85b999e6f0364d2232f0fac920",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_source_profile_reserved_ids.py::test_a_source_profile_named_asks_is_refused_on_save_its_partition_holding_the_erasures_records",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d6119d498c9943af7455e63d89d9ed0449a8d4dac49f665d69cee69708e8af82",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_scrapers_handler.py::TestScraperNamesReservedAsSourceIds::test_a_new_scraper_named_asks_is_a_400_naming_the_erasures_records",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3615647f5c3fb35e8b1cc69e8d04d5f568cd164ca6e1e3571b7a4ca05118c4ed",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/sourceDraft.test.ts",
+          "name": "newIdProblem > refuses asks as a new id: an erasure files its records of the asks under it",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6f42d899cb0878c70d2cc99b418e2f39978ee81d7012f2a464cfc2fde28669d7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_an_asks_record_says_when_its_address_was_removed_and_never_that_anything_was_deleted",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e7d09e3582d8f5ae1897c516496d3cebd71791028f6308cbea4f1d018760cc51",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

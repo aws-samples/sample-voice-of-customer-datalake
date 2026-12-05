@@ -81,7 +81,8 @@ describe('the deployed record read back by bin/ as the CDK CLI runs it (a fake r
   it('fails the synth closed when the read fails, naming ssm:GetParameter', () => {
     const deployedRead = reading({ kind: 'failed', error: 'ThrottlingException: slow', cause: 'other' });
     expect(() => synthApp({}, undefined, { deployedRead })).toThrow(new RegExp(`The read of SSM parameter ` +
-      `${PARAMETER}.*failed: ThrottlingException: slow\\..*give the credentials ssm:GetParameter on it`));
+      `${PARAMETER}.*failed: ThrottlingException: slow\\..*stops here: retry once the error has passed.*` +
+      'ssm:GetParameter on it'));
   }, SYNTH_TIMEOUT_MS);
 
   it("fails the synth when another account than the deployment's answers not found", () => {

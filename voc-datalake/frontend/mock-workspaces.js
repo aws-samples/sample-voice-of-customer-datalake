@@ -37,10 +37,12 @@
 // born on workspaces, the projects' switch on. The same two workspaces with the caller a member of neither;
 // `GET /me/workspaces` says `workspaces_required: true`, and `/projects` (the list and the create; the modules
 // before this one serve the routes under it) refuses a request naming no workspace with the server's 409
-// `workspace_required` (projects_handler.py `_request_scope_of`). A workspace's own projects answer inside it, as
-// with `resolve`. `"required":"refusal"`: only that 409 says so, the list does not (a list read before, or a server
-// that does not say). With `"empty":true` the deployment has no workspace at all yet; with `"platformAdmin":false`
-// these routes treat the caller as no platform admin (403 on /platform, no entry), as for `member`.
+// `workspace_required` (projects_handler.py `_request_scope_of`). A workspace's own projects answer inside it to its
+// members, as with `resolve`; a platform admin who entered without being one gets the one 404 there (the list and
+// the create), as from the server's projects seam. `"required":"refusal"`: only that 409 says so, the list does not
+// (a list read before, or a server that does not say). With `"empty":true` the deployment has no workspace at all
+// yet; with `"platformAdmin":false` these routes treat the caller as no platform admin (403 on /platform, no
+// entry), as for `member`.
 // Wired into mock-server.js by handleDomainModules; the dev-only /__mock/workspaces route is not an app route.
 
 import { handleCostRoutes } from './mock-costs.js';
@@ -188,14 +190,34 @@ export function workspaceHome(projectId, shared) {
 /** Whether the request names a workspace (a non-empty X-Workspace-Id). */
 export const named = (req) => typeof req.headers['x-workspace-id'] === 'string' && req.headers['x-workspace-id'] !== '';
 
-/** `GET /projects` inside a workspace: that workspace's own projects only, as the server lists them there. */
+/** The projects seam's refusal of a resolved entry (the resolver's, or the one 404 for an elevated non-member). */
+const projectsRefusal = (resolved) => (resolved.platformAdmin ? [404, NOT_FOUND] : resolved.refusal ?? null);
+
+/**
+ * `GET /projects` inside a workspace: that workspace's own projects only, as the server lists them there, to its
+ * members only. The projects seam resolves without elevating (project_request_scope.py `project_scope`,
+ * `elevate=False`), so a platform admin who is not a member gets the one 404 there, though the workspaces API lets
+ * them enter (`resolve`).
+ */
 function workspaceProjects(req, send, shared) {
   const resolved = resolve(req, shared);
-  if (resolved.refusal) {
-    send(resolved.refusal[0], { success: false, error: resolved.refusal[1] });
+  const refusal = projectsRefusal(resolved);
+  if (refusal) {
+    send(refusal[0], { success: false, error: refusal[1] });
     return;
   }
   send(200, { projects: resolved.workspace.projects ?? [] });
+}
+
+/**
+ * `POST /projects` inside a workspace: refused as the list is (a non-member platform admin's 404 included); a
+ * member's create is left to the projects module (true when the request was answered here).
+ */
+function refuseWorkspaceCreate(req, send, shared) {
+  const refusal = projectsRefusal(resolve(req, shared));
+  if (refusal === null) return false;
+  send(refusal[0], { success: false, error: refusal[1] });
+  return true;
 }
 
 /** A member as the list answers it: an empty email or name filled from the mock's users, like Cognito by sub. */
@@ -461,6 +483,8 @@ function handleProjectsList(req, url, send, shared) {
     workspaceProjects(req, send, shared);
     return true;
   }
+  // A create naming a workspace: a platform admin who is not its member gets the server's 404, as the list does.
+  if (req.method === 'POST' && named(req) && state.resolve) return refuseWorkspaceCreate(req, send, shared);
   return false;
 }
 

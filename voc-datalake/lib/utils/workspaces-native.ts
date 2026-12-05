@@ -255,7 +255,9 @@ function judgeDeployedRead(read: DeployedRead, prefix: string | undefined): void
       denied: `either the app's credentials are another account's (${SET_PROFILE}), or they lack ssm:GetParameter ` +
         'on it (grant it)',
       credentials: `the app's own credentials were refused or could not be obtained: refresh them, or ${SET_PROFILE}`,
-      other: 'give the credentials ssm:GetParameter on it, or retry once the error has passed',
+      // Throttling, the network, or an answer without a value (which no retry fixes): a denial is `denied`'s.
+      other: 'retry once the error has passed (a throttle, the network); if it persists, check that the parameter ' +
+        'holds a value and that the credentials have ssm:GetParameter on it',
     };
     const remedy = remedies[read.cause];
     throw new Error(readRefusal(prefix, parameterName, `failed: ${read.error}`, remedy));

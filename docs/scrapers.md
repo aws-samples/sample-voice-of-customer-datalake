@@ -310,7 +310,9 @@ cannot take either name: `POST /scrapers` and `PUT /integrations/webscraper/cred
 both answer `400` with `The name "csv_upload" is reserved for whole-file uploads; choose another name`, and write
 nothing. A scraper stored with an id under one of these names before keeps saving under it, by its id
 (`lambda/shared/scraper_limits.py` `reserved_name_error`); a config with no id is refused (it is never ingested
-anyway). An S3 import never takes one: its source is always `S3 - <folder>`.
+anyway). An S3 import never takes one: its source is always `S3 - <folder>`. `asks` is reserved the same way
+(`RECORD_SOURCE_IDS`: an erasure by email files its records of the asks it cleared under it), refused with `The name
+"asks" is reserved for the erasure's records; choose another name`.
 
 ## Processing Pipeline
 
