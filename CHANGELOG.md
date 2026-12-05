@@ -18,6 +18,48 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.323.00] - 2026-12-05
+
+Company context per workspace, two follow-ups of part 2b (no behaviour change with the projects' switch off): a
+workspace's archive records before it deletes, and the settings worker never reads unreadable design-tool tokens as
+none.
+
+### Changed
+
+- **A workspace's archive writes its record before its delete** (`api/settings_handler.py`
+  `_delete_reference_copies`, 7.320.00's open item): a record that cannot be written is a 500 with every copy kept,
+  and an S3 refusal after it leaves the attempt recorded (the 503 to retry, which records again), so no delete in a
+  workspace is ever without its `AUDIT#WS#{ws}` row. The deployment's archive is unchanged (its `AUDIT#delete` row
+  after the delete, never failing it).
+- **A workspace's refresh whose tokens cannot be read is an error to try again** (7.321.00's open item): the settings
+  worker reads the workspace's tokens strictly (`_workspace_tokens(strict=True)`), and an SSM fault or throttle stops
+  the read before anything is fetched: the reference records "The design-tool tokens could not be read; try Fetch
+  again" (`shared/design_references.py` `DepsUnavailable`, recorded by `process_reference_event`), instead of a Figma
+  file or private repository read as one the reader cannot open. The design system's view still reads an unreadable
+  store as none (it shows only whether a token is set). A workspace that saved no tokens (no parameter) reads none,
+  as before, never the error.
+
+### Open
+
+- The strict read runs before the reference's kind is known, so an SSM fault or throttle also stops a refresh that
+  needs no token (an upload, a public repository), with the same try-again message. Fetch again works; reading the
+  tokens only for a Figma or GitHub reference (or lazily) is the next slice's.
+
+### Tests
+
+- `lambda/api/test/test_design_objects_workspace.py`, new: a workspace's archive whose record cannot be written
+  deletes nothing (500); a workspace's refresh whose tokens cannot be read is an error to retry, nothing fetched.
+  Changed: 7.320.00's `test_a_workspaces_archive_whose_copies_s3_refuses_is_a_503_to_retry` now pins the attempt
+  recorded before the refused delete (it pinned "nothing recorded"). All three red on 7.322.00. And (the landing's
+  commit review) a workspace with no saved tokens refreshes with none, never the error.
+
+### Tenet check
+
+- **D4 (full audit and lineage)** advanced: no delete in a workspace is without its row. **6 (build it as if it is
+  already a service)** held: a transient fault of the token store is reported as one, to retry. 1-5, 7, D1-D3 and
+  D5-D8 untouched. **What it is not:** the deployment's archive and secret are unchanged; M2's token copy, the
+  sweep-level hard-delete case and 3h-S7 stay open.
+
 ## [7.322.00] - 2026-12-05
 
 Company context per workspace, part 2b, its third and last slice: a workspace's website references, and the logo

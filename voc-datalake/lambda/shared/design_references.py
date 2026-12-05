@@ -647,6 +647,11 @@ def process_reference(table: Any, item: dict, deps: ProcessDeps) -> dict:
     return outcome
 
 
+class DepsUnavailable(RuntimeError):
+    """A collaborator a reference's read needs cannot be had now (a workspace's design-tool tokens unreadable): the
+    reference records the message as an error to try again (``process_reference_event``)."""
+
+
 def attributed_event_scope(event: Mapping[str, Any]) -> WorkspaceScope | None:
     """The scope a design worker's event names (``shared/ws_repo.py`` ``event_scope``: None for the deployment,
     ``ValueError`` for a field that names no workspace), with the worker's Bedrock calls and log lines counted to it
@@ -674,7 +679,15 @@ def process_reference_event(table: Any, event: Mapping[str, Any],
     if not item or item.get('status') == 'archived':
         logger.info('Design reference refresh skipped (missing or archived)')
         return {'status': 'skipped'}
-    outcome = process_reference(table, item, make_deps(workspace))
+    try:
+        deps = make_deps(workspace)
+    except DepsUnavailable as exc:
+        # Recorded as an error to try again, never read as a collaborator that is not there (no tokens).
+        now = now_iso()
+        record_outcome(table, str(ref_id), error_outcome(str(exc), now), now, workspace=workspace)
+        logger.warning('Design reference refresh not started: a collaborator is unavailable')
+        return {'status': 'error'}
+    outcome = process_reference(table, item, deps)
     logger.info('Design reference processed', extra={'kind': item.get('kind'), 'status': outcome['status']})
     return {'status': outcome['status']}
 

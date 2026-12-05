@@ -238,7 +238,8 @@ def test_a_workspaces_archive_deletes_its_own_copies_only_and_records_it_in_the_
 def test_a_workspaces_archive_whose_copies_s3_refuses_is_a_503_to_retry(world: World,
                                                                          monkeypatch: pytest.MonkeyPatch):
     """S3 refusing the delete leaves the row archived and answers 503 (the call is safe to repeat), as the
-    deployment's archive does; nothing is recorded for a delete that did not happen."""
+    deployment's archive does; the attempt was recorded before it (7.323.00: no delete is ever without its row), so a
+    retry records again."""
     for key in _copies(A_PREFIX, REF_A):
         _put(key)
 
@@ -249,7 +250,32 @@ def test_a_workspaces_archive_whose_copies_s3_refuses_is_a_503_to_retry(world: W
     status, _body = world.call('DELETE', f'/settings/design-system/references/{REF_A}', ws=WS_A, caller=ADA)
     assert status == 503
     assert _row(f'WS#{WS_A}#SETTINGS#design_system', f'REF#{REF_A}')['status'] == 'archived'
-    assert _workspace_audit(WS_A, 'design_reference_copies') == []
+    assert [row['target'] for row in _workspace_audit(WS_A, 'design_reference_copies')] == [{'ref_id': REF_A}]
+
+
+def test_a_workspaces_archive_whose_record_cannot_be_written_deletes_nothing(world: World,
+                                                                            monkeypatch: pytest.MonkeyPatch):
+    """The workspace's record is written before its delete: a record refused is a 500 with every copy kept, and a
+    retry records and deletes (never a delete without its row)."""
+    own = _copies(A_PREFIX, REF_A)
+    for key in own:
+        _put(key)
+
+    put = settings_handler.put_new_audit_row
+    refusals = [ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException', 'Message': 'x'}}, 'PutItem')]
+
+    def refuse_once(*args: Any, **kwargs: Any) -> None:
+        if refusals:
+            raise refusals.pop()
+        put(*args, **kwargs)
+
+    monkeypatch.setattr(settings_handler, 'put_new_audit_row', refuse_once)
+    status, _body = world.call('DELETE', f'/settings/design-system/references/{REF_A}', ws=WS_A, caller=ADA)
+    assert status == 500
+    assert _keys() == sorted(own)
+    assert _row(f'WS#{WS_A}#SETTINGS#design_system', f'REF#{REF_A}')['status'] == 'archived'
+    status, _body = world.call('DELETE', f'/settings/design-system/references/{REF_A}', ws=WS_A, caller=ADA)
+    assert (status, _keys(), len(_workspace_audit(WS_A, 'design_reference_copies'))) == (200, [], 1)
 
 
 #: Every design object route of a workspace's admins (method, path, body).
@@ -406,6 +432,36 @@ def test_a_workspaces_worker_takes_its_own_tokens_never_the_deployments(monkeypa
     _save_tokens(WS_B, {'github_token': 'b-github'})
     deps = settings_handler._reference_deps(WorkspaceScope(WS_A))
     assert (deps.secrets, deps.workspace) == ({'figma_token': 'a-figma'}, WorkspaceScope(WS_A))
+
+
+@pytest.mark.usefixtures('world')
+def test_a_workspaces_refresh_whose_tokens_cannot_be_read_is_an_error_to_retry(monkeypatch: pytest.MonkeyPatch):
+    """An SSM fault or throttle on the workspace's tokens is never read as "no tokens" by the worker (a Figma file
+    would then read as one the reader cannot open): the reference records an error saying to try again, and nothing
+    is fetched. The design system's view still reads it as none (it shows only whether a token is set)."""
+    _save_tokens(WS_A, {'figma_token': 'a-figma'})
+
+    def throttled(**_request: Any) -> dict:
+        raise ClientError({'Error': {'Code': 'ThrottlingException', 'Message': 'x'}}, 'GetParameter')
+
+    monkeypatch.setattr(_ssm(), 'get_parameter', throttled)
+    fetched: list = []
+    monkeypatch.setattr(design_references, 'process_reference', lambda *args: fetched.append(args))
+    answer = design_references.process_reference_event(
+        _table(), {'action': 'design_reference_refresh', 'ref_id': REF_A, 'workspace_id': WS_A},
+        settings_handler._reference_deps)
+    assert answer == {'status': 'error'}
+    assert fetched == []
+    row = _row(f'WS#{WS_A}#SETTINGS#design_system', f'REF#{REF_A}')
+    assert (row['status'], row['error']) == ('error', 'The design-tool tokens could not be read; try Fetch again')
+    assert settings_handler._design_tokens(WorkspaceScope(WS_A)) == {}
+
+
+@pytest.mark.usefixtures('world')
+def test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error():
+    """The worker's strict read tells unreadable from none: a workspace that saved no tokens (no parameter at all)
+    refreshes with no tokens, as before, never the "could not be read" error."""
+    assert settings_handler._reference_deps(WorkspaceScope(WS_A)).secrets == {}
 
 
 @pytest.mark.usefixtures('world')

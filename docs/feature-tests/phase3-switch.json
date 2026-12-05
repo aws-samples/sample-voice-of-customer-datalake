@@ -20960,6 +20960,53 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.323.00",
+      "aliases": [
+        "7.323.0"
+      ],
+      "title": "Company context per workspace, two follow-ups of part 2b (no behaviour change with the projects' switch off): a workspace's archive records before it deletes, and the settings worker never reads unre…",
+      "source": {
+        "changelog": "7.323.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_archive_whose_record_cannot_be_written_deletes_nothing",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6023e31f13414fe7a9ab7aeebe8db1fb5314d9f11b83fb9190c458f2d0363d5c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_refresh_whose_tokens_cannot_be_read_is_an_error_to_retry",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "6023e31f13414fe7a9ab7aeebe8db1fb5314d9f11b83fb9190c458f2d0363d5c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error",
+          "written_by": "voc-lead-3h/b4wland",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "69306f91b72b4bd20cc81c89850c38b9cc61f67db21a9212f12b5e6d83af82b2",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

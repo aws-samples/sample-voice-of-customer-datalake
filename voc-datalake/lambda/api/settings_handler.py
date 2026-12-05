@@ -1518,11 +1518,16 @@ def _workspace_parameter_prefix() -> str:
     return prefix
 
 
-def _workspace_tokens(workspace: WorkspaceScope) -> dict:
+#: What a reference records when its workspace's tokens cannot be read now (an SSM fault or throttle).
+TOKENS_UNREADABLE: Final = 'The design-tool tokens could not be read; try Fetch again'
+
+
+def _workspace_tokens(workspace: WorkspaceScope, *, strict: bool) -> dict:
     """A workspace's Figma and GitHub tokens (its own credentials parameter, shared/workspace_credentials.py
-    ``read_design_tools``), read fresh like the deployment's secret; ``{}`` when none is saved, no prefix is configured
-    (as an unset secret) or it cannot be read (logged by type, as ``_read_integration_secret``: a reference then reads
-    as a token-less one)."""
+    ``read_design_tools``), read fresh like the deployment's secret; ``{}`` when none is saved or no prefix is
+    configured (as an unset secret). One that cannot be read (logged by type) is ``{}`` for the design system's view,
+    which shows only whether a token is set, and, ``strict``, a ``design_references.DepsUnavailable`` for the worker,
+    so a reference records an error to try again rather than reading as a token-less one."""
     prefix = os.environ.get(WORKSPACE_PARAMETER_PREFIX_ENV, '')
     if not prefix:
         return {}
@@ -1531,13 +1536,15 @@ def _workspace_tokens(workspace: WorkspaceScope) -> dict:
     except (ClientError, BotoCoreError, MalformedCredentials, ValueError) as e:
         # ValueError: a prefix CDK handed malformed (shared/workspace_ids.py refuses it before any call).
         logger.warning(f"A workspace's design-tool tokens are unreadable: {type(e).__name__}")
+        if strict:
+            raise design_references.DepsUnavailable(TOKENS_UNREADABLE) from e
         return {}
 
 
-def _design_tokens(workspace: WorkspaceScope | None) -> dict:
-    """The design-tool tokens of ``workspace``'s scope: the workspace's own, or the deployment's secret, never the
-    other's."""
-    return _read_integration_secret() if workspace is None else _workspace_tokens(workspace)
+def _design_tokens(workspace: WorkspaceScope | None, *, strict: bool = False) -> dict:
+    """The design-tool tokens of ``workspace``'s scope: the workspace's own (``strict`` for the worker, see
+    ``_workspace_tokens``), or the deployment's secret, never the other's."""
+    return _read_integration_secret() if workspace is None else _workspace_tokens(workspace, strict=strict)
 
 
 def _updated_tokens(stored: dict, body: dict) -> dict:
@@ -1998,7 +2005,18 @@ REFERENCE_COPIES_DELETE_KIND: Final = 'design_reference_copies'
 
 def _delete_reference_copies(table: Any, ref_id: str, workspace: WorkspaceScope | None) -> None:
     """Delete a reference's read copies in its scope (its logo previews and icons) and record it; 503 when S3
-    refuses (nothing recorded then)."""
+    refuses. A workspace's record is written BEFORE the delete (7.323.00), so no delete is ever without its row: a
+    record that cannot be written is a 500 with every copy kept, and an S3 refusal after it leaves the attempt recorded
+    (a retry records again). The deployment's is written after, never failing the delete (``record_delete``), as
+    before."""
+    actor = actor_from_event(app.current_event.raw_event)
+    target = {'ref_id': ref_id}
+    if workspace is not None:
+        try:
+            _record_in_workspace(workspace, REFERENCE_COPIES_DELETE_KIND, {'actor': actor, 'target': target})
+        except (ClientError, BotoCoreError) as e:
+            logger.exception("A workspace's reference copies' delete could not be recorded")
+            raise ServiceError('The reference is archived, but its copies could not be removed; try again') from e
     if RAW_DATA_BUCKET:
         try:
             s3 = get_s3_client()
@@ -2007,13 +2025,8 @@ def _delete_reference_copies(table: Any, ref_id: str, workspace: WorkspaceScope 
         except design_logo.LogoPreviewDeleteError as e:
             raise ServiceUnavailableError('The reference is archived, but its logo preview could not be '
                                           'removed; try again') from e
-    actor = actor_from_event(app.current_event.raw_event)
-    target = {'ref_id': ref_id}
     if workspace is None:
         record_delete(table, kind=REFERENCE_COPIES_DELETE_KIND, target=target, actor=actor)
-        return
-    # A failed put is a 500, and a retry deletes (nothing) and records again.
-    _record_in_workspace(workspace, REFERENCE_COPIES_DELETE_KIND, {'actor': actor, 'target': target})
 
 
 def _record_in_workspace(workspace: WorkspaceScope, kind: str, fields: dict) -> None:
@@ -2140,7 +2153,7 @@ def _reference_deps(workspace: WorkspaceScope | None) -> design_references.Proce
     """The settings worker's collaborators for a reference of ``workspace``'s scope (see ``_process_reference_event``:
     its scope's own tokens, and the logo render hand-off whose event names the scope)."""
     return design_references.ProcessDeps(
-        s3=get_s3_client(), bucket=RAW_DATA_BUCKET, secrets=_design_tokens(workspace),
+        s3=get_s3_client(), bucket=RAW_DATA_BUCKET, secrets=_design_tokens(workspace, strict=True),
         summarise=design_references.summarise_text, summarise_image=design_references.summarise_image,
         start_logo_render=_start_logo_render if DESIGN_CAPTURE_FUNCTION else None,
         workspace=workspace,
