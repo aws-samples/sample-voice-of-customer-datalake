@@ -39,7 +39,7 @@ def _delete_project(table: Any, project_id: str = 'p1') -> None:
     """``projects.delete_project`` on the world's table, its S3 and voc-jobs sweeps stubbed."""
     with patch.object(projects, 'projects_table', table), \
             patch.object(projects, '_sweep_project_objects'), patch.object(projects, '_delete_project_job_rows'):
-        projects.delete_project(project_id, actor={'sub': 'owner-sub', 'kind': 'user'})
+        projects.delete_project(project_id, workspace=None, actor={'sub': 'owner-sub', 'kind': 'user'})
 
 
 def _digest(share_id: str) -> str:

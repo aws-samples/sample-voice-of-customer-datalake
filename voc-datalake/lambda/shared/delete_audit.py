@@ -54,7 +54,8 @@ from shared.timestamps import now_iso
 if TYPE_CHECKING:
     from shared.ws_repo import WorkspaceScope
 
-__all__ = ['actor_from_event', 'delete_target', 'record_delete', 'record_delete_first', 'record_delete_once']
+__all__ = ['actor_from_event', 'delete_target', 'record_delete', 'record_delete_first', 'record_delete_once',
+           'scoped_record_id']
 
 AUDIT_PK: Final = 'AUDIT#delete'
 #: Each target id / actor field / reason is cut to this many characters.
@@ -171,6 +172,15 @@ def delete_target(workspace: WorkspaceScope | None, **ids: str) -> dict[str, str
     the deployment's ``AUDIT#delete`` partition, naming it, as a product document's delete does since 7.106.00); a
     deployment's delete names none, as before."""
     return {**ids, 'workspace': workspace.ws} if workspace is not None else dict(ids)
+
+
+def scoped_record_id(workspace: WorkspaceScope | None, *ids: str) -> str:
+    """The ``record_id`` of a ``record_delete_once`` row (its key ``{kind}#{record_id}``) for the ids of a delete:
+    ``{id}#{id}…`` for the deployment's, as before; ``{ws}#{id}#{id}…`` for a workspace's (since 3h-S4 part 2: a
+    project's, a comment series'), so a workspace's row never meets the deployment's of the same ids in the one
+    ``AUDIT#delete`` partition (a workspace id holds no ``#``)."""
+    joined = '#'.join(ids)
+    return joined if workspace is None else f'{workspace.ws}#{joined}'
 
 
 def record_delete(

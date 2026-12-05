@@ -28,7 +28,8 @@ _WRITES: Final = re.compile(r'\.(put_item|update_item|delete_item|batch_writer|t
                             r'transact_project_writes\(|batch_delete\(')
 #: Each module that names a comment partition and writes, and how it keeps the rule.
 WRITERS: Final = {
-    'lambda/shared/document_comments.py': 'put_thread lists the series (list_series, list_deployment_series) first',
+    # (3h-S4 part 2: a workspace's thread lists its series in its own transaction, listed_series_entry.)
+    'lambda/shared/document_comments.py': 'put_thread lists the series (listed_series_entry, list_deployment_series)',
     'lambda/shared/document_share.py': "create_share lists the series in the link's own transaction",
     'lambda/jobs/retention/project_people.py': 'updates existing threads only (de-identification)',
     'lambda/jobs/workspace_delete/sweeps.py': "deletes a workspace's threads only",
@@ -80,7 +81,7 @@ def test_the_thread_writer_lists_its_series_in_both_scopes():
     body = text[text.index('def put_thread('):]
     body = body[:body.index('\ndef ', 1)]
     assert 'list_deployment_series(' in body
-    assert 'list_series(' in body
+    assert 'listed_series_entry(' in body
 
 
 def test_every_module_that_builds_a_thread_writes_it_through_put_thread():

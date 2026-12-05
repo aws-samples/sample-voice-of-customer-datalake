@@ -36,7 +36,7 @@ def table() -> Iterator[Any]:
 def _delete(actor: dict[str, str]) -> dict:
     import projects
 
-    return projects.delete_project('p1', actor=actor)
+    return projects.delete_project('p1', workspace=None, actor=actor)
 
 
 def _audit(table: Any) -> list[dict]:

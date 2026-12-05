@@ -14,7 +14,9 @@ import { TABLE_READS, grantKeyScopedWrites, grantReadAndWrites } from '../utils/
 import { embeddingModelArn } from '../utils/model-allowlist';
 import { grantWorkspaceObjects } from '../utils/workspace-object-deletes';
 import { grantWorkspaceResolution } from '../utils/workspace-resolution-grants';
-import { WORKSPACE_AVATAR_OBJECTS, WORKSPACE_LIBRARY_PREFIX, WORKSPACE_PRODUCT_DOCS_OBJECTS } from './core-buckets';
+import {
+  WORKSPACE_AVATAR_OBJECTS, WORKSPACE_ID_PATTERN, WORKSPACE_LIBRARY_PREFIX, WORKSPACE_PRODUCT_DOCS_OBJECTS,
+} from './core-buckets';
 import { grantVoiceSessions } from './api-voice-sessions';
 import {
   ASSIST_WORKER_ENV, PROJECTS_ASSIST_FUNCTION_BASE_NAME, assistWorkerName, createAssistWorker, grantAssistWorkerInvoke,
@@ -46,9 +48,12 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   // made the room the Documents Library's grants need). The table's key: kmsKey.grantEncryptDecrypt below.
   feedbackTable.grant(projectsRole, ...TABLE_READS);
   // Prioritization rows, room votes, user flags (Put + Update). Its aggregates deletes are workspace rows only: a
-  // Prioritization row with its ballots (PRIORITIZATION) and a closed vote's pointer (VOTING_SESSION_ROW).
+  // Prioritization row with its ballots (PRIORITIZATION) and a closed vote's pointer (VOTING_SESSION_ROW), the
+  // deployment's and, since 7.301.00's per-workspace votes, one workspace's (`WS#{one id}#…`: a workspace project's
+  // delete closes its board's vote and drops the pointer, 3h-S4; a workspace's row delete drops its row).
   grantReadAndWrites(aggregatesTable, projectsRole, ['PutItem', 'UpdateItem']);
-  grantKeyScopedWrites(aggregatesTable, projectsRole, ['DeleteItem'], ['PRIORITIZATION', 'VOTING_SESSION_ROW']);
+  grantKeyScopedWrites(aggregatesTable, projectsRole, ['DeleteItem'], ['PRIORITIZATION', 'VOTING_SESSION_ROW',
+    `WS#${WORKSPACE_ID_PATTERN}#PRIORITIZATION`, `WS#${WORKSPACE_ID_PATTERN}#VOTING_SESSION_ROW`]);
   // Workspace artifacts (owner decision: really deleted when their owner deletes them): every write, batches included
   // (a project delete sweeps its rows and its jobs with batch_writer, lambda/api/projects.py delete_project).
   projectsTable.grant(projectsRole, ...TABLE_READS, ...TABLE_WRITES);
@@ -80,7 +85,13 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   // as the deployment's projects/*/product_docs/* (the upload's presigned PUT, the twin's reading and text, the
   // delete; the twin shares this role).
   // A workspace's persona avatars (3h-S6): one workspace id's ws/{id}/avatars/*, as the deployment's avatars/* (the
-  // regenerate's new image and its superseded-avatar sweep, a persona copy's avatar copy, the persona deletes).
+  // regenerate's new image and its superseded-avatar sweep, a persona copy's avatar copy, the persona deletes, and a
+  // workspace project's delete, 3h-S4 part 2: its avatars' HEADs and deletes).
+  // Pending, for 3h-S7 (noted by 3h-S4 part 2): a workspace project's delete lists ws/{id}/prototypes/ (the
+  // bucket-wide ListBucket and ListBucketVersions of grantWorkspaceObjects), but the role's DeleteObject and
+  // DeleteObjectVersion reach no workspace's prototypes: their deletes come back AccessDenied (counted, logged). When
+  // S7 grants that prefix, the role's object list pins it beside the product documents' and the avatars'
+  // (lib/app-exact-grants.test.ts).
   const voice = grantVoiceSessions(ctx, projectsRole);
   grantWorkspaceObjects(rawDataBucket, projectsRole, ['avatars/*', 'projects/*/product_docs/*', 'prototypes/*',
     'library/*', `${WORKSPACE_LIBRARY_PREFIX}*`, WORKSPACE_PRODUCT_DOCS_OBJECTS, WORKSPACE_AVATAR_OBJECTS,

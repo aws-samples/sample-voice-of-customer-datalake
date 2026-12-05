@@ -92,8 +92,10 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
         + '(lambda/jobs/retention/board_ballots.py)',
     },
     [PROJECTS_API]: {
-      scope: ['PRIORITIZATION', 'VOTING_SESSION_ROW'],
-      why: 'a deleted Prioritization row with its ballots, and a closed vote\'s pointer',
+      scope: ['PRIORITIZATION', 'VOTING_SESSION_ROW', `WS#${ONE_WORKSPACE}#PRIORITIZATION`,
+        `WS#${ONE_WORKSPACE}#VOTING_SESSION_ROW`],
+      why: 'a deleted Prioritization row with its ballots, and a closed vote\'s pointer (the deployment\'s or one '
+        + 'workspace\'s)',
     },
     // E1: a workspace inbox's claim of its address (routing configuration, not customer data; EMAIL_INBOX#{local} /
     // META, lambda/shared/workspace_routing.py release_inbox, conditional on the row naming the workspace).

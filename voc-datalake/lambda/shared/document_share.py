@@ -54,6 +54,7 @@ from shared.project_keys import (
     deployment_series_item,
     review_link_key,
     review_link_registry_key,
+    review_link_registry_pk,
     reviewer_rate_pk,
 )
 from shared.project_writes import (
@@ -72,7 +73,7 @@ from shared.review_share_audience import (
     share_admits,
 )
 from shared.workspace_config import get_scoped_item
-from shared.ws_repo import WorkspaceScope, read_share_route, route_share_id
+from shared.ws_repo import WorkspaceScope, read_share_route, release_share_route, route_share_id
 
 DEFAULT_EXPIRY_DAYS: Final = 30
 MAX_EXPIRY_DAYS: Final = 90
@@ -257,7 +258,8 @@ def not_being_deleted(table_name: str, project_id: str, *, workspace: WorkspaceS
 
 @dataclass(frozen=True)
 class ProjectLink:
-    """One of a deployment project's review links: its id and the series it shares."""
+    """One of a project's review links (the deployment's, or a workspace's since 3h-S4 part 2): its id and the series
+    it shares."""
 
     share_id: str
     series_id: str
@@ -282,14 +284,33 @@ def deployment_project_links(table: Any, project_id: str, *, series_ids: Iterabl
     series of the project's PR/FAQs and PRDs), so a series' active link is found even when it was made before 7.48.00
     on a deployment whose backfill never ran. A link in neither (made before 7.48.00, its series' documents all gone)
     already serves nothing: every reviewer route reads the document first."""
+    # The deployment's scope by position, None: a private helper takes it so (the keyword guard's first rule), and a
+    # positional None is no `workspace=None` the ratchet counts (shared/test/test_project_workspace_keyword.py).
+    return _project_links(table, project_id, DEPLOYMENT_LINK_REGISTRY_PK, series_ids, None)
+
+
+def workspace_project_links(table: Any, project_id: str, *, workspace: WorkspaceScope,
+                            series_ids: Iterable[str]) -> list[ProjectLink]:
+    """Every review link of ``workspace``'s project ``project_id`` (since 3h-S4 part 2), revoked and expired ones too,
+    each once, read as ``deployment_project_links`` reads the deployment's: the workspace's link registry
+    (``WS#{ws}#DOCSHARE_IDS``, whose rows name their project and series: each written in its link's create
+    transaction since 7.37.00, so it lists every link the workspace made), filtered to the project, then the series'
+    pointer in the workspace (``WS#{ws}#DCOMMENTS#{project}#{series}`` / ``SHARE``) of each of ``series_ids``."""
+    return _project_links(table, project_id, review_link_registry_pk(workspace=workspace), series_ids, workspace)
+
+
+def _project_links(table: Any, project_id: str, registry_pk: str, series_ids: Iterable[str],
+                   workspace: WorkspaceScope | None) -> list[ProjectLink]:
+    """The links the registry ``registry_pk`` names for the project, then those the series' pointers in ``workspace``
+    name (None: the deployment's), each once, by id."""
     found: dict[str, str] = {}
-    for row in iter_query(table, {'KeyConditionExpression': Key('pk').eq(DEPLOYMENT_LINK_REGISTRY_PK),
+    for row in iter_query(table, {'KeyConditionExpression': Key('pk').eq(registry_pk),
                                   'FilterExpression': Attr('project_id').eq(project_id), 'ConsistentRead': True}):
         share_id, series_id = row.get('sk'), row.get('series_id')
         if is_share_id(share_id) and isinstance(series_id, str) and series_id:
             found.setdefault(share_id, series_id)
     for series_id in sorted(set(series_ids)):
-        index = _get(table, _index_key(project_id, series_id, None), None)
+        index = _get(table, _index_key(project_id, series_id, workspace), workspace)
         share_id = index.get('share_id') if index else None
         if is_share_id(share_id):
             found.setdefault(share_id, series_id)
@@ -301,15 +322,31 @@ def delete_deployment_link(table: Any, project_id: str, link: ProjectLink) -> No
     route answers ``LINK_GONE`` at once), the series' pointer when it is this link's, then the link's registry row
     last, so a delete stopped in between finds the link again on its retry."""
     table.delete_item(Key=review_link_key(link.share_id, workspace=None))
-    _delete_pointer(table, project_id, link)
+    _delete_pointer(table, project_id, link, None)  # the deployment's, by position: a private helper (as above)
     table.delete_item(Key=deployment_link_registry_key(link.share_id))
 
 
-def _delete_pointer(table: Any, project_id: str, link: ProjectLink) -> None:
-    """The series' ``SHARE`` pointer, only while it names this link (a revoked link's series may point elsewhere)."""
+def delete_workspace_link(table: Any, project_id: str, link: ProjectLink, *, workspace: WorkspaceScope) -> None:
+    """Delete one of ``workspace``'s project's review links for the project's delete (since 3h-S4 part 2), in the
+    workspace delete's order (jobs/workspace_delete/sweeps.py ``_delete_review_links``): the link's deployment-wide
+    routing row ``DOCSHARE#{id}`` first, only while it names this workspace (shared/ws_repo.py
+    ``release_share_route``), so no reviewer route finds the link from then on; then the link's own row, the series'
+    pointer when it is this link's, and the link's row in the workspace's registry last, each through the workspace's
+    view (``scoped_calls``), so a delete stopped in between finds the link again on its retry."""
+    release_share_route(table, link.share_id, workspace=workspace)
+    calls = scoped_calls(table, workspace)
+    calls.delete_item(Key=review_link_key(link.share_id, workspace=workspace))
+    _delete_pointer(table, project_id, link, workspace)
+    calls.delete_item(Key=review_link_registry_key(link.share_id, workspace=workspace))
+
+
+def _delete_pointer(table: Any, project_id: str, link: ProjectLink, workspace: WorkspaceScope | None) -> None:
+    """The series' ``SHARE`` pointer, only while it names this link (a revoked link's series may point elsewhere), in
+    ``workspace`` (None: the deployment's, the table itself as before)."""
     try:
-        table.delete_item(Key=_index_key(project_id, link.series_id, None), ConditionExpression='share_id = :id',
-                          ExpressionAttributeValues={':id': link.share_id})
+        scoped_calls(table, workspace).delete_item(
+            Key=_index_key(project_id, link.series_id, workspace), ConditionExpression='share_id = :id',
+            ExpressionAttributeValues={':id': link.share_id})
     except ClientError as error:
         if not is_conditional_check_failure(error):
             raise

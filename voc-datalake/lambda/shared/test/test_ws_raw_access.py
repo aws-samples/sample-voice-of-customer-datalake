@@ -300,7 +300,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # 3h-S7 part 2b (7.299.00): -1 accessor call, a prototype's delete takes its workspace.
     # 3h-S6 (the avatars): -5 accessor calls, the avatars' assist (its persona read, the avatar wrapper, the row's key,
     # the signed URL and the superseded-avatar sweep) takes its job's workspace.
-    'lambda/api/projects.py': (3, {'batch': 3, 'copy_object': 1, 'get_aggregates_table': 1, 'get_feedback_table': 1, 'get_jobs_table': 1, 'get_projects_table': 1, 'meta.client': 2, 'project accessor(workspace=None)': 4, 'transact': 2}),
+    # 3h-S4, part 2: -2 accessor calls, the project delete's object prefixes (`prototype_project_prefix`,
+    # `product_docs_project_prefix`) take the request's scope.
+    'lambda/api/projects.py': (3, {'batch': 3, 'copy_object': 1, 'get_aggregates_table': 1, 'get_feedback_table': 1, 'get_jobs_table': 1, 'get_projects_table': 1, 'meta.client': 2, 'project accessor(workspace=None)': 2, 'transact': 2}),
     # 3h-S1b: +2 accessor calls, the job row (`create_job` in `_started_job`) and the project assist
     # (`assist_jobs.start`). 3h-S8, part 1: -1, the job row (`create_job`) takes the request's scope; part 2: -1,
     # the project assist's start (`assist_jobs.start`) takes it too; part 3: -2, a document's persona review and
@@ -435,12 +437,10 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/design_logo.py': (3, {'put_object': 2}),
     # Its transaction goes through `transact_project_writes` since 7.27.00 (`ws_table` in a workspace); left: the
     # deployment's batch delete of a document's revisions (a workspace's go through `WorkspaceTable.batch_delete`).
-    # 7.200.00: a deployment project's delete removes each series' comment partition in batches (the deployment's
-    # only; a workspace's threads go through its hard delete, jobs/workspace_delete/sweeps.py).
+    # 7.200.00: a deployment project's delete removes each series' comment partition in batches; since 3h-S4 part 2
+    # a workspace project's delete too, through the same batch (its keys the workspace's).
     'lambda/shared/comment_series_delete.py': (3, {'batch': 1}),
-    # 7.200.00: a deployment thread's put checks its project's META (no delete begun) in its transaction, which goes
-    # through `transact_project_writes`; the one key is the deployment's (a workspace's thread keeps its scoped put).
-    'lambda/shared/document_comments.py': (3, {'project accessor(workspace=None)': 1}),
+    # (3h-S4, part 2: shared/document_comments.py's accessor call left: a thread's transaction takes its scope.)
     'lambda/shared/document_history.py': (3, {'batch': 1}),
     'lambda/shared/earliest_date.py': (2, {'METRIC#': 1}),
     'lambda/shared/engagement_config.py': (3, {'cached_table': 1, 'get_aggregates_table': 1}),

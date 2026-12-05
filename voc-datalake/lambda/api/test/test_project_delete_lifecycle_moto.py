@@ -58,7 +58,7 @@ def world() -> Iterator[World]:
 def _delete(project_id: str) -> dict:
     from projects import delete_project
 
-    return delete_project(project_id)
+    return delete_project(project_id, workspace=None)
 
 
 class TestAvatarsAreDeletedOnlyByTheirOwner:
@@ -160,10 +160,10 @@ class TestRowsAndTombstone:
         seen: list[bool] = []
         real = projects._sweep_project_objects
 
-        def noted(project_id: str, persona_ids: list[str]) -> None:
+        def noted(project_id: str, persona_ids: list[str], *, workspace: Any) -> None:
             seen.append('Item' in world.projects.get_item(Key={'pk': 'PROJECT#proj-1', 'sk': 'PRODUCT_DOC#d1'}))
-            assert persona_ids == ['persona_1']
-            real(project_id, persona_ids)
+            assert (persona_ids, workspace) == (['persona_1'], None)
+            real(project_id, persona_ids, workspace=workspace)
 
         with patch.object(projects, '_sweep_project_objects', noted):
             _delete('proj-1')

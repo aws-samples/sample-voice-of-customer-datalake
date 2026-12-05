@@ -1187,7 +1187,7 @@ class TestProjectPrefixes:
 class TestDeleteProjectJobRows:
     def test_without_a_jobs_table_the_warning_names_the_variable_and_the_project(self, log):
         with patch.object(projects, 'get_jobs_table', return_value=None):
-            projects._delete_project_job_rows('proj_1')
+            projects._delete_project_job_rows('proj_1', workspace=None)
         log.warning.assert_called_once_with(
             'JOBS_TABLE is not configured; project job rows were not deleted',
             extra={'project_id': 'proj_1'},
@@ -1205,7 +1205,7 @@ class TestDeleteProjectJobRows:
             {'Items': [{'pk': 'PROJECT#proj_1', 'sk': 'JOB#3'}]},
         ]
         with patch.object(projects, 'get_jobs_table', return_value=jobs):
-            projects._delete_project_job_rows('proj_1')
+            projects._delete_project_job_rows('proj_1', workspace=None)
         base = {
             'KeyConditionExpression': Key('pk').eq('PROJECT#proj_1'), 'ConsistentRead': True,
             'ProjectionExpression': 'pk, sk',
@@ -1252,8 +1252,11 @@ class TestOwnedAvatarKeys:
             'avatars/p1.webp': 'proj_1', 'avatars/p2.png': 'other', 'avatars/p2.jpeg': None,
             'avatars/p2.jpg': None, 'avatars/p2.webp': None,
         }
+        from shared.avatar import AvatarOwner
+
         client = MagicMock()
-        with patch.object(projects, 'avatar_object_owner', side_effect=lambda _c, _b, key: owners[key]) as owner:
+        with patch.object(projects, 'read_avatar_owner',
+                          side_effect=lambda _c, _b, key: AvatarOwner(owners[key], False)) as owner:
             owned = projects._owned_avatar_keys(client, 'the-bucket', 'proj_1', ['p1', 'p2'], workspace=None)
         assert owned == ['avatars/p1.png', 'avatars/p1.webp']
         assert owner.call_args_list == [call(client, 'the-bucket', key) for key in owners]
@@ -1263,9 +1266,23 @@ class TestOwnedAvatarKeys:
         )
 
     def test_unknown_owners_are_neither_owned_nor_foreign(self, log):
-        with patch.object(projects, 'avatar_object_owner', return_value=None):
+        from shared.avatar import AvatarOwner
+
+        with patch.object(projects, 'read_avatar_owner', return_value=AvatarOwner(None, False)):
             assert projects._owned_avatar_keys(MagicMock(), 'b', 'proj_1', ['p1'], workspace=None) == []
         log.warning.assert_not_called()
+
+    def test_a_refused_head_is_kept_and_counted_in_a_warning(self, log):
+        """3h-S4 part 2: an object the role may not read (403) is kept, as an unknown owner is, but said."""
+        from shared.avatar import AvatarOwner
+
+        with patch.object(projects, 'persona_avatar_keys', return_value=['a', 'b']), \
+                patch.object(projects, 'read_avatar_owner', return_value=AvatarOwner(None, True)):
+            assert projects._owned_avatar_keys(MagicMock(), 'b', 'proj_1', ['p1'], workspace=None) == []
+        log.warning.assert_called_once_with(
+            'Some avatar objects could not be read (access denied) and were kept',
+            extra={'project_id': 'proj_1', 'refused_object_count': 2},
+        )
 
 
 class TestDeleteProjectAvatarObjects:

@@ -207,6 +207,30 @@ class TestAvatarObjectOwner:
         s3.head_object.side_effect = RuntimeError('404')
         assert avatar_object_owner(s3, 'b', 'k') is None
 
+    @pytest.mark.parametrize(('error', 'refused'), [
+        pytest.param({'Error': {'Code': '403'}}, True, id='head-403'),
+        pytest.param({'Error': {'Code': 'AccessDenied'}}, True, id='access-denied'),
+        pytest.param({'Error': {}, 'ResponseMetadata': {'HTTPStatusCode': 403}}, True, id='status-403'),
+        pytest.param({'Error': {'Code': '404'}, 'ResponseMetadata': {'HTTPStatusCode': 404}}, False, id='head-404'),
+    ])
+    def test_a_refused_head_is_told_from_a_missing_object(self, error, refused):
+        """3h-S4 part 2: a refused HEAD (403) reads as no owner, as before, and says it was refused."""
+        from botocore.exceptions import ClientError
+
+        from shared.avatar import AvatarOwner, read_avatar_owner
+
+        s3 = MagicMock()
+        s3.head_object.side_effect = ClientError(error, 'HeadObject')
+        assert read_avatar_owner(s3, 'b', 'k') == AvatarOwner(None, refused)
+        assert avatar_object_owner(s3, 'b', 'k') is None
+
+    def test_a_read_owner_is_not_refused(self):
+        from shared.avatar import AvatarOwner, read_avatar_owner
+
+        s3 = MagicMock()
+        s3.head_object.return_value = {'Metadata': {'project-id': 'proj_1'}}
+        assert read_avatar_owner(s3, 'b', 'k') == AvatarOwner('proj_1', False)
+
 
 class TestStableSeedAtTheTopOfTheRange:
     """Only digests within 3 of 2**32 tell ``_MAX_SEED - 1`` from its neighbours."""

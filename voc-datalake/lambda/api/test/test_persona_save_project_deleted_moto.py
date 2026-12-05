@@ -65,7 +65,7 @@ def _avatar_maker(world: World, *, delete_project_on_call: int | None = None):
         key = f'avatars/{persona_id}/a.jpeg'
         world.s3.put_object(Bucket=BUCKET, Key=key, Body=b'x', Metadata={AVATAR_OWNER_METADATA_KEY: project_id})
         if world.avatar_calls == delete_project_on_call:
-            projects.delete_project(project_id)
+            projects.delete_project(project_id, workspace=None)
         return {'avatar_url': f's3://{BUCKET}/{key}', 'avatar_prompt': 'p'}
     return make
 
@@ -94,7 +94,7 @@ class TestAProjectDeletedDuringGeneration:
         model = FakePersonaModel(NAMES)
         def delete_then_answer(**kwargs):
             if kwargs.get('step_name') == 'persona_plan':
-                projects.delete_project(PROJECT)
+                projects.delete_project(PROJECT, workspace=None)
             return model(**kwargs)
         with patch.object(projects, '_load_persona_corpus', return_value=one_item_corpus()), \
                 patch.object(projects, 'converse_detailed', delete_then_answer), \

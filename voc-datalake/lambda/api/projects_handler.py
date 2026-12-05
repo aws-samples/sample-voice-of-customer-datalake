@@ -311,8 +311,11 @@ BOARD_ROUTES: Final = frozenset({
 #: A document's and a persona's delete (3h-S4, part 1): api/projects.py ``delete_document`` and ``delete_persona`` in
 #: the request's scope (the row, the counter, the saved revisions, the avatar objects, the citing documents, the
 #: ``AUDIT#delete`` row naming the workspace; a prototype's HTML object under ``ws/{ws}/`` since 3h-S7's part 2b). The
-#: project's delete waits for its links and jobs (3h-S4, part 2).
-DELETE_ROUTES: Final = frozenset({('DELETE', _DOC), ('DELETE', _PERSONA)})
+#: project's delete (3h-S4, part 2): ``delete_project`` in the request's scope (its META and fence, its registry
+#: row's mark, its review links and comment threads, its partition and voice session rows, objects, versions and job
+#: rows, its records naming the workspace); its open room votes are closed on its own board only
+#: (``api_delete_project``).
+DELETE_ROUTES: Final = frozenset({('DELETE', _DOC), ('DELETE', _PERSONA), ('DELETE', _P)})
 #: A document's comment threads (3h-S5, part 1): the list, a new thread, a reply, resolve and reopen, the marks of
 #: what a saved version addressed and a thread's delete (shared/document_review_routes.py) read and write the series'
 #: comment partition in the request's scope (``WS#{ws}#DCOMMENTS#{project}#{series}``, listed in the project's own
@@ -485,8 +488,7 @@ NOT_YET: Final[dict[tuple[str, str], str]] = {
     # COMPANY_PERSONA_ROUTES, PERSONA_COPY_ROUTES, VOICE_ROUTES and VALIDATION_ROUTES.)
     # The Validate step's testers' card: it writes the prototype's own pin form, which moves with the prototypes.
     **_family('3h-S7', ('PUT', f'{_P}/validation/form')),
-    # The project's delete (part 2: its review links, comments and jobs go with it).
-    **_family('3h-S4', ('DELETE', _P)),
+    # (3h-S4 has left whole: the project's delete, its part 2, is DELETE_ROUTES'.)
     # (3h-S6, the avatars, has left whole: both regenerate routes are AVATAR_ROUTES.)
     # The prototypes' drafts and jobs (their pins left in 3h-S7's part 1, the outline and walkthrough in part 2).
     **_family('3h-S7', ('POST', f'{_PROTO}/drafts'),
@@ -990,13 +992,16 @@ def api_update_project(project_id: str):
 @app.delete("/projects/<project_id>")
 @tracer.capture_method
 def api_delete_project(project_id: str):
-    result = delete_project(project_id, actor=_delete_actor())
+    """Delete the project in the request's scope (``delete_project``; a workspace's since 3h-S4 part 2)."""
+    workspace = _request_scope().workspace
+    result = delete_project(project_id, workspace=workspace, actor=_delete_actor())
     if result.get('recorded') is False:
         # A finished delete whose audit row is there: nothing was written, and the project is gone (7.199.00).
         raise NotFoundError(project_gate.PROJECT_NOT_FOUND)
     # Its rows stay in the prioritization partition; their open room votes must not
-    # (best effort, `shared.voting_session_close`; the ballot routes also refuse them).
-    close_project_sessions(get_aggregates_table(), project_id, workspace=_request_scope().workspace)
+    # (best effort, `shared.voting_session_close`; the ballot routes also refuse them). On its own scope's board only
+    # (7.301.00): a workspace's project never closes the deployment's vote of a row of the same project id.
+    close_project_sessions(get_aggregates_table(), project_id, workspace=workspace)
     return result
 
 

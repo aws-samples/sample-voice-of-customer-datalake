@@ -58,8 +58,6 @@
     {"rule": "stream-raw-bedrock-command", "path": "voc-datalake/lambda/stream/src/assistant/tools/server/persona-consult.ts", "reason": "a one-shot (non-streaming) Converse with a thinking budget on non-adaptive models (the persona answers of consult_personas and the @mention round, moved here from consult-personas.ts in 5.46.00); bedrock/ hosts the streaming client only"},
     {"rule": "stream-raw-bedrock-command", "path": "voc-datalake/lambda/stream/src/plan-step/deps.ts", "reason": "the plan-step Lambda's one-shot Converse (tools, no thinking); a separate bundle from the streaming assistant"},
 
-    {"rule": "swallowed-exception", "path": "voc-datalake/lambda/shared/avatar.py", "scope": "avatar_object_owner", "reason": "documented in place (noqa BLE001): an absent or unreadable object both mean 'cannot tell', which the caller treats as not owned"},
-
     {"rule": "local-date-formatter", "path": "voc-datalake/frontend/src/components/prototypeLinkLifetime.ts", "reason": "a pure expiry formatter with an injected clock: short date only when not today, and a RangeError fallback for a malformed language tag that dateUtils does not have"},
     {"rule": "local-date-formatter", "path": "voc-datalake/frontend/src/pages/Home/brief/BriefSettings.tsx", "contains": "toLocaleTimeString(language", "reason": "hour-of-day picker labels (hour numeric, minute 2-digit) in the app language; formatTime's timeStyle 'short' zero-pads the hour in some locales (de '09:00'), a visible change"},
 

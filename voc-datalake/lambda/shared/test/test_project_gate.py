@@ -208,3 +208,68 @@ def test_an_admins_pin_reads_its_project_once_and_never_names_a_deleted_one(monk
     else:
         assert project_gate.require_viewable_pin(object(), 'p' * 26, admin, workspace=None, membership=None) == 'p' * 26
     assert read.call_count == 1
+
+
+# ── A stopped delete in a workspace (3h-S4 part 2) ────────────────────────────────────────────────────────────
+
+WS_ID = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+EDITOR = 'editor-sub'
+STRANGER = 'stranger-sub'
+
+
+def _stopped(status: str = 'deleting', scope: bool = True) -> dict:
+    """A META whose delete began (its fence) and stopped: the workspace's, or with ``scope`` False the deployment's."""
+    pk = f'WS#{WS_ID}#PROJECT#p1' if scope else 'PROJECT#p1'
+    return {'pk': pk, 'sk': 'META', 'status': status, 'deletion_started_at': '2026-12-04T10:00:00+00:00',
+            'visibility': 'private', 'owner_sub': OWNER, 'members': {EDITOR: {'role': 'editor'}}}
+
+
+def _resume(meta: dict, subject: str, role: str, *, reach: bool = True, **elevation: object):
+    """The project delete's gate (``manage``, ``reach_a_stopped_delete``) in workspace ``WS_ID`` for ``subject``."""
+    from shared.project_access import WorkspaceMembership
+    from shared.ws_repo import WorkspaceScope
+
+    scope = WorkspaceScope(WS_ID)
+    return project_gate.require_project_level(
+        lambda: meta, Caller(subject=subject), project_access.LEVEL_MANAGE, workspace=scope,
+        membership=WorkspaceMembership(scope=scope, subject=subject, role=role, **elevation),
+        reach_a_stopped_delete=reach)
+
+
+def test_a_deployment_owner_never_reaches_a_stopped_deployment_delete():
+    """Only the deployment's admins reach a stopped deployment delete (7.198.00), unchanged: its owner is refused."""
+    with pytest.raises(NotFoundError):
+        project_gate.require_project_level(lambda: _stopped(scope=False), Caller(subject=OWNER),
+                                           project_access.LEVEL_MANAGE, workspace=None, membership=None,
+                                           reach_a_stopped_delete=True)
+
+
+def test_a_stopped_workspace_delete_is_a_404_to_a_route_that_does_not_reach_it():
+    with pytest.raises(NotFoundError):
+        _resume(_stopped(), OWNER, 'editor', reach=False)
+
+
+@pytest.mark.parametrize(('subject', 'role', 'expected'), [
+    (OWNER, 'editor', project_access.ROLE_OWNER), (STRANGER, 'admin', project_access.ROLE_ADMIN)],
+    ids=['owner', 'workspace-admin'])
+def test_the_owner_or_the_workspaces_admin_resumes_a_stopped_workspace_delete(subject, role, expected):
+    assert _resume(_stopped(), subject, role).role == expected
+
+
+def test_a_member_below_manage_gets_the_tombstones_404_not_a_403():
+    with pytest.raises(NotFoundError, match=r'^Project not found$'):
+        _resume(_stopped(), EDITOR, 'editor')
+
+
+def test_a_finished_workspace_delete_stays_a_404_for_its_admin():
+    with pytest.raises(NotFoundError):
+        _resume(_stopped('deleted'), STRANGER, 'admin')
+
+
+def test_an_elevated_platform_admins_resume_records_the_elevation():
+    """A platform admin who is A's editor and entered as admin: the resume needs the elevation, which is audited."""
+    record = MagicMock()
+    access = _resume(_stopped(), STRANGER, 'admin', member_role='editor', record_elevation=record)
+    assert access.role == project_access.ROLE_ADMIN
+    # (The gate's view check and its manage check each need the elevation, so each asks for its audit.)
+    assert record.call_count == 2

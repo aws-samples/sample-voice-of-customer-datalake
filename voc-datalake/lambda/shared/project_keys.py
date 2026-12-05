@@ -314,8 +314,9 @@ def comment_series_key(project_id: str, series_id: str, *, workspace: WorkspaceS
 
 
 def comment_series_item(project_id: str, series_id: str, listed_at: str, *, workspace: WorkspaceScope) -> dict[str, str]:
-    """The one row listing a commented series (``comment_series_key``, its ``series_id`` and ``listed_at``), put by
-    a series' first thread (shared/document_comments.py ``list_series``, only if absent) and by a review link's create
+    """The one row listing a commented series (``comment_series_key``, its ``series_id`` and ``listed_at``), written
+    by a series' first thread (shared/document_comments.py ``listed_series_entry``, since 3h-S4 part 2 an Update in the
+    thread's own transaction that creates it if absent and keeps its ``listed_at``) and by a review link's create
     (shared/document_share.py), which puts it unconditioned inside its transaction: a condition there would cancel
     the link's whole create when the series is already listed, and rewriting the row changes only ``listed_at``,
     which nothing reads (the row's job is to exist, so the delete finds the series)."""

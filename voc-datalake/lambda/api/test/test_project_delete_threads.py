@@ -35,7 +35,7 @@ NEIGHBOUR, LISTED_ONLY, NEIGHBOURS_SERIES = 'p10', 'ser_' + 'b' * 24, 'ser_' + '
 def _delete_project(table: Any) -> None:
     with patch.object(projects, 'projects_table', table), \
             patch.object(projects, '_sweep_project_objects'), patch.object(projects, '_delete_project_job_rows'):
-        projects.delete_project('p1', actor=OWNER_ACTOR)
+        projects.delete_project('p1', workspace=None, actor=OWNER_ACTOR)
 
 
 def _rows(table: Any) -> list[dict]:

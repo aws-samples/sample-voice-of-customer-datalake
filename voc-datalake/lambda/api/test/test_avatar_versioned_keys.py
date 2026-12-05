@@ -160,7 +160,7 @@ class TestTheDeleteSweepsCoverBothLayouts:
         world.put(f'avatars/{PERSONA}.jpeg')
         world.seed()
 
-        projects.delete_project(PROJECT)
+        projects.delete_project(PROJECT, workspace=None)
 
         assert world.keys() == set()
 

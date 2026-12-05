@@ -172,6 +172,9 @@ BUILTIN_METHODS: Final = frozenset(name for kind in (dict, list, set, str, bytes
 #
 # 3h-S4 part 1 (the document and persona deletes) lowered it by 7: api/projects.py.
 #
+# 3h-S4 part 2 (the project's delete) lowered it by 10: api/projects.py's 7, shared/comment_series_delete.py's 1
+# and shared/document_comments.py's 2 (both gone from the list).
+#
 # 7.219.00 (S1c-a) raised it once, by 53 in 6 modules, as the participants' stores and the Documents Library's keys
 # joined GUARDED: every call that took the default before spells `workspace=None` out, the deployment as before. The
 # participants' routes (shared/participants_routes.py, shared/participants_ask_routes.py) and the ask's send serve the
@@ -269,7 +272,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # wrapper, the row's key (`project_pk`), the signed URL (`get_avatar_cdn_url`) and the superseded-avatar sweep's
     # kept and previous keys (`avatar_key_from_uri`, twice) and its delete (`delete_superseded_avatars`); its persona
     # read (`_stored_persona`) is not a guarded call, so the ratchet never counted it.
-    'lambda/api/projects.py': 9,
+    # -7 (3h-S4, part 2): the project's delete takes the request's scope: its partition and META keys, its object
+    # prefixes and avatar sweep (`_sweep_project_objects`, 3), its version partition and its job rows' key.
+    'lambda/api/projects.py': 2,
     # +6 -4 (3h-S1b): the job row (`create_job` in `_started_job`), the project assist (`assist_jobs.start`) and the
     # four decision routes name the deployment; the four `version_html` calls pass their PrototypeStore's
     # `store.workspace` (the S1 follow-up).
@@ -350,16 +355,14 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # (3h-S8, the second half of part 5: research_step_handler.py's 20 left: every step runs in its run's scope.)
     # (3h-S3c part 4: company_personas_routes.py's 2 left: the library's META and read take the request's scope.)
     # +1 (7.148.00): a deployment project's delete removes its review links (`delete_deployment_link`, the link row's
-    # key); a workspace's project delete is refused until 3h-S4 part 2, whose link revocation takes the scope.
+    # key); since 3h-S4 part 2 a workspace's project delete removes its own with the scope (`delete_workspace_link`).
     'lambda/shared/document_share.py': 1,
-    # +1 (7.200.00): a deployment project's delete removes its series' comment partitions (`comments_pk`); a
-    # workspace's go through its hard delete.
-    'lambda/shared/comment_series_delete.py': 1,
+    # (3h-S4, part 2: its 1 left, the deployment's series delete and a workspace project's share one `_delete_series`,
+    # which takes the scope.)
     # +1 (S1c-c's readers, 7.294.00): the deployment's Radar version key (`RADAR_VERSION_KEY`, a module constant).
     'lambda/shared/data_version.py': 1,
-    # +2 (7.200.00): a deployment thread's put checks its project's META (no delete begun) in one transaction; a
-    # workspace's thread keeps its scoped put (marked on the lines).
-    'lambda/shared/document_comments.py': 2,
+    # (3h-S4, part 2: its 2 left, 7.200.00's: a workspace's thread is put in the same transaction as the deployment's,
+    # its project's META checked in the scope.)
     # +1 (3h-S1b): the promote's project gate (beside the board viewer's `BoardScope`, `board_scope`).
     'lambda/shared/feature_requests_routes.py': 1,
     # +6 (S1c-a): the promote's requesters list (its read, its create and the refreshed read), each supporter's upsert

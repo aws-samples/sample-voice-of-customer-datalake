@@ -33,10 +33,10 @@ from shared import (
 from shared.api import MAX_PERSONAS_PER_GENERATION, validate_days
 from shared.avatar import (
     avatar_key_from_uri,
-    avatar_object_owner,
     delete_superseded_avatars,
     get_avatar_cdn_url,
     persona_avatar_keys,
+    read_avatar_owner,
 )
 from shared.avatar import (
     generate_persona_avatar as _generate_persona_avatar,
@@ -45,7 +45,12 @@ from shared.avatar_failure import AvatarGenerationFailed
 from shared.aws import CONDITION_FAILED, cancellation_codes, get_s3_client
 from shared.aws import get_cognito_idp_client as _get_cognito_client
 from shared.batch_get import batch_get_all
-from shared.comment_series_delete import delete_deployment_series, deployment_series_ids
+from shared.comment_series_delete import (
+    delete_deployment_series,
+    delete_workspace_series,
+    deployment_series_ids,
+    workspace_series_ids,
+)
 from shared.company_personas import is_company_container
 from shared.converse import ConverseResult, answering_model, converse_chain, converse_detailed
 from shared.decision_records import DECISION_DOCUMENT_TYPE
@@ -116,7 +121,13 @@ from shared.persona_context import personas_prompt_context
 from shared.persona_evidence import EVIDENCE_FEEDBACK_IDS_FIELD, resolve_evidence_ids
 from shared.persona_knowledge import PERSONA_KNOWLEDGE_STEP, persona_knowledge_fields, with_persona_knowledge
 from shared.project_access import Caller
-from shared.project_delete_record import UNKNOWN_DELETE_TIME, finish_time, record_missing_project_delete
+from shared.project_delete_record import (
+    UNKNOWN_DELETE_TIME,
+    finish_time,
+    project_record_id,
+    record_missing_project_delete,
+    record_missing_workspace_project_delete,
+)
 from shared.project_keys import (
     PROTOTYPE_BUILDER_STORE,
     document_keys,
@@ -124,6 +135,7 @@ from shared.project_keys import (
     persona_keys,
     project_id_of,
     project_pk,
+    project_registry_key,
     project_type_pk,
     require_deployment,
     version_partition_key,
@@ -169,6 +181,7 @@ from shared.tables import get_aggregates_table, get_feedback_table, get_jobs_tab
 from shared.timestamps import now_iso
 from shared.voice_sessions import session_keys_of_pointers, validated_voice_id
 from shared.workspace import EDITING_ROLES
+from shared.workspace_ids import WORKSPACE_FIELD
 from shared.ws_repo import OUTSIDE_ENTRY_INDEX, WorkspaceScope
 
 # The instructions "Copy to Kiro" on a document pastes ahead of that document.
@@ -1390,6 +1403,38 @@ def _start_project_deletion(
     raise ServiceError('Could not establish the project deletion fence. Please retry.')
 
 
+def _delete_workspace_session_rows(project_id: str, keys: list[dict[str, str]], *, workspace: WorkspaceScope) -> None:
+    """Each voice session row a workspace project's pointers name (``session_keys_of_pointers``: ``VOICE#{session}`` /
+    ``SESSION``, deployment-wide keys; since 7.295.00 a workspace's row names the workspace that started it,
+    ``workspace_id``), deleted only while it names this workspace and this project: one conditional DeleteItem each
+    (since 3h-S4 part 2). A deployment's row (no ``workspace_id``) or another workspace's, or another project's, is
+    never deleted, whatever a pointer says; a row already gone is skipped (``_conditional_write``). Before the
+    pointers, which go with the partition, so a delete stopped in between finds the rows again."""
+    for key in session_keys_of_pointers(keys):
+        _conditional_write(lambda key=key: projects_table.delete_item(
+            Key=key, ConditionExpression='#ws = :ws AND project_id = :project',
+            ExpressionAttributeNames={'#ws': WORKSPACE_FIELD},
+            ExpressionAttributeValues={':ws': workspace.ws, ':project': project_id},
+        ))
+
+
+def _mark_registry_row_deleted(project_id: str, at: str, *, workspace: WorkspaceScope) -> None:
+    """A workspace project's row in its workspace's registry (``WS#{ws}#PROJECT_IDS`` / ``{id}``), marked deleted
+    (``deleted_at``: ``at``, the delete's start as its META keeps it, so a retry writes the same time, and
+    ``if_not_exists`` keeps a mark already there) right after the fence and before any sweep (since 3h-S4 part 2).
+    The readers that skip a deleted project then skip it, a stopped delete's too: the workspace export
+    (shared/project_walk.py ``registry_page``'s ``live``, its ``_is_live``) and the adoption roll-up. The retention
+    worker's lineage walk (``registry_step``) and the workspace's hard delete still walk it, on purpose: they must
+    reach a deleted project's rows. The row is kept, as the id's claim is (the workspace's own delete removes both).
+    A registry that lacks the row is no error, and none is made (``attribute_exists``)."""
+    _conditional_write(lambda: projects_table.update_item(
+        Key=project_registry_key(project_id, workspace=workspace),
+        UpdateExpression='SET deleted_at = if_not_exists(deleted_at, :now)',
+        ConditionExpression='attribute_exists(pk)',
+        ExpressionAttributeValues={':now': at},
+    ))
+
+
 def prototype_project_prefix(project_id: str, *, workspace: WorkspaceScope | None) -> str:
     """Every prototype object one project owns, and nothing another owns (under `ws/{ws}/` in a workspace).
 
@@ -1409,13 +1454,15 @@ def product_docs_project_prefix(project_id: str, *, workspace: WorkspaceScope | 
 
 
 @tracer.capture_method
-def _delete_project_job_rows(project_id: str) -> None:
+def _delete_project_job_rows(project_id: str, *, workspace: WorkspaceScope | None) -> None:
     """Remove every job row this project owns, page by page.
 
     Jobs live in their OWN table, so the partition sweep never reached them: a
     deleted project's rows sat there until their TTL, and a recreated project id
     showed a stranger's job history. Absent JOBS_TABLE is logged, not fatal — the
-    rest of the lifecycle still has to run.
+    rest of the lifecycle still has to run. ``workspace``'s rows (since 3h-S4 part 2): a workspace's project keeps
+    its jobs under ``WS#{ws}#PROJECT#{id}`` in voc-jobs (shared/jobs.py, since 3h-S8), the deployment's under
+    ``PROJECT#{id}``.
     """
     jobs_table = get_jobs_table()
     if jobs_table is None:
@@ -1425,7 +1472,7 @@ def _delete_project_job_rows(project_id: str) -> None:
         )
         return
     query: dict[str, Any] = {
-        'KeyConditionExpression': Key('pk').eq(project_pk(project_id, workspace=None)),
+        'KeyConditionExpression': Key('pk').eq(project_pk(project_id, workspace=workspace)),
         'ConsistentRead': True,
         'ProjectionExpression': 'pk, sk',
     }
@@ -1471,21 +1518,30 @@ def _owned_avatar_keys(client: Any, bucket: str, project_id: str, persona_ids: l
     legacy flat `avatars/{id}.{ext}` and every image under `avatars/{id}/`. An
     object that cannot answer (absent, or written before the owner stamp) is left
     alone: the other reading of "cannot tell" is deleting a surviving project's
-    avatar.
+    avatar. One whose HEAD the bucket refused (403: the role may not read there, a
+    grant missing; a workspace's ``ws/{ws}/avatars/`` is granted since 3h-S6) is left
+    alone too, and counted and logged (since 3h-S4 part 2), so it is not kept in silence.
     """
     owned: list[str] = []
-    foreign = 0
+    foreign = refused = 0
     for persona_id in persona_ids:
         for key in persona_avatar_keys(client, bucket, persona_id, workspace=workspace):
-            owner = avatar_object_owner(client, bucket, key)
+            owner, head_refused = read_avatar_owner(client, bucket, key)
             if owner == project_id:
                 owned.append(key)
             elif owner is not None:
                 foreign += 1
+            elif head_refused:
+                refused += 1
     if foreign:
         logger.warning(
             'Some avatar objects are owned by another project and were kept',
             extra={'project_id': project_id, 'foreign_object_count': foreign},
+        )
+    if refused:
+        logger.warning(
+            'Some avatar objects could not be read (access denied) and were kept',
+            extra={'project_id': project_id, 'refused_object_count': refused},
         )
     return owned
 
@@ -1515,8 +1571,9 @@ def _persona_id_from_sort_key(sk: str) -> str | None:
     return persona_id
 
 
-def _sweep_project_objects(project_id: str, persona_ids: list[str]) -> None:
-    """Every S3 object the project owns: prototypes, product docs, its own avatars.
+def _sweep_project_objects(project_id: str, persona_ids: list[str], *, workspace: WorkspaceScope | None) -> None:
+    """Every S3 object the project owns: prototypes, product docs, its own avatars (under ``ws/{ws}/`` for a
+    workspace's project, since 3h-S4 part 2; the deployment's prefixes otherwise).
 
     The raw-data bucket has no lifecycle expiration, so an object missed here is
     billed forever and stays reachable through any signed URL until it expires.
@@ -1529,9 +1586,9 @@ def _sweep_project_objects(project_id: str, persona_ids: list[str]) -> None:
             extra={'project_id': project_id},
         )
         return
-    _delete_objects_under_prefix(project_id, bucket, prototype_project_prefix(project_id, workspace=None))
-    _delete_objects_under_prefix(project_id, bucket, product_docs_project_prefix(project_id, workspace=None))
-    _delete_project_avatar_objects(project_id, bucket, persona_ids, workspace=None)
+    _delete_objects_under_prefix(project_id, bucket, prototype_project_prefix(project_id, workspace=workspace))
+    _delete_objects_under_prefix(project_id, bucket, product_docs_project_prefix(project_id, workspace=workspace))
+    _delete_project_avatar_objects(project_id, bucket, persona_ids, workspace=workspace)
 
 
 def _commented_series_ids(project_id: str, project_key: str) -> set[str]:
@@ -1545,14 +1602,31 @@ def _commented_series_ids(project_id: str, project_key: str) -> set[str]:
     return found
 
 
-def _delete_project_review_links(project_id: str, project_key: str, actor: Mapping[str, str] | None) -> None:
+def _delete_project_review_links(project_id: str, project_key: str, actor: Mapping[str, str] | None, *,
+                                  workspace: WorkspaceScope | None) -> None:
     """The deployment project's review data: every review link, deleted (shared/document_share.py
     ``delete_deployment_link``), each recorded BEFORE its delete as a ``review_link`` delete naming the project and the
     link (``record_delete_once``: one row per link however often the delete is retried, and a record that cannot be
     written stops the delete while the link can still be found); then, since 7.200.00 (TENETS.md D5), the comment
     threads of every series the project's documents name or the series registry lists for it, each series recorded
-    once, its comment partition, then its registry row last (shared/comment_series_delete.py)."""
+    once, its comment partition, then its registry row last (shared/comment_series_delete.py).
+
+    A workspace's project (since 3h-S4 part 2) the same way in its workspace: the links its workspace's registry or its
+    series' pointers name (``workspace_project_links``), each recorded first, its record naming the workspace, then
+    deleted (``delete_workspace_link``: its routing row released first); then each series its documents name or its
+    own partition lists (``workspace_series_ids``), recorded, its comment partition, its listing row last
+    (``delete_workspace_series``), before the partition sweep that would take the list with it."""
     series_ids = _commented_series_ids(project_id, project_key)
+    if workspace is not None:
+        for link in document_share.workspace_project_links(projects_table, project_id, workspace=workspace,
+                                                           series_ids=series_ids):
+            record_delete_once(projects_table, kind='review_link', record_id=link.digest,
+                               target=delete_target(workspace, **link.audit_target(project_id)), actor=actor)
+            document_share.delete_workspace_link(projects_table, project_id, link, workspace=workspace)
+        delete_workspace_series(projects_table, project_id,
+                                series_ids | workspace_series_ids(projects_table, project_id, workspace=workspace),
+                                workspace=workspace, actor=actor)
+        return
     for link in document_share.deployment_project_links(projects_table, project_id, series_ids=series_ids):
         record_delete_once(projects_table, kind='review_link', record_id=link.digest,
                            target=link.audit_target(project_id), actor=actor)
@@ -1572,7 +1646,8 @@ RESUMED_DELETE_RECORD_REASON = ('recorded when a stopped delete was resumed with
                                 'resumed it, not necessarily who decided it (unknown)')
 
 
-def _record_a_finished_delete(project_id: str, meta: Mapping[str, Any], actor: Mapping[str, str] | None) -> dict:
+def _record_a_finished_delete(project_id: str, meta: Mapping[str, Any], actor: Mapping[str, str] | None, *,
+                              workspace: WorkspaceScope | None) -> dict:
     """A retry of a delete that finished (``status: deleted``, ``meta``): the one missing audit row, and nothing else
     (``recorded`` True); nothing at all when the row is there (``recorded`` False), a concurrent retry's included (the
     row's key is deterministic, put only if absent), which the route answers with the project's 404. Reached by a
@@ -1580,17 +1655,27 @@ def _record_a_finished_delete(project_id: str, meta: Mapping[str, Any], actor: M
     project's own delete through to here), and since 7.201.00 by any run of the delete that another run finished
     between its read of META and its fence (``_start_project_deletion``): its row is the finishing run's, written at
     the decision, so that run writes nothing. The lookup and the late row are shared.project_delete_record's (the
-    audit backfill writes the same row, scripts/projects/backfill_project_delete_audit.py)."""
-    recorded = record_missing_project_delete(projects_table, project_id, meta, actor=actor,
-                                             reason=LATE_DELETE_RECORD_REASON)
+    audit backfill writes the same row, scripts/projects/backfill_project_delete_audit.py).
+
+    A workspace's (since 3h-S4 part 2): its row is the workspace's own (``project#{ws}#{id}``, its target naming the
+    workspace), looked for by that key alone (``record_missing_workspace_project_delete``). The gate answers a
+    workspace's deleted project with its 404 to every member, so only the race above reaches here in a workspace."""
+    if workspace is None:
+        recorded = record_missing_project_delete(projects_table, project_id, meta, actor=actor,
+                                                 reason=LATE_DELETE_RECORD_REASON)
+    else:
+        recorded = record_missing_workspace_project_delete(projects_table, project_id, meta, workspace=workspace,
+                                                           actor=actor, reason=LATE_DELETE_RECORD_REASON)
     if recorded:
         logger.info('Recorded a finished project delete that had no audit row', extra={'project_id': project_id})
     return {'success': True, 'recorded': recorded}
 
 
 @tracer.capture_method
-def delete_project(project_id: str, *, actor: Mapping[str, str] | None = None) -> dict:
-    """Retain a tombstone while deleting every project-owned artifact.
+def delete_project(project_id: str, *, workspace: WorkspaceScope | None,
+                   actor: Mapping[str, str] | None = None) -> dict:
+    """Retain a tombstone while deleting every project-owned artifact of ``workspace``'s project (None: the
+    deployment's).
 
     The project's S3 objects (prototypes, product docs, and the avatars it owns;
     every version) first, then the project partition, the version partition and
@@ -1605,19 +1690,37 @@ def delete_project(project_id: str, *, actor: Mapping[str, str] | None = None) -
     7.200.00, its comment threads, recorded per series with their registry row
     last (``shared.comment_series_delete``). A finished delete (``status: deleted``) is never reopened: its
     retry writes only a lost audit row (``_record_a_finished_delete``).
+
+    In a workspace (since 3h-S4 part 2) every step acts on that workspace's keys and nothing of the deployment's: its
+    ``META`` and fence, its review links and comment threads (``_delete_project_review_links``), its partition, its
+    ``ws/{ws}/`` objects, its version partition and its job rows; each ``AUDIT#delete`` row names the workspace
+    (``delete_target``), the project's keyed with it (``project_record_id``: ``project#{ws}#{id}``), in the
+    deployment's audit partition as every workspace delete's row is. Its voice sessions' rows (``VOICE#{session}``,
+    since 7.295.00 naming their workspace) go with its pointers, each only while it names this workspace and this
+    project (``_delete_workspace_session_rows``): a deployment's or another workspace's row stays.
+    The id's claim (``PROJECT_ID#{id}``) and the workspace's registry row
+    (``WS#{ws}#PROJECT_IDS``) are kept with the tombstone, as the deployment's registry row is, the registry row
+    marked ``deleted_at`` at the fence (``_mark_registry_row_deleted``): the id stays the workspace's, so no other
+    project takes it, the export and the adoption roll-up skip the project from the mark on (the retention worker's
+    lineage walk and the hard delete still walk it, on purpose), and the workspace's own delete still finds it and
+    releases both (shared/project_keys.py ``project_partitions``).
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
 
-    project_key = project_pk(project_id, workspace=None)
-    meta_key = project_meta_key(project_id, workspace=None)
+    project_key = project_pk(project_id, workspace=workspace)
+    meta_key = project_meta_key(project_id, workspace=workspace)
     # Read for ``resumed`` below (a delete begun before this run); whether the delete is finished is the fence's answer.
     meta = projects_table.get_item(Key=meta_key, ConsistentRead=True).get('Item') or {}
     now = now_iso()
     if finished := _start_project_deletion(project_id, meta_key, now):
         # A finished delete (7.199.00), found by the fence (7.201.00: one path, whether it was finished before this run
         # read META or another run finished it since): only its audit row, if that was lost; never reopened.
-        return _record_a_finished_delete(project_id, finished, actor)
+        return _record_a_finished_delete(project_id, finished, actor, workspace=workspace)
+    if workspace is not None:
+        # The registry's mark with the fence, before any sweep: from here the export skips the project. Its time is
+        # the delete's start as META keeps it (the fence's ``if_not_exists``): a resumed delete's first run's.
+        _mark_registry_row_deleted(project_id, meta.get(PROJECT_DELETION_ATTRIBUTE) or now, workspace=workspace)
     # The audit row at the decision (7.199.00): after the fence, before any sweep, once only (``record_delete_once``,
     # a deterministic key). A delete that cannot write it stops with nothing deleted; one that stops later has its
     # row while META says ``deleting``, and its retry finishes it without a second row, the first actor kept.
@@ -1627,13 +1730,14 @@ def delete_project(project_id: str, *, actor: Mapping[str, str] | None = None) -
     # the first one may read its fence and be labelled so too: over-cautious, never false.
     resumed = PROJECT_DELETION_ATTRIBUTE in meta
     began = finish_time(meta, PROJECT_DELETION_ATTRIBUTE) if resumed else None
-    record_delete_once(projects_table, kind='project', record_id=project_id, target={'project_id': project_id},
+    record_delete_once(projects_table, kind='project', record_id=project_record_id(project_id, workspace=workspace),
+                       target=delete_target(workspace, project_id=project_id),
                        actor=actor, reason=RESUMED_DELETE_RECORD_REASON if resumed else None,
                        deleted_at=(now_iso(began) if began else UNKNOWN_DELETE_TIME) if resumed else None)
     # The review links before any other sweep: a link outliving its project would still take a reviewer's reply into
     # the deleted series. Each link's audit row first, then its rows; then the series' comment threads (7.200.00),
     # before the documents that name a series go with the partition below.
-    _delete_project_review_links(project_id, project_key, actor)
+    _delete_project_review_links(project_id, project_key, actor, workspace=workspace)
 
     # Keep tombstoned META forever. Guarded writers either committed before the
     # fence (and are visible to these strongly consistent scans) or fail after
@@ -1645,19 +1749,25 @@ def delete_project(project_id: str, *, actor: Mapping[str, str] | None = None) -
     # its objects, which an erasure by email lists as not checked, never its extracted text without a record, which
     # no erasure would list. An object S3 refuses to delete is logged and the delete still finishes (``deleted``); the
     # erasure lists a deleted project's product documents folder as not checked, since objects may outlive it.
-    _sweep_project_objects(project_id, persona_ids)
+    _sweep_project_objects(project_id, persona_ids, workspace=workspace)
 
     # A voice session's own row (VOICE#<session>, 7.69.00) goes with the project's pointer to it; its scratch files
-    # expire by themselves within 2 days (shared/voice_sessions.py).
+    # expire by themselves within 2 days (shared/voice_sessions.py). A workspace's (7.295.00) goes only while it
+    # names this workspace and this project, first, one conditional delete each: never a deployment's or another's.
+    if workspace is None:
+        sessions = session_keys_of_pointers(keys)
+    else:
+        _delete_workspace_session_rows(project_id, keys, workspace=workspace)
+        sessions = []
     with projects_table.batch_writer() as batch:
-        for key in [*keys, *session_keys_of_pointers(keys)]:
+        for key in [*keys, *sessions]:
             batch.delete_item(Key=key)
 
     with projects_table.batch_writer() as batch:
-        for key in _iter_partition_keys(version_partition_key(project_id, workspace=None)):
+        for key in _iter_partition_keys(version_partition_key(project_id, workspace=workspace)):
             batch.delete_item(Key=key)
 
-    _delete_project_job_rows(project_id)
+    _delete_project_job_rows(project_id, workspace=workspace)
 
     projects_table.update_item(
         Key=meta_key,

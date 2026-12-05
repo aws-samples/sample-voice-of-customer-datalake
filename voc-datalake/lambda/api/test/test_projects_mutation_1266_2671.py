@@ -112,7 +112,7 @@ class TestSweepWithoutABucketWarnsAndTouchesNothing:
         monkeypatch.delenv('RAW_DATA_BUCKET', raising=False)
         with patch.object(projects, '_delete_objects_under_prefix') as prefix_sweep, \
                 patch.object(projects, '_delete_project_avatar_objects') as avatar_sweep:
-            projects._sweep_project_objects('proj-1', ['persona_1'])
+            projects._sweep_project_objects('proj-1', ['persona_1'], workspace=None)
         prefix_sweep.assert_not_called()
         avatar_sweep.assert_not_called()
         log.warning.assert_called_once_with(
@@ -124,7 +124,7 @@ class TestSweepWithoutABucketWarnsAndTouchesNothing:
         monkeypatch.setenv('RAW_DATA_BUCKET', 'the-bucket')
         with patch.object(projects, '_delete_objects_under_prefix') as prefix_sweep, \
                 patch.object(projects, '_delete_project_avatar_objects') as avatar_sweep:
-            projects._sweep_project_objects('proj-1', ['persona_1'])
+            projects._sweep_project_objects('proj-1', ['persona_1'], workspace=None)
         assert prefix_sweep.call_args_list == [
             call('proj-1', 'the-bucket', projects.prototype_project_prefix('proj-1', workspace=None)),
             call('proj-1', 'the-bucket', projects.product_docs_project_prefix('proj-1', workspace=None)),
@@ -144,7 +144,7 @@ class TestDeleteProject:
 
     def test_without_a_table_the_refusal_names_it(self):
         with patch.object(projects, 'projects_table', None), pytest.raises(ConfigurationError) as exc:
-            projects.delete_project('proj-1')
+            projects.delete_project('proj-1', workspace=None)
         assert str(exc.value) == 'Projects table not configured'
 
     def test_the_fence_and_the_tombstone_share_one_utc_reading(self):
@@ -154,7 +154,7 @@ class TestDeleteProject:
                 patch.object(projects, '_iter_partition_keys', return_value=iter(())), \
                 patch.object(projects, '_delete_project_job_rows'), \
                 patch.object(projects, '_sweep_project_objects'):
-            assert projects.delete_project('proj-1') == {'success': True}
+            assert projects.delete_project('proj-1', workspace=None) == {'success': True}
 
         now = fence.call_args.args[2]
         assert fence.call_args == call('proj-1', {'pk': 'PROJECT#proj-1', 'sk': 'META'}, now)
@@ -529,7 +529,7 @@ class TestDeleteProjectSweepsBothPartitionsAndCollectsPersonaIds:
                              side_effect=[iter(project_keys), iter(version_keys)]) as keys, \
                 patch.object(projects, '_delete_project_job_rows') as jobs, \
                 patch.object(projects, '_sweep_project_objects') as sweep:
-            projects.delete_project('proj-1')
+            projects.delete_project('proj-1', workspace=None)
         return keys, jobs, sweep, batch
 
     def test_the_project_partition_then_the_version_partition_are_read(self):
@@ -537,7 +537,7 @@ class TestDeleteProjectSweepsBothPartitionsAndCollectsPersonaIds:
         assert keys.call_args_list == [
             call('PROJECT#proj-1'), call(projects.version_partition_key('proj-1', workspace=None)),
         ]
-        jobs.assert_called_once_with('proj-1')
+        jobs.assert_called_once_with('proj-1', workspace=None)
 
     def test_every_row_but_meta_is_deleted_and_the_persona_ids_reach_the_avatar_sweep(self):
         meta = {'pk': 'PROJECT#proj-1', 'sk': 'META'}
@@ -548,7 +548,7 @@ class TestDeleteProjectSweepsBothPartitionsAndCollectsPersonaIds:
         assert batch.delete_item.call_args_list == [
             call(Key=persona), call(Key=doc), call(Key=version),
         ]
-        sweep.assert_called_once_with('proj-1', ['persona_1'])
+        sweep.assert_called_once_with('proj-1', ['persona_1'], workspace=None)
 
 
 # ---------------------------------------------------------------------------

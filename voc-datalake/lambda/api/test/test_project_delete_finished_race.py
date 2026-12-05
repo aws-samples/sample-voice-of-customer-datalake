@@ -66,7 +66,7 @@ def test_a_retry_that_stops_after_its_fence_leaves_a_finished_delete_finished(ta
     with _finish_in_between(table), \
             patch.object(projects, '_delete_project_review_links', side_effect=RuntimeError('A stopped')) as links, \
             contextlib.suppress(RuntimeError):
-        projects.delete_project('p1', actor=ADMIN)
+        projects.delete_project('p1', workspace=None, actor=ADMIN)
     meta = _meta(table)
     # Since the fix A never reaches its sweeps (the stop there is the old code's path).
     assert (meta['status'], meta['deleted_at'], links.call_count) == ('deleted', '2026-11-20T10:05:00+00:00', 0)
@@ -85,7 +85,7 @@ def test_b_finishing_after_as_fence_leaves_bs_time_and_one_row(table):
         return real(*args, **kwargs)
 
     with patch.object(projects, '_delete_project_review_links', side_effect=b_finishes_then_a_sweeps):
-        assert projects.delete_project('p1', actor=ADMIN) == {'success': True}
+        assert projects.delete_project('p1', workspace=None, actor=ADMIN) == {'success': True}
     rows = [row for row in table.scan(ConsistentRead=True)['Items'] if row['pk'] == 'AUDIT#delete']
     meta = _meta(table)
     assert (meta['status'], meta['deleted_at'], [row['sk'] for row in rows]) == (
@@ -100,5 +100,71 @@ def test_a_retry_that_finds_the_delete_finished_writes_nothing_more(table):
     swept: list[str] = []
     with _finish_in_between(table), \
             patch.object(projects, '_delete_project_review_links', side_effect=lambda *_a, **_k: swept.append('links')):
-        answer = projects.delete_project('p1', actor=ADMIN)
+        answer = projects.delete_project('p1', workspace=None, actor=ADMIN)
     assert (answer, swept, _meta(table)['status']) == ({'success': True, 'recorded': False}, [], 'deleted')
+
+
+# ── The same races in a workspace (3h-S4 part 2): its META, its record's own key ─────────────────────────────────
+
+WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+WS_KEY = {'pk': f'WS#{WS}#PROJECT#p1', 'sk': 'META'}
+
+
+def _scope() -> Any:
+    from shared.ws_repo import WorkspaceScope
+
+    return WorkspaceScope(WS)
+
+
+def _ws_finish_in_between(table: Any, *, with_row: bool) -> Any:
+    """B finishes the workspace's delete between A's read of META and A's fence, its row written at its decision
+    (``with_row``) or lost."""
+    import projects
+
+    real = projects._start_project_deletion
+
+    def b_then_a(*args: Any, **kwargs: Any) -> Any:
+        table.update_item(Key=WS_KEY, UpdateExpression='SET #status = :deleted, deleted_at = :at',
+                          ExpressionAttributeNames={'#status': 'status'},
+                          ExpressionAttributeValues={':deleted': 'deleted', ':at': '2026-11-20T10:05:00+00:00'})
+        if with_row:
+            table.put_item(Item={'pk': 'AUDIT#delete', 'sk': f'project#{WS}#p1', 'kind': 'project',
+                                 'target': {'project_id': 'p1', 'workspace': WS}, 'actor': ADMIN,
+                                 'deleted_at': '2026-11-20T10:00:00+00:00'})
+        return real(*args, **kwargs)
+
+    return patch.object(projects, '_start_project_deletion', side_effect=b_then_a)
+
+
+def _audit(table: Any) -> list[dict]:
+    return [row for row in table.scan(ConsistentRead=True)['Items'] if row['pk'] == 'AUDIT#delete']
+
+
+def test_a_workspace_retry_that_finds_the_delete_finished_writes_nothing_more(table):
+    """A takes the finished delete's path in the workspace: B's row (``project#{ws}#p1``) is there, so nothing is
+    written and no sweep runs again."""
+    import projects
+
+    table.put_item(Item={**STOPPED, **WS_KEY})
+    swept: list[str] = []
+    with _ws_finish_in_between(table, with_row=True), \
+            patch.object(projects, '_delete_project_review_links', side_effect=lambda *_a, **_k: swept.append('links')):
+        answer = projects.delete_project('p1', workspace=_scope(), actor=ADMIN)
+    assert (answer, swept) == ({'success': True, 'recorded': False}, [])
+    assert [row['sk'] for row in _audit(table)] == [f'project#{WS}#p1']
+
+
+def test_a_workspace_finished_delete_without_its_row_gets_one_late_row_naming_the_workspace(table):
+    """B's row was lost: A writes the one late row under the workspace's key, naming it, with B's own time; a
+    deployment row of the same id is no stand-in for it."""
+    import projects
+
+    table.put_item(Item={**STOPPED, **WS_KEY})
+    table.put_item(Item={'pk': 'AUDIT#delete', 'sk': 'project#p1', 'kind': 'project', 'target': {'project_id': 'p1'},
+                         'actor': ADMIN, 'deleted_at': '2026-11-01T10:00:00+00:00'})
+    with _ws_finish_in_between(table, with_row=False):
+        answer = projects.delete_project('p1', workspace=_scope(), actor=ADMIN)
+    assert answer == {'success': True, 'recorded': True}
+    [late] = [row for row in _audit(table) if row['sk'] == f'project#{WS}#p1']
+    assert (late['target'], late['reason'], late['deleted_at'], 'recorded_at' in late) == (
+        {'project_id': 'p1', 'workspace': WS}, projects.LATE_DELETE_RECORD_REASON, '2026-11-20T10:05:00+00:00', True)

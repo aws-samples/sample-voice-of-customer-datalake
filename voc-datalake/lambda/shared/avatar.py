@@ -10,10 +10,11 @@ import hashlib
 import json
 import os
 import threading
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, NamedTuple
 from urllib.parse import urlsplit
 
 import boto3
+from botocore.exceptions import ClientError
 
 from shared.avatar_failure import (
     CONTENT_FILTERED,
@@ -273,6 +274,41 @@ def is_plain_key(key: str) -> bool:
     return has_plain_segments(key) and not _NOT_IN_A_KEY.intersection(key)
 
 
+class AvatarOwner(NamedTuple):
+    """What a HEAD of an avatar object says (``read_avatar_owner``): its stamped ``owner`` (None when it cannot be
+    told), and whether the bucket ``refused`` the HEAD (403: the caller's role may not read the object, which is not
+    the same as no object, so a deleting caller counts and logs it; since 3h-S4 part 2)."""
+
+    owner: str | None
+    refused: bool
+
+
+#: The codes of a refused HEAD (a HEAD has no body, so S3 answers its status as the code).
+_REFUSED_CODES: Final = frozenset({'403', 'AccessDenied', 'Forbidden'})
+
+
+def _is_refusal(error: ClientError) -> bool:
+    response = error.response or {}
+    code = str(response.get('Error', {}).get('Code', ''))
+    return code in _REFUSED_CODES or response.get('ResponseMetadata', {}).get('HTTPStatusCode') == 403
+
+
+def read_avatar_owner(s3_client, bucket: str, key: str) -> AvatarOwner:
+    """``avatar_object_owner``'s reading, and whether the HEAD was refused (``AvatarOwner``): the owner is None in the
+    same three cases, a refusal among them, told apart only so a caller can say so."""
+    try:
+        response = s3_client.head_object(Bucket=bucket, Key=key)
+    except ClientError as error:
+        return AvatarOwner(None, _is_refusal(error))
+    except Exception:  # noqa: BLE001 - absent or unreadable both mean "cannot tell"
+        return AvatarOwner(None, False)
+    metadata = response.get('Metadata') if isinstance(response, dict) else None
+    if not isinstance(metadata, dict):
+        return AvatarOwner(None, False)
+    owner = metadata.get(AVATAR_OWNER_METADATA_KEY)
+    return AvatarOwner(owner if isinstance(owner, str) and owner else None, False)
+
+
 def avatar_object_owner(s3_client, bucket: str, key: str) -> str | None:
     """Which project this avatar object belongs to, or None if it cannot be told.
 
@@ -281,15 +317,7 @@ def avatar_object_owner(s3_client, bucket: str, key: str) -> str | None:
     None would reintroduce the cross-project deletion this exists to prevent, so
     the safe reading leaves an ambiguous object alone.
     """
-    try:
-        response = s3_client.head_object(Bucket=bucket, Key=key)
-    except Exception:  # noqa: BLE001 - absent or unreadable both mean "cannot tell"
-        return None
-    metadata = response.get('Metadata') if isinstance(response, dict) else None
-    if not isinstance(metadata, dict):
-        return None
-    owner = metadata.get(AVATAR_OWNER_METADATA_KEY)
-    return owner if isinstance(owner, str) and owner else None
+    return read_avatar_owner(s3_client, bucket, key).owner
 
 
 def delete_superseded_avatars(

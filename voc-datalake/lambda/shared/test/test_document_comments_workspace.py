@@ -85,6 +85,27 @@ def test_a_workspace_thread_lists_its_series_in_the_project_first_and_once(table
     assert _partition(table, project_pk(PROJECT, workspace=B)) == []
 
 
+def test_a_workspace_thread_after_its_projects_delete_began_is_refused_and_lists_nothing(table):
+    """A's project's delete has set its fence: a thread put in A then is refused in its transaction (the project's
+    404, as the deployment's since 7.200.00), and its series is not listed again either (the listing is in the same
+    transaction since 3h-S4 part 2), so a late thread never recreates a deleted series. B's live project of the same id
+    takes its thread."""
+    from shared.exceptions import NotFoundError
+
+    table.put_item(Item={'pk': project_pk(PROJECT, workspace=A), 'sk': 'META', 'project_id': PROJECT,
+                         'status': 'deleting', 'deletion_started_at': '2026-12-04T10:00:00+00:00'})
+    table.put_item(Item={'pk': project_pk(PROJECT, workspace=B), 'sk': 'META', 'project_id': PROJECT,
+                         'status': 'active'})
+    before = table.scan()['Items']
+    with pytest.raises(NotFoundError):
+        _thread(table, A, 'late')
+    assert table.scan()['Items'] == before
+    _thread(table, B, 'live')
+    assert [row['text'] for row in dc.list_threads(table, PROJECT, SERIES, workspace=B)] == ['live']
+    assert [row['sk'] for row in _partition(table, project_pk(PROJECT, workspace=B))] == [
+        f'COMMENT_SERIES#{SERIES}', 'META']
+
+
 def test_a_reply_a_status_and_a_delete_stay_in_their_scope(table):
     made = {_name(scope): _thread(table, scope) for scope in SCOPES}
     thread = made[A.ws]

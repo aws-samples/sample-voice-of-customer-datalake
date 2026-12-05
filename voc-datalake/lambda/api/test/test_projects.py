@@ -48,7 +48,7 @@ class TestDeleteProject:
 
         from projects import delete_project
 
-        result = delete_project('proj-1')
+        result = delete_project('proj-1', workspace=None)
 
         assert result['success'] is True
         assert mock_table.query.call_count == 2
@@ -78,7 +78,7 @@ class TestDeleteProject:
         ])
         mock_table.delete_item.assert_not_called()
         # The persona id is collected from the row sweep for the avatar sweep.
-        sweep.assert_called_once_with('proj-1', ['p1'])
+        sweep.assert_called_once_with('proj-1', ['p1'], workspace=None)
 
     @patch('projects.projects_table', None)
     def test_returns_error_when_table_not_configured(self):
@@ -87,7 +87,7 @@ class TestDeleteProject:
         from shared.exceptions import ConfigurationError
 
         with pytest.raises(ConfigurationError):
-            delete_project('proj-1')
+            delete_project('proj-1', workspace=None)
 
 
 class TestGetAvatarCdnUrl:
@@ -743,7 +743,7 @@ def test_project_delete_retries_fence_when_tombstone_insert_loses(mock_table):
 
     from projects import delete_project
 
-    assert delete_project('p1') == {'success': True}
+    assert delete_project('p1', workspace=None) == {'success': True}
     assert mock_table.update_item.call_count == 3
     # The fence's tombstone insert, then the AUDIT#delete record (which the mock also refuses).
     assert mock_table.put_item.call_count == 2

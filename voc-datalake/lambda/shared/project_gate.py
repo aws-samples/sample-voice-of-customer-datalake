@@ -18,7 +18,7 @@ from shared.company_personas import is_company_container
 from shared.exceptions import AuthorizationError, NotFoundError, ValidationError
 from shared.gate_reads import read_gate_item
 from shared.project_access import Caller, ProjectAccess, WorkspaceMembership
-from shared.project_writes import PROJECT_DELETION_ATTRIBUTE, is_project_tombstone
+from shared.project_writes import PROJECT_DELETING_STATUS, PROJECT_DELETION_ATTRIBUTE, is_project_tombstone
 from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.ws_repo import WorkspaceScope
 
@@ -119,6 +119,12 @@ def require_project_level(
     answered the one 404 before any read, so the answer and its cost are those of a missing project; a member's is
     decided on the read ``META``, the workspace admin's too, so a missing or tombstoned project is a 404 for them as
     well. ``membership`` is required beside ``workspace`` (``membership=None`` for the deployment).
+
+    ``reach_a_stopped_delete`` in a workspace (since 3h-S4 part 2): a delete that began and stopped (status exactly
+    ``deleting``; its fence keeps the owner and the members) is decided as a live project, so its owner and the
+    workspace's admin (the ``manage`` level the project's delete asks) resume it; anyone else gets the tombstone's
+    404, never a 403, and a finished delete (``deleted``) stays the 404 for everyone. The deployment's is above (its
+    admins), unchanged.
     """
     project_access.require_membership(caller, workspace=workspace, membership=membership)
     if membership is None:
@@ -129,13 +135,16 @@ def require_project_level(
     elif not project_access.workspace_admits(caller, membership):
         raise NotFoundError(missing_message)
     meta = read_meta()
-    if not meta or is_project_tombstone(meta):
+    stopped = (membership is not None and reach_a_stopped_delete and isinstance(meta, dict)
+               and meta.get('status') == PROJECT_DELETING_STATUS)
+    if not meta or (is_project_tombstone(meta) and not stopped):
         raise NotFoundError(missing_message)
     access = project_access.resolve_access(meta, caller, workspace=workspace, membership=membership)
     if not access.can_view:
         raise NotFoundError(missing_message)
     if not access.allows(level):
-        raise AuthorizationError(DENIED_MESSAGES[level])
+        # A stopped delete is a tombstone to anyone it does not admit: the same 404, never a 403.
+        raise NotFoundError(missing_message) if stopped else AuthorizationError(DENIED_MESSAGES[level])
     return access
 
 

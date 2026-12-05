@@ -18,6 +18,217 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.324.00] - 2026-12-05
+
+A project's delete takes its workspace through 7.103.00's seam (slice 3h-S4 part 2 of docs/multi-workspace.md's
+project plan, the last of 3h-S4; no behaviour change with the projects' switch off, 7.294.00's default: every
+delete is the deployment's).
+
+### Changed
+
+- **The route threaded** (`api/projects_handler.py`): `DELETE /projects/{id}` joins `DELETE_ROUTES` (3, in
+  `THREADED_ROUTES`) and leaves `NOT_YET` (3h-S4's entry gone; `NOT_YET` names 3h-S7 only). `api_delete_project`
+  passes the request's scope to `api/projects.py` `delete_project`, which takes `workspace` as a required keyword.
+- **What the delete reaches, in a workspace**, in its order, every key the workspace's and none of the deployment's:
+  the `META` read and its fence (`_start_project_deletion`, `WS#{ws}#PROJECT#{id}`); the project's row in the
+  workspace's registry marked deleted (`_mark_registry_row_deleted`: `WS#{ws}#PROJECT_IDS` / `{id}`,
+  `SET deleted_at = if_not_exists(deleted_at, :now)` while the row exists, none made otherwise; its time the delete's
+  start as META keeps it, the first run's for a resumed delete), so the readers that skip a deleted project skip it,
+  a stopped delete's too: the workspace export (`shared/project_walk.py` `registry_page`'s `live`, its `_is_live`)
+  and the adoption roll-up. The retention worker's lineage walk (`registry_step`) and the workspace's hard delete
+  still walk it, on purpose (they must reach a deleted project's rows). From the mark on, the export leaves out the
+  project's rows, its tombstoned META (name, owner, members) included, as it reads each project's registry row at
+  that project's start; two windows remain, each showing only what was live a moment before: a delete stopped
+  between its fence and its mark, and a fence that lands inside one export step already past that project's start;
+  the project's `AUDIT#delete` row at
+  the decision, its target naming the workspace (`delete_target`) and its key `project#{ws}#{id}`
+  (`shared/project_delete_record.py` `project_record_id`, through `shared/delete_audit.py` `scoped_record_id`, the one
+  form of a workspace delete's record id), so it never meets a deployment project's row of the same id; the review
+  links (`shared/document_share.py` `workspace_project_links`: the workspace's `WS#{ws}#DOCSHARE_IDS` registry and the
+  series' pointers; `delete_workspace_link`: each link's routing row `DOCSHARE#{id}` released only while it names the
+  workspace, `shared/ws_repo.py` `release_share_route`, then its row, its pointer and its registry row last, through
+  the workspace's view), each recorded first; the comment threads of every series its documents name or its partition
+  lists (`shared/comment_series_delete.py` `workspace_series_ids`, `delete_workspace_series`: the record
+  `comment_series#{ws}#{project}#{series}`, the `WS#{ws}#DCOMMENTS#…` partition, the `COMMENT_SERIES#` listing row
+  last; a listing not shaped like a series id is not followed); the partition sweep; the objects under `ws/{ws}/`
+  (`_sweep_project_objects`: prototypes, product documents, the avatars it owns); its voice sessions' rows
+  (`_delete_workspace_session_rows`, below); the rows; the version partition; the
+  job rows in voc-jobs under `WS#{ws}#PROJECT#{id}` (`_delete_project_job_rows`, where 3h-S8 keeps them); then the
+  tombstone. A run another run finished meanwhile writes nothing (`_record_a_finished_delete`,
+  `record_missing_workspace_project_delete`: the deterministic key alone, since no workspace project's delete ran
+  before).
+- **Kept in a workspace**, as the deployment keeps its registry row: the tombstoned `META`, the id's claim
+  (`PROJECT_ID#{id}`) and the workspace's registry row (`WS#{ws}#PROJECT_IDS`, marked `deleted_at`, as
+  docs/multi-workspace.md's 3g rule has said since 7.39.00), so the id stays the workspace's, the export and the
+  adoption roll-up skip the project, and the workspace's own delete still finds it and releases both
+  (`shared/project_keys.py` `project_partitions`). A failure between the mark and the project's audit row leaves the
+  project hidden from exports until a retry, which writes the row with the resumed reason
+  (`RESUMED_DELETE_RECORD_REASON`), as a failure between the fence and the audit row already did. The participant
+  lists' links in voc-participants stay, as the deployment's do.
+- **Its voice sessions' rows** (since 7.295.00 a workspace's session row, `VOICE#{session}` / `SESSION` in the one
+  deployment-wide partition family, names its workspace, `workspace_id`; its pointer is in the project's partition):
+  each row a pointer names goes before the pointers (`_delete_workspace_session_rows`, from `session_keys_of_pointers`
+  as the deployment's delete reads them), one conditional DeleteItem each, only while the row names this workspace
+  and this project: a deployment's row (no `workspace_id`), another workspace's or another project's stays, whatever
+  a pointer says; the pointers go with the partition. The scratch files expire on their own, as the deployment's do.
+- **Its room votes, on its own board only** (7.301.00's): `api_delete_project` closes the open votes of the
+  project's rows on the request's scope's board (`shared/voting_session_close.py` `close_project_sessions`, its
+  `workspace` the same scope the delete takes), so the deployment's board of the same project id keeps its votes,
+  as a workspace row's delete does since 7.301.00. **IAM:** the projects role's voc-aggregates DeleteItem, held to
+  `PRIORITIZATION` and `VOTING_SESSION_ROW`, now also reaches one workspace's (`WS#{one id}#PRIORITIZATION`,
+  `WS#{one id}#VOTING_SESSION_ROW`, `lib/stacks/api-projects-lambda.ts`, pinned in
+  `lib/customer-data-deletes.test.ts`): without it the close's pointer delete was refused (logged, the vote closed,
+  the pointer left until the hard delete), and so was 7.301.00's workspace row delete, the same gap on the tip.
+  The template's hash moves: `lib/test-support/baseline.json` is regenerated at landing.
+- **The gate** (`shared/project_gate.py` `require_project_level`): `DELETE /projects/{id}` needs `manage`, the
+  project's owner or, in a workspace, its admin (`shared/project_access.py`), unchanged. New: in a workspace the
+  project's own delete reaches a delete that began and stopped (status exactly `deleting`, `reach_a_stopped_delete`),
+  so its owner or the workspace's admin resumes it through the route, its one record keeping who decided it; anyone
+  else gets the tombstone's 404 (never a 403), and a finished delete (`deleted`) stays the 404 for everyone. Before, a
+  stopped workspace delete could be finished only by the workspace's own hard delete. The deployment's path (its
+  admins reach a stopped or finished delete, 7.198.00 and 7.199.00) is unchanged.
+- **A workspace's comment thread checks its project's fence** (`shared/document_comments.py` `put_thread`): put in a
+  scoped transaction (`transact_project_writes` through the workspace's view) with the check of its project's `META`
+  that the deployment's has had since 7.200.00 (`NO_DELETE_BEGUN`), so a thread put once the delete began is refused
+  (the project's 404) and never outlives its series' delete. Its series' listing moved into the same transaction
+  (`listed_series_entry`, replacing `list_series`'s put of its own: an Update that creates the row and never moves a
+  listed row's `listed_at`), so a refused thread lists nothing and a late thread never recreates a deleted series.
+  A comment-id collision on a workspace thread is now a `TransactionCanceledException` (it was a conditional check's
+  failure); no caller catches either, so it stays a 500, as the deployment's has been since 7.200.00.
+- **A refused avatar read is said** (`shared/avatar.py` `read_avatar_owner`, `AvatarOwner`; `avatar_object_owner`
+  reads through it, unchanged): a HEAD the bucket refuses (403) still reads as owner unknown and the object is kept,
+  but the delete counts and logs it (`_owned_avatar_keys`: "Some avatar objects could not be read (access denied)
+  and were kept", `refused_object_count`), in the deployment's delete too.
+- With no workspace every request is the one sent before: the same keys, records (`project#{id}`, targets naming no
+  workspace), links, series, objects and jobs. `deployment_project_links`, `delete_deployment_link` and
+  `delete_deployment_series` keep their signatures: `deployment_project_links` and `workspace_project_links` share
+  one private body (`_project_links`), `delete_deployment_link` shares only `_delete_pointer` with
+  `delete_workspace_link`, and the two series deletes share `_delete_series`.
+- **Scale** (tenet 7's cost and the load model's whole-partition reads and hot keys). A workspace project's delete
+  reads its workspace's whole `WS#{ws}#DOCSHARE_IDS` partition with a filter on the project, as the deployment's reads its deployment-wide `DOCSHARE_IDS`: one strongly consistent, paged Query per
+  delete, bounded by the workspace's links (a whole-partition read, smaller than the deployment's, which it no
+  longer touches); one more UpdateItem (the registry's mark). Its room votes' close reads its workspace's whole
+  `WS#{ws}#PRIORITIZATION` partition (one consistent, paged Query, capped at 5000 items, the read the deployment's
+  delete does on its own board; smaller than it). A workspace's comment thread is now a TransactWriteItems
+  of three items (its project's META checked, its series' listing, the thread), two for a thread whose series this
+  request already listed, as the deployment's has been since 7.200.00: about twice the write units of the single
+  put it replaces, the listing row written on every thread (an Update that keeps its time), and threads of one
+  project put at the same moment conflict on its META, each retried up to `CONFLICT_TRIES` (3) times. No new hot key
+  beyond the project's own META, which the deployment's threads already share.
+- **The workspace sweeps keep the raw `batch_writer`** rather than the workspace view's `batch_delete`: every key
+  they delete comes from a strongly consistent Query of one of the workspace's own partitions (`WS#{ws}#…`, the
+  partition named from the request's scope), so the view's per-key check would refuse nothing, and one sweep path
+  for both scopes keeps the deployment's requests as they were; the raw-access counts do not move. The registry's
+  mark is a raw `update_item` too, on a key that is always `WS#{ws}#…` (`project_registry_key` takes a workspace
+  only), like the fence's on the workspace's META; no ratchet counts either (a single-item call, and the key builder
+  is passed its scope, never a literal None).
+
+### Upgrade notes
+
+- Nothing to do with the projects' switch off (7.294.00's default): no workspace reaches the route. **Known, the
+  same grant as 7.299.00's Open, for 3h-S7**: the projects role's `grantWorkspaceObjects` gives
+  `s3:ListBucket` and `ListBucketVersions` on the whole bucket, so a workspace delete's listings succeed, and its
+  `GetObject`, `DeleteObject` and `DeleteObjectVersion` reach one workspace id's product documents and, since
+  7.304.00 (3h-S6, `WORKSPACE_AVATAR_OBJECTS`), its avatars, so the delete reads and removes the avatars it owns;
+  there is still no `ws/{id}/prototypes/*` grant (at 0d60b9682 too). A workspace's prototypes then come back
+  `AccessDenied` in `delete_objects`' errors (counted and logged; the delete goes on): the delete finishes and leaves
+  them behind, harmless until S7 writes that prefix and grants it (noted beside the grant,
+  `lib/stacks/api-projects-lambda.ts`; no IAM change here). A refused avatar HEAD is still counted and logged, should
+  a grant ever be missing.
+  7.299.00's one prototype's delete (`_delete_prototype_html`, one HTML object, every version) and this project's
+  delete (`_sweep_project_objects`, the project's whole `ws/{ws}/prototypes/{id}/` prefix) do not overlap in code:
+  a project delete removes what its prototypes' own deletes left, and both wait for the same grant.
+
+### Tests
+
+- `lambda/api/test/test_deletes_workspace.py` (the moto world with `RESOLVE` on): `ROUTES` gains the project's delete,
+  so the three refusal cases run for it too (outsiders' 404 before any read, B's member the missing project's 404, A's
+  viewer the 403). New:
+  - A's admin deletes A's project, seeded under the same id in B and in the deployment: A's META is a tombstone, A's
+    registry row and the id's claim stay, everything else of A's goes (partition, versions, thread, link and its
+    routing and registry rows, series listing, jobs, prototype, product document and avatar objects), B's and the
+    deployment's are untouched, and the three records (`project`, `review_link`, `comment_series`) name A;
+  - A's record never meets the deployment's `project#{id}` of the same id;
+  - the retry of the finished delete answers the 404 and writes nothing, and the room votes are closed once, on A's
+    own board (`close_project_sessions` named A's scope; the seam-off case asserts the deployment's, None);
+  - Ed (A's editor, not the owner) is refused 403, while A's admin deletes Ed's project;
+  - a stopped delete (stopped in its objects' sweep) reads deleted in the registry already (`registry_page`), is a 404
+    to an editor of the project on the delete and on a read (and a read is a 404 to its owner too), is resumed by Ed,
+    its owner, or by A's admin (`[owner]`, `[admin]`), finishes with one record keeping Ed as who decided it, and is
+    the 404 once finished, its registry mark still the first run's (`if_not_exists`, equal to META's start); the
+    main case also asserts the registry's mark (the fence's time) and the export's walk; the gate case asserts that a
+    delete of a project with no registry row makes none (`attribute_exists`);
+  - A's voice session row for A's project goes with its pointer; a deployment row (no workspace), B's and another
+    of A's projects' rows that A's pointers name stay, and every pointer goes;
+  - a `COMMENT_SERIES#` listing not shaped like a series id and a registered link whose routing row names B are not
+    followed (the comment partition and the routing row stay; A's rows go);
+  - with the seam off the delete is the deployment's whatever the header names (a pin).
+- `shared/test/test_project_gate.py`, the gate's new branch: a deployment owner on a `deleting` deployment project is
+  still refused; a workspace route that does not reach a stopped delete answers it 404; the owner and the workspace's
+  admin resume; a member below `manage` gets the 404, not a 403; a `deleted` one stays a 404 for the admin; an
+  elevated platform admin's resume asks for its elevation's audit.
+- `test_project_delete_finished_race.py`, in a workspace: a retry that finds the delete finished writes nothing; one
+  whose finished delete lost its row writes the one late row under `project#{ws}#{id}`, naming the workspace, with the
+  delete's own time (a deployment row of the same id does not stand in).
+- `shared/test/test_project_delete_record.py`: `project_record_id`; `record_missing_workspace_project_delete` writes
+  once, then answers False, its `deleted_at` the META's or `unknown`.
+- `shared/test/test_document_comments_workspace.py`: a workspace thread after its project's delete began is refused and
+  writes nothing (no thread, no listing); B's live project of the same id takes its thread.
+- `shared/test/test_avatar_mutation.py` (`read_avatar_owner`: a 403 or `AccessDenied` is refused, a 404 is not) and
+  `api/test/test_projects_mutation_1_1265.py` (a refused HEAD is kept and counted in one warning; the two owner cases
+  patch `read_avatar_owner` now).
+- `shared/test/test_comment_series_listed.py`: the thread writer lists its series through `listed_series_entry`.
+- Red on 0d60b9682 at their own assertions, where the route is refused in a workspace (7.294.00's 409 for a route
+  not per workspace yet): `test_every_threaded_delete_route_has_its_isolation_case` (`DELETE_ROUTES` lacks the
+  route); `test_another_workspaces_member_gets_a_missing_projects_404_for_a_delete[project]` and
+  `test_a_workspace_viewer_deletes_nothing[project]` (the 404 and the 403); the eight new workspace cases in that file
+  (the stopped delete's two at the stop's 500, the route answering 409 first; the others at the route's first
+  answer); and
+  `test_project_routes_workspace.py` `test_every_route_is_threaded_or_waits_for_a_named_slice` (the `NOT_YET` slices
+  lose `3h-S4`); and `test_document_comments_workspace.py`'s thread fence case (the base's plain put lands, so its
+  `pytest.raises` fails). One id is registered per parametrized case: of the stopped-delete pair only `[admin]`
+  (`[owner]` is red the same way, at the same assertion). Failing on the base before an assertion, so not
+  registered as red: the two workspace race
+  cases (a `TypeError`: the base's delete takes no workspace), the record cases (an `ImportError` inside each case:
+  no `project_record_id`, `record_missing_workspace_project_delete`), the avatar cases (no `read_avatar_owner`; the two
+  owner cases of `test_projects_mutation_1_1265.py` patch it), and the gate's resume cases (the owner, the admin, the
+  elevated admin: the base's gate raises its 404). Pins, green on both: the outsiders' three `[project-…]` cases, the
+  seam-off case and the gate's four refusals (each kills a mutant of the new branch).
+- The delete's existing suites name the deployment (`workspace=None`) on every direct call of `delete_project`,
+  `_sweep_project_objects` and `_delete_project_job_rows` and in their mocks' expected calls:
+  `test_avatar_versioned_keys.py`, `test_persona_save_project_deleted_moto.py`, `test_project_delete_audit_row.py`,
+  `test_project_delete_finished_race.py`, `test_project_delete_lifecycle_moto.py`,
+  `test_project_delete_review_links.py`, `test_project_delete_threads.py`, `test_projects.py`,
+  `test_projects_mutation_1266_2671.py`, `test_projects_mutation_1_1265.py`, `test_workspace_deletes_moto.py`,
+  `test_projects_handler.py`, `test_projects_handler_mutation_1_1007.py`.
+- The keyword guard's ratchet (`LITERAL_NONE`) lowers by 10 from 0d60b9682's: `api/projects.py` 9 to 2, and
+  `shared/comment_series_delete.py`'s 1 and `shared/document_comments.py`'s 2 leave the list; the raw-access counts:
+  `api/projects.py`'s project accessors 4 to 2 (the two object prefixes), and `shared/document_comments.py`'s one
+  leaves the list. The voice rows' deletes add none (single-item calls, their keys from `session_key`).
+- Their files changed, so the accepted entries of every test file named above (and of
+  `shared/test/test_project_workspace_keyword.py` and `shared/test/test_ws_raw_access.py`) that has one need
+  re-recording.
+
+**Follow-up, the workspace's hard delete:** 7.295.00's Open item (the workspace delete leaves its sessions' own
+rows) is closed for a project's delete only. `jobs/workspace_delete/` still reaches no `VOICE#` row: a workspace
+hard-deleted while its projects are live orphans their session rows (`VOICE#{session}`, deployment-wide, naming the
+deleted workspace), each answered by no route (no pointer is left) until a sweep of its own removes it.
+
+**Follow-up, for the migration's slices (M2, M3):** a deployment project whose delete stopped (`deleting`, its
+record `project#{id}` written) and that is moved into `default` and resumed there would write a second record,
+`project#{default}#{id}`: the copy should carry the record's key with it, or the resume look for the deployment's. And
+a session row the migration leaves without a `workspace_id` (its pointer copied into default, as
+`shared/voice_sessions.py` `session_row` allows) is not deleted by its default project's delete: the copy should name
+default on the row.
+
+**What it is not:** no change to who may delete a project, to the deployment's delete, or to the workspace's own hard
+delete (`jobs/workspace_delete/`); the id's claim is not released (the workspace's delete releases it); no change to
+the room votes (a workspace's are 7.301.00's; the delete closes its own board's, as before for the deployment's); one
+IAM change, the workspace's Prioritization rows and vote pointer in the projects role's aggregates delete (above);
+the missing prototypes grant is named above, for S7.
+
+Tenets touched: D8, D4, D5, 4, 6, 7 (TENETS.md).
+
 ## [7.323.00] - 2026-12-05
 
 Company context per workspace, two follow-ups of part 2b (no behaviour change with the projects' switch off): a

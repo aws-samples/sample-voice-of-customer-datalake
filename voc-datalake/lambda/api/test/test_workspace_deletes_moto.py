@@ -148,7 +148,7 @@ class TestProjectDelete:
         world.put_versions(f'projects/{P}/product_docs/x/raw.pdf')
         world.put_versions('prototypes/proj-10/keep.html')
 
-        delete_project(P, actor=ACTOR)
+        delete_project(P, workspace=None, actor=ACTOR)
 
         assert world.versions() == ['prototypes/proj-10/keep.html'] * 2
         assert [(a['kind'], a['actor']) for a in world.audit()] == [('project', ACTOR)]

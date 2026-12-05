@@ -21007,6 +21007,143 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.324.00",
+      "aliases": [
+        "7.324.0"
+      ],
+      "title": "A project's delete takes its workspace through 7.103.00's seam (slice 3h-S4 part 2 of docs/multi-workspace.md's project plan, the last of 3h-S4; no behaviour change with the projects' switch off, 7.2…",
+      "source": {
+        "changelog": "7.324.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_deletes_workspace.py::test_every_threaded_delete_route_has_its_isolation_case",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "099986136b7a7a4261de0207c8efb5cdd0f4c9355e18a96e922ecd9dc01f482f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_deletes_workspace.py::test_another_workspaces_member_gets_a_missing_projects_404_for_a_delete[project]",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "099986136b7a7a4261de0207c8efb5cdd0f4c9355e18a96e922ecd9dc01f482f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_workspace_viewer_deletes_nothing[project]",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "099986136b7a7a4261de0207c8efb5cdd0f4c9355e18a96e922ecd9dc01f482f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_workspace_projects_delete_removes_its_workspaces_rows_objects_links_threads_and_jobs_only",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "099986136b7a7a4261de0207c8efb5cdd0f4c9355e18a96e922ecd9dc01f482f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_workspace_projects_record_never_meets_the_deployments_of_the_same_id",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "099986136b7a7a4261de0207c8efb5cdd0f4c9355e18a96e922ecd9dc01f482f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_deletes_workspace.py::test_the_retry_of_a_finished_workspace_delete_writes_nothing_and_answers_the_404",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "099986136b7a7a4261de0207c8efb5cdd0f4c9355e18a96e922ecd9dc01f482f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_deletes_workspace.py::test_only_the_projects_owner_or_the_workspaces_admin_deletes_it",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "099986136b7a7a4261de0207c8efb5cdd0f4c9355e18a96e922ecd9dc01f482f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_stopped_workspace_delete_is_resumed_by_its_owner_or_the_workspaces_admin_keeping_its_first_actor[admin]",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "099986136b7a7a4261de0207c8efb5cdd0f4c9355e18a96e922ecd9dc01f482f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_workspace_projects_delete_removes_its_own_voice_session_rows_only",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "099986136b7a7a4261de0207c8efb5cdd0f4c9355e18a96e922ecd9dc01f482f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_deletes_workspace.py::test_a_workspace_delete_never_follows_a_row_that_names_another_scope",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "099986136b7a7a4261de0207c8efb5cdd0f4c9355e18a96e922ecd9dc01f482f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_routes_workspace.py::test_every_route_is_threaded_or_waits_for_a_named_slice",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "1711c7ead4833e6ef03fb90a5696cf95c2ab6a6686f4307924525ff07646a74e",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_document_comments_workspace.py::test_a_workspace_thread_after_its_projects_delete_began_is_refused_and_lists_nothing",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "4ebac6b02bce0571e412ad2e7fe5e43f332697d79cde9f19a28dafe57be535e3",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

@@ -28,13 +28,16 @@ Per workspace since 7.37.00 (docs/multi-workspace.md, the project plan, 3e; the 
 write takes a keyword-only ``workspace``. Without one each request is the one sent before, on the table itself. In
 one, the thread is ``WS#{ws}#DCOMMENTS#{project}#{series}`` (shared/project_keys.py ``comments_pk``), every call goes
 through the workspace layer (shared/ingest_tables.py ``ScopedUpdates``, shared/scoped_query.py ``iter_partition``),
-and a new thread first lists its series in the project's own partition (``comment_series_key``, put if absent), so
+and a new thread lists its series in the project's own partition (``comment_series_key``, created if absent), so
 the hard delete finds the comment partition from the project. Since 7.48.00 (3g-d) a deployment's new thread first
 lists its series in the deployment's series registry (``COMMENT_SERIES_IDS``: an eventually consistent read of its
 row, then a put if absent only when it is not there), so an erasure by email finds every comment partition by a
 Query; that read, and the put for a series' first thread, are what a deployment's thread adds. Since 7.200.00 a
 deployment's thread is put in a transaction that first checks its project has no delete begun (``put_thread``), so a
 project's delete (shared/comment_series_delete.py), which removes its series' rows, never leaves a thread unlisted.
+Since 3h-S4 part 2 a workspace's thread is put the same way, in a scoped transaction that checks its project's
+``META`` in the workspace, and lists its series in that same transaction (``listed_series_entry``), so a thread put
+after its project's delete began neither lands nor lists its series again.
 """
 from __future__ import annotations
 
@@ -51,7 +54,7 @@ from botocore.exceptions import ClientError
 from shared.aws import TRANSACTION_CONFLICT, cancellation_codes, cancelled_by_condition, is_conditional_check_failure
 from shared.dynamo_values import plain
 from shared.exceptions import ConflictError, NotFoundError, ValidationError
-from shared.ingest_tables import ScopedUpdates, scoped_calls
+from shared.ingest_tables import scoped_calls
 from shared.project_keys import comment_series_item, comments_pk, deployment_series_item
 from shared.project_writes import (
     PROJECT_WRITABLE_ATTRIBUTE_NAMES,
@@ -81,14 +84,16 @@ MAX_CONTEXT_CHARS: Final = 64
 MAX_HEADING_CHARS: Final = 200
 MAX_NAME_CHARS: Final = 120
 MAX_THREADS_LISTED: Final = 500
-#: Where a deployment thread's put transaction checks its project (first, then the put).
+#: Where a thread's put transaction checks its project (first, then a workspace's series listing, then the put; the
+#: deployment's since 7.200.00, a workspace's since 3h-S4 part 2).
 PROJECT_CHECK_INDEX: Final = 0
-#: How often a deployment thread's put is tried when its transaction meets another write of the project's META
-#: (``TRANSACTION_CONFLICT``: nothing written; botocore does not retry it).
+#: How often a thread's put is tried when its transaction meets another write of the project's META
+#: (``TRANSACTION_CONFLICT``: nothing written; botocore does not retry it), in either scope.
 CONFLICT_TRIES: Final = 3
-#: A deployment thread's project check (7.200.00): no delete has begun on it (its fence, ``deletion_started_at``, and
-#: neither terminal status: shared/project_writes.py's writable condition without its "META exists" part, so the
-#: check is the delete's fence alone, whatever else answers for a missing project).
+#: A thread's project check (the deployment's since 7.200.00, a workspace's since 3h-S4 part 2, on its scope's META):
+#: no delete has begun on it (its fence, ``deletion_started_at``, and neither terminal status:
+#: shared/project_writes.py's writable condition without its "META exists" part, so the check is the delete's fence
+#: alone, whatever else answers for a missing project).
 NO_DELETE_BEGUN: Final = ('attribute_not_exists(#deleting) AND (attribute_not_exists(#status) OR '
                           '(#status <> :deleting_status AND #status <> :deleted_status))')
 COMMENT_NOT_FOUND: Final = 'Comment not found'
@@ -115,15 +120,16 @@ def comment_key(project_id: str, series_id: str, comment_id: str, *,
     return {'pk': comments_pk(project_id, series_id, workspace=workspace), 'sk': f'{COMMENT_SK_PREFIX}{comment_id}'}
 
 
-def list_series(table: Any, project_id: str, series_id: str, *, workspace: WorkspaceScope) -> None:
-    """List the series among the project's commented ones (``comment_series_item``, put if absent: a thread never
-    rewrites a listed series' row), before its comment partition gets a row; a workspace's only."""
+def listed_series_entry(table_name: str, project_id: str, series_id: str, *,
+                        workspace: WorkspaceScope) -> dict[str, Any]:
+    """The transaction entry that lists the series among the project's commented ones (``comment_series_item``'s
+    row), a workspace's only: an Update that creates the row if absent and never moves a listed row's ``listed_at``
+    (a thread never rewrites a listed series' row). Since 3h-S4 part 2 it is in the thread's own transaction, beside
+    its project's fence check, so a refused thread lists nothing (before, a put of its own came first)."""
     item = comment_series_item(project_id, series_id, now_iso(), workspace=workspace)
-    try:
-        ScopedUpdates(workspace, table).put_item(Item=item, ConditionExpression='attribute_not_exists(pk)')
-    except ClientError as error:
-        if not is_conditional_check_failure(error):
-            raise
+    return {'Update': {'TableName': table_name, 'Key': {'pk': item['pk'], 'sk': item['sk']},
+                       'UpdateExpression': 'SET series_id = :series, listed_at = if_not_exists(listed_at, :at)',
+                       'ExpressionAttributeValues': {':series': series_id, ':at': item['listed_at']}}}
 
 
 def new_comment_id(now: datetime | None = None) -> str:
@@ -247,41 +253,40 @@ def list_deployment_series(table: Any, project_id: str, series_id: str) -> None:
 
 def put_thread(table: Any, item: Mapping[str, Any], *, workspace: WorkspaceScope | None,
                series_listed: bool = False) -> None:
-    """Write a new thread (``thread_item``, of the same scope). Its series is listed first, in a workspace in the
-    project's partition (``list_series``), the deployment's in its series registry (``list_deployment_series``, since
-    7.48.00), unless the caller listed it in this same request already (``series_listed``: a persona review files many
-    threads of one series), and a thread whose partition is not its series' is refused (``OutOfScopeError``) before
-    anything is written, so the list names every partition a thread is in."""
+    """Write a new thread (``thread_item``, of the same scope). Its series is listed, in a workspace in the project's
+    partition within the thread's own transaction (``listed_series_entry``, since 3h-S4 part 2), the deployment's in
+    its series registry first (``list_deployment_series``, since 7.48.00), unless the caller listed it in this same
+    request already (``series_listed``: a persona review files many threads of one series), and a thread whose
+    partition is not its series' is refused (``OutOfScopeError``) before anything is written, so the list names every
+    partition a thread is in."""
     project_id, series_id = str(item.get('project_id') or ''), str(item.get('series_id') or '')
     if not project_id or not series_id or item.get('pk') != comments_pk(project_id, series_id, workspace=workspace):
         raise OutOfScopeError("a thread is written in its own series' partition")
-    if not series_listed:
-        if workspace is None:
-            list_deployment_series(table, project_id, series_id)
-        else:
-            list_series(table, project_id, series_id, workspace=workspace)
-    if workspace is not None:
-        scoped_calls(table, workspace).put_item(Item=dict(item), ConditionExpression='attribute_not_exists(sk)')
-        return
-    # A deployment's thread only while its project is live (7.200.00): the put and a check of the project's META
-    # (no delete fence) in one transaction. A project's delete sets the fence before it reads the series' partition
+    if not series_listed and workspace is None:
+        list_deployment_series(table, project_id, series_id)
+    # A thread only while its project is live (the deployment's since 7.200.00, a workspace's since 3h-S4 part 2): the
+    # put and a check of the project's META (no delete fence) in one transaction, a workspace's through its view
+    # (``transact_project_writes``), with its series' listing (``listed_series_entry``).
+    # A project's delete sets the fence before it reads the series' partition
     # and removes its registry row, so a thread committed before is seen and deleted, and one after is refused here:
     # never a thread no registry row lists. A missing META is not refused here on purpose (the fence alone: a route's
     # gate answers for a missing project; the sweep of older deletes puts a tombstone META first,
     # scripts/projects/sweep_deleted_project_reviews.py ``fence``). A refused first thread may have listed its series
     # just before (an empty partition named: an erasure reads nothing there, and the sweep removes the row).
-    meta_key = project_meta_key(project_id, workspace=None)  # deployment: a workspace's thread returned above
+    table_name = projects_table_name(table)
     entries = [
-        {'ConditionCheck': {'TableName': projects_table_name(table), 'Key': meta_key,
+        {'ConditionCheck': {'TableName': table_name, 'Key': project_meta_key(project_id, workspace=workspace),
                             'ConditionExpression': NO_DELETE_BEGUN,
                             'ExpressionAttributeNames': dict(PROJECT_WRITABLE_ATTRIBUTE_NAMES),
                             'ExpressionAttributeValues': dict(PROJECT_WRITABLE_ATTRIBUTE_VALUES)}},
-        {'Put': {'TableName': projects_table_name(table), 'Item': dict(item),
-                 'ConditionExpression': 'attribute_not_exists(sk)'}},
     ]
+    if workspace is not None and not series_listed:
+        entries.append(listed_series_entry(table_name, project_id, series_id, workspace=workspace))
+    entries.append({'Put': {'TableName': table_name, 'Item': dict(item),
+                            'ConditionExpression': 'attribute_not_exists(sk)'}})
     for attempt in range(1, CONFLICT_TRIES + 1):
         try:
-            transact_project_writes(table, entries, workspace=None)  # deployment: a workspace's returned above
+            transact_project_writes(table, entries, workspace=workspace)
         except ClientError as error:
             if cancelled_by_condition(error, PROJECT_CHECK_INDEX):
                 raise NotFoundError('Project not found') from error
