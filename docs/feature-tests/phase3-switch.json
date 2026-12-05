@@ -20272,6 +20272,22 @@
         "reviewed_by": "voc-eval/229",
         "reviewed_at": "7b9add4b5"
       }
+    },
+    {
+      "id": "7.317.00",
+      "aliases": [
+        "7.317.0"
+      ],
+      "title": "The migration's dry run (docs/multi-workspace.md, \"Counts, digests and checkpoints\"): a precondition the design names that M1 neither checked nor declared, now declared.",
+      "source": {
+        "changelog": "7.317.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

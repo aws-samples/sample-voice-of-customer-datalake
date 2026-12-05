@@ -143,6 +143,10 @@ DECLARED: Final = (
     (6, 'import_files_waiting', ("the import bucket's trigger watches suffixes and an ingested file stays where it "
                                  'was put, so a file waiting cannot be told from one ingested: the import records '
                                  'what it took first')),
+    (0, 'stream_consumers_skip', ("no stream consumer skips the migration's own writes yet (an item whose new image "
+                                  "carries a migrated_at its old image does not: the design's \"Counts, digests and "
+                                  "checkpoints\"), so M2's copy would wake them, the agents' new-review triggers "
+                                  "among them: the slice that teaches the consumers, M2's work item")),
 )
 #: The parts of M1 not built yet, by precondition (0: M1's own counts), each refusing as not checked: none since
 #: M1b-3 built the last six (kept, so a later part of M1 can name itself here first).

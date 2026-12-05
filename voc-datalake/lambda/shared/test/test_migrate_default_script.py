@@ -415,7 +415,7 @@ def test_today_it_refuses_on_every_precondition_it_cannot_check_yet_each_named(s
     failed = [check['name'] for check in report['checks'] if not check['passed']]
     assert failed == [name for _number, name, _why in script.DECLARED] + [name for _n, name in script.NOT_BUILT]
     assert {check['precondition'] for check in report['checks'] if check['name'] in
-            {name for _n, name, _w in script.DECLARED}} == {2, 3, 6}
+            {name for _n, name, _w in script.DECLARED}} == {0, 2, 3, 6}
     assert _check(report, 'migration_lock')['passed'] is True  # 7: built, and free here (7.316.00)
     assert _check(report, 'erasure_migrating')['passed'] is True  # 8: judged from the checkout since 7.315.00
     # M1b-3 built the last six parts of M1: nothing of it is left refusing as not checked.
@@ -613,7 +613,19 @@ def test_each_declared_blocker_is_still_unbuilt(script):
     from shared import project_request_scope
 
     assert {name for _number, name, _why in script.DECLARED} == {
-        'family_forms', 's12a', 'scheduled_ingestor_runs', 'scheduled_job_runs', 'import_files_waiting'}
+        'family_forms', 's12a', 'scheduled_ingestor_runs', 'scheduled_job_runs', 'import_files_waiting',
+        'stream_consumers_skip'}
+    # 0: no stream consumer reads the migration's write marker yet (the slice that teaches each one removes this).
+    # The one DynamoDB stream consumer is the aggregator (lib/stacks/processing-stack-consolidated.ts); the agents'
+    # new-review triggers read on a schedule (agents/heartbeat): both are Python under lambda/. The TypeScript
+    # Lambdas (lambda/stream/src, the chat stream) are read too, so a consumer added there cannot slip past.
+    python = [path for root in ('lambda', 'plugins') for path in (repo_root() / root).rglob('*.py')
+              if not {'test', 'tests'} & set(path.relative_to(repo_root()).parts)]
+    typescript = [path for path in (repo_root() / 'lambda' / 'stream' / 'src').rglob('*.ts')
+                  if not path.name.endswith('.test.ts')]
+    assert len(python) > 500
+    assert len(typescript) > 100  # both scans read real sources, never an empty folder
+    assert [path for path in [*python, *typescript] if 'migrated_at' in path.read_text('utf-8')] == []
     # 6: a scheduled job's run under way is unseen, and safe only while no schedule has a deployment skip (each one
     # on refuses): the slice that adds the first skip must give these runs a reader and remove the entry.
     assert not script.quiet.SCHEDULE_SKIPS

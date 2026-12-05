@@ -18,6 +18,25 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.317.00] - 2026-12-05
+
+The migration's dry run (docs/multi-workspace.md, "Counts, digests and checkpoints"): **a precondition the design names
+that M1 neither checked nor declared, now declared.**
+
+### Changed
+
+- `voc-datalake/scripts/workspaces/migrate_default.py` declares `stream_consumers_skip` (refusing): the design has M1
+  refuse while a stream consumer does not skip the migration's own writes (an item whose new image carries a
+  `migrated_at` its old image does not), so M2's copy wakes no consumer, the agents' new-review triggers among them;
+  no consumer does yet. Before, M1 could have come to pass with this unmet. The slice that teaches the consumers
+  (M2's work item) turns it into a check.
+
+### Tests
+
+- `test_each_declared_blocker_is_still_unbuilt` holds the entry to the code: no Lambda or plugin Python and no
+  TypeScript Lambda source reads `migrated_at` yet (the one DynamoDB stream consumer is the aggregator; the agents'
+  new-review triggers read on a schedule; both scans counted, so neither passes on an empty folder).
+
 ## [7.316.00] - 2026-12-05
 
 Precondition 7 of the migration into `default` (docs/multi-workspace.md, addition 1): **the migration lock**, a lock of
