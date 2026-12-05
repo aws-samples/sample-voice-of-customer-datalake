@@ -1,0 +1,236 @@
+"""3h-M2d, the copy's engine (docs/multi-workspace.md, "Counts, digests and checkpoints"): a step's families of the
+deployment's scope copied into ``default``'s keys, page by page, resumable, checked by count and by keyed digest.
+The steps in scripts/workspaces/migrate_copy.py call it; this module holds the decisions, every store injected.
+
+- **Rewrite** (``copied_item``): the walked table's partition attributes (``TABLE_PARTITION_ATTRIBUTES``: in
+  voc-aggregates ``pk`` and ``metric_type``; never another table's, such as voc-watermarks' ``source``, which in
+  voc-aggregates is plain data) under default's prefix (``WS#{d}#…``, shared/scoped_keys.py ``scoped_pk``); the sort
+  key and every other attribute as they are; then the migration's own two: ``migrated_from`` (the source item's
+  keys) and ``migrated_at`` (shared/migration_writes.py ``MIGRATED_AT``, the stream consumers' marker: the copy wakes
+  no consumer). A partition attribute already naming a workspace is refused (``ItemNamesWorkspace``).
+- **Writes** (``copy_page``): each item put only if its key is new, so a rerun writes nothing twice. A refused put is
+  compared with the item there, by the canonical form (``canonical``: the migration's two attributes left out):
+  equal is ``already``; the migration's own earlier copy of a source item that changed since (its ``migrated_from``
+  the same) is ``changed``, left as it is for M3's delta, which copies what changed since M2 (the deployment keeps
+  serving while M2 runs); anything else stops the family, named (``FamilyDiffers``), and the item there is never
+  overwritten (the design's "whose item it is").
+- **Digests** (``keyed_digest``): HMAC-SHA-256 under the migration's own data key (never a plain hash stored), over
+  the canonical form of the item default holds; one per item, kept in the page's digest records (``digest_records``:
+  one per page and family, packed bytes, a page at most ``SCAN_LIMIT`` items so one record fits DynamoDB's item),
+  written before the page's checkpoint, never printed or logged.
+- **Checkpoint** (``checkpoint_row``, ``resumed``): one row per table and step in default's control partition
+  (voc-workspaces ``WS#{d}`` / ``MIGRATION#{table}#{step}``): the Scan's cursor, each family's counts, the pages walked,
+  the release, when, and whether the walk is done; never the operator (the deployment's run record holds who ran
+  it). A run resumes from it; a page is redone whole (its puts are conditional, its digest records overwritten). The
+  row holds item keys (the cursor) and is secret: never printed.
+- **Counts** (``Counts``): read = copied + already + changed, per family, by construction; a family that stopped says
+  so, never a partial pass.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import sys
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from decimal import Decimal
+from pathlib import Path
+from typing import Any, Final
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))  # shared.*, as migrate_default.py puts it
+
+from shared.migration_writes import MIGRATED_AT
+from shared.ws_repo import WorkspaceScope
+
+#: The copied item's source keys (``{'pk': …, 'sk': …}``), beside ``migrated_at``; no digest reads either.
+MIGRATED_FROM: Final = 'migrated_from'
+MIGRATION_ATTRIBUTES: Final = (MIGRATED_FROM, MIGRATED_AT)
+#: Each walked table's partition attributes, the ones the copy rewrites (shared/ws_repo.py ``PARTITION_ATTRIBUTES``
+#: holds every table's at once: ``source`` is voc-watermarks' key and voc-aggregates' data). A table not listed is
+#: not copied yet (its slice lists it).
+TABLE_PARTITION_ATTRIBUTES: Final[Mapping[str, tuple[str, ...]]] = {'voc-aggregates': ('pk', 'metric_type')}
+#: The checkpoint row's sort key in default's control partition: ``MIGRATION#{table}#{step}``.
+CHECKPOINT_PREFIX: Final = 'MIGRATION#'
+#: The items one Scan page reads at most (``Limit``), so one page's digests of a family fit one record: 5,000 x 32
+#: bytes is 160 KB, far under DynamoDB's 400 KB item. One record per page and family, never split in parts, so a
+#: page redone overwrites its records exactly and leaves none behind.
+SCAN_LIMIT: Final = 5000
+DIGEST_BYTES: Final = 32
+
+
+class FamilyDiffers(Exception):
+    """A refused put found another item at default's key: the family stops, named, nothing overwritten."""
+
+    def __init__(self, family: str) -> None:
+        super().__init__(f'the family {family} holds a different item at a key the copy writes: stopped')
+        self.family = family
+
+
+class ItemNamesWorkspace(ValueError):
+    """An item of the deployment's scope whose partition attribute already names a workspace: never copied."""
+
+    def __init__(self, family: str) -> None:
+        super().__init__(f'an item of the family {family} names a workspace key: not copied')
+        self.family = family
+
+
+def default_prefix(ws: str) -> str:
+    """Default's key prefix, as the workspace layer builds every key of a scope (shared/ws_repo.py
+    ``WorkspaceScope.prefix``); ValueError for a text that is not a workspace id."""
+    return WorkspaceScope(ws).prefix
+
+
+def copied_item(item: Mapping[str, Any], table: str, family: str, ws: str, at: str) -> dict[str, Any]:
+    """The item as default holds it: each of ``table``'s partition attributes that is text under default's prefix,
+    every other attribute as it is (a copy's own two replaced), then the migration's two attributes."""
+    prefix, rewritten = default_prefix(ws), TABLE_PARTITION_ATTRIBUTES[table]
+    copied: dict[str, Any] = {}
+    for name, value in item.items():
+        if name in rewritten and isinstance(value, str):
+            if value.startswith('WS#'):
+                raise ItemNamesWorkspace(family)
+            copied[name] = prefix + value
+        else:
+            copied[name] = value
+    copied[MIGRATED_FROM] = {'pk': item['pk'], 'sk': item.get('sk', '')}
+    copied[MIGRATED_AT] = at
+    return copied
+
+
+def _typed(value: Any) -> Any:
+    """A DynamoDB value in a stable, typed JSON form (each value tagged by its type, as DynamoDB's own JSON is, so no
+    two different values share a form): exact numbers as text, sets sorted, binary as hex."""
+    if value is None:
+        return {'NULL': True}
+    if isinstance(value, bool):
+        return {'BOOL': value}
+    if isinstance(value, str):
+        return {'S': value}
+    if isinstance(value, (Decimal, int, float)):
+        return {'N': str(value)}
+    raw = getattr(value, 'value', value)  # boto3's Binary holds its bytes in ``value``
+    if isinstance(raw, (bytes, bytearray)):
+        return {'B': bytes(raw).hex()}
+    if isinstance(value, Mapping):
+        return {'M': {str(key): _typed(member) for key, member in value.items()}}
+    if isinstance(value, (set, frozenset)):
+        return {'SET': sorted((_typed(member) for member in value), key=lambda member: json.dumps(member, sort_keys=True))}
+    if isinstance(value, (list, tuple)):
+        return {'L': [_typed(member) for member in value]}
+    raise TypeError(f'a value of type {type(value).__name__} has no canonical form')
+
+
+def canonical(item: Mapping[str, Any]) -> str:
+    """The item's canonical JSON without the migration's attributes: what the compare and every digest read."""
+    kept = {name: _typed(value) for name, value in item.items() if name not in MIGRATION_ATTRIBUTES}
+    return json.dumps(kept, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+
+
+def keyed_digest(key: bytes, text: str) -> str:
+    """HMAC-SHA-256 of ``text`` under the migration's data key, hex. Never a plain hash stored (the design's rule)."""
+    if not key:
+        raise ValueError('a keyed digest needs the migration key')
+    return hmac.new(key, text.encode('utf-8'), hashlib.sha256).hexdigest()
+
+
+@dataclass
+class Counts:
+    """One family's counts so far: read, copied, already there (equal), changed since an earlier copy (left for M3's
+    delta), and the digests of the items default now holds, this page's."""
+
+    read: int = 0
+    copied: int = 0
+    already: int = 0
+    changed: int = 0
+    digests: list[str] = field(default_factory=list)
+
+    def as_row(self) -> dict[str, int]:
+        return {'read': self.read, 'copied': self.copied, 'already': self.already, 'changed': self.changed}
+
+
+def _ours(there: Mapping[str, Any], copied: Mapping[str, Any]) -> bool:
+    """Whether the item at default's key is the migration's own earlier copy of the same source item: nothing but
+    the migration writes default while it is ``migrating``, and its ``migrated_from`` names the same source keys."""
+    return there.get(MIGRATED_FROM) == copied[MIGRATED_FROM] and MIGRATED_AT in there
+
+
+def copy_page(items: Iterable[Mapping[str, Any]], table: str, family: str, ws: str, at: str, key: bytes,
+              counts: Counts, *, put_new: Callable[[Mapping[str, Any]], bool],
+              existing: Callable[[Mapping[str, Any]], Mapping[str, Any] | None]) -> None:
+    """Copy one page's items of ``family`` into default (``put_new``: a put only if the key is new, False when it is
+    taken; ``existing``: the item at default's key, read strongly consistent). FamilyDiffers when a taken key holds
+    anything but an equal item or the migration's own earlier copy. The counts and digests are added to ``counts``."""
+    for item in items:
+        counts.read += 1
+        copied = copied_item(item, table, family, ws, at)
+        if put_new(copied):
+            counts.copied += 1
+            counts.digests.append(keyed_digest(key, canonical(copied)))
+            continue
+        there = existing(copied)
+        if there is None:
+            raise FamilyDiffers(family)
+        if canonical(there) == canonical(copied):
+            counts.already += 1
+        elif _ours(there, copied):
+            counts.changed += 1  # the source changed after an earlier run copied it: M3's delta copies it again
+        else:
+            raise FamilyDiffers(family)
+        counts.digests.append(keyed_digest(key, canonical(there)))
+
+
+def checkpoint_key(ws: str, table: str, step: str) -> dict[str, str]:
+    return {'pk': f'WS#{ws}', 'sk': f'{CHECKPOINT_PREFIX}{table}#{step}'}
+
+
+def checkpoint_row(ws: str, table: str, step: str, families: Mapping[str, Counts], cursor: Mapping[str, Any] | None,
+                   *, pages: int, release: str, at: str) -> dict[str, Any]:
+    """The step's checkpoint: each family's counts, the pages walked, the Scan's next start (absent once the walk
+    ended: then ``done``), the release, when. No operator: who ran it is in the deployment's run record
+    (``MIGRATION#runs``), never on default's rows. Secret (the cursor holds item keys)."""
+    return {**checkpoint_key(ws, table, step), 'families': {name: counts.as_row() for name, counts in families.items()},
+            'pages': pages, 'release': release, 'at': at, 'done': cursor is None,
+            **({'cursor': dict(cursor)} if cursor else {})}
+
+
+@dataclass
+class Resumed:
+    """A checkpoint read back: each family's counts so far, the cursor to resume from, the pages walked, done."""
+
+    families: dict[str, Counts]
+    cursor: dict[str, Any] | None
+    pages: int
+    done: bool
+
+
+def resumed(row: Mapping[str, Any] | None, names: Sequence[str]) -> Resumed:
+    """``row`` (or none) as the walk resumes it; every count an int (DynamoDB answers numbers as Decimal)."""
+    found = (row or {}).get('families') or {}
+
+    def counted(name: str, field_name: str) -> int:
+        return int((found.get(name) or {}).get(field_name, 0))
+
+    families = {name: Counts(read=counted(name, 'read'), copied=counted(name, 'copied'),
+                             already=counted(name, 'already'), changed=counted(name, 'changed')) for name in names}
+    cursor = (row or {}).get('cursor')
+    return Resumed(families, dict(cursor) if cursor else None, int((row or {}).get('pages', 0)),
+                   bool((row or {}).get('done')))
+
+
+def digest_records(ws: str, table: str, step: str, page: int, families: Mapping[str, Counts]) -> list[dict[str, Any]]:
+    """A page's digest records, one per family of the step, an empty one too (``count`` 0): a page redone after its
+    rows of a family went overwrites that family's earlier record rather than leaving it.
+    ``MIGRATION#{table}#{step}#digests#{page}#{family}``, the digests packed as bytes (``DIGEST_BYTES`` each, in order)
+    and counted."""
+    base = checkpoint_key(ws, table, step)
+    return [{'pk': base['pk'], 'sk': f"{base['sk']}#digests#{page:06}#{name}", 'family': name,
+             'count': len(counts.digests), 'digests': b''.join(bytes.fromhex(digest) for digest in counts.digests)}
+            for name, counts in families.items()]
+
+
+def unpacked(record: Mapping[str, Any]) -> list[str]:
+    """A digest record's digests as hex, in order (boto3 answers its bytes as a Binary)."""
+    raw = record['digests']
+    packed = bytes(getattr(raw, 'value', raw))
+    return [packed[start:start + DIGEST_BYTES].hex() for start in range(0, len(packed), DIGEST_BYTES)]

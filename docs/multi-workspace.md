@@ -2400,6 +2400,53 @@ link's id.
   object's key under the prefix, its full-object SHA-256 and its headers' digest. M2 records every digest; M3
   records the final ones, which the
   rollback and the cleanup compare against.
+- **Built so far (M2d, 7.335.00): the copy's engine and its first family copy.**
+  - The engine is `scripts/workspaces/migration_copy.py`:
+    - `copied_item` rewrites the walked table's own partition attributes under `WS#{d}#` (in voc-aggregates `pk`
+      and `metric_type`; never `source`, which is voc-watermarks' key and voc-aggregates' data) and adds
+      `migrated_from` and `migrated_at`;
+    - `canonical` gives the compare's form: each value tagged by its type, as DynamoDB's JSON is, so no two
+      different values share one;
+    - `keyed_digest` gives an HMAC under the migration's key;
+    - `copy_page` puts each item only if its key is new, and compares a refused one:
+      - equal is `already`;
+      - the migration's own earlier copy of a source item that changed since is `changed`, left for M3's delta
+        (the deployment keeps serving while M2 runs, so a rerun meets such rows);
+      - anything else stops the family.
+
+      Read = copied + already + changed.
+    - the checkpoint and the digest records. A Scan page reads at most 5,000 items, so one page's digests of a
+      family fit one record, packed as bytes, about 160 KB. There is one record per page and family, an empty
+      one too, never split, so a page redone overwrites exactly its own records. The records are written before the page's
+      checkpoint, so a checkpoint never stands past digests that were lost.
+
+    Default's keys come from the workspace layer (`WorkspaceScope`), which also checks the id. The checkpoint
+    never names the operator: the deployment's run record (`MIGRATION#runs`) does, off default's rows. A dry
+    run whose walk does not end within `--max-pages` refuses by name (`page_cap`), never giving a part count.
+  - The first step is `scripts/workspaces/migrate_copy.py runs`: the runs, imports, circuits and learned methods of
+    voc-aggregates (`source_runs`, `scraper_runs`, `import_runs`, `circuits`, `web_review_methods`). Their keys move
+    by default's prefix alone. The step:
+    - refuses unless default is the migration's own and M1 is ready;
+    - without `--apply`, counts each family's rows;
+    - with `--apply`, under the lock, walks the table from its checkpoint in strongly consistent Scan pages, leaving
+      a workspace's `WS#ws_…` items out, and copies each page's rows of its families. It then writes the page's
+      digest records (`…#digests#{page}#{family}`), then the checkpoint, and renews the lock;
+    - is done when the walk ended (every family's counts balance by construction);
+    - on another item at default's key, stops the whole step there, naming the family (`family_differs`) and
+      overwriting nothing; the report's counts then include the stopped page's, which no checkpoint holds;
+    - when `--max-pages` runs out, ends `more_pages` and resumes from the checkpoint on its next run.
+
+    Nothing is deleted.
+  - **Two choices made here, against the text above:**
+    - **The data key is made at the first copy step, not at M1** (M1 writes nothing). KMS generates it under the
+      core stack's key (`VocKmsKey`), bound to an encryption context (`purpose` `voc-migration-digests`, default's
+      id), and it is kept only wrapped, at `WS#{d}` / `MIGRATION#key`.
+    - **One checkpoint per table and step**, not per family: one walk of the table copies all the step's families,
+      so a family's counts sit inside its step's row (`MIGRATION#{table}#{step}`).
+  - The checkpoint, its digest records and the key row are default's control rows in voc-workspaces. They are
+    secret, never printed, and for the cleanup or the discard to delete.
+  - Not yet: the per-partition digest compare against default read back (M3's verify reads the digest records), and
+    every other family, one slice each.
 - **Personal data (addition 1).** M1 and M2 count, per family, the rows holding a person's data: a review with an
   author or contact fields, a participant's address, a conversation, a personal memory, a member, a project's
   members map, a comment, a pin's reply, a form response, a token's owner.

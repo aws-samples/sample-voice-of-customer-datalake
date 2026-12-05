@@ -695,6 +695,16 @@ def user_pool(resources: Iterable[Mapping[str, Any]]) -> str | None:
     return _resource(resources, 'AWS::Cognito::UserPool', people.USER_POOL_LOGICAL_ID)
 
 
+#: The core stack's customer-managed key (lib/stacks/core-stack.ts ``new kms.Key(this, 'VocKmsKey', …)``): the copy's
+#: data key is generated under it (scripts/workspaces/migrate_copy.py, M2d).
+KMS_KEY_LOGICAL_ID: Final = 'VocKmsKey'
+
+
+def kms_key(resources: Iterable[Mapping[str, Any]]) -> str | None:
+    """The core stack's customer-managed key's id, or None."""
+    return _resource(resources, 'AWS::KMS::Key', KMS_KEY_LOGICAL_ID)
+
+
 def table_names(resources: Iterable[Mapping[str, Any]]) -> dict[str, str]:
     """Each table this part reads, by its logical id, exactly; raises SetupError when one is missing."""
     names: dict[str, str] = {}

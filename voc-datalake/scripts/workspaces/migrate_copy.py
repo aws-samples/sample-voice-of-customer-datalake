@@ -1,5 +1,6 @@
 """3h-M2, the copy into ``default`` (docs/multi-workspace.md, "The migration into `default` (3h-M0 to M4)", M2): its
-steps, run by an operator one at a time: ``create-default`` (M2b), then ``members`` (M2c).
+steps, run by an operator one at a time: ``create-default`` (M2b), then ``members`` (M2c), then the family copies
+(M2d, ``COPY_STEPS``: ``runs`` first; the copy's engine is migration_copy.py, beside this script).
 
 ``create-default`` makes ``default`` with status ``migrating`` (listed in the platform console, entered by nobody):
 its slug guard, ``META``, the listing row and its audit row, in one transaction (shared/platform_workspaces.py
@@ -52,7 +53,7 @@ operator: no sub, no name. Exit status as M1's: 0 done (or would be),
 1 refused (named), 2 an AWS error or a setup it cannot read (named).
 
 Usage (from voc-datalake/, a clean checkout of the deployed release):
-    .venv/bin/python scripts/workspaces/migrate_copy.py {create-default,members} [--apply] [--prefix PREFIX]
+    .venv/bin/python scripts/workspaces/migrate_copy.py {create-default,members,runs} [--apply] [--prefix PREFIX]
         [--report PATH]
 """
 from __future__ import annotations
@@ -69,9 +70,11 @@ from typing import Any, Final
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # migrate_default, beside this script
 
 import migrate_default as m1  # this folder, on the path just above (it puts lambda/ and S0's folder there too)
+import migration_copy as copier  # this folder too: the copy's engine (M2d)
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import migration_lock
+from shared.aws import is_conditional_check_failure
 from shared.exceptions import ConflictError, NotFoundError
 from shared.platform_workspaces import DEFAULT_WORKSPACE_NAME, MIGRATION_ACTOR, create_default
 from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG
@@ -84,7 +87,6 @@ from shared.workspace_members import (
 
 CREATE_DEFAULT: Final = 'create-default'
 MEMBERS: Final = 'members'
-STEPS: Final = (CREATE_DEFAULT, MEMBERS)
 #: The roles the deployment's groups give (migration_people.py ``GROUP_ROLES``), in the report's order.
 MEMBER_ROLES: Final = ('admin', 'editor')
 #: The member pass renews the lock after this many adds (each one an audit put, a read and a transaction, well
@@ -133,6 +135,20 @@ class Store:
     renew_lock: Callable[[str], None] = lambda _holder: None
     #: Record an applied step's run in the deployment (``record_run``): True when written.
     record_run: Callable[[str, Mapping[str, Any]], bool] = lambda _holder, _report: True
+    #: M2d: the migration's data key for default (``migration_key``: made on first use with ``create`` True), as
+    #: plaintext bytes held in this process only.
+    migration_key: Callable[[str, bool], bytes] = lambda _ws, _create: b''
+    #: One Scan page of a table's whole items (the deployment's and anything else: classified here) from a cursor,
+    #: and the next cursor (None at the end).
+    scan_page: Callable[[str, Mapping[str, Any] | None], tuple[list[dict[str, Any]], dict[str, Any] | None]] = (
+        lambda _table, _cursor: ([], None))
+    #: Default's table for a copy: a conditional put (False: the key is taken) and a strongly consistent read.
+    put_copy: Callable[[str, Mapping[str, Any]], bool] = lambda _table, _item: True
+    read_copy: Callable[[str, Mapping[str, Any]], Mapping[str, Any] | None] = lambda _table, _item: None
+    #: The step's checkpoint (voc-workspaces, default's control partition): read, and written after each page with
+    #: the page's digests beside it.
+    checkpoint: Callable[[Mapping[str, str]], Mapping[str, Any] | None] = lambda _key: None
+    put_checkpoint: Callable[[Mapping[str, Any], Sequence[Mapping[str, Any]]], None] = lambda _row, _records: None
 
 
 def own_default(store: Store) -> tuple[str | None, bool]:
@@ -225,7 +241,7 @@ def _under_lock(store: Store, holder: str, report: Callable[..., dict[str, Any]]
 MIGRATION_RUNS_PARTITION: Final = 'MIGRATION#runs'
 #: The report's fields the record keeps: what the step did, never a person's data (the counts hold none).
 RUN_FIELDS: Final = ('step', 'status', 'outcome', 'reason', 'error_code', 'workspace_id', 'created_at', 'members',
-                     'operator')
+                     'families', 'family', 'pages', 'operator')
 
 
 def run_record(holder: str, report: Mapping[str, Any], release: str, at: str) -> dict[str, Any]:
@@ -327,8 +343,122 @@ def _counts(outcomes: Mapping[str, Iterable[str]]) -> dict[str, dict[str, int]]:
     return {outcome: _by_role(roles) for outcome, roles in sorted(outcomes.items())}
 
 
+# ── M2d: the family copies ───────────────────────────────────────────────────
+
+#: Each copy step: the table it walks and the families it copies there (migration_families.py's names), all of whose
+#: keys move by default's prefix alone (no object key, no attribute to rewrite but the partition attributes).
+COPY_STEPS: Final[Mapping[str, tuple[str, tuple[str, ...]]]] = {
+    'runs': ('voc-aggregates', ('source_runs', 'scraper_runs', 'import_runs', 'circuits', 'web_review_methods')),
+}
+WOULD_COPY: Final = 'would_copy'
+COPIED: Final = 'copied'
+MORE_PAGES: Final = 'more_pages'
+FAMILY_DIFFERS: Final = 'family_differs'
+#: An item of the step's families whose partition attribute already names a workspace (never copied).
+ITEM_NAMES_WORKSPACE: Final = 'item_names_workspace'
+#: A dry run's walk that did not end within ``--max-pages`` (raise it): never a part count.
+PAGE_CAP: Final = 'page_cap'
+
+
+def copy_step(step: str) -> Callable[..., dict[str, Any]]:
+    """The run of one copy step (``COPY_STEPS``), as ``STEP_RUNS`` calls a step."""
+    def run(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool, holder: str,
+            now: Callable[[], datetime], max_pages: int = m1.MAX_PAGES) -> dict[str, Any]:
+        report = Reporter(step, apply, now)
+        found, ours = own_default(store)
+        if found is None:
+            return report(m1.REFUSED, reason=NO_DEFAULT)
+        if not ours:
+            return report(m1.REFUSED, reason=DEFAULT_TAKEN, workspace_id=found)
+        refused = report.dry_run(dry_run)
+        if refused is not None:
+            return refused
+        table, names = COPY_STEPS[step]
+        if not apply:
+            counted = _count_only(store, table, names, max_pages)
+            if counted is None:  # the walk did not end within --max-pages: never a part count
+                return report(m1.REFUSED, reason=PAGE_CAP, workspace_id=found)
+            return report(m1.READY, outcome=WOULD_COPY, workspace_id=found, families=counted)
+        return _under_lock(store, holder, report,
+                           lambda: _copy_families(store, step, found, holder, report, now, max_pages))
+    return run
+
+
+def _family_rows(items: Iterable[Mapping[str, Any]], table: str, names: Sequence[str]) -> dict[str, list[Any]]:
+    """A page's items of the step's families, by family (migration_families.py ``classify``; a workspace's row and
+    every other family's are left for their own step)."""
+    found: dict[str, list[Any]] = {name: [] for name in names}
+    owners = m1.families.OWNER_ATTRIBUTES.get(table, ())
+    for item in items:
+        # The owner attributes too: a row its form says belongs to a workspace by one is never the deployment's.
+        form = m1.families.classify(table, str(item.get('pk', '')), str(item.get('sk', '')),
+                                    {name: item.get(name) for name in owners})
+        if form is not None and form.family in found:
+            found[form.family].append(item)
+    return found
+
+
+def _count_only(store: Store, table: str, names: Sequence[str], max_pages: int) -> dict[str, int] | None:
+    """The rows each family would copy (a dry run: nothing written) over the whole table, or None when its walk did
+    not end within ``max_pages`` pages."""
+    counts = dict.fromkeys(names, 0)
+    cursor: Mapping[str, Any] | None = None
+    for _page in range(max_pages):
+        items, cursor = store.scan_page(table, cursor)
+        for name, rows in _family_rows(items, table, names).items():
+            counts[name] += len(rows)
+        if cursor is None:
+            return counts
+    return None
+
+
+def _copy_families(store: Store, step: str, ws: str, holder: str, report: Callable[..., dict[str, Any]],
+                   now: Callable[[], datetime], max_pages: int) -> dict[str, Any]:
+    """Under the lock: one walk of the step's table from its checkpoint, each page's families copied
+    (migration_copy.py ``copy_page``), then the page's digest records and the checkpoint written, the lock renewed;
+    done when the walk ended. A stop (another item at default's key, an item naming a workspace, ``max_pages``
+    reached) keeps the last checkpoint, so a rerun resumes there and redoes that page whole."""
+    table, names = COPY_STEPS[step]
+    key = store.migration_key(ws, True)
+    state = copier.resumed(store.checkpoint(copier.checkpoint_key(ws, table, step)), names)
+    families, cursor, pages = state.families, state.cursor, state.pages
+    if state.done:
+        return report(m1.READY, outcome=COPIED, workspace_id=ws, families=_shown(families), pages=pages)
+    for _page in range(max_pages):
+        items, after = store.scan_page(table, cursor)
+        at = now().isoformat()
+        try:
+            for name, rows in _family_rows(items, table, names).items():
+                copier.copy_page(rows, table, name, ws, at, key, families[name],
+                                 put_new=lambda item: store.put_copy(table, item),
+                                 existing=lambda item: store.read_copy(table, item))
+        except copier.FamilyDiffers as stopped:
+            return report(m1.REFUSED, reason=FAMILY_DIFFERS, family=stopped.family, workspace_id=ws,
+                          families=_shown(families), pages=pages)
+        except copier.ItemNamesWorkspace as stopped:
+            return report(m1.REFUSED, reason=ITEM_NAMES_WORKSPACE, family=stopped.family, workspace_id=ws,
+                          families=_shown(families), pages=pages)
+        pages += 1
+        store.put_checkpoint(
+            copier.checkpoint_row(ws, table, step, families, after, pages=pages, release=m1.checkout_version(),
+                                  at=at),
+            copier.digest_records(ws, table, step, pages, families))
+        for counts in families.values():
+            counts.digests.clear()  # each page's digests are written once, in its own records
+        store.renew_lock(holder)
+        if after is None:
+            return report(m1.READY, outcome=COPIED, workspace_id=ws, families=_shown(families), pages=pages)
+        cursor = after
+    return report(m1.READY, outcome=MORE_PAGES, workspace_id=ws, families=_shown(families), pages=pages)
+
+
+def _shown(by_family: Mapping[str, Any]) -> dict[str, dict[str, int]]:
+    return {name: counts.as_row() for name, counts in by_family.items()}
+
+
 #: Each step's run, by its name on the command line.
-STEP_RUNS: Final = {CREATE_DEFAULT: create_default_step, MEMBERS: members_step}
+STEP_RUNS: Final = {CREATE_DEFAULT: create_default_step, MEMBERS: members_step,
+                    **{step: copy_step(step) for step in COPY_STEPS}}
 
 
 # ── The AWS wiring (main) ────────────────────────────────────────────────────
@@ -370,12 +500,97 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         renew_lock=lambda holder: migration_lock.renew(aggregates, holder, now()),
         record_run=lambda holder, report: record_run(aggregates, holder, report, m1.checkout_version(),
                                                      now().isoformat()),
+        migration_key=lambda ws, create: migration_key(workspaces, aws.client('kms'), m1.kms_key(deployment.resources),
+                                                       ws, create),
+        scan_page=lambda table, cursor: scan_page(dynamodb.Table(deployment.family_tables[table]), cursor,
+                                                  copier.SCAN_LIMIT),
+        put_copy=lambda table, item: put_new(dynamodb.Table(deployment.family_tables[table]), item),
+        read_copy=lambda table, item: read_item(dynamodb.Table(deployment.family_tables[table]), item),
+        checkpoint=lambda key: read_item(workspaces, key),
+        put_checkpoint=lambda row, records: put_checkpoint(workspaces, row, records),
     )
+
+
+#: The migration's data key's row in default's control partition: the key KMS generated under the customer-managed
+#: key, kept only wrapped (the design's "stored digests are keyed"), destroyed with the records by the cleanup.
+MIGRATION_KEY_SK: Final = 'MIGRATION#key'
+
+
+def migration_key(workspaces: Any, kms: Any, cmk: str | None, ws: str, create: bool) -> bytes:
+    """The migration's plaintext data key for default: unwrapped from its row, or, with ``create`` and no row yet,
+    generated (AES-256 under the customer-managed key) and its wrapped form put only if new (a second taker's put is
+    refused and it unwraps the first's). ``b''`` without ``create`` and no row; SetupError with no key in the stack."""
+    key = {'pk': f'WS#{ws}', 'sk': MIGRATION_KEY_SK}
+    row = workspaces.get_item(Key=key, ConsistentRead=True).get('Item')
+    if row is None:
+        if not create:
+            return b''
+        if cmk is None:
+            raise m1.SetupError(f'no {m1.KMS_KEY_LOGICAL_ID} in the core stack')
+        made = kms.generate_data_key(KeyId=cmk, KeySpec='AES_256', EncryptionContext=_key_context(ws))
+        try:
+            workspaces.put_item(Item={**key, 'wrapped': made['CiphertextBlob']},
+                                ConditionExpression='attribute_not_exists(pk)')
+            return bytes(made['Plaintext'])
+        except ClientError as error:
+            if not is_conditional_check_failure(error):
+                raise
+        row = workspaces.get_item(Key=key, ConsistentRead=True)['Item']
+    wrapped = row['wrapped']
+    return bytes(kms.decrypt(CiphertextBlob=bytes(getattr(wrapped, 'value', wrapped)),
+                             EncryptionContext=_key_context(ws))['Plaintext'])
+
+
+def _key_context(ws: str) -> dict[str, str]:
+    """The data key's encryption context: it unwraps only for this purpose and this workspace (KMS refuses another)."""
+    return {'purpose': 'voc-migration-digests', 'workspace_id': ws}
+
+
+#: A Scan filter keeping out a workspace's items (``WS#ws_`` and its id): the deployment's, and every other form
+#: (the engineering agents' literal ``WS#default#…`` among them), are classified by their keys.
+WORKSPACE_ITEMS_PREFIX: Final = 'WS#ws_'
+
+
+def scan_page(table: Any, cursor: Mapping[str, Any] | None,
+              limit: int | None = None) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    """One strongly consistent Scan page of ``table``'s whole items but a workspace's, and the next cursor
+    (``limit``: the items a page reads, DynamoDB's 1 MB page by default)."""
+    request: dict[str, Any] = {'ConsistentRead': True, 'FilterExpression': 'NOT begins_with(pk, :ws)',
+                               'ExpressionAttributeValues': {':ws': WORKSPACE_ITEMS_PREFIX},
+                               **({'Limit': limit} if limit else {})}
+    if cursor:
+        request['ExclusiveStartKey'] = dict(cursor)
+    response = table.scan(**request)
+    after = response.get('LastEvaluatedKey')
+    return list(response.get('Items', [])), dict(after) if after else None
+
+
+def put_new(table: Any, item: Mapping[str, Any]) -> bool:
+    """Put ``item`` only if its key is new; False when it is taken (anything else raises)."""
+    try:
+        table.put_item(Item=dict(item), ConditionExpression='attribute_not_exists(pk)')
+    except ClientError as error:
+        if is_conditional_check_failure(error):
+            return False
+        raise
+    return True
+
+
+def read_item(table: Any, item: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """The item at ``item``'s key (``pk``, ``sk``), read strongly consistent, or None."""
+    return table.get_item(Key={'pk': item['pk'], 'sk': item['sk']}, ConsistentRead=True).get('Item')
+
+
+def put_checkpoint(workspaces: Any, row: Mapping[str, Any], records: Sequence[Mapping[str, Any]]) -> None:
+    """The page's digest records, then the checkpoint (the lock's holder is the one writer: plain puts)."""
+    for record in records:
+        workspaces.put_item(Item=dict(record))
+    workspaces.put_item(Item=dict(row))
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="The migration's copy into default, one step a run.")
-    parser.add_argument('step', choices=STEPS)
+    parser.add_argument('step', choices=tuple(STEP_RUNS))
     parser.add_argument('--apply', action='store_true', help='write (default: a dry run of the step, nothing written)')
     return m1.add_dry_run_arguments(parser, 'migrate-copy-m2-<step>').parse_args(argv)
 
@@ -403,7 +618,8 @@ def main(argv: list[str] | None = None) -> int:
         context['region'] = aws.region_name
         store = store_for(aws, m1.read_deployment(aws, options.prefix), max_pages=options.max_pages)
         step = STEP_RUNS[options.step]
-        report = {**step(store, dry_run, apply=options.apply, holder=holder, now=m1.utc_now), **context}
+        paged = {'max_pages': options.max_pages} if options.step in COPY_STEPS else {}
+        report = {**step(store, dry_run, apply=options.apply, holder=holder, now=m1.utc_now, **paged), **context}
     except m1.SetupError as error:
         report = {**m1.error_report(context, str(error)), 'step': options.step}
     except (ClientError, BotoCoreError) as error:
