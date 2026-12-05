@@ -1,12 +1,12 @@
 ---
 item: 7.313.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_uses_its_own_references_rendered_logo
-digest: db6c17a17fb0ccbf72c4556bdbafa35462121bbda064311847c565ce575fd9e5
+digest: 7a7ea5c4209288b001bd3fc0f522c27334846beb325b2be453e9bdecefc8eb2c
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: c92ac348a
-tree: f9877e613d9b0839a347874122bdcdf655a64535
+sha: 4346cfeeda48c35478e65ac259bfc09d0c5d05ab
+tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
 checks:
   tests_item: true
   real_path: true
@@ -43,42 +43,84 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 "Use this logo" in a workspace writes the drafted logo under the deployment's prefix. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/api/settings_handler.py
+index d103004dd..30a212e66 100644
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -2118,2 +2118,2 @@
--    key = design_references.upload_key(company_context.new_id('logo'), design_logo.LOGO_EXTENSIONS[content_type],
+@@ -2116,7 +2116,7 @@ def use_reference_logo_route(ref_id: str):
+         # The company-logo cap (the upload route's too): every saved logo can be inlined into a prototype.
+         raise ValidationError(design_logo.COMPANY_LOGO_TOO_LARGE)
+     key = design_references.upload_key(company_context.new_id('logo'), design_logo.LOGO_EXTENSIONS[content_type],
 -                                       workspace=workspace)
-+    key = design_references.upload_key(company_context.new_id('logo'), design_logo.LOGO_EXTENSIONS[content_type],
 +                                       workspace=None)
+     get_s3_client().put_object(Bucket=RAW_DATA_BUCKET, Key=key, Body=data, ContentType=content_type)
+     logger.info('Design reference logo drafted', extra={'content_type': content_type, 'bytes': len(data)})
+     return {'logo_id': key.removeprefix(design_assets.design_prefix(workspace)), 'logo_url': _signed_logo_url(key)}
 ```
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
 ____________ test_a_workspace_uses_its_own_references_rendered_logo ____________
-<scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py:350: in test_a_workspace_uses_its_own_references_rendered_logo
+voc-datalake/lambda/api/test/test_design_objects_workspace.py:351: in test_a_workspace_uses_its_own_references_rendered_logo
     assert f'{A_PREFIX}{body["logo_id"]}' in _keys()
-E   AssertionError: assert 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/company-context/design/logo_983f5e451173.png' in ['company-context/design/logo_983f5e451173.png', 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/logo_preview_ref_0000000000a1.png']
-E    +  where ['company-context/design/logo_983f5e451173.png', 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/logo_preview_ref_0000000000a1.png'] = _keys()
-FAILED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_uses_its_own_references_rendered_logo
-============================== 1 failed in 0.92s ===============================
+E   AssertionError: assert 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/company-context/design/logo_d64c951aa13e.png' in ['company-context/design/logo_d64c951aa13e.png', 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/logo_preview_ref_0000000000a1.png']
+E    +  where ['company-context/design/logo_d64c951aa13e.png', 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/logo_preview_ref_0000000000a1.png'] = _keys()
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"use_reference_logo_route:2121","message":"Design reference logo drafted","timestamp":"2026-12-05 12:00:00,709+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='268079510058528'>","function_memory_size":"<MagicMock name='mock.lambda_context.memory_limit_in_mb' id='268079504066272'>","function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='268079504066944'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='268079504067280'>","content_type":"image/png","bytes":72,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"log_invocation_cost:70","message":"invocation_cost","timestamp":"2026-12-05 12:00:00,710+0000","service":"test-voc-api","cold_start":true,"function_name":"<MagicMock name='mock.lambda_context.function_name' id='268079510058528'>","function_memory_size":256,"function_arn":"<MagicMock name='mock.lambda_context.invoked_function_arn' id='268079504066944'>","function_request_id":"<MagicMock name='mock.lambda_context.aws_request_id' id='268079504067280'>","cpu_ms":11.2,"wall_ms":11.2,"cpu_pct_of_allocation":690.9,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"_aws":{"Timestamp":1796472000710,"CloudWatchMetrics":[{"Namespace":"VoC","Dimensions":[["function_name","service"]],"Metrics":[{"Name":"ColdStart","Unit":"Count"}]}]},"function_name":"<MagicMock name='mock.lambda_context.function_name' id='268079510058528'>","service":"test-voc-api","ColdStart":[1.0]}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc-api:settings_handler.py:2121 Design reference logo drafted
+INFO     test-voc-api:invocation_cost.py:70 invocation_cost
+=========================== short test summary info ============================
+FAILED voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_uses_its_own_references_rendered_logo
+============================== 1 failed in 0.81s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_uses_its_own_references_rendered_logo
-============================== 1 passed in 0.86s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
+
+============================== 1 passed in 0.77s ===============================
 ```
 
 ```
-============================== 1 passed in 0.86s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
+
+============================== 1 passed in 0.78s ===============================
 ```
 
 ```
-============================== 1 passed in 0.86s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
+
+============================== 1 passed in 0.77s ===============================
 ```
 
 ## Reasons
@@ -91,3 +133,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
 - **Judged again** by voc-eval2/1 on tree f9877e61 at c92ac348a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): 7.341.00 (voc-mp-i's follow-ups 2) changed this test's file (its cases, helpers and two fixed tests), so its digest moved; its assertions are unchanged. 7.341.00 rewrote the code around the recorded break, so the same change was made again on today's code; the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.

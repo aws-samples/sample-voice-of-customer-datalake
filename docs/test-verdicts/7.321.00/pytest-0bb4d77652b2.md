@@ -1,12 +1,12 @@
 ---
 item: 7.321.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_worker_takes_its_own_tokens_never_the_deployments
-digest: db6c17a17fb0ccbf72c4556bdbafa35462121bbda064311847c565ce575fd9e5
+digest: 7a7ea5c4209288b001bd3fc0f522c27334846beb325b2be453e9bdecefc8eb2c
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: c92ac348a
-tree: f9877e613d9b0839a347874122bdcdf655a64535
+sha: 4346cfeeda48c35478e65ac259bfc09d0c5d05ab
+tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
 checks:
   tests_item: true
   real_path: true
@@ -47,42 +47,86 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 A workspace's reference reads get no tokens (7.313.00's rule put back). In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/api/settings_handler.py
+index d103004dd..17e1418fe 100644
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -2156,1 +2156,1 @@
--        s3=get_s3_client(), bucket=RAW_DATA_BUCKET, secrets=_design_tokens(workspace, strict=True),
-+        s3=get_s3_client(), bucket=RAW_DATA_BUCKET, secrets={} if workspace is not None else _read_integration_secret(),
+@@ -1544,7 +1544,7 @@ def _workspace_tokens(workspace: WorkspaceScope, *, strict: bool) -> dict:
+ def _design_tokens(workspace: WorkspaceScope | None, *, strict: bool = False) -> dict:
+     """The design-tool tokens of ``workspace``'s scope: the workspace's own (``strict`` for the worker, see
+     ``_workspace_tokens``), or the deployment's secret, never the other's."""
+-    return _read_integration_secret() if workspace is None else _workspace_tokens(workspace, strict=strict)
++    return _read_integration_secret() if workspace is None or strict is not None else _workspace_tokens(workspace, strict=strict)
+ 
+ 
+ def _updated_tokens(stored: dict, body: dict) -> dict:
 ```
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
 _____ test_a_workspaces_worker_takes_its_own_tokens_never_the_deployments ______
-<scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py:434: in test_a_workspaces_worker_takes_its_own_tokens_never_the_deployments
-    assert (deps.secrets, deps.workspace) == ({'figma_token': 'a-figma'}, WorkspaceScope(WS_A))
-E   AssertionError: assert ({}, Workspac...2Y4A5B6C7D8')) == ({'figma_toke...2Y4A5B6C7D8'))
-E     
-E     At index 0 diff: {} != {'figma_token': 'a-figma'}
-E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_worker_takes_its_own_tokens_never_the_deployments
-============================== 1 failed in 1.25s ===============================
+voc-datalake/lambda/api/test/test_design_objects_workspace.py:440: in test_a_workspaces_worker_takes_its_own_tokens_never_the_deployments
+    deps = settings_handler._reference_deps(WorkspaceScope(WS_A))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+voc-datalake/lambda/api/settings_handler.py:2162: in _reference_deps
+    secrets = _design_tokens(workspace)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^
+voc-datalake/lambda/api/settings_handler.py:1547: in _design_tokens
+    return _read_integration_secret() if workspace is None or strict is not None else _workspace_tokens(workspace, strict=strict)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+voc-datalake/lambda/api/test/test_design_objects_workspace.py:552: in <lambda>
+    lambda: pytest.fail("a workspace read the deployment's tokens"))
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: a workspace read the deployment's tokens
+=========================== short test summary info ============================
+FAILED voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_worker_takes_its_own_tokens_never_the_deployments
+============================== 1 failed in 1.14s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_worker_takes_its_own_tokens_never_the_deployments
-============================== 1 passed in 1.37s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
+
+============================== 1 passed in 1.05s ===============================
 ```
 
 ```
-============================== 1 passed in 1.18s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
+
+============================== 1 passed in 1.06s ===============================
 ```
 
 ```
-============================== 1 passed in 1.19s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
+
+============================== 1 passed in 1.06s ===============================
 ```
 
 ## Reasons
@@ -93,3 +137,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::
 - **not_tautology**: the expected keys, statuses and audit fields are the test's literals or objects and rows read back from moto, not values the handler computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): 7.341.00 (voc-mp-i's follow-ups 2) changed this test's file (its cases, helpers and two fixed tests), so its digest moved; its assertions are unchanged. 7.341.00 rewrote the code around the recorded break, so the same change was made again on today's code; the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.335.00
 test: voc-datalake/lambda/shared/test/test_migration_copy.py::test_a_checkpoint_resumes_where_it_stopped_with_int_counts
-digest: 96f8fb51a453d7165adeb2961456854ea768df00526050b21d7234deb8802123
+digest: f19b19d5aaa54412251e0a7e91f6474cda7394b0fd008661e49d134d5c216ba6
 verdict: ACCEPT
-evaluator: voc-eval/231
+evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 3a35cad73
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: 4346cfeeda48c35478e65ac259bfc09d0c5d05ab
+tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
 checks:
   tests_item: true
   real_path: true
@@ -34,9 +34,10 @@ In `migration_copy.py` line 193, one condition changed: `'pages': pages, 'releas
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/scripts/workspaces/migration_copy.py
+index d0950a339..76671ffb0 100644
 --- a/voc-datalake/scripts/workspaces/migration_copy.py
 +++ b/voc-datalake/scripts/workspaces/migration_copy.py
-@@ -190,7 +190,7 @@
+@@ -288,7 +288,7 @@ def checkpoint_row(ws: str, table: str, step: str, families: Mapping[str, Counts
      ended: then ``done``), the release, when. No operator: who ran it is in the deployment's run record
      (``MIGRATION#runs``), never on default's rows. Secret (the cursor holds item keys)."""
      return {**checkpoint_key(ws, table, step), 'families': {name: counts.as_row() for name, counts in families.items()},
@@ -49,41 +50,63 @@ diff --git a/voc-datalake/scripts/workspaces/migration_copy.py b/voc-datalake/sc
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migration_copy.py F                 [100%]
-voc-datalake/lambda/shared/test/test_migration_copy.py:184: in test_a_checkpoint_resumes_where_it_stopped_with_int_counts
+__________ test_a_checkpoint_resumes_where_it_stopped_with_int_counts __________
+voc-datalake/lambda/shared/test/test_migration_copy.py:209: in test_a_checkpoint_resumes_where_it_stopped_with_int_counts
+    assert (row['pk'], row['sk'], row['done'], row['pages'], 'operator' in row) == (
 E   AssertionError: assert ('WS#ws_01JC3...rue, 3, False) == ('WS#ws_01JC3...lse, 3, False)
 E     
 E     At index 2 diff: True != False
 E     Use -v to get more diff
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migration_copy.py::test_a_checkpoint_resumes_where_it_stopped_with_int_counts
-========================= 1 failed, 1 warning in 0.37s =========================
+============================== 1 failed in 0.31s ===============================
 ```
 
 ## Green
 
-After `migration_copy.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/shared/test/test_migration_copy.py .                 [100%]
-========================= 1 passed, 1 warning in 0.34s =========================
+
+============================== 1 passed in 0.28s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/shared/test/test_migration_copy.py .                 [100%]
-========================= 1 passed, 1 warning in 0.34s =========================
+
+============================== 1 passed in 0.29s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/shared/test/test_migration_copy.py .                 [100%]
-========================= 1 passed, 1 warning in 0.34s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/shared/test/test_migration_copy.py .                 [100%]
+
+============================== 1 passed in 0.28s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +117,5 @@ voc-datalake/lambda/shared/test/test_migration_copy.py .                 [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/231 on voc-lead's train as 7.335.00 (at 3a35cad73, tree 6d50bd37), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/233 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 4346cfeed): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
+- **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): this test's file is unchanged, but it imports the migration suites' shared helper `lambda/shared/test/migrate_scripts.py`, which 7.346.00 (M2 #5/#6) and the train's rebuild of 7.342.00 to 7.345.00 changed, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.

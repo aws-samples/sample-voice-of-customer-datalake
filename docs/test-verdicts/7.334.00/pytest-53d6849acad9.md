@@ -1,12 +1,12 @@
 ---
 item: 7.334.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_membership_row_with_nothing_behind_it_is_inconsistent_and_records_nothing[a-user-row-without-its-member-row]
-digest: c648e1f932ca76d0c92f73b7930189c4eec03a35070f605f4fc6608478ba3d68
+digest: 5278f9359f5f4ce23ae7ef330c70b92d7cb72f83f5c23836c7ea28eebe01e4ae
 verdict: ACCEPT
-evaluator: voc-eval/231
+evaluator: voc-eval/233
 author: voc-mp-d/author
-sha: 3a35cad73
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: 4346cfeed
+tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `platform_workspaces.py` line 187, `or` made `and`: `ws = ws or new_workspace
 diff --git a/voc-datalake/lambda/shared/platform_workspaces.py b/voc-datalake/lambda/shared/platform_workspaces.py
 --- a/voc-datalake/lambda/shared/platform_workspaces.py
 +++ b/voc-datalake/lambda/shared/platform_workspaces.py
-@@ -184,7 +184,7 @@
+@@ -186,7 +186,7 @@
      backdated creation time) and return its id; ConflictError when the slug is taken (nothing written). ``ws``: the
      id the caller drew first, also the request's token, so botocore's retry of a create whose answer was lost succeeds
      within this call (a rerun of the M2 step draws a new id: it finds default by its slug and reuses it)."""
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/shared/platform_workspaces.py b/voc-datalake/la
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py F           [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_members.py:304: in test_a_membership_row_with_nothing_behind_it_is_inconsistent_and_records_nothing
+voc-datalake/lambda/shared/test/test_migrate_copy_members.py:376: in test_a_membership_row_with_nothing_behind_it_is_inconsistent_and_records_nothing
 E   AssertionError: assert 'added' == 'membership_rows_inconsistent'
 E     
 E     - membership_rows_inconsistent
 E     + added
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_membership_row_with_nothing_behind_it_is_inconsistent_and_records_nothing[a-user-row-without-its-member-row]
-========================= 1 failed, 1 warning in 0.66s =========================
+========================= 1 failed, 1 warning in 0.52s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `platform_workspaces.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
-========================= 1 passed, 1 warning in 0.60s =========================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
-========================= 1 passed, 1 warning in 0.58s =========================
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/231 on voc-lead's train as 7.334.00 (at 3a35cad73, tree 6d50bd37), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/233 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 4346cfeed): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.

@@ -1,12 +1,12 @@
 ---
 item: 7.334.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_rerun_counts_who_was_there_and_a_member_at_another_role_refuses
-digest: c648e1f932ca76d0c92f73b7930189c4eec03a35070f605f4fc6608478ba3d68
+digest: 5278f9359f5f4ce23ae7ef330c70b92d7cb72f83f5c23836c7ea28eebe01e4ae
 verdict: ACCEPT
-evaluator: voc-eval/231
+evaluator: voc-eval/233
 author: voc-mp-d/author
-sha: 3a35cad73
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: 4346cfeed
+tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
 checks:
   tests_item: true
   real_path: true
@@ -36,14 +36,14 @@ In `migrate_copy.py` line 345, one condition changed: `if refusal in outcomes:` 
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -342,7 +342,7 @@
-             return report(m1.ERROR, error_code=m1.s0.error_code(error), members=_counts(outcomes), workspace_id=ws)
-     counts = _counts(outcomes)
+@@ -428,7 +428,7 @@
+     except (ClientError, BotoCoreError) as error:  # a throttle, a conflict: what was done so far, recorded
+         return stop(m1.ERROR, error_code=m1.s0.error_code(error))
      for refusal in (ROLE_DIFFERS, MIGRATION_INCONSISTENT):  # each left as it is, for the operator to look at
 -        if refusal in outcomes:
 +        if not refusal in outcomes:
-             return report(m1.REFUSED, reason=refusal, members=counts, workspace_id=ws)
-     return report(m1.READY, outcome=MEMBERS_ADDED, members=counts, workspace_id=ws)
+             return stop(m1.REFUSED, reason=refusal)
+     return stop(m1.READY, outcome=MEMBERS_ADDED)
  
 ```
 
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py F           [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_members.py:146: in test_a_rerun_counts_who_was_there_and_a_member_at_another_role_refuses
+voc-datalake/lambda/shared/test/test_migrate_copy_members.py:145: in test_a_rerun_counts_who_was_there_and_a_member_at_another_role_refuses
 E   AssertionError: assert ('refused', {...'editor': 0}}) == ('ready', {'a...'editor': 0}})
 E     
 E     At index 0 diff: 'refused' != 'ready'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_rerun_counts_who_was_there_and_a_member_at_another_role_refuses
-========================= 1 failed, 1 warning in 0.65s =========================
+========================= 1 failed, 1 warning in 0.41s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
-========================= 1 passed, 1 warning in 0.53s =========================
+========================= 1 passed, 1 warning in 0.38s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
-========================= 1 passed, 1 warning in 0.74s =========================
+========================= 1 passed, 1 warning in 0.38s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
-========================= 1 passed, 1 warning in 0.55s =========================
+========================= 1 passed, 1 warning in 0.38s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/231 on voc-lead's train as 7.334.00 (at 3a35cad73, tree 6d50bd37), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/233 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 4346cfeed): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.

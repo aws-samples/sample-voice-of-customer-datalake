@@ -1,12 +1,12 @@
 ---
 item: 7.316.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_an_erasure_waits_while_the_migration_holds_the_lock_and_deletes_nothing
-digest: 8a69b18cd4917f6ea306a9a97b3b0114e112ad6393874f87470351a532837507
+digest: e7698523c81907cf14e3ac5b4ebd75126a9dc36356b23bb0bf0839308baad751
 verdict: ACCEPT
-evaluator: voc-eval/231
+evaluator: voc-eval/233
 author: voc-mp-d/author
-sha: 3a35cad73
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: 4346cfeed
+tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
 checks:
   tests_item: true
   real_path: true
@@ -52,10 +52,10 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py F         [100%]
-voc-datalake/lambda/jobs/retention/test/test_migration_hold.py:195: in test_an_erasure_waits_while_the_migration_holds_the_lock_and_deletes_nothing
+voc-datalake/lambda/jobs/retention/test/test_migration_hold.py:197: in test_an_erasure_waits_while_the_migration_holds_the_lock_and_deletes_nothing
 E   assert False is True
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_an_erasure_waits_while_the_migration_holds_the_lock_and_deletes_nothing
-========================= 1 failed, 1 warning in 0.41s =========================
+========================= 1 failed, 1 warning in 0.40s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
-========================= 1 passed, 1 warning in 0.37s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
-========================= 1 passed, 1 warning in 0.37s =========================
+========================= 1 passed, 1 warning in 0.35s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
 ========================= 1 passed, 1 warning in 0.36s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
+========================= 1 passed, 1 warning in 0.35s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/229 on voc-lead's carry of voc-mp-d's M1b-4 and preconditions 8 and 7 as 7.316.00 (at 7b9add4b5, tree e67ee250), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
+- **Re-recorded** by voc-eval/233 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 4346cfeed): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.

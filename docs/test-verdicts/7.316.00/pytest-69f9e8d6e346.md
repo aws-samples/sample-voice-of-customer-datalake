@@ -1,12 +1,12 @@
 ---
 item: 7.316.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_once_the_migration_frees_the_lock_the_waiting_erasure_runs_to_its_end
-digest: 8a69b18cd4917f6ea306a9a97b3b0114e112ad6393874f87470351a532837507
+digest: e7698523c81907cf14e3ac5b4ebd75126a9dc36356b23bb0bf0839308baad751
 verdict: ACCEPT
-evaluator: voc-eval/231
+evaluator: voc-eval/233
 author: voc-mp-d/author
-sha: 3a35cad73
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: 4346cfeed
+tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ In `handler.py` line 1105, one condition changed: `if event.pop(WAITED, None):` 
 diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda/jobs/retention/handler.py
 --- a/voc-datalake/lambda/jobs/retention/handler.py
 +++ b/voc-datalake/lambda/jobs/retention/handler.py
-@@ -1139,7 +1139,7 @@
+@@ -1140,7 +1140,7 @@
              return _finish(aggregates_table, state, STATUS_COMPLETED)
          if held == migration_hold.LOCKED_OUT:
              return _hand_over_unchanged(aggregates_table, context, event, state, waiting=True)
@@ -52,10 +52,10 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py F         [100%]
-voc-datalake/lambda/jobs/retention/test/test_migration_hold.py:228: in test_once_the_migration_frees_the_lock_the_waiting_erasure_runs_to_its_end
+voc-datalake/lambda/jobs/retention/test/test_migration_hold.py:230: in test_once_the_migration_frees_the_lock_the_waiting_erasure_runs_to_its_end
 E   AssertionError: assert 'waiting_for' not in {'pk': 'JOB#erasure', 'sk': 'er_00000000a7a7', 'job_id': 'er_00000000a7a7', 'status': 'running', ...}
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_once_the_migration_frees_the_lock_the_waiting_erasure_runs_to_its_end
-========================= 1 failed, 1 warning in 0.42s =========================
+========================= 1 failed, 1 warning in 0.41s =========================
 ```
 
 ## Green
@@ -65,19 +65,19 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
-========================= 1 passed, 1 warning in 0.46s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
 ========================= 1 passed, 1 warning in 0.45s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
+========================= 1 passed, 1 warning in 0.44s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
+========================= 1 passed, 1 warning in 0.44s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -92,3 +92,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/229 on voc-lead's carry of voc-mp-d's M1b-4 and preconditions 8 and 7 as 7.316.00 (at 7b9add4b5, tree e67ee250), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
+- **Re-recorded** by voc-eval/233 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 4346cfeed): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.

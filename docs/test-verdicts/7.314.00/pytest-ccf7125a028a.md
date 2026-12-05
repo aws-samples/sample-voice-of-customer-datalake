@@ -1,12 +1,12 @@
 ---
 item: 7.314.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_room_votes_routing_row_is_its_workspaces
-digest: 66447bde118a3ca3b87f757e2da8a718bc4f1021f3a85d570de73de5ee865331
+digest: 2f19b562b29240ddf3cf4665a69369298ffbdc3e1bfd37ea92000abc29d3961d
 verdict: ACCEPT
-evaluator: voc-eval/231
+evaluator: voc-eval3/1
 author: voc-mp-d/author
-sha: 3a35cad73
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: 4346cfeeda48c35478e65ac259bfc09d0c5d05ab
+tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
 checks:
   tests_item: true
   real_path: true
@@ -34,9 +34,10 @@ A room vote's routing row (`VOTE#`) names no owner attribute: a workspace's coun
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalake/scripts/workspaces/migration_families.py
+index b023d053c..f0e59dfc5 100644
 --- a/voc-datalake/scripts/workspaces/migration_families.py
 +++ b/voc-datalake/scripts/workspaces/migration_families.py
-@@ -87,7 +87,7 @@
+@@ -87,7 +87,7 @@ class Form:
  
  def _forms(table: str, kind: str, family: str, *keys: str, personal: bool = False, sk: str | None = None,
             owner: str | None = None) -> tuple[Form, ...]:
@@ -49,39 +50,61 @@ diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalak
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:1501: in test_a_room_votes_routing_row_is_its_workspaces
+_______________ test_a_room_votes_routing_row_is_its_workspaces ________________
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:1509: in test_a_room_votes_routing_row_is_its_workspaces
+    assert classify('voc-aggregates', key['pk'], key['sk'], {'workspace_id': WS}) is None
 E   AssertionError: assert Form(table='voc-aggregates', key='VOTE#', family='voting_sessions', kind='ttl', personal=False, sk=None, owner=None) is None
-E    +  where Form(table='voc-aggregates', key='VOTE#', family='voting_sessions', kind='ttl', personal=False, sk=None, owner=None) = <function classify at 0xfeef9f6b94e0>('voc-aggregates', 'VOTE#sess_1', 'META', {'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'})
+E    +  where Form(table='voc-aggregates', key='VOTE#', family='voting_sessions', kind='ttl', personal=False, sk=None, owner=None) = <function classify at 0xf5ea72f19bc0>('voc-aggregates', 'VOTE#sess_1', 'META', {'workspace_id': 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'})
+=========================== short test summary info ============================
 FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_room_votes_routing_row_is_its_workspaces
-========================= 1 failed, 1 warning in 0.53s =========================
+============================== 1 failed in 0.41s ===============================
 ```
 
 ## Green
 
-After `migration_families.py` was copied back and compared byte-identical:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+
+============================== 1 passed in 0.36s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
+
 voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+
+============================== 1 passed in 0.34s ===============================
 ```
 
 ```
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
-```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+
+============================== 1 passed in 0.34s ===============================
+```
 
 ## Reasons
 
@@ -94,3 +117,5 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Judged** by voc-eval/229 on voc-lead's carry of voc-mp-d's M1b-4 and preconditions 8 and 7 as 7.314.00 (at 7b9add4b5, tree e67ee250), the first record of this test: the Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/230 on voc-lead's carry of voc-mp-d's precondition 0 stream rule and M2a (7.317.00 and 7.318.00, at 6c53138ce): its file grew with the new checks' tests, which moved its digest. The Break, Red and Green above are this run's.
 - **Re-recorded** by voc-eval/231 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 3a35cad73): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
+- **Re-recorded** by voc-eval/233 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 4346cfeed): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
+- **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): this test's file is unchanged, but it imports the migration suites' shared helper `lambda/shared/test/migrate_scripts.py`, which 7.346.00 (M2 #5/#6) and the train's rebuild of 7.342.00 to 7.345.00 changed, so its digest moved; its assertions are unchanged. Where the recorded break no longer applied as written (the code around it moved), the same change was made again on today's code, and the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.

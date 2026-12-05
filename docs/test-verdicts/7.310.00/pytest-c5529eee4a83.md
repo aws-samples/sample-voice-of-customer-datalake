@@ -1,12 +1,12 @@
 ---
 item: 7.310.00
 test: voc-datalake/lambda/shared/test/test_window_readers_pinned.py::test_every_listed_file_still_names_a_window
-digest: 755e26eb52d9752f51917b671bd454ca253d18ffce0f8e68afd5869ff67e5aa6
+digest: 6cd683acea5e6026e00a25d5aebb7ed4d0d2d2d17e206dab6401e9fb1891d521
 verdict: ACCEPT
-evaluator: voc-eval/227
+evaluator: voc-eval/233
 author: voc-mp-e/author
-sha: 1af767042
-tree: 18d7918d38b858299ac6e158f9285b1c31f65f2b
+sha: 4346cfeed
+tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
 checks:
   tests_item: true
   real_path: true
@@ -54,14 +54,14 @@ diff --git a/voc-datalake/lambda/custom_resources/retention_defaults_born.py b/v
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_window_readers_pinned.py F          [100%]
-voc-datalake/lambda/shared/test/test_window_readers_pinned.py:108: in test_every_listed_file_still_names_a_window
+voc-datalake/lambda/shared/test/test_window_readers_pinned.py:109: in test_every_listed_file_still_names_a_window
 E   AssertionError: assert frozenset({'l...lts_born.py'}) == set()
 E     
 E     Extra items in the left set:
 E     'lambda/custom_resources/retention_defaults_born.py'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_window_readers_pinned.py::test_every_listed_file_still_names_a_window
-========================= 1 failed, 1 warning in 1.13s =========================
+========================= 1 failed, 1 warning in 1.15s =========================
 ```
 
 ## Green
@@ -71,19 +71,19 @@ After `retention_defaults_born.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_window_readers_pinned.py .          [100%]
-========================= 1 passed, 1 warning in 1.10s =========================
+========================= 1 passed, 1 warning in 1.07s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_window_readers_pinned.py .          [100%]
-========================= 1 passed, 1 warning in 1.10s =========================
+========================= 1 passed, 1 warning in 1.07s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_window_readers_pinned.py .          [100%]
-========================= 1 passed, 1 warning in 1.10s =========================
+========================= 1 passed, 1 warning in 1.08s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -97,3 +97,4 @@ voc-datalake/lambda/shared/test/test_window_readers_pinned.py .          [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/227 on voc-lead's carry of voc-mp-e's S12a-2a, S12a-2b and M0c (at 1af767042, tree 18d7918d), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/233 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 4346cfeed): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.

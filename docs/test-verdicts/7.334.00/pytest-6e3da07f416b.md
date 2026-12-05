@@ -1,12 +1,12 @@
 ---
 item: 7.334.00
 test: voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_default_opened_mid_pass_refuses_by_name_with_the_counts_so_far
-digest: c648e1f932ca76d0c92f73b7930189c4eec03a35070f605f4fc6608478ba3d68
+digest: 5278f9359f5f4ce23ae7ef330c70b92d7cb72f83f5c23836c7ea28eebe01e4ae
 verdict: ACCEPT
-evaluator: voc-eval/231
+evaluator: voc-eval/233
 author: voc-mp-d/author
-sha: 3a35cad73
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: 4346cfeed
+tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
 checks:
   tests_item: true
   real_path: true
@@ -30,21 +30,21 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-In `migrate_copy.py` line 337, `!=` made `==`: `if done % RENEW_EVERY == 0:  # after the add is counted: a failed renewal never hides it` becomes `if done % RENEW_EVERY != 0:  # after the add is counted: a failed renewal never hides it`.
+A default opened mid-pass is refused as a held lock, not named as default no longer migrating.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scripts/workspaces/migrate_copy.py
 --- a/voc-datalake/scripts/workspaces/migrate_copy.py
 +++ b/voc-datalake/scripts/workspaces/migrate_copy.py
-@@ -334,7 +334,7 @@
-     for done, (account, role) in enumerate(members, start=1):
-         try:
-             outcomes.setdefault(store.add_member(ws, account, role), []).append(role)
--            if done % RENEW_EVERY == 0:  # after the add is counted: a failed renewal never hides it
-+            if done % RENEW_EVERY != 0:  # after the add is counted: a failed renewal never hides it
-                 store.renew_lock(holder)
-         except NotFoundError:  # default stopped being the migration's migrating workspace mid-pass
-             return report(m1.REFUSED, reason=DEFAULT_NOT_MIGRATING, members=_counts(outcomes), workspace_id=ws)
+@@ -424,7 +424,7 @@
+     except PageLockHeld as yielded:  # an erasure waits, the lock is held, or the hold was lost: a rerun adds the rest
+         return stop(m1.REFUSED, reason=yielded.reason)
+     except NotFoundError:  # default stopped being the migration's migrating workspace mid-pass
+-        return stop(m1.REFUSED, reason=DEFAULT_NOT_MIGRATING)
++        return stop(m1.REFUSED, reason=MIGRATION_LOCK)
+     except (ClientError, BotoCoreError) as error:  # a throttle, a conflict: what was done so far, recorded
+         return stop(m1.ERROR, error_code=m1.s0.error_code(error))
+     for refusal in (ROLE_DIFFERS, MIGRATION_INCONSISTENT):  # each left as it is, for the operator to look at
 ```
 
 ## Red
@@ -52,14 +52,13 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_copy.py b/voc-datalake/scri
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py F           [100%]
-voc-datalake/lambda/shared/test/test_migrate_copy_members.py:178: in test_a_default_opened_mid_pass_refuses_by_name_with_the_counts_so_far
-E   AssertionError: assert [('take', 'mi...n-m2-abc123')] == [('take', 'mi...n-m2-abc123')]
+voc-datalake/lambda/shared/test/test_migrate_copy_members.py:252: in test_a_default_opened_mid_pass_refuses_by_name_with_the_counts_so_far
+E   AssertionError: assert ('refused', '...'editor': 0}}) == ('refused', '...'editor': 0}})
 E     
-E     At index 1 diff: ('renew', 'migration-m2-abc123') != ('release', 'migration-m2-abc123')
-E     Left contains one more item: ('release', 'migration-m2-abc123')
+E     At index 1 diff: 'migration_lock' != 'default_not_migrating'
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_default_opened_mid_pass_refuses_by_name_with_the_counts_so_far
-========================= 1 failed, 1 warning in 0.53s =========================
+========================= 1 failed, 1 warning in 0.45s =========================
 ```
 
 ## Green
@@ -69,19 +68,19 @@ After `migrate_copy.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+========================= 1 passed, 1 warning in 0.42s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
-========================= 1 passed, 1 warning in 0.49s =========================
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+========================= 1 passed, 1 warning in 0.41s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -95,3 +94,4 @@ voc-datalake/lambda/shared/test/test_migrate_copy_members.py .           [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/231 on voc-lead's train as 7.334.00 (at 3a35cad73, tree 6d50bd37), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/233 on voc-lead's train 4 (at 4346cfeed): the member pass was rebuilt to hold the migration lock once for the whole pass (and the copy engine's partition attributes gained voc-participants'), so the earlier break's line is gone; the break is the same rule's on the line as it is now. The Break, Red and Green above are this run's.

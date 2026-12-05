@@ -1,12 +1,12 @@
 ---
 item: 7.322.00
 test: voc-datalake/lambda/design_capture/test_inline_and_github_svg_logo.py::TestAWorkspacesGithubSvgLogo::test_it_is_drawn_and_recorded_in_the_workspace_never_the_deployment
-digest: b334ca381e1ae62627bd626139ea6f5466d27dbc6c9f1b9d91cd0da8fe6e3a2c
+digest: e8b33f9a00388462c6e700b5e3fa879dc1bc08a6852e53fc731c2252d9223fcb
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: c92ac348a
-tree: f9877e613d9b0839a347874122bdcdf655a64535
+sha: 4346cfeeda48c35478e65ac259bfc09d0c5d05ab
+tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
 checks:
   tests_item: true
   real_path: true
@@ -49,43 +49,86 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 The render stores a workspace's drawn logo under the deployment's prefix. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/lambda/design_capture/logo_job.py b/voc-datalake/lambda/design_capture/logo_job.py
+index 2a01fdeb9..5f9a8e346 100644
 --- a/voc-datalake/lambda/design_capture/logo_job.py
 +++ b/voc-datalake/lambda/design_capture/logo_job.py
-@@ -137,1 +137,1 @@
+@@ -141,7 +141,7 @@ def run_logo_render(event: dict, table: Any, kit: BrowserKit, s3: Any, bucket: s
+         return {'status': 'skipped'}
+     drawn = _draw(kit, request.logo, fetch)
+     stored = (design_logo.store_rendered(request.logo.source_url, drawn[0], request.ref_id, s3, bucket, drawn[1],
 -                                         workspace=request.workspace)
 +                                         workspace=None)
+               if drawn else None)
+     if stored is not None:
+         written = _write(table, request, 'logo', stored)
 ```
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
 _ TestAWorkspacesGithubSvgLogo.test_it_is_drawn_and_recorded_in_the_workspace_never_the_deployment _
-<scratch>/voc-datalake/lambda/design_capture/test_inline_and_github_svg_logo.py:185: in test_it_is_drawn_and_recorded_in_the_workspace_never_the_deployment
+voc-datalake/lambda/design_capture/test_inline_and_github_svg_logo.py:186: in test_it_is_drawn_and_recorded_in_the_workspace_never_the_deployment
     assert own['extracted_design']['logo']['preview_key'] == (
 E   AssertionError: assert 'company-cont...3456789ab.png' == 'ws/ws_01JC3Q...3456789ab.png'
 E     
 E     - ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/logo_preview_ref_0123456789ab.png
 E     ? ---------------------------------
 E     + company-context/design/logo_preview_ref_0123456789ab.png
-FAILED <scratch>/voc-datalake/lambda/design_capture/test_inline_and_github_svg_logo.py::TestAWorkspacesGithubSvgLogo::test_it_is_drawn_and_recorded_in_the_workspace_never_the_deployment
-============================== 1 failed in 1.90s ===============================
+----------------------------- Captured stdout call -----------------------------
+{"level":"INFO","location":"_render_once:339","message":"SVG logo rendered","timestamp":"2026-12-05 12:00:00,399+0000","service":"test-voc","bytes":274,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+{"level":"INFO","location":"run_logo_render:153","message":"Logo render finished","timestamp":"2026-12-05 12:00:00,406+0000","service":"test-voc","status":"rendered","ref_id":"ref_0123456789ab","written":true,"workspace_id":"ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8"}
+------------------------------ Captured log call -------------------------------
+INFO     test-voc:logo_render.py:339 SVG logo rendered
+INFO     test-voc:logo_job.py:153 Logo render finished
+=========================== short test summary info ============================
+FAILED voc-datalake/lambda/design_capture/test_inline_and_github_svg_logo.py::TestAWorkspacesGithubSvgLogo::test_it_is_drawn_and_recorded_in_the_workspace_never_the_deployment
+============================== 1 failed in 0.50s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
-PASSED <scratch>/voc-datalake/lambda/design_capture/test_inline_and_github_svg_logo.py::TestAWorkspacesGithubSvgLogo::test_it_is_drawn_and_recorded_in_the_workspace_never_the_deployment
-============================== 1 passed in 0.57s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/design_capture/test_inline_and_github_svg_logo.py .  [100%]
+
+============================== 1 passed in 0.45s ===============================
 ```
 
 ```
-============================== 1 passed in 1.72s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/design_capture/test_inline_and_github_svg_logo.py .  [100%]
+
+============================== 1 passed in 0.46s ===============================
 ```
 
 ```
-============================== 1 passed in 0.74s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/design_capture/test_inline_and_github_svg_logo.py .  [100%]
+
+============================== 1 passed in 0.46s ===============================
 ```
 
 ## Reasons
@@ -96,3 +139,4 @@ PASSED <scratch>/voc-datalake/lambda/design_capture/test_inline_and_github_svg_l
 - **not_tautology**: the expected statuses, keys and prefixes are the test's literals or rows and objects read back from moto, not values the worker computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto and fakes, in process).
 - **runs_in_gate**: a `test_` method of a `Test` class in `lambda/design_capture/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): 7.341.00 (voc-mp-i's follow-ups 2) changed this test's file (its cases, helpers and two fixed tests), so its digest moved; its assertions are unchanged. 7.341.00 rewrote the code around the recorded break, so the same change was made again on today's code; the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.

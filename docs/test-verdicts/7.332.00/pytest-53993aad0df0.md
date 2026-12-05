@@ -1,12 +1,12 @@
 ---
 item: 7.332.00
 test: voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_a_daily_window_that_cannot_take_the_lock_is_skipped_never_queued
-digest: 8a69b18cd4917f6ea306a9a97b3b0114e112ad6393874f87470351a532837507
+digest: e7698523c81907cf14e3ac5b4ebd75126a9dc36356b23bb0bf0839308baad751
 verdict: ACCEPT
-evaluator: voc-eval/231
+evaluator: voc-eval/233
 author: voc-mp-d/author
-sha: 3a35cad73
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: 4346cfeed
+tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
 checks:
   tests_item: true
   real_path: true
@@ -36,10 +36,10 @@ A daily window starting that cannot take the lock is not skipped: it hands over 
 diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda/jobs/retention/handler.py
 --- a/voc-datalake/lambda/jobs/retention/handler.py
 +++ b/voc-datalake/lambda/jobs/retention/handler.py
-@@ -1131,7 +1131,7 @@
-         starting_window = mode == MODE_RETENTION and state['generation'] == 0
+@@ -1132,7 +1132,7 @@
          held = migration_hold.take(aggregates_table, state, _lambda_clock(context),
-                                    tries=1 if starting_window else migration_hold.MAX_TRIES)
+                                    tries=1 if starting_window else migration_hold.MAX_TRIES,
+                                    mark=not starting_window)
 -        if held == migration_hold.LOCKED_OUT and starting_window:
 +        if held == migration_hold.LOCKED_OUT and not starting_window:
              # A daily window that cannot take it at its start is skipped at once, never queued nor slept on: the next
@@ -52,13 +52,13 @@ diff --git a/voc-datalake/lambda/jobs/retention/handler.py b/voc-datalake/lambda
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py F         [100%]
-voc-datalake/lambda/jobs/retention/test/test_migration_hold.py:248: in test_a_daily_window_that_cannot_take_the_lock_is_skipped_never_queued
+voc-datalake/lambda/jobs/retention/test/test_migration_hold.py:250: in test_a_daily_window_that_cannot_take_the_lock_is_skipped_never_queued
 E   AssertionError: assert 'waiting' == 'completed'
 E     
 E     - completed
 E     + waiting
 FAILED voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_a_daily_window_that_cannot_take_the_lock_is_skipped_never_queued
-========================= 1 failed, 1 warning in 0.39s =========================
+========================= 1 failed, 1 warning in 0.38s =========================
 ```
 
 ## Green
@@ -68,7 +68,7 @@ After `handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
-========================= 1 passed, 1 warning in 0.35s =========================
+========================= 1 passed, 1 warning in 0.36s =========================
 ```
 
 ```
@@ -94,3 +94,4 @@ voc-datalake/lambda/jobs/retention/test/test_migration_hold.py .         [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/231 on voc-lead's train as 7.332.00 (at 3a35cad73, tree 6d50bd37), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/233 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at 4346cfeed): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.

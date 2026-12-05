@@ -1,12 +1,12 @@
 ---
 item: 7.323.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error
-digest: db6c17a17fb0ccbf72c4556bdbafa35462121bbda064311847c565ce575fd9e5
+digest: 7a7ea5c4209288b001bd3fc0f522c27334846beb325b2be453e9bdecefc8eb2c
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval3/1
 author: voc-lead-3h/b4wland
-sha: c92ac348a
-tree: f9877e613d9b0839a347874122bdcdf655a64535
+sha: 4346cfeeda48c35478e65ac259bfc09d0c5d05ab
+tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
 checks:
   tests_item: true
   real_path: true
@@ -42,51 +42,88 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 The worker's strict read takes a workspace with no saved tokens for one whose tokens cannot be read. In the scratch tree:
 
 ```diff
+diff --git a/voc-datalake/lambda/api/settings_handler.py b/voc-datalake/lambda/api/settings_handler.py
+index d103004dd..58e63d944 100644
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -1535,1 +1535,4 @@
+@@ -1532,7 +1532,10 @@ def _workspace_tokens(workspace: WorkspaceScope, *, strict: bool) -> dict:
+     if not prefix:
+         return {}
+     try:
 -        return read_design_tools(get_ssm_client(), prefix, workspace.ws)
 +        tokens = read_design_tools(get_ssm_client(), prefix, workspace.ws)
 +        if strict and not tokens:
 +            raise design_references.DepsUnavailable(TOKENS_UNREADABLE)
 +        return tokens
+     except (ClientError, BotoCoreError, MalformedCredentials, ValueError) as e:
+         # ValueError: a prefix CDK handed malformed (shared/workspace_ids.py refuses it before any call).
+         logger.warning(f"A workspace's design-tool tokens are unreadable: {type(e).__name__}")
 ```
 
 ## Red
 
+The recorded break replayed on this tree; the test red at its own assertion:
+
 ```
 ___ test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error ___
-<scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py:464: in test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error
-    assert settings_handler._reference_deps(WorkspaceScope(WS_A)).secrets == {}
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-<scratch>/voc-datalake/lambda/api/settings_handler.py:2159: in _reference_deps
-    s3=get_s3_client(), bucket=RAW_DATA_BUCKET, secrets=_design_tokens(workspace, strict=True),
-                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-<scratch>/voc-datalake/lambda/api/settings_handler.py:1550: in _design_tokens
+voc-datalake/lambda/api/test/test_design_objects_workspace.py:505: in test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error
+    assert settings_handler._reference_deps(WorkspaceScope(WS_A), 'figma').secrets == {}
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+voc-datalake/lambda/api/settings_handler.py:2167: in _reference_deps
+    secrets = _design_tokens(workspace, strict=True) if uses_tokens else {}
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+voc-datalake/lambda/api/settings_handler.py:1550: in _design_tokens
     return _read_integration_secret() if workspace is None else _workspace_tokens(workspace, strict=strict)
                                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-<scratch>/voc-datalake/lambda/api/settings_handler.py:1537: in _workspace_tokens
+voc-datalake/lambda/api/settings_handler.py:1537: in _workspace_tokens
     raise design_references.DepsUnavailable(TOKENS_UNREADABLE)
 E   shared.design_references.DepsUnavailable: The design-tool tokens could not be read; try Fetch again
-FAILED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error
-============================== 1 failed in 1.45s ===============================
+=========================== short test summary info ============================
+FAILED voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error
+============================== 1 failed in 1.16s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Three runs after restoring (`cmp` equal), one at a time.
 
 ```
-PASSED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error
-============================== 1 passed in 1.26s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
+
+============================== 1 passed in 1.09s ===============================
 ```
 
 ```
-============================== 1 passed in 1.21s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
+
+============================== 1 passed in 1.08s ===============================
 ```
 
 ```
-============================== 1 passed in 1.18s ===============================
+============================= test session starts ==============================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
+rootdir: <scratch>/voc-datalake
+configfile: pytest.ini
+plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
+collected 1 item
+
+voc-datalake/lambda/api/test/test_design_objects_workspace.py .          [100%]
+
+============================== 1 passed in 1.08s ===============================
 ```
 
 ## Reasons
@@ -97,3 +134,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::
 - **not_tautology**: the expected keys, statuses and audit fields are the test's literals or objects and rows read back from moto, not values the handler computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
+- **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): 7.341.00 (voc-mp-i's follow-ups 2) changed this test's file (its cases, helpers and two fixed tests), so its digest moved; its assertions are unchanged. 7.341.00 rewrote the code around the recorded break, so the same change was made again on today's code; the diff above is that one. The Break above is the recorded one, replayed; the Red and Green above are this run's.

@@ -1,12 +1,12 @@
 ---
 item: 7.322.00
 test: voc-datalake/lib/stacks/design-capture.test.ts::voc-design-capture in VocIngestionStack > may PUT a workspace's reference preview and icons under one workspace id only (part 2b)
-digest: 98b5a9bb90f1a58ef79d637c9b8034cb02290e34e96e835f6a08830798346cf0
+digest: f956ca6175d4360c9c624932e3cef1077a34afdd0857c1606036c4c874c44499
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval3/1
 author: voc-mp-i/author
-sha: c92ac348a
-tree: f9877e613d9b0839a347874122bdcdf655a64535
+sha: 4346cfeeda48c35478e65ac259bfc09d0c5d05ab
+tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
 checks:
   tests_item: true
   real_path: true
@@ -40,9 +40,7 @@ workspace the event names.
 cd voc-datalake && bash ../scripts/pinned.sh npx vitest run --testTimeout 30000 --hookTimeout 30000 lib/stacks/design-capture.test.ts -t '^voc-design-capture in VocIngestionStack > may PUT a workspace'"'"'s reference preview and icons under one workspace id only \(part 2b\)$'
 ```
 
-Every run below is this command, run from the root of a scratch tree checked out at c92ac348a (the author's committed
-tree, nothing unstaged), with vitest; `--reporter=verbose` was added to show the passing line. The author's tree was
-not edited.
+Each run below is this command with `--reporter=verbose` appended (it prints each test's line; nothing else of the run changes).
 
 ## Break
 
@@ -50,18 +48,30 @@ The capture role may put anything under a workspace's design prefix, not only it
 scratch tree:
 
 ```diff
+diff --git a/voc-datalake/lib/stacks/design-capture.ts b/voc-datalake/lib/stacks/design-capture.ts
+index 1928310a5..a0c61bd60 100644
 --- a/voc-datalake/lib/stacks/design-capture.ts
 +++ b/voc-datalake/lib/stacks/design-capture.ts
-@@ -1,1 +1,1 @@
+@@ -117,8 +117,7 @@ function designCaptureRole(stack: cdk.Stack, props: DesignCaptureProps): iam.Rol
+     actions: ['s3:PutObject'],
+     resources: [
+       rawDataBucket.arnForObjects(`${LOGO_PREVIEW_PREFIX}*`), rawDataBucket.arnForObjects(`${DESIGN_ICONS_PREFIX}*`),
 -      rawDataBucket.arnForObjects(`${WORKSPACE_DESIGN_PREFIX}${LOGO_PREVIEW_NAME}*`),
 -      rawDataBucket.arnForObjects(`${WORKSPACE_DESIGN_PREFIX}${DESIGN_ICONS_NAME}*`),
 +      rawDataBucket.arnForObjects(`${WORKSPACE_DESIGN_PREFIX}*`),
+     ],
+   }));
+   kmsKey.grantEncryptDecrypt(role);
 ```
 
 ## Red
 
+The recorded break replayed on this tree:
+
 ```
-   → expected [ …(3) ] to strictly equal [ …(4) ]
+ × lib/stacks/design-capture.test.ts > voc-design-capture in VocIngestionStack > may PUT a workspace's reference preview and icons under one workspace id only (part 2b) 7ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 11 skipped (12)
  FAIL  lib/stacks/design-capture.test.ts > voc-design-capture in VocIngestionStack > may PUT a workspace's reference preview and icons under one workspace id only (part 2b)
 AssertionError: expected [ …(3) ] to strictly equal [ …(4) ]
 - Expected
@@ -70,24 +80,24 @@ AssertionError: expected [ …(3) ] to strictly equal [ …(4) ]
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Three runs after restoring (byte-equal), one at a time.
 
 ```
-✓ lib/stacks/design-capture.test.ts > voc-design-capture in VocIngestionStack > may PUT a workspace's reference preview and icons under one workspace id only (part 2b) 4ms
-Test Files  1 passed (1)
-Tests  1 passed | 10 skipped (11)
-```
-
-```
-✓ lib/stacks/design-capture.test.ts > voc-design-capture in VocIngestionStack > may PUT a workspace's reference preview and icons under one workspace id only (part 2b) 18ms
-Test Files  1 passed (1)
-Tests  1 passed | 10 skipped (11)
+ ✓ lib/stacks/design-capture.test.ts > voc-design-capture in VocIngestionStack > may PUT a workspace's reference preview and icons under one workspace id only (part 2b) 4ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 11 skipped (12)
 ```
 
 ```
-✓ lib/stacks/design-capture.test.ts > voc-design-capture in VocIngestionStack > may PUT a workspace's reference preview and icons under one workspace id only (part 2b) 5ms
-Test Files  1 passed (1)
-Tests  1 passed | 10 skipped (11)
+ ✓ lib/stacks/design-capture.test.ts > voc-design-capture in VocIngestionStack > may PUT a workspace's reference preview and icons under one workspace id only (part 2b) 4ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 11 skipped (12)
+```
+
+```
+ ✓ lib/stacks/design-capture.test.ts > voc-design-capture in VocIngestionStack > may PUT a workspace's reference preview and icons under one workspace id only (part 2b) 4ms
+ Test Files  1 passed (1)
+      Tests  1 passed | 11 skipped (12)
 ```
 
 ## Reasons
@@ -102,3 +112,4 @@ Tests  1 passed | 10 skipped (11)
   exported prefixes, sorted, and compared exactly.
 - **stable_3x**: three green runs, each alone. A synth in process: no clock, network or AWS call.
 - **runs_in_gate**: an `it` in `lib/stacks/`, under the cdk suite's include, with no skip or only.
+- **Re-recorded** by voc-eval3/1: on train 4 (4346cfeed): 7.341.00 (voc-mp-i's follow-ups 2) changed this test's file (its cases, helpers and two fixed tests), so its digest moved; its assertions are unchanged. 7.341.00 rewrote the code around the recorded break, so the same change was made again on today's code; the diff above is that one. The Break above is the recorded one, replayed; the Command, Red and Green above are this run's.

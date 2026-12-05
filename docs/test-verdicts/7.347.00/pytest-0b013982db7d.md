@@ -1,0 +1,96 @@
+---
+item: 7.347.00
+test: voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_the_owner_list_is_read_for_review_partitions_only
+digest: c6890da3d26930fa8a18458668c9cc0691a9f8ae4217acf92c7dbef780334048
+verdict: ACCEPT
+evaluator: voc-eval/233
+author: voc-mp-h
+sha: 4346cfeed
+tree: 4034be6836e93bdde0a79e1838789f149f58a2bf
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+Radar's brand claims in a workspace, R3b, the last slice: a workspace's source profile's Radar refusal says what is true now, and a workspace job's Radar walk reads only its owner list's RADAR# rows.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_the_owner_list_is_read_for_review_partitions_only
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake`, `docs` and `scripts` were made equal to train 4's tip (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 4346cfeed, train 4's frozen tip.
+
+## Break
+
+The owner list is read up to the end of the workspace's whole prefix, so its marker and scan rows (`RADARID#`, `RADARSCAN#`) are read too.
+
+```diff
+diff --git a/voc-datalake/lambda/jobs/retention/radar_walk.py b/voc-datalake/lambda/jobs/retention/radar_walk.py
+--- a/voc-datalake/lambda/jobs/retention/radar_walk.py
++++ b/voc-datalake/lambda/jobs/retention/radar_walk.py
+@@ -42,7 +42,7 @@
+         # BETWEEN is inclusive, so `after` itself is skipped.
+         kwargs: dict[str, Any] = {**KEYS_ONLY, 'ExpressionAttributeNames': dict(KEYS_ONLY['ExpressionAttributeNames']),
+                                   'ExpressionAttributeValues': {':lo': after or workspace_radar_prefix(scope),
+-                                                                ':hi': workspace_radar_prefix(scope) + _PAST_THE_LAST}}
++                                                                ':hi': workspace_radar_prefix(scope)[:-6] + _PAST_THE_LAST}}
+         for row in view.iter_query('pk', radar_owned_pk(scope), sort_condition='#sk BETWEEN :lo AND :hi', **kwargs):
+             partition = str(row.get('sk') or '')
+             if partition != after and is_workspace_review_partition(scope, partition):
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py F [100%]
+voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py:279: in test_the_owner_list_is_read_for_review_partitions_only
+E   AssertionError: assert ['WS#ws_01JC3...N#run04', ...] == []
+E     
+E     Left contains 31 more items, first extra item: 'WS#ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8#RADARID#rival'
+E     Use -v to get more diff
+FAILED voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_the_owner_list_is_read_for_review_partitions_only
+========================= 1 failed, 1 warning in 0.43s =========================
+```
+
+## Green
+
+After `radar_walk.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
+========================= 1 passed, 1 warning in 0.39s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
+========================= 1 passed, 1 warning in 0.39s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py . [100%]
+========================= 1 passed, 1 warning in 0.39s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** The owner list is read for review partitions only.
+- **Real path.** The real migration scripts (`scripts/workspaces/migrate_copy.py`, `migration_copy.py`, `migration_families.py`), `shared/migration_lock.py`, `shared/platform_workspaces.py` and voc-retention (`jobs/retention`) over moto tables, Cognito stubbed; nothing of the rule under test mocked.
+- **Not a tautology.** The expected verdicts, counts, keys and texts are the test's literals and the design's, not values computed by the code under test.
+- **Fails on the break.** With the break (the owner list is read up to the end of the workspace's whole prefix, so its marker and scan rows (`RADARID#`, `RADARSCAN#`) are read too), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/233 on voc-lead's train 4 as 7.347.00 (at 4346cfeed, tree 4034be68), the first record of this test: the Break, Red and Green above are this run's.
