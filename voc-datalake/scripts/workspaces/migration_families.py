@@ -20,7 +20,8 @@ What each kind means for M2 (the design's words):
 - ``ttl``: not copied, counted: it expires where it is;
 - ``kept``: never moved and never cleaned up (the audit trails, the jobs' records, the platform's rows, the control
   rows);
-- ``blocker``: no workspace form yet: M2 refuses while the deployment holds a row of it.
+- ``blocker``: no workspace form yet, or no M2 step for it (the design system's objects): M2 refuses while the
+  deployment holds a row of it.
 
 The forms come from the code's deployment-scope writes (table keys only: an index's partition value, which a Scan of
 the table never meets, is not a form). A row is a workspace's, and not counted, by its partition key (``WS#{ws}``)
@@ -92,8 +93,7 @@ def _forms(table: str, kind: str, family: str, *keys: str, personal: bool = Fals
 _AGG, _PRJ = 'voc-aggregates', 'voc-projects'
 _WORKSPACE_SETTINGS: Final = ('brand', 'categories', 'dimensions', 'sources', 'resolved_problems', 'company_context',
                               'app_feedback', 'adoption')
-_DEPLOYMENT_SETTINGS: Final = ('model', 'model_default', 'model_quotas', 'image_model_quota', 'alerts', 'appearance',
-                               'design_system')
+_DEPLOYMENT_SETTINGS: Final = ('model', 'model_default', 'model_quotas', 'image_model_quota', 'alerts', 'appearance')
 
 #: The deployment-scope key forms the design places, per table (the code's writes, 7.286.00). A form the code writes
 #: that the design does not place yet (the CHANGELOG's "Found" list: AGENTSEED, PLAN#, SETTINGS#engineering_setup, the
@@ -123,7 +123,14 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms(_AGG, MOVES, 'prototype_pins', 'PINS#', personal=True),
     *_forms(_AGG, MOVES, 'user_contexts', 'USERCTX#', personal=True),
     *_forms(_AGG, MOVES, 'board', 'PRIORITIZATION', personal=True),
-    *_forms(_AGG, BLOCKER, 'voting_sessions', 'VOTING_SESSION', 'VOTING_SESSION_ROW', personal=True),
+    # a room vote lives at most a day: every session and its row's pointer carries the session's ttl (V1, 7.301.00)
+    *_forms(_AGG, TTL, 'voting_sessions', 'VOTING_SESSION', 'VOTING_SESSION_ROW', personal=True),
+    # a workspace room vote's routing row (shared/workspace_routing.py claim_vote_route): only a workspace writes one,
+    # naming itself, expiring with its session
+    *_forms(_AGG, TTL, 'voting_sessions', 'VOTE#', owner='workspace_id'),
+    # the design system's config and REF# references hold object keys under company-context/design/ that M2 must
+    # copy and rewrite (7.300.00, and company context's part 2a, the workspace's design objects): no step does yet
+    *_forms(_AGG, BLOCKER, 'design_system', 'SETTINGS#design_system', personal=True),  # its editor's username
     *_forms(_AGG, BLOCKER, 'category_access', 'CATEGORY_ACCESS', personal=True),
     # a manual import's job: short-lived (its ttl); a workspace's keeps this partition and names itself
     *_forms(_AGG, TTL, 'manual_imports', 'MANUAL_IMPORT#', personal=True, owner='workspace_id'),
@@ -131,6 +138,8 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms(_AGG, KEPT, 'jobs_records', 'JOB#'),
     *_forms(_AGG, KEPT, 'jobs_records', 'JOB#erasure', personal=True),
     *_forms(_AGG, KEPT, 'platform', 'PLATFORM#retention', 'DEPLOYMENT#COST', 'UNATTRIBUTED#COST'),
+    # the migration lock (shared/migration_lock.py, 7.316.00): the migration's own control row, never moved
+    *_forms(_AGG, KEPT, 'migration_lock', 'MIGRATION#lock'),
     *_forms(_AGG, KEPT, 'audit', 'AUDIT#', personal=True),
     # voc-projects
     *_forms(_PRJ, MOVES, 'projects', 'PROJECT#', 'DOCUMENT_VERSIONS#PROJECT#', 'DCOMMENTS#', personal=True),

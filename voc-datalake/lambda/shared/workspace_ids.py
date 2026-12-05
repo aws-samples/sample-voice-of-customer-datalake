@@ -27,6 +27,7 @@ from shared.plugin_identity import is_valid_plugin_identifier
 
 __all__ = [
     'ACTIVE',
+    'ERASURE_REACHES',
     'RESERVED_WORKSPACE_SLUGS',
     'WORKSPACE_SLUG',
     'credentials_parameter_name',
@@ -40,6 +41,13 @@ __all__ = [
 #: workspace nothing may enter or write (shared/workspace.py ``resolve_workspace``, shared/ws_repo.py
 #: ``workspace_is_active``).
 ACTIVE: Final = 'active'
+#: The status of ``default`` while the migration copies the deployment's data into it (docs/multi-workspace.md, "The
+#: migration into `default`": M2 sets it, M3's mark ends it; nothing writes it yet). Like any status but ``active``,
+#: nothing may enter or write such a workspace; an erasure reaches it as it reaches an active one (precondition 8).
+MIGRATING: Final = 'migrating'
+#: The statuses whose workspace an erasure treats as in use (jobs/retention/exports.py: its exports' lock is taken):
+#: ``active`` and ``migrating``, never ``deleting``.
+ERASURE_REACHES: Final = frozenset({ACTIVE, MIGRATING})
 #: ``ws_`` + a ULID: 26 Crockford base32 characters (no I, L, O, U), the first one 0-7 (128 bits).
 WORKSPACE_ID_TEXT: Final = r'ws_[0-7][0-9A-HJKMNP-TV-Z]{25}'
 #: The field an asynchronous message (SQS body, Lambda async payload) names its workspace in; every log line's tag too

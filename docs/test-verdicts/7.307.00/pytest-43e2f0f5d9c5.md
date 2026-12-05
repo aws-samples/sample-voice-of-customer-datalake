@@ -1,12 +1,12 @@
 ---
 item: 7.307.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_m1b3_reading_not_made_refuses_its_check_alone[pool-capped]
-digest: 4409a86e4b35264f0744657f7dc1a6a07f9f6f379bed09a27d722864e9b738be
+digest: e4ad95b74178afec397817cccff4587bf1996e7ef75cba31ac42ec064312955a
 verdict: ACCEPT
-evaluator: voc-eval2/1
+evaluator: voc-eval/229
 author: voc-mp-d/author
-sha: f55325f6b
-tree: dae0178fbcc7b4c3f49eac9b22cf5d94697199da
+sha: 7b9add4b5
+tree: e67ee2501c24e17224e6f4dd6911d43a613133f7
 checks:
   tests_item: true
   real_path: true
@@ -30,13 +30,13 @@ Every run below is this command, run from the root of a scratch tree whose `voc-
 
 ## Break
 
-In `migrate_default.py` line 304, one condition changed: `return Check(6, 'queues_empty', True, f'{len(depths)} queues empty ({sampled}, SQS approxi` becomes `return Check(6, 'queues_empty', False, f'{len(depths)} queues empty ({sampled}, SQS approx`.
+In `migrate_default.py` line 360, one condition changed: `return Check(6, 'queues_empty', True, f'{len(depths)} queues empty ({sampled}, SQS approxi` becomes `return Check(6, 'queues_empty', False, f'{len(depths)} queues empty ({sampled}, SQS approx`.
 
 ```diff
 diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
 --- a/voc-datalake/scripts/workspaces/migrate_default.py
 +++ b/voc-datalake/scripts/workspaces/migrate_default.py
-@@ -301,7 +301,7 @@
+@@ -357,7 +357,7 @@
          return Check(6, 'queues_empty', False, f'counts SQS did not answer: {", ".join(map(shown_queue, unread))}')
      busy = {name: count for name, count in sorted(depths.items()) if count}
      if not busy:
@@ -50,34 +50,41 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 ## Red
 
 ```
-_____ test_each_m1b3_reading_not_made_refuses_its_check_alone[pool-capped] _____
-<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:997: in test_each_m1b3_reading_not_made_refuses_its_check_alone
-    assert [check['name'] for check in report['checks'] if not check['passed']] == (
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:1113: in test_each_m1b3_reading_not_made_refuses_its_check_alone
 E   AssertionError: assert ['queues_empt...s_and_grants'] == ['members', '...s_and_grants']
 E     
 E     At index 0 diff: 'queues_empty' != 'members'
 E     Left contains one more item: 'tokens_and_grants'
 E     Use -v to get more diff
-FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_m1b3_reading_not_made_refuses_its_check_alone[pool-capped]
-============================== 1 failed in 0.45s ===============================
+FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_m1b3_reading_not_made_refuses_its_check_alone[pool-capped]
+========================= 1 failed, 1 warning in 0.55s =========================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
+After `migrate_default.py` was copied back and compared byte-identical:
 
 ```
-PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_each_m1b3_reading_not_made_refuses_its_check_alone[pool-capped]
-============================== 1 passed in 0.40s ===============================
-```
-
-```
-============================== 1 passed in 0.59s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.49s =========================
 ```
 
 ```
-============================== 1 passed in 0.40s ===============================
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.47s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
@@ -89,3 +96,4 @@ PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/226 on voc-lead's carry of voc-mp-d's M1b-2 and M1b-3 as 7.307.00 (at 1af767042, tree 18d7918d), the first record of this test: the Break, Red and Green above are this run's.
 - **Judged again** by voc-eval2/1 on tree dae0178f at f55325f6b (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Re-recorded** by voc-eval/229 on voc-lead's carry of voc-mp-d's M1b-4 and preconditions 8 and 7 (7.314.00 to 7.316.00, at 7b9add4b5): its file grew with the new checks' tests, which moved its digest. The Break, Red and Green above are this run's.

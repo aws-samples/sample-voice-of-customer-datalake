@@ -111,7 +111,7 @@ _CARRIED_FLAGS: Final = (LINEAGE_ALL, _UNCHECKED_MORE, DEPLOYMENT_WALKED, PINS_W
 _EMAIL_FIELD: Final = 'email'
 # ``workspace_id``: the one workspace a job named (its row's, checked by the handler's ``_named_workspace``).
 _AUDIT_OPTIONAL: Final = ('job_id', 'field', 'source', 'value_hash', 'cutoffs', 'legal_basis', 'legal_bases',
-                          'erased_sources', 'workspace_id')
+                          'erased_sources', 'workspace_id', 'skipped')
 
 
 def new_run(event: Mapping[str, Any], mode: str) -> dict[str, Any]:
@@ -138,6 +138,9 @@ def new_run(event: Mapping[str, Any], mode: str) -> dict[str, Any]:
             run[flag] = True
     if carried.get(DEPLOYMENT_FOUND) in ('registry', 'scan'):
         run[DEPLOYMENT_FOUND] = carried[DEPLOYMENT_FOUND]
+    waits = carried.get(LOCK_WAITS)
+    if isinstance(waits, int) and not isinstance(waits, bool) and waits > 0:
+        run[LOCK_WAITS] = waits
     _carry_registries(carried, run)
     return run
 
@@ -176,6 +179,7 @@ def carried_state(run: Mapping[str, Any]) -> dict[str, Any]:
         **{flag: True for flag in _CARRIED_FLAGS if run.get(flag) is True},
         **({DEPLOYMENT_FOUND: run[DEPLOYMENT_FOUND]} if run.get(DEPLOYMENT_FOUND) else {}),
         **{name: run[name] for name in _REGISTRIES_CARRIED if name in run},
+        **({LOCK_WAITS: run[LOCK_WAITS]} if run.get(LOCK_WAITS) else {}),
     }
 
 
@@ -391,6 +395,8 @@ def finish_erasure_job(aggregates_table: Any, run: Mapping[str, Any], status: st
         expression += ', #error = :error'
         names['#error'] = 'error'
         values[':error'] = error
+    # A finished job waits for nothing: a run that ended while it waited for the migration lock leaves no note.
+    expression += f' REMOVE {WAITING_FOR}'
     table, key = _job_row(aggregates_table, run)
     condition: dict[str, str] = {}
     if job_scope(run) is not None:
@@ -439,3 +445,30 @@ def record_progress(aggregates_table: Any, run: dict[str, Any], phase: str) -> N
         if not is_conditional_check_failure(e):
             raise
     run['_progress'] = (counts, time.monotonic())
+
+
+#: On a running erasure job's row while it waits for the migration lock (jobs/retention/migration_hold.py).
+WAITING_FOR: Final = 'waiting_for'
+#: The run's hand-overs spent waiting for the migration lock, carried apart from its ``generation`` (which counts its
+#: work against the runaway guard): a wait never moves the generation.
+LOCK_WAITS: Final = 'lock_waits'
+WAITING_FOR_MIGRATION: Final = 'migration_lock'
+
+
+def note_waiting(aggregates_table: Any, run: Mapping[str, Any], *, waiting: bool) -> None:
+    """Say on a running erasure job's row that it waits for the migration lock (``waiting_for``, and ``progress_at``
+    moved, so an admin tells a waiting job from a stalled one), or remove that note once it holds the lock. A no-op
+    for a retention run (no job row); a row gone or no longer running is left as it is."""
+    if not run.get('job_id'):
+        return
+    table, key = _job_row(aggregates_table, run)
+    update = f'SET {WAITING_FOR} = :lock, progress_at = :now' if waiting else f'REMOVE {WAITING_FOR}'
+    values: dict[str, Any] = {':running': STATUS_RUNNING}
+    if waiting:
+        values.update({':lock': WAITING_FOR_MIGRATION, ':now': now_iso()})
+    try:
+        table.update_item(key, UpdateExpression=update, ConditionExpression='#status = :running',
+                          ExpressionAttributeNames={'#status': 'status'}, ExpressionAttributeValues=values)
+    except ClientError as e:
+        if not is_conditional_check_failure(e):
+            raise

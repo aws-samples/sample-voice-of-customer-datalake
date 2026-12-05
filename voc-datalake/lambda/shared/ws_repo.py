@@ -47,7 +47,8 @@ only ever reads and writes its own rows and objects. This module is the one plac
 * ``workspace_is_active``: the one status check of every writer of a workspace's data (the scheduled fan-out, an
   ingestor's run, the processor, the aggregator; 4d-1): a GetItem of ``META`` limited to its status, cached per
   container in a ``WorkspaceStatusCache`` (300 s an active answer, 30 s a not-active one; ``WorkspaceStatusCheck``
-  binds it to a table). ``watermark_directory_key``: the voc-aggregates row that lists a
+  binds it to a table); ``workspace_status`` is its read, uncached (the erasure's exports step, which reaches a
+  ``migrating`` workspace too). ``watermark_directory_key``: the voc-aggregates row that lists a
   workspace's watermark, so its voc-watermarks rows are found without a Scan.
 * For the hard delete (4d-2, lambda/jobs/workspace_delete/), which runs only once the workspace is ``deleting``:
   ``WorkspaceTable.batch_delete`` (checked BatchWriteItem deletes), ``WorkspaceObjectVersions`` (every version, delete
@@ -1006,11 +1007,17 @@ def workspace_is_active(table: Any, scope: WorkspaceScope, cache: WorkspaceStatu
     cached = cache.get(scope.ws)
     if cached is not None:
         return cached
-    found = consistent_item(table, {'pk': control_partition(scope, 'meta'), 'sk': LOOKUP_SORT_KEY},
-                            STATUS_READ_ATTRIBUTES)
-    active = found is not None and found.get('status') == ACTIVE
+    active = workspace_status(table, scope) == ACTIVE
     cache.put(scope.ws, active)
     return active
+
+
+def workspace_status(table: Any, scope: WorkspaceScope) -> object:
+    """The ``status`` of the workspace's ``META`` now (one strongly consistent GetItem projected to
+    ``STATUS_READ_ATTRIBUTES``, no cache); None when it has no ``META`` or no status. A failed read raises."""
+    found = consistent_item(table, {'pk': control_partition(scope, 'meta'), 'sk': LOOKUP_SORT_KEY},
+                            STATUS_READ_ATTRIBUTES)
+    return None if found is None else found.get('status')
 
 
 class WorkspaceStatusCheck:

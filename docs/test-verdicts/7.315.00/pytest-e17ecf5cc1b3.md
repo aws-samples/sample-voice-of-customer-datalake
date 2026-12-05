@@ -1,0 +1,93 @@
+---
+item: 7.315.00
+test: voc-datalake/lambda/jobs/retention/test/test_export_erasure.py::test_an_erasure_takes_the_export_lock_of_a_migrating_workspace_never_of_one_being_deleted[migrating-True]
+digest: 217a18f963ae0dbce11a76abd595bab81bcfaf14add7c5b62085d0c1a8f9d740
+verdict: ACCEPT
+evaluator: voc-eval/229
+author: voc-mp-d/author
+sha: 7b9add4b5
+tree: e67ee2501c24e17224e6f4dd6911d43a613133f7
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+Precondition 8 of the migration into default: the erasure reaches a migrating workspace as an active one (its exports step and the export lock it takes), never one being deleted, and the dry run judges the precondition from the checkout's own erasure, reading nothing from AWS; an erasure with no decision is a setup error, never a pass.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q 'voc-datalake/lambda/jobs/retention/test/test_export_erasure.py::test_an_erasure_takes_the_export_lock_of_a_migrating_workspace_never_of_one_being_deleted[migrating-True]'
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake` and `docs` were made equal to the carry's tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 7b9add4b5, the carry's HEAD.
+
+## Break
+
+In `ws_repo.py` line 1020, one condition changed: `return None if found is None else found.get('status')` becomes `return None if found is not None else found.get('status')`.
+
+```diff
+diff --git a/voc-datalake/lambda/shared/ws_repo.py b/voc-datalake/lambda/shared/ws_repo.py
+--- a/voc-datalake/lambda/shared/ws_repo.py
++++ b/voc-datalake/lambda/shared/ws_repo.py
+@@ -1017,7 +1017,7 @@
+     ``STATUS_READ_ATTRIBUTES``, no cache); None when it has no ``META`` or no status. A failed read raises."""
+     found = consistent_item(table, {'pk': control_partition(scope, 'meta'), 'sk': LOOKUP_SORT_KEY},
+                             STATUS_READ_ATTRIBUTES)
+-    return None if found is None else found.get('status')
++    return None if found is not None else found.get('status')
+ 
+ 
+ class WorkspaceStatusCheck:
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_export_erasure.py F         [100%]
+voc-datalake/lambda/jobs/retention/test/test_export_erasure.py:91: in test_an_erasure_takes_the_export_lock_of_a_migrating_workspace_never_of_one_being_deleted
+E   assert (None is not None) is True
+FAILED voc-datalake/lambda/jobs/retention/test/test_export_erasure.py::test_an_erasure_takes_the_export_lock_of_a_migrating_workspace_never_of_one_being_deleted[migrating-True]
+========================= 1 failed, 1 warning in 0.74s =========================
+```
+
+## Green
+
+After `ws_repo.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_export_erasure.py .         [100%]
+========================= 1 passed, 1 warning in 0.68s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_export_erasure.py .         [100%]
+========================= 1 passed, 1 warning in 0.68s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_export_erasure.py .         [100%]
+========================= 1 passed, 1 warning in 0.67s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** An erasure takes the export lock of a migrating workspace never of one being deleted.
+- **Real path.** The real dry run (`scripts/workspaces/migrate_default.py`, `migration_families.py`), the migration lock (`shared/migration_lock.py`) and the retention erasure (`jobs/retention`: its handler, runs and migration hold) called directly, over moto tables, stubbed clients and the repository's own files; nothing of the rule under test mocked.
+- **Not a tautology.** The expected verdicts, counts, kinds and texts are the test's literals and the design's, not values computed by the code under test.
+- **Fails on the break.** With the break (in `ws_repo.py` line 1020, one condition changed: `return None if found is None else found.get('status')` becomes `return None if found is not None else found.get('status')`), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/229 on voc-lead's carry of voc-mp-d's M1b-4 and preconditions 8 and 7 as 7.315.00 (at 7b9add4b5, tree e67ee250), the first record of this test: the Break, Red and Green above are this run's.

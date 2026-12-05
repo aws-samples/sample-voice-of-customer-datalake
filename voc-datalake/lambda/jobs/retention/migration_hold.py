@@ -1,0 +1,114 @@
+"""voc-retention holds the migration lock (docs/multi-workspace.md, precondition 7; shared/migration_lock.py).
+
+A run of the deployment's scope (an erasure that names no workspace, the daily retention window) holds the lock from
+its first step to its last, so the migration never copies a page into default while the run walks the deployment:
+each invocation takes it before its first phase (a hand-over takes it again, as its own), the hand-over renews it,
+the finish releases it. A workspace's own erasure (``job_scope``) does not take it: it walks that workspace only.
+
+While another holder has it (the migration, or another run of the deployment's scope), the run waits: it tries again
+every ``WAIT_SECONDS``, at most ``MAX_TRIES`` times and only while the invocation has time left, then hands over
+unchanged (its event, phase and cursor as they came); its job stays ``running``, its ``progress_at`` moved. Such a
+hand-over is counted apart from the run's generations (``lock_waits``, never against ``MAX_GENERATIONS``), up to
+handler.py's ``MAX_LOCK_WAITS`` (2000 of about 13 minutes: at least 17 days), past which the run fails, named
+(``WaitedTooLong``, its row saying what to do). A waiting invocation sleeps in the Lambda (pay per use: billed
+while it waits, nothing when no run waits). A daily retention window that cannot take the lock in its first
+invocation waits no further: it completes having run nothing (``skipped: migration_lock`` on its audit row), since the
+next day's run covers the same windows; only an erasure, which nothing starts again, keeps waiting.
+"""
+from __future__ import annotations
+
+import time
+from collections.abc import Callable
+from datetime import UTC, datetime
+from typing import Any, ClassVar, Final
+
+from botocore.exceptions import BotoCoreError, ClientError
+
+from jobs.retention import registries
+from jobs.retention.exports import erasure_holder
+from jobs.retention.runs import WAITING_FOR_MIGRATION, job_scope
+from shared import migration_lock
+from shared.logging import logger
+
+#: How long a run waits between two tries of a held lock.
+WAIT_SECONDS: Final = 30
+#: The most tries in one invocation (``WAIT_SECONDS`` apart: about 13 minutes of a 15-minute invocation), whatever
+#: the clock answers: every wait is finite.
+MAX_TRIES: Final = 26
+
+
+class WaitedTooLong(registries.NeedsAnAdmin):
+    """The run waited for the migration lock past its cap (handler.py ``MAX_LOCK_WAITS``): it fails, named, its row
+    saying what to do."""
+
+    what_to_do: ClassVar[str] = ('the migration lock was held for over two weeks (by a migration step, or another run '
+                                 "of the deployment's scope): once its holder ends (or its lock goes stale), start this "
+                                 'erasure again (a retention window needs nothing: the next daily run covers it)')
+
+
+def holds(run: dict[str, Any]) -> bool:
+    """Whether the run holds the migration lock: a run of the deployment's scope (no workspace job), with its id."""
+    return job_scope(run) is None and bool(run.get('run_id'))
+
+
+#: The run's name on the lock (the same across its hand-overs): the one it holds a workspace's export lock under.
+holder_id = erasure_holder
+
+
+#: What ``take`` answers: the run holds the lock and goes on; it holds it but too little of the invocation is left
+#: (it hands over, its next invocation takes it again as its own: not a wait); another holder has it (it waits).
+#: On a daily window's audit row when it ran nothing: the lock was held through its first invocation (handler.py).
+SKIPPED_FOR: Final = WAITING_FOR_MIGRATION
+HELD: Final = 'held'
+HELD_LATE: Final = 'held_late'
+HELD_AFTER_WAIT: Final = 'held_after_wait'
+LOCKED_OUT: Final = 'locked_out'
+
+
+def take(table: Any, run: dict[str, Any], time_left: Callable[[], bool], *,
+         sleep: Callable[[float], None] | None = None,
+         now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> str:
+    """Take the lock for the run, waiting while another holder has it: ``HELD`` taken at once (or for a run that does
+    not hold it), ``HELD_AFTER_WAIT`` taken after a wait with time left (the caller checks its job again first),
+    ``HELD_LATE`` taken after a wait with too little of the invocation left, ``LOCKED_OUT`` when another holder still
+    has it. An AWS error raises (the run fails as for any other read)."""
+    if not holds(run):
+        return HELD
+    for attempt in range(MAX_TRIES):
+        try:
+            migration_lock.take(table, holder_id(run), now())
+        except migration_lock.MigrationLockHeld:
+            if attempt == MAX_TRIES - 1 or not time_left():
+                break
+            (sleep or time.sleep)(WAIT_SECONDS)
+        else:
+            # Taken after a wait with too little of the invocation left: hand over holding it rather than start a
+            # page in the last seconds. Taken after a wait with time left: the caller checks its job again (another
+            # delivery of it may have finished it meanwhile).
+            if attempt == 0:
+                return HELD
+            return HELD_AFTER_WAIT if time_left() else HELD_LATE
+    logger.info('The migration lock is held: handing over to try again', extra={'mode': run.get('mode')})
+    return LOCKED_OUT
+
+
+def _quietly(operation: Callable[[Any, str, datetime], None], table: Any, run: dict[str, Any], action: str) -> None:
+    """Renew or release the run's hold, best effort (as the erasure's other locks): a failure is logged by its type,
+    and a lock left unrenewed or unreleased goes stale after ``STALE_AFTER``."""
+    if not holds(run):
+        return
+    try:
+        operation(table, holder_id(run), datetime.now(UTC))
+    except (ClientError, BotoCoreError) as error:
+        logger.warning('Could not update the migration lock', extra={'action': action,
+                                                                       'error_type': type(error).__name__})
+
+
+def renew(table: Any, run: dict[str, Any]) -> None:
+    """At a hand-over: renew the run's hold (a no-op when another holder has it)."""
+    _quietly(migration_lock.renew, table, run, 'renew')
+
+
+def release(table: Any, run: dict[str, Any]) -> None:
+    """At the finish, completed or failed: free the run's hold (a no-op when another holder has it)."""
+    _quietly(migration_lock.release, table, run, 'release')

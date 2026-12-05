@@ -90,6 +90,7 @@ def _readers(script, **override: Any):
         'forms': lambda _pages: [],
         'webhook_plugins': lambda: ['github_issues'],
         'deliveries': lambda _plugin: 0,
+        'lock_holder': lambda: None,
     }
     answers.update(override)
     return script.Readers(**answers)
@@ -113,7 +114,9 @@ def test_it_is_ready_only_when_every_check_passed_and_none_is_left_unbuilt(scrip
     assert (report['status'], script.exit_code(report)) == ('ready', 0)
     assert [check['name'] for check in report['checks']] == [
         'release', 's0_switch_check', 'not_yet_empty', 'default_slug', 'no_project_claims', 'queues_empty',
-        'quiescence_work', 'schedules', 'retention_home_stripped', 'families_placed', 'families_have_workspace_forms',
+        'quiescence_work', 'schedules', 'migration_lock', 'erasure_migrating', 'retention_home_stripped',
+        'families_placed',
+        'families_have_workspace_forms',
         's3_prefixes', 'members', 'tokens_and_grants', 'review_links_and_forms', 'webhook_senders',
         'public_senders_retry', 'freeze_estimate']
 
@@ -412,7 +415,9 @@ def test_today_it_refuses_on_every_precondition_it_cannot_check_yet_each_named(s
     failed = [check['name'] for check in report['checks'] if not check['passed']]
     assert failed == [name for _number, name, _why in script.DECLARED] + [name for _n, name in script.NOT_BUILT]
     assert {check['precondition'] for check in report['checks'] if check['name'] in
-            {name for _n, name, _w in script.DECLARED}} == {2, 3, 6, 7, 8}
+            {name for _n, name, _w in script.DECLARED}} == {2, 3, 6}
+    assert _check(report, 'migration_lock')['passed'] is True  # 7: built, and free here (7.316.00)
+    assert _check(report, 'erasure_migrating')['passed'] is True  # 8: judged from the checkout since 7.315.00
     # M1b-3 built the last six parts of M1: nothing of it is left refusing as not checked.
     assert script.NOT_BUILT == ()
     assert script.not_built_checks() == []
@@ -458,6 +463,8 @@ def test_a_checkout_that_is_not_the_release_is_refused_and_its_code_checks_not_j
     assert _check(report, 'not_yet_empty') == {'precondition': 3, 'name': 'not_yet_empty', 'passed': False,
                                               'detail': 'not judged: the checkout is not the release'}
     assert _check(report, 'default_slug')['detail'] == 'free; reserved not judged: the checkout is not the release'
+    assert _check(report, 'erasure_migrating') == {'precondition': 8, 'name': 'erasure_migrating', 'passed': False,
+                                                  'detail': 'not judged: the checkout is not the release'}
     assert _check(report, 'retention_home_stripped')['passed']
 
 
@@ -504,7 +511,7 @@ def test_a_bound_reached_refuses_that_check_and_keeps_every_other(script):
     assert _check(report, 'no_project_claims') == {
         'precondition': 5, 'name': 'no_project_claims', 'passed': False,
         'detail': 'not counted: more than 3 pages of voc-projects: raise --max-pages'}
-    assert len(report['checks']) == 18 + len(script.DECLARED) + len(script.NOT_BUILT)
+    assert len(report['checks']) == 20 + len(script.DECLARED) + len(script.NOT_BUILT)
 
 
 def test_a_failure_queue_not_found_refuses_even_with_every_queue_empty(script, monkeypatch):
@@ -552,11 +559,11 @@ def test_a_slug_not_reserved_in_the_release_refuses(script, monkeypatch):
 
 
 def test_the_summary_names_each_check_that_did_not_pass(script):
-    report = _run(script, _readers(script, slug_holder=lambda _slug: WS))
+    report = _run(script, _readers(script, slug_holder=lambda _slug: WS, lock_holder=lambda: 'migration-m2'))
     text = script.summary(report)
     assert text.splitlines()[0].startswith('refused: ')
     assert f"default_slug (precondition 4): the workspace {WS} holds the slug 'default'" in text
-    assert 'migration_lock (precondition 7)' in text
+    assert 'migration_lock (precondition 7): held by a migration step' in text
 
 
 # ── The code checks ──────────────────────────────────────────────────────────
@@ -600,16 +607,13 @@ def test_the_checkout_version_is_its_package_json(script, tmp_path):
     assert script.checkout_version() == script.checkout_version(script.PACKAGE_JSON)
 
 
-def test_each_declared_blocker_is_still_unbuilt(script, monkeypatch):
+def test_each_declared_blocker_is_still_unbuilt(script):
     """Each declared blocker stays declared only while what shows it unbuilt holds: the slice that builds it makes
     its line here fail, and removes the entry with it."""
-    from jobs.retention import exports
     from shared import project_request_scope
-    from shared.ws_repo import WorkspaceScope
 
     assert {name for _number, name, _why in script.DECLARED} == {
-        'family_forms', 's12a', 'migration_lock', 'erasure_migrating', 'scheduled_ingestor_runs',
-        'scheduled_job_runs', 'import_files_waiting'}
+        'family_forms', 's12a', 'scheduled_ingestor_runs', 'scheduled_job_runs', 'import_files_waiting'}
     # 6: a scheduled job's run under way is unseen, and safe only while no schedule has a deployment skip (each one
     # on refuses): the slice that adds the first skip must give these runs a reader and remove the entry.
     assert not script.quiet.SCHEDULE_SKIPS
@@ -628,13 +632,130 @@ def test_each_declared_blocker_is_still_unbuilt(script, monkeypatch):
     from shared import radar_store
     assert 'workspace' not in inspect.signature(radar_store.store_item).parameters
     assert project_request_scope.RESOLVE is False  # 3: S12a turns the projects' seam on
-    assert not (repo_root() / 'lambda' / 'shared' / 'migration_lock.py').exists()  # 7
-    # 8: the erasure's exports step (jobs/retention/exports.py, the design's named one) reads a 'migrating'
-    # workspace as not active.
+
+
+@pytest.mark.parametrize(('held', 'passed', 'detail'), [
+    (None, True, 'free'),
+    ('erasure-r1', False,
+     'held by an erasure or a retention window of the deployment: run the dry run again once it ends'),
+    ('migration-m2', False, 'held by a migration step: run the dry run again once it ends'),
+    ('someone', False, 'held by an unknown holder: run the dry run again once it ends'),
+])
+def test_precondition_7_refuses_while_the_migration_lock_is_held(script, held, passed, detail):
+    report = _run(script, _readers(script, lock_holder=lambda: held))
+    assert _check(report, 'migration_lock') == {'precondition': 7, 'name': 'migration_lock', 'passed': passed,
+                                               'detail': detail}  # the kind of holder, never its id
+
+
+def test_precondition_7_reads_the_lock_from_voc_aggregates(script, deployment):
+    """The wired reader reads the lock's row in the table its writers use (a held row refuses)."""
+    import boto3
+
+    from shared import migration_lock
+
+    table = boto3.resource('dynamodb', region_name='us-east-1').Table('voc-aggregates')
+    migration_lock.take(table, 'erasure-r1', datetime.now(UTC))
+    assert _wired_readers(script, deployment).lock_holder() == 'erasure-r1'
+
+
+def _wired_readers(script, deployment, without: str | None = None):
+    """The readers ``main`` wires, over the ``deployment`` fixture's stacks (prefix ``b``), less any resource of the
+    type ``without``."""
+    core = deployment._pages('b-VocCoreStack')[0]['StackResourceSummaries']
+    resources = [summary for name in ('b-VocCoreStack', 'b-VocIngestionStack')
+                 for summary in deployment._pages(name)[0]['StackResourceSummaries']
+                 if summary['ResourceType'] != without]
+    return script.readers_for(deployment, resources, script.table_names(core), 'b', script.family_table_names(core))
+
+
+@pytest.mark.parametrize(('status', 'reached'), [
+    ('active', True), ('migrating', True), ('deleting', False), ('deleted', False), (None, False), ('', False),
+    ('Migrating', False)])
+def test_the_erasures_exports_step_reaches_an_active_or_migrating_workspace_only(monkeypatch, status, reached):
+    """Precondition 8: the exports step (jobs/retention/exports.py, the design's named one) reads the workspace's
+    status fresh and takes its export lock in an active workspace and in default while the migration copies, never
+    in one being deleted or with no status."""
+    from jobs.retention import exports
+    from shared.ws_repo import WorkspaceScope
+
     table = MagicMock()
-    table.get_item.return_value = {'Item': {'status': 'migrating'}}
+    table.get_item.return_value = {'Item': {} if status is None else {'status': status}}
     monkeypatch.setattr(exports, 'get_workspaces_table', lambda: table)
-    assert exports._workspace_active(WorkspaceScope(WS)) is False
+    assert exports._erasure_reaches(WorkspaceScope(WS)) is reached
+    asked = table.get_item.call_args.kwargs
+    assert asked['Key'] == {'pk': f'WS#{WS}', 'sk': 'META'}
+    assert asked['ConsistentRead'] is True
+
+
+def test_a_workspace_with_no_meta_is_not_reached_by_the_exports_step(monkeypatch):
+    from jobs.retention import exports
+    from shared.ws_repo import WorkspaceScope
+
+    table = MagicMock()
+    table.get_item.return_value = {}
+    monkeypatch.setattr(exports, 'get_workspaces_table', lambda: table)
+    assert exports._erasure_reaches(WorkspaceScope(WS)) is False
+
+
+def test_precondition_8_is_judged_from_the_checkouts_erasure(script):
+    assert script.erasure_reaches_check(True) == script.Check(
+        8, 'erasure_migrating', True, 'the erasure reaches a migrating workspace as an active one')
+    assert script.erasure_reaches_check(False) == script.Check(
+        8, 'erasure_migrating', False, 'not judged: the checkout is not the release')
+
+
+@pytest.mark.parametrize('decision', [
+    'active-only',  # the step reverted to the active check, its constant still imported
+    'reaches-deleting',  # a lock row that would outlive a deleted workspace
+    'truthy-not-true',
+    'migrating-only',  # an active workspace no longer reached
+])
+def test_precondition_8_refuses_on_the_steps_own_decision_not_on_its_constant(script, monkeypatch, decision):
+    from jobs.retention import exports
+    from shared.ws_repo import workspace_status
+
+    decide = {'active-only': lambda table, scope: workspace_status(table, scope) == 'active',
+              'reaches-deleting': lambda _table, _scope: True,
+              'truthy-not-true': lambda table, scope: 'yes' if workspace_status(table, scope) else 'no',
+              'migrating-only': lambda table, scope: workspace_status(table, scope) == 'migrating'}[decision]
+    monkeypatch.setattr(exports, 'erasure_reaches', decide)
+    refused = script.erasure_reaches_check(True)
+    assert (refused.passed, refused.detail) == (False, "the erasure's exports step does not reach a 'migrating' workspace")
+
+
+def test_precondition_8_reads_nothing_from_aws(script, monkeypatch):
+    """The decision runs on the stand-in only: a probe workspace, never a real read."""
+    from jobs.retention import exports
+
+    asked = []
+    real = exports.erasure_reaches
+    monkeypatch.setattr(exports, 'erasure_reaches',
+                        lambda table, scope: asked.append((type(table).__name__, scope.ws)) or real(table, scope))
+    assert script.erasure_reaches_check(True).passed is True
+    assert asked == [('_StatusOnly', script.PROBE_WORKSPACE)] * 3
+
+
+def test_an_erasure_with_no_decision_is_a_setup_error_never_a_pass(script, monkeypatch):
+    from jobs.retention import exports
+
+    monkeypatch.delattr(exports, 'erasure_reaches')
+    with pytest.raises(script.SetupError, match=r'jobs/retention/exports\.py has no erasure_reaches'):
+        script.erasure_reaches_check(True)
+
+
+def test_an_erasure_that_cannot_be_imported_is_a_setup_error_never_a_pass(script, monkeypatch):
+    import builtins
+
+    real_import = builtins.__import__
+
+    def failing(name, *args, **kwargs):
+        if name == 'jobs.retention':
+            raise ImportError('no module')
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, '__import__', failing)
+    with pytest.raises(script.SetupError, match=r'jobs/retention/exports\.py could not be imported: ImportError'):
+        script.erasure_reaches_check(True)
 
 
 # ── The AWS readers ──────────────────────────────────────────────────────────
@@ -947,10 +1068,7 @@ def test_m1b3s_readers_each_read_their_own_table(script, deployment):
             ('voc-aggregates', {'pk': 'FEEDBACK_FORM', 'sk': 'FORM#fd_1', 'enabled': True}),
             ('voc-aggregates', {'pk': 'FEEDBACK_FORM', 'sk': 'FORM#1a2b3c4d', 'enabled': True})]:  # an older id
         tables.Table(table).put_item(Item=item)
-    core = deployment._pages('b-VocCoreStack')[0]['StackResourceSummaries']
-    resources = [summary for name in ('b-VocCoreStack', 'b-VocIngestionStack')
-                 for summary in deployment._pages(name)[0]['StackResourceSummaries']]
-    readers = script.readers_for(deployment, resources, script.table_names(core), 'b', script.family_table_names(core))
+    readers = _wired_readers(script, deployment)
     assert [readers.owns_rows(sub) for sub in ('sub-talker', 'sub-planner', 'sub-keeper', 'sub-admin')] == [
         True, True, True, False]
     assert list(readers.project_people(10)) == [('p1', frozenset({'sub-talker', 'sub-admin'}))]
@@ -970,9 +1088,7 @@ def test_m1b3s_readers_each_read_their_own_table(script, deployment):
     assert abs((asked['EndTime'] - datetime.now(UTC)).total_seconds()) < 300
     assert asked['EndTime'] - asked['StartTime'] == timedelta(days=30)
     # no user pool in the core stack: the pool reads None, and the members check refuses
-    without = [summary for summary in resources if summary['ResourceType'] != 'AWS::Cognito::UserPool']
-    assert script.readers_for(deployment, without, script.table_names(core), 'b',
-                              script.family_table_names(core)).pool(10) is None
+    assert _wired_readers(script, deployment, without='AWS::Cognito::UserPool').pool(10) is None
 
 
 # ── M1b-3: the checks over their readers ─────────────────────────────────────
@@ -1198,7 +1314,11 @@ def _rows(script, *rows: tuple[Any, ...]) -> list[Any]:
     ('voc-aggregates', 'FEEDBACK_FORM_TEST', 'feedback_forms', 'moves'),
     ('voc-aggregates', 'LOGS#processing#app_store', 'logs', 'ttl'),
     ('voc-aggregates', 'JOB#erasure', 'jobs_records', 'kept'),
-    ('voc-aggregates', 'VOTING_SESSION', 'voting_sessions', 'blocker'),
+    ('voc-aggregates', 'VOTING_SESSION', 'voting_sessions', 'ttl'),  # a day at most (V1)
+    ('voc-aggregates', 'VOTING_SESSION_ROW', 'voting_sessions', 'ttl'),
+    ('voc-aggregates', 'SETTINGS#design_system', 'design_system', 'blocker'),  # its objects' keys need a rewrite
+    ('voc-aggregates', 'SETTINGS#appearance', 'deployment_settings', 'kept'),
+    ('voc-aggregates', 'MIGRATION#lock', 'migration_lock', 'kept'),  # the lock's own row: never unplaced
     ('voc-projects', 'PROJECT#proj_1', 'projects', 'moves'),
     ('voc-projects', 'PROJECT#company_personas', 'company_personas', 'blocker'),  # the longer form wins
     ('voc-projects', 'DOCSHARE#share_1', 'docshares', 'moves'),
@@ -1210,6 +1330,26 @@ def _rows(script, *rows: tuple[Any, ...]) -> list[Any]:
 def test_each_deployment_form_is_its_family(script, table, pk, family, kind):
     form = script.families.classify(table, pk)
     assert (form.family, form.kind) == (family, kind)
+
+
+@pytest.mark.parametrize('pk', ['VOTING_SESSION', 'VOTING_SESSION_ROW', 'SETTINGS#design_system'])
+def test_the_votes_and_the_design_system_may_hold_a_persons_data(script, pk):
+    """A session names its facilitator (``created_by``); the design system's config its editor's username."""
+    assert script.families.classify('voc-aggregates', pk).personal is True
+
+
+def test_a_room_votes_routing_row_is_its_workspaces(script):
+    """``VOTE#{session}`` / ``META`` is written only for a workspace's room vote, naming it: never counted as the
+    deployment's; one naming no workspace is a vote route left to its ttl, one naming anything else refuses."""
+    from shared.workspace_routing import vote_route_key
+
+    key = vote_route_key('sess_1')
+    classify = script.families.classify
+    assert classify('voc-aggregates', key['pk'], key['sk'], {'workspace_id': WS}) is None
+    assert (classify('voc-aggregates', key['pk'], key['sk']).family,
+            classify('voc-aggregates', key['pk'], key['sk']).kind) == ('voting_sessions', 'ttl')
+    assert classify('voc-aggregates', key['pk'], key['sk'], {'workspace_id': 'default'}).kind == 'unplaced'
+    assert 'workspace_id' in script.families.projected('voc-aggregates')
 
 
 def test_a_workspaces_row_is_never_the_deployments_and_a_form_ends_where_it_says(script):
@@ -1263,8 +1403,8 @@ def test_a_family_with_no_workspace_form_holding_rows_refuses_precondition_2(scr
     placed, forms = script.family_checks(counts, '')
     assert placed.passed
     assert forms == script.Check(2, 'families_have_workspace_forms', False,
-                                 "rows of families with no workspace form yet: engineering_agents (1 rows, 1 may hold "
-                                 "a person's data)")
+                                 "rows of families with no workspace form or no M2 step yet: engineering_agents (1 rows, "
+                                 "1 may hold a person's data)")
 
 
 def test_the_family_counts_past_a_page_cap_refuse_both_checks_never_count_part(script):
@@ -1508,7 +1648,8 @@ def test_a_run_alone_refuses_precondition_2_with_no_event_written(script):
                                          ('voc-agents', 'AGENT#a1', 'RUN#r1')))
     forms = script.family_checks(counts, '')[1]
     assert not forms.passed
-    assert forms.detail == "rows of families with no workspace form yet: agent_runs (1 rows, 1 may hold a person's data)"
+    assert forms.detail == ("rows of families with no workspace form or no M2 step yet: agent_runs (1 rows, 1 may "
+                            "hold a person's data)")
 
 
 @pytest.mark.parametrize(('pk', 'sk', 'owners', 'shown'), [

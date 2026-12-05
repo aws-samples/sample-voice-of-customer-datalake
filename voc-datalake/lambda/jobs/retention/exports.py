@@ -34,7 +34,7 @@ it expires (10 days), a gap docs/source-policies.md names.
 """
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any, Final
 
@@ -43,14 +43,14 @@ from shared import retention
 from shared.export_jobs import ERASURE_HOLDER_PREFIX, hold_for_erasure, mark_erased, release_after_erasure
 from shared.retention import EXPORT_OBJECT_COUNTER
 from shared.tables import get_workspaces_table
+from shared.workspace_ids import ERASURE_REACHES
 from shared.ws_repo import (
     WORKSPACE_FIELD,
     ExportObjects,
     WorkspaceScope,
-    WorkspaceStatusCache,
     exports_prefix,
     scope_from_message,
-    workspace_is_active,
+    workspace_status,
     ws_table,
 )
 
@@ -60,26 +60,36 @@ ERASED_WORKSPACES: Final = 'erased_workspaces'
 _SWEEPS: Final = 2
 
 
-def _holder(run: dict[str, Any]) -> str:
-    """The id the erasure holds a workspace's export lock under (one per run, the same across hand-overs)."""
+def erasure_holder(run: Mapping[str, Any]) -> str:
+    """The id the erasure holds a workspace's export lock under (one per run, the same across hand-overs), and the
+    migration lock too (migration_hold.py)."""
     return f"{ERASURE_HOLDER_PREFIX}{run['run_id']}"
 
 
-def _workspace_active(scope: WorkspaceScope) -> bool:
-    """Whether the workspace's ``META`` reads ``active`` now (a fresh read, no cache); True where the deployment has
-    no voc-workspaces configured (no workspace can be deleted there)."""
+def erasure_reaches(table: Any, scope: WorkspaceScope) -> bool:
+    """Whether the workspace's ``META`` in ``table`` reads a status the erasure reaches now (``ERASURE_REACHES``:
+    ``active``, or ``migrating``, which the migration into ``default`` sets while it copies: precondition 8, so an
+    erasure during the copy closes default's exports as it would an active workspace's; a fresh read, no cache). The
+    migration's dry run runs it on stand-in answers, so it judges this decision itself."""
+    return workspace_status(table, scope) in ERASURE_REACHES
+
+
+def _erasure_reaches(scope: WorkspaceScope) -> bool:
+    """``erasure_reaches`` on voc-workspaces; True where the deployment has no voc-workspaces configured (no workspace
+    can be deleted there)."""
     table = get_workspaces_table()
-    return True if table is None else workspace_is_active(table, scope, WorkspaceStatusCache())
+    return True if table is None else erasure_reaches(table, scope)
 
 
 def _close(run: dict[str, Any], scope: WorkspaceScope, aggregates: Any) -> None:
     """Take the workspace's export lock for the erasure, then mark its exports ``erased`` (step 1). A workspace
-    delete holding the lock keeps it (``hold_for_erasure``: its sweeps rely on it to the end), and a workspace that is
-    not active (deleting, or deleted) gets no lock row created: one made after the delete removed the lock would
+    delete holding the lock keeps it (``hold_for_erasure``: its sweeps rely on it to the end), and a workspace the
+    erasure does not reach (deleting, or deleted; ``migrating`` is reached) gets no lock row created: one made after
+    the delete removed the lock would
     outlive the workspace. The exports are marked all the same (nothing is created for a row that is gone), so a
     delete cancelled later leaves none to download."""
     jobs = ws_table(scope, aggregates)
-    hold_for_erasure(jobs, _holder(run), datetime.now(UTC), workspace_active=_workspace_active(scope))
+    hold_for_erasure(jobs, erasure_holder(run), datetime.now(UTC), workspace_active=_erasure_reaches(scope))
     mark_erased(jobs, datetime.now(UTC))
 
 
@@ -138,5 +148,5 @@ def _clear_one(run: dict[str, Any], scope: WorkspaceScope, s3: Any, bucket: str,
                 return False
             deleted, more = retention.delete_raw_prefix_page(s3, bucket, exports_prefix(scope))
             run[EXPORT_OBJECT_COUNTER] = int(run.get(EXPORT_OBJECT_COUNTER) or 0) + deleted
-    release_after_erasure(ws_table(scope, aggregates), _holder(run), datetime.now(UTC))
+    release_after_erasure(ws_table(scope, aggregates), erasure_holder(run), datetime.now(UTC))
     return True

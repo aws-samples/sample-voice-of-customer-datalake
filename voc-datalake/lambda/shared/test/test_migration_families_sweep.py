@@ -1,5 +1,6 @@
 """``scripts/workspaces/migration_families.py`` held to the code's real writers (3h-M1b): every partition-key form the
-Lambda code writes, as a literal (a dict's ``'pk'``, or a constant named ``*_PK``, ``*_PARTITION``, ``*PK_PREFIX``), is
+Lambda code writes, as a literal (a dict's ``'pk'``, or a constant named ``*_PK``, ``*_PARTITION``, ``*PK_PREFIX``,
+``*_LOOKUP_PREFIX``: a routing row's), is
 placed in a family, or named here with why it is not: an index's partition value (never a table's key), an attribute
 name, a workspace's own form, or a form the design does not place yet (the CHANGELOG's "Found": it refuses as
 unplaced). A new writer's form fails here until the migration places it or names it.
@@ -59,7 +60,7 @@ def _writes(tree: ast.AST) -> Iterator[str]:
             target, value = node.target.id, node.value
         elif isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
             target, value = node.targets[0].id, node.value
-        if (target and target.endswith(('_PK', '_PARTITION', 'PK_PREFIX')) and value is not None
+        if (target and target.endswith(('_PK', '_PARTITION', 'PK_PREFIX', '_LOOKUP_PREFIX')) and value is not None
                 and (text := _head(value)) is not None):
             yield text
         if isinstance(node, ast.Dict):
@@ -100,8 +101,9 @@ def test_every_form_the_code_writes_is_placed_or_named(families):
 def test_the_sweep_finds_the_writers_it_is_meant_to():
     """The sweep reads both shapes: a dict's 'pk' and a key constant (else it would pass by finding nothing)."""
     found = written()
-    assert 'lambda/shared/memory_store.py' in found['MEMIMPORT']  # a constant, IMPORT_PK
+    assert 'lambda/shared/memory_store.py' in found.get('MEMIMPORT', frozenset())  # a constant, IMPORT_PK
     assert any('feedback_keys.py' in path for path in found[f'SOURCE#{_STAND_IN}'])  # a dict's f-string pk
+    assert 'lambda/shared/ws_repo.py' in found.get('VOTE#', frozenset())  # a routing row's constant, VOTE_LOOKUP_PREFIX
     assert len(found) > 100
 
 

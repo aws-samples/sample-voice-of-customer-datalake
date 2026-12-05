@@ -1,0 +1,99 @@
+---
+item: 7.315.00
+test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_8_is_judged_from_the_checkouts_erasure
+digest: e4ad95b74178afec397817cccff4587bf1996e7ef75cba31ac42ec064312955a
+verdict: ACCEPT
+evaluator: voc-eval/229
+author: voc-mp-d/author
+sha: 7b9add4b5
+tree: e67ee2501c24e17224e6f4dd6911d43a613133f7
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+Precondition 8 of the migration into default: the erasure reaches a migrating workspace as an active one (its exports step and the export lock it takes), never one being deleted, and the dry run judges the precondition from the checkout's own erasure, reading nothing from AWS; an erasure with no decision is a setup error, never a pass.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_8_is_judged_from_the_checkouts_erasure
+```
+
+Every run below is this command, run from the root of a scratch tree whose `voc-datalake` and `docs` were made equal to the carry's tree (the `tree` above), on Python 3.15.2. The author's tree was not edited. Recorded at 7b9add4b5, the carry's HEAD.
+
+## Break
+
+In `migrate_default.py` line 309, one condition changed: `return Check(8, 'erasure_migrating', False, 'not judged: the checkout is not the release')` becomes `return Check(8, 'erasure_migrating', True, 'not judged: the checkout is not the release')`.
+
+```diff
+diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/scripts/workspaces/migrate_default.py
+--- a/voc-datalake/scripts/workspaces/migrate_default.py
++++ b/voc-datalake/scripts/workspaces/migrate_default.py
+@@ -306,7 +306,7 @@
+     property of the code: not judged when the checkout is not the release; a module that cannot be imported, or has no
+     such decision, is a setup error, never a pass."""
+     if not judged:
+-        return Check(8, 'erasure_migrating', False, 'not judged: the checkout is not the release')
++        return Check(8, 'erasure_migrating', True, 'not judged: the checkout is not the release')
+     try:
+         from jobs.retention import exports
+     except Exception as error:  # any failure to import is a refusal to judge, named
+```
+
+## Red
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
+voc-datalake/lambda/shared/test/test_migrate_default_script.py:703: in test_precondition_8_is_judged_from_the_checkouts_erasure
+E   AssertionError: assert Check(precond... the release') == Check(precond... the release')
+E     
+E     Omitting 3 identical items, use -vv to show
+E     Differing attributes:
+E     ['passed']
+E     
+E     Drill down into differing attribute passed:
+E       passed: True != False
+FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_precondition_8_is_judged_from_the_checkouts_erasure
+```
+
+## Green
+
+After `migrate_default.py` was copied back and compared byte-identical:
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.60s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.61s =========================
+```
+
+```
+collected 1 item
+voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
+========================= 1 passed, 1 warning in 0.61s =========================
+```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+
+## Reasons
+
+- **Tests the item.** Precondition 8 is judged from the checkouts erasure.
+- **Real path.** The real dry run (`scripts/workspaces/migrate_default.py`, `migration_families.py`), the migration lock (`shared/migration_lock.py`) and the retention erasure (`jobs/retention`: its handler, runs and migration hold) called directly, over moto tables, stubbed clients and the repository's own files; nothing of the rule under test mocked.
+- **Not a tautology.** The expected verdicts, counts, kinds and texts are the test's literals and the design's, not values computed by the code under test.
+- **Fails on the break.** With the break (in `migrate_default.py` line 309, one condition changed: `return Check(8, 'erasure_migrating', False, 'not judged: the checkout is not the release')` becomes `return Check(8, 'erasure_migrating', True, 'not judged: the checkout is not the release')`), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore; no clock or sleep.
+- **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
+- **Judged** by voc-eval/229 on voc-lead's carry of voc-mp-d's M1b-4 and preconditions 8 and 7 as 7.315.00 (at 7b9add4b5, tree e67ee250), the first record of this test: the Break, Red and Green above are this run's.

@@ -27,6 +27,9 @@ What it checks (the design's preconditions, by number):
    approximate counts. A message names no workspace, so any counts (a workspace's too: M1 cannot tell). Nothing of
    the deployment runs (``quiescence_work``, migration_quiet.py ``WORK``), and ``--wait`` samples the queues and the
    work again until quiet; each schedule that is on skips the deployment (``schedules``: none does yet);
+7. the migration lock is free (``migration_lock``: shared/migration_lock.py's row, no live holder);
+8. the erasure reaches a ``migrating`` workspace as an active one (``erasure_migrating``: jobs/retention/exports.py's
+   own decision, ``erasure_reaches``, imported from this checkout and run on stand-in answers);
 9. the retention windows' platform home is ``stripped`` (shared/retention_defaults.py, voc-aggregates);
 0. (cont., M1b-3, migration_people.py) the members to be (``members``: the pool's ``admins`` and ``users`` groups and its
    accounts; refuses with no enabled admin to be, or while an account in neither group owns deployment rows; the
@@ -75,9 +78,11 @@ import migration_quiet as quiet  # this folder too
 import switch_projects as s0  # pyright: ignore[reportMissingImports]  # found through the path set just above, at run time
 from botocore.exceptions import BotoCoreError, ClientError
 
+from shared import migration_lock
+from shared.export_jobs import ERASURE_HOLDER_PREFIX
 from shared.retention_defaults import RETENTION_DEFAULTS_KEY, STATE_STRIPPED
-from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG, RESERVED_WORKSPACE_SLUGS
-from shared.ws_repo import PROJECT_CLAIM_PREFIX
+from shared.workspace_ids import ACTIVE, DEFAULT_WORKSPACE_SLUG, MIGRATING, RESERVED_WORKSPACE_SLUGS
+from shared.ws_repo import DELETING, PROJECT_CLAIM_PREFIX, WorkspaceScope
 
 DATALAKE: Final = Path(__file__).resolve().parents[2]
 #: Where api/projects_handler.py, which holds ``NOT_YET``, is imported from.
@@ -129,8 +134,6 @@ DECLARED: Final = (
                          "reviews' write path until R1, the engineering agents' until 3g3-c); S1c's readers are "
                          'guarded since 7.305.00')),
     (3, 's12a', "S12a's code is not in the release (the projects' seam, RESOLVE, is still off)"),
-    (7, 'migration_lock', "the migration lock is not built (M2's own work item, addition 1)"),
-    (8, 'erasure_migrating', "the erasure does not treat a 'migrating' workspace as active yet (addition 1)"),
     (6, 'scheduled_ingestor_runs', ('a scheduled ingestor run writes no run row (base_ingestor.py records a run only '
                                     'with an execution id), so one running cannot be seen: the ingestor records its '
                                     'runs first')),
@@ -197,6 +200,8 @@ class Readers:
     forms: Callable[[int], Iterable[tuple[str, bool]]]
     webhook_plugins: Callable[[], Iterable[str]]
     deliveries: Callable[[str], int | None]
+    #: Precondition 7: the migration lock's live holder (shared/migration_lock.py ``holder``), or None.
+    lock_holder: Callable[[], str | None]
 
 
 def checkout_version(package_json: Path = PACKAGE_JSON) -> str:
@@ -264,6 +269,57 @@ def not_yet_check(entries: list[str] | None) -> Check:
         return Check(3, 'not_yet_empty', False, 'not judged: the checkout is not the release')
     return Check(3, 'not_yet_empty', not entries,
                  'empty' if not entries else f'{len(entries)} routes not threaded: {", ".join(entries)}')
+
+
+def migration_lock_check(read: Callable[[], str | None]) -> Check:
+    """Precondition 7: the migration lock (shared/migration_lock.py) is free: no erasure or retention window of the
+    deployment's scope and no migration step holds it. A held lock refuses, naming the kind of holder only (a run's
+    id is no one's, but the operator needs only to wait); a failed read is the run's AWS error, never free."""
+    held = read()
+    if held is None:
+        return Check(7, 'migration_lock', True, 'free')
+    who = ('an erasure or a retention window of the deployment' if held.startswith(ERASURE_HOLDER_PREFIX)
+           else 'a migration step' if held.startswith(migration_lock.MIGRATION_HOLDER_PREFIX) else 'an unknown holder')
+    return Check(7, 'migration_lock', False, f'held by {who}: run the dry run again once it ends')
+
+
+#: A well-formed workspace id that names no workspace: the erasure's decision is asked about it on stand-in answers.
+PROBE_WORKSPACE: Final = 'ws_00000000000000000000000000'
+
+
+class _StatusOnly:
+    """A stand-in voc-workspaces that answers every read with one ``META`` holding ``status``: the erasure's own
+    decision runs on it, in this process, and nothing is read from or written to AWS."""
+
+    def __init__(self, status: str) -> None:
+        self._status = status
+
+    def get_item(self, **_request: Any) -> dict[str, Any]:
+        return {'Item': {'status': self._status}}
+
+
+def erasure_reaches_check(judged: bool) -> Check:
+    """Precondition 8: the erasure reaches a ``migrating`` workspace as it reaches an active one: its exports step
+    (jobs/retention/exports.py, the design's named one, imported from this checkout) takes default's export lock
+    while the migration copies: its own decision, ``erasure_reaches``, is run on a stand-in ``META`` reading
+    ``active`` and one reading ``migrating`` (each must be reached) and one reading ``deleting`` (must not). A
+    property of the code: not judged when the checkout is not the release; a module that cannot be imported, or has no
+    such decision, is a setup error, never a pass."""
+    if not judged:
+        return Check(8, 'erasure_migrating', False, 'not judged: the checkout is not the release')
+    try:
+        from jobs.retention import exports
+    except Exception as error:  # any failure to import is a refusal to judge, named
+        raise SetupError(f'jobs/retention/exports.py could not be imported: {type(error).__name__}') from error
+    decide = getattr(exports, 'erasure_reaches', None)
+    if not callable(decide):
+        raise SetupError('jobs/retention/exports.py has no erasure_reaches')
+    scope = WorkspaceScope(PROBE_WORKSPACE)
+    reached = all(decide(_StatusOnly(status), scope) is expected
+                  for status, expected in ((ACTIVE, True), (MIGRATING, True), (DELETING, False)))
+    return Check(8, 'erasure_migrating', reached,
+                 'the erasure reaches a migrating workspace as an active one' if reached
+                 else "the erasure's exports step does not reach a 'migrating' workspace")
 
 
 def slug_check(holder: str | None, judged: bool = True) -> Check:
@@ -449,7 +505,7 @@ def family_checks(counts: Mapping[str, families.FamilyCount] | None, why: str) -
     blocked = {name: entry for name, entry in sorted(counts.items()) if entry.kind == families.BLOCKER}
     placed = ('every row placed' if not unplaced else 'forms no family claims: ' + ', '.join(
         f"{name.split(':', 2)[1]} {name.split(':', 2)[2]} ({entry.rows} rows)" for name, entry in unplaced.items()))
-    forms = ('none' if not blocked else 'rows of families with no workspace form yet: ' + ', '.join(
+    forms = ('none' if not blocked else 'rows of families with no workspace form or no M2 step yet: ' + ', '.join(
         f'{name} ({entry.rows} rows, {entry.personal} may hold a person\'s data)' for name, entry in blocked.items()))
     return [Check(0, 'families_placed', not unplaced, placed),
             Check(2, 'families_have_workspace_forms', not blocked, forms)]
@@ -519,8 +575,8 @@ def run_dry_run(readers: Readers, *, version: str, clean: bool, not_yet: list[st
                   slug_check(readers.slug_holder(DEFAULT_WORKSPACE_SLUG), release.passed),
                   claims_check(readers.claims, max_pages),
                   queues_check(depths, prefix, samples), work_check(work, samples),
-                  schedules_check(readers.schedules, max_pages),
-                  retention_check(readers.retention_state())]
+                  schedules_check(readers.schedules, max_pages), migration_lock_check(readers.lock_holder),
+                  erasure_reaches_check(release.passed), retention_check(readers.retention_state())]
         counts, why = family_counts(readers.family_rows, max_pages)
         prefixes, objects = prefixes_check(readers.prefixes, max_pages)
         members, member_subs, members_info = members_check(readers, max_pages)
@@ -783,7 +839,8 @@ def readers_for(aws: Any, resources: list[dict[str, Any]], tables: Mapping[str, 
         links=lambda pages: people.link_rows(dynamodb, projects, pages),
         forms=lambda pages: people.form_rows(aggregates, pages),
         webhook_plugins=lambda: people.webhook_plugins(PLUGINS_DIR),
-        deliveries=lambda plugin: people.deliveries(aws.client('cloudwatch'), plugin, now()))
+        deliveries=lambda plugin: people.deliveries(aws.client('cloudwatch'), plugin, now()),
+        lock_holder=lambda: migration_lock.holder(aggregates, now()))
 
 
 def wait_seconds(text: str) -> int:

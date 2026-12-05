@@ -59,7 +59,7 @@ class TestTheStatusCheck:
             Key={'pk': f'WS#{WS}', 'sk': 'META'}, ConsistentRead=True, ProjectionExpression='#a0, #a1, #a2',
             ExpressionAttributeNames={'#a0': 'pk', '#a1': 'sk', '#a2': 'status'})
 
-    @pytest.mark.parametrize('status', ['deleting', 'ACTIVE', '', None])
+    @pytest.mark.parametrize('status', ['deleting', 'migrating', 'ACTIVE', '', None])  # migrating: no writer enters
     def test_any_other_status_or_no_meta_is_not_active(self, status):
         assert workspace_is_active(_meta_table(status), A, WorkspaceStatusCache()) is False
 

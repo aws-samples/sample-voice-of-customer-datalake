@@ -161,7 +161,7 @@ class TestTheErasureJobRow:
             UpdateExpression=('SET #status = :status, deleted_items = :deleted_items, '
                               'deleted_objects = :deleted_objects, deleted_radar_items = :deleted_radar_items, '
                               'artifacts_marked = :artifacts_marked, finished_at = :now, '
-                              'files_needing_review = :review, #error = :error'),
+                              'files_needing_review = :review, #error = :error REMOVE waiting_for'),
             ExpressionAttributeNames={'#status': 'status', '#error': 'error'},
             ExpressionAttributeValues={
                 ':status': 'failed', ':deleted_items': 1, ':deleted_objects': 2, ':deleted_radar_items': 3,

@@ -1,12 +1,12 @@
 ---
 item: 7.306.00
 test: voc-datalake/lambda/shared/test/test_migration_families_sweep.py::test_each_form_the_design_does_not_place_yet_refuses_as_unplaced[AGENTSEED-voc-agents]
-digest: eee00fcca3e9c40c04644e2a59aa32764bce9096f242adb69ac55fb549483c6c
+digest: 5fefc5ba618a0277a2fe8d300e44d6454f22747010219c0def6061fbb4381ee0
 verdict: ACCEPT
-evaluator: voc-eval/226
+evaluator: voc-eval/229
 author: voc-mp-d/author
-sha: 1af767042
-tree: 18d7918d38b858299ac6e158f9285b1c31f65f2b
+sha: 7b9add4b5
+tree: e67ee2501c24e17224e6f4dd6911d43a613133f7
 checks:
   tests_item: true
   real_path: true
@@ -36,7 +36,7 @@ voc-agents gets a fallback family: a form the design does not place yet (`AGENTS
 diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalake/scripts/workspaces/migration_families.py
 --- a/voc-datalake/scripts/workspaces/migration_families.py
 +++ b/voc-datalake/scripts/workspaces/migration_families.py
-@@ -190,6 +190,7 @@
+@@ -199,6 +199,7 @@
  )
  #: A table whose every row not claimed above is this family (any key form).
  FALLBACK: Final[Mapping[str, Form]] = {
@@ -51,13 +51,13 @@ diff --git a/voc-datalake/scripts/workspaces/migration_families.py b/voc-datalak
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_families_sweep.py F       [100%]
-voc-datalake/lambda/shared/test/test_migration_families_sweep.py:131: in test_each_form_the_design_does_not_place_yet_refuses_as_unplaced
+voc-datalake/lambda/shared/test/test_migration_families_sweep.py:133: in test_each_form_the_design_does_not_place_yet_refuses_as_unplaced
 E   AssertionError: assert 'moves' == 'unplaced'
 E     
 E     - unplaced
 E     + moves
 FAILED voc-datalake/lambda/shared/test/test_migration_families_sweep.py::test_each_form_the_design_does_not_place_yet_refuses_as_unplaced[AGENTSEED-voc-agents]
-========================= 1 failed, 1 warning in 0.35s =========================
+========================= 1 failed, 1 warning in 0.33s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `migration_families.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_families_sweep.py .       [100%]
-========================= 1 passed, 1 warning in 0.32s =========================
+========================= 1 passed, 1 warning in 0.29s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_families_sweep.py .       [100%]
-========================= 1 passed, 1 warning in 0.32s =========================
+========================= 1 passed, 1 warning in 0.29s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/shared/test/test_migration_families_sweep.py .       [100%]
-========================= 1 passed, 1 warning in 0.32s =========================
+========================= 1 passed, 1 warning in 0.30s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -93,3 +93,4 @@ voc-datalake/lambda/shared/test/test_migration_families_sweep.py .       [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/226 on voc-lead's carry of voc-mp-d's M1b-2 and M1b-3 as 7.306.00 (at 1af767042, tree 18d7918d), the first record of this test: the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/229 on voc-lead's carry of voc-mp-d's M1b-4 and preconditions 8 and 7 (7.314.00 to 7.316.00, at 7b9add4b5): its file grew with the new checks' tests, which moved its digest. The Break, Red and Green above are this run's.

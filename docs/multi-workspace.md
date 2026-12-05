@@ -124,6 +124,9 @@ and files named here are the planned ones unless the table lists them.
 | 7.306.00 | Slice 3h-M1b-2 of [the migration into `default`](#the-migration-into-default-3h-m0-to-m4): **the dry run checks the rest of quiescence, samples it again over a bounded wait, lists the schedules and counts the S3 prefixes** (`scripts/workspaces/migration_quiet.py`). `quiescence_work` (precondition 6) refuses while a job or assist, an agent run, an assistant's plan, a product extract or a product document's extraction, a memory import, an erasure, the reprocess, a source, scraper or manual import run, or a state machine execution of the deployment runs, each read in bounded, counting pages; `--wait` (at most an hour) samples those and the queues again every 30 seconds until quiet. `schedules` (6) refuses on each schedule that is on with no deployment skip (none has one yet: M3 builds them). `s3_prefixes` counts each prefix's current and noncurrent versions in the raw data and import buckets, and each deployed blocker bucket's (the inbound email and the engineering workspace), and refuses on objects under a prefix the design does not place or a blocker's. A scheduled ingestor run, a scheduled job already running and a waiting import file are declared: nothing records them yet. Still reads only; still refuses on M1b-3's checks. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.306.00. |
 | 7.307.00 | Slice 3h-M1b-3 of [the migration into `default`](#the-migration-into-default-3h-m0-to-m4), M1's last part: **the dry run counts the members to be, the tokens and grants, the review links and forms, the webhook senders, and the freeze against the public senders** (`scripts/workspaces/migration_people.py`; [how M1 reads them](#the-members)). `members` reads the user pool's `admins` and `users` groups and its accounts (admins admin, users editor) and refuses with no enabled admin to be or while an account in neither group owns deployment rows (its conversations, personal memories or objectives); the projects naming someone who will not be a member are counted. `tokens_and_grants` counts the deployment's live tokens and grants, pinned and not, and those whose owner will not be a member, never reading a secret hash. `review_links_and_forms` counts the live links and enabled forms, each a route for M3, and refuses on an enabled form whose id no public route routes (every deployment form today: a found gap). `webhook_senders` names each webhook plugin with deliveries in the last 30 days (CloudWatch). `freeze_estimate` is a lower bound, 16 minutes plus one read of the rows and objects counted (the rehearsal measures the rest); `public_senders_retry` names each public sender whose retry window is shorter (all three: none retries by itself). Counts, project and form ids and the webhook plugins' ids only: never a sub, a username or a link's id. The "not checked yet" list is empty. Still reads only. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.307.00. |
 | 7.313.00 | Company context per workspace, part 2a (no behaviour change with the projects' switch off): **a workspace's design objects are its own, under `ws/{ws}/company-context/design/`**. The logo upload, a drafted `logo_id`, "Use this logo" and the upload and GitHub references' create, refresh, archive and apply join `CONTEXT_ROUTES` (`api/settings_handler.py`, through the projects seam, its admins): every key is built from the resolved workspace (`shared/design_assets.py` `design_prefix`; `design_references.upload_key`, `design_logo.preview_key`, `design_icons.icon_key`, each a required `workspace`), every check refuses another scope's key (a stored or drafted logo, a preview, an upload), and the GET view signs the scope's own objects only; another workspace's reference id, or the deployment's, is the 404 of one that exists nowhere. The settings worker's event names the workspace (`workspace_payload`), and `shared/design_references.py` `process_reference_event` reads, records and stores in it (`ProcessDeps.workspace`), with no design-tool token and no browser hand-off there. Still the deployment's, refused by name in a workspace (7.294.00's 409) until part 2b: the Figma and GitHub tokens (`DESIGN_OBJECT_ROUTES`) and a website or Figma reference's create and refresh (`WORKSPACE_REFUSED_KINDS`: a website is `voc-design-capture`'s, and Figma's API needs a token even for a public file). The settings role reads and puts `ws/{one id}/company-context/design/*` and deletes nothing there yet (`lib/stacks/core-buckets.ts` `WORKSPACE_DESIGN_PREFIX`; its inline policy is at its size budget): a workspace's archive drops a reference's copies' keys and keeps the objects, which the hard delete's sweep of `ws/{ws}/` takes. A workspace memory's objective alignment reads its own workspace's company objectives with the switch on, the deployment's until then (`shared/memory_store.py` `objective_vectors`, cached per scope). Cases: `lambda/api/test/test_design_objects_workspace.py`, `lambda/shared/test/test_objective_alignment_workspace.py`. |
+| 7.314.00 | Slice 3h-M1b-4 of [the migration into `default`](#the-migration-into-default-3h-m0-to-m4): **the row families after V1 (7.301.00) and company context's part 1 (7.300.00).** The room votes' `VOTING_SESSION` and `VOTING_SESSION_ROW` rows are not copied, counted (each carries its session's `ttl`, a day at most), no longer a blocker; a workspace room vote's routing row `VOTE#{id}` / `META` in voc-aggregates is placed, a workspace's by its `workspace_id` (never counted; one naming no workspace is counted with the votes, one naming anything else refuses), where before a deployment holding one refused it as unplaced; the design system's rows (`SETTINGS#design_system`) are a blocker instead of kept, since M2 must copy its objects and rewrite their keys. The families sweep reads routing rows' constants (`*_LOOKUP_PREFIX`) too, the shape that hid `VOTE#`. Still reads only. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.314.00. |
+| 7.315.00 | Precondition 8 of [the migration into `default`](#the-migration-into-default-3h-m0-to-m4) (addition 1): **the erasure reaches a `migrating` workspace as it reaches an active one.** A workspace's status `migrating` is named (`shared/workspace_ids.py` `MIGRATING`; nothing writes it until M2), with the statuses an erasure treats as in use, `ERASURE_REACHES` (`active`, `migrating`). The erasure's exports step (`jobs/retention/exports.py`), its one step that reads a workspace's status, reads it fresh (`shared/ws_repo.py` `workspace_status`, the read `workspace_is_active` now shares) and takes the export lock in either, never in a workspace being deleted. No behaviour change today: no workspace is `migrating`. The dry run judges precondition 8 from the checkout (`erasure_migrating`) instead of declaring it. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.315.00. |
+| 7.316.00 | Precondition 7 of [the migration into `default`](#the-migration-into-default-3h-m0-to-m4) (addition 1): **the migration lock**, a lock of its own (the lead's decision under the owner's standing word). One row in voc-aggregates, `MIGRATION#lock` / `LOCK` (`shared/migration_lock.py`), one holder at a time: taken while free, released or stale (an hour), or already the taker's; renewed and released only by its holder. **Behaviour change:** every voc-retention run of the deployment's scope (an erasure that names no workspace, the daily retention window) takes it before its first phase and releases it at its finish (`jobs/retention/migration_hold.py`), so two such runs now run one after the other; while another holder has it a run waits, bounded (every 30 s, at most 26 tries, while the invocation has time), then hands over unchanged, its waits counted apart from its work and failing (named) only past 2000 of them (at least 17 days); a daily retention window waits only its first invocation, then completes having run nothing (`skipped: migration_lock`), the next day's run covering it. A workspace's own erasure is unchanged. The dry run refuses while the lock is held (`migration_lock`) instead of declaring it unbuilt. No new grant (the worker's voc-aggregates actions cover the row). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.316.00. |
 
 **"Nothing is migrated" in the rows above (a 7.107.00 note; the rows stay as they shipped).** The 6.15.00 row's
 browser-saved state stays as it says: the migration moves no browser state, and a person's first visit to default
@@ -230,7 +233,7 @@ gets no stack of its own.
 
 | PK | SK | Holds |
 |---|---|---|
-| `WS#{ws}` | `META` | name, slug, status (`active` or `deleting`), created_by, created_at, secret_status (`ready` from creation since decision 19; it no longer reflects a secret: see Credentials); a trial's `trial` map since 7.71.00 ([Trial workspaces](#trial-workspaces)) |
+| `WS#{ws}` | `META` | name, slug, status (`active` or `deleting`; `migrating` for default while the migration copies, named since 7.315.00, written by M2), created_by, created_at, secret_status (`ready` from creation since decision 19; it no longer reflects a secret: see Credentials); a trial's `trial` map since 7.71.00 ([Trial workspaces](#trial-workspaces)) |
 | `WS#{ws}` | `MEMBER#{sub}` | role (`admin`, `editor` or `viewer`), invited_by, joined_at; since 6.10.00 a member added through the members routes also carries the email and name Cognito had then (removed by an erasure by email since 6.11.00); since 7.71.00 an optional `playbook`, the role playbook suggested when they were added (offered first on their Home, [playbooks.md](playbooks.md)) |
 | `USER#{sub}` | `WS#{ws}` | the inverse row behind "my workspaces" (name, slug, role), written, changed and deleted in the same transaction as `MEMBER#` |
 | `WS#{ws}` | `INVITE#{id}` | planned, not written: email, role, invited_by, expires_at, and `ttl` (the table's TTL attribute). Since 6.10.00 an add is immediate for a new email too (Invites), so nothing has an invite to accept; the row stays reserved, allowed `ttl`, for a later invite that waits for acceptance |
@@ -1251,6 +1254,11 @@ The rest, in order, each slice plumbing with no change in behaviour until the sw
   own address) racing a contact REMOVE by another (its contact) can put the contact back under the new id, the second
   job's row reading complete. A rerun of that erasure finds the row again (it still holds the address). The fix: the
   REMOVEs set `updated_at` too (the re-key's condition then sees them), or a deployment-wide lock for erasures by email.
+  **Narrowed by 7.316.00:** the migration lock is that deployment-wide lock: every run of the deployment's scope
+  holds it from its first step to its last, so two of its erasures by email run one after the other (precondition 7,
+  below), except once a holder's lock goes stale (an hour unrenewed: renewal is best effort, and a run that dies
+  unexpectedly does not release it), the rule of every erasure lock. The REMOVEs' `updated_at` would close that case
+  too.
 - **3g3** was one slice, split in three (7.80.00): the general agents first, then their lineage and memory erasure,
   then the engineering agents. The line between them: an **engineering agent** is a voc-agents agent row with
   `engineering` settings (`shared/agents_store.py` `is_engineering_agent`), and everything it alone uses is 3g3-c.
@@ -1744,7 +1752,9 @@ counts (every row placed in its family, a row no form claims refused; preconditi
 records them yet), and M1b-3 (7.307.00), M1's last part: the members to be, the tokens and grants, the review links
 and forms, the webhook senders, the freeze's lower bound and the public senders against it
 (`scripts/workspaces/migration_people.py`; [how M1 reads them](#the-members)), so M1 refuses only on what it checks
-or declares.** The rest describes a plan: the names of rows, flags and messages below are the planned ones and
+or declares, and M1b-4 (7.314.00), the families after V1 and company context's part 1 (the room votes not copied,
+counted; the design system a blocker), and precondition 8 (7.315.00), the erasure reaching a `migrating` workspace, and
+precondition 7 (7.316.00), the migration lock.** The rest describes a plan: the names of rows, flags and messages below are the planned ones and
 may change in the slice that builds them, which says so.
 
 **The model.**
@@ -1854,12 +1864,44 @@ may change in the slice that builds them, which says so.
    during the hold from its comparison to its last write. An erasure or a retention window of the deployment's scope
    holds it **from its first step in either copy to its last**, so no page of M2 can copy into default an item the
    erasure is about to delete from the deployment after it has already walked default ([addition
-   1](#the-three-additions)). Until one is built, M2 refuses to start.
+   1](#the-three-additions)). Until one is built, M2 refuses to start. **Decided and built (7.316.00), a lock of its
+   own** (the lead's decision under the owner's standing word, 2026-12-05, rather than 3g2-serial extended; as every
+   run of the deployment's scope holds it, it narrows 3g2-serial's race to a stale lock): `shared/migration_lock.py`, one row `MIGRATION#lock` / `LOCK` in
+   voc-aggregates naming its holder (`job_id`), taken by a conditional put while it is free (no row, released, or
+   taken more than an hour ago, every erasure lock's rule) or already the taker's, renewed at each hand-over,
+   released (never deleted) at the end, each renewal and release only by its holder. voc-retention takes it for every
+   run of the deployment's scope, an erasure that names no workspace and the daily window alike
+   (`jobs/retention/migration_hold.py`), before its first phase in every invocation, renews it at each hand-over and
+   releases it at its finish, completed or failed. While another holder has it, the run tries again every 30
+   seconds, at most 26 times and only while the invocation has time left, then hands over unchanged: its job stays
+   `running` (`progress_at` moved, a `waiting_for` note on its row), and the wait is counted apart from its
+   generations, up to 2000 waits (at least 17 days), past which it fails, named, saying what to do. A daily
+   retention window waits only its first invocation, then completes having run nothing (`skipped: migration_lock` on
+   its audit row): the next day's run covers the same windows. Two runs of the deployment's scope now run one after
+   the other. A workspace's own erasure neither takes
+   nor waits for it (it walks that workspace only). M1 refuses while the lock is held (`migration_lock`, naming the
+   kind of holder, never its id). M2's and M3's own takes come with them; memory's retention window
+   (`memory/retention/handler.py`, its own Lambda) does not take it yet: M2's slice decides whether it must, as it
+   archives the deployment's memories rather than delete them.
 8. **The erasure reaches a `migrating` workspace**, part of addition 1's build. Today some steps treat a workspace
    that is not active differently: the erasure's exports step reads the workspace's status fresh
    (`jobs/retention/exports.py` `_workspace_active`) and creates no export lock row in a workspace that is not
    active, and the processor and the aggregator skip such a workspace's records. So the erasure's walk of default,
-   and each of its steps there, must treat a `migrating` workspace as it treats an active one.
+   and each of its steps there, must treat a `migrating` workspace as it treats an active one. **Built (7.315.00):**
+   `shared/workspace_ids.py` names the status, `MIGRATING` (nothing writes it until M2), and `ERASURE_REACHES`
+   (`active` and `migrating`); the exports step reads the workspace's status fresh (`shared/ws_repo.py`
+   `workspace_status`) and takes its export lock in either, never in a workspace being deleted
+   (`jobs/retention/exports.py` `erasure_reaches`). It is the erasure's one step that reads a workspace's status: its
+   walks list every workspace of the platform's listing, whatever its status, and delete a workspace's items and rows
+   by key. M1 judges it from the checkout (`erasure_migrating`: the step's own decision run on a stand-in `META`
+   reading `active`, `migrating`, then `deleting`). The processor and the aggregator still skip a `migrating` workspace's
+   records, as the counters' row above relies on. **Two gaps, for M2:** memory's retention window
+   (`memory/retention/handler.py`) walks only active workspaces (`shared/workspace_listing.py` `active_workspaces`),
+   so default's memories past their window during the copy are kept until the mark, then archived on its next run;
+   and an erasure that names a workspace (by author, CSV row or email) walks its `WS#{ws}#DATE#{day}` partitions only
+   from the day before its `META`'s `created_at` (`jobs/retention/item_walk.py`, `shared/reprocess_slices.py`), so
+   once default is open, its admins' erasure would miss every copied item processed before default was created: M2
+   backdates default's `created_at` to the deployment's first item, or the walk starts at the copy's first day.
 9. **The retention windows' platform home is built** (M0c, below; built in 7.133.00) and its upgrade step has run
    (the platform row's `state` is `stripped`), and is a precondition of S12a too.
 
@@ -2020,7 +2062,10 @@ a product document's keys); an attribute M1 finds holding a deployment key no re
 **Not copied, counted.** Rows that carry a `ttl` and hold a count or a short-lived state expire where they are: the
 logs (`LOGS#…`, seven days), the breakers' `FAILURES#…`, the reviewers' `DCRATE#…`, the Product tab's counters
 (`PRODUCTURL#…`, `PRODUCTFILE#…`, `PRODUCTX#…`), a form's `FORMSESSION#` and `FORMDRAFT#` rows, voc-idempotency's
-claims, and voc-jobs' job and assist rows (none runs: quiescence).
+claims, voc-jobs' job and assist rows (none runs: quiescence), and the room votes (every `VOTING_SESSION` and
+`VOTING_SESSION_ROW` row is written with its session's `ttl`, a day at most; since 7.301.00 a vote opened in a
+workspace its `VOTE#{id}` / `META` route, which names that workspace and is never counted as the deployment's;
+M1b-4, 7.314.00).
 
 **Kept where they are, never moved and never cleaned up**: the audit trails and tombstones (`AUDIT#retention`,
 `AUDIT#platform-admins`, `AUDIT#tombstone#…`, `AUDIT#product_context`, `AUDIT#delete`, `AUDIT#source_default` (the
@@ -2034,10 +2079,10 @@ start at the copy.
 
 **No workspace form yet: they block M2 while the deployment holds rows of them.** None is in the workspace delete's
 families, so each needs its slice first, and M1 names each one it finds: email intake (its inbox, dedupe and caps),
-still the deployment's (phase 2); the room votes' `VOTING_SESSION` and `VOTING_SESSION_ROW` rows have had their
-workspace form, `WS#{ws}#VOTING_SESSION` and `WS#{ws}#VOTING_SESSION_ROW`, and their delete family (`board`) since
-7.301.00, and a vote opened in a workspace its `VOTE#{id}` route (a session lives a day: M2 can wait for the open ones
-to end rather than move them); the company persona library (3h-S3c; the prioritization rows and ballots have
+still the deployment's (phase 2); the design system's rows (`SETTINGS#design_system`: its `config` and its
+references' `REF#{id}` rows hold object keys under the raw bucket's company-context design prefix, which M2 must copy
+under `ws/{d}/` and rewrite on every row, the logo's, a reference's `s3_key` and its extracted previews and icons;
+7.300.00 and company context's part 2a give it the workspace form, no step moves its objects yet; M1b-4, 7.314.00); the company persona library (3h-S3c; the prioritization rows and ballots have
 had their workspace form, `WS#{ws}#PRIORITIZATION`, and their delete family since 7.123.00); the feedback boards (voc-feature-requests); the category
 access rows (`CATEGORY_ACCESS` / `USER#{sub}`); the agents' runs (3g3-r); Radar's reviews in a workspace (no
 producer may name a Radar brand there yet, TENETS.md D8's gap) and the `SETTINGS#radar` sort keys other than
@@ -2078,8 +2123,7 @@ tokens keep their rows) and the retired per-project tokens (`MCPTOKEN`, kept, ne
 counts, for M2's slice** (none turns a refusal into a pass): a workspace's row stored under a deployment-looking key
 with the workspace in its sort key (voc-workspaces' memberships and routes, `AUDIT#WS#{ws}`, a tombstone `{ws}#…`, a
 `PROJECT_ID#` claim) counts with the kept family it sits in; voc-watermarks' and voc-idempotency's other rows all
-count as the deployment's; `VOTE#…` rows above, which no code writes today, would refuse as unplaced, not as
-`voting_sessions`; the participants' asks (with an ask's mirror under its person) refuse as a blocker this table does
+count as the deployment's; the participants' asks (with an ask's mirror under its person) refuse as a blocker this table does
 not name yet; voice sessions (`VOICE#…`) refuse as a blocker this table does not name yet, their pointer in a
 project's partition counting with the projects; and a few short-lived rows count as moving with their partition (a
 form's `FORMREPORTRATE#…`, a chat's `RUNCANCEL#…`, the scan and extraction locks).
@@ -2475,7 +2519,6 @@ stored for the 30 days; nothing runs between steps and no fixed cost is added (T
 - M0c's move of the retention windows into the platform's retention defaults, on a real deployment.
 - The cleanup's deletes and a discard: the first real run of each, after the reviewed report, and how they meet D1
   and D5 (the `voc-retention` job kind, or a tenet change).
-- Precondition 7's lock: a migration lock of its own, or 3g2-serial extended to the deployment.
 - The public intake's freeze: the window chosen, or the forms' widget keeping and retrying a submission first.
 - A deployment whose workspace already took the slug `default`: default's second reserved slug, if any.
 - Decision 2's audited platform-admin entry under decision 25: whether it stands as the explicit, audited grant or

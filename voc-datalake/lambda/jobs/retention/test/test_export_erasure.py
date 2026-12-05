@@ -76,6 +76,24 @@ def test_an_erasure_that_reaches_a_workspace_clears_its_exports(aws, worker_cont
     assert _statuses(aws, WS_TWO) == {DONE: 'completed', RUNNING: 'running'}
 
 
+@pytest.mark.parametrize(('status', 'locked'), [('migrating', True), ('deleting', False)])
+def test_an_erasure_takes_the_export_lock_of_a_migrating_workspace_never_of_one_being_deleted(
+        aws, worker_context, status, locked):
+    """Precondition 8: while the migration copies into default (``migrating``), an erasure closes its exports as it
+    closes an active workspace's, its export lock taken (and freed after); a workspace being deleted gets no lock row
+    (one created after the delete removed it would outlive the workspace). The exports are marked either way."""
+    put_workspace_feedback(aws, WS, 'f1', metadata={'email': 'jane@example.com'})
+    _seed_exports(aws, WS)
+    aws['workspaces'].put_item(Item={'pk': f'WS#{WS}', 'sk': 'META', 'status': status})
+    _erase_jane_and_check_the_exports_are_gone(aws, worker_context)
+    assert _statuses(aws, WS) == {DONE: 'erased', RUNNING: 'erased'}
+    lock = aws['aggregates'].get_item(Key={'pk': f'WS#{WS}#JOB#export', 'sk': 'LOCK'}).get('Item')
+    assert (lock is not None) is locked
+    if locked:
+        assert str(lock['job_id']).startswith(export_jobs.ERASURE_HOLDER_PREFIX)
+        assert lock.get('released_at')
+
+
 def test_an_erasure_that_reaches_no_workspace_item_touches_no_export(aws, worker_context):
     _seed_exports(aws, WS)
     result = handler.handle_event(erasure_job(aws, JOB_ID, 'email', 'nobody@example.com', legal_basis='GDPR'),

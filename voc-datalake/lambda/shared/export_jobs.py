@@ -275,9 +275,10 @@ def hold_for_erasure(view: WorkspaceTable, holder: str, now: datetime, *, worksp
     the erasure holds it a start answers 409, so no export begins under the sweep. Taken again at each pass (it
     renews ``locked_at``); ``release_after_erasure`` frees it after the last sweep, or it goes stale after
     ``STALE_AFTER``. Nothing is written while a delete holds it (``DELETE_HOLDER_PREFIX``: the delete keeps it to its
-    last step, and deletes every export of the workspace itself), nor, for a workspace that is not ``active``
-    (``workspace_active`` False: deleting, or deleted), when there is no lock row: no export can start there, and a
-    lock created after the delete removed it would outlive the workspace."""
+    last step, and deletes every export of the workspace itself), nor, for a workspace the erasure does not reach
+    (``workspace_active`` False: deleting, or deleted; jobs/retention/exports.py passes True for ``active`` and for
+    ``migrating``, shared/workspace_ids.py ``ERASURE_REACHES``), when there is no lock row: no export can start
+    there, and a lock created after the delete removed it would outlive the workspace."""
     condition = 'attribute_not_exists(job_id) OR NOT begins_with(job_id, :delete)'
     try:
         view.update_item(export_lock_key(view.scope),

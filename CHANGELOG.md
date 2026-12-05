@@ -18,6 +18,137 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.316.00] - 2026-12-05
+
+Precondition 7 of the migration into `default` (docs/multi-workspace.md, addition 1): **the migration lock**, a lock of
+its own (the lead's decision, 2026-12-05, under the owner's standing word, rather than 3g2-serial extended). As every
+run of the deployment's scope holds it, it also narrows 3g2-serial's race (two erasures by email at once) to a stale
+lock, an hour unrenewed, the rule of every erasure lock (TENETS.md D5's row says so now).
+
+### Added
+
+- **The lock** (`voc-datalake/lambda/shared/migration_lock.py`): one deployment-wide row in voc-aggregates,
+  `MIGRATION#lock` / `LOCK`, naming its holder in `job_id`. `take` is one conditional put that succeeds while the lock
+  is free (no row, a released one, or one taken more than `STALE_AFTER`, an hour, ago: every erasure lock's rule) or
+  already the taker's (a hand-over), and raises `MigrationLockHeld` otherwise; `renew` and `release` (UpdateItem,
+  never a delete) touch it only while their holder holds it; `holder` is the live holder, one strongly consistent
+  GetItem (a failed read raises, never reads as free). Its holders: an erasure or retention window of the
+  deployment's scope (`erasure-{run id}`), and the migration's steps (`migration-…`: M2 per page, M3 from its freeze,
+  a rollback during the hold; not built yet).
+
+### Changed
+
+- **voc-retention holds it** (`jobs/retention/migration_hold.py`, wired in `jobs/retention/handler.py`): every run of
+  the deployment's scope, an erasure that names no workspace (by email, author, source id, CSV row, a whole source)
+  and the daily retention window alike, takes it before its first phase in each invocation, after its setup (the
+  job's claim, the windows' read), renews it at each hand-over, and releases it at its finish, completed or failed.
+  **So two runs of the deployment's scope now run one after the other**, where before they could overlap. While
+  another holder has it, the run tries again every `WAIT_SECONDS` (30), at most `MAX_TRIES` (26) times and only while
+  the invocation has time left, then hands over unchanged (its event, phase and cursor; status `waiting`). Its job
+  stays `running` with its `progress_at` moved and a `waiting_for: migration_lock` note on the row (removed once it
+  holds the lock, and at any finish; the settings view and the erasure panel do not show the note yet, a follow-up),
+  its own source and export locks are renewed, and nothing is deleted meanwhile. A wait is counted apart from the
+  run's generations (`lock_waits`, carried), never against `MAX_GENERATIONS`, which count its work: past
+  `MAX_LOCK_WAITS` (2000 waits of about 13 minutes: at least 17 days) the run fails, named (`WaitedTooLong`), its row
+  saying what to do (start it again once the migration step ends). A run that takes the lock with too little of its
+  invocation left hands over holding it (status `continued`), never counted or noted as a wait. An erasure claims
+  its job again once it holds the lock, before any phase: a second delivery of the same job that the first finished
+  meanwhile runs nothing (`nothing_to_do`, the lock freed), never writing over the finished row. A waiting invocation
+  sleeps in the Lambda: billed while a run waits, nothing otherwise (pay per use). **A daily retention window waits
+  no further than its first invocation**: if the lock is still held, it completes having run nothing, its audit row
+  saying `skipped: migration_lock`, since the next day's run covers the same windows (never a chain of waiting
+  windows repeating each other's deletes). A workspace's own erasure neither takes nor waits for it.
+- **The dry run checks precondition 7** (`scripts/workspaces/migrate_default.py` `migration_lock_check`): it reads the
+  lock (one GetItem) and refuses while it is held, naming the kind of holder (an erasure or retention window, a
+  migration step) and never its id; it no longer declares the lock unbuilt.
+- No new grant: the retention worker's voc-aggregates actions (GetItem, PutItem, UpdateItem, Query) cover the row
+  (`lib/stacks/retention-worker.ts`'s comment says so).
+
+### Found
+
+- Memory's retention window (`memory/retention/handler.py`, its own Lambda) does not take the lock: it archives the
+  deployment's memories rather than delete them; M2's slice decides whether its copy needs it to.
+- For M2 and M3: staleness is judged by the taker's own clock, so a step taking the lock from an operator's machine
+  must use a clock no more than minutes off (a clock an hour fast would take a live erasure's lock); and nothing that
+  holds the migration lock may wait for a source lock (`SRCLOCK#`), so no two locks wait on each other.
+- While another holder has the lock (a migration step, or another run of the deployment's scope such as a long
+  erasure by email), a daily window that cannot take it in its first invocation is skipped: the deletes a retention
+  limit requires wait for the first daily run after it frees, late by up to the holder's time plus a day (TENETS.md
+  D5's gaps).
+- A deployment erasure that meets the generation guard (`MAX_GENERATIONS`) leaves its job row `running`: its id is
+  on the run only after its claim (an older gap, not this release's; a workspace's job is marked failed).
+
+## [7.315.00] - 2026-12-05
+
+Precondition 8 of the migration into `default` (docs/multi-workspace.md, addition 1): **the erasure reaches a
+`migrating` workspace as it reaches an active one.** No behaviour change today: nothing writes `migrating` until M2.
+
+
+### Changed
+
+- **The status `migrating`** (`voc-datalake/lambda/shared/workspace_ids.py` `MIGRATING`): default's status while the
+  migration copies the deployment's data into it (M2 sets it, M3's mark ends it). Like any status but `active`,
+  nothing may enter or write such a workspace (`resolve_workspace`, `workspace_is_active` unchanged).
+  `ERASURE_REACHES` names the statuses an erasure treats as in use: `active` and `migrating`, never `deleting`.
+- **The erasure's exports step** (`jobs/retention/exports.py` `erasure_reaches`, its decision, on voc-workspaces
+  through `_erasure_reaches`, which replaces `_workspace_active`) reads the workspace's status fresh
+  (`shared/ws_repo.py` `workspace_status`, the strongly consistent read of `META` that `workspace_is_active` now
+  shares, its cache and answers unchanged) and takes the export lock in an active workspace and in a migrating one,
+  so an erasure during the copy closes default's exports as it closes any workspace's. It is the erasure's one step
+  that reads a workspace's status: its walks list every workspace of the platform's listing whatever its status, and
+  delete items and rows by key.
+- **The dry run judges precondition 8 from the checkout** (`erasure_migrating`, `scripts/workspaces/migrate_default.py`
+  `erasure_reaches_check`: the exports step's own decision, imported from the checkout, run on a stand-in `META`
+  reading `active` and one reading `migrating`, which it must reach, then `deleting`, which it must not; nothing is read from AWS; not judged
+  when the checkout is not the release; a module that cannot be imported, or has no such decision, is a setup error),
+  instead of declaring it unbuilt.
+
+### Found
+
+- Memory's retention window (`memory/retention/handler.py`) walks only active workspaces
+  (`shared/workspace_listing.py` `active_workspaces`): default's memories past their window during the copy are kept
+  until the mark, then archived on the window's next run. Precondition 7's lock covers the windows of the
+  deployment's scope; this one is M2's to decide.
+- An erasure that names a workspace (by author, CSV row or email) walks its `WS#{ws}#DATE#{day}` partitions only from
+  the day before its `META`'s `created_at` (`jobs/retention/item_walk.py`, `shared/reprocess_slices.py`). M2 copies
+  each item under its own processed day, so once default is open its admins' erasure would miss every copied item
+  processed before default was created, and complete. Not reachable during the copy (a workspace's own erasure
+  needs it active); M2 must backdate default's `created_at` to the deployment's first item, or start the walk at the
+  copy's first day.
+
+## [7.314.00] - 2026-12-05
+
+Slice 3h-M1b-4 of the migration into `default` (docs/multi-workspace.md): **the dry run's row families after the room
+votes per workspace (7.301.00) and company context's part 1 (7.300.00).** It still changes nothing and still refuses.
+
+### Changed
+
+- **The room votes are not copied, counted** (`voc-datalake/scripts/workspaces/migration_families.py`,
+  `voting_sessions`): every `VOTING_SESSION` session and `VOTING_SESSION_ROW` pointer is written with its session's
+  `ttl`, a day at most, and has been since each row was first written (every update needs the row to exist); since
+  7.301.00 they have their workspace form too, so they expire where they are instead of blocking M2. Each may hold a
+  person's data (a session names its facilitator).
+- **A workspace room vote's routing row is placed**: `VOTE#{id}` / `META` in voc-aggregates
+  (`shared/workspace_routing.py` `claim_vote_route`), written only for a vote opened in a workspace and naming it in
+  `workspace_id`, is that workspace's and never counted (the Scan of voc-aggregates already projects
+  `workspace_id`). One naming no workspace is counted with the votes, left to its `ttl`; one naming anything else
+  refuses as unplaced, as a damaged routing row of any form does. Before, a deployment holding one refused the whole
+  families check with `VOTE#` unplaced.
+- **The design system's rows are a blocker** (`SETTINGS#design_system`, family `design_system`), no longer kept
+  with the deployment's own settings: its `config` and its references' `REF#{id}` rows hold object keys under the raw
+  bucket's company-context design prefix that M2 must copy under `ws/{d}/` and rewrite on every row (the logo's, a
+  reference's `s3_key`, its extracted previews and icons; company context's part 2a keeps no key outside a workspace's prefix). Kept,
+  M2 would have left default with no design system.
+
+### Tests
+
+- `test_migration_families_sweep.py` reads a routing row's constant (`*_LOOKUP_PREFIX`) beside `*_PK`,
+  `*_PARTITION` and `*PK_PREFIX`: the shape that hid `VOTE#` (`shared/ws_repo.py` `VOTE_LOOKUP_PREFIX`) from the
+  sweep. Red first: with the wider sweep, `VOTE#` was the one form unaccounted.
+- `test_migrate_default_script.py`: the family cases (`VOTING_SESSION`, `VOTING_SESSION_ROW` not copied, counted;
+  `SETTINGS#design_system` a blocker; `SETTINGS#appearance` still kept) and the routing row's three readings, built
+  from `vote_route_key` itself.
+
 ## [7.313.00] - 2026-12-05
 
 Company context per workspace, part 2a: a workspace's design objects are its own, under `ws/{ws}/company-context/design/`

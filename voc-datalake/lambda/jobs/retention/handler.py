@@ -99,6 +99,11 @@ nothing of the erasure; a failed run and a run that owes print the alarm's EMF l
 
 A deployment-wide run (an erasure that names no workspace, the retention window) runs as the deployment; each step it
 takes inside one workspace is attributed to that workspace for its log lines (``workspaces.inside``, since 7.84.00).
+Since 7.316.00 it holds the migration lock from its first step to its last (migration_hold.py: taken before the
+first phase of each invocation, renewed at each hand-over, released at the finish); while another holder has it, the
+run waits, bounded, and hands over unchanged (``waiting``), failing (named) only past ``MAX_LOCK_WAITS``; one that takes
+it too late in its invocation hands over holding it (``continued``); a daily window that cannot take it in its first
+invocation completes having run nothing (``skipped: migration_lock`` on its audit row).
 
 Env: ``FEEDBACK_TABLE``, ``AGGREGATES_TABLE``, ``RAW_DATA_BUCKET``, ``RADAR_TABLE``, ``PROJECTS_TABLE``,
 ``FEATURE_REQUESTS_TABLE``, ``WORKSPACES_TABLE``, ``PARTICIPANTS_TABLE``, ``USER_POOL_ID`` (every build since
@@ -127,6 +132,7 @@ from jobs.retention import (
     item_walk,
     lineage,
     members,
+    migration_hold,
     participants,
     project_people,
     registries,
@@ -137,6 +143,7 @@ from jobs.retention.copies import ItemDeleter, write_tombstones
 from jobs.retention.runs import (
     AGENT_MEMORY_DUE,
     BOARD_BALLOTS_DUE,
+    LOCK_WAITS,
     MODE_ERASE,
     MODE_RETENTION,
     carried_state,
@@ -144,6 +151,7 @@ from jobs.retention.runs import (
     finish_erasure_job,
     job_scope,
     new_run,
+    note_waiting,
     optional_counts,
     record_progress,
     write_audit,
@@ -212,6 +220,11 @@ TIME_RESERVE_MS: Final = 60 * 1000
 # A runaway guard: a chain this long means something is wrong (the table would
 # have to hold millions of matching items); it stops and fails loudly instead.
 MAX_GENERATIONS: Final = 500
+# An event handed over while the run waited for the migration lock (``_hand_over_unchanged``).
+WAITED: Final = 'waited_for_migration'
+# The most hand-overs one run spends waiting for the migration lock (each about 13 minutes: at least 17 days), counted
+# apart from MAX_GENERATIONS: past it the run fails, named, and an admin runs it again.
+MAX_LOCK_WAITS: Final = 2000
 # The most pages one phase reads in one invocation (a million rows scanned at PAGE_SIZE): past it the phase hands
 # over exactly as when the time runs low, so every loop of the walk is finite whatever the clock says. A store whose
 # pages come back in under 84 ms reaches it before the clock (14 minutes of budget): one more hand-over per million
@@ -391,9 +404,33 @@ def _hand_over(walk: Walk, phase: str, cursor: dict | None) -> dict:
     _whole_source_lock_call(walk.aggregates, run, refresh_source_lock, 'renew')
     _workspace_lock_call(walk.aggregates, run, refresh_workspace_lock, 'renew')
     _renew_export_locks(walk.aggregates, run)
+    migration_hold.renew(walk.aggregates, run)
     payload = {**walk.event, 'mode': run['mode'], 'phase': phase, 'cursor': cursor, 'run': carried_state(run)}
     invoke_lambda_async(walk.context.function_name, payload)
     return {'status': 'continued', 'run_id': run['run_id']}
+
+
+def _hand_over_unchanged(aggregates_table: Any, context: Any, event: dict[str, Any], run: dict[str, Any], *,
+                         waiting: bool) -> dict:
+    """Hand over before the first phase, unchanged (the same phase and cursor, the generation unmoved), for the
+    migration lock (migration_hold.py): ``waiting`` while another holder has it, or holding it, taken too late in the
+    invocation to start a page. Its own locks are renewed as at any hand-over: a whole-source job's, and the export
+    locks of the workspaces it still has to clear (a workspace's job never takes the migration lock).
+
+    Only a wait is counted (``LOCK_WAITS``, never one of the run's ``MAX_GENERATIONS``, which count its work: past
+    ``MAX_LOCK_WAITS`` the run fails, ``migration_hold.WaitedTooLong``, named, as any failure) and puts the waiting
+    note on the job row, which the next invocation removes once it holds the lock (``WAITED``)."""
+    waits = int(run.get(LOCK_WAITS) or 0) + (1 if waiting else 0)
+    if waits > MAX_LOCK_WAITS:
+        raise migration_hold.WaitedTooLong
+    _whole_source_lock_call(aggregates_table, run, refresh_source_lock, 'renew')
+    _renew_export_locks(aggregates_table, run)
+    if waiting:
+        note_waiting(aggregates_table, run, waiting=True)
+    carried = {**carried_state(run), 'generation': run['generation'], **({LOCK_WAITS: waits} if waits else {})}
+    payload = {**event, 'mode': run['mode'], **({WAITED: True} if waiting else {}), 'run': carried}
+    invoke_lambda_async(context.function_name, payload)
+    return {'status': 'waiting' if waiting else 'continued', 'run_id': run['run_id']}
 
 
 def _renew_export_locks(aggregates_table: Any, run: dict[str, Any]) -> None:
@@ -960,15 +997,18 @@ _PHASE_RUNNERS: Final[dict[str, Callable[[Walk, dict | None], dict | None]]] = {
 # ============================================
 
 def _finish(aggregates_table: Any, run: dict[str, Any], status: str, error: str | None = None) -> dict:
+    finished = True
     if run.get('job_id'):
         finished = finish_erasure_job(aggregates_table, run, status, error)
         # Completed or failed: the next erasure of this source may start (each release frees only its own job's lock).
         _whole_source_lock_call(aggregates_table, run, release_source_lock, 'release')
         _workspace_lock_call(aggregates_table, run, release_workspace_lock, 'release')
-        if not finished:
-            # A workspace job whose row already reads finished (a duplicate invoke): its outcome, audit row and
-            # counts are the first run's; this one adds none (runs.finish_erasure_job logged it).
-            return {'status': 'already_finished', 'job_id': run['job_id']}
+    # Completed or failed: the migration, or the next run of the deployment's scope, may take the lock.
+    migration_hold.release(aggregates_table, run)
+    if not finished:
+        # A workspace job whose row already reads finished (a duplicate invoke): its outcome, audit row and counts
+        # are the first run's; this one adds none (runs.finish_erasure_job logged it).
+        return {'status': 'already_finished', 'job_id': run['job_id']}
     write_audit(aggregates_table, run, status, error)
     metrics.add_metric(name='RetentionItemsDeleted', unit='Count',
                        value=run['deleted_items'] + run['deleted_radar_items'])
@@ -1052,6 +1092,29 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
             # an erase event that cannot run leaves its job as it was.
             return (_finish(aggregates_table, state, STATUS_COMPLETED) if mode == MODE_RETENTION
                     else {'status': 'nothing_to_do'})
+        # Precondition 7: a run of the deployment's scope holds the migration lock from its first step to its last; while
+        # another holder has it, the run waits and hands over unchanged (migration_hold.py), up to MAX_LOCK_WAITS.
+        held = migration_hold.take(aggregates_table, state, _lambda_clock(context))
+        if held == migration_hold.LOCKED_OUT and mode == MODE_RETENTION and state['generation'] == 0:
+            # A daily window that cannot take it in its first invocation is skipped, never queued: the next day's run
+            # covers the same windows, and a chain of waiting windows would bill its sleep and repeat their deletes.
+            state['skipped'] = migration_hold.SKIPPED_FOR
+            return _finish(aggregates_table, state, STATUS_COMPLETED)
+        if held == migration_hold.LOCKED_OUT:
+            return _hand_over_unchanged(aggregates_table, context, event, state, waiting=True)
+        if event.pop(WAITED, None):
+            note_waiting(aggregates_table, state, waiting=False)
+        if held == migration_hold.HELD_LATE:
+            return _hand_over_unchanged(aggregates_table, context, event, state, waiting=False)
+        if (migration_hold.holds(state) and state.get('job_id')
+                and claim_erasure_job(aggregates_table, str(state['job_id']), job_scope(state)) is None):
+            # Another delivery of this job held the lock and finished it before this one took it (while it waited,
+            # or in the moment between its setup's claim and its take): run nothing, and never write over the
+            # finished row (the deployment's job row has no condition).
+            migration_hold.release(aggregates_table, state)
+            logger.info('Erasure job finished while it waited for the migration lock',
+                        extra={'job_id': state['job_id']})
+            return {'status': 'nothing_to_do'}
         # 7.93.00: a window that retains nothing still replays the lineage an earlier run owed (its registries and
         # lineage phases only; retention is opt-in, so a deployment may never run a window that deletes).
         handed_over = _walk_phases(Walk(tables, context, event, state, filters, get_s3_client(),
