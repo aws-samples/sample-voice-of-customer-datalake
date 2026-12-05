@@ -240,41 +240,7 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # -5 (3h-S8, part 4): the product report takes its job's scope (its context, sources, block, document keys and
     # counted create); what stays is the visual brief block's read (the prototype build's, 3h-S7).
     'lambda/api/product_context.py': 1,
-    # 3 more since 7.101.00 (3h-S2): the sharing summary and the email redaction take the project's scope, so the list
-    # (`list_projects`: its summary and its redaction), `get_project` and `get_project_members` name the deployment,
-    # while `_with_sharing_fields` and the create pass theirs on. Lifted with the projects routes' slice.
-    # +9 (3h-S1b): the persona job's save, count, clear, protection, kept-personas read and writable check, the human
-    # document's create and the two deleted-source marks.
-    # -34 (3h-S3a): the project core routes take the request's scope (shared/project_request_scope.py): the list, the
-    # get and its details, the chat context, the update, the sharing routes (visibility, members, owner), the
-    # documents' create, edit, versions, restore and duplicate, and the personas' edit, note and protection. What stays
-    # is the deployment's by its route's slice (the deletes, the jobs and assists, the prototypes, the avatars), and
-    # the four assists' internal `get_project` reads (+4: they took the default; their routes are refused in a
-    # workspace).
-    # -7 (3h-S4, part 1): a document's and a persona's delete take the request's scope (-11); the persona
-    # regeneration's avatar sweep and deleted-source marks and the project delete's avatar sweep name the deployment
-    # (+4: their jobs are 3h-S8's, the project's delete 3h-S4's part 2).
-    # +3 (3h-S8, part 2): the three feedback assists read their job's scope (-3 `get_project`), and the feedback
-    # readers take the keyword, the persona generation's read, its two pre-checks and the research fallback naming
-    # the deployment (+4); the prompt labels' keyword names it for the persona generation and the research
-    # fallback (+2).
-    # +1 (3h-S8, part 5): the avatar wrapper (`generate_persona_avatar`) takes a required workspace (the import's is
-    # its job's): its own literal leaves (-1), its two deployment callers name it, the persona generation (its part
-    # is later) and the avatars' assist (3h-S6) (+2).
-    # -20 (3h-S8, the second half of part 5): the persona generation takes its job's scope (-13: its feedback read,
-    # labels, names to avoid, kept personas, the clear's three, the persona keys, the avatar, the writable check and
-    # the save's three), its two pre-checks the request's (-2), and the research fallback the request's (-5:
-    # `get_project`, its feedback, labels, keys and counted create).
-    # -2 net (3h-S7, part 2): the prototype store, the prototype row's read and the signed row take their caller's scope
-    # (`prototype_store`, `prototype_document`, `signed_prototype_document`).
-    # -1 (3h-S7, part 2b): a prototype's delete removes its own scope's HTML object (`_delete_prototype_html`).
-    # -6 (3h-S6, the avatars): the avatars' assist (`regenerate_persona_avatar`) takes its job's scope: the avatar
-    # wrapper, the row's key (`project_pk`), the signed URL (`get_avatar_cdn_url`) and the superseded-avatar sweep's
-    # kept and previous keys (`avatar_key_from_uri`, twice) and its delete (`delete_superseded_avatars`); its persona
-    # read (`_stored_persona`) is not a guarded call, so the ratchet never counted it.
-    # -7 (3h-S4, part 2): the project's delete takes the request's scope: its partition and META keys, its object
-    # prefixes and avatar sweep (`_sweep_project_objects`, 3), its version partition and its job rows' key.
-    'lambda/api/projects.py': 2,
+    # lambda/api/projects.py: none since 3h-S7 part 2c (7.351.00): every literal workspace=None call there now takes its scope.
     # +6 -4 (3h-S1b): the job row (`create_job` in `_started_job`), the project assist (`assist_jobs.start`) and the
     # four decision routes name the deployment; the four `version_html` calls pass their PrototypeStore's
     # `store.workspace` (the S1 follow-up).

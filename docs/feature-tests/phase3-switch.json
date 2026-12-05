@@ -24218,6 +24218,43 @@
         "reviewed_by": "voc-eval/235",
         "reviewed_at": "4040f1ff3"
       }
+    },
+    {
+      "id": "7.351.00",
+      "aliases": [
+        "7.351.0"
+      ],
+      "title": "A prototype's Back to vN and duplicate in a workspace (part 2c of slice 3h-S7 of docs/multi-workspace.md's project plan; no production behaviour change): with the seam's RESOLVE off, as in every depl…",
+      "source": {
+        "changelog": "7.351.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_routes_workspace.py::test_back_to_vn_in_a_workspace_is_its_next_version_with_its_own_form",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0a89dea314ae612ef1400a460f565b9e1874f4e58cbbe6710f88ba2040aa9551",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_routes_workspace.py::test_a_prototype_duplicated_in_a_workspace_is_copied_under_its_own_keys",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "0a89dea314ae612ef1400a460f565b9e1874f4e58cbbe6710f88ba2040aa9551",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

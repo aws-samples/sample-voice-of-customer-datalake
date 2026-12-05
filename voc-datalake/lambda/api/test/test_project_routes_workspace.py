@@ -597,22 +597,16 @@ def test_the_documents_library_resolves_its_own_scope(world):
 
 
 def test_a_threaded_route_reaching_another_slices_store_refuses_it_by_name(world):
-    """A focus group's transcript (checked against the deployment's feedback) and a prototype's restore or duplicate
-    are not per workspace yet: refused, nothing written. (A revise pass's proposal saved through the document's edit
-    is threaded since 3h-S8 part 3: test_document_assists_workspace.py.)"""
-    target = world('POST', '/projects', ED, ws=WS_A, body={'name': 'Target'})[1]['project']['project_id']
-    world.table.put_item(Item={'pk': f'WS#{WS_A}#PROJECT#{P_A}', 'sk': 'PROTOTYPE#pr1', 'document_id': 'pr1',
-                               'document_type': 'prototype', 'title': 'Proto v1', 'base_title': 'Proto',
-                               'version': 1})
+    """A focus group's transcript (checked against the deployment's feedback) is not per workspace yet: refused,
+    nothing written. (A revise pass's proposal saved through the document's edit is threaded since 3h-S8 part 3:
+    test_document_assists_workspace.py; a prototype's Back to vN and duplicate since 3h-S7 part 2c:
+    test_prototype_routes_workspace.py.)"""
     before = _rows(world.table)
-    for method, rest, body in (
-            ('POST', '/documents', {'document_type': 'focus_group', 'title': 'FG', 'content': 'x'}),
-            ('POST', '/documents/pr1/duplicate', {'target_project_id': target}),
-            ('POST', '/documents/pr1/versions/v1/restore', {})):
-        with patch('projects_handler.logger') as log:
-            status, _ = world(method, f'/projects/{P_A}{rest}', ED, ws=WS_A, body=body)
-        assert status == 500, (method, rest)
-        assert 'is not per workspace yet' in str(log.exception.call_args), (method, rest)
+    with patch('projects_handler.logger') as log:
+        status, _ = world('POST', f'/projects/{P_A}/documents', ED, ws=WS_A,
+                          body={'document_type': 'focus_group', 'title': 'FG', 'content': 'x'})
+    assert status == 500
+    assert 'is not per workspace yet' in str(log.exception.call_args)
     assert _rows(world.table) == before
 
 

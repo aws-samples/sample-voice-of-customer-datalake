@@ -303,6 +303,55 @@ def test_a_saved_versions_feedback_reads_each_versions_own_form(world):
     assert texts == ['own form']
 
 
+# ── Back to vN and the duplicate (threaded routes; 3h-S7 part 2c) ──────────────────────────────────────────────────
+
+def _outside_a(world: ProtoWorld) -> tuple[list[dict], list[dict], list[str]]:
+    """Every row and object of the scopes other than A."""
+    rows, pins, objects = world.everything()
+    prefix = f'WS#{WS_A}#'
+    return ([r for r in rows if not r['pk'].startswith(prefix)], [r for r in pins if not r['pk'].startswith(prefix)],
+            [k for k in objects if not k.startswith(f'ws/{WS_A}/')])
+
+
+def test_back_to_vn_in_a_workspace_is_its_next_version_with_its_own_form(world):
+    """A's v1 restored from A's v2: v3 in A's project, its object under ``ws/{A}/`` with v1's HTML, its pin form in A's
+    partition under A's own id, stored on the row; nothing outside A."""
+    v2 = _call(world, 'save', ED, P_A, WS_A, _doc('A'))[1]['document']['document_id']
+    before = _outside_a(world)
+    status, answer = world('POST', f'/projects/{P_A}/documents/{v2}/versions/{_doc("A")}/restore', ED, ws=WS_A,
+                           body={'edit_id': 'back-1'})
+    assert status == 200, answer
+    v3 = answer['document']['document_id']
+    row = world.world.table.get_item(Key={'pk': f'WS#{WS_A}#PROJECT#{P_A}', 'sk': f'PROTOTYPE#{v3}'})['Item']
+    own = prototype_pins.scoped_pin_form_id(v3, workspace=SCOPES['A'][1])
+    assert (row['version'], row['restored_from_id'], row[prototype_pins.PIN_FORM_FIELD]) == (3, _doc('A'), own)
+    html = object_text(world.s3, BUCKET, prototype_s3_key(P_A, v3, workspace=SCOPES['A'][1]))
+    assert own in html
+    assert 'A one' in html
+    assert world.aggregates.get_item(Key={'pk': f'WS#{WS_A}#FEEDBACK_FORM', 'sk': f'FORM#{own}'}).get('Item')
+    assert _outside_a(world) == before
+
+
+def test_a_prototype_duplicated_in_a_workspace_is_copied_under_its_own_keys(world):
+    """A's v2 (made in A, so its row names A's own form) copied into A's other project: the copy's row in that
+    project's partition, its object under ``ws/{A}/``; the copy names no form (as a deployment copy), while its HTML
+    keeps the source's widget (the Open item, both scopes); nothing outside A."""
+    v2 = _call(world, 'save', ED, P_A, WS_A, _doc('A'))[1]['document']['document_id']
+    source_form = prototype_pins.scoped_pin_form_id(v2, workspace=SCOPES['A'][1])
+    target = world('POST', '/projects', ED, ws=WS_A, body={'name': 'Target'})[1]['project']['project_id']
+    before = _outside_a(world)
+    status, answer = world('POST', f'/projects/{P_A}/documents/{v2}/duplicate', ED, ws=WS_A,
+                           body={'target_project_id': target})
+    assert status == 200, answer
+    copy = answer['document']['document_id']
+    row = world.world.table.get_item(Key={'pk': f'WS#{WS_A}#PROJECT#{target}', 'sk': f'PROTOTYPE#{copy}'})['Item']
+    assert prototype_pins.PIN_FORM_FIELD not in row
+    html = object_text(world.s3, BUCKET, prototype_s3_key(target, copy, workspace=SCOPES['A'][1]))
+    assert 'A one' in html
+    assert source_form in html
+    assert _outside_a(world) == before
+
+
 # ── The seam off: production, unchanged ──────────────────────────────────────────────────────────────────────────
 
 def test_with_the_seam_off_a_save_is_the_deployments_whatever_the_header(world, monkeypatch):

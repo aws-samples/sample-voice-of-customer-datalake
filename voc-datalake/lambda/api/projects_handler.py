@@ -408,8 +408,8 @@ PIN_ROUTES: Final = frozenset({
 #: A prototype's own reads and its walkthrough save (3h-S7, part 2): the outline and the walkthrough read the version's
 #: row in the request's scope's project and its object under that scope's prefix; a save is a new version there, with
 #: its pin form in that scope's forms partition under the scope's own form id, stored on the row
-#: (shared/prototype_pins.py ``scoped_pin_form_id``, ``form_id_of``). A prototype's Back to vN, delete and duplicate
-#: (threaded routes) still refuse a workspace by name until 3h-S7 moves them.
+#: (shared/prototype_pins.py ``scoped_pin_form_id``, ``form_id_of``). A prototype's delete (3h-S7 part 2b), Back to vN
+#: and duplicate (part 2c) act in the request's scope through their own threaded routes.
 PROTOTYPE_ROUTES: Final = frozenset({
     ('GET', f'{_PROTO}/outline'), ('GET', f'{_PROTO}/walkthrough'), ('PUT', f'{_PROTO}/walkthrough'),
 })

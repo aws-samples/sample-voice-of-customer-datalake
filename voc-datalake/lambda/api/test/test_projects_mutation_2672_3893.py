@@ -146,7 +146,7 @@ class TestCopyPrototypeHtml:
         else:
             monkeypatch.setenv('RAW_DATA_BUCKET', bucket)
         with pytest.raises(ConfigurationError) as exc:
-            projects._copy_prototype_html('src', 'd1', 'dst', 'd2')
+            projects._copy_prototype_html('src', 'd1', 'dst', 'd2', workspace=None)
         assert str(exc.value) == 'Prototype storage not configured'
 
     def test_the_copy_targets_the_new_key_and_replaces_the_metadata(self, monkeypatch):
@@ -156,7 +156,7 @@ class TestCopyPrototypeHtml:
             'CopyObjectResult': {'ETag': '"etag-1"'}, 'VersionId': 'v-7',
         }
         with patch.object(projects, 'get_s3_client', return_value=s3):
-            identity = projects._copy_prototype_html('src', 'd1', 'dst', 'd2')
+            identity = projects._copy_prototype_html('src', 'd1', 'dst', 'd2', workspace=None)
         s3.copy_object.assert_called_once_with(
             Bucket='the-bucket',
             Key='prototypes/dst/d2.html',
@@ -178,7 +178,7 @@ class TestCopyPrototypeHtml:
         s3 = MagicMock()
         s3.copy_object.return_value = response
         with patch.object(projects, 'get_s3_client', return_value=s3):
-            assert projects._copy_prototype_html('src', 'd1', 'dst', 'd2') == expected
+            assert projects._copy_prototype_html('src', 'd1', 'dst', 'd2', workspace=None) == expected
 
     def test_a_failed_copy_is_logged_and_asks_for_a_retry(self, monkeypatch, log):
         monkeypatch.setenv('RAW_DATA_BUCKET', 'the-bucket')
@@ -187,7 +187,7 @@ class TestCopyPrototypeHtml:
         s3.copy_object.side_effect = error
         with patch.object(projects, 'get_s3_client', return_value=s3), \
                 pytest.raises(ServiceError) as exc:
-            projects._copy_prototype_html('src', 'd1', 'dst', 'd2')
+            projects._copy_prototype_html('src', 'd1', 'dst', 'd2', workspace=None)
         assert str(exc.value) == 'Could not copy the prototype. Please retry.'
         assert exc.value.__cause__ is error
         log.exception.assert_called_once_with('Prototype copy failed')
@@ -376,7 +376,7 @@ class TestDuplicateDocument:
                 patch.object(projects, 'persist_versioned_document', return_value={}) as persist:
             projects.duplicate_document('src', 'd1', 'dst', workspace=None)
         new_id.assert_called_once_with('dst', 'prototype', 'duplicate:src:d1')
-        copy_html.assert_called_once_with('src', 'd1', 'dst', 'proto_new')
+        copy_html.assert_called_once_with('src', 'd1', 'dst', 'proto_new', workspace=None)
         fields = persist.call_args.args[5]
         assert fields['prototype_etag'] == 'E'
         assert persist.call_args.args[:5] == (table, 'dst', 'prototype', 'Proto', 'duplicate:src:d1')

@@ -18,6 +18,46 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.351.00] - 2026-12-05
+
+A prototype's Back to vN and duplicate in a workspace (part 2c of slice 3h-S7 of docs/multi-workspace.md's project
+plan; no production behaviour change): with the seam's `RESOLVE` off, as in every deployment until the flip (3h-S12),
+both are the deployment's exactly as before.
+
+### Changed
+
+- **Back to vN** (`POST /projects/{id}/documents/{document_id}/versions/{version_id}/restore`, threaded since
+  7.103.00) no longer refuses a prototype in a workspace: `api/projects.py` `restore_document` makes the next version
+  through the workspace's prototype store (7.298.00): its row in the workspace's project, its object under
+  `ws/{ws}/prototypes/…` with vN's HTML, its pin form in the workspace's partition under the workspace's own form id.
+- **The duplicate** (`POST …/documents/{document_id}/duplicate`, threaded since 7.103.00) no longer refuses a
+  prototype in a workspace: `duplicate_document` copies the HTML within the workspace (`_copy_prototype_html`, now
+  with a required `workspace`, both keys under `ws/{ws}/`) into the workspace's other project. A copy stores no pin
+  form id (`pin_form_id` joins the fields a copy never inherits), as a deployment copy never did.
+- `PROTOTYPE_BUILDER_STORE` leaves api/projects.py: no prototype path there refuses a workspace any more.
+
+### Open
+
+- A duplicated prototype keeps its source's HTML as it is, widget included, so its testers' pins go to the source's
+  form while the copy lists its own (none): the deployment's behaviour since the duplicate came, kept here. Re-making
+  the copy through `version_from_html` (its own form and widget) is a follow-up for both scopes.
+- The projects role's grant on `ws/{id}/prototypes/*` (7.299.00's Open) is needed by these two as well.
+
+### Upgrade notes
+
+- Nothing to do: no workspace reaches these routes' prototype paths until the flip.
+
+### Tests
+
+- `lambda/api/test/test_prototype_routes_workspace.py`: Back to vN in A is A's next version with A's own form and an
+  object under `ws/{A}/`, nothing outside A changed; a duplicate of A's own-form version is copied under A's keys into
+  A's other project, naming no form while its HTML keeps the source's widget; both red with their refusal put back
+  (500), the duplicate also with the form id inherited.
+- `lambda/api/test/test_project_routes_workspace.py`: its refusal case keeps only the focus group (the restore and the
+  duplicate leave it). `test_projects_mutation_2672_3893.py`: the HTML copy's calls name their scope.
+- The ratchets move: `LITERAL_NONE` for `api/projects.py` 15 to 13, and `test_ws_raw_access.py`'s accessor count for
+  `api/projects.py` 9 to 7 (the duplicate's two keys).
+
 ## [7.350.00] - 2026-12-05
 
 No change to the product: train 4's follow-ups for the migration's copy steps (its records review and evaluator).

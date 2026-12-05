@@ -129,7 +129,6 @@ from shared.project_delete_record import (
     record_missing_workspace_project_delete,
 )
 from shared.project_keys import (
-    PROTOTYPE_BUILDER_STORE,
     document_keys,
     document_listing,
     persona_keys,
@@ -170,7 +169,7 @@ from shared.prompts import (
     get_persona_generation_steps,
     get_research_analysis_steps,
 )
-from shared.prototype_pins import PIN_SUBMIT_API_BASE_ENV
+from shared.prototype_pins import PIN_FORM_FIELD, PIN_SUBMIT_API_BASE_ENV
 from shared.prototype_versions import PrototypeStore, restore_prototype_version
 from shared.prototypes import prototype_s3_key, prototype_signed_url
 from shared.research_title import research_document_title
@@ -3549,15 +3548,14 @@ def restore_document(project_id: str, document_id: str, version_id: str, body: d
 
     A prototype's is Back to vN (docs/prototype-builder.md): vN's HTML as a new version
     with its own pin form (shared/prototype_versions.py; the pin forms live in the
-    aggregates table), recorded ``edited_by`` ``actor``; refused in a workspace until 3h-S7 moves it with a
-    prototype's duplicate (the store itself is ready since 3h-S7's part 2).
+    aggregates table), recorded ``edited_by`` ``actor``, in ``workspace`` (its rows, its object under ``ws/{ws}/``
+    and its own pin form, since 3h-S7's part 2c).
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
     document = _source_document_item(project_id, document_id, workspace)
     _refuse_decision_edit(document)
     if managed_document_type(document) == 'prototype':
-        require_deployment(workspace, PROTOTYPE_BUILDER_STORE)
         answer = restore_prototype_version(prototype_store(workspace=workspace), project_id, document, version_id,
                                            body, now=now_iso(), actor=actor)
         # The SPA shows the answered row at once: it needs the fresh signed URL the project read would mint.
@@ -3765,6 +3763,9 @@ _DUPLICATE_DROPPED_FIELDS = frozenset({
     'pk', 'sk', 'gsi1pk', 'gsi1sk', 'document_id', 'title', 'base_title', 'version',
     'version_allocation_id', 'prototype_etag', 'prototype_version_id', 'prototype_url',
     'created_at', 'updated_at', 'job_id',
+    # A workspace version's own pin form id: a copy's row names none, as a deployment copy's never did, so its readers
+    # fall back to the deployment's ``pin_form_id`` of the copy's id.
+    PIN_FORM_FIELD,
 })
 _MANAGED_DUPLICATE_TYPES = {'PRD#': 'prd', 'PRFAQ#': 'prfaq', 'PROTOTYPE#': 'prototype'}
 
@@ -3780,16 +3781,17 @@ def _source_document_item(project_id: str, document_id: str, workspace: Workspac
 
 
 def _copy_prototype_html(source_project: str, source_doc: str,
-                         target_project: str, target_doc: str) -> dict[str, str]:
-    """Copy the prototype HTML object; the copy is a new object, the source is untouched."""
+                         target_project: str, target_doc: str, *, workspace: WorkspaceScope | None) -> dict[str, str]:
+    """Copy the prototype HTML object within ``workspace`` (both keys its own, under ``ws/{ws}/`` in a workspace); the
+    copy is a new object, the source is untouched."""
     bucket = os.environ.get('RAW_DATA_BUCKET', '')
     if not bucket:
         raise ConfigurationError('Prototype storage not configured')
     try:
         response = get_s3_client().copy_object(
             Bucket=bucket,
-            Key=prototype_s3_key(target_project, target_doc, workspace=None),
-            CopySource={'Bucket': bucket, 'Key': prototype_s3_key(source_project, source_doc, workspace=None)},
+            Key=prototype_s3_key(target_project, target_doc, workspace=workspace),
+            CopySource={'Bucket': bucket, 'Key': prototype_s3_key(source_project, source_doc, workspace=workspace)},
             ContentType='text/html; charset=utf-8',
             MetadataDirective='REPLACE',
         )
@@ -3823,9 +3825,8 @@ def duplicate_document(project_id: str, document_id: str, target_project_id: str
     or an agent re-running the same step — returns the existing copy instead of
     a second one. Managed types (PRD, PR/FAQ, prototype) join the target's
     version series for their title; the prototype HTML is copied to the
-    target's own S3 key (the deployment's only: a prototype is refused in a
-    workspace, the Prototype builder's slice, 3h-S7). The source document is
-    never modified.
+    target's own S3 key (``workspace``'s, under ``ws/{ws}/``, since 3h-S7's
+    part 2c). The source document is never modified.
     """
     if not projects_table:
         raise ConfigurationError('Projects table not configured')
@@ -3849,14 +3850,14 @@ def duplicate_document(project_id: str, document_id: str, target_project_id: str
     if managed_type is not None:
         title, _ = split_versioned_title(source.get('base_title') or source.get('title') or 'Untitled')
         if managed_type == 'prototype':
-            require_deployment(workspace, PROTOTYPE_BUILDER_STORE)
             existing = get_versioned_document_by_allocation(
                 projects_table, target_project_id, 'prototype', allocation_id, workspace=workspace,
             )
             if existing is not None:
                 return {'success': True, 'document': _duplicate_summary(existing, target_project_id)}
             target_doc = versioned_document_id(target_project_id, 'prototype', allocation_id)
-            fields.update(_copy_prototype_html(project_id, document_id, target_project_id, target_doc))
+            fields.update(_copy_prototype_html(project_id, document_id, target_project_id, target_doc,
+                                               workspace=workspace))
         item = persist_versioned_document(
             projects_table, target_project_id, managed_type, title, allocation_id, fields, workspace=workspace,
         )
