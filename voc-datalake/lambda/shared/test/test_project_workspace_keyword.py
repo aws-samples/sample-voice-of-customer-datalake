@@ -379,8 +379,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +8 (3h-S1b): the participants' and asks' project gate (`require_project_access`, `can_view_project`).
     # +15 (S1c-a): a project's participants view (its links, lists, members and people), the link route's list check,
     # intake and two links, the two unlinks, an ask's recipients (its lists and members), people and create, and an
-    # ask's recipient view: the deployment's people (the engagement API passes no workspace).
-    'lambda/shared/participants_ask_routes.py': 22,
+    # ask's recipient view: the deployment's people (the engagement API passes no workspace). -1 (7.292.00's
+    # follow-ups): an ask's recipients read their lists through `own_lists` (participants_access.py, counted there).
+    'lambda/shared/participants_ask_routes.py': 21,
     # +2 (S1c-a): the two token mints record the token on the person (`remember_token`): the tokens are the asks'
     # (deployment-wide, PARTICIPANT_ASKS_STORE), and neither mint takes a workspace. +1 (the ask's delete): each
     # recipient's ask mirror (`person_partition`), the deployment's as every ask is.

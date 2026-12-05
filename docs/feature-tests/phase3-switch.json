@@ -21466,6 +21466,53 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.329.00",
+      "aliases": [
+        "7.329.0"
+      ],
+      "title": "7.292.00's follow-ups, no behaviour change: a list that names no maker fails closed, an ask's lists are read as every other route's, and three tests pin what that release left unpinned.",
+      "source": {
+        "changelog": "7.329.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_list_that_names_no_maker_is_no_ones_but_an_administrators",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3c7c5111e3ec9d10b8ed1b9febf4c933f8b60ac36120ab766965069ec1620faa",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_an_administrator_writes_to_a_users_list_wherever_it_is_named",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3c7c5111e3ec9d10b8ed1b9febf4c933f8b60ac36120ab766965069ec1620faa",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_participants_email_probes.py::test_a_caller_with_no_subject_owns_no_list[empty]",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3c7c5111e3ec9d10b8ed1b9febf4c933f8b60ac36120ab766965069ec1620faa",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

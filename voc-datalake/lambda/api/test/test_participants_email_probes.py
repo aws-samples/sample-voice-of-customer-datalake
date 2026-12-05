@@ -292,6 +292,7 @@ def test_a_list_someone_else_made_is_answered_as_an_unknown_one_wherever_it_is_n
                            (f'/participants/projects/{PROJECT}', {'list_ids': both})):
             status, answer = call(lambda_context, 'POST', path, claims=USER, body=body)
             assert (status, answer.get('error')) == (404, 'List not found'), (both, path)
+    answered: dict[str, list[tuple[int, Any]]] = {}
     for list_id in (theirs, 'lst_0000000000000000'):
         writes = [('POST', f'/participants/lists/{list_id}/members', {'people': [{'email': NEW}]}),
                   ('PUT', f'/participants/lists/{list_id}', {'name': 'Renamed'}),
@@ -300,12 +301,61 @@ def test_a_list_someone_else_made_is_answered_as_an_unknown_one_wherever_it_is_n
         for method, path, body in writes:
             status, answer = call(lambda_context, method, path, claims=USER, body=body)
             assert (status, answer.get('error')) == (404, 'List not found'), (list_id, method, path)
+            answered.setdefault(list_id, []).append((status, answer))
+    # (the whole answer at each write, not only its status and error: another's list answers as an unknown one does)
+    assert answered[theirs] == answered['lst_0000000000000000']
     detail = ok(lambda_context, 'GET', f'/participants/lists/{theirs}')
     assert (detail['list']['name'], detail['members']) == ('Admin panel', [])
     assert ok(lambda_context, 'GET', f'/participants/projects/{PROJECT}')['lists'] == []
     # (and no one was made: the new address never became a person)
     assert {p['email'] for p in ok(lambda_context, 'GET', '/participants/people')['people']} == {KNOWN}
     assert ok(lambda_context, 'GET', f'/participants/lists/{mine}')['members'] == []
+
+
+def test_a_list_that_names_no_maker_is_no_ones_but_an_administrators(world: Any, lambda_context: Any) -> None:
+    # (a legacy list row without `created_by` fails closed: answered to anyone else as an unknown list, everywhere)
+    legacy = ok(lambda_context, 'POST', '/participants/lists', 201, claims=USER,
+                body={'name': 'Old panel', 'kind': 'paid'})['list']['list_id']
+    world.participants.update_item(Key={'pk': f'LIST#{legacy}', 'sk': 'META'}, UpdateExpression='REMOVE created_by')
+    for method, path, body in (('POST', f'/participants/lists/{legacy}/members', {'people': [{'email': NEW}]}),
+                               ('PUT', f'/participants/lists/{legacy}', {'name': 'Renamed'}),
+                               ('POST', '/participants/people', {'email': NEW, 'list_ids': [legacy]}),
+                               ('POST', f'/participants/projects/{PROJECT}', {'list_ids': [legacy]}),
+                               ('POST', '/participants/asks', {**ASK, 'list_ids': [legacy]})):
+        status, answer = call(lambda_context, method, path, claims=USER, body=body)
+        assert (status, answer.get('error')) == (404, 'List not found'), (method, path)
+    # (an administrator still reaches it)
+    assert ok(lambda_context, 'PUT', f'/participants/lists/{legacy}', body={'name': 'Renamed'})['list']['name'] \
+        == 'Renamed'
+
+
+@pytest.mark.parametrize('created_by', ['', None], ids=['empty', 'absent'])
+def test_a_caller_with_no_subject_owns_no_list(created_by: str | None) -> None:
+    # (fails closed: no route lets such a caller through, get_caller_subject raises first, but the rule holds alone)
+    from unittest.mock import patch
+
+    from shared import participants_access
+    from shared.exceptions import NotFoundError
+    listed = {'list_id': 'lst_0000000000000001', **({} if created_by is None else {'created_by': created_by})}
+    with patch.object(participants_access.api, 'is_admin', return_value=False), \
+            patch.object(participants_access.api, 'get_caller_subject', return_value=''), \
+            pytest.raises(NotFoundError):
+        participants_access.refuse_others_lists({}, [listed])
+
+
+@pytest.mark.usefixtures('world')
+def test_an_administrator_writes_to_a_users_list_wherever_it_is_named(lambda_context: Any) -> None:
+    # (the owner rule is anyone else's: an administrator edits, names and links any list, a user's included)
+    theirs = ok(lambda_context, 'POST', '/participants/lists', 201, claims=USER,
+                body={'name': 'User panel', 'kind': 'paid'})['list']['list_id']
+    renamed = ok(lambda_context, 'PUT', f'/participants/lists/{theirs}', body={'name': 'Renamed'})['list']
+    assert renamed['name'] == 'Renamed'
+    ok(lambda_context, 'POST', '/participants/people', 201, body={'email': NEW, 'list_ids': [theirs]})
+    members = ok(lambda_context, 'GET', f'/participants/lists/{theirs}')['members']
+    assert [member['email'] for member in members] == [NEW]
+    ok(lambda_context, 'POST', f'/participants/projects/{PROJECT}', body={'list_ids': [theirs]})
+    assert [entry['list_id'] for entry in ok(lambda_context, 'GET', f'/participants/projects/{PROJECT}')['lists']] == [
+        theirs]
 
 
 @pytest.mark.usefixtures('world')

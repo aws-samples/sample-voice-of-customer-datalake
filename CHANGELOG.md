@@ -18,6 +18,44 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.329.00] - 2026-12-05
+
+7.292.00's follow-ups, no behaviour change: a list that names no maker fails closed, an ask's lists are read as every
+other route's, and three tests pin what that release left unpinned.
+
+### Changed
+
+- **A list that names no maker, said and pinned** (`lambda/shared/participants_access.py` `refuse_others_lists`): a
+  legacy list row without `created_by` is answered to anyone but an administrator as an unknown list (`404 List not
+  found`), as it already was, and the check now also fails closed for a caller with no subject (which
+  `get_caller_subject` never answers on these routes: a defence, not a reachable fix).
+
+- An ask's recipients (`participants_ask_routes.py` `_recipients`) read their lists through `own_lists`, as every
+  other route that names a list does, instead of a copy of its rule; the answers are unchanged. The two ratchets count
+  one accessor call fewer there (`test_project_workspace_keyword.py`, `test_ws_raw_access.py`).
+
+### Tests
+
+- Nothing a caller sees changes. Pins, green on 2c21dbb4c (7.293.00) and after, in
+  `api/test/test_participants_email_probes.py`: `test_a_list_that_names_no_maker_is_no_ones_but_an_administrators`
+  (a legacy row refused at the members add, the edit, the people POST, the link and an ask; an administrator still
+  edits it), `test_an_administrator_writes_to_a_users_list_wherever_it_is_named` (the edit, the
+  people POST and the link of a user's list by an administrator), and in
+  `test_a_list_someone_else_made_is_answered_as_an_unknown_one_wherever_it_is_named` the whole answer of another's list
+  compared with an unknown one's at each of the four writes.
+- Red on 2c21dbb4c at its own assertion: `test_a_caller_with_no_subject_owns_no_list` (`[empty]`: a caller with no
+  subject and a list whose `created_by` is empty matched before; `[absent]` was refused already), the rule's one
+  change.
+- `docs/participants.md`: a list that names no maker is an administrator's only.
+- The item's kind: the intro says "no behaviour change", so it seeds as plumbing and needs a reviewed decision record
+  (`kind feature -> plumbing`, docs/test-verdicts/<version>/decision.md), as 7.292.00's did.
+- For the evaluator to re-record (its file changed): `test_participants_email_probes.py`'s accepted entries, and the
+  two ratchets' (their counts moved).
+
+**What it is not:** no change to who may make, edit or name a list, or to an administrator's answers.
+
+Tenets touched: 4, 6 (TENETS.md).
+
 ## [7.328.00] - 2026-12-05
 
 The stream Lambdas' e2e capacity fallback, unused since the chat stopped asking the profile, is removed; the grant

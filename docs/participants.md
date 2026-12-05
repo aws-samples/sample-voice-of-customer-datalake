@@ -103,7 +103,7 @@ tested a held id, and an edit answered whether one exists. A project's unlink of
 exists or not, and an ask never reads a project's links. A list anyone but an administrator names or changes must be
 their own (`shared/participants_access.py` `refuse_others_lists`): a members add, a list's edit, the people POST's
 `list_ids` and a project link's, as an ask's already must; another's is answered as an unknown list (`404 List not
-found`). Before, anyone could add addresses to another's list, which its owner then emails, link it, or rename it.
+found`), and so is a list that names no maker (a legacy row: an administrator's only). Before, anyone could add addresses to another's list, which its owner then emails, link it, or rename it.
 A list's unlink from a project (`DELETE /participants/projects/{project_id}/lists/{list_id}`) stays its project's
 editors', whoever made the list: it answers the same whether the list was linked, and it changes the project only.
 

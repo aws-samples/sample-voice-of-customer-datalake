@@ -57,7 +57,6 @@ from shared.participants_asks import (
 )
 from shared.participants_intake import collect_people
 from shared.participants_lists import (
-    LIST_NOT_FOUND,
     LIST_PREFIX,
     get_lists,
     link,
@@ -203,16 +202,14 @@ def _ask_link(raw: object, api_base: str) -> dict[str, str]:
     return {'kind': 'url', 'url': url}
 
 
-def _recipients(table: Any, body: Mapping[str, Any], owner: str | None) -> list[str]:
-    """Every person of the named lists plus the named people, de-duplicated (lists first). ``owner`` (anyone but an
-    administrator, the email probes): only the lists that caller created count, another's is answered as an unknown
-    one, so its size cannot be measured through ``too_many_recipients`` against the sender's cap."""
+def _recipients(table: Any, body: Mapping[str, Any], event: dict[str, Any]) -> list[str]:
+    """Every person of the named lists plus the named people, de-duplicated (lists first). The lists are read as every
+    route that names one reads them (participants_access.py ``own_lists``): to anyone but an administrator only the
+    lists that caller made count, another's is answered as an unknown one (the email probes), so its size cannot be
+    measured through ``too_many_recipients`` against the sender's cap."""
     list_ids = id_list(body.get('list_ids'), 'list_ids', LIST_PREFIX, MAX_LIST_IDS)
     person_ids = id_list(body.get('person_ids'), 'person_ids', PERSON_PREFIX, MAX_RECIPIENTS)
-    lists = get_lists(table, list_ids, workspace=None)
-    if len(lists) != len(list_ids) or (owner is not None and any(item.get('created_by') != owner
-                                                                 for item in lists.values())):
-        raise NotFoundError(LIST_NOT_FOUND)
+    own_lists(event, table, list_ids)
     ordered: dict[str, None] = {}
     for list_id in list_ids:
         ordered.update(dict.fromkeys(member_ids(table, list_id, limit=MAX_RECIPIENTS + 1, workspace=None)))
@@ -282,7 +279,7 @@ def post_ask():
     table = _table()
     sender = get_caller_subject(event)  # never empty: it raises AuthorizationError without a sub
     admin = may_read_participants(event)
-    recipients = _recipients(table, body, None if admin else sender)
+    recipients = _recipients(table, body, event)
     people = get_people(table, recipients, workspace=None)
     if any(pid not in people for pid in body.get('person_ids') or ()):
         raise NotFoundError(PERSON_NOT_FOUND)

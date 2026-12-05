@@ -468,9 +468,10 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     'lambda/shared/participants_access.py': (3, {'project accessor(workspace=None)': 1}),
     # 3h-S1b: +8 accessor calls, the participants' and asks' project gate (`require_project_access`,
     # `can_view_project`). S1c-a: +15, the project view's, the links', the intake's and the asks' store calls (the
-    # deployment's people: the engagement API passes no workspace).
+    # deployment's people: the engagement API passes no workspace). -1 (7.292.00's follow-ups): an ask's recipients
+    # read their lists through `own_lists` (participants_access.py, counted there).
     'lambda/shared/participants_ask_routes.py': (3, {'get_aggregates_table': 1,
-                                                     'project accessor(workspace=None)': 22}),
+                                                     'project accessor(workspace=None)': 21}),
     # 3h-S1b: +1 accessor call, the promote's project gate (`require_project_access`).
     'lambda/shared/feature_requests_routes.py': (3, {'project accessor(workspace=None)': 1}),
     # S1c-a: +6 accessor calls, the promote's requesters list, upserts, membership and link (the deployment's, as its

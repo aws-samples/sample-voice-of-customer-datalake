@@ -63,13 +63,15 @@ def refuse_person_ids(event: dict[str, Any], body: Mapping[str, Any]) -> None:
 
 def refuse_others_lists(event: dict[str, Any], lists: Iterable[Mapping[str, Any]]) -> None:
     """Answer a list someone else made as an unknown one (``NotFoundError``, ``LIST_NOT_FOUND``) to anyone but a
-    deployment administrator: a list a caller names or changes must be their own, as an ask's already must
-    (participants_ask_routes.py ``_recipients``). Without it, anyone could add addresses to another's list, which its
-    owner then emails, and rename it. Asked after the list was read (an unknown list is the same 404)."""
+    deployment administrator: a list a caller names or changes must be their own, an ask's lists included (they
+    come through ``own_lists`` too). Without it, anyone could add addresses to another's list, which its
+    owner then emails, and rename it. Asked after the list was read (an unknown list is the same 404). Fails closed: a
+    list that names no maker (a legacy row) is no one's but an administrator's, and a caller with no subject owns
+    nothing."""
     if api.is_admin(event):
         return
     caller = api.get_caller_subject(event)
-    if any(item.get('created_by') != caller for item in lists):
+    if not caller or any(item.get('created_by') != caller for item in lists):
         raise NotFoundError(LIST_NOT_FOUND)
 
 
