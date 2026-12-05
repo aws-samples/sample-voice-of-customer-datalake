@@ -14,8 +14,8 @@ header, the one 404 for a non-member; a write resolves the role from the table).
 admin or an entered platform admin; the deployment's `admins` group grants nothing inside a workspace), under its own
 source profiles (a source it saved none for redacts), its raw copies under `ws/{ws}/raw/…`, every queued message
 stamped with its `workspace_id` (`workspace_payload`, set last), its dataset rows read in its own partitions, its
-import runs in `WS#{ws}#IMPORT_RUN` and its history read from there; a Radar brand is refused (a workspace's Radar
-takes no reviews yet). A paste's parse job row stays deployment-wide for its hour (`MANUAL_IMPORT#{job}`, ttl) and names the
+import runs in `WS#{ws}#IMPORT_RUN` and its history read from there; a Radar brand only of its own brand list (any
+other key is a 400: `ResolvedRoutes.check_radar_brand`, 7.339.00). A paste's parse job row stays deployment-wide for its hour (`MANUAL_IMPORT#{job}`, ttl) and names the
 workspace it was started in: read or confirmed from any other place it is the unknown job's 404. Without the header,
 everything is deployment-wide as before.
 
@@ -87,7 +87,7 @@ from shared.request_body import json_object_body
 from shared.sqs_batches import send_batches
 from shared.timestamps import now_iso
 from shared.workspace import WorkspaceContext
-from shared.workspace_request import RADAR_NOT_IN_WORKSPACES, ResolvedRoutes
+from shared.workspace_request import ResolvedRoutes
 from shared.workspace_routing import workspace_payload
 from shared.ws_repo import WorkspaceScope, scope_of, ws_table
 
@@ -852,15 +852,16 @@ def _upload_context(body: dict, scope: WorkspaceScope | None = None) -> tuple[di
     return profile, _caller_user_id(), datetime.now(UTC), str(uuid.uuid4())
 
 
-def _upload_radar_stamp(body: dict, scope: WorkspaceScope | None = None) -> dict[str, str]:
-    """The optional ``radar_brand`` of a CSV / JSON upload (a Radar brand key, docs/radar.md) as a message stamp; 400 when malformed,
-    or in a workspace (``scope``: a workspace's Radar takes no reviews yet)."""
-    if scope is not None and body.get('radar_brand'):
-        raise ValidationError(RADAR_NOT_IN_WORKSPACES)
+def _upload_radar_stamp(body: dict) -> dict[str, str]:
+    """The optional ``radar_brand`` of a CSV / JSON upload (a Radar brand key, docs/radar.md) as a message stamp; 400
+    when malformed, or in a workspace when its own brand list does not name it (Radar's brand claims, R3a:
+    ``ResolvedRoutes.check_radar_brand``, which reads nothing deployment-wide)."""
     try:
-        return radar_stamp(radar_brand_setting(body.get('radar_brand')))
+        key = radar_brand_setting(body.get('radar_brand'))
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
+    _request.check_radar_brand(key)
+    return radar_stamp(key)
 
 
 def _csv_message(item: dict, source_id: str, radar: dict[str, str] | None = None) -> dict:
@@ -992,7 +993,7 @@ def csv_upload():
     body = json_object_body(app)
     csv_text = body.get('csv_text', '')
     default_source = (body.get('default_source') or 'csv_upload').strip() or 'csv_upload'
-    radar = _upload_radar_stamp(body, scope)
+    radar = _upload_radar_stamp(body)
     dataset = _upload_dataset(body, radar)
     wizard = _csv_wizard(body)
 
@@ -1187,7 +1188,7 @@ def json_upload():
     scope = scope_of(context) if context is not None else None
     body = json_object_body(app)
     items = body.get('items', [])
-    radar = _upload_radar_stamp(body, scope)
+    radar = _upload_radar_stamp(body)
 
     if not isinstance(items, list) or len(items) == 0:
         raise ValidationError('Request must contain a non-empty "items" array')

@@ -1077,9 +1077,9 @@ class RadarTableUnavailableError(Exception):
 
 
 #: Whether a workspace's Radar takes its own brands' reviews (Radar's brand claims, R1). On since R2, which lets
-#: retention and erasure reach them (jobs/retention: a person's erasure, a window, a workspace's own job). The
-#: producers still may not stamp one in a workspace until R3, so in practice only a redrive reaches this path. Kept as
-#: a switch an operator's hotfix can turn off; off, a workspace's stamped message is refused here before any read.
+#: retention and erasure reach them (jobs/retention: a person's erasure, a window, a workspace's own job). Off, every
+#: stamped message from a workspace's scrapers, app connectors, review pages or uploads is refused here before any
+#: read (retried, then dead-lettered).
 WORKSPACE_RADAR_REVIEWS: bool = True
 
 

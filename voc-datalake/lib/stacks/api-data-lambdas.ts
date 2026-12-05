@@ -26,6 +26,7 @@ import {
 import type { ApiStackContext } from './api-context';
 import {
   AGGREGATES_VERSION_PARTITION, grantCacheVersionBump, grantWorkspaceCacheVersionBump,
+  grantWorkspaceRadarBrandListRead,
 } from '../utils/cache-version-grants';
 import {
   WORKSPACE_PARAMETER_BASE_PATH, grantWorkspaceDesignToolsReadWrite, grantWorkspaceParametersReadWrite,
@@ -88,7 +89,7 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
     secretsArn, designIntegrationsSecretArn,
   } = ctx.props;
 
-  const { workspacesTable, userPool } = ctx.props;
+  const { workspacesTable, userPool, radarTable } = ctx.props;
 
   // Metrics API
   const metricsRole = ctx.role('MetricsLambdaRole');
@@ -198,6 +199,8 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   // workspace's own parameters read and written (credentials, app connectors; decision 19). The deployment key,
   // unconditioned, for the shared secret it reads and writes (encrypted with it).
   const integrationsWorkspaceEnv = grantRequestWorkspace(workspacesTable, integrationsRole, userPool);
+  // Radar's brand claims, R3a: an app connector or review page in a workspace may name only its own listed brand.
+  grantWorkspaceRadarBrandListRead(radarTable, integrationsRole);
   // Run now in a workspace runs only a plugin the workspace enabled: its PLUGIN# row's key, read (7.14.00).
   grantWorkspaceAttributeRead(integrationsRole, workspacesTable, PLUGIN_ROW_KEY, PLUGIN_ROW_PARTITIONS);
   kmsKey.grantEncryptDecrypt(integrationsRole);
@@ -254,7 +257,7 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
     environment: { SECRETS_ARN: secretsArn, ALLOWED_ORIGIN: allowedOrigin, POWERTOOLS_SERVICE_NAME: 'voc-integrations-api', LOG_LEVEL: 'INFO', DEPLOY_ACCOUNT_ID: cdk.Aws.ACCOUNT_ID, DEPLOY_REGION: cdk.Aws.REGION, PLUGIN_SECRET_DEFAULTS: JSON.stringify(pluginSecretDefaults), PLUGIN_SECRET_KEYS: JSON.stringify(secretConfigKeysByPlugin(allPlugins)), ENABLED_SOURCES: enabledSourcesEnv, ...ctx.prefixOnlyEnv({
       INGESTOR_FUNCTION_NAME_PATTERN: ctx.uniqueNamePattern(`voc-ingestor-${SOURCE_PLACEHOLDER}`),
       INGEST_SCHEDULE_RULE_NAME_PATTERN: ctx.uniqueNamePattern(`voc-ingest-${SOURCE_PLACEHOLDER}-schedule`),
-    }), AGGREGATES_TABLE: aggregatesTable.tableName, ...integrationsWorkspaceEnv,
+    }), AGGREGATES_TABLE: aggregatesTable.tableName, RADAR_TABLE: radarTable.tableName, ...integrationsWorkspaceEnv,
     ...workspaceSecretsEnv },
     layers: [apiLayer],
     logGroup: ctx.logGroup('IntegrationsApiLogs', ctx.uniqueName('voc-integrations-api')),
@@ -318,6 +321,8 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   // (shared/assist_jobs.py — put, consistent get, conditional update only) and
   // the 15-minute twin that runs the model call.
   jobsTable.grant(scrapersRole, ...ASSIST_JOB_TABLE_ACTIONS);
+  // Radar's brand claims, R3a: a scraper in a workspace may name only its own listed brand.
+  grantWorkspaceRadarBrandListRead(radarTable, scrapersRole);
   const scrapersWorkerName = assistWorkerName(ctx, SCRAPERS_ASSIST_FUNCTION_BASE_NAME);
   grantAssistWorkerInvoke(ctx, scrapersRole, scrapersWorkerName);
 
@@ -333,7 +338,7 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
     // this just keeps the Lambda from dying before that.
     timeout: cdk.Duration.seconds(120),
     memorySize: 1536, // CPU-bound: memory buys vCPU; keep CPU <= 60% of the share
-    environment: { SECRETS_ARN: secretsArn, AGGREGATES_TABLE: aggregatesTable.tableName, WEBSCRAPER_FUNCTION_NAME: webscraperFunctionName, ALLOWED_ORIGIN: allowedOrigin, POWERTOOLS_SERVICE_NAME: 'voc-scrapers-api', LOG_LEVEL: 'INFO', JOBS_TABLE: jobsTable.tableName, [ASSIST_WORKER_ENV]: scrapersWorkerName,
+    environment: { SECRETS_ARN: secretsArn, AGGREGATES_TABLE: aggregatesTable.tableName, RADAR_TABLE: radarTable.tableName, WEBSCRAPER_FUNCTION_NAME: webscraperFunctionName, ALLOWED_ORIGIN: allowedOrigin, POWERTOOLS_SERVICE_NAME: 'voc-scrapers-api', LOG_LEVEL: 'INFO', JOBS_TABLE: jobsTable.tableName, [ASSIST_WORKER_ENV]: scrapersWorkerName,
       WATERMARKS_TABLE: watermarksTableName, ...scrapersWorkspaceEnv, ...scrapersWorkspaceSecretsEnv },
     layers: [apiLayer],
     logGroup: ctx.logGroup('ScrapersApiLogs', ctx.uniqueName('voc-scrapers-api')),
@@ -365,6 +370,8 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   // X-Workspace-Id (7.67.00) as the scrapers API resolves it: the stack's one workspace-resolution policy (membership
   // reads, a platform admin's entry audited) and the live platform-admin check in Cognito.
   const manualImportWorkspaceEnv = grantRequestWorkspace(workspacesTable, manualImportRole, userPool);
+  // Radar's brand claims, R3a: an upload in a workspace may name only its own listed brand.
+  grantWorkspaceRadarBrandListRead(radarTable, manualImportRole);
   // CSV/JSON/confirm apply the source's PII policy before archive + queue.
   manualImportRole.addToPolicy(piiDetectionStatement());
 
@@ -379,6 +386,7 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
     memorySize: 1024, // CPU-bound: memory buys vCPU; keep CPU <= 60% of the share
     environment: {
       AGGREGATES_TABLE: aggregatesTable.tableName,
+      RADAR_TABLE: radarTable.tableName,
       FEEDBACK_TABLE: feedbackTable.tableName,
       PROCESSING_QUEUE_URL: processingQueueUrl,
       RAW_DATA_BUCKET: rawDataBucket.bucketName,

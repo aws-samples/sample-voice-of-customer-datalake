@@ -65,6 +65,12 @@ def get_workspaces_table():
     return _get_table('WORKSPACES_TABLE')
 
 
+def get_radar_table():
+    """voc-radar (other brands' reviews and each scope's Radar settings, docs/radar.md), or None. Requires
+    RADAR_TABLE env var."""
+    return _get_table('RADAR_TABLE')
+
+
 def configured_table(table: Any, name: str) -> Any:
     """``table``, or a ConfigurationError (500) naming it when its env var is unset."""
     if table is None:

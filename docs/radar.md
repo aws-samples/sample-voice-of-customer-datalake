@@ -43,13 +43,13 @@ Not yet in a workspace:
 
 - **Exa.** A workspace keeps no Exa key: the key routes answer 409 inside one, and its scans use web search and the
   brands' feeds. The deployment's key is set outside any workspace.
-- **Reviews.** A workspace's scrapers, app connectors, uploads and source profiles cannot name a Radar brand yet, so
-  its Radar has no other brands' reviews: its news scan and releases only. The processor and retention are ready for
-  them (7.336.00, 7.337.00): a workspace's message stamped with one of its own brands is stored in its own Radar
-  (`WS#{ws}#RADAR…`, each partition named in its owner list, so the workspace's delete removes it), a brand it does
-  not hold, another workspace's included, is an unknown brand (retried, then dead-lettered), and an erasure of a
-  person (the deployment's by email, or the workspace's own job) and a retention window reach its reviews, their
-  markers and raw copies.
+- **Reviews from a source profile.** A workspace's source profiles cannot name a Radar brand (a profile's brand is
+  the legacy route; the brand list is the source of truth). Since 7.339.00 its scrapers, app connectors, review pages
+  and uploads may name a brand of the workspace's own brand list, so their reviews go to its own Radar: the processor
+  resolves the key against that list and stores the review under `WS#{ws}#RADAR…`, each partition named in its owner
+  list so the workspace's delete removes it (7.336.00), and an erasure of a person (the deployment's by email, or the
+  workspace's own job) and a retention window reach its reviews, their markers and raw copies (7.337.00). A key it
+  does not list, another workspace's, the deployment's or one listed nowhere, is refused at the save with one 400.
 
 ## How Radar data stays out of your numbers
 

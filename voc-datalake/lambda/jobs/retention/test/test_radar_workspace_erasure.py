@@ -266,6 +266,9 @@ def test_a_workspace_without_radar_reviews_reads_one_empty_page(aws):
     {'pk': f'WS#{WS}#RADARID#{BRAND}', 'sk': FEEDBACK_ID},
     {'pk': f'RADAR#{BRAND}#ITEMS#2026-01', 'sk': 'x'},
     {'pk': f'WS#{WS}#RADAR#{BRAND}#ITEMS#2026-01', 'sk': 'x', 'gsi': 'y'},
+    # 7.339.00 (7.337.00's landing note): a partition-only cursor with any other key.
+    {'pk': f'WS#{WS}#RADAR#{BRAND}#ITEMS#2026-01', 'gsi': 'y'},
+    {'pk': f'WS#{WS}#RADAR#{BRAND}#ITEMS#2026-01', 'sk': None},
 ])
 def test_a_carried_cursor_outside_the_workspaces_review_partitions_fails(aws, cursor):
     page = radar_walk.owned_review_pages(aws['radar'], WorkspaceScope(WS), retention.erase_filter(

@@ -45,6 +45,21 @@ export function grantWorkspaceRadarVersionBump(table: dynamodb.ITable, grantee: 
   }));
 }
 
+/**
+ * Radar's brand claims, R3a: a source's save in a workspace reads that workspace's Radar brand list
+ * (`WS#{ws}#SETTINGS#radar / brands`, lambda/shared/radar_brands.py `workspace_lists_brand`): one GetItem on its
+ * settings partition only, never the deployment's or another key shape. IAM matches any one workspace id there; the
+ * code names the request's own (the workspace layer), and the partition holds settings only (the list, the scan
+ * settings, the version), never a review.
+ */
+export function grantWorkspaceRadarBrandListRead(table: dynamodb.ITable, grantee: iam.IGrantable): void {
+  grantee.grantPrincipal.addToPrincipalPolicy(new iam.PolicyStatement({
+    actions: ['dynamodb:GetItem'],
+    resources: [table.tableArn],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [WORKSPACE_RADAR_SETTINGS_PARTITION] } },
+  }));
+}
+
 /** The same bump on a workspace's version row (`StringLike` over {@link WORKSPACE_AGGREGATES_VERSION_PARTITION}). */
 export function grantWorkspaceCacheVersionBump(table: dynamodb.ITable, grantee: iam.IGrantable): void {
   grantee.grantPrincipal.addToPrincipalPolicy(new iam.PolicyStatement({

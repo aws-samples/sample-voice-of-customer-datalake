@@ -91,4 +91,7 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   // 7.309.00's first run on a deployment born on workspaces (the mock's `required` switch; no deployed stack is born
   // on workspaces yet, so mock only).
   'workspace-first-run',
+  // 7.339.00, Radar's brand claims R3a: a workspace's source names only its own Radar brands (the mock's workspaces;
+  // mock only).
+  'radar-workspace-brands',
 ]

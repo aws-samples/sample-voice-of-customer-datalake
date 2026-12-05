@@ -71,9 +71,9 @@ def _resumed(scope: WorkspaceScope, cursor: Mapping[str, Any]) -> tuple[str, dic
     partition = cursor.get('pk')
     if not isinstance(partition, str) or not is_workspace_review_partition(scope, partition):
         raise ValueError("a Radar cursor outside the workspace's review partitions")
-    sort_key = cursor.get('sk')
-    if sort_key is None:
+    if set(cursor) == {'pk'}:
         return partition, None
+    sort_key = cursor.get('sk')
     if not isinstance(sort_key, str) or set(cursor) != {'pk', 'sk'}:
         raise ValueError('a malformed Radar cursor')
     return partition, {'pk': partition, 'sk': sort_key}

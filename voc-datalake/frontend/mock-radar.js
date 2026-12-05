@@ -152,7 +152,7 @@ function brandRoute(url, shared) {
 }
 
 function route(req, url, body, shared) {
-  if (url.pathname === '/radar/brands') return brandListRoute(req.method, body, shared);
+  if (url.pathname === '/radar/brands') return brandListRoute(req.method, body, shared, req);
   if (url.pathname === '/radar/settings/exa-key') return exaKeyRoute(req.method, body);
   switch (`${req.method} ${url.pathname}`) {
     case 'GET /radar/all': return allBrands(url, shared);

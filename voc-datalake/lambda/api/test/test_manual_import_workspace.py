@@ -26,7 +26,9 @@ from shared import source_profiles
 from shared.csv_datasets import csv_row_id_v2, dataset_key
 from shared.feedback_keys import feedback_item_id
 from shared.import_runs import _put_rows as write_run_rows
-from shared.workspace_request import RADAR_NOT_IN_WORKSPACES, RequestWorkspace
+from shared.radar_keys import radar_settings_key
+from shared.workspace_request import RADAR_BRAND_NOT_IN_WORKSPACE, RequestWorkspace
+from shared.ws_repo import WorkspaceScope
 
 WS_A = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
 WS_B = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9'
@@ -84,7 +86,13 @@ def world() -> Iterator[World]:
         sqs = MagicMock()
         sqs.send_message_batch.side_effect = lambda Entries, **_k: {'Successful': [{'Id': e['Id']} for e in Entries]}
         resolver = RequestWorkspace(table=lambda: workspaces, confirm_platform_admin=lambda _event: False)
+        radar = pk_sk_table('radar')
+        # Workspace A's Radar lists "Example"; workspace B's lists "Rival" (Radar's brand claims, R3a).
+        for ws, label in ((WS_A, 'Example'), (WS_B, 'Rival')):
+            radar.put_item(Item={**radar_settings_key('brands', workspace=WorkspaceScope(ws)),
+                                 'brands': [{'label': label, 'domains': []}]})
         with patch.object(h._request, 'workspace', resolver), patch.object(h, 'aggregates_table', aggregates), \
+                patch('shared.workspace_request.get_radar_table', return_value=radar), \
                 patch.object(h, 'feedback_table', feedback), patch.object(h, 's3', s3), patch.object(h, 'sqs', sqs), \
                 patch.object(h, 'RAW_DATA_BUCKET', BUCKET), patch.object(h, 'PROCESSING_QUEUE_URL', QUEUE), \
                 patch.object(h, 'upload_profile', side_effect=_upload_profile), \
@@ -132,11 +140,30 @@ class TestACsvUploadInAWorkspace:
         assert world.messages() == []
         assert world.keys() == []
 
-    @pytest.mark.usefixtures('world')
-    def test_a_radar_brand_is_refused(self, lambda_context):
+    def test_an_upload_naming_its_workspaces_own_brand_is_stamped(self, world, lambda_context):
         status, body = _call(lambda_context, 'POST', '/scrapers/manual/csv-upload', claims=ADMIN_A, ws=WS_A,
                              body={'csv_text': CSV, 'radar_brand': 'example'})
-        assert (status, body['error']) == (400, RADAR_NOT_IN_WORKSPACES)
+        assert status == 200, body
+        assert {(m['workspace_id'], m.get('radar_brand_key')) for m in world.messages()} == {(WS_A, 'example')}
+
+    @pytest.mark.parametrize('brand', ['rival', 'nowhere'])
+    def test_an_upload_naming_a_brand_its_workspace_does_not_list_is_refused(self, world, lambda_context, brand):
+        status, body = _call(lambda_context, 'POST', '/scrapers/manual/csv-upload', claims=ADMIN_A, ws=WS_A,
+                             body={'csv_text': CSV, 'radar_brand': brand})
+        assert (status, body['error']) == (400, RADAR_BRAND_NOT_IN_WORKSPACE)
+        assert (world.messages(), world.keys()) == ([], [])
+
+    @pytest.mark.parametrize(('brand', 'stamped'), [('example', True), ('rival', False)])
+    def test_a_json_upload_names_only_its_workspaces_own_brand(self, world, lambda_context, brand, stamped):
+        status, body = _call(lambda_context, 'POST', '/scrapers/manual/json-upload', claims=ADMIN_A, ws=WS_A,
+                             body={'items': [{'id': 'j1', 'source': 'json', 'timestamp': '2026-11-01T09:00:00+00:00',
+                                              'text': 'Login fails on iOS'}], 'radar_brand': brand})
+        if stamped:
+            assert status == 200, body
+            assert {(m['workspace_id'], m.get('radar_brand_key')) for m in world.messages()} == {(WS_A, brand)}
+        else:
+            assert (status, body['error']) == (400, RADAR_BRAND_NOT_IN_WORKSPACE)
+            assert (world.messages(), world.keys()) == ([], [])
 
     def test_a_workspace_without_a_profile_keeps_no_copy(self, world, lambda_context):
         """Workspace B saved no profile: its default redacts, so no whole file is kept (privacy by default)."""

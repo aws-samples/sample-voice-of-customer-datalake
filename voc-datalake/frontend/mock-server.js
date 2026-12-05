@@ -54,7 +54,7 @@ import { handleVoiceRoutes, handleVoiceUpgrade } from './mock-voice.js';
 import {
   advanceProductDocs, handleProductSourceRoutes, isTwinRead, markPersonFields, productDocRow,
 } from './mock-product-sources.js';
-import { radarBrandError } from './mock-radar-brands.js';
+import { radarBrandRefusal } from './mock-radar-brands.js';
 import {
   attributeFilterOf, dimensionsConfig, entityExtras, handleDimensionRoutes, seedDimensionFixtures, sourceProfiles,
 } from './mock-dimensions.js';
@@ -838,13 +838,14 @@ const handlers = {
   'GET /scrapers': () => ({ scrapers: mockScrapers }),
   // Stateful upsert by id (scrapers_handler.save_scraper: `{scraper}` body, id 1-64 [A-Za-z0-9_-],
   // stored as sent); the Scrapers page and the assistant's create/update cards read it back.
-  'POST /scrapers': (body) => {
+  // In a workspace (X-Workspace-Id) `radar_brand` names a key of its own Radar brand list only (7.339.00).
+  'POST /scrapers': (body, _searchParams, req) => {
     const scraper = body && typeof body.scraper === 'object' && body.scraper && !Array.isArray(body.scraper) ? body.scraper : null;
     if (!scraper) return { __status: 400, body: { success: false, error: 'No scraper config provided' } };
     if (typeof scraper.id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(scraper.id)) {
       return { __status: 400, body: { success: false, error: 'id must be 1-64 letters, digits, "_" or "-"' } };
     }
-    const radarError = radarBrandError(scraper.radar_brand);
+    const radarError = radarBrandRefusal(scraper.radar_brand, req);
     if (radarError) return { __status: 400, body: { success: false, error: radarError } };
     const index = mockScrapers.findIndex((s) => s.id === scraper.id);
     // The write rules (shared/config_write_guard.py); the mock does not compute etags, so base_etag is not checked.
@@ -1984,7 +1985,7 @@ function handleAppConfigRoutes(req, res, url, send) {
           send(400, { success: false, error: nameError });
           return;
         }
-        const targetError = (source === 'web_reviews' ? webTargetError(app) : null) ?? radarBrandError(app.radar_brand);
+        const targetError = (source === 'web_reviews' ? webTargetError(app) : null) ?? radarBrandRefusal(app.radar_brand, req);
         if (targetError) {
           send(400, { success: false, error: targetError });
           return;
@@ -4720,7 +4721,7 @@ const server = http.createServer((req, res) => {
           return;
         }
       }
-      const result = scopedMetric(key, handler(parsedBody, url.searchParams), {
+      const result = scopedMetric(key, handler(parsedBody, url.searchParams, req), {
         categoryCounts: handlers['GET /metrics/categories']().categories,
         searchParams: url.searchParams,
       });

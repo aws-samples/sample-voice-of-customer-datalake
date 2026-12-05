@@ -20,8 +20,9 @@ AWS text, which is logged; nothing is read for the request. Reads use the warm c
 a write resolves the caller's role from the table (``fresh``).
 
 The operator routes that start and watch ingestion (lambda/api/integrations_handler.py,
-lambda/api/scrapers_handler.py) serve both paths the same way, through one shared ``ResolvedRoutes`` (their resolver
-middleware, admin gate, stored credentials and Radar refusal); its rules:
+lambda/api/scrapers_handler.py, and the manual import API since 7.67.00) serve both paths the same way, through one
+shared ``ResolvedRoutes`` (their resolver middleware, admin gate, stored credentials and, since 7.339.00, the Radar
+brand-list check); its rules:
 
 * ``ResolvedRoutes.require_request_admin``: an admin-only route's gate on either path: the deployment's ``admins`` group without
   the header, the caller's admin role in the workspace with it (a member admin or an entered platform admin; the
@@ -29,8 +30,10 @@ middleware, admin gate, stored credentials and Radar refusal); its rules:
 * ``workspace_payload`` (shared/workspace_routing.py): the one way a request-facing module names a workspace on an asynchronous invoke payload,
   from the request's RESOLVED membership (a ``WorkspaceContext``, which only shared/workspace.py and
   shared/workspace_members.py build), set after every other field, so a body's ``workspace_id`` never chooses it;
-* ``ResolvedRoutes.refuse_radar_brand``: a workspace cannot save a Radar brand (a workspace's Radar takes no reviews yet; the processor would
-  refuse every message it stamped);
+* ``ResolvedRoutes.check_radar_brand``: a workspace may save only a Radar brand its own brand list names (Radar's
+  brand claims, R3a: its Radar stores those reviews, and the processor would dead-letter a message stamped with any
+  other key); another workspace's key, the deployment's or one listed nowhere is one 400
+  (``RADAR_BRAND_NOT_IN_WORKSPACE``);
 * ``ResolvedRoutes.require_plugin_enabled``: a run in a workspace runs only a plugin the workspace enabled
   (shared/workspace_plugin_settings.py ``PLUGIN_NOT_ENABLED``, 409), before anything is read, written or invoked;
 * ``DEPLOYMENT_ONLY``: the one fixed 400 of a route that does not act in a workspace yet (the integrations API's
@@ -50,7 +53,8 @@ from shared.exceptions import ConfigurationError, ServiceError, ValidationError
 from shared.http_cache import request_header
 from shared.logging import logger
 from shared.platform_admin_gate import confirm_live_platform_admin
-from shared.tables import get_workspaces_table
+from shared.radar_brands import workspace_lists_brand
+from shared.tables import configured_table, get_radar_table, get_workspaces_table
 from shared.workspace import (
     WORKSPACE_FAULT,
     WORKSPACE_HEADER,
@@ -133,10 +137,10 @@ WORKSPACE_CONTEXT_KEY: Final = 'workspace_context'
 WORKSPACE_NOT_RESOLVED: Final = 'Could not open the workspace. Please retry.'
 
 
-#: a workspace's Radar takes no reviews yet (phase 3): the processor refuses a workspace's message stamped with a brand.
-RADAR_NOT_IN_WORKSPACES: Final = ("A workspace's Radar takes no other brands' reviews yet: a workspace cannot name a "
-                                  'Radar brand. '
-                                  'Save this without radar_brand, or send the request without X-Workspace-Id.')
+#: A Radar brand key the workspace's own brand list does not name (another workspace's, the deployment's, or none's:
+#: one answer, so it confirms no other scope's brand).
+RADAR_BRAND_NOT_IN_WORKSPACE: Final = ("This workspace's Radar has no brand with this key. Add the brand to this "
+                                       "workspace's Radar brand list first, or save this without radar_brand.")
 
 
 class WorkspaceNotResolved(ServiceError):
@@ -217,13 +221,23 @@ class ResolvedRoutes:
         except ConfigurationError:
             return None
 
-    def refuse_radar_brand(self, radar_brand: object) -> None:
-        """400 (``RADAR_NOT_IN_WORKSPACES``) for a non-empty Radar brand saved in a workspace, until the producers open
-        to a workspace's own brands (Radar's brand claims, R3). The processor already stores a stamped review of one
-        of the workspace's own brands in its own Radar, where retention and erasure reach it (R1, R2); R3 checks the
-        saved brand against the workspace's own list instead of refusing every one."""
-        if self.context() is not None and radar_brand:
-            raise ValidationError(RADAR_NOT_IN_WORKSPACES)
+    def check_radar_brand(self, radar_brand: object) -> None:
+        """In a workspace, 400 (``RADAR_BRAND_NOT_IN_WORKSPACE``) for a non-empty Radar brand key the workspace's own
+        brand list does not name (shared/radar_brands.py ``workspace_lists_brand``): the processor would dead-letter
+        every message it stamps. Deployment-wide nothing is read, as before. With no voc-radar configured
+        (``RADAR_TABLE``) a workspace's brand is refused as a configuration error, never saved unchecked."""
+        scope = self.scope()
+        if scope is None or not radar_brand:
+            return
+        table = configured_table(get_radar_table(), 'RADAR_TABLE')
+        try:
+            listed = workspace_lists_brand(table, scope, str(radar_brand))
+        except (ClientError, BotoCoreError, ValueError) as exc:
+            # A DynamoDB fault or a malformed stored list: the fixed 500, as for a resolution; nothing saved.
+            logger.exception('Error reading the workspace Radar brand list')
+            raise ServiceError(WORKSPACE_FAULT) from exc
+        if not listed:
+            raise ValidationError(RADAR_BRAND_NOT_IN_WORKSPACE)
 
     def require_plugin_enabled(self, plugin_id: str) -> None:
         """In a workspace, 409 ``PLUGIN_NOT_ENABLED`` unless it enabled ``plugin_id`` (a validated plugin id or a

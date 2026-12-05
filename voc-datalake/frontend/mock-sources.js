@@ -21,7 +21,7 @@ import { cursorPage } from './mock-feedback-cursor.js';
 import { REASON_DATA_EXPLORER_EDIT, stampManualEdit } from './mock-edit-stamp.js';
 import { csvUploadCounts, recordImportRun } from './mock-import-history.js';
 import { detectColumns, wizardCsvBody } from './mock-import-wizard.js';
-import { effectiveBrands, radarBrandError } from './mock-radar-brands.js';
+import { effectiveBrands, radarBrandRefusal, workspaceOf } from './mock-radar-brands.js';
 import { SYSTEM_LOG_ROUTES } from './mock-system-logs.js';
 import { resolve as resolveWorkspace } from './mock-workspaces.js';
 
@@ -776,14 +776,16 @@ function jsonItemErrors(items) {
 }
 
 /**
- * `radar_brand` on an upload (docs/radar.md): a key of the Radar brand list, else 400. A Radar
- * upload's rows go to Radar only, so none of them reaches our own feedback here.
+ * `radar_brand` on an upload (docs/radar.md): a key of the Radar brand list, else 400; inside a workspace a key of
+ * that workspace's own list (7.339.00, `radarBrandRefusal`). A Radar upload's rows go to Radar only, so none of them
+ * reaches our own feedback here.
  */
-function uploadRadarBrand(body, shared) {
+function uploadRadarBrand(body, shared, req) {
   const brand = body.radar_brand;
   if (brand === undefined || brand === null || brand === '') return { brand: null };
-  const error = radarBrandError(brand);
+  const error = radarBrandRefusal(brand, req);
   if (error) return { error };
+  if (workspaceOf(req) !== null) return { brand };
   return effectiveBrands(shared).some((b) => b.key === brand) ? { brand } : { error: `Radar brand ${brand} is not in the brand list` };
 }
 
@@ -797,7 +799,7 @@ function jsonRunOrigin(body, sourceId) {
 
 function jsonUpload(ctx, body) {
   const { shared } = ctx;
-  const radar = uploadRadarBrand(body, shared);
+  const radar = uploadRadarBrand(body, shared, ctx.req);
   if (radar.error) return fail(400, radar.error);
   const items = body.items;
   if (!Array.isArray(items) || items.length === 0) return fail(400, 'Request must contain a non-empty "items" array');
@@ -981,7 +983,7 @@ function csvUpload(ctx, body) {
   const defaultSource = str(body.default_source).trim() || 'csv_upload';
   const sourceId = str(body.source_id).trim() || 'manual_import';
   if (typeof csvText !== 'string' || !csvText.trim()) return fail(400, 'csv_text is required');
-  const radar = uploadRadarBrand(body, shared);
+  const radar = uploadRadarBrand(body, shared, ctx.req);
   if (radar.error) return fail(400, radar.error);
   const dataset = datasetKey(body.dataset_name);
   if (dataset.error) return fail(400, dataset.error);

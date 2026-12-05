@@ -19,7 +19,7 @@ from shared.run_rows import latest_run, scraper_run_partition, source_run_partit
 from shared.workspace import WorkspaceContext
 from shared.workspace_plugin_store import SharedSecretStore, StoreClients, WorkspaceStore
 from shared.workspace_request import (
-    RADAR_NOT_IN_WORKSPACES,
+    RADAR_BRAND_NOT_IN_WORKSPACE,
     WORKSPACE_CONTEXT_KEY,
     RequestWorkspace,
     ResolvedRoutes,
@@ -211,15 +211,47 @@ class TestResolvedRoutes:
             ResolvedRoutes(resolver, MagicMock()).credentials('webscraper')
 
 
-class TestNoRadarBrandInAWorkspace:
+class TestAWorkspacesOwnRadarBrandsOnly:
+    """``check_radar_brand`` (Radar's brand claims, R3a): in a workspace only a key of its own brand list."""
+
+    @pytest.fixture
+    def radar(self):
+        """voc-radar as the routes read it (shared/tables.py ``get_radar_table``)."""
+        table = MagicMock()
+        with patch('shared.workspace_request.get_radar_table', return_value=table):
+            yield table
+
+    def test_a_brand_its_workspace_lists_is_fine(self, radar):
+        with patch('shared.workspace_request.workspace_lists_brand', return_value=True) as lists:
+            assert _routes(_context()).check_radar_brand('rival') is None  # returns: no 400 raised
+        assert lists.call_args.args == (radar, scope_from_key(f'WS#{WS}#x'), 'rival')
+
     @pytest.mark.parametrize('brand', ['rival', 'x'])
-    def test_a_brand_in_a_workspace_is_refused(self, brand):
-        with pytest.raises(ValidationError, match=re.escape(RADAR_NOT_IN_WORKSPACES)):
-            _routes(_context()).refuse_radar_brand(brand)
+    @pytest.mark.usefixtures('radar')
+    def test_a_brand_its_workspace_does_not_list_is_refused(self, brand):
+        with patch('shared.workspace_request.workspace_lists_brand', return_value=False), \
+                pytest.raises(ValidationError, match=re.escape(RADAR_BRAND_NOT_IN_WORKSPACE)):
+            _routes(_context()).check_radar_brand(brand)
+
+    @pytest.mark.parametrize('fault', [ClientError({'Error': {'Code': 'ThrottlingException'}}, 'GetItem'),
+                                       ValueError('Brand 1 must be an object with a label and domains')])
+    @pytest.mark.usefixtures('radar')
+    def test_an_unreadable_brand_list_is_the_fixed_500(self, fault):
+        with patch('shared.workspace_request.workspace_lists_brand', side_effect=fault), \
+                pytest.raises(ServiceError) as raised:
+            _routes(_context()).check_radar_brand('rival')
+        assert not isinstance(raised.value, ValidationError)
+
+    def test_without_voc_radar_a_workspaces_brand_fails_closed(self):
+        with patch('shared.workspace_request.get_radar_table', return_value=None), \
+                pytest.raises(ConfigurationError):
+            _routes(_context()).check_radar_brand('rival')
 
     @pytest.mark.parametrize(('context', 'brand'), [(None, 'rival'), (_context(), ''), (_context(), None)])
-    def test_none_or_deployment_wide_is_fine(self, context, brand):
-        assert _routes(context).refuse_radar_brand(brand) is None  # returns: no 400 raised
+    def test_none_or_deployment_wide_reads_nothing(self, context, brand):
+        with patch('shared.workspace_request.workspace_lists_brand') as lists:
+            assert _routes(context).check_radar_brand(brand) is None  # returns: no 400 raised
+        lists.assert_not_called()
 
 
 class TestRunRows:

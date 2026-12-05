@@ -2,7 +2,10 @@
 // wire shape, with each brand's search `language` (null = auto), `effective_language` and `feed_urls`. The list lives at voc-radar `SETTINGS#radar/brands`; the effective brands are the
 // list, then legacy source-profile brands (`radar_brand` on a profile) merged by key, each with
 // its `origin`. Also the `radar_brand` slug check the scraper and connector saves apply.
-// Stateful for the life of the mock process. Used by mock-radar.js and mock-server.js.
+// Inside a workspace (a non-empty X-Workspace-Id, 7.339.00, Radar's brand claims R3a) GET|PUT /radar/brands read and
+// write that workspace's own list (keyed by the header, origin 'list', never a profile brand), and a source saved there
+// may name only a key of it (`radarBrandRefusal`, lambda/shared/workspace_request.py `check_radar_brand`).
+// Stateful for the life of the mock process. Used by mock-radar.js, mock-server.js and mock-sources.js.
 
 const MAX_BRANDS = 25;
 const MAX_DOMAINS = 10;
@@ -28,6 +31,19 @@ const state = {
       search_terms: ['Example Air S.A.'], exclude_terms: ['air conditioning'] },
   ],
 };
+
+/** Each workspace's own brand list by its X-Workspace-Id (empty until a PUT there sets it). */
+const workspaceLists = new Map();
+
+/** shared/workspace_request.py RADAR_BRAND_NOT_IN_WORKSPACE: a workspace's source naming a key its list does not. */
+export const RADAR_BRAND_NOT_IN_WORKSPACE = "This workspace's Radar has no brand with this key. Add the brand to this "
+  + "workspace's Radar brand list first, or save this without radar_brand.";
+
+/** The workspace X-Workspace-Id names (a blank one is the deployment, as request_workspace.py reads it), or null. */
+export function workspaceOf(req) {
+  const header = req?.headers?.['x-workspace-id'];
+  return typeof header === 'string' && header.trim() !== '' ? header.trim() : null;
+}
 
 /** The language Auto resolves to: the set one, else the first domain's TLD, else English. */
 function effectiveLanguage(language, domains) {
@@ -62,14 +78,32 @@ function profileBrands(shared) {
   return byKey;
 }
 
+/** A stored list's brands in the wire shape (origin 'list'). */
+const listedBrands = (list) => list.map(({ label, domains, language, feed_urls: feeds, search_terms: search = [], exclude_terms: exclude = [] }) => ({
+  key: brandKey(label), label, domains: [...domains], origin: 'list', sources: [],
+  language, effective_language: effectiveLanguage(language, domains), feed_urls: [...feeds],
+  search_terms: [...search], exclude_terms: [...exclude],
+}));
+
+/** Workspace `workspace`'s brands: its own list only (a workspace's source profile names no Radar brand). */
+const workspaceBrands = (workspace) => listedBrands(workspaceLists.get(workspace) ?? []);
+
+/**
+ * The 400 message for a source's `radar_brand`, or null: the key's format, then inside a workspace a key of that
+ * workspace's own list only (check_radar_brand). Deployment-wide only the format, as before 7.339.00.
+ */
+export function radarBrandRefusal(value, req) {
+  const error = radarBrandError(value);
+  if (error || value === undefined || value === null || value === '') return error;
+  const workspace = workspaceOf(req);
+  if (workspace === null) return null;
+  return workspaceBrands(workspace).some((brand) => brand.key === value) ? null : RADAR_BRAND_NOT_IN_WORKSPACE;
+}
+
 /** The effective brands: the list first, then the legacy profile brands it does not already name. */
 export function effectiveBrands(shared) {
   const legacy = profileBrands(shared);
-  const listed = state.list.map(({ label, domains, language, feed_urls: feeds, search_terms: search = [], exclude_terms: exclude = [] }) => ({
-    key: brandKey(label), label, domains: [...domains], origin: 'list', sources: [],
-    language, effective_language: effectiveLanguage(language, domains), feed_urls: [...feeds],
-    search_terms: [...search], exclude_terms: [...exclude],
-  }));
+  const listed = listedBrands(state.list);
   const keys = new Set(listed.map((brand) => brand.key));
   return [...listed, ...[...legacy.values()].filter((brand) => !keys.has(brand.key))];
 }
@@ -157,7 +191,7 @@ function validBrand(raw, index, seen) {
   } };
 }
 
-function putBrands(body, shared) {
+function putBrands(body, shared, workspace) {
   const raw = body?.brands;
   if (!Array.isArray(raw)) return [400, { success: false, error: 'brands must be a list' }];
   if (raw.length > MAX_BRANDS) return [400, { success: false, error: `at most ${MAX_BRANDS} brands` }];
@@ -168,13 +202,18 @@ function putBrands(body, shared) {
     if (error) return [400, { success: false, error }];
     list.push(brand);
   }
+  if (workspace !== null) {
+    workspaceLists.set(workspace, list);
+    return [200, { success: true, brands: workspaceBrands(workspace) }];
+  }
   state.list = list;
   return [200, { success: true, brands: effectiveBrands(shared) }];
 }
 
-/** [status, payload] for /radar/brands: GET, PUT, else 405. */
-export function brandListRoute(method, body, shared) {
-  if (method === 'GET') return [200, { brands: effectiveBrands(shared) }];
-  if (method === 'PUT') return putBrands(body, shared);
+/** [status, payload] for /radar/brands: GET, PUT, else 405; inside a workspace (`req`'s header) its own list. */
+export function brandListRoute(method, body, shared, req) {
+  const workspace = workspaceOf(req);
+  if (method === 'GET') return [200, { brands: workspace === null ? effectiveBrands(shared) : workspaceBrands(workspace) }];
+  if (method === 'PUT') return putBrands(body, shared, workspace);
   return [405, { success: false, error: 'Method not allowed' }];
 }

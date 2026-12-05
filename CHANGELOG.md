@@ -18,6 +18,92 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.339.00] - 2026-12-05
+
+A workspace's scraper, app connector, review page or upload may name a Radar brand of the workspace's own Radar
+brand list (Radar's brand claims in a workspace, R3a), so its reviews go to the workspace's own Radar: the processor
+stores them there (7.336.00), and retention and erasure reach them (7.337.00).
+
+### Changed
+
+- **The save checks the workspace's own list** (`shared/workspace_request.py` `ResolvedRoutes.check_radar_brand`,
+  replacing `refuse_radar_brand`; `shared/radar_brands.py` `workspace_lists_brand`): in a workspace a non-empty
+  `radar_brand` must be a key of its own brand list (`WS#{ws}#SETTINGS#radar` / `brands`). Another workspace's key,
+  the deployment's or one listed nowhere is one 400 (`RADAR_BRAND_NOT_IN_WORKSPACE`, "This workspace's Radar has no
+  brand with this key …"), nothing saved: it confirms no other scope's brand. `POST /scrapers` and
+  `POST /integrations/{source}/apps` (app connectors, review pages) take it through the routes helper; the CSV and
+  JSON uploads (`api/manual_import_handler.py` `_upload_radar_stamp`) the same. Without the header nothing is read
+  and the brand is saved as before. With no voc-radar configured a workspace's brand is a 500, never saved unchecked;
+  a list that cannot be read (a DynamoDB fault, a malformed stored row) is the fixed 500 the resolution answers
+  (`WORKSPACE_FAULT`), nothing saved.
+- **IAM:** the integrations, scrapers and manual import APIs gain `RADAR_TABLE` and one GetItem on any one workspace
+  id's `WS#<id>#SETTINGS#radar` (`lib/utils/cache-version-grants.ts` `grantWorkspaceRadarBrandListRead`): settings
+  rows only (the list, the scan settings, the version), never a review. The code names the request's own workspace
+  through the workspace layer (TENETS.md tenet 6's gap row).
+- **A workspace job's Radar walk refuses a malformed carried cursor of either shape** (`jobs/retention/radar_walk.py`
+  `_resumed`, 7.337.00's landing note): a partition-only cursor with any key but `pk`, or one whose `sk` is null, as
+  a row cursor with any key but `pk` and `sk` already was, fails the job (ValueError) instead of being read as the
+  partition's start.
+
+### Open (R3b)
+
+- A workspace's source profiles stay brand-free (`shared/source_profiles.py` `workspace_profiles_problem` refuses
+  `radar_brand` and `radar_domains` there): a profile's brand is the legacy route, and a workspace's stamped sources
+  cover every producer. R3b gives the refusal and the source editor's notice accurate copy (proposed to voc-lead).
+- The processor's `WORKSPACE_RADAR_REVIEWS` switch removed, with its refusal and metric; the owner-list read and the
+  six owner-list puts per review bounded (7.336.00's and 7.337.00's final reviews).
+- **A brand removed from a list while a saved source still names it** (this release's commit review): the claim is
+  checked when a source is saved, not when the brand list is saved, so a source naming a brand removed since has its
+  messages dead-lettered (an unknown key). The deployment's list has the same gap today. The fix is the brand list's
+  save refusing to drop a brand a saved source names (it would read the scraper and connector configs), or the
+  editor naming those sources first: a follow-up beside R3b.
+
+### Upgrade notes
+
+- **Deploy:** three API roles gain one statement each and their functions one variable, so the next `cdk deploy`
+  updates them in place.
+
+### Tests
+
+- `api/test/test_operator_routes_workspace.py` `TestAWorkspaceNamesItsOwnRadarBrandsOnly`: a scraper, app connector
+  and review page naming the workspace's own listed brand are saved (seen red on the old refusal); naming B's, the
+  deployment's or no one's key, or with no list, is the one 400, nothing saved; an app connector and review page
+  naming B's are refused; without voc-radar it is a 500, nothing saved; without the header the brand is saved as
+  before; a brand is named by its label's key (`Rival Co.` as `rival-co`); a malformed stored list is the fixed 500
+  through the real read, nothing saved.
+- `api/test/test_manual_import_workspace.py`: a CSV upload naming its workspace's own brand is stamped with it (the
+  queue message's `radar_brand_key`, the workspace's id); B's key or a key listed nowhere is the 400, nothing sent or
+  kept; the JSON upload the same (both cases red with the check removed).
+- `shared/test/test_workspace_operator_helpers.py` `TestAWorkspacesOwnRadarBrandsOnly` (replacing
+  `TestNoRadarBrandInAWorkspace`): the check reads the request's own workspace's list, refuses a key it does not
+  list, fails closed without voc-radar, answers the fixed 500 for an unreadable list (a fault, a malformed row), and
+  reads nothing deployment-wide or for an empty brand.
+- `jobs/retention/test/test_radar_workspace_erasure.py`: a partition-only cursor with an extra key fails (red on
+  7.337.00's code).
+- `lib/stacks/api-radar-brand-claims.test.ts` (new): each of the three roles reads voc-radar by that one GetItem only;
+  the integrations, scrapers and manual import APIs name `RADAR_TABLE`.
+- `frontend/e2e/tests/radar-workspace-brands.spec.ts` (new, dev mock): in a workspace its Radar brand list is its own
+  (never the deployment's brands); a CSS-selector scraper saved there names the workspace's own brand from the
+  editor's Radar picker (the request carries the workspace's `X-Workspace-Id` and the key, 200, listed); a scraper,
+  an app connector and a CSV upload naming another key are the 400 with the server's words, and deployment-wide the
+  same scraper is saved as before (red with the mock's old rule). The dev mock keeps a brand list per workspace and
+  checks a workspace's saves against it, as the API does (`mock-radar-brands.js` `radarBrandRefusal`).
+
+### Tenet check
+
+Tenets touched: D8, 6, the bet (TENETS.md).
+
+- D8, each workspace its own boundary: a workspace names only its own brands; another's key answers as a key that
+  exists nowhere, so the save confirms nothing about another workspace.
+- 6: one GetItem per save that names a brand, on a settings partition IAM holds to the key shape and the code to the
+  request's workspace; the gap is written in tenet 6's row.
+- Trust (T1-T6): no new data path; a workspace's Radar reviews are already erased and expired (7.337.00). Scale
+  (S1-S7): one extra GetItem on a save that names a brand, an admin's action, never per message; no new hot key.
+- One suite (O1-O4): the same routes and helpers, no new engine.
+- The bet: a workspace can track a competitor's reviews in its own Radar.
+
+What it is not: not a workspace's source profiles naming a brand, not the processor's switch removal (R3b).
+
 ## [7.338.00] - 2026-12-05
 
 7.324.00-7.330.00's deferred follow-ups: what the commit reviews of 7.324.00 to 7.330.00 deferred, in one change.

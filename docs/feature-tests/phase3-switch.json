@@ -22671,6 +22671,85 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.339.00",
+      "aliases": [
+        "7.339.0"
+      ],
+      "title": "A workspace's scraper, app connector, review page or upload may name a Radar brand of the workspace's own Radar brand list (Radar's brand claims in a workspace, R3a), so its reviews go to the workspa…",
+      "source": {
+        "changelog": "7.339.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_operator_routes_workspace.py::TestAWorkspaceNamesItsOwnRadarBrandsOnly::test_a_scraper_naming_its_workspaces_own_brand_is_saved",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "af0c24889db86e4f323309842054231f7cc6185eda2f52d7f4cc255f2d4e23dc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_operator_routes_workspace.py::TestAWorkspaceNamesItsOwnRadarBrandsOnly::test_a_scraper_naming_a_brand_its_workspace_does_not_list_is_refused[ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D9]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "af0c24889db86e4f323309842054231f7cc6185eda2f52d7f4cc255f2d4e23dc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_operator_routes_workspace.py::TestAWorkspaceNamesItsOwnRadarBrandsOnly::test_an_app_connector_naming_its_workspaces_own_brand_is_saved",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "af0c24889db86e4f323309842054231f7cc6185eda2f52d7f4cc255f2d4e23dc",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_manual_import_workspace.py::TestACsvUploadInAWorkspace::test_an_upload_naming_its_workspaces_own_brand_is_stamped",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aaef11f0e97b3dc6b90e8b427228eb6e078de0709c7d05c93fcf3f5603fde6de",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_a_carried_cursor_outside_the_workspaces_review_partitions_fails[cursor4]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3322b8aeab781288d234bee2ed1fd9852c1ca82c4ee890288566d98b195075a3",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/radar-workspace-brands.spec.ts",
+          "title": "Radar brands in a workspace: a source names only its own list > a CSS-selector scraper saved in acme names Rival Co. from acme's own list",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "aa5f2a7735d67b22aa282ea7271796bc3f954e15519557ee53e4772d1f773c5b",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "exemption": null
     }
   ]
 }

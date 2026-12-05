@@ -49,6 +49,7 @@ __all__ = [
     'radar_profile_fields',
     'radar_stamp',
     'validate_brand_list',
+    'workspace_lists_brand',
 ]
 
 MAX_BRAND_CHARS: Final = 64
@@ -242,6 +243,14 @@ def load_brand_list(table: Any, *, workspace: WorkspaceScope | None) -> list[dic
     if not item:
         return []
     return validate_brand_list({'brands': item.get('brands', [])})
+
+
+def workspace_lists_brand(table: Any, scope: WorkspaceScope, key: str) -> bool:
+    """Whether ``scope``'s own brand list names the brand ``key`` (Radar's brand claims, R3a: what a workspace's
+    source may name; another workspace's key, the deployment's or one listed nowhere is not). A workspace's source
+    profile names no Radar brand (``shared/source_profiles.py`` ``workspace_profiles_problem``), so its list is its
+    effective brands. ValueError when the stored row is malformed (``load_brand_list``)."""
+    return any(brand_key(entry['label']) == key for entry in load_brand_list(table, workspace=scope))
 
 
 def effective_brands(listed: Iterable[Mapping[str, Any]],
