@@ -40,7 +40,9 @@ categories and restricted sources), the product interview's form and sources, th
 and the left-sessions sweep; the transcript's job and what it saves follow (shared/voice_transcripts.py). The session
 row stays in its own partition (``VOICE#{session}``, where the relay's IAM holds it) and names its ``workspace_id``;
 a session is answered only through its workspace's own pointer, and ``session_row`` refuses a row that names another
-workspace, so a session is answered only in the workspace that started it. The
+workspace, so a session is answered only in the workspace that started it. The workspace's hard delete deletes
+each row its projects' pointers name, only while the row names the workspace and the project
+(``release_workspace_session``, since 7.325.00; a workspace project's delete too). The
 month's budget, the live set, a person's day and minute counters and the scratch files stay the deployment's: one
 runtime and one bill, which N workspaces must never multiply. The relay is unchanged.
 """
@@ -59,6 +61,7 @@ from urllib.parse import quote, urlencode
 import boto3
 from botocore.auth import SigV4QueryAuth
 from botocore.awsrequest import AWSRequest
+from botocore.exceptions import ClientError
 
 from shared import persona_grounding, product_sources
 from shared.aws import Counter, count_once, get_agentcore_client, is_conditional_check_failure
@@ -87,7 +90,8 @@ from shared.voice_subjects import (
     requested_questions,
     subject_of,
 )
-from shared.ws_repo import WorkspaceScope
+from shared.workspace_ids import WORKSPACE_FIELD
+from shared.ws_repo import WorkspaceScope, require_scope
 
 #: The one env var the deployment's voice settings come in (lib/utils/voice-personas.ts ``voiceApiEnvironment``).
 VOICE_PERSONAS_ENV: Final = 'VOICE_PERSONAS'
@@ -259,6 +263,28 @@ def session_keys_of_pointers(keys: Iterable[Mapping[str, str]]) -> list[dict[str
     removes them with the pointers."""
     return [session_key(key['sk'].removeprefix(SESSION_PREFIX)) for key in keys
             if str(key.get('sk', '')).startswith(SESSION_PREFIX)]
+
+
+def release_workspace_session(table: Any, key: Mapping[str, str], project_id: str, *,
+                              workspace: WorkspaceScope) -> bool:
+    """The session row ``key`` (``session_keys_of_pointers``) deleted only while it names ``workspace`` and
+    ``project_id``: one DeleteItem conditioned on both (a workspace's hard delete, jobs/workspace_delete/sweeps.py
+    ``_release_sessions``). False, nothing deleted, when it does not: no row (one deleted before a stop, so a resume's
+    False is no sign of tampering), the deployment's (no ``workspace_id``, a migrated pointer's row too), another
+    workspace's or another project's. The row is never read. A key that is not a session row's, or no workspace, is
+    refused before any call."""
+    require_scope(workspace, 'a voice session row is released only in a workspace')
+    if set(key) != {'pk', 'sk'} or key['sk'] != SESSION_SK or not str(key['pk']).startswith(SESSION_PREFIX):
+        raise ValueError('not a voice session row key')
+    try:
+        table.delete_item(Key=dict(key), ConditionExpression='#ws = :ws AND project_id = :project',
+                          ExpressionAttributeNames={'#ws': WORKSPACE_FIELD},
+                          ExpressionAttributeValues={':ws': workspace.ws, ':project': project_id})
+    except ClientError as error:
+        if is_conditional_check_failure(error):
+            return False
+        raise
+    return True
 
 
 def usage_key(now: datetime) -> dict[str, str]:

@@ -18,6 +18,92 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.325.00] - 2026-12-05
+
+The workspace's hard delete deletes its projects' voice session rows (7.295.00's Open: "the workspace delete leaves its
+sessions' own rows", needed before the projects' switch is turned on for people). Nothing changes on a deployment
+built without `-c workspaceHardDelete=true` (no delete job), nor where no workspace has started a session (the
+projects' switch off, 7.294.00).
+
+### Fixed
+
+- **A workspace deleted with live projects no longer orphans their session rows** (the `projects` entry of
+  `lambda/jobs/workspace_delete/sweeps.py`). A session row (`VOICE#{session}` / `SESSION`) is deployment-wide, and the
+  one thing that finds it is its pointer in its project's own partition (`WS#{ws}#PROJECT#{id}` / `VOICE#{session}`),
+  which the sweep deleted with the rest of the partition. Now each page of a project's own partition first deletes
+  the rows its pointers name (`_release_sessions`, the keys from `shared/voice_sessions.py`
+  `session_keys_of_pointers`), then the page itself: a run stopped between the two (a failure, a hand-over) reads the
+  same page again on its resume, finds the pointers and, through them, any row still left.
+- **Each row is deleted only while it names the workspace and the project**: one DeleteItem conditioned on
+  `workspace_id = :ws AND project_id = :project` (`shared/voice_sessions.py` `release_workspace_session`, new; the
+  project is the registry's id, never one read from a row). A row the condition refuses (gone before a stop, the
+  deployment's, which names no workspace, another workspace's or another project's) is kept, never read, and counted
+  (`voice_sessions_not_released`; the deleted ones `voice_sessions_released`, in the job's counts and its completed
+  audit row). `voice_sessions_not_released` also counts the rows this job released before a stop, refused on the
+  resume because they are gone already, so it is no sign of tampering on its own. A key that is not a session row's,
+  or no workspace, is refused before any call. No tombstone: a session row is a project's artifact, not an item.
+- The session deletes look at the invocation's time every `TIME_CHECK_EVERY` rows and hand over within its reserve
+  (`OutOfTime`), as the tombstone puts do: the page's cursor has not moved, so the next invocation reads it again.
+- A page carries its project's id only when it is that project's own partition in voc-projects (`project_pk`, the
+  pointers' partition), checked against the partition itself; `_partition_page` takes `pointers_of` as a required
+  keyword (None for the persona library).
+- **IAM** (`lib/stacks/workspace-delete-worker.ts`, the `projects` grant): DeleteItem alone on voc-projects, held by
+  `dynamodb:LeadingKeys` to `VOICE#*` (`VOICE_SESSION_PARTITIONS`), no read. The key names no workspace, so IAM
+  reaches every session row, the deployment's included, as it reaches every claim (`PROJECT_ID#*`) and route
+  (`DOCSHARE#*`): the code's condition keeps the delete to the workspace's own. `lib/utils/workspace-delete-grants.ts`,
+  `docs/multi-workspace.md` (step 4's projects entry, its IAM and its load) and `docs/voice-personas.md` say so, as
+  do `shared/project_keys.py` `project_partitions` (what is left out of it, and how each is reached) and
+  test_ws_raw_access.py's comment on the job's voc-projects handle.
+
+### Changed
+
+- With 3h-S4 part 2: 7.324.00's project delete in a workspace deleted the same rows by the same rule in its own body: its
+  `api/projects.py` `_delete_workspace_session_rows` now calls `shared/voice_sessions.py` `release_workspace_session`
+  for each row, so one function holds the rule. 7.324.00's follow-up ("the workspace's hard delete still reaches no
+  `VOICE#` row") is closed by this release.
+
+### Tests
+
+- `lambda/jobs/workspace_delete/test/test_voice_sessions.py` (new, moto), each red without this release at its own assertion:
+  - a workspace with two projects, each with a live and an ended session: after the hard delete its four session rows
+    are gone, while another workspace's and the deployment's, and their pointers, are as they were (red: the four
+    rows still there);
+  - a run stopped after a page's session rows and before its pointers (that page's batch delete failing the job),
+    then resumed by a platform admin, completes with every row and pointer gone, counted (4, 2): four released, the
+    stopped page's two refused on the resume as gone (red: the stopped page's two rows still there);
+  - a pointer of the deleted workspace's project naming another workspace's row, the deployment's, or another
+    project's of the same workspace leaves that row as it was, counted, while the project's own rows go (three
+    cases; red: the own rows still there).
+- With them, the refusals of `release_workspace_session` (a key that is not a session row's, the deployment's scope)
+  and its False on a row already gone: red on the base by its ImportError (the function is new), so not registered.
+- `lib/stacks/workspace-delete-worker.test.ts` pins the new statement and `VOICE_SESSION_PARTITIONS`;
+  `lib/customer-data-deletes.test.ts` adds `VOICE#*` to the delete role's scope on voc-projects.
+- Registered under this entry: the five red cases. No accepted entry is in a changed file, so none re-records.
+  The ratchets do not move: no literal `workspace=None` (test_project_workspace_keyword.py) and no new raw access
+  (test_ws_raw_access.py: a DeleteItem on the job's own voc-projects handle is not a counted kind, and the `VOICE#`
+  key is spelled by shared/voice_sessions.py alone).
+
+### Upgrade notes
+
+- The stack update adds one statement to the hard delete's role (built only with `-c workspaceHardDelete=true`):
+  DeleteItem on voc-projects' `VOICE#*`. No data changes. The default synth does not build that role; its
+  `lib/test-support/baseline.json` hashes move only with the version.
+
+**What it is not:** not a sweep of session rows no pointer names any more (a row whose pointer went before this
+release cannot be found; none exists while the projects' switch is off); not the `default` workspace's migrated
+projects' rows, which name no workspace (decided by the migration, M2, which copies their pointers); not the scratch
+files (`scratch/voice/{session}/`, expired within 2 days); not the verify pass, which cannot list session rows; not the
+export, which reads no session row and leaves a session's state out, as before.
+
+Tenets touched: D5, D8, 6 (TENETS.md).
+
+- D5, a workspace's own delete really deletes its artifacts: its sessions' rows go with its projects, and a stopped
+  run still finds them on its resume.
+- D8, each workspace its own boundary: only the workspace's own rows, by the code's condition; the deployment's and
+  another workspace's are never deleted or read.
+- 6, built as a service: one DeleteItem statement, no read.
+- Scale: one DeleteItem per session at delete time, each its own key: no new hot key and no whole-partition read.
+
 ## [7.324.00] - 2026-12-05
 
 A project's delete takes its workspace through 7.103.00's seam (slice 3h-S4 part 2 of docs/multi-workspace.md's

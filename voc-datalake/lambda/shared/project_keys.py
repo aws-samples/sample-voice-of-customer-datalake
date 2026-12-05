@@ -447,7 +447,10 @@ def project_partitions(project_id: str, *, workspace: WorkspaceScope | None) -> 
     * the id's claim and the workspace's registry row (kept on a project delete: shared/ws_repo.py);
     * the workspace's own ``LIST#`` / ``PERSON#`` / ``EMAIL#`` rows in voc-participants (and the ``project_ids``
       attributes on them): listed in the workspace's ``WS#{ws}#PARTICIPANTS`` index (shared/participants_keys.py),
-      which the hard delete's ``participants`` entry sweeps."""
+      which the hard delete's ``participants`` entry sweeps;
+    * a voice session's own row, ``VOICE#{session}`` / ``SESSION`` (deployment-wide, shared/voice_sessions.py),
+      reached through the project's own pointers (``VOICE#{session}`` rows of its partition): a project delete and
+      the hard delete's ``projects`` entry delete each before its pointer (``release_workspace_session``)."""
     # Imported here, not at the top: these modules import boto3, and this one stays standard library only for its
     # other callers (scripts/project_bundle/remap.py).
     from shared.engagement_config import PARTICIPANTS_TABLE_ENV

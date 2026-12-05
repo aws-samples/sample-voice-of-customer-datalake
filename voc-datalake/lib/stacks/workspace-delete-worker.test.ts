@@ -23,7 +23,7 @@ import { PROCESSOR_DROP_COUNT_ATTRIBUTES } from './processing-roles';
 import {
   AGENT_PARTITIONS, CONTROL_ROW_DELETES, CONVERSATION_PARTITIONS, DELETE_AUDIT_PARTITION, DELETE_JOB_PARTITION, MEMORY_PARTITIONS, PROJECT_CLAIM_PARTITIONS,
   PARTICIPANT_PARTITIONS, PROJECTS_TABLE_PARTITIONS, REVIEW_LINK_REGISTRY, REVIEW_LINK_ROUTE_PARTITIONS, REVIEW_LINK_ROWS,
-  TOMBSTONE_PARTITIONS,
+  TOMBSTONE_PARTITIONS, VOICE_SESSION_PARTITIONS,
   WORKSPACE_DELETE_MAX_EVENT_AGE_MINUTES, WORKSPACE_DELETE_RESERVED_CONCURRENCY,
 } from './workspace-delete-worker';
 
@@ -237,7 +237,9 @@ describe('the voc-workspace-delete job', () => {
     // With the Documents Library's (7.62.00): its partition and its items' passages, which the library sweep deletes.
     expect(PROJECTS_TABLE_PARTITIONS).toStrictEqual([`WS#${ONE}#PROJECT#*`, `WS#${ONE}#DOCUMENT_VERSIONS#PROJECT#*`,
       `WS#${ONE}#DCOMMENTS#*`, `WS#${ONE}#PROJECT_IDS`, `WS#${ONE}#LIBRARY`, `WS#${ONE}#LIBRARY_CHUNKS#*`]);
-    expect([PROJECT_CLAIM_PARTITIONS, REVIEW_LINK_ROUTE_PARTITIONS]).toStrictEqual([['PROJECT_ID#*'], ['DOCSHARE#*']]);
+    // And (the entry after 7.299.00) its projects' voice session rows, by DeleteItem alone.
+    expect([PROJECT_CLAIM_PARTITIONS, REVIEW_LINK_ROUTE_PARTITIONS, VOICE_SESSION_PARTITIONS]).toStrictEqual([
+      ['PROJECT_ID#*'], ['DOCSHARE#*'], ['VOICE#*']]);
     expect([REVIEW_LINK_REGISTRY, REVIEW_LINK_ROWS]).toStrictEqual([[`WS#${ONE}#DOCSHARE_IDS`], [`WS#${ONE}#DOCSHARE#*`]]);
     expect(on('Projects')).toStrictEqual(sorted([
       { actions: ['dynamodb:BatchWriteItem', 'dynamodb:Query'], index: null, condition: keys(PROJECTS_TABLE_PARTITIONS) },
@@ -245,6 +247,8 @@ describe('the voc-workspace-delete job', () => {
       { actions: ['dynamodb:BatchWriteItem'], index: null, condition: keys(REVIEW_LINK_ROWS) },
       { actions: ['dynamodb:DeleteItem', 'dynamodb:GetItem'], index: null, condition: keys(['PROJECT_ID#*']) },
       { actions: ['dynamodb:DeleteItem'], index: null, condition: keys(['DOCSHARE#*']) },
+      // Deployment-wide keys: the code deletes a row only while it names the workspace and its project; no read.
+      { actions: ['dynamodb:DeleteItem'], index: null, condition: keys(['VOICE#*']) },
     ]));
   });
 

@@ -21144,6 +21144,53 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.325.00",
+      "aliases": [
+        "7.325.0"
+      ],
+      "title": "The workspace's hard delete deletes its projects' voice session rows (7.295.00's Open: \"the workspace delete leaves its sessions' own rows\", needed before the projects' switch is turned on for people…",
+      "source": {
+        "changelog": "7.325.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_voice_sessions.py::test_the_delete_removes_every_session_row_of_its_projects_and_no_other",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b8ebdb3e999723b00a5cea0447e2648fb360599157e0fb091f8160ce27c3fddd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_voice_sessions.py::test_a_delete_stopped_after_the_session_rows_before_their_pointers_resumes_and_finishes",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b8ebdb3e999723b00a5cea0447e2648fb360599157e0fb091f8160ce27c3fddd",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/workspace_delete/test/test_voice_sessions.py::test_a_pointer_naming_a_row_not_of_its_workspace_and_project_leaves_that_row[another_workspace]",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "b8ebdb3e999723b00a5cea0447e2648fb360599157e0fb091f8160ce27c3fddd",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

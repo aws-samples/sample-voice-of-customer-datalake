@@ -114,14 +114,19 @@ const TABLE_DELETERS: Readonly<Record<string, Readonly<Record<string, Deleter>>>
     // claim naming this workspace (release_project_claim's condition), of an id read from its own registry. Since
     // 7.37.00 also its series' comment partitions, its review links and their registry, and the links' routing rows:
     // DOCSHARE#* names no workspace either (a deployment's own link shares it), and the code deletes only a route
-    // naming this workspace (release_share_route's condition), of an id read from its own registry.
+    // naming this workspace (release_share_route's condition), of an id read from its own registry. Since the entry
+    // after 7.299.00 also its projects' voice session rows: VOICE#* names no workspace (the deployment's rows share
+    // it), and the code deletes only a row naming this workspace and its project (release_workspace_session's
+    // condition), named by a pointer in its own project partition.
     [DELETE_ROLE]: {
-      scope: ['DOCSHARE#*', 'PROJECT_ID#*', `WS#${ONE_WORKSPACE}#DCOMMENTS#*`, `WS#${ONE_WORKSPACE}#DOCSHARE#*`,
-        `WS#${ONE_WORKSPACE}#DOCSHARE_IDS`, `WS#${ONE_WORKSPACE}#DOCUMENT_VERSIONS#PROJECT#*`,
+      scope: ['DOCSHARE#*', 'PROJECT_ID#*', 'VOICE#*', `WS#${ONE_WORKSPACE}#DCOMMENTS#*`,
+        `WS#${ONE_WORKSPACE}#DOCSHARE#*`, `WS#${ONE_WORKSPACE}#DOCSHARE_IDS`,
+        `WS#${ONE_WORKSPACE}#DOCUMENT_VERSIONS#PROJECT#*`,
         `WS#${ONE_WORKSPACE}#LIBRARY`, `WS#${ONE_WORKSPACE}#LIBRARY_CHUNKS#*`,
         `WS#${ONE_WORKSPACE}#PROJECT#*`, `WS#${ONE_WORKSPACE}#PROJECT_IDS`],
       why: 'a workspace\'s hard delete (decision 17): its projects, comments and review links, their registries, their '
-        + 'id claims and link routes, and (7.62.00) its Documents Library and the items\' passages',
+        + 'id claims and link routes, its projects\' voice session rows, and (7.62.00) its Documents Library and the '
+        + 'items\' passages',
     },
     // 7.48.00 (3g-d): the review registries' backfill marker reset (lib/stacks/review-registries-marker.ts), on its
     // create and its delete. DOCSHARE_IDS also holds the deployment's link registry; IAM cannot pin the sort key, so

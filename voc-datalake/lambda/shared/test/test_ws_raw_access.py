@@ -380,7 +380,9 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # the closed counter families the delete lists; they move to the workspace with the settings (phase 3).
     # Table: voc-projects (7.28.00), handed only to the layer's own project-id calls, which build their keys
     # themselves: the registry's scoped Query (iter_registered_project_ids) and the claim's read and conditional
-    # delete (project_claim, release_project_claim), outside every workspace by design.
+    # delete (project_claim, release_project_claim), outside every workspace by design; and (the entry after
+    # 7.299.00) shared/voice_sessions.py release_workspace_session, a session row's conditional delete by its own
+    # key (VOICE#{session}, also outside every workspace). The counts do not move.
     'lambda/jobs/workspace_delete/handler.py': (3, {'Table': 1, 'ingest_table(None)': 1}),
     'lambda/memory/extractor/handler.py': (3, {'Table': 1, 'get_aggregates_table': 3}),
     'lambda/memory/scanner/handler.py': (3, {'Table': 1}),

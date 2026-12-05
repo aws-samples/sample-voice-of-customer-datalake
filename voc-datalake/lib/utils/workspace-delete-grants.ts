@@ -7,7 +7,8 @@
  * `ws/ws_<26 ?>/…`: IAM's `*` also matches `#` and `/`, so the id is `?`s): the code names the workspace from its
  * event and the job row only (shared/ws_repo.py refuses any key of another before a call), and IAM cannot pin it to
  * that one id (decision 1's soft isolation). Call by call (the PutItem, the settings' GetItem, the uploads' list and
- * the project claims' GetItem and DeleteItem are the ones that reach past such keys, none of them to content):
+ * the project claims' GetItem and DeleteItem, and the voice session rows' DeleteItem, are the ones that reach past
+ * such keys, none of them to content):
  *   - BatchWriteItem only on `WS#{id}#*` partitions (voc-feedback's `#SOURCE#*` alone), the table's own key: no
  *     audit row is ever in reach of a batch (the audit-row guard denies it on `AUDIT#*` besides). IAM has no condition
  *     that tells a BatchWriteItem's DeleteRequest from its PutRequest, and limiting `dynamodb:Attributes` to `pk` and
@@ -34,7 +35,10 @@
  *     `WS#{id}#PROJECT#*` in voc-jobs and voc-participants), BatchWriteItem on those; GetItem and DeleteItem of the
  *     ids' claims, `PROJECT_ID#*`, which name no workspace in their key, so IAM cannot tie a claim to the workspace
  *     being deleted: the code does (shared/ws_repo.py release_project_claim's condition that the claim names this
- *     workspace, and the ids come only from that workspace's own registry);
+ *     workspace, and the ids come only from that workspace's own registry); DeleteItem (no read) of its projects' voice
+ *     session rows, `VOICE#*`, whose key names no workspace either (the deployment's rows share it): the code deletes
+ *     one only while it names this workspace and the project (lambda/shared/voice_sessions.py
+ *     release_workspace_session's condition), each from a pointer in that workspace's own project partition;
  *   - `docshares` (before `projects`): in voc-projects, Query and BatchWriteItem of the review link registry
  *     `WS#{id}#DOCSHARE_IDS`, BatchWriteItem alone of the links' own rows `WS#{id}#DOCSHARE#*` (never read);
  *     DeleteItem (no read) of the links' routing rows `DOCSHARE#*`, which

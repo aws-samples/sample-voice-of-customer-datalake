@@ -239,7 +239,7 @@ a minute, the deployment's month and its streams, as a persona session does.
 
 | What | Where | Kept |
 |---|---|---|
-| The session row (status, meter, ids; never text) | voc-projects `VOICE#<session>` / `SESSION` | with its project: a project delete removes it |
+| The session row (status, meter, ids; never text) | voc-projects `VOICE#<session>` / `SESSION` | with its project: a project delete removes it, and so does its workspace's hard delete (a workspace's row only) |
 | The project's pointer to it | voc-projects `PROJECT#<id>` / `VOICE#<session>` | with its project |
 | The evidence (profile and review quotes) | raw bucket `scratch/voice/<session>/evidence.json` | deleted (every version) when the transcript is saved; `scratch/` expires after 2 days in any case |
 | The transcript parts (the person's words, not yet redacted) | raw bucket `scratch/voice/<session>/transcript/part-NNNN.json`, written once each | as the evidence |
@@ -255,7 +255,8 @@ until the flip): the persona, the evidence pack, the product form, the listing p
 `workspace_id`, so a session is answered only in the workspace that started it. The month's budget, the live set, a
 person's day and minute counters and the scratch files stay the deployment's: one runtime, one bill, which workspaces
 never multiply. The workspace export leaves a session's row out (its state and meter, not the project's content) and
-exports the transcript as a document.
+exports the transcript as a document. The workspace's hard delete deletes each session row its projects' pointers
+name, only while the row names the workspace and the project (the CHANGELOG's entry after 7.299.00).
 
 **Bedrock model invocation logging** is the account's, not VoC's. If an operator turned it on for the account (Text
 modality, with large-data delivery to S3), it might capture the stream's JSON events, which carry base64 audio. It is

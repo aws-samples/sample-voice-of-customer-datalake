@@ -92,6 +92,11 @@ export const REVIEW_LINK_ROWS = [`WS#${ONE}#DOCSHARE#*`];
  * deployment's own link has the same key), so IAM reaches every one; the code deletes only a route naming this
  * workspace, of an id from its own registry, and never reads one. */
 export const REVIEW_LINK_ROUTE_PARTITIONS = ['DOCSHARE#*'];
+/** A voice session's own row (lambda/shared/voice_sessions.py `VOICE#{session}` / `SESSION`): deployment-wide by
+ * design (the relay's IAM holds it by that key), so IAM reaches every session row, the deployment's own included; the
+ * code deletes one only while it names this workspace and the project (`release_workspace_session`'s condition),
+ * from a pointer in that workspace's own project partition, and never reads one. */
+export const VOICE_SESSION_PARTITIONS = ['VOICE#*'];
 /** voc-conversations: a workspace's list of conversation owners and each owner's partition there
  * (lambda/shared/conversations.py), never the deployment's `USER#{sub}`. */
 export const CONVERSATION_PARTITIONS = [`WS#${ONE}#CONVERSANTS`, `WS#${ONE}#USER#*`];
@@ -263,12 +268,15 @@ function addDeferredReads(role: iam.Role): void {
 }
 
 /** The `projects` grant (lib/utils/workspace-delete-grants.ts): the registry and each project's partitions read and
- * batch-deleted, one workspace's only; the ids' claims read and deleted (DeleteItem, conditioned in the code). */
+ * batch-deleted, one workspace's only; the ids' claims read and deleted (DeleteItem, conditioned in the code); its
+ * projects' voice session rows deleted, never read (DeleteItem, conditioned in the code). */
 function grantProjects(role: iam.Role, { projectsTable, jobsTable, participantsTable }: WorkspaceDeleteWorkerProps): void {
   sweep(role, [projectsTable], PROJECTS_TABLE_PARTITIONS);
   sweep(role, [jobsTable, participantsTable], PROJECT_PARTITIONS_ELSEWHERE);
   role.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:DeleteItem', 'dynamodb:GetItem'],
     resources: [projectsTable.tableArn], conditions: keys(PROJECT_CLAIM_PARTITIONS) }));
+  role.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:DeleteItem'],
+    resources: [projectsTable.tableArn], conditions: keys(VOICE_SESSION_PARTITIONS) }));
 }
 
 /** The `docshares` grant (lib/utils/workspace-delete-grants.ts): the review link registry read and batch-deleted,

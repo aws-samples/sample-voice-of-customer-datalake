@@ -101,6 +101,7 @@ from shared.retention import STORE_FEEDBACK, UNKNOWN_SOURCE, item_feedback_id, i
 from shared.review_share_audience import is_share_id
 from shared.row_ids import LONG_OPAQUE_ID_RE
 from shared.tables import JOBS_TABLE_ENV
+from shared.voice_sessions import release_workspace_session, session_keys_of_pointers
 from shared.voting_session_close import OPEN_ROW_SESSION_PK, VOTING_SESSION_PK
 from shared.web_review_methods import methods_partition
 from shared.workspace_credentials import delete_parameters, list_parameter_names
@@ -242,7 +243,8 @@ class Context:
     #: registry's Query (shared/project_tables.py ``iter_registered_project_ids``, through its own view of the
     #: workspace) and a project id's claim, ``PROJECT_ID#{id}`` (shared/ws_repo.py ``project_claim``,
     #: ``release_project_claim``), which is outside every workspace by design, as is a review link's routing row,
-    #: ``DOCSHARE#{id}`` (``release_share_route``, the docshares entry).
+    #: ``DOCSHARE#{id}`` (``release_share_route``, the docshares entry), and a voice session's own row,
+    #: ``VOICE#{session}`` (shared/voice_sessions.py ``release_workspace_session``, the projects entry's).
     project_claims: Any
     #: voc-conversations: the workspace's list of conversation owners (``WS#{ws}#CONVERSANTS``) and each owner's
     #: ``WS#{ws}#USER#{sub}`` (the ``conversations`` entry), read for their keys alone.
@@ -967,6 +969,9 @@ _LIBRARY: Final = 'library'
 #: The projects cursor's per-project comments child (``_comment_page``): where it is, and whether it is done.
 _COMMENTS: Final = 'comments'
 _COMMENTS_DONE: Final = 'comments_done'
+#: The project a row of its own partition was read for (the registry's id, never one read from a row), kept beside
+#: its key, so the session rows its pointers name go before them (``_release_sessions``).
+_PROJECT: Final = 'project'
 
 
 def _project_pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
@@ -975,7 +980,8 @@ def _project_pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
     at a time (``{todo, part, start}``). For each id, in order: its comments child (``_comment_page``: every series
     the project's partition lists, each series' comment partition in full); every partition ``project_partitions``
     names in the workspace (its own rows, the series list among them, and its document versions in voc-projects, its
-    jobs in voc-jobs, its lists in voc-participants), a page at a time, each row deleted by its table's key; then its
+    jobs in voc-jobs, its lists in voc-participants), a page at a time, each row deleted by its table's key (a page of
+    its own partition first deletes the voice session rows its pointers name, ``_release_sessions``); then its
     claim released (``_release_claim``); then its registry row, LAST, so a sweep stopped anywhere (between the release
     and the registry row too) still finds the id in the registry and goes on from there. Only ids the registry lists
     are attempted: an id is never taken from a row or a key. A registry row whose id is not shaped like a project id
@@ -1007,7 +1013,7 @@ def _project_pages(ctx: Context, cursor: dict[str, Any] | None) -> Batch:
         return _comment_page(ctx, here, project_id)
     partitions = project_partitions(project_id, workspace=ctx.scope)
     if index < len(partitions):
-        return _partition_page(ctx, here, partitions[index], index)
+        return _partition_page(ctx, here, partitions[index], index, pointers_of=project_id)
     _release_claim(ctx, project_id)
     _remove(ctx.projects, [project_registry_key(project_id, workspace=ctx.scope)])
     ctx.count('project_ids')
@@ -1038,12 +1044,20 @@ def _comment_page(ctx: Context, here: Mapping[str, Any], project_id: str) -> Bat
     return Batch([{**key(row, TABLE_KEY), _TABLE: PROJECTS_TABLE_ENV} for row in rows], {**here, _COMMENTS: following})
 
 
-def _partition_page(ctx: Context, here: Mapping[str, Any], part: ProjectPartition, index: int) -> Batch:
-    """One page of a project partition's rows, each with the table it is in; the cursor after it."""
+def _partition_page(ctx: Context, here: Mapping[str, Any], part: ProjectPartition, index: int, *,
+                    pointers_of: str | None) -> Batch:
+    """One page of a project partition's rows, each with the table it is in; the cursor after it. A page of the own
+    partition of the project ``pointers_of`` (the registry's id; None for the persona library, which holds no voice
+    pointer), ``project_pk`` in voc-projects where its voice pointers are (shared/voice_sessions.py ``pointer_key``),
+    carries that id on each row, for the session rows its pointers name (``_release_sessions``)."""
     page = _page(ctx.project_table(part.table_env), 'pk', part.partition, here.get('start'), Limit=PAGE,
                  ConsistentRead=True, **KEYS_ONLY)
     following = last_key(page)
-    rows = [{**key(row, TABLE_KEY), _TABLE: part.table_env} for row in items(page)]
+    of: dict[str, str] = {}
+    if (pointers_of is not None and part.table_env == PROJECTS_TABLE_ENV
+            and part.partition == project_pk(pointers_of, workspace=ctx.scope)):
+        of = {_PROJECT: pointers_of}
+    rows = [{**key(row, TABLE_KEY), _TABLE: part.table_env, **of} for row in items(page)]
     return Batch(rows, {**here, 'start': following} if following else {**here, 'part': index + 1, 'start': None})
 
 
@@ -1053,7 +1067,7 @@ def _library_page(ctx: Context, here: Mapping[str, Any], index: int) -> Batch:
     ``project_partitions`` names for it, page by page, like a project's; it has no id claim and no registry row."""
     partitions = project_partitions(COMPANY_PERSONAS_CONTAINER, workspace=ctx.scope)
     if index < len(partitions):
-        return _partition_page(ctx, here, partitions[index], index)
+        return _partition_page(ctx, here, partitions[index], index, pointers_of=None)
     return Batch([], {'todo': [], 'part': 0, 'start': None, _LIBRARY: True})
 
 
@@ -1070,8 +1084,37 @@ def _release_claim(ctx: Context, project_id: str) -> None:
         ctx.count('project_claims_of_another_workspace')
 
 
+def _release_sessions(ctx: Context, rows: list[dict[str, Any]]) -> None:
+    """Each voice session row the pointers among ``rows`` name (``VOICE#{session}`` / ``SESSION``, shared/
+    voice_sessions.py ``session_keys_of_pointers``; a pointer is a row of its project's own partition, ``_PROJECT``),
+    deleted only while it names this workspace and that project (``release_workspace_session``'s condition: the row's
+    key names no workspace, so IAM reaches every session row, the deployment's included, and this condition is what
+    keeps the delete to the workspace's own; the project is the registry's id, never one read from a row). One not
+    deleted is counted (``voice_sessions_not_released``), never read: the deployment's, another workspace's or another
+    project's, and also one this job released before a stop, its page read again on the resume (gone already), so the
+    count is no sign of tampering on its own. Only its pointers find a session row, so the rows go before them
+    (``_delete_project_rows``). Every ``TIME_CHECK_EVERY`` deletes it looks at the invocation's time and raises
+    ``OutOfTime`` within the hand-over reserve, as the tombstone puts do: the page's cursor has not moved, so the next
+    invocation reads the page again and the rows already gone are refused by their condition."""
+    done = 0
+    for project_id in sorted({str(row[_PROJECT]) for row in rows if _PROJECT in row}):
+        pointers = [row for row in rows if row.get(_PROJECT) == project_id]
+        for session in session_keys_of_pointers(pointers):
+            if done and done % TIME_CHECK_EVERY == 0 and not ctx.time_left():
+                raise OutOfTime
+            done += 1
+            if unthrottled(lambda session=session, project_id=project_id: release_workspace_session(
+                    ctx.project_claims, session, project_id, workspace=ctx.scope)):
+                ctx.count('voice_sessions_released')
+            else:
+                ctx.count('voice_sessions_not_released')
+
+
 def _delete_project_rows(ctx: Context, batch: Batch) -> int:
-    """A page's rows, each by its table's key, in the table its partition is in."""
+    """A page's rows, each by its table's key, in the table its partition is in; first the voice session rows its
+    pointers name (``_release_sessions``), so a delete stopped between the two finds the pointers again, and through
+    them the rows still left."""
+    _release_sessions(ctx, batch.rows)
     deleted = 0
     for table_env in sorted({str(row[_TABLE]) for row in batch.rows}):
         rows = [row for row in batch.rows if row[_TABLE] == table_env]

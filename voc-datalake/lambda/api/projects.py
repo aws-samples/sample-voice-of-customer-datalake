@@ -179,9 +179,8 @@ from shared.s3_versions import delete_every_version, delete_every_version_of_key
 from shared.scoped_keys import scoped_object_key
 from shared.tables import get_aggregates_table, get_feedback_table, get_jobs_table, get_projects_table
 from shared.timestamps import now_iso
-from shared.voice_sessions import session_keys_of_pointers, validated_voice_id
+from shared.voice_sessions import release_workspace_session, session_keys_of_pointers, validated_voice_id
 from shared.workspace import EDITING_ROLES
-from shared.workspace_ids import WORKSPACE_FIELD
 from shared.ws_repo import OUTSIDE_ENTRY_INDEX, WorkspaceScope
 
 # The instructions "Copy to Kiro" on a document pastes ahead of that document.
@@ -1408,14 +1407,11 @@ def _delete_workspace_session_rows(project_id: str, keys: list[dict[str, str]], 
     ``SESSION``, deployment-wide keys; since 7.295.00 a workspace's row names the workspace that started it,
     ``workspace_id``), deleted only while it names this workspace and this project: one conditional DeleteItem each
     (since 3h-S4 part 2). A deployment's row (no ``workspace_id``) or another workspace's, or another project's, is
-    never deleted, whatever a pointer says; a row already gone is skipped (``_conditional_write``). Before the
-    pointers, which go with the partition, so a delete stopped in between finds the rows again."""
+    never deleted, whatever a pointer says; a row already gone is skipped. Before the pointers, which go with the
+    partition, so a delete stopped in between finds the rows again. The rule is shared/voice_sessions.py
+    ``release_workspace_session``'s, the one the workspace's hard delete uses (7.325.00)."""
     for key in session_keys_of_pointers(keys):
-        _conditional_write(lambda key=key: projects_table.delete_item(
-            Key=key, ConditionExpression='#ws = :ws AND project_id = :project',
-            ExpressionAttributeNames={'#ws': WORKSPACE_FIELD},
-            ExpressionAttributeValues={':ws': workspace.ws, ':project': project_id},
-        ))
+        release_workspace_session(projects_table, key, project_id, workspace=workspace)
 
 
 def _mark_registry_row_deleted(project_id: str, at: str, *, workspace: WorkspaceScope) -> None:
