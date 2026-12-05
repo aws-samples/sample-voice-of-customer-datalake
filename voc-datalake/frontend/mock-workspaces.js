@@ -448,6 +448,22 @@ function control(req, res, send, shared) {
   });
 }
 
+/** `/projects` as a deployment born on workspaces answers it; true when the request was taken. */
+function handleProjectsList(req, url, send, shared) {
+  if (url.pathname !== '/projects') return false;
+  // The projects list or create naming no workspace is refused (any method).
+  if (state.required !== false && !named(req)) {
+    send(409, { success: false, error: WORKSPACE_REQUIRED, code: WORKSPACE_REQUIRED_CODE });
+    return true;
+  }
+  // (before the flip the projects API ignores X-Workspace-Id: the deployment's list answers, as on a deployment)
+  if (req.method === 'GET' && !url.searchParams.has('ids') && named(req) && state.resolve) {
+    workspaceProjects(req, send, shared);
+    return true;
+  }
+  return false;
+}
+
 /** Handle the workspace (and its rename), members, platform and `/__mock/workspaces` routes; true when the request was taken. */
 export function handleWorkspaceRoutes(req, res, url, send, shared) {
   if (url.pathname === CONTROL_ROUTE && req.method === 'PUT') {
@@ -465,17 +481,8 @@ export function handleWorkspaceRoutes(req, res, url, send, shared) {
     renameWorkspace(req, res, send, shared);
     return true;
   }
-  // A deployment born on workspaces: the projects list or create naming no workspace is refused (any method).
-  if (url.pathname === '/projects' && state.required !== false && !named(req)) {
-    send(409, { success: false, error: WORKSPACE_REQUIRED, code: WORKSPACE_REQUIRED_CODE });
-    return true;
-  }
+  if (handleProjectsList(req, url, send, shared)) return true;
   if (req.method !== 'GET') return false;
-  // (before the flip the projects API ignores X-Workspace-Id: the deployment's list answers, as on a deployment)
-  if (url.pathname === '/projects' && !url.searchParams.has('ids') && named(req) && state.resolve) {
-    workspaceProjects(req, send, shared);
-    return true;
-  }
   if (url.pathname === '/me/workspaces') {
     send(200, { workspaces: myWorkspaces(shared), ...(state.required === true ? { workspaces_required: true } : {}) });
     return true;

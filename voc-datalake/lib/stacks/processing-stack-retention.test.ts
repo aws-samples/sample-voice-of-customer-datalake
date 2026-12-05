@@ -180,9 +180,8 @@ describe('voc-retention worker', () => {
     const json = JSON.stringify(template.toJSON());
     expect(json).toMatch(/"Action":"dynamodb:Query","Condition":\{"ForAllValues:StringLike":\{"dynamodb:LeadingKeys":\["WS#ws_\?{26}#RADAR_OWNED","WS#ws_\?{26}#RADAR#\*"\]\}\},"Effect":"Allow","Resource":\{"Fn::ImportValue":"[^"]*Radar[^"]*"\},"Sid":"QueryWorkspaceRadarReviews"/);
     expect(json).toContain('"dynamodb:LeadingKeys":["SETTINGS#radar"]');
-    // Radar's brand claims, R2: a workspace's own Radar version after its reviews were erased.
-    expect(json).toContain('#SETTINGS#radar"]');
-    // Only the version row's attributes, no returned values: never the brand list or scan settings beside it.
+    // Radar's brand claims, R2: a workspace's own Radar version after its reviews were erased, only the version
+    // row's attributes, no returned values: never the brand list or scan settings beside it.
     expect(json).toMatch(new RegExp('"ForAllValues:StringLike":\\{"dynamodb:LeadingKeys":\\["WS#[^"]*#SETTINGS#radar"\\]\\},'
       + '"ForAllValues:StringEquals":\\{"dynamodb:Attributes":\\["pk","sk","updated_at","v"\\]\\},'
       + '"StringEqualsIfExists":\\{"dynamodb:ReturnValues":\\["NONE"\\]\\}'));

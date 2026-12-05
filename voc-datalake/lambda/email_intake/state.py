@@ -98,7 +98,7 @@ class _Rows:
         else:
             self._table.put_item(Item=item)
 
-    def update(self, key: dict[str, str], **kwargs: Any) -> None:
+    def update_row(self, key: dict[str, str], **kwargs: Any) -> None:
         if self._view is not None:
             self._view.update_item(key, **kwargs)
         else:
@@ -177,7 +177,7 @@ class IntakeState:
 
     def count(self, counter: str, amount: int = 1) -> None:
         """``ADD counter :amount`` on today's stats row."""
-        self._aggregates.update(
+        self._aggregates.update_row(
             self._stats_key(),
             UpdateExpression='ADD #c :n SET #t = if_not_exists(#t, :ttl)',
             ExpressionAttributeNames={'#c': counter, '#t': 'ttl'},
@@ -188,7 +188,7 @@ class IntakeState:
     def _capped_add(rows: _Rows, key: dict, counter: str, cap: int, ttl: int) -> bool:
         """``ADD counter 1`` unless it already reached ``cap``; False when the cap holds."""
         try:
-            rows.update(
+            rows.update_row(
                 key,
                 UpdateExpression='ADD #c :one SET #t = if_not_exists(#t, :ttl)',
                 ConditionExpression='attribute_not_exists(#c) OR #c < :cap',
@@ -297,7 +297,7 @@ class IntakeState:
         if content_hash:
             expression += ', hashes :h'
             values[':h'] = {content_hash}
-        self._watermarks.update(
+        self._watermarks.update_row(
             self._listed(_tail('thread', thread_id), ttl),
             UpdateExpression=f'{expression} SET #t = :ttl, #l = :now',
             ExpressionAttributeNames=names,
@@ -314,7 +314,7 @@ class IntakeState:
     def record_forward(self, original_hash: str, item_id: str, forwarder_domain: str) -> None:
         """One more forward of the original: its item id, the forwarder's domain, the count."""
         ttl = _epoch(FORWARD_TTL)
-        self._watermarks.update(
+        self._watermarks.update_row(
             self._listed(_tail('forward', original_hash), ttl),
             UpdateExpression='ADD forwards :one, forwarded_by :d SET item_id = if_not_exists(item_id, :id), #t = :ttl',
             ExpressionAttributeNames={'#t': 'ttl'},

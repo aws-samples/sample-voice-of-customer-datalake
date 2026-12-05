@@ -137,6 +137,7 @@ def _ws_finish_in_between(table: Any, *, with_row: bool) -> Any:
 
 
 def _audit(table: Any) -> list[dict]:
+    """Every delete's audit row (``AUDIT#delete``), the deployment's and the workspace's alike."""
     return [row for row in table.scan(ConsistentRead=True)['Items'] if row['pk'] == 'AUDIT#delete']
 
 

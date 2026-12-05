@@ -1,12 +1,12 @@
 ---
 item: 7.319.00
 test: voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_caps_save_keeps_off_an_address_whose_row_says_on_without_its_claim
-digest: 049ff6f520da5a61c7e9ddd0801c6414df7ad705c23f1df6ea9529a7dd336f2d
+digest: 5570fea8380cd6eb2825d96c44dd61e70113f52f555e2c25d0fed74d095dae54
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-lead-3h/b4wland
-sha: 7659a4429
-tree: bac58a5881b392d98f1a83daa292cc9c38f3addb
+sha: c92ac348a
+tree: f9877e613d9b0839a347874122bdcdf655a64535
 checks:
   tests_item: true
   real_path: true
@@ -53,7 +53,7 @@ A save that leaves `address_enabled` out takes it from the row's flag alone (the
 ```diff
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -2553,2 +2553,1 @@
+@@ -2633,2 +2633,1 @@
 -    wanted = _wanted_address(body, inbox.ADDRESS_ENABLED not in body
 -                             and _address_on(_configured_table(), _settings_row(key), slug, ws))
 +    wanted = _wanted_address(body, _settings_row(key).get(inbox.ADDRESS_ENABLED) is True)
@@ -70,24 +70,24 @@ E
 E     At index 0 diff: True != False
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_caps_save_keeps_off_an_address_whose_row_says_on_without_its_claim
-============================== 1 failed in 0.90s ===============================
+============================== 1 failed in 0.83s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_caps_save_keeps_off_an_address_whose_row_says_on_without_its_claim
-============================== 1 passed in 0.83s ===============================
-```
-
-```
-============================== 1 passed in 0.82s ===============================
+============================== 1 passed in 0.79s ===============================
 ```
 
 ```
 ============================== 1 passed in 0.80s ===============================
+```
+
+```
+============================== 1 passed in 0.77s ===============================
 ```
 
 ## Reasons
@@ -99,3 +99,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::tes
   from moto, not values the code computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree f9877e61 at c92ac348a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

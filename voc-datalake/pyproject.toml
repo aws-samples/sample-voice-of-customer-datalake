@@ -63,6 +63,10 @@ ignore_names = [
     # (DEFAULT_CACHE) around every API test (lambda/api/test/conftest.py) and between the reads one
     # test compares (test_metrics_projected_reads.py). No production caller; a cache is never cleared live.
     "clear",
+    # Seam: scripts/workspaces/migration_copy.py unpacked reads a digest record back (7.335.00, M2d). M3's delta
+    # compares the copy's digests with it; until then its tests (test_migration_copy.py, test_migrate_copy_runs.py)
+    # call it. A script module the tests load by path, so scripts/vulture_whitelist.py cannot import it.
+    "unpacked",
     # Called by Python itself when a class is subclassed: shared/ws_repo.py ProjectClaim refuses every subclass.
     "__init_subclass__",
     # The engineering agents' seams that land before their callers (the knowledge pack, the skills store) are kept

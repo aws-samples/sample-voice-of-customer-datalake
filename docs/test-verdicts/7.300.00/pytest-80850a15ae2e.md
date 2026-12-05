@@ -1,12 +1,12 @@
 ---
 item: 7.300.00
 test: voc-datalake/lambda/api/test/test_company_context_workspace.py::test_with_the_seam_off_a_workspace_header_changes_nothing[company-context]
-digest: 933b9d3e7836f36a0184405751d51c351c1380e279a3e88e99f1c050fef5070c
+digest: cea812a05c9e8f78074059d9aef070922244b6c190efc487206cd034a89502dc
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: 7659a4429
-tree: a0e6dfca67d4bc1cda5f1a13990eca228ff5d2a6
+sha: c92ac348a
+tree: f9877e613d9b0839a347874122bdcdf655a64535
 checks:
   tests_item: true
   real_path: true
@@ -46,11 +46,10 @@ The settings routes resolve the request's workspace themselves, past the project
 ```diff
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -1324,3 +1324,7 @@
-     or ``DESIGN_OBJECT_ROUTES`` may take it."""
--    _require_listed(CONTEXT_ROUTES | DESIGN_OBJECT_ROUTES, 'company context')
+@@ -1326,2 +1326,6 @@
+-    _require_listed(CONTEXT_ROUTES, 'company context')
 -    return project_scope(event, fresh=fresh)
-+    _require_listed(CONTEXT_ROUTES | DESIGN_OBJECT_ROUTES, 'company context')
++    _require_listed(CONTEXT_ROUTES, 'company context')
 +    from shared.project_request_scope import WORKSPACE_FAULT, membership_of, scope_of
 +    context = request_workspace(dict(event), WORKSPACE_FAULT, fresh=fresh, elevate=False)
 +    if context is not None:
@@ -62,11 +61,11 @@ The settings routes resolve the request's workspace themselves, past the project
 
 ```
 __ test_with_the_seam_off_a_workspace_header_changes_nothing[company-context] __
-<scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:399: in test_with_the_seam_off_a_workspace_header_changes_nothing
+<scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:373: in test_with_the_seam_off_a_workspace_header_changes_nothing
     assert status == 200
 E   assert 404 == 200
 FAILED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_with_the_seam_off_a_workspace_header_changes_nothing[company-context]
-============================== 1 failed in 0.79s ===============================
+============================== 1 failed in 0.84s ===============================
 ```
 
 ## Green
@@ -75,15 +74,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_with_the_seam_off_a_workspace_header_changes_nothing[company-context]
-============================== 1 passed in 0.83s ===============================
+============================== 1 passed in 0.80s ===============================
 ```
 
 ```
-============================== 1 passed in 0.75s ===============================
+============================== 1 passed in 0.80s ===============================
 ```
 
 ```
-============================== 1 passed in 0.74s ===============================
+============================== 1 passed in 0.79s ===============================
 ```
 
 ## Reasons
@@ -95,4 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:
   names its scope) or rows read back from the tables, not values the handler computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree a0e6dfca at 7659a4429 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree f9877e61 at c92ac348a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

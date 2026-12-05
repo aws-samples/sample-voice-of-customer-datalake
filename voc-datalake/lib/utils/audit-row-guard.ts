@@ -131,7 +131,7 @@ const AUDIT_WRITERS: readonly { readonly table: keyof AuditRowTables; readonly r
   { table: 'participantsTable', rolePathSuffix: '/EngagementLambdaRole' },
   // voc-retention (7.72.00, projects 3g2): an erasure by email's participant erasure writes the person's tombstone
   // (AUDIT#tombstone#participant) and delete record (AUDIT#delete), each put only if new; those two partitions only
-  // (its PutItem grant names them too: lib/stacks/retention-worker.ts `PARTICIPANT_ACCESS`).
+  // (its PutItem grant names them too: lib/stacks/retention-participants.ts `PARTICIPANT_ACCESS`).
   { table: 'participantsTable', rolePathSuffix: '/RetentionWorker/RetentionRole',
     partitionKey: ['AUDIT#tombstone#participant', 'AUDIT#delete'] },
   // Its reads policy (7.84.00, attached to that role alone) holds the participants' UpdateItem, so the guard guards it

@@ -1,12 +1,12 @@
 ---
 item: 7.313.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_admin_uploads_the_workspaces_own_logo
-digest: 52be8cc314d1083f1e767e05b51e51b2e6f6bc11562c9e149389413a42ab0498
+digest: db6c17a17fb0ccbf72c4556bdbafa35462121bbda064311847c565ce575fd9e5
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: f55325f6b
-tree: dae0178fbcc7b4c3f49eac9b22cf5d94697199da
+sha: c92ac348a
+tree: f9877e613d9b0839a347874122bdcdf655a64535
 checks:
   tests_item: true
   real_path: true
@@ -45,7 +45,7 @@ A workspace's logo upload is keyed under the deployment's prefix. In the scratch
 ```diff
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -1704,1 +1704,1 @@
+@@ -1767,1 +1767,1 @@
 -    target = {'s3_key': design_references.upload_key(company_context.new_id('logo'), ext, workspace=scope.workspace),
 +    target = {'s3_key': design_references.upload_key(company_context.new_id('logo'), ext, workspace=None),
 ```
@@ -54,30 +54,30 @@ A workspace's logo upload is keyed under the deployment's prefix. In the scratch
 
 ```
 ____________ test_a_workspace_admin_uploads_the_workspaces_own_logo ____________
-<scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py:76: in test_a_workspace_admin_uploads_the_workspaces_own_logo
+<scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py:87: in test_a_workspace_admin_uploads_the_workspaces_own_logo
     assert pending.startswith(f'{A_PREFIX}logo_')
 E   AssertionError: assert False
-E    +  where False = <built-in method startswith of str object at 0xe3ff53e611d0>('ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/logo_')
-E    +    where <built-in method startswith of str object at 0xe3ff53e611d0> = 'company-context/design/logo_1cfdda63133f.png'.startswith
+E    +  where False = <built-in method startswith of str object at 0xe3e9b6240510>('ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/logo_')
+E    +    where <built-in method startswith of str object at 0xe3e9b6240510> = 'company-context/design/logo_6527784d53d9.png'.startswith
 FAILED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_admin_uploads_the_workspaces_own_logo
-============================== 1 failed in 1.10s ===============================
+============================== 1 failed in 1.08s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_admin_uploads_the_workspaces_own_logo
+============================== 1 passed in 0.87s ===============================
+```
+
+```
+============================== 1 passed in 0.83s ===============================
+```
+
+```
 ============================== 1 passed in 1.02s ===============================
-```
-
-```
-============================== 1 passed in 0.92s ===============================
-```
-
-```
-============================== 1 passed in 0.92s ===============================
 ```
 
 ## Reasons
@@ -89,3 +89,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::
   objects read back from moto, not values the code computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree f9877e61 at c92ac348a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -1,12 +1,12 @@
 ---
 item: 7.300.00
 test: voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_member_saves_their_own_objectives_in_the_workspace_only
-digest: 933b9d3e7836f36a0184405751d51c351c1380e279a3e88e99f1c050fef5070c
+digest: cea812a05c9e8f78074059d9aef070922244b6c190efc487206cd034a89502dc
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: 7659a4429
-tree: a0e6dfca67d4bc1cda5f1a13990eca228ff5d2a6
+sha: c92ac348a
+tree: f9877e613d9b0839a347874122bdcdf655a64535
 checks:
   tests_item: true
   real_path: true
@@ -46,7 +46,7 @@ A person's objectives saved in a workspace are also written to their deployment 
 ```diff
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -1417,3 +1417,4 @@
+@@ -1400,3 +1400,4 @@
      clean = company_context.validate_my_context(json_object_body(app))
 -    company_context.put_my_context(table, sub, clean, updated_at=now_iso(), workspace=scope.workspace)
 +    company_context.put_my_context(table, sub, clean, updated_at=now_iso(), workspace=scope.workspace)
@@ -58,15 +58,15 @@ A person's objectives saved in a workspace are also written to their deployment 
 
 ```
 ________ test_a_member_saves_their_own_objectives_in_the_workspace_only ________
-<scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:242: in test_a_member_saves_their_own_objectives_in_the_workspace_only
+<scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:234: in test_a_member_saves_their_own_objectives_in_the_workspace_only
     assert table.get_item(Key={'pk': 'USERCTX#sub-vic', 'sk': 'config'}).get('Item') is None
-E   AssertionError: assert {'pk': 'USERCTX#sub-vic', 'sk': 'config', 'objectives': [{'id': 'obj_c32e9927c435', 'title': 'alderbrook vic goal', 'description': '', 'kpis': []}], 'updated_at': '2026-12-05T12:00:00.694969+00:00'} is None
-E    +  where {'pk': 'USERCTX#sub-vic', 'sk': 'config', 'objectives': [{'id': 'obj_c32e9927c435', 'title': 'alderbrook vic goal', 'description': '', 'kpis': []}], 'updated_at': '2026-12-05T12:00:00.694969+00:00'} = <built-in method get of dict object at 0xf78bac6715c0>('Item')
-E    +    where <built-in method get of dict object at 0xf78bac6715c0> = {'Item': {'pk': 'USERCTX#sub-vic', 'sk': 'config', 'objectives': [{'id': 'obj_c32e9927c435', 'title': 'alderbrook vic ...t, 05 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}.get
-E    +      where {'Item': {'pk': 'USERCTX#sub-vic', 'sk': 'config', 'objectives': [{'id': 'obj_c32e9927c435', 'title': 'alderbrook vic ...t, 05 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}} = get_item(Key={'pk': 'USERCTX#sub-vic', 'sk': 'config'})
+E   AssertionError: assert {'pk': 'USERCTX#sub-vic', 'sk': 'config', 'objectives': [{'id': 'obj_5d1a44b417ff', 'title': 'alderbrook vic goal', 'description': '', 'kpis': []}], 'updated_at': '2026-12-05T12:00:00.919534+00:00'} is None
+E    +  where {'pk': 'USERCTX#sub-vic', 'sk': 'config', 'objectives': [{'id': 'obj_5d1a44b417ff', 'title': 'alderbrook vic goal', 'description': '', 'kpis': []}], 'updated_at': '2026-12-05T12:00:00.919534+00:00'} = <built-in method get of dict object at 0xe837d286e380>('Item')
+E    +    where <built-in method get of dict object at 0xe837d286e380> = {'Item': {'pk': 'USERCTX#sub-vic', 'sk': 'config', 'objectives': [{'id': 'obj_5d1a44b417ff', 'title': 'alderbrook vic ...t, 05 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}}.get
+E    +      where {'Item': {'pk': 'USERCTX#sub-vic', 'sk': 'config', 'objectives': [{'id': 'obj_5d1a44b417ff', 'title': 'alderbrook vic ...t, 05 Dec 2026 12:00:00 GMT', 'content-type': 'application/x-amz-json-1.0', 'status': '200', ...}, 'RetryAttempts': 0}} = get_item(Key={'pk': 'USERCTX#sub-vic', 'sk': 'config'})
 E    +        where get_item = dynamodb.Table(name='aggregates').get_item
 FAILED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_member_saves_their_own_objectives_in_the_workspace_only
-============================== 1 failed in 0.79s ===============================
+============================== 1 failed in 1.02s ===============================
 ```
 
 ## Green
@@ -75,15 +75,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_member_saves_their_own_objectives_in_the_workspace_only
-============================== 1 passed in 0.76s ===============================
+============================== 1 passed in 0.81s ===============================
 ```
 
 ```
-============================== 1 passed in 0.75s ===============================
+============================== 1 passed in 0.95s ===============================
 ```
 
 ```
-============================== 1 passed in 0.92s ===============================
+============================== 1 passed in 0.98s ===============================
 ```
 
 ## Reasons
@@ -95,4 +95,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:
   names its scope) or rows read back from the tables, not values the handler computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree a0e6dfca at 7659a4429 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree f9877e61 at c92ac348a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

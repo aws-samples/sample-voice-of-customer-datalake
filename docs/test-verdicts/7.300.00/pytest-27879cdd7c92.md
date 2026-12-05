@@ -1,12 +1,12 @@
 ---
 item: 7.300.00
 test: voc-datalake/lambda/api/test/test_company_context_workspace.py::test_objectives_saved_in_a_workspace_tick_its_onboarding_step
-digest: 933b9d3e7836f36a0184405751d51c351c1380e279a3e88e99f1c050fef5070c
+digest: cea812a05c9e8f78074059d9aef070922244b6c190efc487206cd034a89502dc
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: 7659a4429
-tree: a0e6dfca67d4bc1cda5f1a13990eca228ff5d2a6
+sha: c92ac348a
+tree: f9877e613d9b0839a347874122bdcdf655a64535
 checks:
   tests_item: true
   real_path: true
@@ -57,12 +57,12 @@ Onboarding's objectives step keeps reading the person's deployment row with the 
 
 ```
 ________ test_objectives_saved_in_a_workspace_tick_its_onboarding_step _________
-<scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:435: in test_objectives_saved_in_a_workspace_tick_its_onboarding_step
+<scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:409: in test_objectives_saved_in_a_workspace_tick_its_onboarding_step
     assert _objectives_ticked(world) is True
 E   AssertionError: assert False is True
-E    +  where False = _objectives_ticked(World(call=<function _caller.<locals>.call at 0xfb7e07265f30>, doubles={'cognito': <MagicMock id='276518733410864'>, '...ync' id='276518705596128'>, 'assist': <MagicMock name='invoke_lambda_async' id='276518705599152'>}, deployment_mark=''))
+E    +  where False = _objectives_ticked(World(call=<function _caller.<locals>.call at 0xf5477701c7d0>, doubles={'cognito': <MagicMock id='269687316789104'>, '...ync' id='269687288941600'>, 'assist': <MagicMock name='invoke_lambda_async' id='269687288944624'>}, deployment_mark=''))
 FAILED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_objectives_saved_in_a_workspace_tick_its_onboarding_step
-============================== 1 failed in 0.79s ===============================
+============================== 1 failed in 0.85s ===============================
 ```
 
 ## Green
@@ -71,15 +71,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_objectives_saved_in_a_workspace_tick_its_onboarding_step
-============================== 1 passed in 0.76s ===============================
+============================== 1 passed in 0.82s ===============================
 ```
 
 ```
-============================== 1 passed in 0.74s ===============================
+============================== 1 passed in 0.81s ===============================
 ```
 
 ```
-============================== 1 passed in 0.77s ===============================
+============================== 1 passed in 1.12s ===============================
 ```
 
 ## Reasons
@@ -91,4 +91,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:
   names its scope) or rows read back from the tables, not values the handler computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree a0e6dfca at 7659a4429 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree f9877e61 at c92ac348a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

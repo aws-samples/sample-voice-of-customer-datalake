@@ -1,12 +1,12 @@
 ---
 item: 7.319.00
 test: voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_save_with_the_address_off_releases_a_claim_this_workspace_left_behind
-digest: 049ff6f520da5a61c7e9ddd0801c6414df7ad705c23f1df6ea9529a7dd336f2d
+digest: 5570fea8380cd6eb2825d96c44dd61e70113f52f555e2c25d0fed74d095dae54
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 7659a4429
-tree: bac58a5881b392d98f1a83daa292cc9c38f3addb
+sha: c92ac348a
+tree: f9877e613d9b0839a347874122bdcdf655a64535
 checks:
   tests_item: true
   real_path: true
@@ -53,7 +53,7 @@ A save with the address off releases the claim only when it names `address_enabl
 ```diff
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -2558,2 +2558,2 @@
+@@ -2638,2 +2638,2 @@
 -        if scope.context and scope.context.slug and scope.workspace:
 -            release_inbox(_configured_table(), scope.context.slug, scope.workspace)
 +        if inbox.ADDRESS_ENABLED in body and scope.context and scope.context.slug and scope.workspace:
@@ -83,11 +83,11 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::tes
 ```
 
 ```
-============================== 1 passed in 0.77s ===============================
+============================== 1 passed in 0.78s ===============================
 ```
 
 ```
-============================== 1 passed in 0.77s ===============================
+============================== 1 passed in 0.79s ===============================
 ```
 
 ## Reasons
@@ -99,4 +99,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::tes
   from moto, not values the code computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree bac58a58 at 7659a4429 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree f9877e61 at c92ac348a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

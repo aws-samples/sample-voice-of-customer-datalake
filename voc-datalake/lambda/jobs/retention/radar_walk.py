@@ -14,17 +14,14 @@ carried cursor naming a partition that is not one of the workspace's review part
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from typing import Any, Final
+from typing import Any
 
 from boto3.dynamodb.conditions import ConditionBase
 
+from shared.dynamo_paging import KEYS_ONLY
 from shared.radar_keys import radar_owned_pk
 from shared.retention import is_workspace_review_partition
 from shared.ws_repo import WorkspaceScope, ws_table
-
-#: The owner list's rows are read for their keys alone.
-_KEYS: Final = {'Select': 'SPECIFIC_ATTRIBUTES', 'ProjectionExpression': '#pk, #sk',
-                'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk'}}
 
 
 def owned_review_pages(radar_table: Any, scope: WorkspaceScope, condition: ConditionBase,
@@ -36,7 +33,8 @@ def owned_review_pages(radar_table: Any, scope: WorkspaceScope, condition: Condi
     def next_partition(after: str | None) -> str | None:
         """The first of the workspace's review partitions its owner list names after ``after`` (None: from the
         start); None when there is none."""
-        kwargs: dict[str, Any] = {**_KEYS, 'ExpressionAttributeNames': dict(_KEYS['ExpressionAttributeNames'])}
+        # (the owner list's rows are read for their keys alone)
+        kwargs: dict[str, Any] = {**KEYS_ONLY, 'ExpressionAttributeNames': dict(KEYS_ONLY['ExpressionAttributeNames'])}
         sort = None
         if after is not None:
             sort = '#sk > :after'

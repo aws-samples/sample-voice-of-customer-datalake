@@ -289,19 +289,27 @@ def _create_under_lock(store: Store, first: str, report: Callable[..., dict[str,
     return report(m1.READY, outcome=CREATED, workspace_id=made, created_at=first)
 
 
-def members_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool, holder: str,
-                 now: Callable[[], datetime]) -> dict[str, Any]:
-    """M2c, ``members`` (the module docstring): default's members from the deployment's groups, counted by outcome and
-    role (never a sub or an address)."""
-    report = Reporter(MEMBERS, apply, now)
+def _own_default_ready(store: Store, report: Reporter, dry_run: Callable[[], Mapping[str, Any]]
+                       ) -> str | dict[str, Any]:
+    """A step's opening checks after create-default: the migration's own default's id, else the refusal's report (no
+    default, or another holder's), then M1's dry run, whose refusal stops the step too."""
     found, ours = own_default(store)
     if found is None:
         return report(m1.REFUSED, reason=NO_DEFAULT)
     if not ours:
         return report(m1.REFUSED, reason=DEFAULT_TAKEN, workspace_id=found)
     refused = report.dry_run(dry_run)
-    if refused is not None:
-        return refused
+    return found if refused is None else refused
+
+
+def members_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool, holder: str,
+                 now: Callable[[], datetime]) -> dict[str, Any]:
+    """M2c, ``members`` (the module docstring): default's members from the deployment's groups, counted by outcome and
+    role (never a sub or an address)."""
+    report = Reporter(MEMBERS, apply, now)
+    found = _own_default_ready(store, report, dry_run)
+    if not isinstance(found, str):
+        return found
     members = store.members()
     if not apply:
         # Every member to be, whether or not a run already added them: a dry run reads no membership.
@@ -365,14 +373,9 @@ def copy_step(step: str) -> Callable[..., dict[str, Any]]:
     def run(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, apply: bool, holder: str,
             now: Callable[[], datetime], max_pages: int = m1.MAX_PAGES) -> dict[str, Any]:
         report = Reporter(step, apply, now)
-        found, ours = own_default(store)
-        if found is None:
-            return report(m1.REFUSED, reason=NO_DEFAULT)
-        if not ours:
-            return report(m1.REFUSED, reason=DEFAULT_TAKEN, workspace_id=found)
-        refused = report.dry_run(dry_run)
-        if refused is not None:
-            return refused
+        found = _own_default_ready(store, report, dry_run)
+        if not isinstance(found, str):
+            return found
         table, names = COPY_STEPS[step]
         if not apply:
             counted = _count_only(store, table, names, max_pages)

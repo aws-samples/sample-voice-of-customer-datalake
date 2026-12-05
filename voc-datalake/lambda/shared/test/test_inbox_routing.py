@@ -22,7 +22,9 @@ def _table(item: dict | None) -> MagicMock:
 def test_an_active_workspaces_claim_routes_to_it_reading_the_claim_in_the_aggregates():
     aggregates = _table({'pk': 'EMAIL_INBOX#acme', 'sk': 'META', 'workspace_id': WS})
     workspaces = _table({'pk': f'WS#{WS}', 'sk': 'META', 'status': 'active'})
-    assert route_inbox(aggregates, 'acme', workspaces).ws == WS
+    routed = route_inbox(aggregates, 'acme', workspaces)
+    assert routed is not None
+    assert routed.ws == WS
     assert aggregates.get_item.call_args.kwargs['Key'] == {'pk': 'EMAIL_INBOX#acme', 'sk': 'META'}
     assert workspaces.get_item.call_args.kwargs['Key'] == {'pk': f'WS#{WS}', 'sk': 'META'}
 

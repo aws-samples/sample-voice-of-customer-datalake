@@ -1,12 +1,12 @@
 ---
 item: 7.313.00
 test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_uses_its_own_references_rendered_logo
-digest: 52be8cc314d1083f1e767e05b51e51b2e6f6bc11562c9e149389413a42ab0498
+digest: db6c17a17fb0ccbf72c4556bdbafa35462121bbda064311847c565ce575fd9e5
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: f55325f6b
-tree: dae0178fbcc7b4c3f49eac9b22cf5d94697199da
+sha: c92ac348a
+tree: f9877e613d9b0839a347874122bdcdf655a64535
 checks:
   tests_item: true
   real_path: true
@@ -45,7 +45,7 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 ```diff
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -2040,2 +2040,2 @@
+@@ -2118,2 +2118,2 @@
 -    key = design_references.upload_key(company_context.new_id('logo'), design_logo.LOGO_EXTENSIONS[content_type],
 -                                       workspace=workspace)
 +    key = design_references.upload_key(company_context.new_id('logo'), design_logo.LOGO_EXTENSIONS[content_type],
@@ -56,29 +56,29 @@ show the passing line. Interpreter: CPython 3.15.2. The author's tree was not ed
 
 ```
 ____________ test_a_workspace_uses_its_own_references_rendered_logo ____________
-<scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py:249: in test_a_workspace_uses_its_own_references_rendered_logo
+<scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py:350: in test_a_workspace_uses_its_own_references_rendered_logo
     assert f'{A_PREFIX}{body["logo_id"]}' in _keys()
-E   AssertionError: assert 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/company-context/design/logo_3de7aa7246eb.png' in ['company-context/design/logo_3de7aa7246eb.png', 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/logo_preview_ref_0000000000a1.png']
-E    +  where ['company-context/design/logo_3de7aa7246eb.png', 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/logo_preview_ref_0000000000a1.png'] = _keys()
+E   AssertionError: assert 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/company-context/design/logo_983f5e451173.png' in ['company-context/design/logo_983f5e451173.png', 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/logo_preview_ref_0000000000a1.png']
+E    +  where ['company-context/design/logo_983f5e451173.png', 'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/company-context/design/logo_preview_ref_0000000000a1.png'] = _keys()
 FAILED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_uses_its_own_references_rendered_logo
-============================== 1 failed in 1.30s ===============================
+============================== 1 failed in 0.92s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_uses_its_own_references_rendered_logo
-============================== 1 passed in 0.97s ===============================
+============================== 1 passed in 0.86s ===============================
 ```
 
 ```
-============================== 1 passed in 1.09s ===============================
+============================== 1 passed in 0.86s ===============================
 ```
 
 ```
-============================== 1 passed in 0.94s ===============================
+============================== 1 passed in 0.86s ===============================
 ```
 
 ## Reasons
@@ -90,3 +90,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::
   objects read back from moto, not values the code computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree f9877e61 at c92ac348a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

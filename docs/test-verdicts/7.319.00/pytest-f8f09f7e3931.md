@@ -1,12 +1,12 @@
 ---
 item: 7.319.00
 test: voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_the_address_reads_on_only_while_the_claim_names_the_workspace
-digest: 049ff6f520da5a61c7e9ddd0801c6414df7ad705c23f1df6ea9529a7dd336f2d
+digest: 5570fea8380cd6eb2825d96c44dd61e70113f52f555e2c25d0fed74d095dae54
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 7659a4429
-tree: bac58a5881b392d98f1a83daa292cc9c38f3addb
+sha: c92ac348a
+tree: f9877e613d9b0839a347874122bdcdf655a64535
 checks:
   tests_item: true
   real_path: true
@@ -53,7 +53,7 @@ The settings read the address as on from the row alone, without its claim. In th
 ```diff
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -2450,1 +2450,1 @@
+@@ -2528,1 +2528,1 @@
 -        on = _address_on(table, caps_row, slug, ws)
 +        on = caps_row.get(inbox.ADDRESS_ENABLED) is True
 ```
@@ -69,7 +69,7 @@ E
 E     At index 0 diff: True != False
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_the_address_reads_on_only_while_the_claim_names_the_workspace
-============================== 1 failed in 0.82s ===============================
+============================== 1 failed in 0.81s ===============================
 ```
 
 ## Green
@@ -78,15 +78,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_the_address_reads_on_only_while_the_claim_names_the_workspace
-============================== 1 passed in 1.02s ===============================
+============================== 1 passed in 0.81s ===============================
 ```
 
 ```
-============================== 1 passed in 1.02s ===============================
+============================== 1 passed in 0.80s ===============================
 ```
 
 ```
-============================== 1 passed in 1.26s ===============================
+============================== 1 passed in 0.80s ===============================
 ```
 
 ## Reasons
@@ -98,4 +98,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::tes
   from moto, not values the code computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree bac58a58 at 7659a4429 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree f9877e61 at c92ac348a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

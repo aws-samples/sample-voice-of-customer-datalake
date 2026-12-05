@@ -79,6 +79,16 @@ regexTarget = "match"
 regexes = ['''_SECRET_HEX = ['"]fedcba9876543210['"]''']
 
 [[allowlists]]
+description = """A made-up access key id in the deployed record's read test (7.326.00): the test checks that a failed
+read's message has its ARN, account and access key replaced (`<access key>`) before it is shown. Not a credential;
+only that literal, only that file."""
+targetRules = ["aws-access-token"]
+condition = "AND"
+paths = ['''^voc-datalake/lib/utils/deployed-record-read\.test\.ts$''']
+regexTarget = "match"
+regexes = ['''AKIAABCDEFGHIJKLMNOP''']
+
+[[allowlists]]
 description = """The PEM header in an assertion regex (`/-----BEGIN PRIVATE KEY-----/`): the test checks the
 generated signing key's shape; there is no key material in the file."""
 targetRules = ["private-key"]

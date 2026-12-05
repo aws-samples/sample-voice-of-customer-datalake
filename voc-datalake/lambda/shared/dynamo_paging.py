@@ -8,7 +8,13 @@ or cursor ends the walk. Lazy: a caller that stops early (or reaches
 ``max_items``) reads no further page. The caller's ``kwargs`` are never mutated.
 """
 from collections.abc import Iterator, Mapping
-from typing import Any
+from typing import Any, Final
+
+#: A Query that reads each row's key alone (``pk``, ``sk``): the workspace hard delete's conversations, projects' rows
+#: and memory events, which are only deleted (the delete role's Query on voc-conversations requires it,
+#: lib/stacks/workspace-delete-worker.ts), and a workspace's Radar owner list (jobs/retention/radar_walk.py).
+KEYS_ONLY: Final = {'Select': 'SPECIFIC_ATTRIBUTES', 'ProjectionExpression': '#pk, #sk',
+                    'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk'}}
 
 
 def iter_query(table: Any, kwargs: Mapping[str, Any], *, max_items: int | None = None) -> Iterator[dict]:

@@ -123,7 +123,7 @@ from shared.dynamo_paging import query_all
 from shared.engagement_common import is_id, normalize_email
 from shared.erasure_jobs import job_partition
 from shared.exceptions import ApiError, NotFoundError
-from shared.indexes import PARTICIPANTS_LISTING_INDEX
+from shared.indexes import GSI1_PAGE_KEYS, PARTICIPANTS_LISTING_INDEX
 from shared.ingest_tables import DeploymentTable, scoped_calls, table_view
 from shared.participants_asks import ASKS_PARTITION, SENDER_EMAIL_FIELD
 from shared.participants_erasure import erase_person, finish_erasure
@@ -170,7 +170,7 @@ _REFUSED: Final = 'refused'
 _ASKS_AFTER: Final = 'asks_after'
 _ASKS_DONE: Final = 'asks_done'
 #: The keys of the asks' listing's last key (the table's and the index's).
-_LISTING_KEYS: Final = frozenset({'pk', 'sk', 'gsi1pk', 'gsi1sk'})
+_LISTING_KEYS: Final = GSI1_PAGE_KEYS
 _BAD_STATE: Final = 'a carried participant is not one'
 _BAD_POSITION: Final = "a carried position in the asks' listing is not one"
 #: The refusals that will keep coming back, whatever is retried (a workspace person holding asks or tokens, which
@@ -304,7 +304,7 @@ def checked_position(carried: object) -> dict[str, str] | None:
     strings, on the asks' partition); ValueError for anything else (a malformed run state)."""
     if carried is None:
         return None
-    if (not isinstance(carried, dict) or set(carried) != _LISTING_KEYS
+    if (not isinstance(carried, dict) or frozenset(carried) != _LISTING_KEYS
             or not all(isinstance(value, str) for value in carried.values()) or carried['gsi1pk'] != ASKS_PARTITION):
         raise ValueError(_BAD_POSITION)
     return dict(carried)
@@ -383,12 +383,12 @@ class ParticipantEraser:
         """One page of the asks' listing from ``carried`` (the module docstring): each ask whose sender's address is
         the erased one recorded, then cleared; the cursor's part for the next step (where it starts, whether done)."""
         start = checked_position(carried)
+        resume: dict[str, Any] = {'ExclusiveStartKey': start} if start else {}
         # (the job's own scope, the deployment's here: a workspace's view would refuse the deployment's listing)
         page = table_view(job_scope(self._run), self._participants).query(
             'gsi1pk', ASKS_PARTITION, IndexName=PARTICIPANTS_LISTING_INDEX, Select='SPECIFIC_ATTRIBUTES',
             ProjectionExpression='#k, #sk, #e', Limit=ASK_PAGE,
-            ExpressionAttributeNames={'#k': 'pk', '#sk': 'sk', '#e': SENDER_EMAIL_FIELD},
-            **({'ExclusiveStartKey': start} if start else {}))
+            ExpressionAttributeNames={'#k': 'pk', '#sk': 'sk', '#e': SENDER_EMAIL_FIELD}, **resume)
         for row in page.get('Items', []):
             sender = row.get(SENDER_EMAIL_FIELD)
             if isinstance(sender, str) and guard_address(sender) == self._address:

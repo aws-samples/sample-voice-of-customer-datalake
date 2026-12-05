@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator
+from contextlib import ExitStack
 from typing import Any, Final
 from unittest.mock import MagicMock, patch
 
@@ -83,16 +84,19 @@ def world() -> Iterator[World]:
         handler._settings_cache['sources'] = (float('inf'), SourceSettings(list(PROFILES), None))
         llm = {'insights': INSIGHTS, 'metadata': {}}
         # The workspace's Radar takes its reviews: the default since R2 (off: test_the_switch_off_refuses...).
-        with patch.object(handler, 'radar_brand_labels', BrandLabels()), \
-                patch.object(handler, 'radar_changed', BatchBump(bump_radar_version)), \
-                patch.object(handler, 'radar_table', table), \
-                patch.object(handler, 'persistence_layer', None), \
-                patch.object(handler, 'feedback_table') as feedback, \
-                patch.object(handler, 'detect_language', return_value='en'), \
-                patch.object(handler, 'translate_text', side_effect=lambda text, *_: text), \
-                patch.object(handler, 'get_comprehend_sentiment', return_value={'label': 'neutral', 'score': 0.0}), \
-                patch.object(handler, 'invoke_bedrock_llm', return_value=llm), \
-                patch.object(handler, 'get_categories_config', return_value=[{'name': 'billing'}]):
+        replaced: dict[str, Any] = {
+            'radar_brand_labels': BrandLabels(), 'radar_changed': BatchBump(bump_radar_version),
+            'radar_table': table, 'persistence_layer': None,
+            'detect_language': MagicMock(return_value='en'),
+            'translate_text': MagicMock(side_effect=lambda text, *_: text),
+            'get_comprehend_sentiment': MagicMock(return_value={'label': 'neutral', 'score': 0.0}),
+            'invoke_bedrock_llm': MagicMock(return_value=llm),
+            'get_categories_config': MagicMock(return_value=[{'name': 'billing'}]),
+        }
+        with ExitStack() as stack:
+            for name, value in replaced.items():
+                stack.enter_context(patch.object(handler, name, value))
+            feedback = stack.enter_context(patch.object(handler, 'feedback_table'))
             yield World(table, feedback)
 
 

@@ -504,7 +504,8 @@ ALLOWED: Final[dict[str, tuple[int, dict[str, int]]]] = {
     # the deployment's one call on the table's client.
     'lambda/shared/project_writes.py': (3, {'meta.client': 1, 'transact': 1}),
     'lambda/shared/prompt_labels_store.py': (3, {'Table': 1}),
-    'lambda/shared/radar_store.py': (3, {'meta.client': 1, 'transact': 1}),
+    # lambda/shared/radar_store.py: none since 7.336.00's landing (its transactions go through
+    # shared/participants_tables.py `transact`, the workspace's view in one).
     'lambda/shared/radar_views.py': (3, {'METRIC#': 1}),
     'lambda/shared/raw_object_summary.py': (2, {'raw/': 1}),
     'lambda/shared/raw_versions.py': (2, {'put_object': 1, 'raw/': 1}),

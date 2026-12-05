@@ -57,7 +57,6 @@ __all__ = [
     'claim_lookup',
     'claim_vote_route',
     'claimed_by',
-    'inbox_claim_key',
     'release_inbox',
     'release_lookup',
     'route_inbox',

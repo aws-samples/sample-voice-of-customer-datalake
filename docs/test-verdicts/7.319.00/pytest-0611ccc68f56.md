@@ -1,12 +1,12 @@
 ---
 item: 7.319.00
 test: voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_workspaces_admin_reads_its_own_inbox
-digest: 049ff6f520da5a61c7e9ddd0801c6414df7ad705c23f1df6ea9529a7dd336f2d
+digest: 5570fea8380cd6eb2825d96c44dd61e70113f52f555e2c25d0fed74d095dae54
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: 7659a4429
-tree: bac58a5881b392d98f1a83daa292cc9c38f3addb
+sha: c92ac348a
+tree: f9877e613d9b0839a347874122bdcdf655a64535
 checks:
   tests_item: true
   real_path: true
@@ -53,7 +53,7 @@ A workspace's inbox read takes the deployment's caps row. In the scratch tree:
 ```diff
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -2445,2 +2445,2 @@
+@@ -2523,2 +2523,2 @@
          ws = scope.workspace.ws
 -        caps_row = _settings_row(inbox.workspace_config_key(ws))
 +        caps_row = _settings_row(inbox.CONFIG_KEY)
@@ -69,11 +69,11 @@ E   AssertionError: assert {'daily_cap':...l_calls': 500} == {'daily_cap':...l_c
 E     
 E     Differing items:
 E     {'daily_cap': 300} != {'daily_cap': 50}
-E     {'daily_model_calls': 500} != {'daily_model_calls': 100}
 E     {'sender_daily_cap': 30} != {'sender_daily_cap': 5}
+E     {'daily_model_calls': 500} != {'daily_model_calls': 100}
 E     Use -v to get more diff
 FAILED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_workspaces_admin_reads_its_own_inbox
-============================== 1 failed in 0.84s ===============================
+============================== 1 failed in 0.82s ===============================
 ```
 
 ## Green
@@ -82,15 +82,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::test_a_workspaces_admin_reads_its_own_inbox
-============================== 1 passed in 0.79s ===============================
-```
-
-```
-============================== 1 passed in 0.78s ===============================
+============================== 1 passed in 0.97s ===============================
 ```
 
 ```
 ============================== 1 passed in 0.80s ===============================
+```
+
+```
+============================== 1 passed in 0.78s ===============================
 ```
 
 ## Reasons
@@ -102,4 +102,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_email_inbox_workspace.py::tes
   from moto, not values the code computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree bac58a58 at 7659a4429 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree f9877e61 at c92ac348a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

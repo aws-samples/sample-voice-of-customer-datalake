@@ -1,0 +1,99 @@
+---
+item: 7.323.00
+test: voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error
+digest: db6c17a17fb0ccbf72c4556bdbafa35462121bbda064311847c565ce575fd9e5
+verdict: ACCEPT
+evaluator: voc-eval2/1
+author: voc-lead-3h/b4wland
+sha: c92ac348a
+tree: f9877e613d9b0839a347874122bdcdf655a64535
+checks:
+  tests_item: true
+  real_path: true
+  fails_on_break: true
+  not_tautology: true
+  stable_3x: true
+  runs_in_gate: true
+---
+
+## Item
+
+Company context per workspace, part 2b's two follow-ups, behind the projects' switch (`RESOLVE`).
+- A workspace's archive of a design reference writes its `AUDIT#WS#{ws}` row (`design_reference_copies`) before it
+  deletes the reference's read copies: a record refused is a 500 with every copy kept, and a retry records and
+  deletes; an S3 refusal after the record leaves the attempt recorded. The deployment's archive is unchanged.
+- The settings worker reads a workspace's design-tool tokens strictly: one that cannot be read (an SSM fault or
+  throttle) records "The design-tool tokens could not be read; try Fetch again" and fetches nothing
+  (`design_references.DepsUnavailable`), never a token-less read. The design system's view stays lenient.
+- With the switch off, the deployment's, as before.
+
+## Command
+
+```bash
+bash scripts/pinned.sh python -m pytest -c voc-datalake/pytest.ini --rootdir voc-datalake -p no:cacheprovider --no-cov -q voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error
+```
+
+Every run below is this command, run from the root of a scratch tree checked out at c92ac348a (the train's committed
+tip, nothing unstaged). `-c`, `--rootdir` and the node id point into that tree (`<scratch>`), and `-rA` was added to
+show the passing line. Interpreter: CPython 3.15.2. The author's tree was not edited.
+
+## Break
+
+The worker's strict read takes a workspace with no saved tokens for one whose tokens cannot be read. In the scratch tree:
+
+```diff
+--- a/voc-datalake/lambda/api/settings_handler.py
++++ b/voc-datalake/lambda/api/settings_handler.py
+@@ -1535,1 +1535,4 @@
+-        return read_design_tools(get_ssm_client(), prefix, workspace.ws)
++        tokens = read_design_tools(get_ssm_client(), prefix, workspace.ws)
++        if strict and not tokens:
++            raise design_references.DepsUnavailable(TOKENS_UNREADABLE)
++        return tokens
+```
+
+## Red
+
+```
+___ test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error ___
+<scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py:464: in test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error
+    assert settings_handler._reference_deps(WorkspaceScope(WS_A)).secrets == {}
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<scratch>/voc-datalake/lambda/api/settings_handler.py:2159: in _reference_deps
+    s3=get_s3_client(), bucket=RAW_DATA_BUCKET, secrets=_design_tokens(workspace, strict=True),
+                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<scratch>/voc-datalake/lambda/api/settings_handler.py:1550: in _design_tokens
+    return _read_integration_secret() if workspace is None else _workspace_tokens(workspace, strict=strict)
+                                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+<scratch>/voc-datalake/lambda/api/settings_handler.py:1537: in _workspace_tokens
+    raise design_references.DepsUnavailable(TOKENS_UNREADABLE)
+E   shared.design_references.DepsUnavailable: The design-tool tokens could not be read; try Fetch again
+FAILED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error
+============================== 1 failed in 1.45s ===============================
+```
+
+## Green
+
+Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+
+```
+PASSED <scratch>/voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspace_with_no_saved_tokens_refreshes_with_none_never_an_error
+============================== 1 passed in 1.26s ===============================
+```
+
+```
+============================== 1 passed in 1.21s ===============================
+```
+
+```
+============================== 1 passed in 1.18s ===============================
+```
+
+## Reasons
+
+- **tests_item**: a workspace that saved no tokens (no parameter) gets a worker with no tokens, never the could-not-be-read error.
+- **real_path**: the settings worker's own `_reference_deps` (with `_design_tokens` and `_workspace_tokens`) in the company-context world (moto: SSM, the settings and workspaces tables).
+- **fails_on_break**: with the break above, the test is red at its own check (Red: `_reference_deps` raises `DepsUnavailable` inside the assertion, for a workspace that has simply saved none).
+- **not_tautology**: the expected keys, statuses and audit fields are the test's literals or objects and rows read back from moto, not values the handler computed.
+- **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
+- **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.

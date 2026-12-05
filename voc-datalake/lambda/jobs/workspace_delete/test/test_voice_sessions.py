@@ -176,7 +176,7 @@ def test_a_session_row_is_released_only_by_its_key_and_only_in_a_workspace(world
         with pytest.raises(ValueError, match='not a voice session row key'):
             release_workspace_session(world.projects, refused, project, workspace=SCOPE)
     with pytest.raises(OutOfScopeError):
-        release_workspace_session(world.projects, mine, project, workspace=None)  # type: ignore[arg-type]
+        release_workspace_session(world.projects, mine, project, workspace=None)  # pyright: ignore[reportArgumentType]
     assert (_row(world, claim) is not None, _row(world, mine) is not None) == (True, True)
     assert release_workspace_session(world.projects, mine, project, workspace=SCOPE) is True
     assert release_workspace_session(world.projects, mine, project, workspace=SCOPE) is False

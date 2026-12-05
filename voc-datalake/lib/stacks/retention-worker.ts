@@ -96,7 +96,7 @@
  *     deployment's and each listed workspace's address guard and people index, and erases each person found
  *     (lambda/jobs/retention/participants.py, which runs lambda/shared/participants_erasure.py `erase_person`), so
  *     exactly that erasure's calls, each pinned by `dynamodb:LeadingKeys` to the deployment's and one workspace id's
- *     partitions of its rows (`PARTICIPANT_ACCESS`): the guard's and the person's reads, the person's partition by
+ *     partitions of its rows (retention-participants.ts `PARTICIPANT_ACCESS`): the guard's and the person's reads, the person's partition by
  *     Query, a put of the participant's tombstone and delete record only, the membership and ask-recipient updates of
  *     their own attributes only, the deletes of the guard, the person, its memberships and (in a workspace) the
  *     guard's index row, the batch deletes of its tokens, project links and own rows (BatchWriteItem also allows
@@ -141,8 +141,9 @@ import {
 import { RETENTION_FUNCTION_BASE_NAME } from '../utils/function-names';
 import { PY_LAMBDA_ASSET_EXCLUDES, WORKER_TREE_ASSET_EXCLUDES } from '../utils/lambda-asset-excludes';
 import { pythonLambdaAsset } from '../utils/python-lambda-asset';
-import { grantKeyScopedWrites, keyScopedWriteStatement, type TableWrite } from '../utils/table-write-grants';
+import { grantKeyScopedWrites, keyScopedWriteStatement } from '../utils/table-write-grants';
 import { grantInvokeByName, scheduleWorker, workerRole } from '../utils/worker-lambda';
+import { grantParticipantsAccess } from './retention-participants';
 import {
   grantWorkspaceStatusRead, WORKSPACE_CREATED_AT_ATTRIBUTES, workspaceAttributeReadStatement,
 } from '../utils/workspace-resolution-grants';
@@ -308,54 +309,6 @@ export const WORKSPACE_PRODUCT_DOC_READS = [`ws/${WORKSPACE_ID_PATTERN}/projects
   `ws/${WORKSPACE_ID_PATTERN}/projects/*/product_docs/extracted/*`];
 /** The platform's listing of every workspace in voc-workspaces (lambda/shared/platform_workspaces.py `LISTING_PK`). */
 const WORKSPACE_LISTING_PARTITION = 'WORKSPACES';
-
-/** One statement of the participant erasure on voc-participants: its actions, and the partitions they may name: the
- * deployment's, and the same parts inside one workspace id (`WS#{one id}#…`). */
-interface ParticipantAccess {
-  readonly actions: readonly ('GetItem' | 'Query' | 'ConditionCheckItem' | TableWrite)[];
-  readonly deployment: readonly string[];
-  readonly workspace: readonly string[];
-}
-/**
- * Every call an erasure by email makes on voc-participants (7.72.00, projects 3g2: lambda/jobs/retention/participants.py
- * and lambda/shared/participants_erasure.py `erase_person`, with the stores it calls): the address guard's read
- * (`EMAIL#`), the person's (`PERSON#` / `META`) and its partition's Query; the participant's tombstone and delete
- * record (`AUDIT#tombstone#participant`, `AUDIT#delete`, a workspace's tombstone in the same partition under its own
- * sort key), put only if new; a person's `list_ids`, a list's `member_count` and (the deployment's) an ask
- * recipient's token hash and error; the deletes of the guard, the person's rows and its memberships (`LIST#` /
- * `MEMBER#`), and in a workspace the guard's row in its index (`PARTICIPANTS`), after a condition check of the guard;
- * and the batch deletes of its tokens (`TOKEN#`, the deployment's only: a workspace person has none), its project links
- * (`PROJECT#` / `PERSON#`) and its own rows. The reads share one statement (a Query of a guard's partition, or a
- * condition check of a person's, reaches only what the GetItem already reads), so the role's inline policy stays under
- * its size quota. lambda/jobs/retention/test/test_participant_erasure.py records every call the job sends against this
- * list.
- */
-const PARTICIPANT_ACCESS: readonly ParticipantAccess[] = [
-  { actions: ['GetItem', 'Query', 'ConditionCheckItem'], deployment: ['EMAIL#*', 'PERSON#*'], workspace: ['EMAIL#*', 'PERSON#*'] },
-  { actions: ['PutItem'], deployment: ['AUDIT#tombstone#participant', 'AUDIT#delete'], workspace: [] },
-  { actions: ['UpdateItem'], deployment: ['PERSON#*', 'LIST#*', 'ASK#*'], workspace: ['PERSON#*', 'LIST#*'] },
-  { actions: ['DeleteItem'], deployment: ['EMAIL#*', 'PERSON#*', 'LIST#*'], workspace: ['EMAIL#*', 'PERSON#*', 'LIST#*', 'PARTICIPANTS'] },
-  { actions: ['BatchWriteItem'], deployment: ['TOKEN#*', 'PROJECT#*', 'PERSON#*'], workspace: ['PROJECT#*', 'PERSON#*'] },
-];
-/** What the participant erasure's UpdateItems name (`dynamodb:Attributes`, the key included): a person's lists, a
- * list's count, an ask recipient's token hash and error code. */
-const PARTICIPANT_UPDATE_ATTRIBUTES = ['pk', 'sk', 'list_ids', 'member_count', 'response_token_hash', 'error'];
-/** An erasure by email's removal of an ask's sender's address (lambda/jobs/retention/participants.py `_clear_sender`):
- * an update of an ask's rows (`ASK#*`) naming that attribute alone, nothing returned, in a statement of its own, so no
- * person or list row can be given one (IAM cannot tell a REMOVE from a SET). */
-const PARTICIPANT_ASK_SENDER_PARTITIONS = ['ASK#*'];
-const PARTICIPANT_ASK_SENDER_ATTRIBUTES = ['pk', 'sk', 'created_by_email'];
-/** The participants' people index (core-stack.ts `gsi1`, lambda/shared/indexes.py `PARTICIPANTS_LISTING_INDEX`) and its
- * partitions the erasure reads in each scope (`PEOPLE`, `WS#{one id}#PEOPLE`, the lower-cased address the sort key): a
- * person whose erasure was cut after its guard went is still found. */
-const PARTICIPANT_PEOPLE_INDEX = 'gsi1';
-const PARTICIPANT_PEOPLE_INDEX_PARTITIONS = ['PEOPLE', `WS#${WORKSPACE_ID_PATTERN}#PEOPLE`];
-const PARTICIPANT_PEOPLE_INDEX_ATTRIBUTES = ['pk', 'gsi1pk', 'gsi1sk'];
-/** The asks' listing on the same index (`ASKS`, lambda/shared/participants_asks.py `ASKS_PARTITION`): the deployment's
- * erasure by email reads each ask's key and its sender's address, and removes an erased sender's
- * (lambda/jobs/retention/participants.py `_asks_page`); the index's keys too (the listing's last key, its next start). */
-const PARTICIPANT_ASKS_LISTING_PARTITIONS = ['ASKS'];
-const PARTICIPANT_ASKS_LISTING_ATTRIBUTES = ['pk', 'sk', 'gsi1pk', 'gsi1sk', 'created_by_email'];
 
 /**
  * With -c engineeringAgents=true (7.84.00, projects 3g3-b): the engineering rows an erasure reaches, each key and
@@ -610,71 +563,6 @@ function grantFeedbackIndexReads(reads: iam.ManagedPolicy, feedbackTable: dynamo
       } }));
   }
   reads.addStatements(workspaceAttributeReadStatement(workspacesTable, WORKSPACE_CREATED_AT_ATTRIBUTES));
-}
-
-/**
- * voc-participants for the worker (7.72.00): one statement per entry of `PARTICIPANT_ACCESS`, each on the table only
- * and pinned to its partitions; the UpdateItem also to `PARTICIPANT_UPDATE_ATTRIBUTES`, asking for no returned values;
- * the reads in the walks' policy, every write in the role's own; and the people index's Query, of the deployment's
- * and one workspace id's `PEOPLE` partitions only (`PARTICIPANT_PEOPLE_INDEX_PARTITIONS`), in the walks' policy, and
- * of the asks' listing (`PARTICIPANT_ASKS_LISTING_PARTITIONS`), in the reads policy (the walks' has no room: each
- * pinned by processing-stack-retention.test.ts and lib/customer-data-deletes.test.ts).
- */
-function grantParticipantsAccess(role: iam.Role, walks: iam.ManagedPolicy, reads: iam.ManagedPolicy,
-  participantsTable: dynamodb.ITable): void {
-  const writes = new Set<string>(['PutItem', 'UpdateItem', 'DeleteItem', 'BatchWriteItem']);
-  walks.addStatements(new iam.PolicyStatement({
-    sid: 'QueryParticipantPeopleIndex',
-    actions: ['dynamodb:Query'],
-    resources: [`${participantsTable.tableArn}/index/${PARTICIPANT_PEOPLE_INDEX}`],
-    conditions: {
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': PARTICIPANT_PEOPLE_INDEX_PARTITIONS },
-      // The key it reads and the index's keys it queries by, nothing else of a person (participants.py `_indexed`
-      // names them, Select included): a Query naming no attribute would otherwise read whole rows.
-      'ForAllValues:StringEquals': { 'dynamodb:Attributes': PARTICIPANT_PEOPLE_INDEX_ATTRIBUTES },
-      StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
-    },
-  }));
-  // The asks' listing: each ask's key and its sender's address alone, SPECIFIC_ATTRIBUTES required (participants.py
-  // `_asks_page`): never an ask's subject, message or recipients. In the reads policy: the walks' has no room left.
-  reads.addStatements(new iam.PolicyStatement({
-    sid: 'QueryParticipantAsksListing',
-    actions: ['dynamodb:Query'],
-    resources: [`${participantsTable.tableArn}/index/${PARTICIPANT_PEOPLE_INDEX}`],
-    conditions: {
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': PARTICIPANT_ASKS_LISTING_PARTITIONS },
-      'ForAllValues:StringEquals': { 'dynamodb:Attributes': PARTICIPANT_ASKS_LISTING_ATTRIBUTES },
-      StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
-    },
-  }));
-  // A workspace person's tombstone is put by the workspace layer (shared/ws_repo.py `put_new_tombstone`), which asks
-  // for the row already there when the key is taken (`ReturnValuesOnConditionCheckFailure` `ALL_OLD`): that read of
-  // the participant's own tombstone is granted, GetItem of `AUDIT#tombstone#participant` only.
-  walks.addStatements(new iam.PolicyStatement({
-    sid: 'GetParticipantTombstones',
-    actions: ['dynamodb:GetItem'],
-    resources: [participantsTable.tableArn],
-    conditions: { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['AUDIT#tombstone#participant'] } },
-  }));
-  for (const { actions, deployment, workspace } of PARTICIPANT_ACCESS) {
-    const partitions = [...deployment, ...workspace.map((part) => `WS#${WORKSPACE_ID_PATTERN}#${part}`)];
-    const written = actions.filter((action): action is TableWrite => writes.has(action));
-    if (written.length === 0) {
-      walks.addStatements(new iam.PolicyStatement({
-        actions: actions.map((action) => `dynamodb:${action}`),
-        resources: [participantsTable.tableArn],
-        conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': partitions } },
-      }));
-    } else if (written.includes('UpdateItem')) {
-      // An update that deletes and puts nothing: in the reads policy (7.84.00), the role's own policy keeping its size.
-      reads.addStatements(keyScopedWriteStatement(participantsTable, written, partitions, PARTICIPANT_UPDATE_ATTRIBUTES,
-        { noReturnValues: true }));
-    } else {
-      grantKeyScopedWrites(participantsTable, role, written, partitions);
-    }
-  }
-  reads.addStatements(keyScopedWriteStatement(participantsTable, ['UpdateItem'], PARTICIPANT_ASK_SENDER_PARTITIONS,
-    PARTICIPANT_ASK_SENDER_ATTRIBUTES, { noReturnValues: true }));
 }
 
 /** The worker; the caller wires its erasure-end notices (lib/utils/realtime.ts). */

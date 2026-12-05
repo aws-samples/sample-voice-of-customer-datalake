@@ -1,12 +1,12 @@
 ---
 item: 7.300.00
 test: voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_member_reads_the_workspaces_own_company_context
-digest: 933b9d3e7836f36a0184405751d51c351c1380e279a3e88e99f1c050fef5070c
+digest: cea812a05c9e8f78074059d9aef070922244b6c190efc487206cd034a89502dc
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: 7659a4429
-tree: a0e6dfca67d4bc1cda5f1a13990eca228ff5d2a6
+sha: c92ac348a
+tree: f9877e613d9b0839a347874122bdcdf655a64535
 checks:
   tests_item: true
   real_path: true
@@ -46,7 +46,7 @@ The company context's read ignores the request's workspace and reads the deploym
 ```diff
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -1367,3 +1367,3 @@
+@@ -1350,3 +1350,3 @@
      table = _configured_table()
 -    return scoped_company_context(company_context.get_company_context(table, workspace=scope.workspace),
 +    return scoped_company_context(company_context.get_company_context(table, workspace=None),
@@ -57,14 +57,14 @@ The company context's read ignores the request's workspace and reads the deploym
 
 ```
 ____________ test_a_member_reads_the_workspaces_own_company_context ____________
-<scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:135: in test_a_member_reads_the_workspaces_own_company_context
+<scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:127: in test_a_member_reads_the_workspaces_own_company_context
     assert body['vision'] == f'{A_MARK} vision'
 E   AssertionError: assert 'before_workspaces vision' == 'alderbrook vision'
 E     
 E     - alderbrook vision
 E     + before_workspaces vision
 FAILED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_member_reads_the_workspaces_own_company_context
-============================== 1 failed in 0.98s ===============================
+============================== 1 failed in 1.15s ===============================
 ```
 
 ## Green
@@ -73,15 +73,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_member_reads_the_workspaces_own_company_context
-============================== 1 passed in 0.76s ===============================
+============================== 1 passed in 0.98s ===============================
 ```
 
 ```
-============================== 1 passed in 0.75s ===============================
+============================== 1 passed in 0.96s ===============================
 ```
 
 ```
-============================== 1 passed in 1.10s ===============================
+============================== 1 passed in 0.94s ===============================
 ```
 
 ## Reasons
@@ -93,4 +93,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:
   names its scope) or rows read back from the tables, not values the handler computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree a0e6dfca at 7659a4429 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree f9877e61 at c92ac348a (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

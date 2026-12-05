@@ -74,7 +74,8 @@ ADDRESS: Final = 'partner.contact@example.com'
 TYPED: Final = '  Partner.Contact@Example.COM '
 OTHER: Final = 'other.contact@example.com'
 SECOND_JOB: Final = 'er_00000000c0df'
-RETENTION_WORKER: Final = Path(__file__).resolve().parents[4] / 'lib' / 'stacks' / 'retention-worker.ts'
+#: voc-retention's grants on voc-participants (split out of retention-worker.ts at 7.327.00's landing).
+RETENTION_WORKER: Final = Path(__file__).resolve().parents[4] / 'lib' / 'stacks' / 'retention-participants.ts'
 NOW: Final = datetime(2026, 11, 16, 9, 0, tzinfo=UTC)
 #: The asks' counter (shared/retention.py ``ASK_SENDER_COUNTER``), by its name: the job and audit rows' field.
 ASK_SENDER_COUNTER: Final = 'ask_senders_cleared'
@@ -413,19 +414,8 @@ class TestTheAsksSenders:
         """Its IAM statement holds it to SPECIFIC_ATTRIBUTES of the keys and the sender's address: the request says
         so, a page of ``ASK_PAGE``."""
         _ask(people, OTHER)
-        seen: list[dict[str, Any]] = []
-
-        def record(model: Any, params: dict[str, Any], **_kwargs: Any) -> None:
-            body = json.loads(params.get('body') or b'{}')
-            if model.name == 'Query' and body.get('IndexName'):
-                seen.append(body)
-
-        events = people.meta.client.meta.events
-        events.register('before-call.dynamodb', record)
-        try:
+        with index_queries(people) as seen:
             following = participants.ParticipantEraser(_run(), _tables(aws, people), ADDRESS).step(dict(_PEOPLE_DONE))
-        finally:
-            events.unregister('before-call.dynamodb', record)
 
         assert following is not None
         assert following['asks_done'] is True
@@ -434,10 +424,7 @@ class TestTheAsksSenders:
             'SPECIFIC_ATTRIBUTES', participants.ASK_PAGE, 'ASKS')
         names = body['ExpressionAttributeNames']
         assert {names[name] for name in body['ProjectionExpression'].split(', ')} == {'pk', 'sk', 'created_by_email'}
-        granted = re.search(r'const PARTICIPANT_ASKS_LISTING_ATTRIBUTES = \[([^\]]*)\]',
-                            RETENTION_WORKER.read_text(encoding='utf-8'))
-        assert granted is not None
-        assert set(names.values()) <= set(re.findall(r"'([^']+)'", granted.group(1)))
+        assert set(names.values()) <= _granted_list('PARTICIPANT_ASKS_LISTING_ATTRIBUTES')
 
 
 class TestARetryFinishesBySavedIds:
@@ -1149,28 +1136,14 @@ class TestAcrossScopes:
 
     def test_the_index_query_names_what_it_reads(self, aws, people):
         """Its IAM statement holds it to SPECIFIC_ATTRIBUTES of its projection: the request says so."""
-        seen: list[dict[str, Any]] = []
-
-        def record(model: Any, params: dict[str, Any], **_kwargs: Any) -> None:
-            body = json.loads(params.get('body') or b'{}')
-            if model.name == 'Query' and body.get('IndexName'):
-                seen.append(body)
-
-        events = people.meta.client.meta.events
-        events.register('before-call.dynamodb', record)
-        try:
+        with index_queries(people) as seen:
             participants.ParticipantEraser(_run(), _tables(aws, people), ADDRESS)._people(B)
-        finally:
-            events.unregister('before-call.dynamodb', record)
 
         [body] = seen
         assert body['Select'] == 'SPECIFIC_ATTRIBUTES'
         names = body['ExpressionAttributeNames']
         assert {names[name] for name in body['ProjectionExpression'].split(', ')} == {'pk'}
-        granted = re.search(r'const PARTICIPANT_PEOPLE_INDEX_ATTRIBUTES = \[([^\]]*)\]',
-                            RETENTION_WORKER.read_text(encoding='utf-8'))
-        assert granted is not None
-        assert set(names.values()) <= set(re.findall(r"'([^']+)'", granted.group(1))) == {'pk', 'gsi1pk', 'gsi1sk'}
+        assert set(names.values()) <= _granted_list('PARTICIPANT_PEOPLE_INDEX_ATTRIBUTES') == {'pk', 'gsi1pk', 'gsi1sk'}
 
     def test_a_malformed_workspace_saved_row_is_counted_and_skipped(self, aws, people, worker_context):
         ids = _seed(aws, people)
@@ -1428,6 +1401,42 @@ def _value(typed: Mapping[str, Any]) -> str:
 
 
 @contextmanager
+def index_queries(people: Any) -> Generator[list[dict[str, Any]]]:
+    """Every index Query the block sends on ``people``'s client, as its wire request body."""
+    seen: list[dict[str, Any]] = []
+
+    def record(model: Any, params: dict[str, Any], **_kwargs: Any) -> None:
+        body = json.loads(params.get('body') or b'{}')
+        if model.name == 'Query' and body.get('IndexName'):
+            seen.append(body)
+
+    events = people.meta.client.meta.events
+    events.register('before-call.dynamodb', record)
+    try:
+        yield seen
+    finally:
+        events.unregister('before-call.dynamodb', record)
+
+
+def _granted_list(name: str) -> set[str]:
+    """The strings of the grants' list constant ``name`` (``const NAME = [...]``), as the stack declares them."""
+    found = re.search(rf'const {name} = \[([^\]]*)\]', RETENTION_WORKER.read_text(encoding='utf-8'))
+    assert found is not None, name
+    return set(re.findall(r"'([^']+)'", found.group(1)))
+
+
+def _participants_update(body: dict[str, Any], keys: dict[str, Any]) -> tuple[str, str, list[str]]:
+    """An UpdateItem on voc-participants as ``recorded_calls`` records it: the attributes it names. The sender's
+    address has a statement of its own (an ask's rows, a REMOVE): kept apart here."""
+    names = _update_names(body)
+    sender = 'created_by_email' in names
+    if sender:
+        assert _value(keys['pk']).startswith('ASK#'), keys
+        assert str(body['UpdateExpression']).startswith('REMOVE '), body['UpdateExpression']
+    return ('UpdateAskSender' if sender else 'UpdateAttributes', body['TableName'], names)
+
+
+@contextmanager
 def recorded_calls(aws, *clients: Any) -> Generator[list[tuple[str, str, list[str]]]]:
     """Every call the job sends, as ``(IAM action, table, partition keys)``, from the wire request (the handler's
     resource shares this client; ``clients``: any other the job sends through, 7.84.00's low-level one): a
@@ -1460,13 +1469,7 @@ def recorded_calls(aws, *clients: Any) -> Generator[list[tuple[str, str, list[st
             keys = body.get('Key') or body.get('Item')
             seen.append((operation, body['TableName'], [_value(keys['pk'])]))
             if operation == 'UpdateItem' and body['TableName'] == PARTICIPANTS_TABLE:
-                names = _update_names(body)
-                # The sender's address has a statement of its own (an ask's rows, a REMOVE): kept apart here.
-                sender = 'created_by_email' in names
-                if sender:
-                    assert _value(keys['pk']).startswith('ASK#'), keys
-                    assert str(body['UpdateExpression']).startswith('REMOVE '), body['UpdateExpression']
-                seen.append(('UpdateAskSender' if sender else 'UpdateAttributes', body['TableName'], names))
+                seen.append(_participants_update(body, keys))
         else:
             seen.append((operation, str(body.get('TableName')), []))
 

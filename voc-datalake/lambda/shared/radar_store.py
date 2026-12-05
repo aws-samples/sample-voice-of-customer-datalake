@@ -42,6 +42,7 @@ from botocore.exceptions import ClientError
 from shared import dynamo_paging
 from shared.aws import CONDITION_FAILED, TRANSACTION_CONFLICT, cancellation_codes, is_conditional_check_failure
 from shared.feedback import DATE_BASIS_REVIEW, basis_date
+from shared.participants_tables import transact
 from shared.radar_keys import owned_row
 from shared.radar_reads import SortRange, partition_query
 from shared.scoped_keys import scoped_pk
@@ -188,15 +189,6 @@ def _name_partitions(view: Any, workspace: WorkspaceScope, actions: list[dict[st
         view.put_item(owned_row(workspace, partition))
 
 
-def _send(table: Any, actions: list[dict[str, Any]], workspace: WorkspaceScope | None) -> None:
-    """One ``TransactWriteItems``: the deployment's on the table itself, a workspace's through its view."""
-    if workspace is None:
-        named = [{kind: {'TableName': table.name, **body} for kind, body in action.items()} for action in actions]
-        table.meta.client.transact_write_items(TransactItems=named)
-        return
-    ws_table(workspace, table).transact_write_items(actions)
-
-
 def store_item(table: Any, brand: str, stored: Mapping[str, Any], *, workspace: WorkspaceScope | None) -> bool:
     """Write one radar review with its marker and counters in ``workspace``'s Radar (the deployment's without one;
     each of a workspace's partitions named in its owner list first); False when it was already stored.
@@ -211,7 +203,8 @@ def store_item(table: Any, brand: str, stored: Mapping[str, Any], *, workspace: 
         _name_partitions(ws_table(workspace, table), workspace, actions)
     for attempt in range(1, TRANSACT_ATTEMPTS + 1):
         try:
-            _send(table, actions, workspace)
+            # (one TransactWriteItems: the deployment's on the table itself, a workspace's through its view)
+            transact(table, actions, workspace=workspace)
         except ClientError as e:
             if _marker_existed(e):
                 return False

@@ -51,6 +51,7 @@ from shared.company_context import my_context_key
 from shared.company_personas import COMPANY_PERSONAS_CONTAINER
 from shared.conversations import conversation_partition
 from shared.dimension_config import allowed_values, load_dimensions_config
+from shared.dynamo_paging import KEYS_ONLY
 from shared.earliest_date import EARLIEST_DATE_ATTRIBUTE, earliest_date_key, meta_partition, parse_iso_date
 from shared.engagement_config import PARTICIPANTS_TABLE_ENV
 from shared.erasure_jobs import WORKSPACE_LOCK_SK
@@ -334,11 +335,6 @@ def unthrottled[T](call: Callable[[], T]) -> T:
 
 # ── Table calls, each on a parameter annotated as the layer's view (shared/test/test_ws_raw_access.py) ──────────
 
-#: A Query that reads each row's key alone: the conversations (never a message, a title or ``first_at``; the delete
-#: role's Query on voc-conversations requires it, lib/stacks/workspace-delete-worker.ts), the projects' rows and a
-#: memory's events, which are only deleted.
-KEYS_ONLY: Final = {'Select': 'SPECIFIC_ATTRIBUTES', 'ProjectionExpression': '#pk, #sk',
-                    'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk'}}
 
 def _remove(table_view: WorkspaceTable, keys: Iterable[Mapping[str, Any]]) -> int:
     checked = list(keys)

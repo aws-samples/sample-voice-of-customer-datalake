@@ -5,6 +5,7 @@ pins the gate's own contract: fail closed on a missing subject, never answer
 "missing" or "allowed" on a failed read, and refuse with the HTTP contract's
 404 (no view) / 403 (view but not the level).
 """
+from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -224,7 +225,7 @@ def _stopped(status: str = 'deleting', scope: bool = True) -> dict:
             'visibility': 'private', 'owner_sub': OWNER, 'members': {EDITOR: {'role': 'editor'}}}
 
 
-def _resume(meta: dict, subject: str, role: str, *, reach: bool = True, **elevation: object):
+def _resume(meta: dict, subject: str, role: str, *, reach: bool = True, **elevation: Any):
     """The project delete's gate (``manage``, ``reach_a_stopped_delete``) in workspace ``WS_ID`` for ``subject``."""
     from shared.project_access import WorkspaceMembership
     from shared.ws_repo import WorkspaceScope

@@ -11,8 +11,9 @@ from typing import Any
 import pytest
 from engagement_fixtures import engagement_world, ok, run_send_job
 
-ASK = {'subject': 'Your opinion', 'message': 'Tell us more.', 'link': {'kind': 'form', 'form_id': 'form-1'}}
-EMAILS = ('ana@example.com', 'ben@example.com', 'cy@example.com')
+#: The ask, and the three people it is sent to (one email each, the first before the erasure).
+ASK = {'subject': 'Still sending', 'message': 'One question.', 'link': {'kind': 'form', 'form_id': 'form-1'}}
+EMAILS = tuple(f'{name}@example.com' for name in ('dee', 'eli', 'fay'))
 
 
 @pytest.fixture

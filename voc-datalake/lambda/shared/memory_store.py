@@ -66,7 +66,7 @@ from shared.dynamo_paging import query_all
 from shared.dynamo_values import item_key, plain
 from shared.embeddings import EMBED_DIMENSIONS, embed_text
 from shared.exceptions import ValidationError
-from shared.indexes import MEMORY_BY_STATUS_INDEX
+from shared.indexes import GSI1_PAGE_KEYS, MEMORY_BY_STATUS_INDEX
 from shared.ingest_tables import table_view
 from shared.logging import logger
 from shared.scope_names import HiddenNames
@@ -949,7 +949,7 @@ def related_live(table, statement: str, *, caller_sub: str | None, limit: int = 
 
 # ── Listing, counts, merge ───────────────────────────────────────────────────
 LIST_ATTRIBUTES: Final = (*_PUBLIC_FIELDS, 'pk', 'sk', 'sources', 'gsi1pk', 'gsi1sk')
-COMPANY_PAGE_KEYS: Final = frozenset({'pk', 'sk', 'gsi1pk', 'gsi1sk'})
+COMPANY_PAGE_KEYS: Final = GSI1_PAGE_KEYS
 MAX_MERGE: Final = 10
 
 
