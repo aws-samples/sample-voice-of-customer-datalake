@@ -88,4 +88,7 @@ export const MOCK_SPEC_NAMES: readonly string[] = [
   'connect-pin-workspace',
   // 7.272.00: the owner's request from a workspace that shares the deployment's data gets no plan card (mock only).
   'assistant-workspace-plan',
+  // 7.309.00's first run on a deployment born on workspaces (the mock's `required` switch; no deployed stack is born
+  // on workspaces yet, so mock only).
+  'workspace-first-run',
 ]

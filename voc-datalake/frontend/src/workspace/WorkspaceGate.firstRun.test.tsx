@@ -180,7 +180,7 @@ describe('a 409 workspace_required outside a workspace', () => {
     expect([screen.queryByText(/^Projects page/), askedForProjects()]).toStrictEqual([null, true])
   })
 
-  it('says the caller\'s workspaces could not be loaded, not that a workspace cannot open, when their list failed too', async () => {
+  it('says the caller\'s workspaces could not be loaded, not that a workspace cannot open, when their list could not be read either', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     routeFetchApi({
       'GET /me/workspaces': () => { throw new ApiError(403, 'Forbidden') },

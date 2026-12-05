@@ -18,6 +18,54 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.330.00] - 2026-12-05
+
+Tests only: **7.309.00's first run, end to end on the dev mock.** The dev mock can answer as a deployment born on
+workspaces, and a mock e2e drives the web app's first run through the real UI. Why: 7.309.00's e2e layer is closed
+only by an owner-approved gap (docs/test-verdicts/7.309.00/owner-gap.md, until 2026-12-18), since no deployed stack is
+born on workspaces; the evaluator's note was that a mock e2e could reach the first run if the dev mock answered
+`workspaces_required`. No product code changes; the default mock answers exactly as before.
+
+### Tests
+
+- **The dev mock born on workspaces** (`voc-datalake/frontend/mock-workspaces.js`, the existing dev switch):
+  `PUT /__mock/workspaces {"enabled": true, "required": true}` keeps the two fictional workspaces with the caller a
+  member of neither, `GET /me/workspaces` says `workspaces_required: true`, `/projects` (the list and the create)
+  naming no workspace answers the server's 409 `workspace_required` (projects_handler.py `_request_scope_of`), and a
+  workspace's own projects answer inside it. `"empty": true`: no workspace at all yet; `"platformAdmin": false`: no
+  platform admin to these routes (403 on `/platform`, no entry); `"required": "refusal"`: only the 409 says so, the
+  list does not. Off, or without `required`, nothing changes. `scripts/mock-workspaces.test.mjs` pins it (7 new
+  cases, 37 in all, the default's exact answer among them).
+- **`e2e/tests/workspace-first-run.spec.ts`** (new, in `MOCK_SPEC_NAMES`; 4 cases, one per state, through roles and
+  labels): (1) a platform admin in none of the workspaces gets "Choose a workspace or create one" with Enter for both
+  and no navigation, and Enter on Juniper Trail Co. is a full page load into `/workspace/juniper/`, the header naming it
+  as Admin and every call naming juniper; (2) with none at all, "Create your first workspace" with the form open: the
+  create enters `field-team`, its admin, every call naming it; (3) anyone else, signed in as a member of `users` only
+  (a fake app pool in `/config.json`, Cognito's refresh answered in the browser as `board.spec.ts` does, since a DEV
+  build without Cognito is a platform admin's session), reads "You don't belong to a workspace yet" at three addresses,
+  Sign out alone, no navigation and no projects request; (4) a list that does not say so: the Projects page's
+  `GET /projects` answers the 409 and the gate shows the choice instead of a refused page. Red first: with the gate's
+  first-run branch reverted (gateDecision.ts's `required` ignored, in a scratch copy) all four fail at their own
+  assertion, the app opened without a workspace; green with 7.309.00's gate.
+- `src/workspace/WorkspaceGate.firstRun.test.tsx`: the case of a failed list is retitled "… when their list could not
+  be read either" (the reviewer's words), its registry entry with it. The registry's digest is the whole test
+  file's, so the retitle moves it: the file's nine accepted cases (7.309.00, voc-eval/227) need evaluating again,
+  as any edit of the file would.
+- `e2e/README.md` and `e2e/COVERAGE.md` name the spec and the mock's new switch fields.
+
+### Tenet check
+
+- **6 (build it as if it is already a service)** advanced: the rule that a deployment born on workspaces opens no page
+  outside one is now held by a browser test of the real gate, not by component tests alone; nothing in the product
+  moves. **D8 (each workspace is its own boundary)**: the specs prove a caller with no workspace reaches no page and
+  sends no projects request, and that Enter and a create land inside the one workspace, every call naming it.
+  **4 (headless by design)**: unchanged; the 409 the mock answers is the server's own refusal, which every client
+  gets. 1-3, 5, 7 and D1-D7 untouched. **What it is not:** not the live check (the first deploy of a stack made with
+  -c workspacesNative=true still owes it), not a change to the gate or the server, and not a model of every projects
+  route's refusal (the mock refuses `/projects` itself, the routes the gate needs). Nor does it lift 7.309.00's
+  live-only exemption or its owner gap (expiring 2026-12-18): both stand until an evaluator has accepted these
+  four cases and decides what they close.
+
 ## [7.329.00] - 2026-12-05
 
 7.292.00's follow-ups, no behaviour change: a list that names no maker fails closed, an ask's lists are read as every

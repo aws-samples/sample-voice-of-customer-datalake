@@ -10,6 +10,8 @@
  * per workspace for its admins) and the deployment's brand and default model without the header (mock-server.js).
  * The current workspace's rename (its admins; the name trimmed, 1 to 80 characters, no control character) and its
  * delete (mock-workspace-delete.js: the slug typed exactly, a legal basis, no export running; then the one 404).
+ * A deployment born on workspaces (`required`, 7.309.00's first run): the list says so, the caller is in none, the
+ * projects list and create naming none answer the 409, `empty` and `platformAdmin: false`, and the default once off.
  *
  * Run: node --test scripts/mock-workspaces.test.mjs
  */
@@ -297,6 +299,82 @@ describe('mock workspaces', () => {
 
     it('restores the default when switched off', async () => {
       await call('PUT', '/__mock/workspaces', { enabled: false })
+      assert.equal((await call('GET', '/platform/workspaces'))[0], 200)
+    })
+  })
+
+  // A deployment born on workspaces, the projects' switch on (7.309.00; e2e/tests/workspace-first-run.spec.ts).
+  describe('required: a deployment born on workspaces', () => {
+    const born = (fields) => call('PUT', '/__mock/workspaces', { enabled: true, required: true, ...fields })
+    const REQUIRED = 'Projects are kept in workspaces on this deployment: open a workspace first.'
+    const REFUSED = [409, { success: false, error: REQUIRED, code: 'workspace_required' }]
+    /** The platform's workspaces by slug, as a platform admin lists them. */
+    async function platform() {
+      const [, { workspaces }] = await call('GET', '/platform/workspaces')
+      return Object.fromEntries(workspaces.map((workspace) => [workspace.slug, workspace]))
+    }
+    after(async () => { await call('PUT', '/__mock/workspaces', { enabled: false }) })
+
+    it('says a workspace is required, the caller in none; a platform admin lists both and enters one', async () => {
+      assert.deepEqual(await born({}), [200, { enabled: true }])
+      assert.deepEqual(await call('GET', '/me/workspaces'), [200, { workspaces: [], workspaces_required: true }])
+      const { acme, juniper } = await platform()
+      assert.ok(acme !== undefined && juniper !== undefined)
+      const [status, body] = await current(juniper.id)
+      assert.deepEqual([status, body.workspace.role, body.workspace.platform_admin], [200, 'admin', true])
+    })
+
+    it('refuses the projects list and create naming no workspace (409); a workspace gets its own', async () => {
+      await born({})
+      assert.deepEqual(await call('GET', '/projects'), REFUSED)
+      assert.deepEqual(await call('POST', '/projects', { name: 'Trail maps' }), REFUSED)
+      const { juniper } = await platform()
+      const [status, body] = await inWorkspace(juniper.id, 'GET', '/projects')
+      assert.deepEqual([status, body.projects.map(({ project_id: id }) => id)], [200, ['proj_juniper_maps']])
+    })
+
+    it('has no workspace at all with empty; the first create makes the caller its admin', async () => {
+      await born({ empty: true })
+      assert.deepEqual(await call('GET', '/platform/workspaces'), [200, { workspaces: [], next_cursor: null }])
+      const [created, body] = await call('POST', '/platform/workspaces', { name: 'Field Team', slug: 'field-team' })
+      assert.deepEqual([created, body.workspace.role], [201, 'admin'])
+      const [, listed] = await call('GET', '/me/workspaces')
+      assert.deepEqual([listed.workspaces.map(({ slug, role }) => [slug, role]), listed.workspaces_required],
+        [[['field-team', 'admin']], true])
+    })
+
+    it('with platformAdmin false refuses the platform routes and every entry (the one 404)', async () => {
+      await born({})
+      const { juniper } = await platform()
+      await born({ platformAdmin: false })
+      assert.equal((await call('GET', '/platform/workspaces'))[0], 403)
+      assert.deepEqual(await current(juniper.id), [404, { success: false, error: 'Workspace not found' }])
+      assert.deepEqual(await call('GET', '/me/workspaces'), [200, { workspaces: [], workspaces_required: true }])
+    })
+
+    it('with required "refusal" says it only by the 409: the list does not', async () => {
+      await born({ required: 'refusal' })
+      assert.deepEqual(await call('GET', '/me/workspaces'), [200, { workspaces: [] }])
+      assert.deepEqual(await call('GET', '/projects'), REFUSED)
+    })
+
+    it('refuses fields it cannot take', async () => {
+      const refused = [
+        { enabled: true, required: 'yes' }, { enabled: false, required: true },
+        { enabled: true, required: true, member: 'acme' }, { enabled: true, empty: true },
+        { enabled: true, platformAdmin: false },
+        { enabled: true, required: true, empty: 'no' }, { enabled: true, required: true, platformAdmin: 'no' },
+      ]
+      for (const body of refused) {
+        assert.equal((await call('PUT', '/__mock/workspaces', body))[0], 400, JSON.stringify(body))
+      }
+    })
+
+    it('restores the default when switched off: no workspace, no word of one, the projects answered', async () => {
+      await born({ platformAdmin: false })
+      await call('PUT', '/__mock/workspaces', { enabled: false })
+      assert.deepEqual(await call('GET', '/me/workspaces'), [200, { workspaces: [] }])
+      assert.equal((await call('GET', '/projects'))[0], 200)
       assert.equal((await call('GET', '/platform/workspaces'))[0], 200)
     })
   })

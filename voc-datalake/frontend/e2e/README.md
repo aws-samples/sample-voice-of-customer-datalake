@@ -163,6 +163,19 @@ run). It is also validate.sh's `e2e: dev mock` step (lane `e2e`, group `e2e-mock
 
 `cross-workspace.spec.ts` (6.14.00) runs ONLY there too: it turns on the switch with the caller a member of acme only (`PUT /__mock/workspaces {"enabled": true, "member": "acme"}`, which also makes the caller no platform admin to the workspace routes; off again afterwards) and checks that the address `/workspace/juniper/members` shows "Workspace not found" with acme as a link and no app. The API's side of the same rule, route by route, is `lambda/api/test/test_cross_workspace_routes.py`.
 
+`workspace-first-run.spec.ts` (7.309.00's first run) runs ONLY there too: no deployed stack is born on workspaces yet.
+Each of its four parts sets the mock's switch as such a deployment (`PUT /__mock/workspaces {"enabled": true,
+"required": true}`: `GET /me/workspaces` says `workspaces_required: true`, the caller is a member of neither workspace,
+and `/projects` naming no workspace answers the 409 `workspace_required`), and turns it off again afterwards. A platform
+admin from `/projects` gets "Choose a workspace or create one" with Enter for both, and Enter on Juniper Trail Co. lands
+on `/workspace/juniper/` with juniper's id in every call; with `"empty": true` "Create your first workspace" creates
+`field-team` through its form and lands inside it; with `"platformAdmin": false` a member of `users` only reads "You
+don't belong to a workspace yet" at `/projects`, `/dashboard` and `/admin/workspaces/all`, with Sign out alone and no
+projects request; with `"required": "refusal"` (the list does not say so) the Projects page's `GET /projects` is
+refused and the gate shows the choice. The member's session is not the mock's: a DEV build without Cognito is a
+platform admin's, so that part serves `/config.json` with a fake app pool and answers Cognito's token refresh in the
+browser with an unsigned token of the `users` group (as `board.spec.ts` answers its sign-up); nothing reaches AWS.
+
 `setup-guide-reviews.spec.ts` (the KB-1 P3) runs ONLY there, with Vite started with `VITE_ENABLE_ENGINEERING=true` (the command above and the repo root's `scripts/dev-with-mock.mjs` set it; without it the guide is not available and the spec FAILS, "engineering mock not enabled", never skips): `/agents/setup` shows Understand the repository and Tenets done, "x of 6 steps done" and no "Arrives in"; the Tenets step's accepted v1 reads "Decided by Demo Admin" and the pack's approved v1 "Approved by Demo Admin", never the mock admin's sub (the routes answer the name beside the sub, read at answer time and never stored).
 
 `csv-dataset-update.spec.ts` (issue #411, [docs/csv-import.md](../../../docs/csv-import.md)) runs ONLY there: a CSV upload under a dataset name is previewed and imported, then the corrected file is previewed (one row to update, its before / after text) and confirmed with `apply_updates`; the API refuses an unconfirmed change (409) and `GET /feedback` holds the corrected text once. On a deployment it would write feedback, which has no delete route.

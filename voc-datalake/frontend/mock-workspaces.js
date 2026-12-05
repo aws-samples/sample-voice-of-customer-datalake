@@ -33,6 +33,14 @@
 // `{"enabled":true,"member":"acme"}`: the same two workspaces, but the caller is a member of acme only and these
 // routes treat them as no platform admin (no entry, and 403 on /platform), so juniper answers the one 404
 // (e2e/tests/cross-workspace.spec.ts).
+// `{"enabled":true,"required":true}` (7.309.00's first run; e2e/tests/workspace-first-run.spec.ts): a deployment
+// born on workspaces, the projects' switch on. The same two workspaces with the caller a member of neither;
+// `GET /me/workspaces` says `workspaces_required: true`, and `/projects` (the list and the create; the modules
+// before this one serve the routes under it) refuses a request naming no workspace with the server's 409
+// `workspace_required` (projects_handler.py `_request_scope_of`). A workspace's own projects answer inside it, as
+// with `resolve`. `"required":"refusal"`: only that 409 says so, the list does not (a list read before, or a server
+// that does not say). With `"empty":true` the deployment has no workspace at all yet; with `"platformAdmin":false`
+// these routes treat the caller as no platform admin (403 on /platform, no entry), as for `member`.
 // Wired into mock-server.js by handleDomainModules; the dev-only /__mock/workspaces route is not an app route.
 
 import { handleCostRoutes } from './mock-costs.js';
@@ -75,10 +83,15 @@ const DAY_MS = 86_400_000;
 
 // `resolve`: the projects API's flip (3h-S12, shared/project_request_scope.py RESOLVE), off as on a deployment today;
 // `PUT /__mock/workspaces {"enabled": true, "resolve": true}` models it (a workspace's own projects, its pin rule).
-const state = { enabled: false, workspaces: [], created: 0, platformAdmin: true, resolve: false };
+// `required`: a deployment born on workspaces (false, true or 'refusal'; see the header and `control`).
+const state = { enabled: false, workspaces: [], created: 0, platformAdmin: true, resolve: false, required: false };
 
 /** Whether the mock models the projects API's flip (see `state`). */
 export const resolving = () => state.resolve;
+
+/** project_request_scope.py WORKSPACE_REQUIRED and its code: a projects request naming no workspace, the switch on. */
+const WORKSPACE_REQUIRED = 'Projects are kept in workspaces on this deployment: open a workspace first.';
+const WORKSPACE_REQUIRED_CODE = 'workspace_required';
 
 const daysAgo = (days) => new Date(Date.now() - days * DAY_MS).toISOString();
 
@@ -373,7 +386,33 @@ function switchFixtures(member, shared) {
     : { ...workspace, members: workspace.members.filter((row) => row.sub !== shared.mockCaller.sub) });
 }
 
-/** PUT /__mock/workspaces {enabled, member?}: the dev switch (no other method is served); each call starts afresh. */
+/** A born deployment's workspaces (`required`): the caller in none of them, or none at all (`empty`); else null. */
+function bornFixtures(body, shared) {
+  if (body.required === undefined) return null;
+  if (body.empty === true) return [];
+  const sub = shared.mockCaller.sub;
+  return fixtures(sub, shared.mockSub)
+    .map((workspace) => ({ ...workspace, members: workspace.members.filter((row) => row.sub !== sub) }));
+}
+
+/** Why a born deployment's fields (`required`, `empty`, `platformAdmin`) cannot be taken, or null. */
+function bornRefusal(body) {
+  const { required, empty, platformAdmin } = body;
+  if (required === undefined) {
+    return empty === undefined && platformAdmin === undefined ? null : 'empty and platformAdmin need required';
+  }
+  if (required !== true && required !== 'refusal') return 'required must be true or "refusal"';
+  if (!body.enabled) return 'required needs enabled: true';
+  if (body.member !== undefined) return 'required and member cannot be combined: the caller is a member of none';
+  if (empty !== undefined && typeof empty !== 'boolean') return 'empty must be true or false';
+  const takenAdmin = platformAdmin === undefined || typeof platformAdmin === 'boolean';
+  return takenAdmin ? null : 'platformAdmin must be true or false';
+}
+
+/**
+ * PUT /__mock/workspaces {enabled, member?, required?, empty?, platformAdmin?}: the dev switch (no other method is
+ * served); each call starts afresh.
+ */
 function control(req, res, send, shared) {
   shared.collectJson(req, res, (body) => {
     const member = body?.member;
@@ -385,7 +424,12 @@ function control(req, res, send, shared) {
       send(400, { success: false, error: 'member needs enabled: true' });
       return;
     }
-    const workspaces = body.enabled ? switchFixtures(member, shared) : [];
+    const born = bornRefusal(body);
+    if (born !== null) {
+      send(400, { success: false, error: born });
+      return;
+    }
+    const workspaces = body.enabled ? bornFixtures(body, shared) ?? switchFixtures(member, shared) : [];
     if (member !== undefined && !workspaces.some((workspace) => workspace.slug === member)) {
       send(400, { success: false, error: 'member must be the slug of a mock workspace (acme, juniper)' });
       return;
@@ -394,9 +438,12 @@ function control(req, res, send, shared) {
     state.enabled = body.enabled;
     state.workspaces = workspaces.map((workspace) => (workspace.slug === 'acme' ? { ...workspace, trial } : workspace));
     state.created = 0;
-    // `member` also makes the caller no platform admin to these routes; off again restores the default.
-    state.platformAdmin = !(body.enabled && member !== undefined);
-    state.resolve = body.enabled && body.resolve === true;
+    // `member` (or a born deployment's `platformAdmin: false`) also makes the caller no platform admin to these routes;
+    // off again restores the default.
+    state.platformAdmin = !(body.enabled && member !== undefined) && body.platformAdmin !== false;
+    state.required = body.required ?? false;
+    // A deployment born on workspaces has the projects' flip on: a workspace's own projects answer inside it.
+    state.resolve = body.enabled && (body.resolve === true || state.required !== false);
     send(200, { enabled: state.enabled });
   });
 }
@@ -418,6 +465,11 @@ export function handleWorkspaceRoutes(req, res, url, send, shared) {
     renameWorkspace(req, res, send, shared);
     return true;
   }
+  // A deployment born on workspaces: the projects list or create naming no workspace is refused (any method).
+  if (url.pathname === '/projects' && state.required !== false && !named(req)) {
+    send(409, { success: false, error: WORKSPACE_REQUIRED, code: WORKSPACE_REQUIRED_CODE });
+    return true;
+  }
   if (req.method !== 'GET') return false;
   // (before the flip the projects API ignores X-Workspace-Id: the deployment's list answers, as on a deployment)
   if (url.pathname === '/projects' && !url.searchParams.has('ids') && named(req) && state.resolve) {
@@ -425,7 +477,7 @@ export function handleWorkspaceRoutes(req, res, url, send, shared) {
     return true;
   }
   if (url.pathname === '/me/workspaces') {
-    send(200, { workspaces: myWorkspaces(shared) });
+    send(200, { workspaces: myWorkspaces(shared), ...(state.required === true ? { workspaces_required: true } : {}) });
     return true;
   }
   if (url.pathname === '/me/workspaces/current') {

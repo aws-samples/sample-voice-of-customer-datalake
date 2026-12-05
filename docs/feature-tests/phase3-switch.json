@@ -19562,7 +19562,52 @@
           "rejections": []
         }
       ],
-      "e2e": [],
+      "e2e": [
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/workspace-first-run.spec.ts",
+          "title": "the first run: a platform admin in none of the workspaces > a platform admin in no workspace enters one from the deployment's list",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e49e7d1a161fe28e2d729d1d03de1142c6d9cbe0be8e164c11c5847a5d2417b4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/workspace-first-run.spec.ts",
+          "title": "the first run: a platform admin where no workspace exists yet > a platform admin creates the first workspace from the form and lands inside it",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e49e7d1a161fe28e2d729d1d03de1142c6d9cbe0be8e164c11c5847a5d2417b4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/workspace-first-run.spec.ts",
+          "title": "the first run: anyone else, in no workspace > a member of no workspace is told to ask for an invitation, and no page opens",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e49e7d1a161fe28e2d729d1d03de1142c6d9cbe0be8e164c11c5847a5d2417b4",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "playwright",
+          "spec": "voc-datalake/frontend/e2e/tests/workspace-first-run.spec.ts",
+          "title": "the first run: a 409 workspace_required on a page the app opened > a refused projects request takes a platform admin from the page to the choice",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e49e7d1a161fe28e2d729d1d03de1142c6d9cbe0be8e164c11c5847a5d2417b4",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
       "exemption": {
         "layer": "e2e",
         "kind": "live-only",
@@ -21513,6 +21558,23 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.330.00",
+      "aliases": [
+        "7.330.0"
+      ],
+      "title": "Tests only: 7.309.00's first run, end to end on the dev mock.",
+      "source": {
+        "changelog": "7.330.00",
+        "doc": "docs/test-verdicts/7.309.00/owner-gap.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": null,
+      "uncertain": "the words \"tests only\" suggest no-behaviour: a reviewed decision lets it stand"
     }
   ]
 }
