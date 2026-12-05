@@ -225,8 +225,9 @@ def test_a_members_resolve_and_reopen_move_their_workspaces_pin_only(world):
 
 
 def test_a_members_batch_moves_reach_their_workspaces_pin_only(world):
+    assert world.pin('A').get('status') == prototype_pins.STATUS_OPEN  # what the moves start from
     status, answer = _call(world, 'addressed', ED, P_A, WS_A)
-    assert (status, answer['changed'], answer['skipped']) == (200, [PIN], [])
+    assert (status, answer.get('changed'), answer.get('skipped')) == (200, [PIN], [])
     assert (world.pin('A')['status'], world.pin('A')['addressed_by']) == (prototype_pins.STATUS_ADDRESSED, 'proto2')
     _untouched_outside_a(world)
     status, answer = _call(world, 'resolve-addressed', ED, P_A, WS_A)
@@ -253,7 +254,7 @@ def test_with_the_seam_off_the_pins_are_the_deployments_whatever_the_header(worl
 
     monkeypatch.setattr(project_request_scope, 'RESOLVE', False)
     status, listed = _call(world, 'list', DAN, P_DEP, WS_A)
-    assert (status, [pin['comment'] for pin in listed['pins']]) == (200, ['deployment pin'])
+    assert (status, [pin.get('comment') for pin in listed.get('pins', [])]) == (200, ['deployment pin'])
     assert _call(world, 'list', DAN, P_DEP, None) == (status, listed)
     assert _call(world, 'reply', DAN, P_DEP, WS_A)[0] == 200
     assert [reply['text'] for reply in world.pin('deployment')['replies']] == ['Thanks, we will look']

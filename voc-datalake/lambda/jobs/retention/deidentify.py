@@ -6,7 +6,8 @@ an erasure by email reaches (7.98.00, 3g-pin round 1: one copy of the rule, so a
 - ``MAX_TRIES`` and ``RowKeptChanging``: a row that changed meanwhile is read again and rewritten at most that many
   times; past that, if it still holds the address, the job fails (an admin runs it again: every step is idempotent);
 - ``id_page``: one page of a partition's sort keys under a prefix, the ids after it kept by their shape and the others
-  counted (``project_ids_malformed``).
+  counted (``project_ids_malformed``); ``id_rows_page`` the same with each id's row, of a projection the caller names
+  (pins.py's prototype walk reads a workspace version's stored pin form id with its key, 3h-S7).
 """
 from __future__ import annotations
 
@@ -37,14 +38,26 @@ def same_name(value: object, wanted: str) -> bool:
     return held == wanted or (len(wanted) > MAX_NAME_CHARS and held == wanted[:MAX_NAME_CHARS])
 
 
-def id_page(view: Any, pk: str, start: object, prefix: str, shaped: Callable[[str], bool],
-            run: dict[str, Any]) -> tuple[list[str], dict[str, Any] | None]:
-    """One page (``ID_PAGE``, strongly consistent, the sort keys only) of ``pk``'s rows whose sort key starts with
-    ``prefix``: the ids after it that ``shaped`` accepts, and the key the next page starts from (None at the end); an id
-    of another shape is counted (``project_ids_malformed``), never read further."""
+#: The sort key alone: what ``id_page`` asks for unless told otherwise.
+KEY_ONLY: Final = {'ProjectionExpression': '#sk'}
+
+
+def id_rows_page(view: Any, pk: str, start: object, prefix: str, shaped: Callable[[str], bool], run: dict[str, Any],
+                 projection: dict[str, Any] = KEY_ONLY) -> tuple[list[tuple[str, dict[str, Any]]], dict[str, Any] | None]:
+    """One page (``ID_PAGE``, strongly consistent, ``projection``: the sort key alone by default) of ``pk``'s rows
+    whose sort key starts with ``prefix``: each id after it that ``shaped`` accepts with its row, and the key the next
+    page starts from (None at the end); an id of another shape is counted (``project_ids_malformed``), never read
+    further."""
     rows, following = query_page(view, pk, checked_key(start), Limit=ID_PAGE, ConsistentRead=True,
-                                 **merged(sort_key(SK_BEGINS, {':sk': prefix}), {'ProjectionExpression': '#sk'}))
-    listed = [str(row.get('sk', '')).removeprefix(prefix) for row in rows]
-    kept = [each for each in listed if shaped(each)]
+                                 **merged(sort_key(SK_BEGINS, {':sk': prefix}), projection))
+    listed = [(str(row.get('sk', '')).removeprefix(prefix), row) for row in rows]
+    kept = [(each, row) for each, row in listed if shaped(each)]
     workspaces.count(run, MALFORMED_ID_COUNTER, len(listed) - len(kept))
     return kept, following
+
+
+def id_page(view: Any, pk: str, start: object, prefix: str, shaped: Callable[[str], bool],
+            run: dict[str, Any]) -> tuple[list[str], dict[str, Any] | None]:
+    """``id_rows_page`` of the sort keys alone: the ids only."""
+    kept, following = id_rows_page(view, pk, start, prefix, shaped, run)
+    return [each for each, _row in kept], following

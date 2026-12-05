@@ -24389,6 +24389,33 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.354.00",
+      "aliases": [
+        "7.354.0"
+      ],
+      "title": "3h-S7's follow-ups from 7.297.00 to 7.299.00's landing (voc-lead, 18:05 UTC): an erasure reaches a workspace version's pins through the form its row names, and four of the slice's tests fail by their…",
+      "source": {
+        "changelog": "7.354.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_pin_erasure.py::TestTheDeploymentsErasureReachesEveryPinReply::test_a_workspace_versions_pins_are_reached_through_the_form_its_row_names",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "60e96adb37e9a14093a5de1b5f0e2fca1e1a1cf8de2a8508b246dae32fe98dcd",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

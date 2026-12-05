@@ -233,7 +233,7 @@ def test_a_workspace_viewer_reads_and_does_not_save(world):
 
 def test_a_members_outline_is_their_workspaces_version(world):
     status, answer = _call(world, 'outline', ED, P_A, WS_A, _doc('A'))
-    assert (status, answer['document_id'], answer['version']) == (200, _doc('A'), 1)
+    assert (status, answer.get('document_id'), answer.get('version')) == (200, _doc('A'), 1)
     text = json.dumps(answer)
     assert 'A one' in text
     assert 'deployment one' not in text
@@ -393,11 +393,12 @@ def test_a_workspace_versions_pin_form_routes_its_testers_pins_to_the_workspace(
     assert lookups.get_item(Key=lookup_key(own)).get('Item', {}).get('workspace_id') == WS_A
     status, answer = _submit(world, own)
     assert status == 200, answer
-    stored = world.aggregates.get_item(Key=prototype_pins.pin_key(own, answer['pin_id'], workspace=SCOPES['A'][1]))
-    assert stored['Item']['comment'] == 'The pay button does nothing'
-    assert not world.aggregates.get_item(Key=prototype_pins.pin_key(own, answer['pin_id'], workspace=None)).get('Item')
+    pin_id = str(answer.get('pin_id', ''))
+    stored = world.aggregates.get_item(Key=prototype_pins.pin_key(own, pin_id, workspace=SCOPES['A'][1]))
+    assert stored.get('Item', {}).get('comment') == 'The pay button does nothing'
+    assert not world.aggregates.get_item(Key=prototype_pins.pin_key(own, pin_id, workspace=None)).get('Item')
     status, listed = world('GET', f'/projects/{P_A}/prototypes/{doc_id}/pins', ED, ws=WS_A)
-    assert (status, [pin['pin_id'] for pin in listed['pins']]) == (200, [answer['pin_id']])
+    assert (status, [pin.get('pin_id') for pin in listed.get('pins', [])]) == (200, [answer.get('pin_id')])
 
 
 def test_a_deployment_pin_forms_submit_stays_the_deployments(world, monkeypatch):

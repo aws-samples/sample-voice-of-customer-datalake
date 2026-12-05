@@ -218,6 +218,25 @@ class TestTheDeploymentsErasureReachesEveryPinReply:
         assert _versions(aws, f'ws/{WS}/exports/') == []
         assert _versions(aws, f'ws/{WS_TWO}/exports/') != []
 
+    def test_a_workspace_versions_pins_are_reached_through_the_form_its_row_names(self, aws, worker_context):
+        """Since 3h-S7 a version made in a workspace stores its own scoped pin form id (``PIN_FORM_FIELD``), never
+        the deployment's ``pin_form_id`` of its document: the prototype walk reads it (``form_id_of``), so its pins
+        are reached even when its form row is not in the forms partition (here never written)."""
+        _list_workspace(aws, WS, 'Alpha')
+        _workspace_project(aws, WS_LIVE, A)
+        own = prototype_pins.scoped_pin_form_id('doc_scoped', workspace=A)
+        aws['projects'].put_item(Item={'pk': project_pk(WS_LIVE, workspace=A), 'sk': 'PROTOTYPE#doc_scoped',
+                                       'document_id': 'doc_scoped', 'document_type': 'prototype',
+                                       prototype_pins.PIN_FORM_FIELD: own})
+        key = prototype_pins.pin_key(own, PIN_ONE, workspace=A)
+        aws['aggregates'].put_item(Item={**key, 'pin_id': PIN_ONE, 'form_id': own, 'comment': 'Hidden',
+                                         'replies': [_reply(REVIEWER, 'Will fix it.')]})
+
+        _erase_by_email(aws, worker_context, REVIEWER, job_id=JOB_ID)
+
+        [reply] = aws['aggregates'].get_item(Key=key).get('Item', {}).get('replies', [])
+        assert reply['name'] == TEAM_MEMBER_NAME
+
     def test_the_pins_are_found_by_keys_and_nothing_is_scanned(self, aws, worker_context):
         _seed(aws)
         with scans(aws) as scanned:

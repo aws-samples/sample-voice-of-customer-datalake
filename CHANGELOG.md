@@ -18,6 +18,56 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.354.00] - 2026-12-05
+
+3h-S7's follow-ups from 7.297.00 to 7.299.00's landing (voc-lead, 18:05 UTC): an erasure reaches a workspace
+version's pins through the form its row names, and four of the slice's tests fail by their assertion, never a
+KeyError. No production behaviour change: no route writes a workspace prototype before the flip (3h-S12), and the
+deployment's walk is as it was.
+
+### Fixed
+
+- **An erasure's prototype walk reads each workspace version's own pin form** (`lambda/jobs/retention/pins.py`
+  `prototype_page`): since 7.298.00 a version made in a workspace stores its scoped form id (`PIN_FORM_FIELD`), while
+  the walk computed the deployment's `pin_form_id(document)`, a partition that holds none of its pins. It now asks for
+  the key and the stored id and takes `form_id_of(row)`, as the pins routes and the series' feedback do (tenets D5).
+  The forms walk reached those pins too while the form row exists (a form reached both ways is read twice, the second
+  pass changing nothing); a version whose form row is gone is now reached by its live prototype row
+  (`deidentify.py` `id_rows_page`, which `id_page` now uses too: one paging rule). The deployment's Query is unchanged, the key alone (its IAM statement's `dynamodb:Attributes`,
+  `DEPLOYMENT_QUERY_ATTRIBUTES`; a deployment row stores no form id); a workspace's Query is not limited by attribute
+  (`QueryWorkspaceProjects`).
+
+### Changed
+
+- **Recordable tests** (`lambda/api/test/test_prototype_pins_workspace.py`, `test_prototype_routes_workspace.py`): the
+  four cases (the batch moves, the seam off, the outline and the pin form's routes) read the answer, the listing and
+  the stored pin with `.get` inside their assertions, so a wrong status fails an assertion, and the batch moves case
+  asserts A's pin open before it moves.
+
+### Open
+
+- 7.353.00's open gap is narrowed for an erasure only (a pin form deleted from the forms page while its prototype row
+  lives): the workspace export and the workspace delete find pins through the forms partition alone, so they still
+  miss those pins; before the flip, the same prototype-row lookup (or the forms delete removing a pin form's pins)
+  closes both.
+- `shared/project_validation_routes.py` still computes the Validate card's form as `pin_form_id(prototype_id)` in the
+  deployment's forms partition (its route waits in `NOT_YET`): it moves to the version's own form when the card
+  moves into a workspace.
+- A test red on a workspace break of Apply's replies (`shared/prototype_incorporation.py` `incorporate`, which still
+  refuses a workspace): with the drafts slice, which lifts that refusal.
+- The CDK slice: the projects role's `ws/{id}/prototypes/*` and voc-workspaces `FORM#pf_*` grants and the
+  `/ws/*/prototypes/*` serving (before the flip).
+
+### Upgrade notes
+
+- Nothing to do.
+
+### Tests
+
+- `lambda/jobs/retention/test/test_pin_erasure.py`: a workspace version's pin, whose form row was never written, is
+  de-identified through the form id its prototype row stores (red with the deployment's formula: the address kept);
+  the deployment's Queries still read only what IAM allows (`test_deployment_project_erasure.py`).
+
 ## [7.353.00] - 2026-12-05
 
 A workspace's export holds its prototypes' pins, and an erasure that changes a workspace's pin closes its exports

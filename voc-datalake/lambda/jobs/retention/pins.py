@@ -29,8 +29,10 @@ scripts/project_bundle/exporter.py, 3g-bundle).
 How the pins are found, without a Scan (project_people.py walks them as parts of its own walk, and hands over with
 its cursor):
 
-- each walked project's prototypes: its ``PROTOTYPE#{document}`` rows (a page of keys, by Query of its partition),
-  each prototype's pin form being ``pin_form_id(document)``, then that form's pins, a page at a time (``PIN_PAGE``);
+- each walked project's prototypes: its ``PROTOTYPE#{document}`` rows (a page of keys, and in a workspace each row's
+  stored pin form id, by Query of its partition),
+  each prototype's pin form being the one its row names (``form_id_of``: a workspace version's own scoped form since
+  3h-S7, else ``pin_form_id(document)``), then that form's pins, a page at a time (``PIN_PAGE``);
 - the scope's pin forms (``FORM#pf_…`` of its forms partition, ``FEEDBACK_FORM`` / ``WS#{ws}#FEEDBACK_FORM``, keys only),
   after its projects: a project's or a prototype's delete leaves its pin form and its pins (only the forms page's delete
   removes a form, and it leaves the pins). A live prototype's form is reached both ways and its pins read twice; the
@@ -48,7 +50,7 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from jobs.retention import exports, workspaces
-from jobs.retention.deidentify import MAX_TRIES, RowKeptChanging, id_page, same_name
+from jobs.retention.deidentify import KEY_ONLY, MAX_TRIES, RowKeptChanging, id_rows_page, same_name
 from shared.aws import is_conditional_check_failure
 from shared.digests import sha256_hex
 from shared.document_comments import TEAM_MEMBER_NAME
@@ -56,10 +58,11 @@ from shared.ingest_tables import table_view
 from shared.project_keys import PROTOTYPE_SK_PREFIX, project_pk
 from shared.project_walk import ID_PAGE, checked_ids, checked_key, is_project_id, merged, query_page, sort_key
 from shared.prototype_pins import (
+    PIN_FORM_FIELD,
     PIN_FORM_SK_PREFIX,
+    form_id_of,
     is_pin_form_id,
     is_pin_id,
-    pin_form_id,
     pin_forms_pk,
     pins_pk,
 )
@@ -76,6 +79,11 @@ REPLIES: Final = 'replies'
 _PIN_SK_PREFIX: Final = 'PIN#'
 _PROJECTION: Final = {'ProjectionExpression': '#pk, #sk, #r',
                       'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk', '#r': REPLIES}}
+#: A workspace prototype row's key and the pin form id it stores (shared/prototype_pins.py ``PIN_FORM_FIELD``, 3h-S7);
+#: a deployment row stores none (its form is ``pin_form_id`` of its document), so the deployment's Query asks for the
+#: key alone (deidentify.py ``KEY_ONLY``), as its IAM statement's ``dynamodb:Attributes`` allows (retention-worker.ts
+#: DEPLOYMENT_QUERY_ATTRIBUTES).
+_PROTOTYPE_PROJECTION: Final = {'ProjectionExpression': '#sk, #pf', 'ExpressionAttributeNames': {'#pf': PIN_FORM_FIELD}}
 
 #: Records one step of a pin's de-identification: ``(scope, sort key, action)`` (project_people.py ``_record``).
 Record = Callable[[WorkspaceScope | None, str, str], None]
@@ -111,10 +119,14 @@ class PinReplyEraser:
     def prototype_page(self, view: Any, scope: WorkspaceScope | None, project_id: str,
                        at: dict[str, Any]) -> dict[str, Any]:
         """The next page of the project's prototypes (``PROTOTYPE#`` rows of its partition in voc-projects, ``view``,
-        keys only): their pin forms to walk; a document id not shaped like one counted (``project_ids_malformed``)."""
-        shaped, following = id_page(view, project_pk(project_id, workspace=scope), at.get('prototypes_from'),
-                                    PROTOTYPE_SK_PREFIX, is_project_id, self.run)
-        return {**at, 'prototypes': [pin_form_id(document) for document in shaped], 'prototypes_from': following,
+        each its key and the pin form id it stores): their pin forms to walk, each the one its row names
+        (``form_id_of``: a workspace version's own scoped form since 3h-S7, else the deployment's ``pin_form_id`` of
+        its document); a document id not shaped like one counted (``project_ids_malformed``)."""
+        shaped, following = id_rows_page(view, project_pk(project_id, workspace=scope), at.get('prototypes_from'),
+                                         PROTOTYPE_SK_PREFIX, is_project_id, self.run,
+                                         KEY_ONLY if scope is None else _PROTOTYPE_PROJECTION)
+        kept = [form_id_of({**row, 'document_id': document}) for document, row in shaped]
+        return {**at, 'prototypes': kept, 'prototypes_from': following,
                 'prototypes_listed': following is None, 'prototype_pins_from': None}
 
     def form_page(self, scope: WorkspaceScope | None, at: dict[str, Any]) -> dict[str, Any]:
