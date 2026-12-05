@@ -137,7 +137,8 @@ export default function SourceProfileEditor({
         </div>
       </div>
       {/* A workspace's profile sets no retention window and no Radar brand (the server refuses both): the
-          platform's window applies to its items, and a workspace's Radar takes no reviews yet. */}
+          platform's window applies to its items, and a workspace names a Radar brand on its scrapers, connectors,
+          review pages and uploads (its own brand list), never on a profile. */}
       {inWorkspace && <p className="text-xs text-muted">{tAll('workspaces.config.retentionDeployment')}</p>}
       {!inWorkspace && windowsUnavailable && <p className="text-xs text-muted">{t('windowsUnavailable')}</p>}
       {!inWorkspace && !windowsUnavailable && (

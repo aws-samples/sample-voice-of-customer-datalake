@@ -14,14 +14,18 @@ carried cursor naming a partition that is not one of the workspace's review part
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from typing import Any
+from typing import Any, Final
 
 from boto3.dynamodb.conditions import ConditionBase
 
 from shared.dynamo_paging import KEYS_ONLY
 from shared.radar_keys import radar_owned_pk
-from shared.retention import is_workspace_review_partition
+from shared.retention import is_workspace_review_partition, workspace_radar_prefix
 from shared.ws_repo import WorkspaceScope, ws_table
+
+#: Past the last of the workspace's `RADAR#…` partitions in the owner list's sort order: U+FFFF sorts after any brand
+#: key's character ([a-z0-9_-]); `RADARID#…` and `RADARSCAN#…` sort after it all (`#` before every letter).
+_PAST_THE_LAST: Final = '￿'
 
 
 def owned_review_pages(radar_table: Any, scope: WorkspaceScope, condition: ConditionBase,
@@ -33,15 +37,15 @@ def owned_review_pages(radar_table: Any, scope: WorkspaceScope, condition: Condi
     def next_partition(after: str | None) -> str | None:
         """The first of the workspace's review partitions its owner list names after ``after`` (None: from the
         start); None when there is none."""
-        # (the owner list's rows are read for their keys alone)
-        kwargs: dict[str, Any] = {**KEYS_ONLY, 'ExpressionAttributeNames': dict(KEYS_ONLY['ExpressionAttributeNames'])}
-        sort = None
-        if after is not None:
-            sort = '#sk > :after'
-            kwargs['ExpressionAttributeValues'] = {':after': after}
-        for row in view.iter_query('pk', radar_owned_pk(scope), sort_condition=sort, **kwargs):
+        # The owner list's rows are read for their keys alone, and only those of the workspace's own `RADAR#` partitions
+        # (its reviews' and counters'), from `after` on: the rows named after them (markers, scans) are never read.
+        # BETWEEN is inclusive, so `after` itself is skipped.
+        kwargs: dict[str, Any] = {**KEYS_ONLY, 'ExpressionAttributeNames': dict(KEYS_ONLY['ExpressionAttributeNames']),
+                                  'ExpressionAttributeValues': {':lo': after or workspace_radar_prefix(scope),
+                                                                ':hi': workspace_radar_prefix(scope) + _PAST_THE_LAST}}
+        for row in view.iter_query('pk', radar_owned_pk(scope), sort_condition='#sk BETWEEN :lo AND :hi', **kwargs):
             partition = str(row.get('sk') or '')
-            if is_workspace_review_partition(scope, partition):
+            if partition != after and is_workspace_review_partition(scope, partition):
                 return partition
         return None
 

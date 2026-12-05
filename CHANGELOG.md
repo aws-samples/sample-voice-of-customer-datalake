@@ -18,6 +18,54 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.347.00] - 2026-12-05
+
+Radar's brand claims in a workspace, R3b, the last slice: a workspace's source profile's Radar refusal says what is
+true now, and a workspace job's Radar walk reads only its owner list's `RADAR#` rows. After 7.339.00.
+
+### Changed
+
+- **A workspace's source profiles stay brand-free, and say why** (`shared/source_profiles.py`
+  `workspace_profiles_problem`): a profile's `radar_brand` or `radar_domains` in a workspace is still refused (a
+  profile's brand is the legacy route; the brand list is the source of truth), and the 400 now says to name the brand
+  on the scraper, app connector, review page or upload instead (one of the workspace's own brands, 7.339.00), not
+  that "a workspace's Radar takes no reviews yet". The settings route's and the source editor's notes, the module
+  docstring and docs/multi-workspace.md's writers paragraph say the same.
+- **The Radar walk's owner-list read is bounded** (`jobs/retention/radar_walk.py` `owned_review_pages`, 7.339.00's
+  final review): each lookup of the next review partition Queries the workspace's `RADAR_OWNED` list between its
+  `RADAR#` rows only (`BETWEEN`, from the last partition read), so the rows named after them (its Radar markers', its
+  scans') are never read, however many there are.
+
+### Decided, not changed
+
+- **The processor's `WORKSPACE_RADAR_REVIEWS` stays** for now: it is a module constant, so turning it off is a
+  one-line release (no operator can flip it at run time), a smaller one than reverting 7.336.00 to 7.339.00. Two
+  accepted tests pin it (7.336.00's switch-off refusal, 7.337.00's switch-on), and retiring them needs a reviewed
+  decision record: a follow-up, for whoever next touches the processor's Radar path. Its comment says what turning it
+  off does.
+- **The six owner-list puts per review stay**: each is one idempotent PutItem on the workspace's own `RADAR_OWNED`
+  partition, before the review's one transaction (7.336.00's load note). A batch would need a new BatchWriteItem
+  grant on the processor's role; folding them into the review's transaction would make every review of a brand's
+  month contend on one row; a per-container memo was refused in 7.336.00's review. Measured cost: six writes per
+  workspace review, none on the deployment's path.
+
+### Tests
+
+- `shared/test/test_source_profiles_workspace.py`, `api/test/test_settings_workspace_config.py`: a workspace
+  profile's `radar_brand` and `radar_domains` refusals name the sources' route (red on 7.339.00's wording).
+- `jobs/retention/test/test_radar_workspace_erasure.py`: with 30 scan rows named after a workspace's review
+  partition, the walk reads none of them from the owner list (red on 7.339.00's `#sk > :after`).
+
+### Tenet check
+
+Tenets touched: D8, 6 (TENETS.md).
+
+- Trust (T1-T6): an admin's refusal says what to do instead (T5). Scale (S1-S7): a workspace job's Radar walk reads
+  fewer owner rows (S2); the six owner-list puts per workspace review stay, written down. One suite (O1-O4): no new
+  route or engine.
+
+What it is not: no new write path; the source profiles still name no brand in a workspace.
+
 ## [7.346.00] - 2026-12-05
 
 3h-M2's copy of a person's own objectives and of the participants (#5 and #6 of the M2 split), with the listing-row

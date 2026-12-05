@@ -23991,6 +23991,50 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.347.00",
+      "aliases": [
+        "7.347.0"
+      ],
+      "title": "Radar's brand claims in a workspace, R3b, the last slice: a workspace's source profile's Radar refusal says what is true now, and a workspace job's Radar walk reads only its owner list's RADAR# rows.",
+      "source": {
+        "changelog": "7.347.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_source_profiles_workspace.py::test_what_a_workspace_profile_cannot_set[a-radar-brand]",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "bafa8500fe58d0921a6445257ac8cebb61157f4f5be6095e4a63f9deb7f8eb17",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_the_owner_list_is_read_for_review_partitions_only",
+          "written_by": "voc-mp-h",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "80f0915ffba31c8b987dfebc7efa4f6f2b88b0a91359ac929bb9aa98bcc9e173",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "The source profile editor shows no Radar field in a workspace (SourceProfileEditor.tsx renders RadarSourceField only when !inWorkspace), so the reworded refusal answers an API save of PUT /settings/sources alone (pinned at the route, test_settings_workspace_config.py); the Radar walk's bounded read is voc-retention's job, no UI.",
+        "proposed_by": "voc-mp-h",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

@@ -18,8 +18,9 @@ A workspace's profiles are ``WS#{ws}#SETTINGS#sources`` (shared/workspace_config
 requests only; a workspace that saved none has none, never the deployment's: its sources take the defaults below
 except that their PII is REDACTED (``WORKSPACE_DEFAULT_PII``, privacy by default). Its profiles set
 no retention window and no Radar brand (``workspace_profiles_problem``): voc-retention applies the platform's
-windows to every item, a workspace's included (so a workspace's own window would delete nothing), and a workspace's
-Radar takes no reviews yet.
+windows to every item, a workspace's included (so a workspace's own window would delete nothing), and a profile's
+Radar brand is the legacy route: a workspace's scrapers, connectors, review pages and uploads name one of its own
+brands instead (7.339.00), the brand list being the source of truth.
 
 **The windows (7.133.00).** ``retention_days`` and ``retention_legal_basis`` live in the platform's retention
 defaults, ``PLATFORM#retention`` (shared/retention_defaults.py), not in any profile: ``cached_source_profile_strict``
@@ -316,7 +317,9 @@ def workspace_profiles_problem(value: object) -> str | None:
                 if kind == 'retention':
                     return (f"{what}: retention windows are the platform's retention defaults and apply to every "
                             f"workspace's items, so a workspace profile cannot set {field} (leave it empty)")
-                return f"{what}: a workspace's Radar takes no reviews yet, so a workspace profile cannot set {field}"
+                return (f"{what}: a workspace's source profiles name no Radar brand; name it on the scraper, app "
+                        f"connector, review page or upload instead (one of the workspace's own Radar brands), so a "
+                        f"workspace profile cannot set {field}")
     return None
 
 

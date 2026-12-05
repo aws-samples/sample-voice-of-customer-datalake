@@ -2419,7 +2419,7 @@ def put_sources_route():
     """Replace the source profiles (an admin's: the workspace's with ``X-Workspace-Id``, the deployment's without
     it). ``dimension_defaults`` must name configured dimensions/values (the same scope's). A workspace's profile sets
     no retention window and no Radar brand (400, shared/source_profiles.py ``workspace_profiles_problem``): the
-    platform's window binds every item, and a workspace's Radar takes no reviews yet.
+    platform's window binds every item, and a workspace names a Radar brand on its sources, never on a profile.
 
     ``default_pii`` (7.122.00, optional): what the scope's sources without a profile get, one of ``PII_POLICIES``
     (400 otherwise); absent, the stored value is kept exactly (absent stays absent). With it, ``default_pii_read``

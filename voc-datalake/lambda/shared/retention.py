@@ -311,9 +311,14 @@ def _radar_review() -> ConditionBase:
     return Attr('feedback_id').exists() & Attr('radar_brand').exists()
 
 
+def workspace_radar_prefix(scope: WorkspaceScope) -> str:
+    """``WS#{ws}#RADAR#``: every one of ``scope``'s own Radar brand partitions (reviews, counters) starts with it."""
+    return f'{scope.prefix}{_RADAR_PK_PREFIX}'
+
+
 def is_workspace_review_partition(scope: WorkspaceScope, partition: str) -> bool:
     """Whether ``partition`` is one of ``scope``'s own Radar review partitions (``WS#{ws}#RADAR#{brand}#ITEMS#…``)."""
-    return partition.startswith(f'{scope.prefix}{_RADAR_PK_PREFIX}') and _RADAR_ITEMS_MARK in partition
+    return partition.startswith(workspace_radar_prefix(scope)) and _RADAR_ITEMS_MARK in partition
 
 
 def _workspace_items(scope: WorkspaceScope, field: str, store: str) -> ConditionBase:

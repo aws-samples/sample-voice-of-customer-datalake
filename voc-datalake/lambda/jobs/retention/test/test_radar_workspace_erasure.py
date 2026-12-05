@@ -30,7 +30,7 @@ from shared.data_version import radar_version_key
 from shared.project_keys import project_pk, project_type_pk
 from shared.project_writes import create_workspace_project
 from shared.test.source_profile_fixtures import put_moved_windows
-from shared.ws_repo import WorkspaceScope
+from shared.ws_repo import WorkspaceScope, WorkspaceTable
 
 JANE_EMAIL: Final = 'jane@example.com'
 JANE: Final = 'Jane Doe'
@@ -254,6 +254,29 @@ def test_the_walk_reads_each_own_review_partition_page_by_page_and_nothing_else(
     # Two month partitions: every row after the first resumed from its own row key or its partition's start.
     assert len({row['pk'] for row in mine}) == 2
     assert pages >= 4
+
+
+def test_the_owner_list_is_read_for_review_partitions_only(aws):
+    """7.339.00's final review: the walk's owner-list reads end at the last review partition, never reading the rows
+    named after it (the markers', the scans', other kinds'), however many there are."""
+    _store(aws, WS)
+    owned = f'WS#{WS}#RADAR_OWNED'
+    for n in range(30):
+        aws['radar'].put_item(Item={'pk': owned, 'sk': f'WS#{WS}#RADARSCAN#run{n:02d}'})
+    read: list[str] = []
+    real = WorkspaceTable.iter_query
+
+    def spy(self: Any, attribute: str, partition: str, **kwargs: Any) -> Any:
+        for row in real(self, attribute, partition, **kwargs):
+            if partition == owned:
+                read.append(str(row['sk']))
+            yield row
+
+    with patch.object(WorkspaceTable, 'iter_query', spy):
+        found, _ = _walk_all(aws, WS, page_size=10)
+    assert len(found) == 1
+    assert read
+    assert [sk for sk in read if f'WS#{WS}#RADAR#' not in sk] == []
 
 
 def test_a_workspace_without_radar_reviews_reads_one_empty_page(aws):
