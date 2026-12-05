@@ -372,7 +372,9 @@ describe('cdk-nag acknowledgements', () => {
       // (`ws/{one id}/company-context/design/logo_preview_*` and `icons_*`), two findings of the same acknowledgement.
       // 160 -> 161 (E2, 7.331.00): the email inbox's write-once Put of a workspace's raw copy of its email,
       // `ws/{one id}/raw/email_intake/*`, a finding of VocIngestionStack's objects' acknowledgement.
-      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 161, used: 161 });
+      // 161 -> 162 (7.355.00, 3h-S7): the projects API's read, write and version delete of one workspace id's
+      // `ws/{one id}/prototypes/*` (its prototypes), a finding of VocApiStack's objects' acknowledgement.
+      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 162, used: 162 });
       expect(unusedOf({ declared, used })).toStrictEqual([]);
     });
   });

@@ -16,7 +16,8 @@ import type { VocIngestionStack } from '../stacks/ingestion-stack';
 import type { VocProcessingStack } from '../stacks/processing-stack-consolidated';
 import {
   WORKSPACE_AVATAR_OBJECTS, WORKSPACE_DESIGN_PREFIX, WORKSPACE_EXPORTS_PREFIX, WORKSPACE_LIBRARY_PREFIX,
-  WORKSPACE_MEMORY_IMPORTS_PREFIX, WORKSPACE_OBJECTS_PREFIX, WORKSPACE_PRODUCT_DOCS_OBJECTS, WORKSPACE_RAW_LAYER_PREFIX,
+  WORKSPACE_MEMORY_IMPORTS_PREFIX, WORKSPACE_OBJECTS_PREFIX, WORKSPACE_PRODUCT_DOCS_OBJECTS,
+  WORKSPACE_PROTOTYPE_OBJECTS, WORKSPACE_RAW_LAYER_PREFIX,
   WORKSPACE_SILVER_HISTORY_PREFIX,
 } from '../stacks/core-buckets';
 import { DESIGN_ICONS_NAME, LOGO_PREVIEW_NAME } from '../stacks/design-capture';
@@ -121,6 +122,9 @@ export function acknowledgeStackFindings({ core, ingestion, processing, api }: C
       // ws/{one id}/avatars/*: a workspace's persona avatars, as avatars/* below for the deployment's (3h-S6: the
       // persona generator's and importer's new images, the projects API's regenerate, copy and sweep).
       raw.arnForObjects(WORKSPACE_AVATAR_OBJECTS),
+      // ws/{one id}/prototypes/*: a workspace's prototypes, as prototypes/* below for the deployment's (3h-S7: the
+      // projects API's save, Back to vN, duplicate and delete; lambda/shared/prototype_versions.py, projects.py).
+      raw.arnForObjects(WORKSPACE_PROTOTYPE_OBJECTS),
       // ws/{one id}/projects/*/product_docs/extracted/*: the document generator's read of a workspace's product
       // sources' text (3h-S8: the extract runs in its job's workspace), beside the deployment's below.
       raw.arnForObjects(WORKSPACE_PRODUCT_SOURCE_TEXT_READ),

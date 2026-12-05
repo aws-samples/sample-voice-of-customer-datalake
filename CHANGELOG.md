@@ -18,6 +18,89 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.355.00] - 2026-12-05
+
+The projects role may store a workspace's prototypes, and the Data Explorer may never write one (3h-S7's grants,
+part 1 of docs/multi-workspace.md's project plan). No production behaviour change: no route writes a workspace
+prototype before the flip (3h-S12).
+
+### Added
+
+- **`ws/{one id}/prototypes/*` for the projects role** (`lib/stacks/api-projects-lambda.ts`, `core-buckets.ts`
+  `WORKSPACE_PROTOTYPE_OBJECTS`): read, write and every version's delete, in the role's one workspace-objects
+  statement, as the deployment's `prototypes/*`. It covers what 7.298.00 to 7.351.00 added for a workspace
+  version:
+  - the save, the outline and walkthrough reads, and the Validate step's synthetic run;
+  - Back to vN and a duplicate's copy;
+  - a prototype's delete.
+
+  One workspace id per pattern (the 26 `?` of `WORKSPACE_ID_PATTERN`). It is named among the tenant prefixes a
+  deployment grant may name (`lib/utils/workspace-object-deletes.ts`), and its wildcard is acknowledged for cdk-nag
+  (`lib/utils/nag-stack-acknowledgements.ts`). The assist twin shares the role. The workspace export, the hard delete
+  and voc-retention already reach `ws/{ws}/`. The workspace export also carries a workspace's drafts, which the
+  deployment's project export skips.
+
+### Changed
+
+- **The Data Explorer's Deny on writing or deleting a prototype** (`lib/stacks/api-assistant-lambdas.ts`) now names
+  one workspace id's `ws/{one id}/prototypes/*` beside the deployment's `prototypes/*`. Before, a workspace's
+  prototypes, HTML a distribution will serve, were kept from it by the handler's workspace root only. TENETS.md's
+  tenet 6 gap row and the steering file's API rows (`.kiro/steering/tech.md`) name both grants.
+- **Load:** none. The projects role's inline policy is 7,012 characters of the 7,168 (70%) its ceiling test allows
+  (`api-stack-mcp.test.ts`), and no resource is added.
+
+### Open
+
+- **Before the flip, an owner decision: where the pin form lookup grant goes.** A workspace version claims its pin
+  form's public lookup row (voc-workspaces `FORM#pf_…`, a GetItem and a conditional PutItem, 7.352.00). Without the
+  grant every workspace save fails there. It fits in neither place:
+  - **Inline:** with it, the projects role's inline policy reaches 7,751 characters. The audit-row guard adds a Deny
+    there for a role that writes voc-workspaces from its own policy, which must then be named an `AUDIT#WS#*` writer,
+    as the feedback forms are.
+  - **In a customer-managed policy of its own:** that is one resource, and VocApiStack sits exactly at the 425 its
+    headroom test allows (`api-stack-snapstart.test.ts`, 75 under 500).
+
+  The options:
+  1. **One more resource:** lower `RESOURCE_HEADROOM` in `api-stack-snapstart.test.ts` to 74, an owner-visible
+     ratchet.
+  2. **Make room inline:** move another of the projects role's statements into a policy that widens nothing. Either
+     every role sharing that policy already holds the statement, or only the projects role attaches it (then it is a
+     resource again, option 1). The lookup grant itself must never go into the stack's `WorkspaceResolutionPolicy`,
+     which would give every domain API PutItem on `FORM#*`.
+  3. **No lookup row for a pin form:** the widget's URL names the workspace, and the public submit checks the form
+     is in that workspace's forms partition (`scoped_pin_form_id` hashes the workspace and the document, so no caller
+     names another workspace's form). It reverses 7.352.00's rule that a pin's scope comes from its lookup row,
+     never the request. It undoes `hold_lookup`, its tests and the deployment pin submit's lookup read, and it puts
+     workspace ids in public widget URLs.
+
+  Options 1 and 2 also add the projects role (or its policy) to `customer-data-deletes.test.ts`'s
+  `WORKSPACE_WRITERS` (`FORM#pf_*`): a new voc-workspaces writer, recorded there as a decision.
+- **Before the flip, the other holders of `prototypes/*`:**
+  - the document generator's build and drafts (`lib/stacks/api-job-lambdas.ts`, read and put; still the
+    deployment's, `jobs/document_generator/handler.py`) need `ws/{one id}/prototypes/*` from their own role's
+    budget, and their store needs the lookup grant too;
+  - the agent runtime's review nodes (`lib/stacks/agent-runtime.ts`, reads) need it when a workspace's workflow
+    judges a workspace prototype (to verify against their keys).
+- **Serving a workspace's prototype URL**, the next slice, as voc-mp-c's avatars design does it:
+  - a CloudFront behaviour for `/ws/*/prototypes/*`, and for its drafts the narrower CSP;
+  - the viewer-response CSP function's `URI_RE` (`lib/utils/prototype-csp.ts`), the signed URL's path and the
+    origin, which match `^/prototypes/` only today. Otherwise a workspace prototype gets the fallback CSP and its
+    pin widget cannot post.
+
+### Upgrade notes
+
+- Nothing to do. A deploy updates the projects and Data Explorer roles' policies.
+
+### Tests
+
+- `lib/app-exact-grants.test.ts`: the projects role's version deletes and listing are on exactly its prefixes,
+  `ws/{one id}/prototypes/*` among them (red before the grant: the prefix missing).
+- `lib/customer-data-deletes.test.ts`: a workspace prototype's and draft's objects are deleted by the projects API
+  and the workspace's hard delete only.
+- `lib/stacks/api-stack-jobs.test.ts`: the Data Explorer's one Deny names exactly the deployment's and a workspace's
+  prototypes.
+- `lib/nag-suppressions.test.ts`: the acknowledgement count goes from 156 to 157, every one used.
+
 ## [7.354.00] - 2026-12-05
 
 3h-S7's follow-ups from 7.297.00 to 7.299.00's landing (voc-lead, 18:05 UTC): an erasure reaches a workspace

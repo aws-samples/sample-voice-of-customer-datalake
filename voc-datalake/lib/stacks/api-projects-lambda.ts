@@ -16,6 +16,7 @@ import { grantWorkspaceObjects } from '../utils/workspace-object-deletes';
 import { grantWorkspaceResolution } from '../utils/workspace-resolution-grants';
 import {
   WORKSPACE_AVATAR_OBJECTS, WORKSPACE_ID_PATTERN, WORKSPACE_LIBRARY_PREFIX, WORKSPACE_PRODUCT_DOCS_OBJECTS,
+  WORKSPACE_PROTOTYPE_OBJECTS,
 } from './core-buckets';
 import { grantVoiceSessions } from './api-voice-sessions';
 import {
@@ -87,14 +88,14 @@ export function createProjectsLambda(ctx: ApiStackContext): ProjectsLambda {
   // A workspace's persona avatars (3h-S6): one workspace id's ws/{id}/avatars/*, as the deployment's avatars/* (the
   // regenerate's new image and its superseded-avatar sweep, a persona copy's avatar copy, the persona deletes, and a
   // workspace project's delete, 3h-S4 part 2: its avatars' HEADs and deletes).
-  // Pending, for 3h-S7 (noted by 3h-S4 part 2): a workspace project's delete lists ws/{id}/prototypes/ (the
-  // bucket-wide ListBucket and ListBucketVersions of grantWorkspaceObjects), but the role's DeleteObject and
-  // DeleteObjectVersion reach no workspace's prototypes: their deletes come back AccessDenied (counted, logged). When
-  // S7 grants that prefix, the role's object list pins it beside the product documents' and the avatars'
-  // (lib/app-exact-grants.test.ts).
+  // A workspace project's delete (3h-S4 part 2) reaches its ws/{id}/prototypes/ since 7.355.00 grants that prefix
+  // below; the role's object list pins it beside the product documents' and the avatars' (lib/app-exact-grants.test.ts).
   const voice = grantVoiceSessions(ctx, projectsRole);
+  // A workspace's prototypes (3h-S7): one workspace id's ws/{id}/prototypes/*, as the deployment's prototypes/* (a
+  // version's save and Back to vN, a duplicate's copy, a delete; lambda/shared/prototype_versions.py, projects.py).
   grantWorkspaceObjects(rawDataBucket, projectsRole, ['avatars/*', 'projects/*/product_docs/*', 'prototypes/*',
     'library/*', `${WORKSPACE_LIBRARY_PREFIX}*`, WORKSPACE_PRODUCT_DOCS_OBJECTS, WORKSPACE_AVATAR_OBJECTS,
+    WORKSPACE_PROTOTYPE_OBJECTS,
     ...voice.objectGlobs]);
   // Signs the avatar and prototype URLs returned by GET /projects/{id}.
   // Explicit statement rather than secret.grantRead(): that adds a KMS

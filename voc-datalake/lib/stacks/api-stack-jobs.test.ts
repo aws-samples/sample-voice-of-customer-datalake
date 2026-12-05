@@ -251,8 +251,9 @@ describe('prototype object IAM boundaries', () => {
     const deny = itemAt(denies, 0);
     expect([...statementActions(deny)].sort(byCodeUnit)).toStrictEqual(['s3:DeleteObject', 's3:PutObject']);
     const resources: unknown[] = Array.isArray(deny.Resource) ? deny.Resource : [deny.Resource];
-    expect(resources).toHaveLength(1);
-    expect(JSON.stringify(resources.at(0))).toContain('prototypes/*');
+    // The deployment's prototypes and (3h-S7, 7.355.00) one workspace id's, nothing else.
+    expect(resources.map((resource) => JSON.stringify(resource))).toStrictEqual([
+      expect.stringContaining('"/prototypes/*"'), expect.stringContaining(`/ws/ws_${'?'.repeat(26)}/prototypes/*`)]);
   });
 
   it('lets the projects Lambda copy prototype HTML (document duplication), never s3:*', () => {

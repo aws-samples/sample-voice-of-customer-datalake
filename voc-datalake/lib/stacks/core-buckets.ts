@@ -103,6 +103,14 @@ export const WORKSPACE_PRODUCT_DOCS_OBJECTS = `${WORKSPACE_DATA_PREFIX}${WORKSPA
  * `WORKSPACE_AVATARS_PATH`).
  */
 export const WORKSPACE_AVATAR_OBJECTS = `${WORKSPACE_DATA_PREFIX}${WORKSPACE_ID_PATTERN}/avatars/*`;
+/**
+ * A tenant workspace's prototypes, `ws/{ws}/prototypes/{project}/{document}.html` and their drafts under it (3h-S7: the
+ * projects API's save, Back to vN, duplicate and delete through lambda/shared/prototype_versions.py and projects.py,
+ * keys from lambda/shared/prototypes.py `prototype_s3_key` through `scoped_object_key`): as `prototypes/*`, one
+ * workspace id per pattern. The role writes only keys the code builds from a resolved workspace, a project id and a
+ * document id (a draft's, `prototype_draft_s3_key`, from its draft job's id), never a key a caller names.
+ */
+export const WORKSPACE_PROTOTYPE_OBJECTS = `${WORKSPACE_DATA_PREFIX}${WORKSPACE_ID_PATTERN}/prototypes/*`;
 /** A tenant workspace's Silver history, `ws/{ws}/silver/`: as `silver/` (the processor writes it for a workspace's messages, 7.00.00). */
 export const WORKSPACE_SILVER_HISTORY_PREFIX = `${WORKSPACE_DATA_PREFIX}${WORKSPACE_ID_PATTERN}/${SILVER_HISTORY_PREFIX}`;
 /**

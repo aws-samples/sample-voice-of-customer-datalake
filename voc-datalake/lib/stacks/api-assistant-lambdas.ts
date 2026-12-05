@@ -25,7 +25,7 @@ import {
   grantRequestWorkspace, grantWorkspaceMembershipReads, grantWorkspaceResolution, grantWorkspaceSharingReads,
 } from '../utils/workspace-resolution-grants';
 import type { ApiStackContext } from './api-context';
-import { WORKSPACE_ID_PATTERN, WORKSPACE_MEMORY_IMPORTS_PREFIX } from './core-buckets';
+import { WORKSPACE_ID_PATTERN, WORKSPACE_MEMORY_IMPORTS_PREFIX, WORKSPACE_PROTOTYPE_OBJECTS } from './core-buckets';
 import { createS3ImportLambda } from './api-s3-import-lambda';
 import {
   ENGINEERING_REPO_PARTITIONS, ENGINEERING_WORKSPACE_KNOWLEDGE_KEYS, ENGINEERING_WORKSPACE_REPORTS_KEYS,
@@ -606,10 +606,12 @@ export function createAssistantLambdas(
   const dataExplorerRole = ctx.role('DataExplorerLambdaRole');
   rawDataBucket.grantRead(dataExplorerRole);
   rawDataBucket.grantPut(dataExplorerRole);
+  // No prototype is ever its to write or delete: the deployment's, and since 3h-S7 a workspace's (ws/{one id}/
+  // prototypes/*, HTML a distribution serves), refused by IAM too, not only by the handler's workspace root.
   dataExplorerRole.addToPolicy(new iam.PolicyStatement({
     effect: iam.Effect.DENY,
     actions: ['s3:PutObject', 's3:DeleteObject'],
-    resources: [rawDataBucket.arnForObjects('prototypes/*')],
+    resources: [rawDataBucket.arnForObjects('prototypes/*'), rawDataBucket.arnForObjects(WORKSPACE_PROTOTYPE_OBJECTS)],
   }));
   feedbackTable.grantReadData(dataExplorerRole);
   feedbackTable.grant(dataExplorerRole, 'dynamodb:UpdateItem');

@@ -286,6 +286,9 @@ const RAW_BUCKET_PREFIXES: Readonly<Record<string, readonly string[]>> = {
   // The Documents Library (7.62.00): an uploaded original and its extracted text, the deployment's and a workspace's.
   'library/': ['library/lib_20261101000000_0000a001/original', 'library/lib_20261101000000_0000a001/extracted'],
   'ws/*/library/': ['ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/library/lib_20261101000000_0000a001/original'],
+  // A workspace's prototypes (3h-S7, 7.355.00): a version's HTML and a draft's, under ws/{one id}/prototypes/.
+  'ws/*/prototypes/': ['ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/prototypes/proj_1/doc_1.html',
+    'ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/prototypes/proj_1/drafts/job_1.html'],
 };
 
 /** Prefix → who may delete objects there (any S3 delete action, versions included). */
@@ -331,6 +334,10 @@ const RAW_BUCKET_DELETERS: Readonly<Record<string, Readonly<Record<string, strin
   'library/': { [PROJECTS_API]: 'a library item\'s delete, by an admin or its uploader: every version of its objects' },
   'ws/*/library/': {
     [PROJECTS_API]: 'a workspace library item\'s delete, by its admin or its uploader: every version of its objects',
+    [DELETE_ROLE]: 'a workspace\'s hard delete (decision 17): every version under ws/{one id}/',
+  },
+  'ws/*/prototypes/': {
+    [PROJECTS_API]: 'a workspace prototype\'s and its project\'s deletes (3h-S7): every version of its objects',
     [DELETE_ROLE]: 'a workspace\'s hard delete (decision 17): every version under ws/{one id}/',
   },
 };

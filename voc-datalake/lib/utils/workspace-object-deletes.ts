@@ -20,17 +20,19 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as s3 from 'aws-cdk-lib/aws-s3';
 import {
   RAW_BUCKET_WORKSPACE_PREFIXES, WORKSPACE_AVATAR_OBJECTS, WORKSPACE_DESIGN_PREFIX, WORKSPACE_LIBRARY_PREFIX,
-  WORKSPACE_PRODUCT_DOCS_OBJECTS,
+  WORKSPACE_PRODUCT_DOCS_OBJECTS, WORKSPACE_PROTOTYPE_OBJECTS,
 } from '../stacks/core-buckets';
 
 /**
  * The tenant-workspace prefixes a deployment grant may name beside its own: `ws/{one id}/library/` (7.62.00) and a
  * workspace's projects' product documents, `ws/{one id}/projects/*\/product_docs/*` (7.106.00), its persona
- * avatars, `ws/{one id}/avatars/*` (3h-S6), and its design objects, `ws/{one id}/company-context/design/` (company
- * context per workspace, part 2b: a reference's read copies, deleted at its archive).
+ * avatars, `ws/{one id}/avatars/*` (3h-S6), its design objects, `ws/{one id}/company-context/design/` (company
+ * context per workspace, part 2b: a reference's read copies, deleted at its archive), and its prototypes,
+ * `ws/{one id}/prototypes/*` (3h-S7, 7.355.00).
  */
 const TENANT_PREFIXES: readonly string[] = [
   WORKSPACE_LIBRARY_PREFIX, WORKSPACE_PRODUCT_DOCS_OBJECTS, WORKSPACE_AVATAR_OBJECTS, WORKSPACE_DESIGN_PREFIX,
+  WORKSPACE_PROTOTYPE_OBJECTS,
 ];
 
 /** What a role needs to delete every version of an object. */

@@ -24416,6 +24416,35 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.355.00",
+      "aliases": [
+        "7.355.0"
+      ],
+      "title": "The projects role may store a workspace's prototypes (3h-S7's grants, part 1 of docs/multi-workspace.md's project plan; no production behaviour change: no route writes a workspace prototype before th…",
+      "source": {
+        "changelog": "7.355.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/app-exact-grants.test.ts",
+          "name": "exact grants over the app > the workspace deleter %s: version deletes and listing on exactly its prefixes, never raw/",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "55fcbf999a56fa850938ea76a73afb6540a7d8c3ee21311d16e014e8124d96ac",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }
