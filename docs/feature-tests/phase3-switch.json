@@ -20728,6 +20728,29 @@
         "reviewed_at": "7659a4429"
       },
       "uncertain": "the words \"plumbing\" suggest plumbing: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.319.01",
+      "aliases": [
+        "7.319.1"
+      ],
+      "title": "No change to the product: 7.311.00's docstrings, as its commit review asked.",
+      "source": {
+        "changelog": "7.319.01",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "Comments and docstrings only (shared/workspace.py, shared/request_workspace.py), plus the version bump and the CDK baseline's template hashes that the bump moves: nothing a unit, e2e or regression test could observe changes.",
+        "proposed_by": "voc-mp-i/author",
+        "reviewed_by": "voc-eval2/1",
+        "reviewed_at": "5a5dd5d5c"
+      }
     }
   ]
 }

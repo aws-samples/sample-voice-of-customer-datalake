@@ -154,7 +154,9 @@ def current_members(ws: str, subs: Iterable[str]) -> set[str]:
 
 
 def _never(_event: dict) -> bool:
-    """The live check of a resolution that does not elevate: no one enters as a platform admin."""
+    """The live check of a resolution that does not elevate: no one enters as a platform admin. Kept as a second
+    guard: ``elevate=False`` already resolves the caller as no platform admin, so this never runs unless that
+    guard is broken, and then it still refuses."""
     return False
 
 

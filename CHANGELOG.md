@@ -18,6 +18,29 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.319.01] - 2026-12-05
+
+No change to the product: 7.311.00's docstrings, as its commit review asked.
+
+### Documentation
+
+- `shared/workspace.py`: `MembershipCache` and `resolve_workspace` now say what the cache key's third part is. It is
+  whether the caller is a candidate for elevation (the token's group, a route with `elevate` and a caller who is not
+  delegated), not the token's group alone, and it is the same value the load uses.
+- `shared/request_workspace.py`: `_never` now says why it stays. `elevate=False` already resolves the caller as no
+  platform admin, so the never-confirming check runs only if the resolution's `elevate` guard is broken, and then it
+  still refuses.
+
+### Tests
+
+- None: comments and docstrings only.
+
+### Tenet check
+
+- **D8 (each workspace is its own boundary)** held: the elevation path into a workspace keeps its two guards, and each
+  now says what it guards. 1-7 and D1-D7 untouched. **What it is not:** no change to behaviour, a route, a grant, a
+  cache key or stored data.
+
 ## [7.319.00] - 2026-12-05
 
 Phase 3's switch, email intake per workspace, part 1 (E1; plumbing behind the projects seam): **the email inbox's

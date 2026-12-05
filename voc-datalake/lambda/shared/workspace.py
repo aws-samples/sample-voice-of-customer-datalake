@@ -31,8 +31,9 @@ workspace id is ``ws_`` plus a 26-character ULID in Crockford base32 (upper case
   When that row cannot be written, the entry is refused (the error propagates, nothing is cached); a retried put
   whose first attempt had landed (the same row now stored at that key) counts as written (shared/audit_rows.py).
 
-Warm-container cache. A resolved membership is kept per ``(workspace, sub, token platform admin or not)`` for
-``MEMBERSHIP_TTL_SECONDS`` (30 s) in the ``MembershipCache`` the handler owns, so a page's burst of calls costs
+Warm-container cache. A resolved membership is kept per ``(workspace, sub, candidate for elevation or not)`` (the
+token's group, an ``elevate`` route and a caller who is not delegated) for ``MEMBERSHIP_TTL_SECONDS`` (30 s) in the
+``MembershipCache`` the handler owns, so a page's burst of calls costs
 two GetItems (and, for an elevated entry, the two Cognito look-ups) once. A non-member platform admin's entry writes
 its audit row once per cache fill, not once per request: one row per entry and per 30 s of continued use, per warm
 container; a member platform admin's, at most once per cache fill too, and only by a request that needs the
@@ -125,8 +126,10 @@ class WorkspaceContext:
 
 
 class MembershipCache:
-    """Resolved memberships of one warm container, per ``(workspace, sub, platform admin or not)``, for
-    ``ttl_seconds``."""
+    """Resolved memberships of one warm container, per ``(workspace, sub, candidate or not)``, for
+    ``ttl_seconds``. The third part is whether the caller is a candidate for elevation (``resolve_workspace``: the
+    token's group, an ``elevate`` route and a caller who is not delegated; the live check may still refuse), not the
+    token's group alone."""
 
     def __init__(self, ttl_seconds: float = MEMBERSHIP_TTL_SECONDS,
                  clock: Callable[[], float] = time.monotonic) -> None:
@@ -151,7 +154,7 @@ class MembershipCache:
         self._entries[(ws, sub, platform_admin)] = (self._clock() + self._ttl, context)
 
     def invalidate(self, ws: str, sub: str) -> None:
-        """Forget ``sub``'s membership of ``ws`` (with and without the platform-admin group): a member added,
+        """Forget ``sub``'s membership of ``ws`` (both entries, as a candidate for elevation and not): a member added,
         changed or removed in this container is resolved again on their next request. Other warm containers keep
         theirs until the TTL ends (30 s)."""
         for platform_admin in (False, True):
@@ -328,9 +331,10 @@ def resolve_workspace(table: Any, event: dict, cache: MembershipCache, *,
     ws = _workspace_id(event)
     sub = member_subject(event)
     delegated = is_synthetic_subject(get_caller_subject(event))
-    # Part of the cache key: a token that gained or lost the group is resolved again, not served the old answer. A
-    # delegated caller is never a platform admin's candidate, whatever its claims carry: it acts as its person's
-    # membership only (no entry audited in the person's name, no ``platform_admin`` context).
+    # The cache key's third part and the load's one value: a token that gained or lost the group is resolved again,
+    # and a route without ``elevate`` never shares an entry with one that elevates. A delegated caller is never a
+    # platform admin's candidate, whatever its claims carry: it acts as its person's membership only (no entry
+    # audited in the person's name, no ``platform_admin`` context).
     platform_admin = elevate and is_platform_admin(event) and not delegated
     context = cache.get(ws, sub, platform_admin)
     if context is None:
