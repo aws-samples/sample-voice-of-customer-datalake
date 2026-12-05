@@ -22102,7 +22102,7 @@
         },
         {
           "runner": "pytest",
-          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_long_pass_holds_the_lock_one_batch_at_a_time",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_long_pass_holds_the_lock_once_for_every_add",
           "written_by": "voc-mp-d/author",
           "accepted_by": "voc-eval/231",
           "accepted_at": "3a35cad73",
@@ -23363,46 +23363,6 @@
         },
         {
           "runner": "pytest",
-          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_long_pass_holds_the_lock_one_batch_at_a_time",
-          "written_by": "voc-mp-d/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "291da28b0f3cf5ea23ba5033e3af49ad9a79abaa6093d81f2893ffe0801dfd36",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_the_pass_yields_to_a_waiting_erasure_between_two_batches",
-          "written_by": "voc-mp-d/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "291da28b0f3cf5ea23ba5033e3af49ad9a79abaa6093d81f2893ffe0801dfd36",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_failed_release_is_said_when_the_pass_stops_between_two_batches",
-          "written_by": "voc-mp-d/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "291da28b0f3cf5ea23ba5033e3af49ad9a79abaa6093d81f2893ffe0801dfd36",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
-          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_another_holder_between_two_batches_stops_the_pass_counted_so_far",
-          "written_by": "voc-mp-d/author",
-          "accepted_by": null,
-          "accepted_at": null,
-          "digest": "291da28b0f3cf5ea23ba5033e3af49ad9a79abaa6093d81f2893ffe0801dfd36",
-          "verdict": null,
-          "rejections": []
-        },
-        {
-          "runner": "pytest",
           "node": "voc-datalake/lambda/shared/test/test_migration_lock.py::test_a_refused_taker_marks_the_row_as_wanted_and_the_next_take_clears_it",
           "written_by": "voc-mp-d/author",
           "accepted_by": null,
@@ -23528,6 +23488,106 @@
           "accepted_by": null,
           "accepted_at": null,
           "digest": "e7698523c81907cf14e3ac5b4ebd75126a9dc36356b23bb0bf0839308baad751",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_long_pass_holds_the_lock_once_for_every_add",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5278f9359f5f4ce23ae7ef330c70b92d7cb72f83f5c23836c7ea28eebe01e4ae",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_pass_ending_on_a_renewal_s_count_checks_its_hold_once_there",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5278f9359f5f4ce23ae7ef330c70b92d7cb72f83f5c23836c7ea28eebe01e4ae",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_hold_lost_in_the_last_stretch_is_seen_by_the_final_check",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5278f9359f5f4ce23ae7ef330c70b92d7cb72f83f5c23836c7ea28eebe01e4ae",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_renewal_that_finds_the_hold_lost_stops_the_pass_there",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5278f9359f5f4ce23ae7ef330c70b92d7cb72f83f5c23836c7ea28eebe01e4ae",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_the_pass_yields_to_a_waiting_erasure_before_it_starts_and_adds_nobody",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5278f9359f5f4ce23ae7ef330c70b92d7cb72f83f5c23836c7ea28eebe01e4ae",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_an_erasure_that_starts_waiting_mid_pass_waits_for_its_end",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5278f9359f5f4ce23ae7ef330c70b92d7cb72f83f5c23836c7ea28eebe01e4ae",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_a_failed_release_is_said_on_the_pass_s_report",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5278f9359f5f4ce23ae7ef330c70b92d7cb72f83f5c23836c7ea28eebe01e4ae",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_members.py::test_the_store_renews_its_own_hold_of_the_lock_with_the_clocks_time",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5278f9359f5f4ce23ae7ef330c70b92d7cb72f83f5c23836c7ea28eebe01e4ae",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_lock.py::test_a_renewal_s_other_aws_error_raises_never_read_as_lost",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ed25d6b432cbab3e72f53ebbe1cda6fb0a945a77cc44358f16dcfa7b3dedb826",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migration_lock.py::test_only_the_holder_renews_or_releases",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ed25d6b432cbab3e72f53ebbe1cda6fb0a945a77cc44358f16dcfa7b3dedb826",
           "verdict": null,
           "rejections": []
         }

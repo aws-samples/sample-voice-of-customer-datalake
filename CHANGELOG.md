@@ -208,15 +208,11 @@ the migration's default while it is `migrating` (its test responses), with one n
   only.
 - `test_migrate_default_script.py`: the placement of `FORMDRAFT#` and `FORMREPORTRATE#` in `FEEDBACK_FORM`, and of
   `FORMREPORT#`.
-- The member pass's tests share one thirty-editor store and one "waiting after the first batch" check (7.344.00
-  wrote it twice, a copy the clone check refuses).
 
 ### Fixed
 
-- 7.344.00's runs tests read the counts they compute with (`pages` under `int()`, `>` and `*`) by index again: a
-  missing key raises there anyway, and the `.get` form failed the type check.
-- The lock row's mark (`migration_lock.py` `wanted`, `WANTED_FOR`, `wanted_at`) is allowlisted in the reachability
-  and stored-attribute audits, as `holder` is: only the operator's copy steps read it, outside every Lambda bundle.
+- `migration_lock.renew` (7.344.00) writes through the shared `update_unless_condition_fails`
+  (`lambda/shared/aws.py`) rather than its own copy of that guarded update, which the structural clone check refused.
 
 ## [7.344.00] - 2026-12-05
 
@@ -226,14 +222,24 @@ row (`wanted_by`, `wanted_at`, below). It still waits and runs as before. The re
 
 ### Changed
 
-- **The copy steps and the member pass hold the migration lock per page, never for the whole step**
+- **The copy steps hold the migration lock per page, never for the whole step**
   (`scripts/workspaces/migrate_copy.py` `_held_for_a_page`).
   - A copy step takes the lock for each Scan page and releases it once that page's digest records and checkpoint
-    are written. The member pass does the same for each batch of 25 adds (`MEMBERS_PER_HOLD`).
-  - **Before each page or batch, the step yields to an erasure of the deployment's scope that waits for the lock**
-    (`erasure_waiting`). An erasure retries only every 30 seconds, so it would seldom find the gap between two pages
-    free; yielding makes the wait about one page, never a whole walk. That matches the lock's own design: M2 holds it
-    while it copies a page.
+    are written.
+  - **The member pass keeps one hold for the whole pass**, renewed every 25 adds (`RENEW_EVERY`). Each member's
+    row copies their address from the user directory. An erasure by email let in between two batches would leave a
+    later batch's copy of the erased address in default after it ended. Held throughout, the erasure waits for the
+    pass and then de-identifies every row it made. The pass is as long as the members are many: minutes. A member
+    added after an erasure still takes the address the user directory holds, as any invite does (the known D5 gap).
+  - **A renewal now says whether the holder still had the lock** (`migration_lock.renew` returns it; an erasure's
+    hand-over ignores the answer). A member pass whose renewal finds its hold lost (stalled past the hour, its lock
+    taken over) stops there, refused (`migration_lock`). The pass checks every 25 adds and once after its last, so a
+    takeover is always seen, never reported as `members_added`. The stall itself is what the hold cannot cover: up
+    to 25 adds made after the takeover and before the check that sees it.
+  - **Before each page, or before the member pass, the step yields to an erasure of the deployment's scope that
+    waits for the lock** (`erasure_waiting`). An erasure retries only every 30 seconds, so it would seldom find the
+    gap between two pages free; yielding makes the wait about one page (or the member pass), never a whole walk.
+    That matches the lock's own design: M2 holds it while it copies a page.
   - **A taker refused the migration lock marks its row** (`shared/migration_lock.py`: `wanted_by`, `wanted_at`,
     renewed at each refused try; another holder's take keeps it, the taker that made it clears it once it holds the
     lock). A take is now a conditional update, never a whole-row put, so a mark made between the step's check and its
@@ -243,22 +249,31 @@ row (`wanted_by`, `wanted_at`, below). It still waits and runs as before. The re
     write is dropped: the erasure's refusal stands and it waits as before. A daily retention window's first
     invocation never marks (`migration_hold.take(..., mark=False)`): it tries once and skips the day, so a step
     yielding to it would stop for nothing. Past its first invocation a window waits like an erasure, and marks.
-  - The step stops in two cases: it yielded (`erasure_waiting`), or another holder has the lock between two pages
-    (`migration_lock`). Either way it reports the counts its checkpoint holds, and a rerun resumes from there.
+  - A copy step stops in two cases: it yielded (`erasure_waiting`), or another holder has the lock between two
+    pages (`migration_lock`). Either way it reports the counts its checkpoint holds, and a rerun resumes from there.
   - **Two runs of one copy step can no longer interleave.** Each page reads the checkpoint again under the lock, and
     a run whose checkpoint another run moved meanwhile stops (`checkpoint_moved`), writing nothing. Its report gives
     the counts and pages this run last checkpointed, not the moved checkpoint's; a rerun resumes from the moved one.
   - A failed release is said in the report (`lock_released: false`), as it was for the whole-step hold.
   - A step's own refused take never marks the lock's row (`mark=False`): it stops rather than tries again, and its
     mark would overwrite that of an erasure that waits.
-  - An applied copy step or member pass refused at its first page or batch now records its run in the deployment
+  - An applied copy step or member pass refused at its first page or at its start now records its run in the deployment
     (`MIGRATION#runs`, `refused`, `migration_lock`), as its other stops do. Before, a refusal at the whole-step take
     wrote no record. `create-default`'s refused take still writes none.
   - A finished copy needs no lock: it writes nothing and answers `copied` at once.
   - `create-default` keeps one hold: it is one transaction.
-  - The lock's renewal is gone from these steps: a page or batch ends far inside the lock's hour.
+  - The copy steps need no renewal: a page ends far inside the lock's hour. The member pass renews its one hold.
 - **The design's "Checkpoints" text now says one row per table and copy step**, as M2d built it, and why: rows per
   family would hold one cursor in several writes, and a stop between them would make the redo count rows twice.
+
+### Fixed
+
+- The runs tests read the counts they compute with (`pages` under `int()`, `>` and `*`) by index: a missing key
+  raises there anyway, and the `.get` form failed the type check.
+- The member pass's tests share one store of sixty editors (the batch tests' copy, which the clone check refused, is
+  gone with the batches).
+- The lock row's mark (`migration_lock.py` `wanted`, `WANTED_FOR`, `wanted_at`) is allowlisted in the reachability
+  and stored-attribute audits, as `holder` is: only the operator's copy steps read it, outside every Lambda bundle.
 
 ## [7.343.00] - 2026-12-05
 

@@ -7,7 +7,7 @@ over a stub Cognito. The script is loaded by path.
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
@@ -151,76 +151,90 @@ def test_a_rerun_counts_who_was_there_and_a_member_at_another_role_refuses(scrip
     assert fake.calls[-1] == ('release', HOLDER)  # every add was made, then the lock let go
 
 
-def test_a_long_pass_holds_the_lock_one_batch_at_a_time(script):
-    """An erasure that waits for the lock takes it between two batches, never waiting out the whole pass."""
-    people = [(Account(sub=f'sub-{n:03}', email='', name='', created=False), 'editor') for n in range(60)]
-    fake = FakeStore(members=people)
-    _step(script, fake)
-    held = [call[0] for call in fake.calls if call[0] in ('take', 'release')]
-    assert held == ['take', 'release'] * 3  # 25, 25 and 10 adds
-    batches: list[int] = []
-    for call in fake.calls:
-        if call[0] == 'take':
-            batches.append(0)
-        elif call[0] == 'add':
-            batches[-1] += 1
-    assert batches == [25, 25, 10]
-    assert {call[1] for call in fake.calls if call[0] in ('take', 'release')} == {HOLDER}
-
-
-def _thirty_editors() -> FakeStore:
+def _sixty_editors() -> FakeStore:
     return FakeStore(members=[(Account(sub=f'sub-{n:03}', email='', name='', created=False), 'editor')
-                              for n in range(30)])
+                              for n in range(60)])
 
 
-def _waiting_after_the_first_batch() -> Callable[[], bool]:
-    """An erasure that starts waiting once the first batch is done: the check before the second batch says so."""
-    checks = {'n': 0}
+def test_a_long_pass_holds_the_lock_once_for_every_add(script):
+    """One hold for the whole pass: an erasure by email waits for it rather than run between two adds (a member's row
+    copies the address from the user directory), unless the pass stalls past the lock's hour, which its next check
+    sees (test_a_renewal_that_finds_the_hold_lost_stops_the_pass_there)."""
+    fake = _sixty_editors()
+    store = replace(fake.store(script), renew_lock=lambda holder: fake.calls.append(('renew', holder)) or True)
+    script.members_step(store, lambda: READY, apply=True, holder=HOLDER, now=script.m1.utc_now)
+    assert [call[0] for call in fake.calls if call[0] != 'add'] == ['take', 'renew', 'renew', 'renew', 'release']
+    assert [call[0] for call in fake.calls].count('add') == 60
+    assert (fake.calls[0], fake.calls[-1]) == (('take', HOLDER), ('release', HOLDER))  # every add inside the hold
+    # Renewed after the 25th and the 50th add (RENEW_EVERY), and once after the last: a takeover is always seen.
+    renewed_after = [sum(1 for call in fake.calls[:index] if call[0] == 'add')
+                     for index, call in enumerate(fake.calls) if call[0] == 'renew']
+    assert (renewed_after, script.RENEW_EVERY) == ([25, 50, 60], 25)
 
-    def waiting() -> bool:
-        checks['n'] += 1
-        return checks['n'] == 2
 
-    return waiting
+def test_a_pass_ending_on_a_renewal_s_count_checks_its_hold_once_there(script):
+    """Fifty adds: renewals after the 25th and the 50th, the last being the final check, never two at one count."""
+    fake = FakeStore(members=[(Account(sub=f'sub-{n:03}', email='', name='', created=False), 'editor')
+                              for n in range(50)])
+    store = replace(fake.store(script), renew_lock=lambda holder: fake.calls.append(('renew', holder)) or True)
+    script.members_step(store, lambda: READY, apply=True, holder=HOLDER, now=script.m1.utc_now)
+    assert [call[0] for call in fake.calls if call[0] != 'add'] == ['take', 'renew', 'renew', 'release']
 
 
-def test_the_pass_yields_to_a_waiting_erasure_between_two_batches(script):
-    fake = _thirty_editors()
-    report = script.members_step(replace(fake.store(script), erasure_waiting=_waiting_after_the_first_batch()),
-                                 lambda: READY, apply=True, holder=HOLDER, now=script.m1.utc_now)
+def test_a_hold_lost_in_the_last_stretch_is_seen_by_the_final_check(script):
+    """Ten adds, no 25th: the check after the last add finds the hold lost, and the pass reports it, refused."""
+    fake = FakeStore(members=[(Account(sub=f'sub-{n:03}', email='', name='', created=False), 'editor')
+                              for n in range(10)])
+    store = replace(fake.store(script), renew_lock=lambda holder: fake.calls.append(('renew', holder)) or False)
+    report = script.members_step(store, lambda: READY, apply=True, holder=HOLDER, now=script.m1.utc_now)
     assert (report['status'], report.get('reason'), report['members']) == (
-        'refused', 'erasure_waiting', {'added': {'admin': 0, 'editor': 25}})
-    assert [call[0] for call in fake.calls if call[0] in ('take', 'release')] == ['take', 'release']
+        'refused', 'migration_lock', {'added': {'admin': 0, 'editor': 10}})  # never members_added
+
+
+def test_a_renewal_that_finds_the_hold_lost_stops_the_pass_there(script):
+    """A pass stalled past the lock's hour, its lock taken over: it stops at that renewal, refused."""
+    fake = _sixty_editors()
+    store = replace(fake.store(script), renew_lock=lambda holder: fake.calls.append(('renew', holder)) or False)
+    report = script.members_step(store, lambda: READY, apply=True, holder=HOLDER, now=script.m1.utc_now)
+    assert (report['status'], report.get('reason'), report['members']) == (
+        'refused', 'migration_lock', {'added': {'admin': 0, 'editor': 25}})
+    assert [call[0] for call in fake.calls].count('add') == 25  # stopped at the renewal, before the 26th add
+
+
+def test_the_pass_yields_to_a_waiting_erasure_before_it_starts_and_adds_nobody(script):
+    fake = _sixty_editors()
+    report = script.members_step(replace(fake.store(script), erasure_waiting=lambda: True),
+                                 lambda: READY, apply=True, holder=HOLDER, now=script.m1.utc_now)
+    assert (report['status'], report.get('reason'), report['members']) == ('refused', 'erasure_waiting', {})
+    assert fake.calls == []  # never took the lock, added no one: a rerun adds them all
     assert 'lock_released' not in report
 
 
-def test_a_failed_release_is_said_when_the_pass_stops_between_two_batches(script):
-    """The flag on the pass's stop, not only on its end."""
-    fake = _thirty_editors()
+def test_an_erasure_that_starts_waiting_mid_pass_waits_for_its_end(script):
+    """The waiting check is read once, before the pass: never between two adds."""
+    fake = _sixty_editors()
+    checks = {'n': 0}
+
+    def waiting_once_the_pass_runs() -> bool:
+        checks['n'] += 1
+        return checks['n'] > 1
+
+    report = script.members_step(replace(fake.store(script), erasure_waiting=waiting_once_the_pass_runs),
+                                 lambda: READY, apply=True, holder=HOLDER, now=script.m1.utc_now)
+    assert (report['status'], report.get('outcome'), checks['n']) == ('ready', 'members_added', 1)
+    assert report['members'] == {'added': {'admin': 0, 'editor': 60}}
+
+
+def test_a_failed_release_is_said_on_the_pass_s_report(script):
+    fake = _sixty_editors()
 
     def failing_release(_holder: str) -> None:
         from botocore.exceptions import ClientError
         raise ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException', 'Message': 'x'}}, 'UpdateItem')
 
-    store = replace(fake.store(script), erasure_waiting=_waiting_after_the_first_batch(), release_lock=failing_release)
-    report = script.members_step(store, lambda: READY, apply=True, holder=HOLDER, now=script.m1.utc_now)
-    assert (report.get('reason'), report.get('lock_released')) == ('erasure_waiting', False)
-
-
-def test_another_holder_between_two_batches_stops_the_pass_counted_so_far(script):
-    fake = _thirty_editors()
-    takes = {'n': 0}
-
-    def second_take_held(holder: str) -> None:
-        takes['n'] += 1
-        fake.calls.append(('take', holder))
-        if takes['n'] == 2:  # an erasure took it after the first batch
-            raise migration_lock.MigrationLockHeld
-
-    report = script.members_step(replace(fake.store(script), take_lock=second_take_held), lambda: READY, apply=True,
-                                 holder=HOLDER, now=script.m1.utc_now)
-    assert (report['status'], report.get('reason'), report['members']) == (
-        'refused', 'migration_lock', {'added': {'admin': 0, 'editor': 25}})
+    report = script.members_step(replace(fake.store(script), release_lock=failing_release), lambda: READY,
+                                 apply=True, holder=HOLDER, now=script.m1.utc_now)
+    assert (report.get('outcome'), report.get('lock_released')) == ('members_added', False)
 
 
 def test_a_default_opened_mid_pass_refuses_by_name_with_the_counts_so_far(script):
@@ -257,10 +271,6 @@ def test_an_inconsistent_membership_refuses_and_the_report_says_who_ran_it(scrip
     report = _step(script, fake)
     assert (report['status'], report.get('reason'), report['operator']) == (
         'refused', 'membership_rows_inconsistent', OPERATOR)
-
-
-def test_the_lock_is_held_for_25_adds_at_a_time(script):
-    assert script.MEMBERS_PER_HOLD == 25
 
 
 def test_a_deployment_without_a_user_pool_is_a_setup_error(script):
@@ -628,6 +638,24 @@ def test_a_member_row_written_meanwhile_alone_is_read_as_a_rerun_reads_it():
 
     racing = SimpleNamespace(name=table.name, meta=table.meta, get_item=reads_miss, put_item=table.put_item)
     assert add_migration_member(racing, ws, 'Default', 'default', ADA, 'admin', MIGRATION_ACTOR) == MIGRATION_ALREADY
+
+
+@mock_aws
+def test_the_store_renews_its_own_hold_of_the_lock_with_the_clocks_time(script):
+    """The member pass's renewal as wired (shared/migration_lock.py ``renew``): the holder's locked_at moves on."""
+    from datetime import UTC, datetime, timedelta
+    aggregates = create_pk_sk_table('voc-aggregates')
+    create_pk_sk_table('voc-workspaces')
+    dynamodb = boto3.resource('dynamodb', region_name='us-east-1')
+    clock = iter([datetime(2026, 12, 5, 12, 0, tzinfo=UTC) + timedelta(minutes=n) for n in range(5)])
+    deployment = script.m1.Deployment(resources=[], tables={'workspaces': 'voc-workspaces'},
+                                      family_tables={'voc-aggregates': 'voc-aggregates', 'voc-feedback': 'voc-feedback'})
+    store = script.store_for(SimpleNamespace(resource=lambda _name: dynamodb, client=lambda _name: None), deployment,
+                             now=lambda: next(clock))
+    store.take_lock(HOLDER)  # at 12:00
+    store.renew_lock(HOLDER)  # at 12:01
+    row = aggregates.get_item(Key=dict(migration_lock.MIGRATION_LOCK_KEY)).get('Item') or {}
+    assert (row.get('job_id'), row.get('locked_at')) == (HOLDER, '2026-12-05T12:01:00+00:00')
 
 
 @mock_aws

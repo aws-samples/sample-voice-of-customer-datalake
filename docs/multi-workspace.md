@@ -2305,9 +2305,10 @@ rehearsal shows that no family in default has more items than the deployment had
   - It refuses unless default is the migration's own (`no_default`, `default_taken`) and M1 is ready.
   - It lists both groups with their attributes (migration_people.py `members_to_be`, in bounded pages; an account
     in both groups once, as an admin).
-  - With `--apply`, under the migration lock (held for each batch of 25 adds and released after it, since
-    7.344.00; before each batch it yields to an erasure that waits for the lock, stopping with `erasure_waiting`
-    for a rerun), it adds each member by
+  - With `--apply`, under the migration lock (one hold for the whole pass, renewed every 25 adds; before it, the
+    pass yields to an erasure that waits for the lock, stopping with `erasure_waiting` for a rerun; never between
+    two adds, since a member's row copies their address from the user directory and an erasure by email let in
+    mid-pass would leave a later add's copy of the erased address in default), it adds each member by
     `shared/workspace_members.py` `add_migration_member`. That is the members store's own add, checked against
     default still being the migration's `migrating` workspace rather than `active`.
   - A rerun adds only who is missing. Each of these is left as it is, and the step refuses for the operator to look

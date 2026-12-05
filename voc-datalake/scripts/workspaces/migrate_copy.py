@@ -33,8 +33,9 @@ its slug guard, ``META``, the listing row and its audit row, in one transaction 
 ``admins`` admins, ``users`` editors, an account in both once as an admin (migration_people.py ``members_to_be``);
 an account in neither group is not made a member (M1 refuses while one owns deployment rows). In order: default must
 be the migration's own (none: ``no_default``, create-default first; another's: ``default_taken``); M1 must be ready;
-then with ``--apply``, under the migration lock (held for each batch of ``MEMBERS_PER_HOLD`` adds and released
-after it, so an erasure that waits takes it between two batches), each member is added by the
+then with ``--apply``, under the migration lock (held for the whole pass: an erasure that waits is yielded to before
+it, and one that comes during it waits for it and then reaches every row it made, unless the pass stalls past the
+lock's hour: see ``_add_members``), each member is added by the
 members store (shared/workspace_members.py ``add_migration_member``: the audit row first, then the ``MEMBER#`` and
 ``USER#`` rows in one transaction checked against default still ``migrating``; actor and ``invited_by`` the
 migration; no notice sent). A rerun adds only who is missing. A member already there at another role is left as it is
@@ -44,8 +45,8 @@ still cannot sign in). The report counts by outcome and role; it names no accoun
 Every applied step is recorded in the deployment (``record_run``: voc-aggregates ``MIGRATION#runs`` /
 ``{at}#{holder}``, the step, its outcome, the counts, the operator and the release), so who ran what is traceable in
 the lake, not only in the report file. ``create-default`` holds the migration lock for its one transaction; the
-member pass and the copy steps hold it per batch or page (``_held_for_a_page``: before each, an erasure that waits
-for the lock is yielded to, and the step stops, its checkpoint kept, for a rerun).
+member pass holds it for the whole pass and the copy steps per page (``_held_for_a_page``: before each, an erasure
+that waits for the lock is yielded to, and the step stops, its checkpoint kept, for a rerun).
 
 Default's rows name the migration as their creator and actor, never the operator: a workspace's export copies its
 ``META`` and audit rows whole, and an operator's account is the deployment's. Who ran a create is in its report
@@ -98,10 +99,9 @@ CREATE_DEFAULT: Final = 'create-default'
 MEMBERS: Final = 'members'
 #: The roles the deployment's groups give (migration_people.py ``GROUP_ROLES``), in the report's order.
 MEMBER_ROLES: Final = ('admin', 'editor')
-#: The member pass's adds per hold of the lock (each one an audit put, a read and a transaction, well under a
-#: second): the lock is taken for each batch and released after it, so an erasure waits seconds, never a whole pass,
-#: and a batch ends far inside the lock's hour (shared/migration_lock.py ``STALE_AFTER``).
-MEMBERS_PER_HOLD: Final = 25
+#: The member pass's adds between two renewals of its one hold (each add an audit put, a read and a transaction, well
+#: under a second): the lock's ``locked_at`` moves on long before its hour (shared/migration_lock.py ``STALE_AFTER``).
+RENEW_EVERY: Final = 25
 #: The lock's holder for one run of an M2 step: ``migration-m2-`` and the run's id (M1's check, and an erasure that
 #: waits, name the kind of holder by its prefix, never its id).
 HOLDER_PREFIX: Final = f'{migration_lock.MIGRATION_HOLDER_PREFIX}m2-'
@@ -162,8 +162,12 @@ class Store:
     #: the page's digests beside it.
     checkpoint: Callable[[Mapping[str, str]], Mapping[str, Any] | None] = lambda _key: None
     #: Whether an erasure of the deployment's scope is waiting for the migration lock (it was refused it lately: the
-    #: lock row's mark, shared/migration_lock.py ``wanted``): a step yields to it before its next page or batch.
+    #: lock row's mark, shared/migration_lock.py ``wanted``): a step yields to it before its next page, or before the member pass.
     erasure_waiting: Callable[[], bool] = lambda: False
+    #: Renew the lock's ``locked_at`` while the holder still has it (shared/migration_lock.py ``renew``): the member
+    #: pass's one hold, every ``RENEW_EVERY`` adds, so a long pass never lets its lock go stale; False when the hold
+    #: was lost, and the pass stops there (``migration_lock``).
+    renew_lock: Callable[[str], bool] = lambda _holder: True
     put_checkpoint: Callable[[Mapping[str, Any], Sequence[Mapping[str, Any]]], None] = lambda _row, _records: None
 
 
@@ -257,7 +261,7 @@ def _recorded(store: Store, holder: str, report: Callable[..., dict[str, Any]],
 
 
 class PageLockHeld(Exception):
-    """The step yields the migration lock before its next page or batch: another holder has it, or an erasure of the
+    """The step yields the migration lock before its next page (or before the member pass): another holder has it, or an erasure of the
     deployment's scope waits for it (``reason``, a fixed code). The step stops there, its checkpoint kept, and a rerun
     resumes."""
 
@@ -277,7 +281,7 @@ class LockState:
 
 
 def _held_for_a_page(store: Store, holder: str, work: Callable[[], Any], state: LockState) -> Any:
-    """``work`` run holding the migration lock as ``holder`` for one page or batch, then released
+    """``work`` run holding the migration lock as ``holder`` for one page (or the whole member pass), then released
     (shared/migration_lock.py: M2 holds it while it copies a page). Before the take, an erasure that waits for the
     lock is yielded to (``erasure_waiting``: it retries only every 30 seconds, so it would seldom find the gap
     between two pages free): PageLockHeld(``erasure_waiting``), as when another holder has it
@@ -377,7 +381,7 @@ def members_step(store: Store, dry_run: Callable[[], Mapping[str, Any]], *, appl
         # Every member to be, whether or not a run already added them: a dry run reads no membership.
         return report(m1.READY, outcome=WOULD_ADD, workspace_id=found,
                       members={'to_be': _by_role(role for _account, role in members)})
-    # The lock is taken per batch inside the pass, never for the whole pass (_held_for_a_page).
+    # The lock is taken once inside the pass, for the whole pass (_add_members: never between two adds).
     return _recorded(store, holder, report, lambda: _add_members(store, found, members, holder, report))
 
 
@@ -390,29 +394,39 @@ def _by_role(roles: Iterable[str]) -> dict[str, int]:
 
 def _add_members(store: Store, ws: str, members: Sequence[tuple[Any, str]], holder: str,
                  report: Callable[..., dict[str, Any]]) -> dict[str, Any]:
-    """Each member added in turn (a rerun adds only who is missing), ``MEMBERS_PER_HOLD`` at a time under the
-    migration lock (taken for the batch and released after it; before each batch an erasure that waits for the lock
-    is yielded to); refused when a member already holds another role (left as it is: the operator's call, the
-    design's "The members"), and stopped, counted so far, when it yields between two batches."""
+    """Each member added in turn (a rerun adds only who is missing), the whole pass under ONE hold of the migration
+    lock (an erasure that waits for it is yielded to before the pass, never between two adds); refused when a member
+    already holds another role (left as it is: the operator's call, the design's "The members").
+
+    One hold, not one per batch: a member's row copies their address from the user directory, so an erasure by
+    email that ran between two batches would leave a later batch's copy of the erased address in default after it
+    ended. Held throughout, the erasure waits for the pass and then de-identifies every row it made. The hold is
+    renewed every ``RENEW_EVERY`` adds and once more after the last, so a long pass never lets its lock go stale (an
+    hour unrenewed), and a renewal that finds the hold lost (a pass stalled past the hour, its lock taken over) stops
+    the pass there, refused (``migration_lock``): a takeover is always seen, never reported as ``members_added``.
+    What the hold cannot cover is the stall itself: up to ``RENEW_EVERY`` adds made after the takeover and before the
+    renewal that sees it (the lock's stale rule, as for every holder)."""
     outcomes: dict[str, list[str]] = {}
     lock = LockState()
 
-    def add(batch: Sequence[tuple[Any, str]]) -> None:
-        for account, role in batch:
+    def add_all() -> None:
+        for done, (account, role) in enumerate(members, start=1):
             outcomes.setdefault(store.add_member(ws, account, role), []).append(role)
+            if (done % RENEW_EVERY == 0 or done == len(members)) and not store.renew_lock(holder):
+                # The hold was lost (gone stale and taken over while the pass stalled): stop, refused, at once.
+                raise PageLockHeld(MIGRATION_LOCK)
 
     def stop(status: str, **more: Any) -> dict[str, Any]:
         return report(status, members=_counts(outcomes), workspace_id=ws, **more, **lock.shown())
 
-    for start in range(0, len(members), MEMBERS_PER_HOLD):
-        try:
-            _held_for_a_page(store, holder, partial(add, members[start:start + MEMBERS_PER_HOLD]), lock)
-        except PageLockHeld as yielded:  # an erasure waits or holds the lock: a rerun adds the rest
-            return stop(m1.REFUSED, reason=yielded.reason)
-        except NotFoundError:  # default stopped being the migration's migrating workspace mid-pass
-            return stop(m1.REFUSED, reason=DEFAULT_NOT_MIGRATING)
-        except (ClientError, BotoCoreError) as error:  # a throttle, a conflict: what was done so far, recorded
-            return stop(m1.ERROR, error_code=m1.s0.error_code(error))
+    try:
+        _held_for_a_page(store, holder, add_all, lock)
+    except PageLockHeld as yielded:  # an erasure waits, the lock is held, or the hold was lost: a rerun adds the rest
+        return stop(m1.REFUSED, reason=yielded.reason)
+    except NotFoundError:  # default stopped being the migration's migrating workspace mid-pass
+        return stop(m1.REFUSED, reason=DEFAULT_NOT_MIGRATING)
+    except (ClientError, BotoCoreError) as error:  # a throttle, a conflict: what was done so far, recorded
+        return stop(m1.ERROR, error_code=m1.s0.error_code(error))
     for refusal in (ROLE_DIFFERS, MIGRATION_INCONSISTENT):  # each left as it is, for the operator to look at
         if refusal in outcomes:
             return stop(m1.REFUSED, reason=refusal)
@@ -725,6 +739,7 @@ def store_for(aws: Any, deployment: m1.Deployment, now: Callable[[], datetime] =
         # erasure that waits.
         take_lock=lambda holder: migration_lock.take(aggregates, holder, now(), mark=False),
         release_lock=lambda holder: migration_lock.release(aggregates, holder, now()),
+        renew_lock=lambda holder: migration_lock.renew(aggregates, holder, now()),
         create=lambda created_at: create_default(workspaces, created_at),
         members=members,
         add_member=lambda ws, account, role: add_migration_member(

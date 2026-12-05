@@ -75,10 +75,10 @@ def test_at_the_stale_boundary_itself_the_lock_is_still_held(table):
 
 def test_only_the_holder_renews_or_releases(table):
     lock.take(table, OTHER, NOW)
-    lock.renew(table, ME, NOW + timedelta(minutes=9))
+    assert lock.renew(table, ME, NOW + timedelta(minutes=9)) is False  # not ME's: nothing written, said
     lock.release(table, ME, NOW + timedelta(minutes=9))
     assert _row(table) == {**lock.MIGRATION_LOCK_KEY, 'job_id': OTHER, 'locked_at': NOW.isoformat()}
-    lock.renew(table, OTHER, NOW + timedelta(minutes=9))
+    assert lock.renew(table, OTHER, NOW + timedelta(minutes=9)) is True
     assert _row(table)['locked_at'] == (NOW + timedelta(minutes=9)).isoformat()
     lock.release(table, OTHER, NOW + timedelta(minutes=10))
     assert _row(table)['released_at'] == (NOW + timedelta(minutes=10)).isoformat()
@@ -87,7 +87,7 @@ def test_only_the_holder_renews_or_releases(table):
 def test_a_released_lock_is_never_renewed_back_to_held(table):
     lock.take(table, ME, NOW)
     lock.release(table, ME, NOW)
-    lock.renew(table, ME, NOW + timedelta(minutes=1))
+    assert lock.renew(table, ME, NOW + timedelta(minutes=1)) is False
     assert lock.holder(table, NOW + timedelta(minutes=1)) is None
     assert _row(table)['locked_at'] == NOW.isoformat()  # the renewal wrote nothing on a released row
 
@@ -99,8 +99,16 @@ def test_a_row_with_no_locked_at_is_free_to_the_taker_as_to_the_reader(table):
     assert _row(table)['job_id'] == ME
 
 
+def test_a_renewal_s_other_aws_error_raises_never_read_as_lost():
+    table = MagicMock()
+    table.update_item.side_effect = ClientError({'Error': {'Code': 'ProvisionedThroughputExceededException'}},
+                                                'UpdateItem')
+    with pytest.raises(ClientError):
+        lock.renew(table, ME, NOW)
+
+
 def test_renew_and_release_of_no_lock_write_nothing(table):
-    lock.renew(table, ME, NOW)
+    assert lock.renew(table, ME, NOW) is False
     lock.release(table, ME, NOW)
     assert _row(table) is None
 

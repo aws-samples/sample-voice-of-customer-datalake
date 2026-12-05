@@ -96,9 +96,10 @@ def take(table: Any, run: dict[str, Any], time_left: Callable[[], bool], *,
     return LOCKED_OUT
 
 
-def _quietly(operation: Callable[[Any, str, datetime], None], table: Any, run: dict[str, Any], action: str) -> None:
+def _quietly(operation: Callable[[Any, str, datetime], object], table: Any, run: dict[str, Any], action: str) -> None:
     """Renew or release the run's hold, best effort (as the erasure's other locks): a failure is logged by its type,
-    and a lock left unrenewed or unreleased goes stale after ``STALE_AFTER``."""
+    and a lock left unrenewed or unreleased goes stale after ``STALE_AFTER``. Its answer (a renewal's: still held)
+    is not read: the run's next step takes the lock again, as its own, and waits if it is another's."""
     if not holds(run):
         return
     try:

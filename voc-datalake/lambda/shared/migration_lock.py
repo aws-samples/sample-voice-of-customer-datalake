@@ -2,9 +2,9 @@
 
 One deployment-wide row in voc-aggregates, ``MIGRATION#lock`` / ``LOCK``, held by one holder at a time:
 
-* the migration (``MIGRATION_HOLDER_PREFIX``): M2's steps while they create default, add a batch of members or copy a
-  page (scripts/workspaces/migrate_copy.py), and, once built, M3 from its freeze to its last step before writes open
-  and a rollback during the hold;
+* the migration (``MIGRATION_HOLDER_PREFIX``): M2's steps while they create default, add the members (one hold for the
+  pass, renewed) or copy a page (scripts/workspaces/migrate_copy.py), and, once built, M3 from its freeze to its last
+  step before writes open and a rollback during the hold;
 * an erasure or a retention window of the deployment's scope, from its first step to its last
   (jobs/retention/handler.py; shared/export_jobs.py's ``ERASURE_HOLDER_PREFIX`` and the run's id): so no page of M2
   copies into default an item the erasure is about to delete from the deployment after it already walked default.
@@ -29,7 +29,7 @@ from typing import Any, Final
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from shared.aws import consistent_item, is_conditional_check_failure
+from shared.aws import consistent_item, is_conditional_check_failure, update_unless_condition_fails
 from shared.source_erasure import STALE_AFTER, stamp_own_lock
 
 # The production importer is voc-retention (jobs/retention/migration_hold.py); ``holder`` and the key are read by the
@@ -135,9 +135,16 @@ def _update(table: Any) -> Any:
     return lambda **request: table.update_item(Key=dict(MIGRATION_LOCK_KEY), **request)
 
 
-def renew(table: Any, holder_id: str, now: datetime) -> None:
-    """Renew ``locked_at`` while ``holder_id`` still holds the lock, unreleased; a no-op otherwise."""
-    stamp_own_lock(_update(table), holder_id, now, _LOCKED_AT, f' AND attribute_not_exists({_RELEASED_AT})')
+def renew(table: Any, holder_id: str, now: datetime) -> bool:
+    """Renew ``locked_at`` while ``holder_id`` still holds the lock, unreleased: True when renewed, False (nothing
+    written) when it no longer does (released, gone stale and taken over, or never taken). An erasure's hand-over
+    ignores the answer; M2's member pass stops on False, refused (it checks every 25 adds and after its last, so a
+    takeover is always seen). Other AWS errors raise."""
+    return update_unless_condition_fails(
+        table, Key=dict(MIGRATION_LOCK_KEY), UpdateExpression='SET #locked = :now',
+        ConditionExpression='attribute_exists(pk) AND #holder = :me AND attribute_not_exists(#released)',
+        ExpressionAttributeNames={'#locked': _LOCKED_AT, '#holder': _HOLDER, '#released': _RELEASED_AT},
+        ExpressionAttributeValues={':now': now.isoformat(), ':me': holder_id})
 
 
 def release(table: Any, holder_id: str, now: datetime) -> None:
