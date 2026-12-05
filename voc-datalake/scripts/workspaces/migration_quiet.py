@@ -1,0 +1,523 @@
+"""The migration's dry run, M1b-2 (docs/multi-workspace.md "Quiescence", "The scheduled jobs" and "What moves: the S3
+prefixes"): what of the deployment still runs, which schedules serve it, and its objects by prefix. It reads only, in
+bounded pages; every count it cannot read is None, and a None never reads as quiet.
+
+The pure parts (the verdicts, the bounded re-sample, the prefixes' kinds) take their readings as arguments; the
+readers below them take a boto3 client or table and return counts only, never a key, an id or an object's name: the
+report says how many, per kind of work, per schedule and per prefix.
+"""
+from __future__ import annotations
+
+import math
+import re
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Any, Final
+
+from shared.source_erasure import last_moved  # the erasure's own reading of when a row last moved
+
+#: A page of a Query, a Scan or a listing, and the error past a cap (the caller's check refuses, never a part count).
+PAGE: Final = 1000
+
+
+class CapReached(RuntimeError):
+    """A reading reached its page cap: its check refuses."""
+
+
+# ── What still runs (precondition 6) ─────────────────────────────────────────
+
+#: voc-jobs' status index: ``STATUS#{status}`` is the deployment's (a workspace's is ``WS#{ws}#STATUS#…``),
+#: shared/project_keys.py ``job_status_pk``; a job or an assist runs while ``pending`` or ``running`` (shared/jobs.py,
+#: shared/assist_jobs.py).
+JOB_STATUS_INDEX: Final = 'gsi1-by-status'
+JOB_RUNNING: Final = ('pending', 'running')
+#: voc-agents' listing index: the deployment's active runs under ``RUNS_ACTIVE`` (shared/agents_store.py).
+AGENTS_INDEX: Final = 'gsi1-by-agents-listing'
+RUNS_ACTIVE: Final = 'RUNS_ACTIVE'
+#: A project's product extract lock (shared/product_proposals.py): held while ``lock_id`` is set and it started
+#: within ``LOCK_STALE_SECONDS``; the deployment's projects are those its registry lists (``PROJECT_IDS`` / ``{id}``).
+PROJECT_REGISTRY: Final = 'PROJECT_IDS'
+EXTRACT_SK: Final = 'PRODUCT_EXTRACT'
+EXTRACT_STALE_SECONDS: Final = 16 * 60
+#: The deployment's erasure jobs and source locks (shared/retention.py, shared/source_erasure.py): a job ``er_…``
+#: queued or running, a lock ``SRCLOCK#…`` not released and taken within the hour; a row naming a workspace is not
+#: the deployment's.
+ERASURE_PK: Final = 'JOB#erasure'
+ERASURE_LIVE: Final = ('queued', 'running')
+ERASURE_LOCK_STALE: Final = timedelta(hours=1)
+#: The category reprocess lock (shared/reprocess_jobs.py): held while ``active_job_id`` is set.
+REPROCESS_LOCK: Final = {'pk': 'JOB#category_reprocess', 'sk': 'LOCK'}
+#: The state machines whose running executions are the deployment's work (lib/stacks: the document workflow, research,
+#: the agents' and plans' runs), by the base names their ``stateMachineName`` gives ``uniqueName``.
+STATE_MACHINES: Final = ('voc-document-workflow', 'voc-research-workflow', 'voc-agent-run')
+
+
+def is_named(name: str, base: str, prefix: str = '') -> bool:
+    """Whether a physical name is ``base``'s as lib/utils/naming.ts ``uniqueName`` builds it: the deployment's prefix,
+    the base, then the account and the region (``b-voc-agent-run-111122223333-eu-west-1``)."""
+    stem = f'{prefix}-{base}' if prefix else base
+    return re.fullmatch(rf'{re.escape(stem)}-\d{{12}}-[a-z]{{2}}(-[a-z]+)+-\d+', name) is not None
+#: A product document being extracted (lambda/product_doc_extractor/handler.py, run on each upload with no queue in
+#: front of it): its record ``PRODUCT_DOC#…`` in its project's partition is ``pending`` or ``extracting`` meanwhile.
+PRODUCT_DOC_SK: Final = 'PRODUCT_DOC#'
+DOC_EXTRACTING: Final = ('pending', 'extracting')
+#: A memory import still being read (shared/memory_store.py ``IMPORT_PK``; api/memory_handler.py writes it queued,
+#: memory/extractor/handler.py processing): the deployment's in its partition, a workspace's under ``WS#{ws}#``.
+MEMORY_IMPORT_PK: Final = 'MEMIMPORT'
+MEMORY_IMPORT_LIVE: Final = ('queued', 'processing')
+#: The assistant's plans approved and not finished (shared/plans_store.py ``ACTIVE_PLAN_STATUSES``): ``PLAN#{id}`` /
+#: ``META`` in voc-agents. A plan's key names no workspace, so any counts, as an execution does.
+PLAN_PK: Final = 'PLAN#'
+PLAN_LIVE: Final = ('approved', 'running')
+#: The kinds of work, in the report's order.
+WORK: Final = ('jobs', 'agent_runs', 'plans', 'product_extracts', 'product_docs', 'memory_imports', 'erasures',
+               'reprocess', 'runs', 'executions')
+
+
+def work_verdict(counts: Mapping[str, int | None]) -> tuple[bool, str]:
+    """Quiet only when every kind of work was read and none runs; each kind running or not read is named."""
+    unread = [kind for kind in WORK if counts.get(kind) is None]
+    busy = [f'{kind}: {counts[kind]}' for kind in WORK if counts.get(kind)]
+    if not unread and not busy:
+        return True, 'nothing of the deployment runs (' + ', '.join(f'{kind} 0' for kind in WORK) + ')'
+    parts = ([f'running: {", ".join(busy)}'] if busy else []) + ([f'not read: {", ".join(unread)}'] if unread else [])
+    return False, '; '.join(parts)
+
+
+def is_quiet(depths: Mapping[str, int | None], work: Mapping[str, int | None]) -> bool:
+    """Every queue and every kind of work read and at zero."""
+    return all(count == 0 for count in depths.values()) and all(work.get(kind) == 0 for kind in WORK)
+
+
+def settle[T](sample: Callable[[], T], quiet: Callable[[T], bool], wait: float, interval: float,
+              clock: Callable[[], float], sleep: Callable[[float], None]) -> tuple[T, int]:
+    """The design's ``--wait``: sample, and while not quiet sample again every ``interval`` seconds until ``wait``
+    seconds have passed; at most ``ceil(wait / interval)`` samples more, whatever the clock says. Returns the last
+    sample and how many were taken."""
+    deadline = clock() + wait  # from the start: a slow first reading spends the wait too
+    current, taken = sample(), 1
+    if wait <= 0 or interval <= 0:
+        return current, taken
+    for _ in range(math.ceil(wait / interval)):
+        left = deadline - clock()
+        if quiet(current) or left <= 0:
+            break
+        sleep(min(interval, left))
+        current, taken = sample(), taken + 1
+    return current, taken
+
+
+def _count_pages(call: Callable[..., Mapping[str, Any]], kwargs: Mapping[str, Any], max_pages: int, name: str) -> int:
+    """A Query's or a Scan's ``Count`` over its pages, at most ``max_pages`` (past them: CapReached)."""
+    total, start = 0, None
+    for _ in range(max_pages):
+        response = call(**kwargs, **({'ExclusiveStartKey': start} if start is not None else {}))
+        total += int(response.get('Count', 0))
+        start = response.get('LastEvaluatedKey')
+        if start is None:
+            return total
+    raise CapReached(f'more than {max_pages} pages of {name}')
+
+
+def jobs_running(jobs: Any, max_pages: int) -> int:
+    """The deployment's project jobs and assists pending or running, on voc-jobs' status index."""
+    return sum(_count_pages(jobs.query, {'IndexName': JOB_STATUS_INDEX, 'Select': 'COUNT',
+                                         'KeyConditionExpression': '#p = :p', 'ExpressionAttributeNames': {'#p': 'gsi1pk'},
+                                         'ExpressionAttributeValues': {':p': f'STATUS#{state}'}}, max_pages, 'jobs')
+               for state in JOB_RUNNING)
+
+
+def agent_runs_active(agents: Any, max_pages: int) -> int:
+    """The deployment's agent runs queued or running, on voc-agents' listing index."""
+    return _count_pages(agents.query, {'IndexName': AGENTS_INDEX, 'Select': 'COUNT',
+                                       'KeyConditionExpression': '#p = :p', 'ExpressionAttributeNames': {'#p': 'gsi1pk'},
+                                       'ExpressionAttributeValues': {':p': RUNS_ACTIVE}}, max_pages, 'agent runs')
+
+
+def plans_live(agents: Any, max_pages: int) -> int:
+    """The assistant's plans approved or running: a filtered, counting Scan of voc-agents (it reads the table whole,
+    as the families' Scan does)."""
+    return _count_pages(agents.scan, {
+        'Select': 'COUNT', 'FilterExpression': 'begins_with(#p, :plan) AND #k = :meta AND #s IN (:approved, :running)',
+        'ExpressionAttributeNames': {'#p': 'pk', '#k': 'sk', '#s': 'status'},
+        'ExpressionAttributeValues': {':plan': PLAN_PK, ':meta': 'META', ':approved': PLAN_LIVE[0],
+                                      ':running': PLAN_LIVE[1]},
+        'Limit': PAGE}, max_pages, 'the plans')
+
+
+def memory_imports_live(memory: Any, max_pages: int) -> int:
+    """The deployment's memory imports queued or still being read: a counting Query of its import partition."""
+    return _count_pages(memory.query, {
+        'Select': 'COUNT', 'KeyConditionExpression': '#p = :p', 'FilterExpression': '#s IN (:queued, :processing)',
+        'ExpressionAttributeNames': {'#p': 'pk', '#s': 'status'},
+        'ExpressionAttributeValues': {':p': MEMORY_IMPORT_PK, ':queued': MEMORY_IMPORT_LIVE[0],
+                                      ':processing': MEMORY_IMPORT_LIVE[1]}}, max_pages, 'the memory imports')
+
+
+def registry_ids(projects: Any, max_pages: int, registry: str = PROJECT_REGISTRY,
+                 name: str = 'the project registry') -> list[str]:
+    """A registry partition's sort keys, in bounded pages: the deployment's projects (``PROJECT_IDS``) by default, its
+    review links (``DOCSHARE_IDS``) for M1b-3's reader (migration_people.py)."""
+    return [str(item['sk']) for item in query_items(projects, {
+        'KeyConditionExpression': '#p = :p', 'ProjectionExpression': '#s',
+        'ExpressionAttributeNames': {'#p': 'pk', '#s': 'sk'}, 'ExpressionAttributeValues': {':p': registry}},
+        max_pages, name)]
+
+
+def query_items(table: Any, kwargs: Mapping[str, Any], max_pages: int, name: str) -> list[dict[str, Any]]:
+    """A Query's items over its pages, at most ``max_pages`` (past them: CapReached, never a part)."""
+    items: list[dict[str, Any]] = []
+    start = None
+    for _ in range(max_pages):
+        response = table.query(**kwargs, **({'ExclusiveStartKey': start} if start is not None else {}))
+        items += response.get('Items', [])
+        start = response.get('LastEvaluatedKey')
+        if start is None:
+            return items
+    raise CapReached(f'more than {max_pages} pages of {name}')
+
+
+def extract_locks_held(dynamodb: Any, projects: Any, max_pages: int, now: datetime) -> int | None:
+    """The deployment's projects whose product extract lock is held: one BatchGetItem per hundred registered projects
+    (keys and two attributes); None when DynamoDB left a key unprocessed (then the check refuses)."""
+    ids, held = registry_ids(projects, max_pages), 0  # one partition's sort keys: each id once
+    floor = now.timestamp() - EXTRACT_STALE_SECONDS
+    for first in range(0, len(ids), 100):
+        keys = [{'pk': f'PROJECT#{project}', 'sk': EXTRACT_SK} for project in ids[first:first + 100]]
+        response = dynamodb.batch_get_item(RequestItems={projects.name: {
+            'Keys': keys, 'ProjectionExpression': '#l, #e',
+            'ExpressionAttributeNames': {'#l': 'lock_id', '#e': 'started_epoch'}}})
+        if response.get('UnprocessedKeys'):
+            return None
+        held += sum(1 for item in response.get('Responses', {}).get(projects.name, [])
+                    if item.get('lock_id') and _started_since(item.get('started_epoch'), floor))
+    return held
+
+
+def product_docs_extracting(projects: Any, max_pages: int) -> int:
+    """The deployment's product documents still being extracted: one counting Query per registered project, of its
+    ``PRODUCT_DOC#`` records whose status is not terminal yet."""
+    return sum(_count_pages(projects.query, {
+        'Select': 'COUNT', 'KeyConditionExpression': '#p = :p AND begins_with(#k, :doc)',
+        'FilterExpression': '#s IN (:pending, :extracting)',
+        'ExpressionAttributeNames': {'#p': 'pk', '#k': 'sk', '#s': 'status'},
+        'ExpressionAttributeValues': {':p': f'PROJECT#{project}', ':doc': PRODUCT_DOC_SK,
+                                      ':pending': DOC_EXTRACTING[0], ':extracting': DOC_EXTRACTING[1]}},
+        max_pages, "a project's documents") for project in registry_ids(projects, max_pages))
+
+
+def _started_since(epoch: object, floor: float) -> bool:
+    """A set lock started at or after ``floor``; one whose start cannot be read counts as held (never quiet on what
+    was not read)."""
+    try:
+        return float(str(epoch)) >= floor
+    except ValueError:
+        return True
+
+
+def erasures_live(aggregates: Any, max_pages: int, now: datetime) -> int:
+    """The deployment's erasure jobs queued or running and its source locks held (rows naming a workspace left out)."""
+    live, start = 0, None
+    for _ in range(max_pages):
+        response = aggregates.query(
+            KeyConditionExpression='#p = :p', ExpressionAttributeValues={':p': ERASURE_PK},
+            ProjectionExpression='#k, #s, #r, #t, #w, #g, #c',
+            ExpressionAttributeNames={'#p': 'pk', '#k': 'sk', '#s': 'status', '#r': 'released_at', '#t': 'locked_at',
+                                      '#w': 'workspace_id', '#g': 'progress_at', '#c': 'created_at'},
+            **({'ExclusiveStartKey': start} if start is not None else {}))
+        live += sum(1 for item in response.get('Items', []) if erasure_row_live(item, now))
+        start = response.get('LastEvaluatedKey')
+        if start is None:
+            return live
+    raise CapReached(f'more than {max_pages} pages of the erasure jobs')
+
+
+def erasure_row_live(item: Mapping[str, Any], now: datetime) -> bool:
+    """A deployment erasure job queued or running that moved within the hour, or a source lock taken within it and not
+    released: shared/source_erasure.py's own rule (``blocking_job``, ``STALE_AFTER``), but a row whose time cannot be
+    read stays live (never quiet on what was not read)."""
+    if 'workspace_id' in item:
+        return False
+    key = str(item.get('sk', ''))
+    if key.startswith('er_') and item.get('status') in ERASURE_LIVE:  # blocking_job: live while under the hour
+        moved = last_moved(item)
+        return moved is None or now - moved < ERASURE_LOCK_STALE
+    if key.startswith('SRCLOCK#') and 'released_at' not in item:  # put_free_lock: held up to the hour itself
+        moved = last_moved(item, ('locked_at',))
+        return moved is None or now - moved <= ERASURE_LOCK_STALE
+    return False
+
+
+def reprocess_held(aggregates: Any) -> int:
+    item = aggregates.get_item(Key=dict(REPROCESS_LOCK), ConsistentRead=True, ProjectionExpression='#a',
+                               ExpressionAttributeNames={'#a': 'active_job_id'}).get('Item') or {}
+    return 1 if item.get('active_job_id') else 0
+
+
+#: A source's or a scraper's run still running, or a manual import still parsing (the deployment's: no workspace).
+RUNS_FILTER: Final = ('((begins_with(#p, :source) OR begins_with(#p, :scraper)) AND #s = :running) OR '
+                      '(begins_with(#p, :manual) AND #s = :processing AND attribute_not_exists(#w))')
+
+
+def runs_running(aggregates: Any, max_pages: int) -> int:
+    """The deployment's source, scraper and manual import runs still running: a filtered Scan of voc-aggregates,
+    counting (it reads the table whole, as the families' Scan does)."""
+    return _count_pages(aggregates.scan, {
+        'Select': 'COUNT', 'FilterExpression': RUNS_FILTER,
+        'ExpressionAttributeNames': {'#p': 'pk', '#s': 'status', '#w': 'workspace_id'},
+        'ExpressionAttributeValues': {':source': 'SOURCE_RUN#', ':scraper': 'SCRAPER_RUN#', ':manual': 'MANUAL_IMPORT#',
+                                      ':running': 'running', ':processing': 'processing'},
+        'Limit': PAGE}, max_pages, 'the runs')
+
+
+def executions_running(sfn: Any, resources: Iterable[Mapping[str, Any]], max_pages: int,
+                       prefix: str = '') -> int | None:
+    """Running executions of the deployment's state machines, whoever they serve (an execution's input names its
+    workspace, and reading it reads its content: so any counts, as a queued message does); None when one of the
+    machines is not in the stacks. Each is found by its physical name (its ARN's last part), not its logical id,
+    which carries the path of the construct that made it."""
+    arns = [str(r['PhysicalResourceId']) for r in resources if r.get('ResourceType') == 'AWS::StepFunctions::StateMachine']
+    found = {base: next((arn for arn in arns if is_named(arn.rsplit(':', 1)[-1], base, prefix)), None)
+             for base in STATE_MACHINES}
+    if None in found.values():
+        return None
+    running = 0
+    for arn in found.values():
+        token = None
+        for _ in range(max_pages):
+            response = sfn.list_executions(stateMachineArn=arn, statusFilter='RUNNING', maxResults=PAGE,
+                                           **({'nextToken': token} if token else {}))
+            running += len(response.get('executions', []))
+            token = response.get('nextToken')
+            if not token:
+                break
+        else:
+            raise CapReached(f'more than {max_pages} pages of executions')
+    return running
+
+
+# ── The schedules (precondition 6) ───────────────────────────────────────────
+
+#: The schedules whose target skips the deployment's branch while the freeze row is set (M3's slice builds each skip
+#: and names its schedule here): none yet.
+SCHEDULE_SKIPS: Final[frozenset[str]] = frozenset()
+
+
+@dataclass(frozen=True)
+class Schedule:
+    """A schedule of the stacks: its logical id (without CloudFormation's suffix) and whether it is on (None: its
+    state was not read)."""
+
+    name: str
+    enabled: bool | None
+
+
+def shown_logical(logical: str) -> str:
+    """A logical id without CloudFormation's eight-character suffix (``RetentionSchedule1A2B3C4D`` -> its name)."""
+    return re.sub(r'[0-9A-F]{8}$', '', logical) or logical
+
+
+def schedules_verdict(schedules: Iterable[Schedule], skips: frozenset[str] = SCHEDULE_SKIPS) -> tuple[bool, str]:
+    """Each schedule that is on refuses while its target has no deployment skip; one not read refuses too; one that
+    is off runs nothing and is named off."""
+    listed = sorted(schedules, key=lambda schedule: schedule.name)
+    unread = [s.name for s in listed if s.enabled is None]
+    unskipped = [s.name for s in listed if s.enabled and s.name not in skips]
+    off = [s.name for s in listed if s.enabled is False]
+    if not unread and not unskipped:
+        return True, f'{len(listed)} schedules, each skipping the deployment or off' + (f' (off: {", ".join(off)})'
+                                                                                        if off else '')
+    parts = ([f'on with no deployment skip (M3 builds each): {", ".join(unskipped)}'] if unskipped else [])
+    parts += [f'state not read: {", ".join(unread)}'] if unread else []
+    return False, '; '.join(parts) + (f'; off: {", ".join(off)}' if off else '')
+
+
+def stack_schedules(events: Any, scheduler: Any, resources: Iterable[Mapping[str, Any]],
+                    max_pages: int) -> list[Schedule]:
+    """Every EventBridge rule with a schedule expression and every EventBridge Scheduler schedule of the stacks, with
+    its state (a rule matching an event pattern is not a schedule), and the schedules made at run time in the stacks'
+    schedule groups (the engineering agents' reactions: counted together, never named)."""
+    found: list[Schedule] = []
+    for resource in resources:
+        kind, name = resource.get('ResourceType'), str(resource.get('PhysicalResourceId', ''))
+        shown = shown_logical(str(resource.get('LogicalResourceId', '')))
+        if kind == 'AWS::Events::Rule':  # a custom bus's rule: CloudFormation's id is '<bus>|<rule>'
+            bus, _, rule_name = name.rpartition('|')
+            rule = events.describe_rule(Name=rule_name, **({'EventBusName': bus} if bus else {}))
+            if rule.get('ScheduleExpression'):
+                found.append(Schedule(shown, _state(rule.get('State'))))
+        elif kind == 'AWS::Scheduler::Schedule':
+            found.append(Schedule(shown, _state(scheduler.get_schedule(Name=name).get('State'))))
+        elif kind == 'AWS::Scheduler::ScheduleGroup':  # the schedules code creates at run time (one per run)
+            on = _group_schedules_on(scheduler, name, max_pages)
+            if on:
+                found.append(Schedule(f'{shown} ({on} made at run time)', True))
+    return found
+
+
+def _group_schedules_on(scheduler: Any, group: str, max_pages: int) -> int:
+    """How many of a schedule group's schedules are on (their names are a run's: never shown)."""
+    on, token = 0, None
+    for _ in range(max_pages):
+        response = scheduler.list_schedules(GroupName=group, MaxResults=100, **({'NextToken': token} if token else {}))
+        # on unless it says it is off: a state not read never reads as off
+        on += sum(1 for schedule in response.get('Schedules', []) if schedule.get('State') != 'DISABLED')
+        token = response.get('NextToken')
+        if not token:
+            return on
+    raise CapReached(f'more than {max_pages} pages of a schedule group')
+
+
+def _state(state: object) -> bool | None:
+    return {'ENABLED': True, 'DISABLED': False}.get(str(state))
+
+
+# ── The S3 prefixes (M1's counts) ────────────────────────────────────────────
+
+MOVES, TTL, KEPT, BLOCKER, UNPLACED, WORKSPACES = 'moves', 'ttl', 'kept', 'blocker', 'unplaced', 'workspaces'
+#: The raw data bucket's top-level prefixes (lib/stacks/core-buckets.ts ``RAW_LAYER_PREFIX``, the Silver history and
+#: ``RAW_BUCKET_WORKSPACE_PREFIXES``), each with its kind for the migration: ``projects/`` moves only its product
+#: documents (``projects/{id}/product_docs/``), so anything else under it is unplaced; ``scratch/`` is the workflows'
+#: claim-checks, which expire; ``engineering/`` is the engineering agents' (3g3-c, a blocker); ``company-context/`` is
+#: not in the design's table (unplaced until it is); ``ws/`` holds the workspaces' own.
+RAW_PREFIXES: Final[Mapping[str, str]] = {
+    'raw/': MOVES, 'silver/': MOVES, 'avatars/': MOVES, 'library/': MOVES, 'memory-imports/': MOVES,
+    'prototypes/': MOVES, 'projects/': MOVES, 'scratch/': TTL, 'engineering/': BLOCKER, 'company-context/': UNPLACED,
+    'ws/': WORKSPACES,
+}
+#: The import bucket: ``processed/`` moves, ``ws/`` is the workspaces'; any other top-level folder is a source's
+#: (``<source>/<file>``), kept where it is (its waiting files are quiescence's, declared).
+IMPORT_PREFIXES: Final[Mapping[str, str]] = {'processed/': MOVES, 'ws/': WORKSPACES}
+IMPORT_SOURCE: Final = 'source folders'
+#: Every top-level prefix the code does not list, counted together: a folder's name may be an id, an account or a
+#: person's name, so a report names only the prefixes ``RAW_PREFIXES`` and ``IMPORT_PREFIXES`` list.
+HIDDEN_PREFIX: Final = '<other prefixes>'
+
+
+@dataclass
+class PrefixCount:
+    """A prefix's objects: current versions, noncurrent ones and delete markers (the design: only current versions
+    are copied; the noncurrent are counted and go with the old keys)."""
+
+    kind: str
+    current: int = 0
+    noncurrent: int = 0
+    markers: int = 0
+
+
+def top_prefixes(s3: Any, bucket: str, max_pages: int) -> tuple[list[str], PrefixCount]:
+    """A bucket's top-level prefixes and the versions at its root (no ``/`` in their key), from the versions' listing:
+    a prefix whose objects were all deleted still holds versions and markers, and is found too."""
+    tops: list[str] = []
+    root = PrefixCount(UNPLACED)
+    key_marker = version_marker = None
+    for _ in range(max_pages):
+        response = s3.list_object_versions(Bucket=bucket, Delimiter='/', MaxKeys=PAGE,
+                                           **({'KeyMarker': key_marker} if key_marker else {}),
+                                           **({'VersionIdMarker': version_marker} if version_marker else {}))
+        tops += [str(entry['Prefix']) for entry in response.get('CommonPrefixes', [])]
+        for version in response.get('Versions', []):
+            if version.get('IsLatest'):
+                root.current += 1
+            else:
+                root.noncurrent += 1
+        root.markers += len(response.get('DeleteMarkers', []))
+        if not response.get('IsTruncated'):
+            return list(dict.fromkeys(tops)), root
+        key_marker, version_marker = response.get('NextKeyMarker'), response.get('NextVersionIdMarker')
+    raise CapReached(f'more than {max_pages} pages of the top-level prefixes')
+
+
+def count_versions(s3: Any, bucket: str, prefix: str, kind: str, max_pages: int,
+                   split: Callable[[str], str] | None = None) -> dict[str, PrefixCount]:
+    """Every version under ``prefix``, counted; ``split`` names the entry a key counts under (``projects/``'s product
+    documents apart from the rest), else the prefix itself."""
+    counts: dict[str, PrefixCount] = {}
+    key_marker = version_marker = None
+    for _ in range(max_pages):
+        response = s3.list_object_versions(Bucket=bucket, Prefix=prefix, MaxKeys=PAGE,
+                                           **({'KeyMarker': key_marker} if key_marker else {}),
+                                           **({'VersionIdMarker': version_marker} if version_marker else {}))
+        for version in response.get('Versions', []):
+            entry = counts.setdefault(*_entry(prefix, kind, split, str(version['Key'])))
+            if version.get('IsLatest'):
+                entry.current += 1
+            else:
+                entry.noncurrent += 1
+        for marker in response.get('DeleteMarkers', []):
+            counts.setdefault(*_entry(prefix, kind, split, str(marker['Key']))).markers += 1
+        if not response.get('IsTruncated'):
+            return counts
+        key_marker, version_marker = response.get('NextKeyMarker'), response.get('NextVersionIdMarker')
+    raise CapReached(f'more than {max_pages} pages of versions under a prefix')
+
+
+def _entry(prefix: str, kind: str, split: Callable[[str], str] | None, key: str) -> tuple[str, PrefixCount]:
+    name = split(key) if split else prefix
+    return name, PrefixCount(UNPLACED if name.endswith(':other') else kind)
+
+
+def projects_split(key: str) -> str:
+    """``projects/{id}/product_docs/…`` is the product documents; anything else under ``projects/`` is not placed."""
+    parts = key.split('/')
+    return 'projects/' if len(parts) > 3 and parts[2] == 'product_docs' else 'projects/:other'
+
+
+#: The buckets that hold only a blocker family's objects, when their feature is on (lib/stacks/email-intake.ts,
+#: core-buckets.ts): the inbound mail of email intake and the engineering agents' workspace. Any object refuses.
+BLOCKER_BUCKETS: Final[Mapping[str, str]] = {'inbound email': 'InboundEmailBucket',
+                                             'engineering workspace': 'EngineeringWorkspaceBucket'}
+
+
+def blocker_bucket_count(s3: Any, bucket: str, max_pages: int) -> PrefixCount:
+    """Every version and marker of a blocker's bucket, counted together (its folders never named)."""
+    tops, root = top_prefixes(s3, bucket, max_pages)
+    total = PrefixCount(BLOCKER, root.current, root.noncurrent, root.markers)
+    for top in tops:
+        for entry in count_versions(s3, bucket, top, BLOCKER, max_pages).values():
+            total.current, total.noncurrent = total.current + entry.current, total.noncurrent + entry.noncurrent
+            total.markers += entry.markers
+    return total
+
+
+def bucket_counts(s3: Any, bucket: str, kinds: Mapping[str, str], other: str, max_pages: int) -> dict[str, PrefixCount]:
+    """A bucket's objects by prefix: each top-level prefix ``kinds`` names under its own name; any other under
+    ``other``, all together and never by its name (UNPLACED: ``HIDDEN_PREFIX``; KEPT: the import bucket's source
+    folders);
+    the workspaces' ``ws/`` left out; the objects at the root counted with the others."""
+    tops, root = top_prefixes(s3, bucket, max_pages)
+    counts: dict[str, PrefixCount] = {}
+    if root.current + root.noncurrent + root.markers:
+        _add(counts, '(root)', PrefixCount(other, root.current, root.noncurrent, root.markers))
+    for top in tops:
+        kind = kinds.get(top, other)
+        if kind == WORKSPACES:
+            continue
+        name = top if top in kinds else (HIDDEN_PREFIX if other == UNPLACED else IMPORT_SOURCE)
+        split = projects_split if top == 'projects/' and top in kinds else None  # the raw bucket's projects/ only
+        found = count_versions(s3, bucket, top, kind, max_pages, split)
+        for key, entry in found.items():
+            _add(counts, name if key == top else key, entry)
+    return counts
+
+
+def _add(counts: dict[str, PrefixCount], name: str, entry: PrefixCount) -> None:
+    total = counts.setdefault(name, PrefixCount(entry.kind))
+    total.current += entry.current
+    total.noncurrent += entry.noncurrent
+    total.markers += entry.markers
+
+
+def prefixes_verdict(counts: Mapping[str, PrefixCount]) -> tuple[bool, str]:
+    """Placed only when no object sits under a prefix the design does not place, nor under a blocker's."""
+    unplaced = [f'{name} ({entry.current + entry.noncurrent} versions)' for name, entry in sorted(counts.items())
+                if entry.kind == UNPLACED and entry.current + entry.noncurrent + entry.markers]
+    blocked = [f'{name} ({entry.current + entry.noncurrent} versions)' for name, entry in sorted(counts.items())
+               if entry.kind == BLOCKER and entry.current + entry.noncurrent + entry.markers]
+    if not unplaced and not blocked:
+        moving = sum(entry.current for entry in counts.values() if entry.kind == MOVES)
+        return True, f'{moving} current objects to copy; noncurrent versions counted, never copied'
+    parts = ([f'objects under prefixes the design does not place: {", ".join(unplaced)}'] if unplaced else [])
+    parts += [f'objects of a family with no workspace form yet: {", ".join(blocked)}'] if blocked else []
+    return False, '; '.join(parts)

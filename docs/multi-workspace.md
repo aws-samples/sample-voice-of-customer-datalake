@@ -121,6 +121,8 @@ and files named here are the planned ones unless the table lists them.
 | 7.303.00 | Phase 3's switch, the fifth and last part of slice 3h-S3c of [the project plan](#the-project-plan-phase-3) (no behaviour change with the projects' switch off, 7.294.00): **the persona copy and promote take the workspace through 7.103.00's seam**. `api/projects_handler.py` `PERSONA_COPY_ROUTES` (3, in `THREADED_ROUTES` through `THREADED_FAMILIES`; `shared/persona_copy_routes.py`): the promote copies a project persona into the workspace's company persona library and is its admin's only (the library's `require_library_admin`; its `require_deployment` refusal goes); the copy sources are the workspace's library and its projects the caller owns or is a member of (`WS#{ws}#TYPE#PROJECT`); a copy never leaves the scope (another library's persona, another scope's project: not found; `persona_copy.copy_personas` refuses a copy across scopes). **3h-S3c is done**: `NOT_YET` names 3h-S4, 3h-S6 and 3h-S7 only. `LITERAL_NONE` 7 lower. `lambda/api/test/test_persona_copy_routes_workspace.py` proves the routes with the seam on and off. Load: the same reads as the deployment's (the library's one Query, the workspace's project list), on the workspace's own partitions. Not yet: the avatars (3h-S6; a copy in a workspace carries none until then). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.303.00. |
 | 7.304.00 | Phase 3's switch, slice 3h-S6 of [the project plan](#the-project-plan-phase-3), its avatars (no behaviour change with the projects' switch off, 7.294.00; the deploy adds a CloudFront behaviour and IAM grants in every deployment, which nothing reaches with the switch off): **a workspace's persona avatars are made, served and regenerated in that workspace**. `lib/stacks/core-cdn.ts` `WORKSPACE_AVATARS_PATH` (`/ws/ws_{26 ?}/avatars/*`, one workspace id per pattern, the maintainers' 3h decision 1) serves `ws/{ws}/avatars/…` signed, as `/avatars/*`; `lib/stacks/core-buckets.ts` `WORKSPACE_AVATAR_OBJECTS` is granted to the projects role and its twin, the persona generator and the importer beside their `avatars/*`. `shared/avatar.py` `_workspace_avatar_url` signs the reader's own workspace avatar; generation, import and a regenerate store the image under the workspace's prefix (7.227.00's skip lifted). `api/projects_handler.py` `AVATAR_ROUTES` (2, out of `NOT_YET`): a project persona's and a library persona's regenerate start their assist job in the request's scope, its work running in the job's workspace. The chat context signs a workspace's avatars for the assistant, whose persona cards (`lambda/stream/src/context/avatar-url.ts`) keep that signature and never sign one themselves. `NOT_YET` names 3h-S4 and 3h-S7 only. `LITERAL_NONE` 6 lower. `lambda/api/test/test_avatar_routes_workspace.py` proves the routes with the seam on and off. Load: the deployment's work on the workspace's own prefix, one cache behaviour more; the image calls now made in workspaces are counted to none and share the account's image quota (owed before the flip, "Not counted yet"). Not yet: the prototypes' serving (3h-S7, held by a strict xfail). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.304.00. |
 | 7.305.00 | Phase 3's switch, the rest of slice S1c-c's guard of [the project plan](#the-project-plan-phase-3) (plumbing, no behaviour change): **Radar's and the categories' remaining readers name their scope**, the guard half of the migration's precondition 2. Radar's keys, settings, brand list and brand labels, the categories' raw and named config, the All view, the scan settings view, the hidden names and the categories config take `workspace` keyword-only with no default (`scope` renamed where it was the workspace), and their nine modules join `GUARDED`; every caller names its scope, so no route's answer and no stored key changes. **The ratchet** (`LITERAL_NONE`) rises once, by 7 in 6 modules, each module's calls in its note. The migration's dry run keeps precondition 2 declared, now as `family_forms` (every family's workspace form; the engineering agents' until 3g3-c). Not in it: the processor's Radar write path (R1) and S1c-c's access part (the maintainers' decision). Details: the [CHANGELOG](../CHANGELOG.md)'s 7.305.00. |
+| 7.306.00 | Slice 3h-M1b-2 of [the migration into `default`](#the-migration-into-default-3h-m0-to-m4): **the dry run checks the rest of quiescence, samples it again over a bounded wait, lists the schedules and counts the S3 prefixes** (`scripts/workspaces/migration_quiet.py`). `quiescence_work` (precondition 6) refuses while a job or assist, an agent run, an assistant's plan, a product extract or a product document's extraction, a memory import, an erasure, the reprocess, a source, scraper or manual import run, or a state machine execution of the deployment runs, each read in bounded, counting pages; `--wait` (at most an hour) samples those and the queues again every 30 seconds until quiet. `schedules` (6) refuses on each schedule that is on with no deployment skip (none has one yet: M3 builds them). `s3_prefixes` counts each prefix's current and noncurrent versions in the raw data and import buckets, and each deployed blocker bucket's (the inbound email and the engineering workspace), and refuses on objects under a prefix the design does not place or a blocker's. A scheduled ingestor run, a scheduled job already running and a waiting import file are declared: nothing records them yet. Still reads only; still refuses on M1b-3's checks. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.306.00. |
+| 7.307.00 | Slice 3h-M1b-3 of [the migration into `default`](#the-migration-into-default-3h-m0-to-m4), M1's last part: **the dry run counts the members to be, the tokens and grants, the review links and forms, the webhook senders, and the freeze against the public senders** (`scripts/workspaces/migration_people.py`; [how M1 reads them](#the-members)). `members` reads the user pool's `admins` and `users` groups and its accounts (admins admin, users editor) and refuses with no enabled admin to be or while an account in neither group owns deployment rows (its conversations, personal memories or objectives); the projects naming someone who will not be a member are counted. `tokens_and_grants` counts the deployment's live tokens and grants, pinned and not, and those whose owner will not be a member, never reading a secret hash. `review_links_and_forms` counts the live links and enabled forms, each a route for M3, and refuses on an enabled form whose id no public route routes (every deployment form today: a found gap). `webhook_senders` names each webhook plugin with deliveries in the last 30 days (CloudWatch). `freeze_estimate` is a lower bound, 16 minutes plus one read of the rows and objects counted (the rehearsal measures the rest); `public_senders_retry` names each public sender whose retry window is shorter (all three: none retries by itself). Counts, project and form ids and the webhook plugins' ids only: never a sub, a username or a link's id. The "not checked yet" list is empty. Still reads only. Details: the [CHANGELOG](../CHANGELOG.md)'s 7.307.00. |
 
 **"Nothing is migrated" in the rows above (a 7.107.00 note; the rows stay as they shipped).** The 6.15.00 row's
 browser-saved state stays as it says: the migration moves no browser state, and a person's first visit to default
@@ -1735,10 +1737,14 @@ unchanged whichever way the migration lands.
 retention windows' platform home (its upgrade step not yet run on a real deployment), and M1a (7.286.00), the dry
 run's first part (`scripts/workspaces/migrate_default.py`: preconditions 1, 3, 4, 5, 6's queues and 9 checked; 2, 3's
 S12a, 7 and 8 declared; the rest of M1 refusing as not checked until M1b), and M1b-1 (7.293.00), the families'
-counts (every row placed in its family, a row no form claims refused; precondition 2's blockers named).** The rest
-describes a
-plan: the names of rows, flags and messages below are the planned ones and may change in the slice that builds them,
-which says so.
+counts (every row placed in its family, a row no form claims refused; precondition 2's blockers named), and M1b-2
+(7.306.00), the rest of quiescence with the bounded `--wait`, the schedules and the S3 prefixes
+(`scripts/workspaces/migration_quiet.py`; a scheduled ingestor run and a waiting import file declared, as nothing
+records them yet), and M1b-3 (7.307.00), M1's last part: the members to be, the tokens and grants, the review links
+and forms, the webhook senders, the freeze's lower bound and the public senders against it
+(`scripts/workspaces/migration_people.py`; [how M1 reads them](#the-members)), so M1 refuses only on what it checks
+or declares.** The rest describes a plan: the names of rows, flags and messages below are the planned ones and
+may change in the slice that builds them, which says so.
 
 **The model.**
 
@@ -2083,7 +2089,13 @@ form's `FORMREPORTRATE#…`, a chat's `RUNCANCEL#…`, the scan and extraction l
 | the import bucket's `processed/` | `ws/{d}/processed/` | 7.86.00 |
 
 Quiescence leaves no file waiting in the import bucket's source folders. Not moved here: the engineering agents'
-objects (3g3-c). **Every copy keeps its object as it was (addition 3)**: its content type, cache control, content
+objects (3g3-c). **How M1 counts them (built, M1b-2, 7.306.00):** per top-level prefix of the raw data and the import
+buckets, current versions, noncurrent ones and delete markers, the raw bucket's prefixes held to
+`lib/stacks/core-buckets.ts`'s list; two it holds that this table does not: `scratch/` (the workflows' claim-checks,
+which expire: not copied, counted) and `company-context/` (unplaced, so M1 refuses on its objects until this table
+places it), and anything under `projects/` but its product documents is unplaced too. A blocker's own bucket, the
+inbound email or the engineering workspace when deployed, is counted whole and refuses on any object. **Every copy
+keeps its object as it was (addition 3)**: its content type, cache control, content
 encoding and disposition, its user metadata (`connector`, `connector-version` and the rest) and its tags, and its
 encryption under the same customer-managed key, and is checked by digest: a full-object SHA-256 of its bytes,
 computed by reading them (never S3's composite checksum of a multipart object, which is not one), and a digest of
@@ -2105,9 +2117,12 @@ rehearsal shows that no family in default has more items than the deployment had
   viewer (the stack as built has no read-only group: the users API offers `admins` and `users`; a deployment that
   added one maps it so).
 - An account in neither group is not made a member: that is an account a workspace's member add created, which
-  belongs only to its workspaces (decision 23's case). M1 names each; it joins default only by invitation.
-  **Such an account may still own deployment rows** (its conversations, `USER#{sub}`; its objectives,
-  `USERCTX#{sub}`): M1 counts and names each one that does, and **M2 refuses until each is resolved** by the
+  belongs only to its workspaces (decision 23's case). M1 counts them (the report names no account: the list
+  of whom to resolve is M2's follow-up); it joins default only by invitation.
+  **Such an account may still own deployment rows** (the partitions keyed by its sub alone: its conversations,
+  `USER#{sub}`; its personal memories, `MEM#user#{sub}`; its objectives, `USERCTX#{sub}`; a row it wrote into a
+  project's partition, a board ballot or a comment, is the project's and follows S2's rule 1 below): M1 counts
+  each one that does, and **M2 refuses until each is resolved** by the
   operator's recorded choice, the simplest safe rule: invite it (M2's member pass then adds it at the role named,
   as an explicit invitation, audited like any add), or leave it out. **A row of an account left out is not copied
   into default**: it stays in the old keys, reached by an erasure and by the person's own export, and the cleanup
@@ -2126,6 +2141,36 @@ rehearsal shows that no family in default has more items than the deployment had
 - After the cut-over the deployment's groups grant nothing in default: an account the users API adds to `users`
   (or `admins`) later is not made a member by it, and joins default only when one of default's admins invites it
   (the members page), as for any workspace.
+
+**How M1 reads them (built, M1b-3, 7.307.00).** `scripts/workspaces/migration_people.py`, wired into the dry run,
+reads only, in pages bounded by `--max-pages` (a cap reached refuses that check, never a part count), and reports
+counts, project and form ids and the webhook plugins' ids alone: never a sub, a username, an address, a token's or a
+link's id.
+
+- `members`: the core stack's `VocUserPool`, its `admins` and `users` groups and every account (`sub` and `Enabled`
+  kept), the roles as above. For each account in neither group, whether it owns deployment rows: its conversations'
+  partition or its personal memories' (one counted item each) or its objectives' `config` row. It refuses with no **enabled** account to be
+  default's admin (a disabled one cannot sign in to administer default), and while any account in neither group owns
+  rows: nothing records the operator's choice yet (M2's), so M1 refuses too. The projects naming someone who will
+  not be a member are counted and the first ten named; the people themselves are counted, not named (the report
+  holds no sub: the operator's list of whom to resolve is M2's follow-up).
+- `tokens_and_grants`: the `MCPGTOKEN` / `TOKEN#…` rows naming no workspace, read with the code's own predicates
+  (`token_status`, `pinned_project`, `token_workspace`, `is_grant`) and never their secret hash: live, pinned and
+  not, and whose owner will not be a member. Counted, not refused.
+- `review_links_and_forms`: the live deployment links of the `DOCSHARE_IDS` registry and the enabled forms, each a
+  route M3 writes. **A gap found**: the public routes look a form up only for a workspace form's id (`ff_` and 32
+  hex); a deployment form's is `fd_…` or older and is never looked up, so the `FORM#{id}` lookup row the row
+  families' table writes at M3 would not keep its embed working. M1 refuses on every enabled form whose id is not
+  routable (not `ff_` and 32 hex) until the routes reach the deployment's ids too. A form is enabled as the public
+  route reads it (any truthy `enabled`: one saved before 7.71.00's boolean check may hold `"true"` or `1`).
+- `webhook_senders`: each webhook plugin with items queued in the last 30 days (CloudWatch's
+  `WebhookItemsIngested` for `voc-webhook-{plugin}`), to reconfigure to default's address within the 30 days.
+- `freeze_estimate` and `public_senders_retry`: the freeze is at least 16 minutes (the wait of
+  [the cut-over mark](#the-cut-over-mark)) plus one read of the rows and objects counted, which the rehearsal times.
+  No public sender retries by itself (the code host does not redeliver, and the poll that picks the item up afterwards runs
+  only once its schedule is on; the widget keeps the answers behind "Try again"; a reviewer sends the comment
+  again), so each is named as shorter, and the hold's bound by "the shortest retry window" is 0 until the operator
+  chooses the window.
 
 ##### Counts, digests and checkpoints
 
@@ -2195,6 +2240,24 @@ and the step exits 1; no message without a workspace is mapped to default,
 and not the daily retention window (04:15 UTC). M1 lists what runs; `--wait` waits a bounded time for it to end,
 otherwise the step names it and exits 1. While M2 copies, the deployment keeps serving, and new work may start
 between pages; M3's freeze settles it.
+
+**How M1 reads it (built, M1b-2, 7.306.00; `scripts/workspaces/migration_quiet.py`).** The jobs and assists by
+voc-jobs' status index (`STATUS#pending`, `STATUS#running`), the agent runs by `RUNS_ACTIVE`, the assistant's plans
+approved or running (`PLAN#…`, any counts) and the memory imports queued or processing (`MEMIMPORT`), both left out
+of the list above, the product extract
+locks and the product documents still being extracted (`PRODUCT_DOC#` records `pending` or `extracting`, a kind
+this list leaves out: the extractor runs on each upload, with no queue) through the `PROJECT_IDS` registry, the
+erasure jobs and source locks (`JOB#erasure`) and the reprocess lock, the source, scraper and manual import runs by
+one filtered Scan, and the running executions of the document, research and agent-run state machines (any counts: an
+execution's input names its workspace, and reading it reads its content); the queues with them. `--wait` (at most an
+hour) samples again every 30 seconds until quiet: the queues each time, a kind of work that read zero only once more
+before quiet is judged, so quiet always rests on one whole, fresh reading (and a wait that runs out reads every
+kind once more, then the queues, for the report). **Three it cannot read, declared and
+refusing:** a scheduled ingestor run writes no run row (only a run started with an execution id records one); a
+scheduled job already running (the retention window among them) writes none either, which is safe only while every
+schedule that is on refuses; and the import leaves each file where it was put, so a waiting file cannot be told from
+an ingested one. Each needs its writer to record it first. The deployment has no export or import-job lock to read;
+a stream's backlog and Lambda's queue of asynchronous invocations are not read either (M3's freeze settles them).
 
 **The scheduled jobs.** Each schedule that serves the deployment's scope skips only **the deployment's branch**
 while the freeze row is set, never a workspace's (their schedules are shared: one rule per job or plugin fans out

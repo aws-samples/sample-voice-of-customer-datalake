@@ -7,6 +7,7 @@ Lambda). The script is loaded by path.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import subprocess
 import sys
@@ -26,6 +27,7 @@ from shared.retention_defaults import RETENTION_DEFAULTS_KEY
 from shared.test.moto_tables import (
     create_pk_sk_table,
     create_projects_table_with_type_index,
+    create_table_with_gsi1,
     mark_review_registries_backfilled,
 )
 from shared.test.repo_paths import load_module_from_path, repo_root
@@ -76,6 +78,18 @@ def _readers(script, **override: Any):
         'retention_state': lambda: 'stripped',
         'queue_depths': lambda: {**{_queue(name): 0 for name in script.FAILURE_QUEUES}, _queue('voc-processing'): 0},
         'family_rows': lambda _pages: [script.families.Row('voc-projects', 'PROJECT_IDS', 'REGISTRY')],
+        'work': lambda _pages, kinds: dict.fromkeys(kinds, 0),
+        'schedules': lambda _pages: [script.quiet.Schedule('RetentionSchedule', False)],
+        'prefixes': lambda _pages: {'raw/': script.quiet.PrefixCount('moves', current=1)},
+        'pool': lambda _pages: script.people.People({'admins': frozenset({'sub-a'}), 'users': frozenset({'sub-u'})},
+                                                    {'sub-a': True, 'sub-u': True}),
+        'owns_rows': lambda _sub: False,
+        'project_people': lambda _pages: [('proj_1', frozenset({'sub-a'}))],
+        'tokens': lambda _pages: [],
+        'links': lambda _pages: [],
+        'forms': lambda _pages: [],
+        'webhook_plugins': lambda: ['github_issues'],
+        'deliveries': lambda _plugin: 0,
     }
     answers.update(override)
     return script.Readers(**answers)
@@ -99,7 +113,297 @@ def test_it_is_ready_only_when_every_check_passed_and_none_is_left_unbuilt(scrip
     assert (report['status'], script.exit_code(report)) == ('ready', 0)
     assert [check['name'] for check in report['checks']] == [
         'release', 's0_switch_check', 'not_yet_empty', 'default_slug', 'no_project_claims', 'queues_empty',
-        'retention_home_stripped', 'families_placed', 'families_have_workspace_forms']
+        'quiescence_work', 'schedules', 'retention_home_stripped', 'families_placed', 'families_have_workspace_forms',
+        's3_prefixes', 'members', 'tokens_and_grants', 'review_links_and_forms', 'webhook_senders',
+        'public_senders_retry', 'freeze_estimate']
+
+
+def test_the_wait_samples_again_only_the_work_still_busy_and_judges_the_last_sample(script):
+    """``--wait``: each kind of work is read until it reads zero (a quiet whole-table Scan is not repeated), the
+    queues every time, and the checks judge the last sample."""
+    read: list[list[str]] = []
+    answers = iter([{**dict.fromkeys(script.quiet.WORK, 0), 'jobs': 2, 'runs': None}, {'jobs': 1, 'runs': 0},
+                    {'jobs': 0}, dict.fromkeys(script.quiet.WORK, 0)])
+
+    def work(_pages, kinds):
+        read.append(list(kinds))
+        return next(answers)
+
+    now, slept = [0.0], []
+
+    def sleep(seconds):
+        slept.append(seconds)
+        now[0] += seconds
+
+    report = script.run_dry_run(_readers(script, work=work), version=VERSION, clean=True, not_yet=[], now=lambda: NOW,
+                                wait=300, clock=lambda: now[0], sleep=sleep)
+    # quiet on the third sample's earlier zeros, so every kind is read once more before quiet is judged
+    assert read == [list(script.quiet.WORK), ['jobs', 'runs'], ['jobs'], list(script.quiet.WORK)]
+    assert slept == [script.WAIT_INTERVAL, script.WAIT_INTERVAL]
+    assert _check(report, 'quiescence_work')['passed'] is True
+    assert _check(report, 'quiescence_work')['detail'].endswith('(the last of 3 samples)')
+    assert 'the last of 3 samples' in _check(report, 'queues_empty')['detail']
+
+
+def test_a_job_that_starts_while_the_queues_drain_is_never_judged_quiet_on_its_old_zero(script):
+    """The queue is busy, then empty; meanwhile a job starts. The sample that looks quiet on the jobs' earlier zero
+    reads every kind again, finds the job, and the wait goes on."""
+    zeros = dict.fromkeys(script.quiet.WORK, 0)
+    answers = iter([zeros, {**zeros, 'jobs': 1}, {'jobs': 1}, {**zeros, 'jobs': 1}])  # the last: the end's reading
+    depths = iter([{_queue('voc-processing'): 4}, {_queue('voc-processing'): 0}, {_queue('voc-processing'): 0},
+                   {_queue('voc-processing'): 0}, {_queue('voc-processing'): 0}])  # the second sample and the end
+    # each read the queues again after their work
+    readers = _readers(script, work=lambda _pages, _kinds: next(answers), queue_depths=lambda: {
+        **{_queue(name): 0 for name in script.FAILURE_QUEUES}, **next(depths)})
+    report = script.run_dry_run(readers, version=VERSION, clean=True, not_yet=[], now=lambda: NOW, wait=60,
+                                clock=lambda: 0.0, sleep=lambda _seconds: None)
+    work = _check(report, 'quiescence_work')
+    assert (work['passed'], work['detail']) == (False, 'running: jobs: 1 (the last of 3 samples)')
+
+
+@pytest.mark.parametrize(('text', 'seconds'), [('0', 0), ('30', 30), ('3600', 3600)])
+def test_the_wait_takes_whole_seconds_up_to_an_hour(script, text, seconds):
+    assert script.wait_seconds(text) == seconds
+    assert script.parse_args(['--wait', text]).wait == seconds
+
+
+@pytest.mark.parametrize('text', ['-1', '3601', 'soon', '1.5'])
+def test_a_wait_out_of_its_range_is_refused_in_a_line(script, text):
+    with pytest.raises(argparse.ArgumentTypeError, match='whole seconds, 0 to 3600'):
+        script.wait_seconds(text)
+
+
+@pytest.mark.usefixtures('deployment')
+def test_main_passes_its_wait_to_the_run(script, monkeypatch, tmp_path):
+    seen: dict[str, Any] = {}
+    real = script.run_dry_run
+
+    def run(*args, **kwargs):
+        seen['wait'] = kwargs.get('wait')
+        return real(*args, **{**kwargs, 'wait': 0})
+
+    monkeypatch.setattr(script, 'run_dry_run', run)
+    monkeypatch.setattr(script.s0.backfill, 'link_writers', lambda _cfn, _lambda, _stack: [])
+    script.main(['--prefix', 'b', '--report', str(tmp_path / 'm1.json'), '--wait', '90'])
+    assert seen == {'wait': 90}
+
+
+def test_a_reading_past_its_cap_refuses_its_check_never_the_whole_run(script):
+    def capped(*_args):
+        raise script.quiet.CapReached('more than 2 pages of a schedule group')
+
+    assert script.schedules_check(capped, 2) == script.Check(
+        6, 'schedules', False, 'not listed: more than 2 pages of a schedule group: raise --max-pages')
+    check, counts = script.prefixes_check(capped, 2)
+    assert (check.passed, check.detail, counts) == (
+        False, 'not counted: more than 2 pages of a schedule group: raise --max-pages', None)
+    assert script.prefixes_block(None) == {}
+    assert script.work_counts({'jobs': lambda: 3, 'runs': capped}) == {'jobs': 3, 'runs': None}
+
+
+@pytest.mark.parametrize(('found', 'matches'), [
+    ('FeedbackTable1A2B3C4D', True), ('FeedbackTableOld1A2B3C4D', False), ('FeedbackTable1A2B', False),
+    ('FeedbackTable1a2b3c4d', False), ('FeedbackTable', False), ('XFeedbackTable1A2B3C4D', False),
+    ('FeedbackTable1A2B3C4DX', False), ('FeedbackTable1A2B3C4D5E6F7A8B', False)])
+def test_a_logical_id_is_matched_exactly_never_by_its_start(script, found, matches):
+    assert script.is_logical(found, 'FeedbackTable') is matches
+
+
+def test_a_bucket_missing_from_the_stacks_is_a_setup_error_named(script):
+    found = [{'ResourceType': 'AWS::S3::Bucket', 'LogicalResourceId': 'RawDataBucketA1B2C3D4', 'PhysicalResourceId': 'r'}]
+    with pytest.raises(script.SetupError, match='no S3ImportBucket in the stacks'):
+        script.bucket_names(found)
+    both = [*found, {'ResourceType': 'AWS::S3::Bucket', 'LogicalResourceId': 'S3ImportBucketB2C3D4E5',
+                     'PhysicalResourceId': 'i'}]
+    assert script.bucket_names(both) == {'raw': 'r', 'import': 'i'}  # the blocker buckets: not deployed, not read
+    mail = {'ResourceType': 'AWS::S3::Bucket', 'LogicalResourceId': 'InboundEmailBucketC3D4E5F6',
+            'PhysicalResourceId': 'm'}
+    assert script.bucket_names([*both, mail]) == {'raw': 'r', 'import': 'i', 'inbound email': 'm'}
+    engineering = {'ResourceType': 'AWS::S3::Bucket', 'LogicalResourceId': 'EngineeringWorkspaceBucketD4E5F6A7',
+                   'PhysicalResourceId': 'e'}
+    assert script.bucket_names([*both, mail, engineering]) == {
+        'raw': 'r', 'import': 'i', 'inbound email': 'm', 'engineering workspace': 'e'}
+
+
+def test_a_message_left_by_work_that_ended_during_the_re_read_is_never_judged_quiet(script):
+    """Every kind reads zero again, but the work that ended meanwhile left a message: the queues read after the
+    re-read find it, and the sample refuses."""
+    zeros = dict.fromkeys(script.quiet.WORK, 0)
+    answers = iter([{**zeros, 'jobs': 1}, {'jobs': 0}, zeros, zeros])  # a job ends between the first two samples
+    depths = iter([{_queue('voc-processing'): 0}, {_queue('voc-processing'): 0}, {_queue('voc-processing'): 2},
+                   {_queue('voc-processing'): 2}])  # the last: the end's reading, after its work
+    readers = _readers(script, work=lambda _pages, _kinds: next(answers), queue_depths=lambda: {
+        **{_queue(name): 0 for name in script.FAILURE_QUEUES}, **next(depths)})
+    report = script.run_dry_run(readers, version=VERSION, clean=True, not_yet=[], now=lambda: NOW, wait=30,
+                                clock=lambda: 0.0, sleep=lambda _seconds: None)
+    assert _check(report, 'queues_empty')['passed'] is False
+    assert 'voc-processing' in _check(report, 'queues_empty')['detail']
+
+
+def test_a_single_earlier_zero_is_read_again_before_quiet_is_judged(script):
+    """Nine kinds busy and one at zero; then the nine read zero: the one earlier zero is read again, and it is now 1."""
+    kinds = script.quiet.WORK
+    first = {kind: (0 if kind == kinds[0] else 1) for kind in kinds}
+    answers = iter([first, dict.fromkeys(kinds[1:], 0), {**dict.fromkeys(kinds, 0), kinds[0]: 1},
+                    {**dict.fromkeys(kinds, 0), kinds[0]: 1}])  # the last: the end's fresh reading
+    readers = _readers(script, work=lambda _pages, _kinds: next(answers))
+    report = script.run_dry_run(readers, version=VERSION, clean=True, not_yet=[], now=lambda: NOW, wait=30,
+                                clock=lambda: 0.0, sleep=lambda _seconds: None)
+    assert _check(report, 'quiescence_work')['detail'].startswith(f'running: {kinds[0]}: 1')
+
+
+def test_a_wait_that_runs_out_reports_every_kind_as_read_at_its_end(script):
+    """The queue stays busy to the end: the report's work row is a fresh reading of every kind, not an earlier zero
+    (a job started while the wait ran is found)."""
+    zeros = dict.fromkeys(script.quiet.WORK, 0)
+    reads: list[list[str]] = []
+    answers = iter([zeros, {**zeros, 'jobs': 1}])
+
+    def work(_pages, kinds):
+        reads.append(list(kinds))
+        return next(answers)
+
+    readers = _readers(script, work=work, queue_depths=lambda: {
+        **{_queue(name): 0 for name in script.FAILURE_QUEUES}, _queue('voc-processing'): 3})
+    report = script.run_dry_run(readers, version=VERSION, clean=True, not_yet=[], now=lambda: NOW, wait=30,
+                                clock=lambda: 0.0, sleep=lambda _seconds: None)
+    assert reads == [list(script.quiet.WORK), list(script.quiet.WORK)]  # the second sample read nothing; the end did
+    assert _check(report, 'quiescence_work')['detail'].startswith('running: jobs: 1')
+
+
+def test_a_job_that_ends_during_the_end_of_wait_reading_leaves_its_message_found(script):
+    """Busy through the wait; at its end the job is gone but left five messages: the queues read after the work find
+    them, so neither check passes."""
+    zeros = dict.fromkeys(script.quiet.WORK, 0)
+    answers = iter([{**zeros, 'jobs': 1}, {'jobs': 1}, zeros])
+    depths = iter([0, 0, 5])
+    readers = _readers(script, work=lambda _pages, _kinds: next(answers), queue_depths=lambda: {
+        **{_queue(name): 0 for name in script.FAILURE_QUEUES}, _queue('voc-processing'): next(depths)})
+    report = script.run_dry_run(readers, version=VERSION, clean=True, not_yet=[], now=lambda: NOW, wait=30,
+                                clock=lambda: 0.0, sleep=lambda _seconds: None)
+    assert _check(report, 'queues_empty')['passed'] is False
+    assert _check(report, 'quiescence_work')['passed'] is True  # the work is gone: its message is what remains
+
+
+def test_a_reading_that_could_not_be_made_stays_not_read(script):
+    """An unprocessed batch key or a state machine not in the stacks reads None: work_counts keeps it None."""
+    assert script.work_counts({'product_extracts': lambda: None, 'jobs': lambda: 0}) == {
+        'product_extracts': None, 'jobs': 0}
+
+
+def test_an_unlisted_raw_prefix_and_the_raw_root_refuse_through_the_counts(script):
+    s3 = MagicMock()
+    s3.list_object_versions.side_effect = lambda **call: (
+        ({'CommonPrefixes': [{'Prefix': 'newthing/'}], 'Versions': [{'Key': 'loose', 'IsLatest': True}],
+          'IsTruncated': False} if call['Bucket'] == 'raw' else {'IsTruncated': False})
+        if call.get('Delimiter') else {'Versions': [{'Key': 'newthing/x', 'IsLatest': True}], 'IsTruncated': False})
+    counts = script.object_counts(s3, {'raw': 'raw', 'import': 'imp'}, 5)
+    assert (counts['<other prefixes>'].kind, counts['(root)'].kind) == ('unplaced', 'unplaced')
+    assert script.prefixes_check(lambda _pages: counts, 5)[0].passed is False
+
+
+def test_the_import_buckets_counts_come_from_the_import_bucket(script):
+    s3 = MagicMock()
+    s3.list_object_versions.side_effect = lambda **call: (
+        {'CommonPrefixes': [{'Prefix': 'processed/'}] if call['Bucket'] == 'imp' else [], 'IsTruncated': False}
+        if call.get('Delimiter') else {'Versions': [{'Key': 'processed/x', 'IsLatest': True}], 'IsTruncated': False})
+    counts = script.object_counts(s3, {'raw': 'raw', 'import': 'imp'}, 5)
+    assert counts['import:processed/'].current == 1
+
+
+def test_a_wait_past_an_hour_is_refused_by_the_parser(script):
+    with pytest.raises(SystemExit):
+        script.parse_args(['--wait', '999999'])
+
+
+def test_a_kind_of_work_not_read_refuses_the_run_never_reads_quiet(script):
+    readers = _readers(script, work=lambda _pages, kinds: {**dict.fromkeys(kinds, 0), 'runs': None})
+    work = _check(_run(script, readers), 'quiescence_work')
+    assert (work['passed'], work['detail']) == (False, 'not read: runs')
+
+
+def test_the_blocker_buckets_deployed_are_counted_and_refuse(script):
+    s3 = MagicMock()
+    s3.list_object_versions.side_effect = lambda **call: (
+        {'CommonPrefixes': [], 'IsTruncated': False, 'Versions': [{'Key': 'x', 'IsLatest': True}]}
+        if call.get('Delimiter') else {'IsTruncated': False})
+    counts = script.object_counts(s3, {'raw': 'r', 'import': 'i', 'inbound email': 'm'}, 5)
+    assert counts['inbound email:'].current == 1
+    assert script.prefixes_check(lambda _pages: counts, 5)[0].passed is False
+
+
+def test_the_blocker_buckets_are_the_stacks_own(script):
+    stacks = repo_root() / 'lib' / 'stacks'
+    sources = (stacks / 'email-intake.ts').read_text('utf-8') + (stacks / 'core-buckets.ts').read_text('utf-8')
+    for logical in script.quiet.BLOCKER_BUCKETS.values():
+        assert f"'{logical}'" in sources
+
+
+def test_no_sub_reaches_the_report_or_the_summary_whatever_the_people_tokens_and_projects(script):
+    """Members, outsiders owning rows, live tokens owned by outsiders, projects naming them: the report and the
+    summary count them and hold none of their subs."""
+    subs = ('sub-secret-admin', 'sub-secret-out', 'sub-secret-editor')
+    pool = script.people.People({'admins': frozenset({subs[0]}), 'users': frozenset({subs[2]})},
+                                dict.fromkeys(subs, True))
+    later = (NOW + timedelta(days=5)).isoformat()
+    readers = _readers(
+        script, pool=lambda _pages: pool, owns_rows=lambda sub: sub == subs[1],
+        project_people=lambda _pages: [('proj_1', frozenset(subs))],
+        tokens=lambda _pages: [{'created_by': sub, 'expires_at': later, 'secret_hash': True, 'project_id': 'proj_1'}
+                               for sub in subs])
+    report = _run(script, readers)
+    written = json.dumps(report) + script.summary(report)
+    assert all(sub not in written for sub in subs)
+    assert _check(report, 'members')['passed'] is False  # an outsider owns rows: refused, counted
+
+
+def test_nothing_the_people_readers_hold_is_printed(script, capsys):
+    """The process's own output too: no sub, no review link id, whatever the checks do with them."""
+    share = 'shr_' + 'c' * 32
+    pool = script.people.People({'admins': frozenset({'sub-secret-admin'})}, {'sub-secret-admin': True})
+    later = int((NOW + timedelta(days=5)).timestamp())
+    readers = _readers(script, pool=lambda _pages: pool,
+                       links=lambda _pages: [{'pk': f'DOCSHARE#{share}', 'expires_at_epoch': later}])
+    report = _run(script, readers)  # anything the checks print is captured
+    printed = capsys.readouterr()
+    seen = printed.out + printed.err + script.summary(report) + json.dumps(report)
+    assert share not in seen
+    assert 'sub-secret-admin' not in seen
+
+
+def test_the_report_names_only_the_first_ten_projects_and_counts_them_all(script):
+    pool = script.people.People({'admins': frozenset({'sub-a'})}, {'sub-a': True})
+    projects = [(f'proj_{index:02d}', frozenset({'sub-gone'})) for index in range(12)]
+    readers = _readers(script, pool=lambda _pages: pool, project_people=lambda _pages: projects)
+    check_row, _members, block = script.members_check(readers, 5)
+    assert block['projects_naming_non_members'] == 12
+    assert block['first_projects'] == [f'proj_{index:02d}' for index in range(script.FIRST_IDS)]
+    assert 'proj_09' in check_row.detail  # the detail names the same first ten, no more
+    assert 'proj_10' not in check_row.detail
+
+
+def test_with_no_project_naming_a_non_member_the_detail_names_none(script):
+    pool = script.people.People({'admins': frozenset({'sub-a'})}, {'sub-a': True})
+    readers = _readers(script, pool=lambda _pages: pool,
+                       project_people=lambda _pages: [('proj_1', frozenset({'sub-a'}))])
+    check_row, _members, _block = script.members_check(readers, 5)
+    assert 'the first:' not in check_row.detail
+    assert 'invite them' not in check_row.detail
+
+
+def test_an_account_in_neither_group_is_never_counted_a_member_for_projects_or_tokens(script):
+    """The members to be are the groups' own, never every account: an outsider who owns a project or a token is
+    counted as someone who will not be a member, in both counts."""
+    pool = script.people.People({'admins': frozenset({'sub-a'})}, {'sub-a': True, 'sub-out': True})
+    later = (NOW + timedelta(days=5)).isoformat()
+    readers = _readers(script, pool=lambda _pages: pool,
+                       project_people=lambda _pages: [('proj_1', frozenset({'sub-out'}))],
+                       tokens=lambda _pages: [{'created_by': 'sub-out', 'expires_at': later, 'secret_hash': True}])
+    _check_row, members, block = script.members_check(readers, 5)
+    assert members == frozenset({'sub-a'})
+    assert (block['projects_naming_non_members'], block['first_projects']) == (1, ['proj_1'])
+    _tokens, counts = script.tokens_check(readers, 5, members, NOW)
+    assert counts['tokens']['owner_not_member'] == 1
 
 
 def test_today_it_refuses_on_every_precondition_it_cannot_check_yet_each_named(script):
@@ -108,7 +412,10 @@ def test_today_it_refuses_on_every_precondition_it_cannot_check_yet_each_named(s
     failed = [check['name'] for check in report['checks'] if not check['passed']]
     assert failed == [name for _number, name, _why in script.DECLARED] + [name for _n, name in script.NOT_BUILT]
     assert {check['precondition'] for check in report['checks'] if check['name'] in
-            {name for _n, name, _w in script.DECLARED}} == {2, 3, 7, 8}
+            {name for _n, name, _w in script.DECLARED}} == {2, 3, 6, 7, 8}
+    # M1b-3 built the last six parts of M1: nothing of it is left refusing as not checked.
+    assert script.NOT_BUILT == ()
+    assert script.not_built_checks() == []
 
 
 @pytest.mark.parametrize(('override', 'name', 'detail'), [
@@ -197,7 +504,7 @@ def test_a_bound_reached_refuses_that_check_and_keeps_every_other(script):
     assert _check(report, 'no_project_claims') == {
         'precondition': 5, 'name': 'no_project_claims', 'passed': False,
         'detail': 'not counted: more than 3 pages of voc-projects: raise --max-pages'}
-    assert len(report['checks']) == 9 + len(script.DECLARED) + len(script.NOT_BUILT)
+    assert len(report['checks']) == 18 + len(script.DECLARED) + len(script.NOT_BUILT)
 
 
 def test_a_failure_queue_not_found_refuses_even_with_every_queue_empty(script, monkeypatch):
@@ -301,7 +608,18 @@ def test_each_declared_blocker_is_still_unbuilt(script, monkeypatch):
     from shared.ws_repo import WorkspaceScope
 
     assert {name for _number, name, _why in script.DECLARED} == {
-        'family_forms', 's12a', 'migration_lock', 'erasure_migrating'}
+        'family_forms', 's12a', 'migration_lock', 'erasure_migrating', 'scheduled_ingestor_runs',
+        'scheduled_job_runs', 'import_files_waiting'}
+    # 6: a scheduled job's run under way is unseen, and safe only while no schedule has a deployment skip (each one
+    # on refuses): the slice that adds the first skip must give these runs a reader and remove the entry.
+    assert not script.quiet.SCHEDULE_SKIPS
+    # 6: a scheduled ingestor run (no execution id) writes no run row: the ingestor returns before it records one.
+    ingestor = (repo_root() / 'plugins' / '_shared' / 'base_ingestor.py').read_text('utf-8')
+    assert 'if not self.aggregates_table or not self.execution_id:\n            return' in ingestor
+    # 6: the import ingestor leaves each file where it was put: nothing tells a waiting file from an ingested one.
+    importer = (repo_root() / 'plugins' / 's3_import' / 'ingestor' / 'handler.py').read_text('utf-8')
+    assert 'delete_object' not in importer
+    assert 'copy_object' not in importer
     # 2: a family without its workspace form: Radar's reviews are written for the deployment only until R1 (its
     # write path takes no workspace), and the engineering agents and flows are the deployment's until 3g3-c (S1c's
     # readers are guarded since 7.305.00: test_s1cc_readers_guarded.py).
@@ -446,20 +764,51 @@ class _Session:
             'Environment': {'Variables': {'APP_VERSION': script.checkout_version()}}}
         sts = MagicMock()
         sts.get_caller_identity.return_value = {'Arn': 'arn:aws:iam::111122223333:role/Operator'}
-        self._clients = {'cloudformation': cloudformation, 'sqs': sqs, 'lambda': lambda_client, 'sts': sts}
+        s3 = MagicMock()  # each bucket: one prefix holding one current object, nothing at its root
+        s3.list_object_versions.side_effect = lambda **call: (
+            {'CommonPrefixes': [{'Prefix': 'raw/'}], 'IsTruncated': False} if call.get('Delimiter') else
+            {'Versions': [{'Key': 'raw/s/1.json', 'IsLatest': True}], 'IsTruncated': False})
+        sfn = MagicMock()
+        sfn.list_executions.return_value = {'executions': []}
+        events = MagicMock()
+        events.describe_rule.return_value = {'ScheduleExpression': 'cron(15 4 * * ? *)', 'State': 'ENABLED'}
+        cognito = MagicMock()  # one admin, one editor, one account in neither group (no rows of its own here)
+        members = {'admins': [_user('sub-admin')], 'users': [_user('sub-editor')]}
+        cognito.list_users_in_group.side_effect = lambda **call: {'Users': members[call['GroupName']]}
+        cognito.list_users.return_value = {'Users': [_user('sub-admin'), _user('sub-editor'), _user('sub-other')]}
+        cloudwatch = MagicMock()  # the github_issues webhook delivered on two days of the thirty
+        cloudwatch.get_metric_statistics.return_value = {'Datapoints': [{'Sum': 2.0}, {'Sum': 1.0}]}
+        self._clients = {'cloudformation': cloudformation, 'sqs': sqs, 'lambda': lambda_client, 'sts': sts, 's3': s3,
+                         'stepfunctions': sfn, 'events': events, 'scheduler': MagicMock(), 'cognito-idp': cognito,
+                         'cloudwatch': cloudwatch}
         self._queues = [_queue(name, 'b') for name in script.FAILURE_QUEUES]
         self._tables = script.FAMILY_TABLE_LOGICAL_IDS  # the script's own map: a new table is wired once
+        self._machines = script.quiet.STATE_MACHINES
 
     def _pages(self, StackName: str):  # boto3's own keyword
         self.calls.append(('list_stack_resources', StackName))
         if StackName.endswith('VocCoreStack'):  # every family table, each named as its base (moto's tables below)
             return [{'StackResourceSummaries': [
-                {'ResourceType': 'AWS::DynamoDB::Table', 'LogicalResourceId': f'{logical}A1B2', 'PhysicalResourceId': base}
-                for base, logical in self._tables.items()]}]
+                {'ResourceType': 'AWS::DynamoDB::Table', 'LogicalResourceId': f'{logical}A1B2C3D4',
+                 'PhysicalResourceId': base}
+                for base, logical in self._tables.items()] + [
+                {'ResourceType': 'AWS::S3::Bucket', 'LogicalResourceId': 'RawDataBucketA1B2C3D4',
+                 'PhysicalResourceId': 'b-voc-raw'},
+                {'ResourceType': 'AWS::Cognito::UserPool', 'LogicalResourceId': 'VocUserPoolA1B2C3D4',
+                 'PhysicalResourceId': 'eu-west-1_Example1'}]}]
+        if not StackName.endswith('VocIngestionStack'):
+            return [{'StackResourceSummaries': [
+                {'ResourceType': 'AWS::StepFunctions::StateMachine', 'LogicalResourceId': f'Construct{index}SmA1B2C3D4',
+                 'PhysicalResourceId': f'arn:aws:states:eu-west-1:111122223333:stateMachine:{_queue(name, "b")}'}
+                for index, name in enumerate(self._machines)]}]
         return [{'StackResourceSummaries': [
             {'ResourceType': 'AWS::SQS::Queue',
              'PhysicalResourceId': f'https://sqs.eu-west-1.amazonaws.com/111122223333/{name}'} for name in self._queues
-        ] + [{'ResourceType': 'AWS::Lambda::Function', 'PhysicalResourceId': 'b-voc-fn'}]}]
+        ] + [{'ResourceType': 'AWS::Lambda::Function', 'PhysicalResourceId': 'b-voc-fn'},
+             {'ResourceType': 'AWS::S3::Bucket', 'LogicalResourceId': 'S3ImportBucketA1B2C3D4',
+              'PhysicalResourceId': 'b-voc-import'},
+             {'ResourceType': 'AWS::Events::Rule', 'LogicalResourceId': 'RetentionSchedule1A2B3C4D',
+              'PhysicalResourceId': 'b-voc-retention-schedule'}]}]
 
     def client(self, name: str) -> Any:
         return self._clients[name]
@@ -469,8 +818,17 @@ class _Session:
         return self._dynamodb
 
 
+def _user(sub: str, *, enabled: bool = True) -> dict[str, Any]:
+    """A Cognito user as ListUsers and ListUsersInGroup answer one (the username is not the sub, on purpose)."""
+    return {'Username': f'name-of-{sub}', 'Attributes': [{'Name': 'sub', 'Value': sub}], 'Enabled': enabled}
+
+
 #: The only methods of the other clients the dry run may call: reads.
-READ_CALLS = {'get_paginator', 'get_queue_attributes', 'get_function_configuration', 'get_caller_identity'}
+READ_CALLS = {'get_paginator', 'get_queue_attributes', 'get_function_configuration', 'get_caller_identity',
+              'list_object_versions', 'list_executions', 'describe_rule', 'get_schedule',
+              'list_schedules', 'list_users_in_group', 'list_users', 'get_metric_statistics'}
+
+
 #: The DynamoDB operations that write: the guard refuses each, so a write anywhere fails the test.
 _WRITES = frozenset({'PutItem', 'UpdateItem', 'DeleteItem', 'BatchWriteItem', 'TransactWriteItems'})
 
@@ -488,8 +846,10 @@ def deployment(script, monkeypatch):
         create_pk_sk_table('voc-workspaces').put_item(Item={'pk': 'SLUG#default', 'sk': 'META', 'workspace_id': WS})
         create_pk_sk_table('voc-aggregates').put_item(Item={**RETENTION_DEFAULTS_KEY, 'state': 'stripped',
                                                             'windows': []})
+        create_table_with_gsi1(dynamodb, 'voc-jobs', script.quiet.JOB_STATUS_INDEX)
+        create_table_with_gsi1(dynamodb, 'voc-agents', script.quiet.AGENTS_INDEX)
         for base in script.FAMILY_TABLE_LOGICAL_IDS:  # the other family tables, empty
-            if base not in ('voc-projects', 'voc-workspaces', 'voc-aggregates'):
+            if base not in ('voc-projects', 'voc-workspaces', 'voc-aggregates', 'voc-jobs', 'voc-agents'):
                 create_pk_sk_table(base)
 
         def refuse(model, **_kwargs):
@@ -534,6 +894,191 @@ def test_main_runs_s0s_real_dry_run_wires_each_reader_to_its_table_and_writes_no
                                                 'detail': 'every row placed'}
     assert report['families']['control']['tables'] == {'voc-projects': 1, 'voc-workspaces': 1}
     assert report['families']['platform']['tables'] == {'voc-aggregates': 1}
+    # M1b-2: nothing runs (voc-jobs' and voc-agents' indexes, the registry, the locks, the runs: moto's, all quiet;
+    # no execution); the one schedule is on with no deployment skip; each bucket's prefix counted.
+    assert _check(report, 'quiescence_work')['passed'] is True
+    assert _check(report, 'schedules') == {'precondition': 6, 'name': 'schedules', 'passed': False,
+                                          'detail': 'on with no deployment skip (M3 builds each): RetentionSchedule'}
+    assert report['prefixes'] == {
+        'raw/': {'kind': 'moves', 'current': 1, 'noncurrent': 0, 'delete_markers': 0},
+        'import:source folders': {'kind': 'kept', 'current': 1, 'noncurrent': 0, 'delete_markers': 0}}
+    assert _check(report, 's3_prefixes')['passed'] is True
+    # M1b-3: the pool's one admin and one editor, one account in neither group owning no row; no token, link or form
+    # (the link registry holds S0's marker alone); the github_issues webhook delivered, so it is named; the freeze
+    # estimated from the families' rows and the prefixes' objects. Counts only: no sub and no username anywhere.
+    assert [_check(report, name)['passed'] for name in (
+        'members', 'tokens_and_grants', 'review_links_and_forms', 'webhook_senders', 'public_senders_retry',
+        'freeze_estimate')] == [True] * 6
+    assert report['members'] == {'admin': 1, 'editor': 1, 'disabled': 0, 'enabled_admin': 1, 'neither_group': 1,
+                                 'neither_group_owning_rows': 0, 'projects': 0, 'projects_naming_non_members': 0,
+                                 'first_projects': []}
+    assert report['links_and_forms']['live_links'] == 0
+    assert _check(report, 'webhook_senders')['detail'].endswith(": github_issues")
+    rows = sum(entry['rows'] for entry in report['families'].values())
+    assert report['freeze'] == {'fixed_wait_seconds': 960, 'longest_function_seconds': 900, 'cache_seconds': 30,
+                                'rows_to_read': rows, 'objects_to_copy': 1}
+    written = report_path.read_text('utf-8')
+    assert 'sub-' not in written
+    assert 'name-of-' not in written
+    pool_calls = deployment.client('cognito-idp').list_users_in_group.call_args_list
+    assert sorted(call.kwargs['GroupName'] for call in pool_calls) == ['admins', 'users']
+    assert {call.kwargs['UserPoolId'] for call in pool_calls} == {'eu-west-1_Example1'}
+
+
+def test_m1b3s_readers_each_read_their_own_table(script, deployment):
+    """One row of each kind M1b-3 reads, each in the table its writer uses: a reader wired to another table, or not
+    wired, would miss it."""
+    import boto3
+
+    tables = boto3.resource('dynamodb', region_name='us-east-1')  # its own client: the session's refuses writes
+    later = datetime.now(UTC) + timedelta(days=5)
+    share = 'shr_' + 'a' * 32
+    for table, item in [
+            ('voc-conversations', {'pk': 'USER#sub-talker', 'sk': 'CONV#c1'}),
+            ('voc-aggregates', {'pk': 'USERCTX#sub-planner', 'sk': 'config'}),
+            ('voc-memory', {'pk': 'MEM#user#sub-keeper', 'sk': 'MEM#m1'}),
+            ('voc-projects', {'pk': 'PROJECT_IDS', 'sk': 'p1'}),
+            ('voc-projects', {'pk': 'PROJECT#p1', 'sk': 'META', 'owner_sub': 'sub-talker',
+                              'members': {'sub-admin': {'role': 'editor'}}}),
+            ('voc-projects', {'pk': 'MCPGTOKEN', 'sk': 'TOKEN#tok_1', 'created_by': 'sub-admin', 'secret_hash': 'h',
+                              'expires_at': later.isoformat()}),
+            ('voc-projects', {'pk': 'DOCSHARE_IDS', 'sk': share}),
+            ('voc-projects', {'pk': f'DOCSHARE#{share}', 'sk': 'META', 'expires_at_epoch': int(later.timestamp())}),
+            ('voc-aggregates', {'pk': 'FEEDBACK_FORM', 'sk': 'FORM#fd_1', 'enabled': True}),
+            ('voc-aggregates', {'pk': 'FEEDBACK_FORM', 'sk': 'FORM#1a2b3c4d', 'enabled': True})]:  # an older id
+        tables.Table(table).put_item(Item=item)
+    core = deployment._pages('b-VocCoreStack')[0]['StackResourceSummaries']
+    resources = [summary for name in ('b-VocCoreStack', 'b-VocIngestionStack')
+                 for summary in deployment._pages(name)[0]['StackResourceSummaries']]
+    readers = script.readers_for(deployment, resources, script.table_names(core), 'b', script.family_table_names(core))
+    assert [readers.owns_rows(sub) for sub in ('sub-talker', 'sub-planner', 'sub-keeper', 'sub-admin')] == [
+        True, True, True, False]
+    assert list(readers.project_people(10)) == [('p1', frozenset({'sub-talker', 'sub-admin'}))]
+    assert [row['created_by'] for row in readers.tokens(10)] == ['sub-admin']
+    assert script.people.live_links(readers.links(10), datetime.now(UTC)) == 1
+    assert sorted(readers.forms(10)) == [('1a2b3c4d', True), ('fd_1', True)]
+    found = readers.pool(10)
+    assert found is not None
+    assert (dict(found.groups), set(found.accounts)) == (
+        {'admins': frozenset({'sub-admin'}), 'users': frozenset({'sub-editor'})},
+        {'sub-admin', 'sub-editor', 'sub-other'})
+    assert list(readers.webhook_plugins()) == ['github_issues']
+    assert readers.deliveries('github_issues') == 3
+    asked = deployment.client('cloudwatch').get_metric_statistics.call_args.kwargs
+    assert asked['Dimensions'] == [{'Name': 'service', 'Value': 'voc-webhook-github_issues'}]
+    # the last 30 days, ending now: a window read elsewhere would read none delivered
+    assert abs((asked['EndTime'] - datetime.now(UTC)).total_seconds()) < 300
+    assert asked['EndTime'] - asked['StartTime'] == timedelta(days=30)
+    # no user pool in the core stack: the pool reads None, and the members check refuses
+    without = [summary for summary in resources if summary['ResourceType'] != 'AWS::Cognito::UserPool']
+    assert script.readers_for(deployment, without, script.table_names(core), 'b',
+                              script.family_table_names(core)).pool(10) is None
+
+
+# ── M1b-3: the checks over their readers ─────────────────────────────────────
+
+@pytest.mark.parametrize(('override', 'name', 'detail'), [
+    ({'pool': lambda _pages: None}, 'members', 'not read: no VocUserPool in the core stack'),
+    ({'pool': lambda _pages: _raise_cap()}, 'members', 'not read: more than 2 pages of the accounts: raise --max-pages'),
+    ({'project_people': lambda _pages: _raise_not_read()}, 'members', 'not read: DynamoDB left a key unprocessed'),
+    ({'tokens': lambda _pages: _raise_cap()}, 'tokens_and_grants',
+     'not read: more than 2 pages of the accounts: raise --max-pages'),
+    ({'links': lambda _pages: _raise_not_read()}, 'review_links_and_forms', 'not read: DynamoDB left a key unprocessed'),
+    ({'forms': lambda _pages: _raise_cap()}, 'review_links_and_forms',
+     'not read: more than 2 pages of the accounts: raise --max-pages'),
+    ({'deliveries': lambda _plugin: None}, 'webhook_senders', 'deliveries not read: github_issues'),
+], ids=['no-pool', 'pool-capped', 'projects-unprocessed', 'tokens-capped', 'links-unprocessed', 'forms-capped',
+        'deliveries-unread'])
+def test_each_m1b3_reading_not_made_refuses_its_check_alone(script, monkeypatch, override, name, detail):
+    monkeypatch.setattr(script, 'DECLARED', ())
+    report = _run(script, _readers(script, **override))
+    assert report['status'] == 'refused'
+    # the members not read leave the tokens' owners not judged (the next test): those refuse together
+    assert [check['name'] for check in report['checks'] if not check['passed']] == (
+        [name, 'tokens_and_grants'] if name == 'members' else [name])
+    assert _check(report, name)['detail'] == detail
+
+
+def _raise_cap():
+    raise sys.modules['migration_quiet'].CapReached('more than 2 pages of the accounts')
+
+
+def _raise_not_read():
+    raise sys.modules['migration_people'].NotRead('DynamoDB left a key unprocessed')
+
+
+def test_the_members_not_read_leave_the_tokens_not_judged(script, monkeypatch):
+    monkeypatch.setattr(script, 'DECLARED', ())
+    tokens_read: list[int] = []
+    report = _run(script, _readers(script, pool=lambda _pages: None, tokens=lambda pages: tokens_read.append(pages) or []))
+    assert _check(report, 'tokens_and_grants') == {'precondition': 0, 'name': 'tokens_and_grants', 'passed': False,
+                                                  'detail': 'not judged: the members were not read'}
+    assert tokens_read == []
+
+
+@pytest.mark.parametrize(('override', 'name', 'detail'), [
+    ({'pool': lambda _pages: _people().People({'admins': frozenset(), 'users': frozenset({'s'})}, {'s': True})},
+     'members', "no enabled account would be default's admin"),
+    ({'owns_rows': lambda _sub: True,
+      'pool': lambda _pages: _people().People({'admins': frozenset({'a'})}, {'a': True, 'x': True})},
+     'members', '1 accounts in neither group own deployment rows'),
+    ({'forms': lambda _pages: [('fd_' + '0' * 32, True)]}, 'review_links_and_forms',
+     'enabled forms have an id the public routes do not route'),
+], ids=['no-admin', 'an-outsider-owning-rows', 'an-unroutable-form'])
+def test_each_m1b3_refusal_is_named_and_alone(script, monkeypatch, override, name, detail):
+    monkeypatch.setattr(script, 'DECLARED', ())
+    report = _run(script, _readers(script, **override))
+    assert [check['name'] for check in report['checks'] if not check['passed']] == [name]
+    assert detail in _check(report, name)['detail']
+
+
+def _people():
+    return sys.modules['migration_people']
+
+
+def test_the_outsiders_rows_are_asked_about_for_them_alone(script):
+    asked: list[str] = []
+    readers = _readers(script, owns_rows=lambda sub: asked.append(sub) or False, pool=lambda _pages: script.people.People(
+        {'admins': frozenset({'a'}), 'users': frozenset({'u'})}, {'a': True, 'u': True, 'x': True, 'y': False}))
+    _run(script, readers)
+    assert asked == ['x', 'y']
+
+
+def test_the_projects_naming_someone_not_to_be_a_member_are_counted_and_the_first_named(script):
+    projects = [(f'proj_{index:02}', frozenset({'stranger'})) for index in range(12)] + [('proj_ok', frozenset({'sub-a'}))]
+    report = _run(script, _readers(script, project_people=lambda _pages: projects))
+    members = _check(report, 'members')
+    assert members['passed'] is True  # informational: no refusal
+    assert '12 of 13 projects name someone who will not be a member' in members['detail']
+    assert report['members']['first_projects'] == [f'proj_{index:02}' for index in range(10)]
+    assert 'stranger' not in json.dumps(report)
+
+
+@pytest.mark.parametrize(('families_read', 'prefixes_read', 'detail'), [
+    (False, True, 'not estimated: the rows not counted'),
+    (True, False, 'not estimated: the objects not counted'),
+    (False, False, 'not estimated: the rows and the objects not counted'),
+])
+def test_the_freeze_is_not_estimated_on_counts_not_made(script, families_read, prefixes_read, detail):
+    def capped(_pages):
+        raise script.quiet.CapReached('more than 1 pages')
+
+    def rows_capped(_pages):
+        raise script.PageCapReached('more than 1 pages of voc-feedback')
+
+    override = {**({} if families_read else {'family_rows': rows_capped}),
+                **({} if prefixes_read else {'prefixes': capped})}
+    freeze = _check(_run(script, _readers(script, **override)), 'freeze_estimate')
+    assert (freeze['passed'], freeze['detail']) == (False, detail)
+
+
+def test_the_freeze_reads_every_familys_rows_and_only_the_objects_that_move(script):
+    rows = [script.families.Row('voc-feedback', 'SOURCE#a', 'FEEDBACK#1'), script.families.Row('voc-feedback', 'SOURCE#b'),
+            script.families.Row('voc-aggregates', 'METRIC#x')]
+    objects = {'raw/': script.quiet.PrefixCount('moves', current=4, noncurrent=9),
+               'scratch/': script.quiet.PrefixCount('ttl', current=7)}
+    report = _run(script, _readers(script, family_rows=lambda _pages: rows, prefixes=lambda _pages: objects))
+    assert (report['freeze']['rows_to_read'], report['freeze']['objects_to_copy']) == (3, 4)
 
 
 def test_main_reaches_s0s_write_path_as_a_dry_run_and_s0_passes_without_writing(script, deployment, monkeypatch,
@@ -551,6 +1096,39 @@ def test_main_reaches_s0s_write_path_as_a_dry_run_and_s0_passes_without_writing(
     assert _check(report, 's0_switch_check') == {'precondition': 1, 'name': 's0_switch_check', 'passed': True,
                                                 'detail': 'passed'}
     assert deployment.resource('dynamodb').Table('voc-projects').get_item(Key=dict(SWITCH_KEY)).get('Item') is None
+
+
+def test_each_kind_of_work_is_read_from_its_own_table(script, deployment):
+    """One live row of each kind, each in the table its writer uses: every reader wired to another table, or not
+    wired, would read 0 here."""
+    import boto3
+
+    tables = boto3.resource('dynamodb', region_name='us-east-1')  # its own client: the session's refuses writes
+    fresh = datetime.now(UTC)
+    seeds = {
+        'voc-jobs': {'pk': 'PROJECT#p1', 'sk': 'JOB#j1', 'gsi1pk': 'STATUS#running', 'gsi1sk': '2026'},
+        'voc-agents': {'pk': 'AGENT#a1', 'sk': 'RUN#r1', 'gsi1pk': 'RUNS_ACTIVE', 'gsi1sk': '1#r1'},
+        'voc-memory': {'pk': 'MEMIMPORT', 'sk': 'imp_1', 'status': 'queued'},
+        'voc-aggregates': {'pk': 'SOURCE_RUN#app', 'sk': 'e1', 'status': 'running'}}
+    rows = [*seeds.items(),
+            ('voc-agents', {'pk': 'PLAN#p1', 'sk': 'META', 'status': 'approved'}),
+            ('voc-projects', {'pk': 'PROJECT_IDS', 'sk': 'p1'}),
+            ('voc-projects', {'pk': 'PROJECT#p1', 'sk': 'PRODUCT_EXTRACT', 'lock_id': 'l',
+                              'started_epoch': int(fresh.timestamp())}),
+            ('voc-projects', {'pk': 'PROJECT#p1', 'sk': 'PRODUCT_DOC#d1', 'status': 'pending'}),
+            ('voc-aggregates', {'pk': 'JOB#erasure', 'sk': 'er_1', 'status': 'running',
+                                'progress_at': fresh.isoformat()}),
+            ('voc-aggregates', {'pk': 'JOB#category_reprocess', 'sk': 'LOCK', 'active_job_id': 'rp_1'})]
+    for table, item in rows:
+        tables.Table(table).put_item(Item=item)
+    deployment.client('stepfunctions').list_executions.return_value = {'executions': [{}]}
+    core = deployment._pages('b-VocCoreStack')[0]['StackResourceSummaries']
+    resources = [summary for name in ('b-VocCoreStack', 'b-VocIngestionStack', 'b-VocApiStack')
+                 for summary in deployment._pages(name)[0]['StackResourceSummaries']]
+    readers = script.readers_for(deployment, resources, script.table_names(core), 'b', script.family_table_names(core))
+    assert readers.work(10, script.quiet.WORK) == {
+        'jobs': 1, 'agent_runs': 1, 'plans': 1, 'product_extracts': 1, 'product_docs': 1, 'memory_imports': 1,
+        'erasures': 1, 'reprocess': 1, 'runs': 1, 'executions': 3}  # one running execution of each machine
 
 
 def test_the_write_guard_refuses_any_dynamodb_write_through_the_session(deployment):
@@ -842,12 +1420,26 @@ def test_the_report_and_stdout_say_where_the_report_went_never_another_folder(sc
 
 
 def test_the_report_is_its_operators_alone(script, tmp_path):
-    written = script._write({'status': 'refused'}, tmp_path / 'r' / 'm1.json')
+    reports = tmp_path / 'reports'
+    reports.mkdir(mode=0o755)
+    written = script._write({'status': 'refused'}, reports / 'm1.json', reports)
     assert written.stat().st_mode & 0o777 == 0o600
-    existing = tmp_path / 'old.json'  # a --report naming a file another tool left readable
+    assert reports.stat().st_mode & 0o777 == 0o700  # the reports' own folder: its operator's alone
+    assert json.loads(written.read_text('utf-8')) == {'status': 'refused'}
+
+
+def test_a_report_never_writes_over_a_file_or_through_a_link(script, tmp_path):
+    existing = tmp_path / 'old.json'  # a --report naming a file already there
     existing.write_text('{}', 'utf-8')
-    existing.chmod(0o644)
-    assert script._write({'status': 'refused'}, existing).stat().st_mode & 0o777 == 0o600
+    with pytest.raises(FileExistsError):
+        script._write({'status': 'refused'}, existing, tmp_path)
+    assert existing.read_text('utf-8') == '{}'
+    target = tmp_path / 'elsewhere.json'
+    link = tmp_path / 'link.json'
+    link.symlink_to(target)
+    with pytest.raises(OSError, match=r'\[Errno \d+\]'):  # O_NOFOLLOW: the link is refused, not followed
+        script._write({'status': 'refused'}, link, tmp_path)
+    assert not target.exists()  # nothing written through the link
 
 
 #: The table each settings kind's deployment row lives in, kept by hand from the owning modules named in
@@ -899,6 +1491,17 @@ def test_a_kept_row_that_may_name_a_person_counts_as_personal(script, table, pk,
     assert script.families.classify(table, pk).personal is personal
 
 
+def test_radars_settings_rows_beyond_its_three_are_a_blocker(script):
+    """Radar's settings partition: config, brands and version move; any other sort key, a workspace refuses
+    (radar_keys.py), is a blocker and refuses precondition 2."""
+    for sk in ('config', 'brands', 'version'):
+        assert script.families.classify('voc-radar', 'SETTINGS#radar', sk).kind == 'moves'
+    for sk in ('legacy', 'configx'):
+        assert script.families.classify('voc-radar', 'SETTINGS#radar', sk).kind == 'blocker'
+    counts = script.families.count(_rows(script, ('voc-radar', 'SETTINGS#radar', 'legacy')))
+    assert script.family_checks(counts, '')[1].passed is False
+
+
 def test_a_run_alone_refuses_precondition_2_with_no_event_written(script):
     """A run queued and never started has its row in its agent's partition and no RUN# partition at all."""
     counts = script.families.count(_rows(script, ('voc-agents', 'AGENT#a1', 'META'),
@@ -939,7 +1542,8 @@ def test_every_table_the_classifier_knows_has_its_logical_id_and_no_other(script
 
 
 def test_the_family_tables_are_found_by_logical_id_and_an_optional_one_may_be_absent(script):
-    every = [{'ResourceType': 'AWS::DynamoDB::Table', 'LogicalResourceId': f'{logical}A1', 'PhysicalResourceId': base}
+    every = [{'ResourceType': 'AWS::DynamoDB::Table', 'LogicalResourceId': f'{logical}A1B2C3D4',
+              'PhysicalResourceId': base}
              for base, logical in script.FAMILY_TABLE_LOGICAL_IDS.items()]
     without_optional = [r for r in every if not r['LogicalResourceId'].startswith('EngineeringTable')]
     assert set(script.family_table_names(without_optional)) == set(script.FAMILY_TABLE_LOGICAL_IDS) - {

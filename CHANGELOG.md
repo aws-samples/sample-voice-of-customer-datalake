@@ -18,6 +18,199 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.307.00] - 2026-12-04
+
+Slice 3h-M1b-3 of the migration into `default` (docs/multi-workspace.md): **the migration's dry run counts the
+members to be, the tokens and grants, the review links and forms that need a route, the webhook senders, and the
+freeze against each public sender's retry window.** It still changes nothing and still refuses (on the declared
+preconditions); its "not checked yet" list is now empty: every part of M1 is built. The number is provisional: the
+lead sets it at landing.
+
+### Added
+
+- **The members** (precondition 0, `members`; `voc-datalake/scripts/workspaces/migration_people.py`): the core
+  stack's user pool (`VocUserPool`), its `admins` and `users` groups and every account (Cognito's `ListUsersInGroup`
+  and `ListUsers`, pages of 60, only each account's `sub` and `Enabled` kept). `admins` become admins, `users`
+  editors, an account in both an admin; `platform-admins` and `e2e` grant nothing by themselves. For each account in
+  neither group, whether it owns deployment rows, the partitions keyed by its sub alone: its conversations
+  (`USER#{sub}` in voc-conversations) or its personal memories (`MEM#user#{sub}` in voc-memory, which outlive a
+  deleted conversation), one counted item each, or its objectives (`USERCTX#{sub}` / `config` in voc-aggregates, a
+  GetItem of the key); a row it wrote into a project's partition (a board ballot, a comment) is the project's and
+  follows S2's rule 1. It refuses with no
+  enabled account to be default's admin, and while an account in neither group owns rows (M2 refuses until the
+  operator resolves each, invited or left out, and nothing records that choice yet). The registered projects
+  (`PROJECT_IDS`, a BatchGetItem of each `META`'s `owner_sub` and `members`) whose owner or a member, a person and not
+  a service subject, will not be a member are counted and the first ten named (informational: S2's rule 1 keeps the
+  entry and gives nothing). The report's `members`: counts per role, disabled, enabled admins, the accounts in
+  neither group and those owning rows: never a sub or a username.
+- **The tokens and grants** (`tokens_and_grants`): the `MCPGTOKEN` / `TOKEN#…` rows in voc-projects, read in two
+  bounded Queries (the rows with a secret hash and those without, so the hash itself is never read: a flag stands in
+  for it), only `created_by`, `project_id`, `workspace`, `revoked_at`, `expires_at` and `kind` projected. With the
+  code's own predicates (`token_status`, `pinned_project`, `token_workspace`, `is_grant`): the deployment's live
+  tokens and grants, pinned and not, those whose owner will not be a member of default (they would stop working
+  there) and those revoked or expired. Refuses only on a reading not made (the members' included).
+- **The review links and forms** (`review_links_and_forms`): the deployment's live links (the `DOCSHARE_IDS`
+  registry, its marker left out, then each `DOCSHARE#{id}` / `META`'s revoked flag, expiry and workspace field;
+  `routing_of` and `is_active`), each a route M3 writes, and its forms (`FEEDBACK_FORM` / `FORM#…`, `enabled`, read
+  as the public route reads it: any truthy value, so a form saved before 7.71.00's boolean check with `"true"` or
+  `1` counts as enabled). It
+  refuses while an enabled deployment form's id is not one the public routes route (`ff_` and 32 hex,
+  `api/feedback_form_handler.py` `_ROUTABLE_FORM_ID`, held to the handler's text by a test), naming the count and
+  the first ten form ids. Never a link's id: a `shr_` id is the link's secret.
+- **The webhook senders** (`webhook_senders`): each plugin whose manifest enables a webhook (today `github_issues`)
+  and its items queued in the last 30 days, CloudWatch's `VoC` / `WebhookItemsIngested` for the service
+  `voc-webhook-{plugin}`, daily sums. It passes, naming the plugins that delivered (each to reconfigure to default's
+  address within the 30 days); an answer without a datapoints list refuses (an empty list is nothing delivered).
+- **The freeze** (`freeze_estimate`; the report's `freeze`): at least 16 minutes, the fixed wait (the longest function
+  timeout, 15 minutes, plus twice the freeze row's 30-second cache), then one read of every deployment row counted
+  by the families and a compare of every current object to copy counted by the prefixes; no rate is invented: the
+  rehearsal measures their time. Not estimated (refusing) when either count was not made.
+- **The public senders** (`public_senders_retry`): each sender's own retry window, held to its code by a test,
+  against that lower bound; it passes and names each shorter one (the operator chooses the window).
+- `migration_quiet.py`'s registry reader is public (`registry_ids`, its registry a parameter) and its paged Query is
+  one function (`query_items`), shared by both modules.
+
+### Found: where the code differs from the design
+
+- **No deployment form can keep its embed through M3 as designed.** The design writes each form's lookup row
+  `FORM#{id}` at M3 "so an embed keeps working", but the public routes look a form up only when its id is a
+  workspace form's (`ff_` and 32 hex); a deployment form's id is `fd_…` (or an older 8-character one), served from
+  the deployment's partition with no lookup. So every enabled deployment form refuses today: the routes must look
+  up the deployment's ids too (or M3 route them another way) before the cut-over.
+- **No public sender retries by itself.** The `github_issues` webhook's sender does not redeliver a failed delivery
+  (the plugin's scheduled poll picks the item up afterwards, but only when the operator turned its schedule on: it ships off); the forms' widget
+  keeps the answers in the open page behind "Try again" and stores nothing; a reviewer's comment is sent once
+  (`ReviewDocument.tsx`: a plain call; its `retry: false` is the page's own read). Each window is 0, shorter than any
+  freeze, so the hold's bound "at most the shortest retry window among the public senders" (`--hold-max`) is 0 as
+  written: the design's open item (the window the operator chooses) has to carry it.
+- **M1 counts the people the design says it names.** The design has M1 name each account in neither group that owns
+  rows, each person a project names who will not be a member and each token whose owner will not be one; the report
+  holds no sub, so it counts them (and names the projects). The operator needs the accounts themselves to resolve
+  them: a follow-up for M2's recorded choice. Until that record exists, `members` refuses on any such account. A
+  disabled deployment form is not refused (only an enabled one is checked): one enabled again after M3 would not be
+  routed either, nor would its editor's test link (a disabled form still takes a submission carrying its test
+  token).
+- **The admin to be must be enabled.** The design refuses with "no person to be default's admin"; a disabled
+  account keeps its membership and cannot sign in, so M1 counts only an enabled one.
+- The webhook metric counts items queued, not deliveries: a sender whose deliveries all queued nothing (an ignored
+  event) is not listed. A failed CloudWatch call is the run's AWS error (exit 2), as every other read.
+- The freeze row's 30-second cache is not built yet (M3): the figure is the design's, held to its text.
+
+## [7.306.00] - 2026-12-04
+
+Slice 3h-M1b-2 of the migration into `default` (docs/multi-workspace.md): **the migration's dry run checks the rest
+of quiescence, samples it again over a bounded wait, lists the schedules and counts the S3 prefixes.** It still
+changes nothing and still refuses: these leave its "not checked yet" list, which keeps M1b-3's members, tokens and
+grants, review links and forms, webhook senders, the public senders' retry and the freeze estimate. The number is
+provisional: the lead sets it at landing.
+
+### Added
+
+- **What still runs** (precondition 6, `quiescence_work`; `voc-datalake/scripts/workspaces/migration_quiet.py`), each
+  a bounded, counting read of the deployment's own rows, never a workspace's:
+  - the project jobs and assists `pending` or `running` (voc-jobs' `gsi1-by-status`, `STATUS#…`);
+  - the agent runs queued or running (voc-agents' `gsi1-by-agents-listing`, `RUNS_ACTIVE`);
+  - the assistant's plans approved or running (`PLAN#…` / `META` in voc-agents, a filtered, counting Scan: a plan's
+    key names no workspace, so any counts) and the deployment's memory imports queued or processing (`MEMIMPORT`
+    in voc-memory), two kinds the design's list leaves out;
+  - the product extract locks held (one BatchGetItem per hundred projects of the `PROJECT_IDS` registry; a lock is
+    held while set and started within 16 minutes, as `shared/product_proposals.py` reads it, or set with a start
+    that cannot be read);
+  - the product documents still being extracted (the extractor runs on each upload with no queue in front of it:
+    one counting Query per registered project of its `PRODUCT_DOC#` records `pending` or `extracting`, the
+    extractor's own `NON_TERMINAL_STATUSES`), a kind the design's list leaves out;
+  - the erasure jobs queued or running that moved within the hour and the source locks taken up to an hour ago
+    (`JOB#erasure`; `shared/source_erasure.py`'s own rules, `blocking_job` and `put_free_lock`, a job whose worker
+    died no longer blocking), but a row
+    whose time cannot be read counted live; and the category reprocess lock;
+  - the source, scraper and manual import runs still running (one filtered, counting Scan of voc-aggregates);
+  - the running executions of the document, research and agent-run state machines, each found by its physical name
+    as `uniqueName` builds it (`voc-document-workflow`, `voc-research-workflow`, `voc-agent-run`; a test holds the
+    list to every `stateMachineName` in lib/stacks). An execution names its workspace in its input, and reading that
+    reads its content, so any running execution counts, as a queued message does.
+  A kind past its page cap, or not read (a BatchGetItem key left unprocessed, a state machine not in the stacks),
+  is named and refuses: never quiet on what was not read. The product readers find the projects through the
+  `PROJECT_IDS` registry, complete only once S0's backfill marker is (precondition 1, which refuses until then).
+  The constants are held by a test to the modules that write the rows.
+- **The bounded re-sample**, `--wait SECONDS` (0 to 3600, default 0: one sample): the queues and the running work are
+  sampled again every 30 seconds until all are quiet or the time is up, and at most `ceil(wait / 30)` times more
+  whatever the clock says, the wait counted from its start; with more than one sample, each check says it judged
+  the last. The queues are
+  read every time; while anything is busy, a kind of work that read zero is not read again (the runs' whole-table
+  Scan is not repeated every half minute), and a sample that looks quiet on such an earlier zero reads every kind
+  once more and then the queues again (work that ended meanwhile left its message), so quiet is only ever judged on
+  a whole, fresh reading; a wait that runs out unquiet reads every kind once more and then the queues, so the
+  report's rows are one fresh reading too.
+- **The schedules** (precondition 6, `schedules`): every EventBridge rule with a schedule expression (a custom
+  bus's rule read on its bus) and every EventBridge Scheduler schedule of the stacks, with its state, and the
+  schedules code makes at run time in the stacks' schedule groups (the engineering agents' reactions, one per run:
+  counted together, never named; one whose state cannot be read counted on). One that is on refuses while its
+  target has no
+  deployment skip (`SCHEDULE_SKIPS`, empty: M3's slice builds each skip and names it there); one that is off (a
+  plugin's schedule until it is turned on) is named off.
+- **The S3 prefixes** (`s3_prefixes`; the report's `prefixes`): the raw data bucket's and the import bucket's
+  objects by top-level prefix, current versions, noncurrent ones and delete markers (only current versions are
+  copied; the noncurrent are counted and go with the old keys). The raw bucket's prefixes are held by a test to
+  `lib/stacks/core-buckets.ts`'s own list: `raw/`, `silver/`, `avatars/`, `library/`, `memory-imports/`,
+  `prototypes/` and `projects/`'s product documents move; `scratch/` (the workflows' claim-checks) expires;
+  `engineering/` is a blocker (3g3-c); the workspaces' `ws/` is left out. It refuses on objects under a prefix the
+  design does not place or a blocker's. A prefix is named only when the code lists it; every other top-level
+  folder is counted together as `<other prefixes>` (a folder's name may be an id, an account or a person's name).
+  The import bucket's `processed/` moves and its source folders are counted together, kept where they are, never by
+  name. Objects at a bucket's root count as `(root)`: unplaced in the raw bucket, kept in the import bucket. The
+  two buckets that hold only a blocker family's objects, when their feature is deployed, the inbound email bucket
+  (email intake) and the engineering workspace bucket (3g3-c), are counted whole and refuse on any object. Counts only: never an object's key. **Its cost:** a listing of every version of the two buckets, and of each deployed blocker bucket,
+  pages of 1,000.
+- **Declared, refusing until their slices build what they need** (each held by a test to the code that shows it):
+  - `scheduled_ingestor_runs`: a scheduled ingestor run writes no run row (`plugins/_shared/base_ingestor.py`
+    records a run only with an execution id), so one running cannot be seen;
+  - `scheduled_job_runs`: a scheduled job already running (the retention window, Radar, the memory and briefing
+    workers, the heartbeat, the rollups) writes no row saying so. It is safe today only because every schedule that
+    is on refuses (no deployment skip yet); the slice that adds the first skip gives these runs a reader;
+  - `import_files_waiting`: the import bucket's trigger watches suffixes and the import leaves each file where it
+    was put, so a file waiting cannot be told from one ingested.
+
+### Changed: 7.293.00's follow-ups
+
+- **The families held to the code's real writers** (`lambda/shared/test/test_migration_families_sweep.py`, new):
+  every partition-key form the Lambda code writes as a literal (a dict's `'pk'`, or a constant named `*_PK`,
+  `*_PARTITION` or `*PK_PREFIX`) is placed in a family, or named there with why it is not: an index's partition
+  value, an attribute name, a workspace's own form, or a form the design does not place yet. A new writer's form
+  fails until it is placed or named. It found one form that was never a table's key: the feedback boards' `FRS`,
+  their requests' index value, now left out of the forms.
+- **The unplaced forms pinned:** `AGENTSEED`, `AGENTSEED#…`, `PLAN#…` and `PLANCAP#…` (voc-agents), with the home
+  brief's, a person's flags, the engineering setup settings and the participants' settings, each held by a test to
+  refuse as unplaced.
+- **The report** is opened with `O_EXCL | O_NOFOLLOW` (a file or a link already there is refused, never written
+  over or through) and the reports' own folder is its operator's alone (0700).
+- **Logical ids matched exactly:** a table or a bucket is the one whose logical id is the construct's id and
+  CloudFormation's eight-character hash, never one that only starts the same (`is_logical`).
+- Radar's settings case of the split-partition test is a test of its own, so it can be registered.
+- `shared/source_erasure.py`'s reading of when a row last moved is public, `last_moved` (its fields a parameter,
+  the job's by default; unchanged for the erasure), so the dry run reads the erasure's jobs and locks with the
+  erasure's own code instead of a copy.
+
+### Found: where the code differs from the design
+
+- `company-context/` in the raw data bucket is not in the design's prefix table: its objects refuse as unplaced
+  until the design places it; so does anything under `projects/` but its product documents.
+- `scratch/` (workflow claim-checks, expiring) is not in the table either: placed here as not copied, counted.
+- The deployment has no export lock and no import-job lock (a workspace's export has one): nothing to read there.
+- Two kinds of work in flight are not read, as limits: a DynamoDB stream's backlog (the aggregator and the other
+  stream consumers; only their failure queue is read) and Lambda's own queue of asynchronous invocations. Each
+  invocation checked writes its row first (Run now, the scrapers, a manual import, a job), so neither is a known
+  hole; M3's freeze settles them.
+- A job or an assist that crashed stays `running` until its row's `ttl` expires, and an agent run that crashed stays
+  listed under `RUNS_ACTIVE` (it has no `ttl`), and a source's or a scraper's run row a failed start left at
+  `running` (it has neither): each refuses until then, or until the operator clears it. So does a
+  product document whose extractor never ran (it stays `pending` until its product context is opened, which marks
+  it failed), a reprocess lock its dead job still holds (until the next reprocess takes it back) and an approved
+  plan nobody starts (its expiry is written only when it is next read after a day: the dry run's Scan expires
+  nothing): the dry run applies no stall window of its own to
+  these.
+- A kind of work past its page cap reads as not read, and `--wait` reads it again on each sample: with a very large
+  table and a long wait that is the capped reading repeated; raise `--max-pages` instead.
+
 ## [7.305.00] - 2026-12-04
 
 Phase 3's switch, the rest of slice S1c-c's guard (docs/multi-workspace.md; plumbing, no behaviour change): **Radar's

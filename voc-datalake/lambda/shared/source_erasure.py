@@ -175,9 +175,15 @@ def _set_on_own_lock(table: Any, source: str, job_id: str, now: datetime, stamp:
                    extra_condition)
 
 
-def _last_moved(job: Mapping[str, Any]) -> datetime | None:
-    for field in ('progress_at', 'created_at'):
-        value = job.get(field)
+#: Where a job row says when it last moved, newest first.
+JOB_MOVED_FIELDS: Final = ('progress_at', 'created_at')
+
+
+def last_moved(row: Mapping[str, Any], fields: tuple[str, ...] = JOB_MOVED_FIELDS) -> datetime | None:
+    """The first of ``fields`` that holds a readable ISO time (a naive one read as UTC), or None. The migration's dry
+    run reads the job and lock rows with it too (scripts/workspaces/migration_quiet.py)."""
+    for field in fields:
+        value = row.get(field)
         if isinstance(value, str):
             try:
                 moved = datetime.fromisoformat(value)
@@ -205,7 +211,7 @@ def blocking_job(table: Any, source: str, now: datetime) -> str | None:
                              & Attr(WORKSPACE_FIELD).not_exists()),
     })
     for job in jobs:
-        moved = _last_moved(job)
+        moved = last_moved(job)
         if moved is None:
             logger.warning('A live erasure job has no readable timestamp; treating it as stale',
                            extra={'job_id': str(job.get('job_id') or job.get('sk'))})

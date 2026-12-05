@@ -416,6 +416,9 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +1: the one-off audit backfill reads a finished deployment project's META (the deployment's registry names only
     # the deployment's projects).
     'scripts/projects/backfill_project_delete_audit.py': 1,
+    # +2 (3h-M1b-3): the migration's dry run asks whether an account owns deployment rows (its objectives' key, its
+    # personal memories' partition): the deployment's rows are what it counts, by design.
+    'scripts/workspaces/migration_people.py': 2,
     # S1c-b: the memory and agents families' calls that took the default, the deployment's as before.
     # +1: the engineering heartbeat's workflow read.
     'lambda/agents/heartbeat/engineering.py': 1,

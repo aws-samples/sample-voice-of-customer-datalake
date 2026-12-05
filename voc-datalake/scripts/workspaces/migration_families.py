@@ -184,7 +184,7 @@ FORMS: Final[tuple[Form, ...]] = (
     *_forms('voc-workspaces', KEPT, 'audit', 'AUDIT#', personal=True),
     *_forms('voc-workspaces', KEPT, 'control', 'USER#', personal=True),
     *_forms('voc-feature-requests', BLOCKER, 'feedback_boards', 'BOARD#', 'SLUG#', 'BOARDS#SEEDED', 'FR#',
-            'FRS', 'RATE#', personal=True),
+            'RATE#', personal=True),
     *_forms('voc-engineering', BLOCKER, 'engineering_agents', 'WS#default#', 'CONNECTIONS#default',
             'CONNECTIONS#default#', 'SETTINGS#engineering', 'AUDIT#', personal=True),
 )

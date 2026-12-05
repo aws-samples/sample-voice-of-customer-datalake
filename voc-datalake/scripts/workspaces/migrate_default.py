@@ -1,4 +1,5 @@
-"""3h-M1, the migration's dry run (M1a, and M1b-1's families): does the deployment meet the preconditions of the
+"""3h-M1, the migration's dry run (M1a, M1b-1's families, M1b-2's quiescence, schedules and prefixes,
+M1b-3's people, tokens, links, forms and public senders): does the deployment meet the preconditions of the
 migration into ``default`` (docs/multi-workspace.md, "The migration into `default` (3h-M0 to M4)")? It changes
 nothing.
 
@@ -12,6 +13,8 @@ What it checks (the design's preconditions, by number):
 
 0. every row of the deployment's scope is placed in a family (``families_placed``: migration_families.py, a Scan of
    each family table's keys, bounded by ``--max-pages`` per table); a row no form claims refuses, named by its form;
+   and every object of the raw data and import buckets is under a prefix the design places (``s3_prefixes``,
+   migration_quiet.py, counted per prefix, current and noncurrent);
 1. S0's check passes (switch_projects.py ``run_check``, a dry run: nothing is written); on a deployment that switched
    already, whose check stops before its walk, S0's gap check is walked again (``gap_check``);
 2. (part) no family with no workspace form yet holds rows (``families_have_workspace_forms``: each named);
@@ -19,18 +22,28 @@ What it checks (the design's preconditions, by number):
 4. ``default`` is reserved (shared/workspace_ids.py) and no workspace holds the slug: its guard row ``SLUG#default`` /
    ``META`` in voc-workspaces is absent;
 5. no ``PROJECT_ID#`` claim exists in voc-projects (a Scan of keys only, bounded by ``--max-pages``);
-6. (part) the deployment's queues are empty, the failure queues the design names among them (``FAILURE_QUEUES``,
+6. quiescence: the deployment's queues are empty, the failure queues the design names among them (``FAILURE_QUEUES``,
    each required found): each SQS queue of the stacks, its visible, in-flight and delayed messages, SQS's
-   approximate counts. A message names no workspace, so any counts (a workspace's too: M1 cannot tell);
-9. the retention windows' platform home is ``stripped`` (shared/retention_defaults.py, voc-aggregates).
+   approximate counts. A message names no workspace, so any counts (a workspace's too: M1 cannot tell). Nothing of
+   the deployment runs (``quiescence_work``, migration_quiet.py ``WORK``), and ``--wait`` samples the queues and the
+   work again until quiet; each schedule that is on skips the deployment (``schedules``: none does yet);
+9. the retention windows' platform home is ``stripped`` (shared/retention_defaults.py, voc-aggregates);
+0. (cont., M1b-3, migration_people.py) the members to be (``members``: the pool's ``admins`` and ``users`` groups and its
+   accounts; refuses with no enabled admin to be, or while an account in neither group owns deployment rows; the
+   projects naming someone who will not be a member, counted); the deployment's tokens and grants
+   (``tokens_and_grants``, counted); its live review links and enabled forms (``review_links_and_forms``: refuses on
+   an enabled form whose id no public route routes); the webhook senders of the last 30 days (``webhook_senders``);
+   the public senders against the freeze (``public_senders_retry``) and the freeze's lower bound
+   (``freeze_estimate``).
 
 What it cannot check yet, each named and refusing until the slice that builds it (``DECLARED``, each held to the code
-or the design by a test), and the parts of M1 still to build (``NOT_BUILT``, M1b-2's): so it never reports ready on
-a check it does not make.
+or the design by a test), and the parts of M1 still to build (``NOT_BUILT``, empty since M1b-3): so it never reports
+ready on a check it does not make.
 
 The report (``--report``, JSON, written on every outcome; by default under ``~/voc-migrate-reports/``, outside the
-checkout, so it never dirties the tree the next run checks) holds counts, project and workspace ids, the region, the
-stacks and the checkout's commit: no account, no name, no content, and no environment value but ``APP_VERSION``.
+checkout, so it never dirties the tree the next run checks) holds counts, project, form and workspace ids, plugin
+ids, the region, the stacks and the checkout's commit: no account, no sub, no name, no token's or link's id, no
+content, and no environment value but ``APP_VERSION``.
 Exit status as S0's: 0 ready, 1 refused (each reason named), 2 an AWS error or a setup it cannot read (named).
 
 Usage (from voc-datalake/, a clean checkout of the deployed release):
@@ -40,9 +53,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
+import time
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -55,6 +70,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'lambda'))  # share
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # migration_families, beside this script
 
 import migration_families as families  # this folder, on the path just above
+import migration_people as people  # this folder too
+import migration_quiet as quiet  # this folder too
 import switch_projects as s0  # pyright: ignore[reportMissingImports]  # found through the path set just above, at run time
 from botocore.exceptions import BotoCoreError, ClientError
 
@@ -67,6 +84,8 @@ DATALAKE: Final = Path(__file__).resolve().parents[2]
 API_DIR: Final = DATALAKE / 'lambda' / 'api'
 #: The repo-root package.json: the one CDK sets ``APP_VERSION`` from (lib/utils/connector-version.ts).
 PACKAGE_JSON: Final = DATALAKE.parent / 'package.json'
+#: The plugins whose manifests name the webhooks (the checkout's: the release's, as the release check requires).
+PLUGINS_DIR: Final = DATALAKE / 'plugins'
 
 READY: Final = 'ready'
 REFUSED: Final = 'refused'
@@ -112,12 +131,24 @@ DECLARED: Final = (
     (3, 's12a', "S12a's code is not in the release (the projects' seam, RESOLVE, is still off)"),
     (7, 'migration_lock', "the migration lock is not built (M2's own work item, addition 1)"),
     (8, 'erasure_migrating', "the erasure does not treat a 'migrating' workspace as active yet (addition 1)"),
+    (6, 'scheduled_ingestor_runs', ('a scheduled ingestor run writes no run row (base_ingestor.py records a run only '
+                                    'with an execution id), so one running cannot be seen: the ingestor records its '
+                                    'runs first')),
+    (6, 'scheduled_job_runs', ('a scheduled job already running (the retention window, Radar, the memory and briefing '
+                               'workers, the heartbeat, the rollups) writes no row saying so; safe while every '
+                               "schedule that is on refuses (no skip yet), it needs a reader before M3's skips")),
+    (6, 'import_files_waiting', ("the import bucket's trigger watches suffixes and an ingested file stays where it "
+                                 'was put, so a file waiting cannot be told from one ingested: the import records '
+                                 'what it took first')),
 )
-#: What M1's second part (M1b) adds, by precondition (0: M1's own counts); until then each refuses as not checked.
-NOT_BUILT: Final = ((0, 's3_prefixes'), (0, 'members'), (0, 'tokens_and_grants'),
-                    (0, 'review_links_and_forms'), (0, 'webhook_senders'), (0, 'public_senders_retry'),
-                    (6, 'quiescence_jobs_and_runs'), (6, 'queues_resampled'), (6, 'schedules'),
-                    (0, 'freeze_estimate'))
+#: The parts of M1 not built yet, by precondition (0: M1's own counts), each refusing as not checked: none since
+#: M1b-3 built the last six (kept, so a later part of M1 can name itself here first).
+NOT_BUILT: tuple[tuple[int, str], ...] = ()  # not Final: a Final () would type its entries as never
+#: ``--wait``: at most an hour, sampled every half minute (the design's bounded wait for running work to end).
+MAX_WAIT: Final = 3600
+WAIT_INTERVAL: Final = 30
+#: The buckets whose objects the migration counts, by logical id prefix, and each one's prefix kinds.
+BUCKETS: Final = {'raw': 'RawDataBucket', 'import': 'S3ImportBucket'}
 #: Where the report goes by default: outside the checkout, so a report never dirties the tree the next run checks.
 REPORTS_DIR: Final = Path.home() / 'voc-migrate-reports'
 
@@ -152,6 +183,20 @@ class Readers:
     retention_state: Callable[[], str | None]
     queue_depths: Callable[[], Mapping[str, int | None]]
     family_rows: Callable[[int], Iterable[families.Row]]
+    work: Callable[[int, Iterable[str]], Mapping[str, int | None]]
+    schedules: Callable[[int], Iterable[quiet.Schedule]]
+    prefixes: Callable[[int], Mapping[str, quiet.PrefixCount]]
+    #: M1b-3's (migration_people.py): the pool (None: no user pool in the core stack), whether an account owns
+    #: deployment rows, each project's subjects, the tokens' rows, the review links' rows, the forms, the webhook
+    #: plugins and each one's deliveries (None: not read).
+    pool: Callable[[int], people.People | None]
+    owns_rows: Callable[[str], bool]
+    project_people: Callable[[int], Iterable[tuple[str, frozenset[str]]]]
+    tokens: Callable[[int], Iterable[Mapping[str, Any]]]
+    links: Callable[[int], Iterable[Mapping[str, Any]]]
+    forms: Callable[[int], Iterable[tuple[str, bool]]]
+    webhook_plugins: Callable[[], Iterable[str]]
+    deliveries: Callable[[str], int | None]
 
 
 def checkout_version(package_json: Path = PACKAGE_JSON) -> str:
@@ -244,8 +289,10 @@ def claims_check(read: Callable[[int, int], tuple[int, list[str]]], max_pages: i
                  'none' if found == 0 else f'{found} claims, the first: {", ".join(first)}')
 
 
-def queues_check(depths: Mapping[str, int | None], prefix: str = '') -> Check:
-    """Precondition 6, its queues: the named failure queues are found, every count read, every queue empty."""
+def queues_check(depths: Mapping[str, int | None], prefix: str = '', samples: int = 1) -> Check:
+    """Precondition 6, its queues: the named failure queues are found, every count read, every queue empty (in the
+    last of ``samples`` samples: ``--wait`` samples again while anything is busy)."""
+    sampled = 'one sample' if samples == 1 else f'the last of {samples} samples'
     missing = [name for name in FAILURE_QUEUES if not any(is_queue(found, name, prefix) for found in depths)]
     if missing:
         return Check(6, 'queues_empty', False, f'failure queues not found in the stacks: {", ".join(missing)}')
@@ -254,12 +301,116 @@ def queues_check(depths: Mapping[str, int | None], prefix: str = '') -> Check:
         return Check(6, 'queues_empty', False, f'counts SQS did not answer: {", ".join(map(shown_queue, unread))}')
     busy = {name: count for name, count in sorted(depths.items()) if count}
     if not busy:
-        return Check(6, 'queues_empty', True, f'{len(depths)} queues empty (one sample, SQS approximate counts)')
+        return Check(6, 'queues_empty', True, f'{len(depths)} queues empty ({sampled}, SQS approximate counts)')
     failing = [name for name in busy if any(is_queue(name, base, prefix) for base in FAILURE_QUEUES)]
     named = ', '.join(f'{shown_queue(name)}: {count}' + (' (a failure queue)' if name in failing else
                                                           ' (work in flight)') for name, count in busy.items())
     return Check(6, 'queues_empty', False,
-                 f'messages waiting (one sample; any scope: M1 cannot tell whose; approximate): {named}')
+                 f'messages waiting ({sampled}; any scope: M1 cannot tell whose; approximate): {named}')
+
+
+def work_check(counts: Mapping[str, int | None], samples: int = 1) -> Check:
+    """Precondition 6, the rest of quiescence: no job, assist, agent run, plan, product extract, product document
+    extraction, memory import, erasure, reprocess, run or state machine execution of the deployment's running
+    (migration_quiet.WORK)."""
+    passed, detail = quiet.work_verdict(counts)
+    return Check(6, 'quiescence_work', passed, detail + ('' if samples == 1 else f' (the last of {samples} samples)'))
+
+
+def schedules_check(read: Callable[[int], Iterable[quiet.Schedule]], max_pages: int) -> Check:
+    """Precondition 6, the schedules: each one that is on skips the deployment's branch while frozen (none does yet);
+    past a page cap it refuses."""
+    try:
+        schedules = list(read(max_pages))
+    except quiet.CapReached as bound:
+        return Check(6, 'schedules', False, f'not listed: {bound}: raise --max-pages')
+    passed, detail = quiet.schedules_verdict(schedules)
+    return Check(6, 'schedules', passed, detail)
+
+
+def prefixes_check(read: Callable[[int], Mapping[str, quiet.PrefixCount]], max_pages: int
+                   ) -> tuple[Check, Mapping[str, quiet.PrefixCount] | None]:
+    """M1's counts, the S3 prefixes: every object under a prefix the design places, none under a blocker's; past the
+    page cap it refuses, never a partial count."""
+    try:
+        counts = read(max_pages)
+    except quiet.CapReached as bound:
+        return Check(0, 's3_prefixes', False, f'not counted: {bound}: raise --max-pages'), None
+    passed, detail = quiet.prefixes_verdict(counts)
+    return Check(0, 's3_prefixes', passed, detail), counts
+
+
+def prefixes_block(counts: Mapping[str, quiet.PrefixCount] | None) -> dict[str, Any]:
+    """The report's per-prefix counts (each prefix by its name or as hidden; counts only, never an object's key)."""
+    return {name: {'kind': entry.kind, 'current': entry.current, 'noncurrent': entry.noncurrent,
+                   'delete_markers': entry.markers} for name, entry in sorted((counts or {}).items())}
+
+
+def _not_read(bound: Exception) -> str:
+    return f'not read: {bound}' + (': raise --max-pages' if isinstance(bound, quiet.CapReached) else '')
+
+
+def members_check(readers: Readers, max_pages: int) -> tuple[Check, frozenset[str] | None, dict[str, Any]]:
+    """M1's members (precondition 0): who becomes default's member, with no enabled admin to be or an account in
+    neither group owning deployment rows refusing, and the projects naming someone who will not be one (counted, the
+    first ids named). Any reading not made refuses; the members to be go on to the tokens' check (None: not read)."""
+    try:
+        found = readers.pool(max_pages)
+        if found is None:
+            return Check(0, 'members', False, f'not read: no {people.USER_POOL_LOGICAL_ID} in the core stack'), None, {}
+        owning = {sub: readers.owns_rows(sub) for sub in people.outside(found)}
+        projects = list(readers.project_people(max_pages))
+    except (quiet.CapReached, people.NotRead) as bound:
+        return Check(0, 'members', False, _not_read(bound)), None, {}
+    members = frozenset(people.member_roles(found))
+    counts = people.members_counts(found, owning)
+    passed, detail = people.members_verdict(counts)
+    naming = people.projects_naming_others(projects, members)
+    detail += (f'; {len(naming)} of {len(projects)} projects name someone who will not be a member'
+               + (f' (invite them before the cut-over), the first: {", ".join(naming[:FIRST_IDS])}' if naming else ''))
+    return Check(0, 'members', passed, detail), members, {
+        **counts, 'projects': len(projects), 'projects_naming_non_members': len(naming),
+        'first_projects': naming[:FIRST_IDS]}
+
+
+def tokens_check(readers: Readers, max_pages: int, members: frozenset[str] | None, now: datetime
+                 ) -> tuple[Check, dict[str, Any]]:
+    """The deployment's tokens and grants (precondition 0), counted: live, pinned or not, and those whose owner will
+    not be a member of default. Refuses only on a reading not made (the members' too)."""
+    if members is None:
+        return Check(0, 'tokens_and_grants', False, 'not judged: the members were not read'), {}
+    try:
+        rows = list(readers.tokens(max_pages))
+    except quiet.CapReached as bound:
+        return Check(0, 'tokens_and_grants', False, _not_read(bound)), {}
+    counts = people.token_counts(rows, members, now)
+    return Check(0, 'tokens_and_grants', True, people.tokens_detail(counts)), counts
+
+
+def links_and_forms_check(readers: Readers, max_pages: int, now: datetime) -> tuple[Check, dict[str, Any]]:
+    """The deployment's live review links and enabled forms (precondition 0), each a route to write at M3; refuses on
+    an enabled form whose id no public route routes, and on a reading not made."""
+    try:
+        links = people.live_links(readers.links(max_pages), now)
+        forms = list(readers.forms(max_pages))
+    except (quiet.CapReached, people.NotRead) as bound:
+        return Check(0, 'review_links_and_forms', False, _not_read(bound)), {}
+    passed, detail, block = people.forms_verdict(links, forms)
+    return Check(0, 'review_links_and_forms', passed, detail), block
+
+
+def senders_checks(readers: Readers, counts: Mapping[str, families.FamilyCount] | None,
+                   objects: Mapping[str, quiet.PrefixCount] | None) -> tuple[list[Check], dict[str, Any]]:
+    """The webhook senders of the last 30 days, the public senders against the freeze, and the freeze's lower bound
+    with its parts (the families' rows, the objects to copy: not estimated when either was not counted)."""
+    plugins = list(readers.webhook_plugins())
+    passed, detail = people.webhooks_verdict({plugin: readers.deliveries(plugin) for plugin in plugins})
+    rows = None if counts is None else sum(entry.rows for entry in counts.values())
+    copied = None if objects is None else sum(entry.current for entry in objects.values() if entry.kind == quiet.MOVES)
+    estimated, estimate, block = people.freeze_estimate(rows, copied)
+    return [Check(0, 'webhook_senders', passed, detail),
+            Check(0, 'public_senders_retry', *people.senders_verdict(plugins)),
+            Check(0, 'freeze_estimate', estimated, estimate)], block
 
 
 def shown_queue(name: str) -> str:
@@ -270,7 +421,7 @@ def shown_queue(name: str) -> str:
 def is_queue(name: str, base: str, prefix: str = '') -> bool:
     """Whether a queue's name is ``base``'s as lib/utils/naming.ts ``uniqueName`` builds it: the deployment's prefix,
     the base, then the account and the region (``b-voc-processing-dlq-111122223333-eu-west-1``)."""
-    return re.fullmatch(rf'{re.escape(stack_name(prefix, base))}-\d{{12}}-[a-z]{{2}}(-[a-z]+)+-\d+', name) is not None
+    return quiet.is_named(name, base, prefix)
 
 
 def retention_check(state: str | None) -> Check:
@@ -324,11 +475,32 @@ def not_built_checks() -> list[Check]:
     return [Check(number, name, False, 'not checked yet: M1b') for number, name in NOT_BUILT]
 
 
+def sampler(readers: Readers, max_pages: int
+            ) -> Callable[[], tuple[Mapping[str, int | None], Mapping[str, int | None]]]:
+    """One sample of the queues and the running work: every queue each time, and each kind of work until it reads
+    zero (a kind once quiet is not read again while another is busy: a whole-table Scan is not repeated every half
+    minute). A sample that looks quiet on an earlier zero reads every kind again, so quiet is only ever judged on one
+    whole, fresh reading."""
+    seen: dict[str, int | None] = {}
+
+    def sample() -> tuple[Mapping[str, int | None], Mapping[str, int | None]]:
+        busy = [kind for kind in quiet.WORK if seen.get(kind) != 0]
+        seen.update(readers.work(max_pages, busy) if busy else {})
+        depths = readers.queue_depths()
+        if len(busy) < len(quiet.WORK) and quiet.is_quiet(depths, seen):
+            seen.update(readers.work(max_pages, quiet.WORK))  # the earlier zeros, read again before quiet is judged
+            depths = readers.queue_depths()  # and the queues after them: work that ended meanwhile left its message
+        return depths, dict(seen)
+    return sample
+
+
 def run_dry_run(readers: Readers, *, version: str, clean: bool, not_yet: list[str], now: Callable[[], datetime],
-                max_pages: int = MAX_PAGES, prefix: str = '',
-                context: Mapping[str, Any] | None = None) -> dict[str, Any]:
+                max_pages: int = MAX_PAGES, prefix: str = '', context: Mapping[str, Any] | None = None,
+                wait: float = 0, clock: Callable[[], float] = time.monotonic,
+                sleep: Callable[[float], None] = time.sleep) -> dict[str, Any]:
     """The report: every check in order, each kept whatever the others answered, then the overall status (ready only
-    when every one passed). A failed release check leaves the code checks not judged, and the data ones still run."""
+    when every one passed). A failed release check leaves the code checks not judged, and the data ones still run.
+    ``wait`` seconds (``--wait``) let the queues and the running work be sampled again until they are quiet."""
     def report(status: str, checks: list[Check], **more: Any) -> dict[str, Any]:
         return {'status': status, 'checked_at': now().isoformat(), 'version': version, **(context or {}),
                 'checks': [as_row(check) for check in checks], **more}
@@ -338,15 +510,30 @@ def run_dry_run(readers: Readers, *, version: str, clean: bool, not_yet: list[st
         outcome = readers.s0_outcome()
         if outcome.get('status') == s0.ERROR:  # S0 caught its own AWS error: the dry run's too, never a refusal
             return report(ERROR, [], error_code=outcome.get('error_code'))
+        (depths, work), samples = quiet.settle(sampler(readers, max_pages), lambda sample: quiet.is_quiet(*sample),
+                                               wait, WAIT_INTERVAL, clock, sleep)
+        if samples > 1 and not quiet.is_quiet(depths, work):  # the wait ran out: report each kind as read now, not
+            work = readers.work(max_pages, quiet.WORK)        # a zero from an earlier sample, and the queues after it
+            depths = readers.queue_depths()                   # (work that ended meanwhile left its message)
         checks = [release, s0_check(outcome, readers.s0_gap), not_yet_check(not_yet if release.passed else None),
                   slug_check(readers.slug_holder(DEFAULT_WORKSPACE_SLUG), release.passed),
                   claims_check(readers.claims, max_pages),
-                  queues_check(readers.queue_depths(), prefix), retention_check(readers.retention_state())]
+                  queues_check(depths, prefix, samples), work_check(work, samples),
+                  schedules_check(readers.schedules, max_pages),
+                  retention_check(readers.retention_state())]
         counts, why = family_counts(readers.family_rows, max_pages)
-        checks += [*family_checks(counts, why), *declared_checks(), *not_built_checks()]
+        prefixes, objects = prefixes_check(readers.prefixes, max_pages)
+        members, member_subs, members_info = members_check(readers, max_pages)
+        tokens, tokens_info = tokens_check(readers, max_pages, member_subs, now())
+        links, links_info = links_and_forms_check(readers, max_pages, now())
+        senders, freeze_info = senders_checks(readers, counts, objects)
+        checks += [*family_checks(counts, why), prefixes, members, tokens, links, *senders, *declared_checks(),
+                   *not_built_checks()]
     except (ClientError, BotoCoreError, RuntimeError, ValueError) as error:  # S0's own errors, as run_check maps them
         return report(ERROR, [], error_code=s0.error_code(error))
-    return report(READY if all(check.passed for check in checks) else REFUSED, checks, families=families_block(counts))
+    return report(READY if all(check.passed for check in checks) else REFUSED, checks, families=families_block(counts),
+                  prefixes=prefixes_block(objects), members=members_info, tokens=tokens_info,
+                  links_and_forms=links_info, freeze=freeze_info)
 
 
 def summary(report: Mapping[str, Any]) -> str:
@@ -381,13 +568,23 @@ def stack_resources(cloudformation: Any, stacks: Iterable[str]) -> list[dict[str
     return found
 
 
+def is_logical(found: object, logical: str) -> bool:
+    """Whether a resource's logical id is ``logical``'s as CDK makes it for a construct on its stack: the construct's
+    id and CloudFormation's eight-character hash, exactly (``FeedbackTable1A2B3C4D``; never ``FeedbackTableOld…``)."""
+    return re.fullmatch(rf'{re.escape(logical)}[0-9A-F]{{8}}', str(found)) is not None
+
+
+def _resource(resources: Iterable[Mapping[str, Any]], kind: str, logical: str) -> str | None:
+    """The physical id of the one resource of ``kind`` whose logical id is ``logical``'s, or None."""
+    return next((str(r['PhysicalResourceId']) for r in resources
+                 if r.get('ResourceType') == kind and is_logical(r.get('LogicalResourceId', ''), logical)), None)
+
+
 def table_names(resources: Iterable[Mapping[str, Any]]) -> dict[str, str]:
-    """Each table this part reads, by its logical id's start; raises SetupError when one is missing."""
-    tables = [r for r in resources if r.get('ResourceType') == 'AWS::DynamoDB::Table']
+    """Each table this part reads, by its logical id, exactly; raises SetupError when one is missing."""
     names: dict[str, str] = {}
     for role, logical in TABLE_LOGICAL_IDS.items():
-        match = next((r['PhysicalResourceId'] for r in tables if str(r.get('LogicalResourceId', '')).startswith(logical)),
-                     None)
+        match = _resource(resources, 'AWS::DynamoDB::Table', logical)
         if match is None:
             raise SetupError(f'no {logical} in the core stack')
         names[role] = str(match)
@@ -397,12 +594,10 @@ def table_names(resources: Iterable[Mapping[str, Any]]) -> dict[str, str]:
 def family_table_names(resources: Iterable[Mapping[str, Any]]) -> dict[str, str]:
     """Each table the families are counted in, by its name in migration_families (``voc-feedback``…) to its physical
     one; an optional table the deployment does not have is left out; any other missing raises SetupError."""
-    tables = [r for r in resources if r.get('ResourceType') == 'AWS::DynamoDB::Table']
     names: dict[str, str] = {}
     for base in families.TABLES:  # every table the classifier knows: one it knows but no id maps is a KeyError
         logical = FAMILY_TABLE_LOGICAL_IDS[base]
-        match = next((r['PhysicalResourceId'] for r in tables if str(r.get('LogicalResourceId', '')).startswith(logical)),
-                     None)
+        match = _resource(resources, 'AWS::DynamoDB::Table', logical)
         if match is not None:
             names[base] = str(match)
         elif base not in OPTIONAL_FAMILY_TABLES:
@@ -503,11 +698,69 @@ def stack_name(prefix: str, name: str) -> str:
     return f'{prefix}-{name}' if prefix else name
 
 
+def work_counts(reads: Mapping[str, Callable[[], int | None]]) -> dict[str, int | None]:
+    """Each kind of work's count, or None when its reading reached its page cap (then the check refuses)."""
+    counts: dict[str, int | None] = {}
+    for kind, read in reads.items():
+        try:
+            counts[kind] = read()
+        except quiet.CapReached:
+            counts[kind] = None
+    return counts
+
+
+def _bucket(resources: Iterable[Mapping[str, Any]], logical: str) -> str | None:
+    return _resource(resources, 'AWS::S3::Bucket', logical)
+
+
+def bucket_names(resources: Iterable[Mapping[str, Any]]) -> dict[str, str]:
+    """The raw data and the import buckets of the stacks, by their logical ids (each required), and the blocker
+    buckets that are deployed (their features on), by name."""
+    found = {}
+    for name, logical in BUCKETS.items():
+        match = _bucket(resources, logical)
+        if match is None:
+            raise SetupError(f'no {logical} in the stacks: check --prefix and the credentials')
+        found[name] = match
+    return found | {name: match for name, logical in quiet.BLOCKER_BUCKETS.items()
+                    if (match := _bucket(resources, logical)) is not None}
+
+
+def object_counts(s3: Any, buckets: Mapping[str, str], max_pages: int) -> dict[str, quiet.PrefixCount]:
+    """The raw data bucket's prefixes and the import bucket's, by name (the import bucket's prefixed ``import:``), and
+    each deployed blocker bucket's objects together, by the bucket's name."""
+    raw = quiet.bucket_counts(s3, buckets['raw'], quiet.RAW_PREFIXES, quiet.UNPLACED, max_pages)
+    imported = quiet.bucket_counts(s3, buckets['import'], quiet.IMPORT_PREFIXES, quiet.KEPT, max_pages)
+    blocked = {f'{name}:': quiet.blocker_bucket_count(s3, buckets[name], max_pages)
+               for name in quiet.BLOCKER_BUCKETS if name in buckets}
+    return {**raw, **{f'import:{name}': entry for name, entry in imported.items()}, **blocked}
+
+
 def readers_for(aws: Any, resources: list[dict[str, Any]], tables: Mapping[str, str], prefix: str,
-                family_tables: Mapping[str, str]) -> Readers:
+                family_tables: Mapping[str, str], now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> Readers:
     """The boto3 readers. S0's check runs with ``apply=False``: the dry run writes nothing (a test pins it)."""
     cloudformation, dynamodb = aws.client('cloudformation'), aws.resource('dynamodb')
     projects = dynamodb.Table(tables['projects'])
+    aggregates = dynamodb.Table(family_tables['voc-aggregates'])
+    conversations = dynamodb.Table(family_tables['voc-conversations'])
+    memory = dynamodb.Table(family_tables['voc-memory'])
+    buckets = bucket_names(resources)
+    pool = _resource(resources, 'AWS::Cognito::UserPool', people.USER_POOL_LOGICAL_ID)
+
+    def work(pages: int, kinds: Iterable[str]) -> dict[str, int | None]:
+        reads: dict[str, Callable[[], int | None]] = {
+            'jobs': lambda: quiet.jobs_running(dynamodb.Table(family_tables['voc-jobs']), pages),
+            'agent_runs': lambda: quiet.agent_runs_active(dynamodb.Table(family_tables['voc-agents']), pages),
+            'plans': lambda: quiet.plans_live(dynamodb.Table(family_tables['voc-agents']), pages),
+            'memory_imports': lambda: quiet.memory_imports_live(memory, pages),
+            'product_extracts': lambda: quiet.extract_locks_held(dynamodb, projects, pages, now()),
+            'product_docs': lambda: quiet.product_docs_extracting(projects, pages),
+            'erasures': lambda: quiet.erasures_live(aggregates, pages, now()),
+            'reprocess': lambda: quiet.reprocess_held(aggregates),
+            'runs': lambda: quiet.runs_running(aggregates, pages),
+            'executions': lambda: quiet.executions_running(aws.client('stepfunctions'), resources, pages, prefix)}
+        return work_counts({kind: reads[kind] for kind in kinds})
+
     return Readers(
         s0_outcome=lambda: s0.run_check(
             projects, apply=False, identity=lambda: str(aws.client('sts').get_caller_identity()['Arn']),
@@ -519,16 +772,41 @@ def readers_for(aws: Any, resources: list[dict[str, Any]], tables: Mapping[str, 
         claims=lambda page, pages: project_claims(projects, page, pages),
         retention_state=lambda: retention_state(dynamodb.Table(tables['aggregates'])),
         queue_depths=lambda: queue_depths(aws.client('sqs'), resources),
-        family_rows=lambda pages: table_keys(dynamodb, family_tables, CLAIM_PAGE, pages))
+        family_rows=lambda pages: table_keys(dynamodb, family_tables, CLAIM_PAGE, pages),
+        work=work,
+        schedules=lambda pages: quiet.stack_schedules(aws.client('events'), aws.client('scheduler'), resources, pages),
+        prefixes=lambda pages: object_counts(aws.client('s3'), buckets, pages),
+        pool=lambda pages: None if pool is None else people.pool_people(aws.client('cognito-idp'), pool, pages),
+        owns_rows=lambda sub: people.owns_rows(conversations, aggregates, memory, sub),
+        project_people=lambda pages: people.project_people(dynamodb, projects, pages),
+        tokens=lambda pages: people.token_rows(projects, pages),
+        links=lambda pages: people.link_rows(dynamodb, projects, pages),
+        forms=lambda pages: people.form_rows(aggregates, pages),
+        webhook_plugins=lambda: people.webhook_plugins(PLUGINS_DIR),
+        deliveries=lambda plugin: people.deliveries(aws.client('cloudwatch'), plugin, now()))
+
+
+def wait_seconds(text: str) -> int:
+    """``--wait``: whole seconds from 0 to ``MAX_WAIT``."""
+    try:
+        seconds = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f'whole seconds, 0 to {MAX_WAIT}') from None
+    if not 0 <= seconds <= MAX_WAIT:
+        raise argparse.ArgumentTypeError(f'whole seconds, 0 to {MAX_WAIT}')
+    return seconds
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="The migration's dry run, part one (it changes nothing).")
+    parser = argparse.ArgumentParser(description="The migration's dry run (it changes nothing).")
     parser.add_argument('--prefix', default='', help="the deployment's stack prefix (as the deploy's deploymentPrefix)")
     parser.add_argument('--report', default=None,
                         help='the JSON report (default: ~/voc-migrate-reports/migrate-default-m1-<time>.json)')
     parser.add_argument('--max-pages', type=int, default=MAX_PAGES, help='a Scan page cap (past it: that check refuses)')
     parser.add_argument('--region', default=None)
+    parser.add_argument('--wait', type=wait_seconds, default=0, metavar=f'0..{MAX_WAIT}',
+                        help='seconds to sample the queues and the running work again until quiet (every '
+                             f'{WAIT_INTERVAL} s; default 0: one sample)')
     return parser.parse_args(argv)
 
 
@@ -544,12 +822,17 @@ def report_path(report: Mapping[str, Any], path: str | None, reports_dir: Path =
     return reports_dir / f"migrate-default-m1-{str(report['checked_at']).replace(':', '')}.json"
 
 
-def _write(report: Mapping[str, Any], target: Path) -> Path:
-    """The report, readable by its operator alone (0600: an operator's record, not for the machine's other users)."""
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.touch(mode=0o600, exist_ok=True)
-    target.chmod(0o600)
-    target.write_text(json.dumps(report, indent=2) + '\n', 'utf-8')
+def _write(report: Mapping[str, Any], target: Path, reports_dir: Path = REPORTS_DIR) -> Path:
+    """The report, a new file readable by its operator alone (0600), in a folder only they can open when it is the
+    reports' own (0700). Opened with ``O_EXCL | O_NOFOLLOW``: a file or a link already there is refused, never written
+    through or over (raises, as any OSError, and main exits 2)."""
+    folder = target.parent
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if folder.resolve() == reports_dir.resolve():
+        folder.chmod(0o700)
+    handle = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(handle, 'w', encoding='utf-8') as out:
+        out.write(json.dumps(report, indent=2) + '\n')
     return target
 
 
@@ -574,7 +857,7 @@ def main(argv: list[str] | None = None) -> int:
         report = run_dry_run(readers_for(aws, resources, tables, options.prefix, family_table_names(core)),
                              version=checkout_version(),
                              clean=clean, not_yet=not_yet, now=_utc_now, max_pages=options.max_pages,
-                             prefix=options.prefix, context=context)
+                             prefix=options.prefix, context=context, wait=options.wait)
     except SetupError as error:  # its message is the dry run's own, safe to report
         report = _error_report(context, str(error))
     except (ClientError, BotoCoreError) as error:

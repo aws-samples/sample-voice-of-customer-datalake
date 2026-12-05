@@ -116,6 +116,15 @@
         "voc-datalake/lambda/shared/product_proposals.py"
       ],
       "reason": "two walks over a JSON value with opposite rules: codekb's reader cuts every text of an untrusted KB file to its last bound (query.py `_cut`), and a product proposal's text is made plain (product_proposals.py `_plain`); the reader must stay standard library only, for the images (KB-2, 7.207.00)"
+    },
+    {
+      "files": [
+        "voc-datalake/scripts/conversations/backfill_conversants.py",
+        "voc-datalake/scripts/projects/backfill_review_registries.py",
+        "voc-datalake/scripts/workspaces/migrate_default.py"
+      ],
+      "name": "parse_args",
+      "reason": "each operator script's own command line: a parser and its add_argument calls, each script's flags and help differing (a dry run unless --apply; the stack, prefix, table, report, page cap, wait); a shared parser would couple scripts with nothing else in common"
     }
   ]
 }
