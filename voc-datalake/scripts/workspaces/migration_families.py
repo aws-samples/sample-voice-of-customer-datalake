@@ -194,8 +194,8 @@ FORMS: Final[tuple[Form, ...]] = (
                                                                         sk=sk)),
     *_forms('voc-radar', BLOCKER, 'radar_settings_other', 'SETTINGS#radar'),
     # a brand's reviews, markers and counters: their workspace form exists since R1 (radar_store.py names each
-    # partition in the workspace's owner list), but no erasure or retention window reaches a workspace's until R2,
-    # so they stay a blocker until then; moving them then also names each copied partition in default's owner list
+    # partition in the workspace's owner list) and voc-retention reaches a workspace's since R2; a blocker until M2
+    # moves them, naming each copied partition in default's owner list as it goes
     *_forms('voc-radar', BLOCKER, 'radar_reviews', 'RADAR#', 'RADARID#', personal=True),
     *_forms('voc-watermarks', BLOCKER, 'email_intake', 'email_intake#', personal=True),
     *_forms('voc-workspaces', KEPT, 'control', 'WORKSPACES', 'SLUG#', 'FORM#', 'PLUGIN#', 'WSDELETE'),

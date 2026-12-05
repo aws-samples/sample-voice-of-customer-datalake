@@ -18,6 +18,115 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.337.00] - 2026-12-05
+
+voc-retention reaches a workspace's Radar reviews (Radar's brand claims in a workspace, R2), so the processor's
+`WORKSPACE_RADAR_REVIEWS` switch from 7.336.00 turns on. No producer in a workspace may stamp a Radar brand until R3,
+so in practice nothing a person does changes: a redriven message naming one of the workspace's own brands is now
+stored in its own Radar instead of being refused, and every erasure and window reaches it.
+
+### Changed
+
+- **The deployment's erasure of a person** (by email) reaches every workspace's Radar reviews of that person, as it
+  reaches their feedback (`shared/retention.py` `_store_items`: a workspace's `WS#{ws}#RADAR#{brand}#ITEMS#{month}`
+  rows with `workspaces`); so does a retention window. An erasure by author, source id or CSV row, and a
+  whole-source erasure, stay the deployment's, as for feedback.
+- **A job that names a workspace walks its own Radar reviews** (`jobs/retention/handler.py` `_phases`: `radar`
+  after the form tests), by its owner list, never a Scan of voc-radar (`jobs/retention/radar_walk.py`): it reads
+  `WS#{ws}#RADAR_OWNED` for its keys, in order, and Queries each of the workspace's own review partitions with the
+  erasure's filter (`retention._workspace_items`, which names no key, so it can be a Query's), through the workspace's
+  view; a workspace with no Radar review reads one empty page. Its cursor is a row key or a partition's start, so a
+  hand-over resumes there; a carried cursor naming another partition fails the job. Each page is still held to the
+  workspace's rows (`_only_in_workspace`). IAM: a Query of one workspace id's `RADAR_OWNED` and `RADAR#*` partitions
+  in voc-radar (the reads policy).
+- **A workspace's Radar review is deleted with its own marker and raw copy** (`retention.delete_radar_item`): its raw
+  copy under `ws/{ws}/raw/`, then its marker `WS#{ws}#RADARID#{brand}` (never the deployment's of the same review),
+  then the row, through the workspace's view. Its tombstone and its erasure's export closing are the workspace's
+  (`jobs/retention/copies.py`).
+- **Each workspace whose Radar review went gets its own Radar version bumped** (`runs.note_radar_workspace`, then
+  `bump_radar_version(table, scope)` after the run's deletes); the deployment's moves only when one of the
+  deployment's own reviews went, so a workspace's job never bumps it. IAM: the worker's reads-and-updates policy gains
+  the UpdateItem on a workspace's `WS#{ws}#SETTINGS#radar` partition, limited to the version row's attributes (`pk`,
+  `sk`, `v`, `updated_at`) and no returned values, so it cannot change what the brand list or scan settings beside it
+  hold (IAM cannot pin the sort key: tenet 6's gap row names it; `lib/stacks/retention-worker.ts`, kept out of the
+  role's inline policy, which is near CDK's split).
+- **A workspace's Radar reviews are counted apart** (`deleted_workspace_radar_items`, of `deleted_radar_items`, on the
+  job and audit rows once above 0, as `deleted_workspace_items` is for feedback): they never owe the deployment's
+  lineage pass (`handler._deleted_anything`); the `workspace_lineage` phase looks them up in their own workspace's
+  projects, as it does a workspace's feedback item (`copies.py` `note_lineage_workspace`). Settings' erasure panel
+  does not show it yet (it reads `deleted_radar_items`, which still counts them).
+- **The switch is on** (`processor/handler.py` `WORKSPACE_RADAR_REVIEWS = True`); it stays until R3, which removes
+  it with its refusal and metric once the producers open (the first-principles review: a module constant's hotfix is
+  a release, as a revert is).
+
+### Open
+
+- **R3:** the producers open to a workspace's own brands (scrapers, app connectors, review pages, uploads, source
+  profiles); before it, bound the six owner-list puts a review makes (7.336.00's final review); with it, remove the
+  processor's switch, its refusal and its metric.
+- **The migration (voc-mp-d):** `radar_reviews` can now move with M2, each copied partition named in default's owner
+  list; it stays a declared blocker until M2 does that.
+
+### Upgrade notes
+
+- **Deploy:** the retention worker's managed reads policy gains two statements (UpdateItem on a workspace's Radar
+  settings partition; Query of a workspace's Radar owner list and partitions), so the next `cdk deploy` updates it
+  in place.
+
+### Tests
+
+- `lambda/jobs/retention/test/test_radar_workspace_erasure.py` (new, 24 cases, in moto, reviews stored by the
+  processor's own writer):
+  - the deployment's erasure by email reaches the deployment's, A's and B's Radar reviews and markers, and a
+    workspace review's raw copy; by author it leaves the workspaces';
+  - it bumps each reached workspace's version, and not the deployment's when only a workspace's review went;
+  - it counts the workspaces' reviews apart (3 deleted, 2 of them workspaces');
+  - a workspace review is looked up in its own workspace's projects only (A's persona marked; B's and the
+    deployment's, citing the same id, not), and never runs the deployment's lineage pass;
+  - only the deployment's reviews owe the deployment's lineage (3 cases);
+  - a job naming A reaches A's review, marker and raw copy only, by author or email, bumps A's version and never the
+    deployment's, and never Scans voc-radar;
+  - the owner walk reads each of A's review partitions page by page (page size 1, two months) and nothing of B's or
+    the deployment's; a workspace without Radar reviews reads one empty page; a carried cursor outside A's review
+    partitions fails (4 cases);
+  - A's filter names no key; a whole source never reaches a workspace's;
+  - a window deletes A's old review with its marker and raw copy, bumps A's version only;
+  - after a hand-over, an invocation bumps only the version of what it deleted, and the counts carry.
+
+  Seen red: 8 of the first 10 on 7.336.00's code (the 2 others green by design: the author erasure and the whole
+  source leave the workspaces'); then, each on the code before its fix: the deployment version left alone, the
+  counter and the three lineage-owed cases (missing counter), the workspace's lineage (no `workspace_step`), the
+  no-Scan case (the Scan path put back: the jobs failed closed, a matched row outside the workspace).
+- `test_retention_handler_properties.py`: the lineage property counts a workspace's Radar reviews as not citable by
+  the deployment.
+- `processor/test/test_radar_workspace.py`: the switch is on (red on 7.336.00's `False`); the fixture no longer turns it
+  on. `test_workspace_path.py`: a stamped workspace message naming a brand it does not hold is stored nowhere.
+- The phase lists of a workspace's job gain `radar` (test_retention_properties.py, test_named_workspace_erasure.py,
+  test_participant_erasure.py); the index walk's no-Scan guard now covers voc-radar too; the deleter's property reads a Radar row's scope from its key, a malformed `WS#` key failing as a
+  feedback item's does; the filter test of a named workspace's whole-source refusal covers Radar too.
+- The delete registry names `delete_radar_item`'s marker key, seeded through the real writer.
+- `lib/stacks/processing-stack-retention.test.ts`: the radar statements include the workspace's version bump (its
+  attributes, no returned values) and the workspace's Radar Query (its two key shapes).
+- Digests this moves once, for an evaluator to judge again: 5 accepted tests, through the retention test modules
+  they import (7.109.01 1, 7.170.00 1, 7.171.00 3); 7.336.00's 60 moves stand as it lists them.
+
+### Tenet check
+
+Tenets touched: D5, D8, 6 (TENETS.md).
+
+- D5, deletion: a workspace's Radar reviews are reached by every erasure and window that reaches its feedback, with
+  their markers and raw copies, before any producer may stamp one (R3).
+- D8, each workspace its own boundary: a workspace's job erases its own Radar reviews only, never another's or the
+  deployment's of the same id; each workspace's Radar version moves alone.
+- 6, built as a service: the same retention per workspace, the deployment's path unchanged.
+
+- Scale: the deployment's Radar scan is the one it was (one filter, now matching a workspace's review rows too), plus
+  one version bump per reached workspace per invocation: no new hot key. A job that names a workspace, which read no
+  voc-radar before, adds no whole-table read: it Queries its own owner list (one page when empty) and its own review
+  partitions only (the quality and first-principles reviews' finding, fixed in this release).
+
+What it is not: not the producers (R3), not the migration's move of the deployment's Radar reviews (M2).
+
 ## [7.336.00] - 2026-12-05
 
 The processor is ready to store a workspace's review of one of its own Radar brands in its own Radar (Radar's brand

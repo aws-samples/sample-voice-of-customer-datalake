@@ -169,13 +169,23 @@ describe('voc-retention worker', () => {
     expect(pins.filter((pin) => /FEEDBACK_FORM"/.test(pin) || pin.includes('*'))).toStrictEqual([]);
   });
 
-  it('holds exactly Scan/DeleteItem on radar, plus the version bump pinned to SETTINGS#radar', () => {
+  it('holds exactly Scan/DeleteItem on radar, plus the version bumps pinned to SETTINGS#radar and a workspace\'s', () => {
     const radar = statements().filter((s) => s.effect === 'Allow' && s.resource.includes('Radar')
       && s.actions.some((a) => a.startsWith('dynamodb:')));
     expect(radar.map((s) => [...s.actions].sort(byCodeUnit).join(','))).toStrictEqual([
-      'dynamodb:DeleteItem,dynamodb:Scan', 'dynamodb:UpdateItem',
+      'dynamodb:DeleteItem,dynamodb:Scan', 'dynamodb:UpdateItem', 'dynamodb:UpdateItem', 'dynamodb:Query',
     ]);
-    expect(JSON.stringify(template.toJSON())).toContain('"dynamodb:LeadingKeys":["SETTINGS#radar"]');
+    // A workspace job's Radar reviews by its owner list (R2): a Query of one workspace id's owner list and Radar
+    // partitions only, never another key shape.
+    const json = JSON.stringify(template.toJSON());
+    expect(json).toMatch(/"Action":"dynamodb:Query","Condition":\{"ForAllValues:StringLike":\{"dynamodb:LeadingKeys":\["WS#ws_\?{26}#RADAR_OWNED","WS#ws_\?{26}#RADAR#\*"\]\}\},"Effect":"Allow","Resource":\{"Fn::ImportValue":"[^"]*Radar[^"]*"\},"Sid":"QueryWorkspaceRadarReviews"/);
+    expect(json).toContain('"dynamodb:LeadingKeys":["SETTINGS#radar"]');
+    // Radar's brand claims, R2: a workspace's own Radar version after its reviews were erased.
+    expect(json).toContain('#SETTINGS#radar"]');
+    // Only the version row's attributes, no returned values: never the brand list or scan settings beside it.
+    expect(json).toMatch(new RegExp('"ForAllValues:StringLike":\\{"dynamodb:LeadingKeys":\\["WS#[^"]*#SETTINGS#radar"\\]\\},'
+      + '"ForAllValues:StringEquals":\\{"dynamodb:Attributes":\\["pk","sk","updated_at","v"\\]\\},'
+      + '"StringEqualsIfExists":\\{"dynamodb:ReturnValues":\\["NONE"\\]\\}'));
   });
 
   it('holds exactly BatchGetItem/Query/UpdateItem on projects, never a Scan, a delete or a put (7.93.00)', () => {
@@ -281,11 +291,11 @@ describe('voc-retention worker', () => {
     }));
   });
 
-  it('asks for no returned values on its attribute-limited updates: the two on projects, the membership one and the participants two', () => {
+  it('asks for no returned values on its attribute-limited updates: the two on projects, the membership one, the participants two and a workspace\'s Radar version', () => {
     // An UpdateItem limited to some attributes could otherwise read the whole row back (ALL_OLD, ALL_NEW).
     const policy = JSON.stringify(template.toJSON().Resources);
     const noReturn = JSON.stringify({ StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] } }).slice(1, -1);
-    expect(policy.split(noReturn).length - 1).toBe(5);
+    expect(policy.split(noReturn).length - 1).toBe(6);
     const limited = statements().filter((s) => s.effect === 'Allow' && s.actions.includes('dynamodb:UpdateItem')
       && ['Projects', 'Workspaces', 'Participants'].some((table) => s.resource.includes(table)));
     expect(limited).toHaveLength(5);

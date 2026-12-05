@@ -23,10 +23,23 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
 from jobs.retention import exports, workspaces
-from jobs.retention.runs import MODE_ERASE, note_erased_source, note_lineage_workspace, note_review_file
+from jobs.retention.runs import (
+    MODE_ERASE,
+    note_erased_source,
+    note_lineage_workspace,
+    note_radar_workspace,
+    note_review_file,
+)
 from shared import raw_file_links, retention
 from shared.legal_basis import legal_basis_or_legacy
-from shared.retention import SOURCE_FIELD, STORE_FEEDBACK, STORE_RADAR, WORKSPACE_ITEM_COUNTER, item_source
+from shared.retention import (
+    SOURCE_FIELD,
+    STORE_FEEDBACK,
+    STORE_RADAR,
+    WORKSPACE_ITEM_COUNTER,
+    WORKSPACE_RADAR_COUNTER,
+    item_source,
+)
 from shared.retention import item_feedback_id as _feedback_id
 from shared.timestamps import now_iso
 from shared.ws_repo import TOMBSTONE_PARTITION_PREFIX, WorkspaceScope
@@ -86,8 +99,9 @@ def write_tombstones(aggregates_table: Any, run: Mapping[str, Any], items: Seque
     now = now_iso()
     for item in items:
         tombstone = _tombstone(run, item, store, now)
-        # A workspace item's tombstone is written inside its workspace (7.84.00): a line about it is that workspace's.
-        with workspaces.inside(None if store == STORE_RADAR else retention.item_scope(item)):
+        # A workspace item's tombstone is written inside its workspace (7.84.00): a line about it is that workspace's;
+        # a workspace's Radar review's too (7.336.00's R1 writes them).
+        with workspaces.inside(retention.item_scope(item)):
             aggregates_table.put_item(Item=tombstone)
 
 
@@ -108,7 +122,7 @@ class ItemDeleter:
     def delete(self, item: Mapping[str, Any], store: str) -> None:
         """The item's whole-file upload (see the module docstring), then the item with its own archive."""
         run = self._run
-        scope = None if store == STORE_RADAR else retention.item_scope(item)
+        scope = retention.item_scope(item)
         if scope is not None and run.get('mode') == MODE_ERASE:
             # Its exports hold a copy of the item: closed before any of it goes, cleared by the `exports` phase.
             exports.note_workspace(run, scope, self._tables['aggregates'])
@@ -117,6 +131,13 @@ class ItemDeleter:
         if store == STORE_RADAR:
             _, objects = retention.delete_radar_item(self._tables[STORE_RADAR], self._s3, self._bucket, item)
             run['deleted_radar_items'] += 1
+            if scope is not None:
+                # Its workspace's own Radar version moves after the run's deletes (handler.py), not the deployment's.
+                # Only its own workspace's projects may cite it (a deployment's cite the deployment's reviews: handler.py
+                # ``_deleted_anything``), so the `workspace_lineage` phase looks its tombstone up there, as for an item.
+                run[WORKSPACE_RADAR_COUNTER] = int(run.get(WORKSPACE_RADAR_COUNTER) or 0) + 1
+                note_radar_workspace(run, scope.ws)
+                note_lineage_workspace(run, scope.ws)
         else:
             _, objects = retention.delete_item(self._tables[STORE_FEEDBACK], self._s3, self._bucket, item)
             run['deleted_items'] += 1

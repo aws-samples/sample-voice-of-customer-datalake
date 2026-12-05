@@ -426,6 +426,7 @@ SEEDS: dict[str, Callable[[World], Probe] | None] = {
     'radar_item': lambda w: _stored_review(w, 'item'),
     '_scoped_marker': lambda w: _stored_review(w, 'marker'),
     '_transaction': lambda w: _stored_review(w, 'counter'),
+    'delete_radar_item': lambda w: _stored_review(w, 'marker'),
 }
 
 

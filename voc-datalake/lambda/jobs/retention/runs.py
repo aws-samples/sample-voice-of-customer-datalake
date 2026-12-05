@@ -270,6 +270,19 @@ def note_lineage_workspace(run: dict[str, Any], ws: str) -> None:
     listed.append(ws)
 
 
+#: The workspaces whose Radar review this run deleted (``note_radar_workspace``): each one's own Radar version is
+#: bumped after the run's deletes (handler.py), never only the deployment's.
+RADAR_WORKSPACES: Final = 'radar_workspaces'
+
+
+def note_radar_workspace(run: dict[str, Any], ws: str) -> None:
+    """Remember a workspace whose Radar review this run deleted, once (so the list holds at most one entry per
+    workspace)."""
+    listed = run.setdefault(RADAR_WORKSPACES, [])
+    if ws not in listed:
+        listed.append(ws)
+
+
 def note_unchecked_file(run: dict[str, Any], key: str) -> None:
     """List a product document (or a folder of them) the erasure could not judge (``UNCHECKED_FILES``)."""
     listed = run.setdefault(UNCHECKED_FILES, [])

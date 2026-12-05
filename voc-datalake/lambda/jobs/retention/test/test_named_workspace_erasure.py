@@ -154,9 +154,10 @@ class TestAnErasureInOneWorkspace:
                             lambda store: retention.erase_filter('email', 'x', None, store), None,
                             handler._lambda_clock(worker_context))
         # 7.43.00: by email, the addresses in its own projects too, and its projects' lineage marks; 7.55.00's AI
-        # review: its own forms' test responses (form_tests.py); 7.170.00, with the user pool: its own board's ballots.
+        # review: its own forms' test responses (form_tests.py); 7.170.00, with the user pool: its own board's ballots;
+        # R2 (Radar's brand claims): its own Radar reviews.
         with patch.object(handler, 'USER_POOL_ID', 'us-east-1_TestPool1'):
-            assert handler._phases(walk) == [handler.PHASE_ITEMS, handler.PHASE_FORM_TESTS,
+            assert handler._phases(walk) == [handler.PHASE_ITEMS, handler.PHASE_FORM_TESTS, handler.PHASE_RADAR,
                                              handler.PHASE_WORKSPACE_PROJECTS, handler.PHASE_BOARD_BALLOTS,
                                              handler.PHASE_EXPORTS, handler.PHASE_WORKSPACE_LINEAGE]
         with patch.object(handler, 'USER_POOL_ID', ''):
@@ -180,7 +181,8 @@ class TestAnErasureInOneWorkspace:
         with patch.object(handler, '_walk_store', scan_after_the_close):
             result = handler.handle_event(_job(aws, 'author', JANE, source='tickets'), worker_context)
         assert result['status'] == 'completed'
-        assert seen == ['erased']
+        # Both store walks (its items, then its own Radar reviews: R2) start with its exports already closed.
+        assert seen == ['erased', 'erased']
         lock = aws['aggregates'].get_item(Key={'pk': f'WS#{WS}#JOB#export', 'sk': 'LOCK'})['Item']
         assert 'released_at' in lock
 
@@ -477,9 +479,10 @@ class TestTheFilter:
         assert scope.prefix in values
         assert 'WS#' not in values
 
-    def test_a_named_workspace_cannot_erase_a_whole_source_or_radar(self):
+    def test_a_named_workspace_cannot_erase_a_whole_source(self):
+        """Its own Radar reviews it reaches (R2: test_radar_workspace_erasure.py); a whole source never."""
         scope = WorkspaceScope(WS)
         with pytest.raises(ValueError, match='cannot erase by "source"'):
             retention.erase_filter('source', 'web', 'web', scope=scope)
-        with pytest.raises(ValueError, match='feedback items only'):
-            retention.erase_filter('author', JANE, None, retention.STORE_RADAR, scope)
+        with pytest.raises(ValueError, match='cannot erase by "source"'):
+            retention.erase_filter('source', 'web', 'web', retention.STORE_RADAR, scope)

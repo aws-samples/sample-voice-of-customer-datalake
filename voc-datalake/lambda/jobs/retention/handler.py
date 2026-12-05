@@ -135,6 +135,7 @@ from jobs.retention import (
     migration_hold,
     participants,
     project_people,
+    radar_walk,
     registries,
     workspaces,
 )
@@ -146,6 +147,7 @@ from jobs.retention.runs import (
     LOCK_WAITS,
     MODE_ERASE,
     MODE_RETENTION,
+    RADAR_WORKSPACES,
     carried_state,
     claim_erasure_job,
     finish_erasure_job,
@@ -179,6 +181,7 @@ from shared.retention import (
     UNSCOPED_ROW_COUNTER,
     WORKSPACE_ERASE_FIELDS,
     WORKSPACE_ITEM_COUNTER,
+    WORKSPACE_RADAR_COUNTER,
 )
 from shared.retention_defaults import STATE_STRIPPED, RetentionDefaultsMissing, load_windows
 from shared.source_erasure import refresh_source_lock, release_source_lock
@@ -616,8 +619,9 @@ def _walk_store(walk: Walk, phase: str, cursor: dict | None) -> dict | None:
         write_tombstones(walk.aggregates, run, items, store)
 
     def erase(item: dict) -> None:
-        # Inside the item's workspace (a deployment-wide run's workspace item): its lines are that workspace's.
-        with workspaces.inside(None if store == STORE_RADAR else retention.item_scope(item)):
+        # Inside the item's workspace (a deployment-wide run's workspace item, a workspace's Radar review too since
+        # 7.336.00's R1): its lines are that workspace's.
+        with workspaces.inside(retention.item_scope(item)):
             deleter.delete(item, store)
 
     # 7.96.00: a job that names a workspace reads that workspace's index partitions, filtered there, keys only, each
@@ -630,6 +634,16 @@ def _walk_store(walk: Walk, phase: str, cursor: dict | None) -> dict | None:
             return page
 
         return _erase_pages(walk, phase, cursor, walk_page, tombstones, erase, indexed.position)
+    if named and store == STORE_RADAR:
+        # R2 (7.337.00): its own Radar reviews by its owner list, never a Scan of voc-radar (radar_walk.py).
+        owned = radar_walk.owned_review_pages(table, _named_scope(walk), condition, PAGE_SIZE)
+
+        def owned_page(at: dict | None) -> dict:
+            page = owned(at)
+            _only_in_workspace(str(named), page)
+            return page
+
+        return _erase_pages(walk, phase, cursor, owned_page, tombstones, erase)
 
     def scan(at: dict | None) -> dict:
         page = _scan_page(table, condition, at)
@@ -640,11 +654,17 @@ def _walk_store(walk: Walk, phase: str, cursor: dict | None) -> dict | None:
     return _erase_pages(walk, phase, cursor, scan, tombstones, erase)
 
 
-def _workspace_index_walk(walk: Walk, cursor: dict | None) -> item_walk.IndexWalk | None:
-    """A workspace job's index read of its items from ``cursor`` (item_walk.py ``index_walk``), or None to Scan."""
+def _named_scope(walk: Walk) -> WorkspaceScope:
+    """The scope of a job that names a workspace."""
     scope = job_scope(walk.run)
     if scope is None:
         raise RuntimeError('a job that names a workspace has no workspace scope')
+    return scope
+
+
+def _workspace_index_walk(walk: Walk, cursor: dict | None) -> item_walk.IndexWalk | None:
+    """A workspace job's index read of its items from ``cursor`` (item_walk.py ``index_walk``), or None to Scan."""
+    scope = _named_scope(walk)
     return item_walk.index_walk(walk.run, str(walk.event.get('value') or ''), walk.tables[STORE_FEEDBACK],
                                 walk.tables.get(members.STORE_MEMBERS), scope, cursor,
                                 walk.clock().astimezone(UTC).date(), PAGE_SIZE)
@@ -874,11 +894,11 @@ def _phases(walk: Walk) -> list[str]:
     """The phases this run walks, in order (the lineage ones are decided when they are reached).
 
     A retention window that retains nothing and replays owed lineage (``owed_only``) walks the registries and the
-    lineage pass only. A job that names a workspace walks the item scan, (an erasure by email) that workspace's projects,
-    its participants and (7.170.00, with the user pool) its prioritization board's ballots, its exports and its
-    projects' lineage marks only; the deployment's erasure by email walks ``board_ballots`` after the memberships, the
-    projects, the participants and the agents' memory, before the exports and the lineage passes. Radar, the feedback
-    boards and the workspace
+    lineage pass only. A job that names a workspace walks the item scan, its own Radar reviews (7.336.00's R1), (an
+    erasure by email) that workspace's projects, its participants and (7.170.00, with the user pool) its prioritization
+    board's ballots, its exports and its projects' lineage marks only; the deployment's erasure by email walks
+    ``board_ballots`` after the memberships, the projects, the participants and the agents' memory, before the exports
+    and the lineage passes. The feedback boards and the workspace
     memberships are the deployment's (not keyed by workspace), and there is no whole-source sweep. A form's test
     responses follow the items in every run (their phase ends at once for a run that reaches none of them; a
     workspace's job walks its own test partition only)."""
@@ -903,10 +923,13 @@ def _phases(walk: Walk) -> list[str]:
     ballots_phase = [PHASE_BOARD_BALLOTS] if board_ballots.applies(walk.run, bool(USER_POOL_ID)) else []
     # The workspaces' lineage marks (decided when reached: only once the run deleted a workspace's item).
     workspace_lineage = [PHASE_WORKSPACE_LINEAGE] if 'projects' in walk.tables else []
+    # A workspace's own Radar reviews (7.336.00's R1): a job that names a workspace walks its Radar too, held to that
+    # workspace's rows (``_only_in_workspace``); a deployment-wide run's Radar scan reaches every workspace's for a
+    # person's erasure or a window (``shared/retention.py`` ``_store_items``).
+    radar_phase = [PHASE_RADAR] if STORE_RADAR in walk.tables else []
     if walk.run.get('workspace_id'):
-        return [*phases, *projects_phase, *ballots_phase, *exports_phase, *workspace_lineage]
-    if STORE_RADAR in walk.tables:
-        phases.append(PHASE_RADAR)
+        return [*phases, *radar_phase, *projects_phase, *ballots_phase, *exports_phase, *workspace_lineage]
+    phases.extend(radar_phase)
     if boards.STORE_BOARDS in walk.tables and boards.applies(walk.run):
         phases.append(PHASE_BOARDS)
     if members.STORE_MEMBERS in walk.tables and members.applies(walk.run):
@@ -933,7 +956,12 @@ def _deleted_anything(run: dict[str, Any]) -> bool:
     is cited by its own workspace's artifacts only: the ``workspace_lineage`` phase's; a form's test responses are
     never cited, so they never count here)."""
     deployment_items = run['deleted_items'] - int(run.get(WORKSPACE_ITEM_COUNTER) or 0)
-    return deployment_items + run['deleted_radar_items'] + int(run.get(BOARD_COUNTER) or 0) > 0
+    return deployment_items + _deployment_radar_items(run) + int(run.get(BOARD_COUNTER) or 0) > 0
+
+
+def _deployment_radar_items(run: dict[str, Any]) -> int:
+    """Of the run's deleted Radar reviews, the deployment's (a workspace's are its own workspace's to cite)."""
+    return run['deleted_radar_items'] - int(run.get(WORKSPACE_RADAR_COUNTER) or 0)
 
 
 def _walk_phases(walk: Walk) -> dict | None:
@@ -1036,7 +1064,8 @@ def handle_event(event: dict[str, Any], context: Any) -> dict:
         registries.emit(registries.FAILED_METRIC, 'TooManyHandOvers')
         _owe_after_failure(tables, state)
         return _finish(tables['aggregates'], state, STATUS_FAILED, 'Stopped after too many hand-overs')
-    before = (state['deleted_items'], state['deleted_radar_items'], _workspace_items(state))
+    before = (state['deleted_items'], state['deleted_radar_items'], _workspace_items(state),
+              _deployment_radar_items(state))
     try:
         return _run(tables, context, event, state)
     finally:
@@ -1050,7 +1079,12 @@ def handle_event(event: dict[str, Any], context: Any) -> dict:
         elif state['deleted_items'] > before[0]:
             bump_data_version(tables['aggregates'])
         if state['deleted_radar_items'] > before[1] and STORE_RADAR in tables:
-            bump_radar_version(tables[STORE_RADAR])
+            # Each workspace whose Radar review went: its own Radar version; the deployment's only when one of the
+            # deployment's own reviews went (a workspace's job reaches its own reviews only).
+            for ws in state.get(RADAR_WORKSPACES) or []:
+                bump_radar_version(tables[STORE_RADAR], scope_from_message({WORKSPACE_FIELD: ws}))
+            if named is None and _deployment_radar_items(state) > before[3]:
+                bump_radar_version(tables[STORE_RADAR])
 
 
 def _owe_after_failure(tables: dict[str, Any], run: dict[str, Any]) -> None:

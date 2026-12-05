@@ -77,7 +77,13 @@ def _in_three_scopes(aws, source: str, source_id: str, **extra: Any) -> dict[str
 
 
 def _no_scan() -> Any:
-    return patch.object(handler, '_scan_page', side_effect=AssertionError('a workspace erasure scanned voc-feedback'))
+    """No Scan of voc-feedback (its items are read through the indexes) nor of voc-radar (its own Radar reviews
+    through its owner list, R2: jobs/retention/radar_walk.py)."""
+
+    def scan(table: Any, _condition: Any, _cursor: Any) -> dict:
+        raise AssertionError(f'a workspace erasure scanned {table.name}')
+
+    return patch.object(handler, '_scan_page', side_effect=scan)
 
 
 class _IndexQueries:

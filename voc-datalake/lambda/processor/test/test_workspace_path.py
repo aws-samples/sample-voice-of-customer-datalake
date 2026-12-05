@@ -10,6 +10,7 @@ import pytest
 
 from processor import handler
 from processor.test import test_source_updates as issues
+from shared.radar_routing import UnknownRadarBrandError
 from shared.source_profiles import SourceSettings
 from shared.test.moto_tables import create_pk_sk_table
 from shared.ws_repo import OutOfScopeError, WorkspaceScope
@@ -226,19 +227,21 @@ class TestLogRows:
 
 
 class TestRadar:
-    def test_a_stamped_workspace_message_is_refused_and_stored_nowhere(self):
-        """Its own config named a Radar brand (``radar_brand_key``): with ``WORKSPACE_RADAR_REVIEWS`` off (every
-        deployment until R2) a workspace's Radar takes no reviews (processor/test/test_radar_workspace.py proves the
-        path with it on)."""
+    def test_a_stamped_workspace_message_naming_a_brand_it_does_not_hold_is_stored_nowhere(self):
+        """Its own config named a Radar brand key (``radar_brand_key``) the workspace's effective brands do not hold
+        (``WORKSPACE_RADAR_REVIEWS`` on, the default since R2): the unknown brand (SQS retries, then the DLQ),
+        resolved against the workspace's own list, nothing stored and no model call (processor/test/
+        test_radar_workspace.py stores one it holds in its own Radar, and refuses every one with the switch off)."""
         radar = MagicMock()
+        unknown = UnknownRadarBrandError("No Radar brand has the key 'rival'")
         with world_with_logs() as (feedback, llm, _aggregates), ExitStack() as stack:
             stack.enter_context(patch.object(handler, 'radar_table', radar))
-            metrics = stack.enter_context(patch.object(handler, 'metrics'))
-            with pytest.raises(handler.WorkspaceRadarRefusedError):
+            label = stack.enter_context(patch.object(handler.radar_brand_labels, 'label', side_effect=unknown))
+            with pytest.raises(UnknownRadarBrandError):
                 issues.deliver(review(workspace_id=WS, radar_brand_key='rival'))
             stored = feedback.scan()['Items']
 
-        assert [call.kwargs['name'] for call in metrics.add_metric.call_args_list].count('WorkspaceRadarRefused') == 1
+        assert [call.kwargs['workspace'] for call in label.call_args_list] == [WorkspaceScope(WS)]
         assert stored == []
         assert radar.method_calls == []
         llm.assert_not_called()

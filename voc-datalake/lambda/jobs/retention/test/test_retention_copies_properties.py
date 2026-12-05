@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 from unittest.mock import MagicMock, patch
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -57,9 +58,10 @@ def _deleter(run: dict[str, Any]) -> ItemDeleter:
                                                        'aggregates': MagicMock()})
 
 
-# Deleting an item adds to the run's counts (never overwrites them); a Radar item is never read as any workspace's
-# (its key is not one), and a whole-file upload is deleted once, only by a whole-source erasure of that item's own
-# source; any other run lists it for review.
+# Deleting an item adds to the run's counts (never overwrites them); a Radar item is read as the workspace its key
+# names (the deployment's for ``RADAR#…``; R2), a malformed ``WS#`` key failing as a feedback item's does, and a
+# whole-file upload is deleted once, only by a whole-source erasure of that item's own source; any other run lists
+# it for review.
 @PROPERTY
 @given(st.integers(min_value=0, max_value=50), st.integers(min_value=0, max_value=5),
        st.integers(min_value=1, max_value=9), st.sampled_from(['source', 'email', 'author']),
@@ -87,10 +89,14 @@ def test_a_delete_adds_to_its_counts_and_keeps_whole_uploads_for_their_own_erasu
                                       + (upload_objects if whole_source else 0))
 
     radar_run = {**run, 'deleted_objects': objects_before}
-    radar_item = {'pk': 'WS#not-a-workspace#BRAND#x', 'sk': 'REVIEW#1', 'source_platform': 'radar'}
+    radar_item = {'pk': 'RADAR#x#ITEMS#2026-01', 'sk': '2026-01-01#1', 'source_platform': 'radar'}
     with patch.object(copies.retention, 'whole_upload_key', return_value=None), \
             patch.object(copies.retention, 'import_originals_prefix', return_value=None), \
             patch.object(copies.retention, 'delete_radar_item', return_value=(None, item_objects)):
         _deleter(radar_run).delete(radar_item, STORE_RADAR)
     assert radar_run['deleted_radar_items'] == 1
     assert radar_run['deleted_objects'] == objects_before + item_objects
+    assert radar_run.get('radar_workspaces') is None
+    malformed = {'pk': 'WS#not-a-workspace#RADAR#x#ITEMS#2026-01', 'sk': '2026-01-01#1', 'source_platform': 'radar'}
+    with pytest.raises(ValueError, match='not a workspace id'):
+        _deleter({**run, 'deleted_objects': objects_before}).delete(malformed, STORE_RADAR)

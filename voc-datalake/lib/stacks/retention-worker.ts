@@ -54,7 +54,10 @@
  *     email deletes the person's ballots (lambda/jobs/retention/board_ballots.py: one conditioned DeleteItem per
  *     ballot); the job's records are `AUDIT#tombstone#prioritization`;
  *   - radar: Scan / DeleteItem (a review and its dedupe marker) and the cache-version
- *     bump (UpdateItem on `SETTINGS#radar` only) — no Put, no Query;
+ *     bump (UpdateItem on `SETTINGS#radar`, and a workspace's `WS#{ws}#SETTINGS#radar`, only), and a workspace
+ *     job's Query of one workspace id's `RADAR_OWNED` list and `RADAR#*` partitions (R2, its own reviews) — no Put;
+ *     IAM matches any one workspace id there, and only the code (the workspace layer) holds a job to its own
+ *     (TENETS.md tenet 6's gap row);
  *   - projects: no Scan (7.93.00, projects 3g-d2: the deployment's walks require the review registries' backfill
  *     marker, and the Scans that found the same rows until then are the operator's backfill's alone); a Query of
  *     `gsi1-by-type`'s `TYPE#PROJECT` partition for the table's and the index's keys only (`PROJECTS_INDEX_*`) and a
@@ -125,7 +128,11 @@ import { LOG_RETENTION } from '../utils/log-retention';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
 
-import { grantCacheVersionBump, RADAR_VERSION_PARTITION } from '../utils/cache-version-grants';
+import {
+  grantCacheVersionBump,
+  RADAR_VERSION_PARTITION,
+  WORKSPACE_RADAR_SETTINGS_PARTITION,
+} from '../utils/cache-version-grants';
 import { hardCapDenyStatement, issueTriageDenyStatement } from './engineering-runtime-grants';
 import {
   RAW_LAYER_PREFIX, SILVER_HISTORY_PREFIX, WORKSPACE_EXPORTS_PREFIX, WORKSPACE_ID_PATTERN, WORKSPACE_RAW_LAYER_PREFIX,
@@ -146,6 +153,10 @@ const FEATURE_REQUEST_PARTITIONS = 'FR#*';
 const WORKSPACE_PARTITIONS = 'WS#*';
 /** What an erasure by email removes from a membership row, and the key the update names. */
 const MEMBER_PERSON_ATTRIBUTES = ['email', 'name', 'pk', 'sk'];
+/** What a Radar version bump writes (lambda/shared/data_version.py `_bump`), and the key the update names. */
+const RADAR_VERSION_ATTRIBUTES = ['pk', 'sk', 'updated_at', 'v'];
+/** A workspace's Radar owner list and review partitions (lambda/shared/radar_keys.py, radar_store.py), one id. */
+const WORKSPACE_RADAR_REVIEW_PARTITIONS = [`WS#${WORKSPACE_ID_PATTERN}#RADAR_OWNED`, `WS#${WORKSPACE_ID_PATTERN}#RADAR#*`];
 /** The test responses' partitions of voc-aggregates (lambda/shared/form_test_responses.py TEST_RESPONSES_PK): the
  *  deployment's and one workspace id's, aggregates rows the worker deletes (form_tests.py). */
 const FORM_TEST_RESPONSES_PARTITIONS = ['FEEDBACK_FORM_TEST', `WS#${WORKSPACE_ID_PATTERN}#FEEDBACK_FORM_TEST`];
@@ -719,6 +730,18 @@ export function createRetentionWorker(scope: Construct, id: string, props: Reten
     roles: [role],
   });
   grantFeedbackIndexReads(reads, feedbackTable, workspacesTable);
+  // Radar's brand claims, R2: a workspace's own Radar version after the run erased one of its Radar reviews (an update
+  // on its `WS#{ws}#SETTINGS#radar` partition only, the API's and the processor's grant: lib/utils/cache-version-grants.ts),
+  // and only the version row's attributes (lambda/shared/data_version.py `_bump`: `ADD v`, `SET updated_at`), so the
+  // worker cannot rewrite the workspace's brand list or scan settings beside it, asking for no returned values.
+  reads.addStatements(keyScopedWriteStatement(radarTable, ['UpdateItem'], [WORKSPACE_RADAR_SETTINGS_PARTITION],
+    RADAR_VERSION_ATTRIBUTES, { noReturnValues: true }));
+  // And a job that names a workspace reads that workspace's Radar reviews by its owner list, never a Scan
+  // (lambda/jobs/retention/radar_walk.py): a Query of one workspace id's `RADAR_OWNED` list and `RADAR#*` partitions.
+  reads.addStatements(new iam.PolicyStatement({
+    sid: 'QueryWorkspaceRadarReviews', actions: ['dynamodb:Query'], resources: [radarTable.tableArn],
+    conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': WORKSPACE_RADAR_REVIEW_PARTITIONS } },
+  }));
   reads.addStatements(new iam.PolicyStatement({
     sid: 'ReadAndDeidentifyBoards',
     actions: ['dynamodb:Scan', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem'],

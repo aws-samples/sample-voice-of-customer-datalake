@@ -15,11 +15,11 @@ Two paths (docs/multi-workspace.md, phase 2), chosen per message by ``workspace_
   ``ws/{ws}/``. Its settings are the workspace's own (since 7.08.00; shared/workspace_config.py): the categories
   that classify it, the dimensions, and the source profile whose PII policy, raw-copy policy, defaults and tags
   apply (a workspace that saved none of a kind gets the built-in defaults, never the deployment's rows). A message
-  stamped with a Radar brand (``radar_brand_key``) is refused (the record fails, and after its retries the queue's
-  DLQ holds it) while ``WORKSPACE_RADAR_REVIEWS`` is off, as in every deployment until retention reaches a
-  workspace's Radar reviews (R2); with it on, it goes to the workspace's own Radar when the key is one of its own
-  effective brands (shared/radar_store.py, under ``WS#{ws}#RADAR…``), never to the deployment's voc-radar, and a key it
-  does not hold (another workspace's, the deployment's or none) fails the record as an unknown brand. A deployment
+  stamped with a Radar brand (``radar_brand_key``) goes to the workspace's own Radar when the key is one of its own
+  effective brands (shared/radar_store.py, under ``WS#{ws}#RADAR…``, reached by retention and erasure since R2), never
+  to the deployment's voc-radar, and a key it does not hold (another workspace's, the deployment's or none) fails the
+  record as an unknown brand (its retries, then the queue's DLQ); ``WORKSPACE_RADAR_REVIEWS`` off refuses every such
+  message instead. A deployment
   source profile's ``radar_brand`` claims no workspace message: that is the deployment's Radar setting, so such a
   message is stored as the workspace's own feedback.
 * A message that names none is stored deployment-wide exactly as before (``SOURCE#{source}``, ``LOGS#…``), with
@@ -1076,11 +1076,11 @@ class RadarTableUnavailableError(Exception):
     """
 
 
-#: Whether a workspace's Radar takes its own brands' reviews (Radar's brand claims, R1). False until the release that
-#: lets retention and erasure reach them (R2) turns it on, before the producers may stamp one (R3): until then a
-#: workspace's stamped message is refused here whatever reaches the queue (a redrive, a producer the save checks
-#: missed), so no Radar review is stored where no erasure reaches. Tests turn it on to prove the path is ready.
-WORKSPACE_RADAR_REVIEWS: bool = False
+#: Whether a workspace's Radar takes its own brands' reviews (Radar's brand claims, R1). On since R2, which lets
+#: retention and erasure reach them (jobs/retention: a person's erasure, a window, a workspace's own job). The
+#: producers still may not stamp one in a workspace until R3, so in practice only a redrive reaches this path. Kept as
+#: a switch an operator's hotfix can turn off; off, a workspace's stamped message is refused here before any read.
+WORKSPACE_RADAR_REVIEWS: bool = True
 
 
 class WorkspaceRadarRefusedError(Exception):
@@ -1149,12 +1149,12 @@ def _radar_result(raw_record: dict, scope: WorkspaceScope | None) -> dict | None
     upload named one of its own brands), never by the deployment's source profiles: a profile's ``radar_brand`` is
     the deployment's Radar setting, not the workspace's (its source_platform may also be a scraper name or a page's
     source id another workspace shares). With ``WORKSPACE_RADAR_REVIEWS`` on, the review goes to the workspace's own
-    Radar and a key the workspace does not hold is refused as one that exists nowhere (``radar_brand_for``); off (in
-    every deployment until R2), a stamped workspace message raises ``WorkspaceRadarRefusedError`` (counted).
+    Radar and a key the workspace does not hold is refused as one that exists nowhere (``radar_brand_for``); off (an
+    operator's hotfix), a stamped workspace message raises ``WorkspaceRadarRefusedError`` (counted).
     """
     if scope is not None and raw_record.get('radar_brand_key') and not WORKSPACE_RADAR_REVIEWS:
         count_metric("WorkspaceRadarRefused")
-        raise WorkspaceRadarRefusedError("a workspace's Radar takes no reviews until retention reaches them")
+        raise WorkspaceRadarRefusedError("a workspace's Radar takes no reviews while WORKSPACE_RADAR_REVIEWS is off")
     radar_brand = radar_brand_for(raw_record, scope)
     if not radar_brand:
         return None

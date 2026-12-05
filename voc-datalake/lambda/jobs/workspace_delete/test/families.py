@@ -119,6 +119,8 @@ FAMILIES: Final = {
     # A workspace review's month, marker and counters (shared/radar_store.py, since R1): each named in the owner list
     # before the review is written (`_name_partitions`), so the radar sweep reaches them.
     'radar_item': 'radar', '_scoped_marker': 'radar', '_transaction': 'radar',
+    # The same review's marker as voc-retention deletes it (shared/retention.py, R2).
+    'delete_radar_item': 'radar',
 }
 #: The most ``GAP: `` entries there may be: lower it when a gap closes, never raise it.
 MAX_GAPS: Final = 0

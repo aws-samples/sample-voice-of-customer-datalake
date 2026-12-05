@@ -20,7 +20,7 @@ from jobs.retention import handler
 from jobs.retention.boards import STORE_BOARDS
 from jobs.retention.members import STORE_MEMBERS
 from jobs.retention.runs import MODE_ERASE
-from shared.retention import BOARD_COUNTER, WORKSPACE_ITEM_COUNTER
+from shared.retention import BOARD_COUNTER, WORKSPACE_ITEM_COUNTER, WORKSPACE_RADAR_COUNTER
 from shared.test.ws_properties import PROPERTY, exactly, workspace_ids
 from shared.ws_repo import WorkspaceScope
 
@@ -189,11 +189,13 @@ def test_a_raw_sweep_without_a_sweepable_source_or_bucket_deletes_nothing(source
 
 
 # The lineage pass runs when the run deleted any item the deployment's artifacts may cite: a deployment item, a
-# Radar item or a board request; a workspace's items alone never count.
+# Radar item or a board request; a workspace's items and Radar reviews (7.337.00) alone never count.
 @PROPERTY
 @given(st.integers(min_value=0, max_value=3), st.integers(min_value=0, max_value=3),
-       st.integers(min_value=0, max_value=3), st.one_of(st.none(), st.integers(min_value=0, max_value=3)))
-def test_lineage_runs_when_a_citable_item_was_deleted(deployment, workspace, radar, boards):
-    run = {'deleted_items': deployment + workspace, WORKSPACE_ITEM_COUNTER: workspace, 'deleted_radar_items': radar,
+       st.integers(min_value=0, max_value=3), st.one_of(st.none(), st.integers(min_value=0, max_value=3)),
+       st.integers(min_value=0, max_value=3))
+def test_lineage_runs_when_a_citable_item_was_deleted(deployment, workspace, radar, boards, workspace_radar):
+    run = {'deleted_items': deployment + workspace, WORKSPACE_ITEM_COUNTER: workspace,
+           'deleted_radar_items': radar + workspace_radar, WORKSPACE_RADAR_COUNTER: workspace_radar,
            **({BOARD_COUNTER: boards} if boards is not None else {})}
     assert handler._deleted_anything(run) is (deployment + radar + (boards or 0) > 0)

@@ -82,9 +82,8 @@ def world() -> Iterator[World]:
             handler._settings_cache[('sources', ws)] = (float('inf'), SourceSettings(list(PROFILES), None))
         handler._settings_cache['sources'] = (float('inf'), SourceSettings(list(PROFILES), None))
         llm = {'insights': INSIGHTS, 'metadata': {}}
-        # The workspace's Radar takes its reviews (off in every deployment until R2: test_the_switch_off_refuses...).
-        with patch.object(handler, 'WORKSPACE_RADAR_REVIEWS', True), \
-                patch.object(handler, 'radar_brand_labels', BrandLabels()), \
+        # The workspace's Radar takes its reviews: the default since R2 (off: test_the_switch_off_refuses...).
+        with patch.object(handler, 'radar_brand_labels', BrandLabels()), \
                 patch.object(handler, 'radar_changed', BatchBump(bump_radar_version)), \
                 patch.object(handler, 'radar_table', table), \
                 patch.object(handler, 'persistence_layer', None), \
@@ -165,9 +164,15 @@ def test_the_workspaces_unreadable_source_profiles_store_nothing(world):
     assert world.feedback.method_calls == []
 
 
+def test_the_switch_is_on_since_retention_reaches_a_workspaces_radar_reviews():
+    """R2: voc-retention reaches a workspace's Radar reviews (jobs/retention/test/test_radar_workspace_erasure.py), so
+    the processor takes them."""
+    assert handler.WORKSPACE_RADAR_REVIEWS is True
+
+
 def test_the_switch_off_refuses_a_stamped_workspace_message_and_stores_nothing(world, monkeypatch):
-    """``WORKSPACE_RADAR_REVIEWS`` off (every deployment until R2): even a workspace's own brand is refused, before any
-    read, so no Radar review is stored where no erasure reaches it."""
+    """``WORKSPACE_RADAR_REVIEWS`` off (an operator's hotfix; it was off until R2): even a workspace's own brand is
+    refused, before any read."""
     monkeypatch.setattr(handler, 'WORKSPACE_RADAR_REVIEWS', False)
     before = world.rows()
     with patch.object(handler.radar_brand_labels, 'label', side_effect=AssertionError('brand read')), \

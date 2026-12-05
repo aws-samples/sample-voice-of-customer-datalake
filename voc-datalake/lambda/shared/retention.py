@@ -145,6 +145,9 @@ BOARD_COUNTER: Final = 'board_items_deidentified'
 MEMBER_COUNTER: Final = 'member_rows_deidentified'
 # Of ``deleted_items``, how many were a workspace's (``WS#{ws}#SOURCE#…``): an erasure of a person reaches them.
 WORKSPACE_ITEM_COUNTER: Final = 'deleted_workspace_items'
+# (7.337.00) Of ``deleted_radar_items``, how many were a workspace's Radar reviews (``WS#{ws}#RADAR#…``): cited by
+# their own workspace only, so they never owe the deployment's lineage nor move the deployment's Radar version.
+WORKSPACE_RADAR_COUNTER: Final = 'deleted_workspace_radar_items'
 # Rows a retention run skipped because their partition starts `WS#` but names no workspace (an erasure fails on one).
 UNSCOPED_ROW_COUNTER: Final = 'unscoped_rows_skipped'
 # The export objects (zips and work objects, every version) an erasure deleted under the workspaces it reached:
@@ -201,7 +204,7 @@ ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITE
                                     NOT_ERASED_COUNTER, GUARD_MALFORMED_COUNTER, INDEX_KEPT_COUNTER,
                                     ENGINEERING_MARK_COUNTER, AGENT_MEMORY_COUNTER, AGENT_MEMORY_REFUSED_COUNTER,
                                     AGENT_MEMORY_NOT_ERASED_COUNTER, WORKSPACE_SCAN_COUNTER, BOARD_BALLOTS_COUNTER,
-                                    BOARD_BALLOTS_NOT_ERASED_COUNTER, ASK_SENDER_COUNTER)
+                                    BOARD_BALLOTS_NOT_ERASED_COUNTER, ASK_SENDER_COUNTER, WORKSPACE_RADAR_COUNTER)
 # Where a matched item lives: voc-feedback, or voc-radar (another brand's review, docs/radar.md).
 STORE_FEEDBACK: Final = 'feedback'
 STORE_RADAR: Final = 'radar'
@@ -259,11 +262,16 @@ def _store_items(store: str, *, workspaces: bool) -> ConditionBase:
 
     ``workspaces``: whether a workspace's item (``WS#{ws}#SOURCE#…``, docs/multi-workspace.md) is in reach (with its
     raw objects and Silver versions under ``ws/{ws}/``, ``delete_item``): an erasure of a person and a retention
-    window reach one; a whole-source erasure, a request about the deployment's own source, leaves it.
+    window reach one; a whole-source erasure, a request about the deployment's own source, leaves it. A workspace's
+    Radar review (``WS#{ws}#RADAR#{brand}#ITEMS#{month}``, since 7.336.00's R1) is in reach the same way.
     """
     if store == STORE_RADAR:
-        return (Attr('pk').begins_with(_RADAR_PK_PREFIX) & Attr('pk').contains(_RADAR_ITEMS_MARK)
-                & Attr('feedback_id').exists() & Attr('radar_brand').exists())
+        review = Attr('pk').contains(_RADAR_ITEMS_MARK) & _radar_review()
+        deployment = Attr('pk').begins_with(_RADAR_PK_PREFIX)
+        if not workspaces:
+            return deployment & review
+        in_a_workspace = Attr('pk').begins_with(WORKSPACE_KEY_PREFIX) & Attr('pk').contains(f'#{_RADAR_PK_PREFIX}')
+        return (deployment | in_a_workspace) & review
     if store != STORE_FEEDBACK:
         raise ValueError(f'Unknown item store "{store}"')
     feedback = Attr('sk').begins_with(FEEDBACK_SK_PREFIX)
@@ -298,12 +306,27 @@ def reaches_workspaces(field: str) -> bool:
     return field in PERSON_FIELDS
 
 
+def _radar_review() -> ConditionBase:
+    """What a voc-radar row of a review partition carries and its counters and markers never do."""
+    return Attr('feedback_id').exists() & Attr('radar_brand').exists()
+
+
+def is_workspace_review_partition(scope: WorkspaceScope, partition: str) -> bool:
+    """Whether ``partition`` is one of ``scope``'s own Radar review partitions (``WS#{ws}#RADAR#{brand}#ITEMS#…``)."""
+    return partition.startswith(f'{scope.prefix}{_RADAR_PK_PREFIX}') and _RADAR_ITEMS_MARK in partition
+
+
 def _workspace_items(scope: WorkspaceScope, field: str, store: str) -> ConditionBase:
-    """The rows a job that names ``scope`` may erase: that workspace's ``FEEDBACK#`` items only (``WS#{ws}#…``)."""
-    if store != STORE_FEEDBACK:
-        raise ValueError('An erasure in a workspace reaches its feedback items only')
+    """The rows a job that names ``scope`` may erase: that workspace's ``FEEDBACK#`` items (``WS#{ws}#…``), or its own
+    Radar reviews (since 7.336.00's R1), never the deployment's or another workspace's. A Radar review's filter names
+    no key: it is a Query's, of the partitions the workspace's owner list names, each held to
+    ``is_workspace_review_partition`` (jobs/retention/radar_walk.py), never a Scan's."""
+    if store not in (STORE_FEEDBACK, STORE_RADAR):
+        raise ValueError(f'Unknown item store "{store}"')
     if field not in WORKSPACE_ERASE_FIELDS:
         raise ValueError(f'An erasure in a workspace cannot erase by "{field}"')
+    if store == STORE_RADAR:
+        return _radar_review()
     return Attr('sk').begins_with(FEEDBACK_SK_PREFIX) & Attr('pk').begins_with(scope.prefix)
 
 
@@ -313,7 +336,8 @@ def erase_filter(field: str, value: str, source: str | None, store: str = STORE_
 
     ``scope`` None (a job that names no workspace): in every workspace too only for an erasure by email
     (``reaches_workspaces``), else the deployment's items only. A ``scope`` (a job that names one workspace): that
-    workspace's feedback items only, by any ``WORKSPACE_ERASE_FIELDS`` field (ValueError for another field or store).
+    workspace's feedback items or its own Radar reviews (a Query's filter: ``_workspace_items``), by any
+    ``WORKSPACE_ERASE_FIELDS`` field (ValueError for another field or an unknown store).
     """
     if field not in ERASE_FIELDS:
         raise ValueError(f'Unknown erasure field "{field}"')
@@ -533,8 +557,17 @@ def delete_radar_item(radar_table: Any, s3: Any, bucket: str, item: Mapping[str,
     reviews (docs/radar.md).
     """
     objects = _delete_own_raw_objects(s3, bucket, item)
-    radar_table.delete_item(Key=marker_key(str(item['radar_brand']), str(item['feedback_id'])))
-    radar_table.delete_item(Key={'pk': item['pk'], 'sk': item['sk']})
+    marker = marker_key(str(item['radar_brand']), str(item['feedback_id']))
+    scope = item_scope(item)
+    if scope is None:
+        radar_table.delete_item(Key=marker)
+        radar_table.delete_item(Key={'pk': item['pk'], 'sk': item['sk']})
+    else:
+        # A workspace's review (7.336.00's R1): its own marker (never the deployment's of the same review), and the
+        # row, through the workspace's view; its raw copy was under ``ws/{ws}/raw/`` (``_delete_own_raw_objects``).
+        view = ws_table(scope, radar_table)
+        view.delete_item({**marker, 'pk': scope.key(marker['pk'])})
+        view.delete_item({'pk': item['pk'], 'sk': item['sk']})
     logger.debug('Deleted one Radar review under its retention / erasure rule')
     return 1, objects
 

@@ -22499,6 +22499,70 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.337.00",
+      "aliases": [
+        "7.337.0"
+      ],
+      "title": "voc-retention reaches a workspace's Radar reviews (Radar's brand claims in a workspace, R2), so the processor's WORKSPACE_RADAR_REVIEWS switch from 7.336.00 turns on.",
+      "source": {
+        "changelog": "7.337.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_the_deployments_erasure_by_email_reaches_every_scopes_radar_review_and_marker",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3301d05cab6a223b89127f6e750c4af048a97071301c52f1436126aee7754714",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_a_workspaces_job_reaches_its_own_radar_review_only[email-jane@example.com]",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3301d05cab6a223b89127f6e750c4af048a97071301c52f1436126aee7754714",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_radar_workspace_erasure.py::test_a_workspaces_job_bumps_its_own_radar_version_and_never_the_deployments",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3301d05cab6a223b89127f6e750c4af048a97071301c52f1436126aee7754714",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/processor/test/test_radar_workspace.py::test_the_switch_is_on_since_retention_reaches_a_workspaces_radar_reviews",
+          "written_by": "voc-mp-h/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c10bf0ae4218ef591317060fea1b7475bc07bd347b884d172e8794994c9c5cfc",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "Nothing a person does reaches it: a workspace's scrapers, connectors, uploads and source profiles still refuse a Radar brand until R3, and voc-retention's Radar phase has no screen of its own (an erasure job's counters are its only trace, unchanged). R3, which opens the producers in the source editor, brings the e2e.",
+        "proposed_by": "voc-mp-h/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }
