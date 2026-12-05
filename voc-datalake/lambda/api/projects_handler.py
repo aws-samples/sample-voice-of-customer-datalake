@@ -416,13 +416,12 @@ PROTOTYPE_ROUTES: Final = frozenset({
 #: A prototype's drafts (3h-S7's drafts, part 1): the read, Apply and the discard read the prototype, its series, the
 #: draft's job row and the draft's object in the request's scope (shared/prototype_drafts.py); Apply's version goes
 #: through that scope's prototype store and its marks and replies to that scope's pins
-#: (shared/prototype_incorporation.py). The start stays in ``NOT_YET`` until the document generator runs a workspace's
-#: draft job in its scope (part 2): before that a draft started in a workspace could only fail at its job.
-#: With them the walkthrough's draft (an assist job, ``_walkthrough_draft_work``): its start reads the version in the
+#: (shared/prototype_incorporation.py). The start (part 2) reads its series, pins and HTML there and records its job
+#: there; the document generator runs that job in its scope (``_per_workspace_work``). With them the walkthrough's draft (an assist job, ``_walkthrough_draft_work``): its start reads the version in the
 #: request's scope and its work the version, its HTML and its PRD / PR/FAQ sources in its job's scope.
 DRAFT_ROUTES: Final = frozenset({
     ('GET', f'{_PROTO}/drafts/<draft_id>'), ('POST', f'{_PROTO}/drafts/<draft_id>/apply'),
-    ('DELETE', f'{_PROTO}/drafts/<draft_id>'), ('POST', f'{_PROTO}/walkthrough/draft'),
+    ('DELETE', f'{_PROTO}/drafts/<draft_id>'), ('POST', f'{_PROTO}/walkthrough/draft'), ('POST', f'{_PROTO}/drafts'),
 })
 
 #: The avatars (3h-S6): a project persona's and a library persona's regenerate check the persona in the request's
@@ -503,8 +502,8 @@ NOT_YET: Final[dict[tuple[str, str], str]] = {
     # (3h-S4 has left whole: the project's delete, its part 2, is DELETE_ROUTES'.)
     # (3h-S6, the avatars, has left whole: both regenerate routes are AVATAR_ROUTES.)
     # The prototypes' drafts and jobs (their pins left in 3h-S7's part 1, the outline and walkthrough in part 2).
-    # A draft's start, with its job (part 2), and the build.
-    **_family('3h-S7', ('POST', f'{_PROTO}/drafts'), ('POST', f'{_P}/build-prototype')),
+    # The build.
+    **_family('3h-S7', ('POST', f'{_P}/build-prototype')),
     # (3h-S8, the jobs and the assists, has left whole: the job list and status and the Product tab's extract in its
     # part 1, the three feedback assists in its part 2, a document's persona review and "Revise from comments" in its
     # part 3, the PRD / PR-FAQ, the product report and a decision's Pursue in its part 4, a job's delete, the live
@@ -5484,10 +5483,9 @@ def api_start_prototype_draft(project_id: str, document_id: str):
     """
     body = json_object_body(app)
     request = prototype_drafts.validated_request(body)
-    # deployment: a prototype draft's start, refused in a workspace by name until 3h-S7's drafts part 2 (NOT_YET:
-    # its job, the document generator's, still refuses a workspace's draft).
-    document = projects.prototype_document(project_id, document_id, workspace=None)
-    config = prototype_drafts.draft_config(projects.prototype_store(workspace=None), project_id, document, request,
+    workspace = _request_scope().workspace  # 3h-S7's drafts part 2: the series, its pins and its HTML in the scope
+    document = projects.prototype_document(project_id, document_id, workspace=workspace)
+    config = prototype_drafts.draft_config(projects.prototype_store(workspace=workspace), project_id, document, request,
                                            body.get('response_language'))
     # The starter's category scope, as every generator job records it: the company memories
     # the draft's grounding reads are those the editor may see.

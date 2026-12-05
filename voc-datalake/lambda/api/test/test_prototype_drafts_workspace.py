@@ -1,13 +1,13 @@
 """A prototype's drafts in a workspace, behind the seam (docs/multi-workspace.md, "3h, the switch"; 3h-S7's drafts,
 part 1).
 
-The draft routes (projects_handler ``DRAFT_ROUTES``: a draft's read, Apply and discard, and the walkthrough's draft,
+The draft routes (projects_handler ``DRAFT_ROUTES``: a draft's start, read, Apply and discard, and the walkthrough's draft,
 an assist job run in its job's scope) take the request's scope from shared/project_request_scope.py ``project_scope``: the prototype and its series are read in the
 workspace's project partition, the draft's job row in its jobs partition (``WS#{ws}#PROJECT#{id}`` / ``JOB#…`` in
 voc-jobs), the draft's object under its prefix (``ws/{ws}/prototypes/{id}/drafts/…``), and Apply writes the next
 version through the workspace's prototype store and its marks and replies to the workspace's own pins
-(shared/prototype_incorporation.py). A draft's start stays in ``NOT_YET`` until its job runs in a workspace (part 2),
-pinned below. Until the flip (3h-S12) ``RESOLVE`` is off, so every draft is the deployment's
+(shared/prototype_incorporation.py). A draft's start reads its series, pins and HTML there and records its job there
+(part 2: the document generator runs it in its scope). Until the flip (3h-S12) ``RESOLVE`` is off, so every draft is the deployment's
 exactly as before (pinned below). These cases turn ``RESOLVE`` on, in moto, over the prototype routes' world (A, B and
 the deployment each holding a first version of a prototype), each scope also holding a finished draft ``job_d``.
 """
@@ -102,6 +102,12 @@ def world(proto_world: ProtoWorld, monkeypatch: pytest.MonkeyPatch) -> DraftWorl
     jobs = pk_sk_table('jobs')
     for scope in SCOPES:
         _seed_draft(proto_world, jobs, scope)
+        project_id, workspace = SCOPES[scope]
+        if workspace is not None:  # a workspace version stores its own form id (form_id_of), as a save writes it
+            proto_world.world.table.update_item(
+                Key={'pk': project_pk(project_id, workspace=workspace), 'sk': f'PROTOTYPE#{_doc(scope)}'},
+                UpdateExpression='SET #f = :f', ExpressionAttributeNames={'#f': prototype_pins.PIN_FORM_FIELD},
+                ExpressionAttributeValues={':f': _form(scope)})
     monkeypatch.setattr(projects_handler, 'get_jobs_table', lambda: jobs)
     monkeypatch.setattr(job_store, 'get_jobs_table', lambda: jobs)
     invoke = MagicMock(name='invoke_lambda_async')
@@ -123,6 +129,7 @@ ROUTES: Final[dict[str, tuple[str, str, str, dict | None]]] = {
     'read': ('GET', f'{_PROTO}/drafts/<draft_id>', f'/drafts/{DRAFT_ID}', None),
     'apply': ('POST', f'{_PROTO}/drafts/<draft_id>/apply', f'/drafts/{DRAFT_ID}/apply', {}),
     'discard': ('DELETE', f'{_PROTO}/drafts/<draft_id>', f'/drafts/{DRAFT_ID}', None),
+    'start': ('POST', f'{_PROTO}/drafts', '/drafts', {'instruction': 'Make the button blue'}),
     'walkthrough-draft': ('POST', f'{_PROTO}/walkthrough/draft', '/walkthrough/draft', {}),
 }
 
@@ -178,15 +185,36 @@ def test_a_prototype_only_another_scope_holds_has_no_draft_in_the_workspace(worl
 
 # ── In the workspace ─────────────────────────────────────────────────────────────────────────────────────────────
 
-def test_a_drafts_start_stays_refused_in_a_workspace_until_its_job_runs_there(world):
-    """The start is ``NOT_YET``'s (part 2: the document generator does not yet run a workspace's draft job): the 409
-    by name, no job row, no invoke."""
-    before = world.everything()
-    status, answer = world('POST', f'/projects/{P_A}/prototypes/{_doc("A")}/drafts', ED, ws=WS_A,
-                           body={'instruction': 'Make the button blue'})
-    assert (status, answer.get('code')) == (409, 'not_per_workspace_yet')
-    assert ('POST', f'{_PROTO}/drafts') in projects_handler.NOT_YET
-    assert world.everything() == before
+def test_a_members_draft_starts_in_their_workspace_on_their_series(world):
+    """3h-S7's drafts part 2: the job row is A's (its partition, its base A's first version) and its event names A,
+    so the document generator runs it there (jobs/document_generator/test/test_prototype_draft_workspace.py)."""
+    status, answer = _call(world, 'start', ED, P_A, WS_A, _doc('A'))
+    assert status == 200, answer
+    key = {'pk': f'WS#{WS_A}#PROJECT#{P_A}', 'sk': 'JOB#' + str(answer.get('job_id'))}
+    row = world.jobs.get_item(Key=key).get('Item', {})
+    config = row.get('doc_config', {})
+    assert (row.get('job_type'), config.get('base_document_id')) == (DRAFT_JOB_TYPE, _doc('A'))
+    [(_function, event)] = [call.args for call in world.invoke.call_args_list]
+    assert event.get('workspace_id') == WS_A
+
+
+def test_a_members_feedback_draft_takes_their_workspaces_pins(world):
+    """``pin_ids`` resolve against A's series' pins only: the accepted set is A's pins on A's form, and a pin id only
+    the deployment's partition holds under A's form id is refused (the 400 of an unknown pin), no job started."""
+    path = f'/projects/{P_A}/prototypes/{_doc("A")}/drafts'
+    status, answer = world('POST', path, ED, ws=WS_A, body={'pin_ids': [PIN_DONE, PIN_NOT_DONE]})
+    assert status == 200, answer
+    key = {'pk': f'WS#{WS_A}#PROJECT#{P_A}', 'sk': 'JOB#' + str(answer.get('job_id'))}
+    accepted = world.jobs.get_item(Key=key).get('Item', {}).get('doc_config', {}).get('pins', [])
+    assert [(pin.get('pin_id'), pin.get('form_id')) for pin in accepted] == [
+        (PIN_DONE, _form('A')), (PIN_NOT_DONE, _form('A'))]
+    other = 'pin_20261101090000000009a1b2c9'
+    world.proto.aggregates.put_item(Item={**prototype_pins.pin_key(_form('A'), other, workspace=None),
+                                          'pin_id': other, 'form_id': _form('A'), 'document_id': _doc('A'),
+                                          'flagged': False})
+    world.invoke.reset_mock()
+    status, answer = world('POST', path, ED, ws=WS_A, body={'pin_ids': [other]})
+    assert (status, answer.get('error')) == (400, '1 of the selected pins are not pins of this prototype')
     world.invoke.assert_not_called()
 
 

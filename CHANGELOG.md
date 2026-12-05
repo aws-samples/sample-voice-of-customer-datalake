@@ -18,6 +18,72 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.359.00] - 2026-12-05
+
+A prototype's draft is started and drafted in its workspace (3h-S7's drafts, part 2, of docs/multi-workspace.md's
+project plan). No production behaviour change: with the seam's `RESOLVE` off, as in every deployment until the flip
+(3h-S12), every draft is the deployment's exactly as before.
+
+### Changed
+
+- **A draft's start** (`POST /projects/{id}/prototypes/{document_id}/drafts`, out of `NOT_YET`, into `DRAFT_ROUTES`)
+  reads the prototype, its series head, its HTML and, for a feedback draft, the series' pins in the request's scope.
+  It records its job there, and the job's event names the workspace. `draft_config` and `selected_pins` lose their
+  `PROTOTYPE_BUILDER_STORE` refusals.
+- **The draft job** (`jobs/document_generator/handler.py` `_draft_prototype`, `draft_prototype` now in
+  `PER_WORKSPACE_WORKS`) runs in its job's scope. It reads the base version and its HTML, a feedback draft's pins
+  (`_incorporation_input`), the grounding (the workspace's own company context), the project's name and the prior
+  attempt's detail and object there. It writes the job row's detail and the draft's object there (`record_draft`,
+  `put_draft_html` and `draft_object_exists` lose their refusals). `_document_by_id` and `_project_name` take a
+  required `workspace`; the prototype build's calls name the deployment, marked (the build is `NOT_YET`).
+- **A workspace's design system and company logo are not read yet.** Its design objects are voc-mp-i's 7.318.00,
+  not landed. A workspace's draft gets neither, as a build with the design-system box unticked (the model draws the
+  project's wordmark), and the deployment's design system and logo are never read for it (`_org_context_blocks`
+  reads no design system when told not to, rather than reading and dropping it). Today no workspace prototype has
+  either, since none can be built there yet.
+- **IAM:** the document generator's role reads, lists and puts one workspace id's `ws/{id}/prototypes/*` beside its
+  `prototypes/*`, now in one statement for both (its inline policy is near its quota). No delete.
+- `PROTOTYPE_BUILDER_STORE` now refuses only the Validate card's form. `NOT_YET`'s 3h-S7 entry is the build alone.
+
+### Open
+
+- **A workspace's design system and logo in its drafts and builds:** once 7.318.00 lands, the design-system block
+  and `_company_logo` read the workspace's own design objects (`ws/{ws}/company-context/design/`). Until then, an
+  Apply of a workspace draft keeps its base's derivation, whose `design_system_included` a workspace base never has
+  yet (no build runs there).
+- **The build** (`POST /projects/{id}/build-prototype`): it needs that logo and the pin form lookup grant (an owner
+  decision, 7.355.00).
+
+### Upgrade notes
+
+- Nothing to do. A deploy updates the document generator's role.
+
+### Tests
+
+- `lambda/jobs/document_generator/test/test_prototype_draft_workspace.py` (new), a draft job whose event names A:
+  - it is drafted from A's base: the prompt shows A's HTML and A's project name. Red with the base read in the
+    deployment's scope: no base;
+  - its detail and object are A's, and the deployment's draft key holds nothing;
+  - a feedback draft sends A's pin, never the deployment's pin of the same form and pin ids;
+  - the deployment's logo and design system are never read for it, and its prompt has no design-system section
+    (red with the base's derivation deciding, as for the deployment's draft);
+  - a replay finds A's own attempt, with no second model call.
+- `lambda/api/test/test_prototype_drafts_workspace.py`: a member's draft starts in A (its row in A's partition, its
+  event naming A). A feedback start takes A's pins on A's form, and a pin only the deployment's partition holds under
+  A's form id is refused, with no job started. The start's refusal case is gone. The suite's world now stores each
+  workspace version's own pin form id, as a save writes it.
+- `lib/stacks/api-stack-jobs.test.ts`: the generator gets one workspace id's prototypes beside the deployment's, with
+  read, list and put only.
+- `lambda/jobs/document_generator/test/test_product_extract_dispatch.py`: the per-workspace works include
+  `draft_prototype`. The refusal cases named `prototype_draft`, a type no work has; they now name the build and a type
+  no release names.
+- `lambda/jobs/document_generator/test/test_handler_mutation_853_1773.py`: the build's source reads name the
+  deployment.
+- `lambda/shared/test/test_document_builder_workspace.py`: the refusal test is gone; no case of it is left.
+- The ratchet moves: `LITERAL_NONE` for `jobs/document_generator/handler.py` 16 to 8, and for
+  `api/projects_handler.py` 7 to 5.
+- The whole `lambda/api/test`, `lambda/shared/test` and `lambda/jobs` folders pass (34,176).
+
 ## [7.358.00] - 2026-12-05
 
 A prototype's walkthrough draft runs in its workspace (3h-S7, of docs/multi-workspace.md's project plan). No

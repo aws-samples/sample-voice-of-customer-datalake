@@ -268,7 +268,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # -6 (3h-S7's drafts part 1, 7.357.00): a draft's read, Apply and discard take the request's scope (the start
     # stays the deployment's, marked, until its job runs in a workspace).
     # -5 (3h-S7's walkthrough draft, 7.358.00): its start, its work and its sources take their scope.
-    'lambda/api/projects_handler.py': 3,
+    # -2 (3h-S7's drafts part 2, 7.359.00): a draft's start reads its prototype and store in the request's scope.
+    'lambda/api/projects_handler.py': 1,
     # +3 each (3h-S1b): the caller's own assists outside any project (`start_owned`, `owner_pk`, `get`).
     'lambda/api/scrapers_handler.py': 3,
     # +6 (S1c-b): the company context's and a person's own objectives' routes (their reads and writes), the
@@ -314,7 +315,10 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +1 (3h-S7, part 2): the build's pin form (`_with_pin_widget`'s `ensure_pin_form`, marked: the build is NOT_YET).
     # +1 (company context per workspace): the prototype build's design-system read (`design_system_block`) joins the
     # keyword, the deployment's with the prototype build (3h-S7).
-    'lambda/jobs/document_generator/handler.py': 17,
+    # -8 (3h-S7's drafts part 2, 7.359.00): the draft job reads and writes in its job's scope; `_document_by_id` and
+    # `_project_name` take a required keyword, so the build's source reads and its name name the deployment (marked:
+    # the build is NOT_YET).
+    'lambda/jobs/document_generator/handler.py': 9,
     # (3h-S8, part 5: the merger's 7 and the persona importer's 2 left: both run in their job's scope.)
     'lambda/jobs/retention/registries.py': 2,
     # +1 (3h-S1b): the deployment's upload (`projects/…`), handed to `_extract_document`; a workspace's upload passes

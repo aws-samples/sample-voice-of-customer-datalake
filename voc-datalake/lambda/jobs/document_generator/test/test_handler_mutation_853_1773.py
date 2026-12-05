@@ -62,7 +62,7 @@ class TestNewestOfATypeAndAimedSources:
         with patch.object(H, '_newest_document_id', return_value='d9'), \
                 patch.object(H, '_document_by_id', return_value={'document_id': 'd9'}) as by_id:
             assert H._latest_doc_by_prefix(table, PROJECT, 'PRD#') == {'document_id': 'd9'}
-        by_id.assert_called_once_with(table, PROJECT, 'PRD#', 'd9')
+        by_id.assert_called_once_with(table, PROJECT, 'PRD#', 'd9', workspace=None)
 
     def test_no_requested_id_reads_the_newest(self):
         table = MagicMock()
@@ -77,7 +77,7 @@ class TestNewestOfATypeAndAimedSources:
         with patch.object(H, '_latest_doc_by_prefix') as latest, \
                 patch.object(H, '_document_by_id', return_value={'document_id': 'r'}) as by_id:
             assert H._source_document(table, PROJECT, 'PRD#', 'r', 'source_prd_id') == {'document_id': 'r'}
-        by_id.assert_called_once_with(table, PROJECT, 'PRD#', 'r')
+        by_id.assert_called_once_with(table, PROJECT, 'PRD#', 'r', workspace=None)
         latest.assert_not_called()
 
     @pytest.mark.parametrize(('prefix', 'field', 'message'), [
@@ -147,11 +147,12 @@ class TestResearchDocumentsAreKeyedAndLoud:
 
     def test_blank_ids_are_skipped_and_the_rest_read_in_order(self):
         table = MagicMock()
-        with patch.object(H, '_document_by_id', side_effect=lambda _t, _p, _s, i: {'id': i}) as by_id:
+        with patch.object(H, '_document_by_id', side_effect=lambda _t, _p, _s, i, **_kwargs: {'id': i}) as by_id:
             docs = H._research_documents(table, PROJECT, ['', None, '  r2 ', 'r1'])
         assert docs == [{'id': 'r2'}, {'id': 'r1'}]
         assert by_id.call_args_list == [
-            call(table, PROJECT, 'RESEARCH#', 'r2'), call(table, PROJECT, 'RESEARCH#', 'r1'),
+            call(table, PROJECT, 'RESEARCH#', 'r2', workspace=None),
+            call(table, PROJECT, 'RESEARCH#', 'r1', workspace=None),
         ]
 
     def test_an_unresolved_id_raises_naming_it(self):

@@ -6,17 +6,15 @@ canvas's series checks. What reads or writes a project through the version store
 ``revise_document``, ``prototype_drafts.series_head`` / ``drafted_base`` and the draft's object key. A series'
 feedback (``prototype_feedback.series_pins`` / ``read_feedback``) reads its scope's versions and pins since 3h-S7's
 first part, and the store (``PrototypeStore``, a version's object and its pin form) its scope since the second. A
-draft's Apply (its object, its version and its marks and replies) takes its scope since 3h-S7's drafts part 1 (the
-routes' suite: api/test/test_prototype_drafts_workspace.py); what a draft's start and its job write or read (its
-config and pins, its job row, its object) refuses a workspace (``NotPerWorkspaceError``) before anything is sent,
-under ``PROTOTYPE_BUILDER_STORE``, until part 2. Revise
+draft's start, its job and its Apply (its config and pins, its job row and object, its version and its marks and
+replies) take their scope since 3h-S7's drafts (the routes' suite: api/test/test_prototype_drafts_workspace.py; the
+job's: jobs/document_generator/test/test_prototype_draft_workspace.py). Revise
 from comments' evidence and pass take the workspace since 3h-S8 part 3 (api/test/test_document_assists_workspace.py).
 """
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 from moto import mock_aws
@@ -26,13 +24,10 @@ from shared import (
     document_versions,
     prototype_drafts,
     prototype_feedback,
-    prototype_incorporation,
     prototype_versions,
 )
 from shared.exceptions import ConflictError, NotFoundError
 from shared.project_keys import (
-    PROTOTYPE_BUILDER_STORE,
-    NotPerWorkspaceError,
     document_listing,
     project_pk,
 )
@@ -217,34 +212,3 @@ def test_a_workspace_stores_pin_form_holds_its_public_lookup_row_once(table):
     with pytest.raises(Unroutable):
         hold_lookup(lookups, own, B, STAMP)
     assert lookups.get_item(Key=lookup_key(own)).get('Item') == row
-
-
-# ── Refused: the deployment's pin forms, job rows and objects ─────
-
-def _refusals() -> list[tuple[str, str, Callable[[Any], Any]]]:
-    document = {'document_id': 'doc_1', 'version': 1}
-    def store(handle: Any) -> prototype_versions.PrototypeStore:
-        return prototype_versions.PrototypeStore(table=handle, pins_table=handle, s3=handle, bucket=STORE_BUCKET,
-                                                 api_base=None, workspace=A, lookups=handle)
-
-    return [
-        ('draft_config', PROTOTYPE_BUILDER_STORE,
-         lambda handle: prototype_drafts.draft_config(store(handle), PROJECT, document, ('instruction', 'x'), None)),
-        ('put_draft_html', PROTOTYPE_BUILDER_STORE,
-         lambda handle: prototype_drafts.put_draft_html(handle, 'b', PROJECT, 'job_1', '<html>', workspace=A)),
-        ('record_draft', PROTOTYPE_BUILDER_STORE,
-         lambda handle: prototype_drafts.record_draft(handle, PROJECT, 'job_1', {}, workspace=A)),
-        ('draft_object_exists', PROTOTYPE_BUILDER_STORE,
-         lambda handle: prototype_drafts.draft_object_exists(handle, 'b', PROJECT, 'job_1', workspace=A)),
-        ('selected_pins', PROTOTYPE_BUILDER_STORE,
-         lambda handle: prototype_incorporation.selected_pins(handle, handle, PROJECT, document, ['pin_1'],
-                                                              workspace=A)),
-    ]
-
-
-@pytest.mark.parametrize(('name', 'store', 'call'), _refusals(), ids=[entry[0] for entry in _refusals()])
-def test_a_workspace_is_refused_before_anything_is_sent(name, store, call):
-    handle = MagicMock()
-    with pytest.raises(NotPerWorkspaceError, match=f'^{store} is not per workspace yet$'):
-        call(handle)
-    assert handle.mock_calls == [], name

@@ -29,7 +29,9 @@ import type { ApiStackContext } from './api-context';
 import { createDocumentStateMachine } from './api-document-workflow';
 import { grantMarketplaceSubscription } from './api-marketplace';
 import type { ProjectsLambda } from './api-projects-lambda';
-import { WORKSPACE_AVATAR_OBJECTS, WORKSPACE_DATA_PREFIX, WORKSPACE_ID_PATTERN } from './core-buckets';
+import {
+  WORKSPACE_AVATAR_OBJECTS, WORKSPACE_DATA_PREFIX, WORKSPACE_ID_PATTERN, WORKSPACE_PROTOTYPE_OBJECTS,
+} from './core-buckets';
 
 /** What the document generator reads of a project's product sources (7.104.00): every source's text, and an image upload. */
 export const PRODUCT_SOURCE_TEXT_READ = 'projects/*/product_docs/extracted/*';
@@ -233,8 +235,15 @@ export function createJobLambdas(ctx: ApiStackContext, projects: ProjectsLambda)
   // regeneration reads the prior prototype's HTML back out of S3). Scoped to
   // this prefix only, not a bucket-wide grant. No delete: the job never removes a
   // prototype (a document delete is the projects API's).
-  rawDataBucket.grantRead(documentGeneratorRole, 'prototypes/*');
-  rawDataBucket.grantPut(documentGeneratorRole, 'prototypes/*');
+  // Since 3h-S7's drafts part 2 a workspace's too: one workspace id's ws/{id}/prototypes/* (a draft job reads its base
+  // and writes its draft object there, keys built from its job's scope only). One statement for both prefixes, in the
+  // shape of the exact-grants rewrite of CDK's read and put (GetObject, ListBucket, PutObject; the key's encrypt and
+  // decrypt above): the role's inline policy is near its quota (api-stack-mcp.test.ts).
+  documentGeneratorRole.addToPrincipalPolicy(new iam.PolicyStatement({
+    actions: ['s3:GetObject', 's3:ListBucket', 's3:PutObject'],
+    resources: [rawDataBucket.bucketArn, ...['prototypes/*', WORKSPACE_PROTOTYPE_OBJECTS]
+      .map((key) => rawDataBucket.arnForObjects(key))],
+  }));
   // The company logo (Company → Design system), inlined into a prototype as a data: URL
   // (lambda/shared/company_logo.py): VocCoreStack's read-only managed policy (KMS decrypt is granted above).
   documentGeneratorRole.addManagedPolicy(companyLogoReadPolicy);

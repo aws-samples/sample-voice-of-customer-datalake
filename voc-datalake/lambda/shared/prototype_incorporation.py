@@ -32,7 +32,6 @@ from botocore.exceptions import ClientError
 from shared import prototype_pins
 from shared.aws import is_conditional_check_failure
 from shared.exceptions import ValidationError
-from shared.project_keys import PROTOTYPE_BUILDER_STORE, require_deployment
 from shared.prompt_safety import injection_findings
 from shared.prototype_feedback import series_pins
 from shared.ws_repo import WorkspaceScope
@@ -73,10 +72,8 @@ def selected_pins(projects_table: Any, pins_table: Any, project_id: str, documen
 
     Every id must be a pin of ``document``'s series as the Feedback view lists it (the count is named,
     never a pin's text); a flagged pin is withheld; a request whose every pin is withheld is refused.
-    The deployment's pin forms only: a workspace is refused (``PROTOTYPE_BUILDER_STORE``) before any is read, as a
-    draft's start is until its job runs in a workspace (3h-S7's drafts, part 2).
+    Read in ``workspace``: its series' pins, each from the form its version's row names (3h-S7's drafts).
     """
-    require_deployment(workspace, PROTOTYPE_BUILDER_STORE)
     by_id = {str(pin.get('pin_id')): pin
              for pin in series_pins(projects_table, pins_table, project_id, document, workspace=workspace)}
     unknown = [pin_id for pin_id in pin_ids if pin_id not in by_id]

@@ -118,10 +118,8 @@ PROJECT_JOB_WORK_STORE: Final = 'Project job work'
 AGENT_RUNS_STORE: Final = 'Agent runs'
 #: The Prototype builder's parts still the deployment's (docs/prototype-builder.md; refused since the merge in 7.37.00):
 #: since 3h-S7 the store, its versions, objects and pin forms, a series' pins and feedback and a draft's Apply take
-#: their scope; what still refuses a workspace under this name is a draft's start and its job's writes
-#: (shared/prototype_drafts.py ``draft_config``, ``put_draft_html``, ``record_draft``, ``draft_object_exists``;
-#: shared/prototype_incorporation.py ``selected_pins``) until 3h-S7's drafts part 2, and the Validate card's form
-#: (shared/project_validation_routes.py).
+#: their scope, and since 3h-S7's drafts a draft's start, its job and its Apply too; what still refuses a workspace
+#: under this name is the Validate card's form (shared/project_validation_routes.py).
 PROTOTYPE_BUILDER_STORE: Final = 'Prototype builder'
 #: A workspace's registry of its project ids, one row per project, ``WS#{ws}#PROJECT_IDS`` / ``{id}``.
 _PROJECT_REGISTRY: Final = 'PROJECT_IDS'

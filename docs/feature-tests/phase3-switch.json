@@ -24647,6 +24647,18 @@
           "digest": "88a13a12d654baf1fba9c07023eea7cf7580e82f99e8d21850c51860edf13517",
           "verdict": null,
           "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py::test_a_members_draft_starts_in_their_workspace_on_their_series",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a82fbed58ac19a31f08f6a8916e54cb99809422a522fb693e86989765deb221a",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-g/author",
+          "replaces": "voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py::test_a_drafts_start_stays_refused_in_a_workspace_until_its_job_runs_there"
         }
       ],
       "e2e": [],
@@ -24672,6 +24684,83 @@
           "accepted_by": null,
           "accepted_at": null,
           "digest": "dbe24dc90ade051dea50f4cdd81e587e25844bbeb2cad2d59cf617fc3c7b3355",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.359.00",
+      "aliases": [
+        "7.359.0"
+      ],
+      "title": "A prototype's draft is started and drafted in its workspace (3h-S7's drafts, part 2, of docs/multi-workspace.md's project plan).",
+      "source": {
+        "changelog": "7.359.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/document_generator/test/test_prototype_draft_workspace.py::test_a_workspaces_draft_is_drafted_from_its_base_and_stored_under_its_own_keys",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e567eadeb0a48137458b0ce99a880a30cfc000937d8dd59b3d71c13854e983d8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/document_generator/test/test_prototype_draft_workspace.py::test_a_workspaces_feedback_draft_sends_its_own_pins",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e567eadeb0a48137458b0ce99a880a30cfc000937d8dd59b3d71c13854e983d8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/document_generator/test/test_prototype_draft_workspace.py::test_a_workspaces_draft_reads_no_company_logo_never_the_deployments",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e567eadeb0a48137458b0ce99a880a30cfc000937d8dd59b3d71c13854e983d8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/document_generator/test/test_prototype_draft_workspace.py::test_a_workspaces_replayed_draft_finds_its_own_attempt",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "e567eadeb0a48137458b0ce99a880a30cfc000937d8dd59b3d71c13854e983d8",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_prototype_drafts_workspace.py::test_a_members_feedback_draft_takes_their_workspaces_pins",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a82fbed58ac19a31f08f6a8916e54cb99809422a522fb693e86989765deb221a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/document_generator/test/test_prototype_draft_workspace.py::test_a_workspaces_draft_reads_no_design_system_never_the_deployments",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "c84588ef5a7ea46277aa934a566a8a3c9bc1b05b4b106d866dac3beba1eff4ad",
           "verdict": null,
           "rejections": []
         }

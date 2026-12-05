@@ -500,15 +500,18 @@ def _company_knowledge(grounding: Grounding | None = None, table: object = None)
     return company_context_block(table if table is not None else _aggregates_table(), workspace=None)
 
 
-def _org_context_blocks(grounding: Grounding | None = None) -> tuple[str, str]:
+def _org_context_blocks(grounding: Grounding | None = None, *, with_design_system: bool = True) -> tuple[str, str]:
     """(company knowledge, ``<design_system>`` block) for a PROTOTYPE build — each ''
-    when nothing is configured or the read fails (the builders never raise)."""
+    when nothing is configured or the read fails (the builders never raise). ``with_design_system`` False reads no
+    design system at all (the build dialog's box unticked, or a workspace's draft: its design objects are not read
+    yet, and the deployment's never are for it)."""
     table = _aggregates_table()
     # Scoped like the company context: design text naming a category the job's starter
     # cannot see is left out (``shared.scope_names.scoped_design_system``).
     hidden = grounding.hidden if grounding is not None else None
-    # deployment: the prototype build, refused in a workspace until 3h-S7 (`_per_workspace_work`).
-    return _company_knowledge(grounding, table), design_system_block(table, hidden, workspace=None)
+    # deployment: a workspace's draft reads no design system (``with_design_system`` False, 3h-S7).
+    design = design_system_block(table, hidden, workspace=None) if with_design_system else ''
+    return _company_knowledge(grounding, table), design
 
 
 def _with_org_context(product_context: str, grounding: Grounding | None = None) -> str:
@@ -574,7 +577,7 @@ def _prototype_org_sections(grounding: Grounding | None = None, *,
     ``with_design_system`` False (the build dialog's box unticked) drops the design-system
     section; the company context is unaffected.
     """
-    company_block, design_block = _org_context_blocks(grounding)
+    company_block, design_block = _org_context_blocks(grounding, with_design_system=with_design_system)
     design_block = design_block if with_design_system else ''
     design_section = f'\n\n{design_block}\n\n{DESIGN_SYSTEM_INSTRUCTION}' if design_block else ''
     company_section = f'\n\n{company_block}\n\n{COMPANY_CONTEXT_INSTRUCTION}' if company_block else ''
@@ -1044,7 +1047,8 @@ def _get_prototype_html(project_id: str, doc_id: str) -> str:
     return read_prototype_html(_s3(), SCRATCH_BUCKET, project_id, doc_id, workspace=None)
 
 
-def _document_by_id(projects_table, project_id: str, sk_prefix: str, document_id: str) -> dict | None:
+def _document_by_id(projects_table, project_id: str, sk_prefix: str, document_id: str, *,
+                    workspace: WorkspaceScope | None) -> dict | None:
     """
     Fetch one document of a known type by id, or None if there is no such
     document in this project.
@@ -1054,10 +1058,10 @@ def _document_by_id(projects_table, project_id: str, sk_prefix: str, document_id
     belonging to a different project, or naming a PR/FAQ where a PRD was asked
     for, simply does not resolve — there is no key this function can build that
     reaches outside `project_id`. That is what lets a caller pass a
-    client-supplied id here without a separate ownership check.
+    client-supplied id here without a separate ownership check. Read in ``workspace``'s project.
     """
     resp = projects_table.get_item(
-        Key={'pk': project_pk(project_id, workspace=None), 'sk': f'{sk_prefix}{document_id}'},
+        Key={'pk': project_pk(project_id, workspace=workspace), 'sk': f'{sk_prefix}{document_id}'},
     )
     return resp.get('Item') or None
 
@@ -1135,7 +1139,8 @@ def _latest_doc_by_prefix(projects_table, project_id: str, sk_prefix: str) -> di
     document_id = _newest_document_id(projects_table, project_id, sk_prefix)
     if not document_id:
         return None
-    return _document_by_id(projects_table, project_id, sk_prefix, document_id)
+    # deployment: the prototype build's sources (its route is NOT_YET, 3h-S7).
+    return _document_by_id(projects_table, project_id, sk_prefix, document_id, workspace=None)
 
 
 def _source_document(
@@ -1152,7 +1157,8 @@ def _source_document(
     """
     if not requested_id:
         return _latest_doc_by_prefix(projects_table, project_id, sk_prefix)
-    doc = _document_by_id(projects_table, project_id, sk_prefix, requested_id)
+    # deployment: the prototype build's sources (its route is NOT_YET, 3h-S7).
+    doc = _document_by_id(projects_table, project_id, sk_prefix, requested_id, workspace=None)
     if not doc:
         raise RuntimeError(
             f'{field}: no {sk_prefix.rstrip("#")} document "{requested_id}" in this project.'
@@ -1283,7 +1289,8 @@ def _research_documents(projects_table, project_id: str, research_ids) -> list[d
         document_id = str(research_id or '').strip()
         if not document_id:
             continue
-        doc = _document_by_id(projects_table, project_id, 'RESEARCH#', document_id)
+        # deployment: the prototype build's research (its route is NOT_YET, 3h-S7).
+        doc = _document_by_id(projects_table, project_id, 'RESEARCH#', document_id, workspace=None)
         if not doc:
             raise RuntimeError(
                 f'selected_research_ids: no RESEARCH document "{document_id}" in this project.'
@@ -1313,7 +1320,8 @@ def _base_prototype(projects_table, project_id: str, base_prototype_id: str) -> 
     """
     if not base_prototype_id:
         return None
-    item = _document_by_id(projects_table, project_id, 'PROTOTYPE#', base_prototype_id)
+    # deployment: the prototype build's base (its route is NOT_YET, 3h-S7).
+    item = _document_by_id(projects_table, project_id, 'PROTOTYPE#', base_prototype_id, workspace=None)
     if not item:
         raise RuntimeError(
             f'base_prototype_id: no PROTOTYPE document "{base_prototype_id}" in this project.'
@@ -1514,7 +1522,8 @@ def _generate_prototype(ctx, projects_table, project_id: str, job_id: str, doc_c
     if not prd and not prfaq:
         raise RuntimeError('No PRD or PR/FAQ found for this project. Generate at least one first.')
 
-    project_name = _project_name(projects_table, project_id)
+    # deployment: the prototype build (its route is NOT_YET, 3h-S7).
+    project_name = _project_name(projects_table, project_id, workspace=None)
 
     title = doc_config.get('title') or default_prototype_title(prd, prfaq, f'Prototype: {project_name}')
 
@@ -1764,18 +1773,17 @@ EXISTING PROTOTYPE (revise this):
 {prior_html}"""
 
 
-def _incorporation_input(doc_config: dict) -> tuple[str, list[str], list[str]]:
+def _incorporation_input(doc_config: dict, *, workspace: WorkspaceScope | None) -> tuple[str, list[str], list[str]]:
     """``(the pins DATA block, the ids it carries, every withheld id)`` of a feedback draft's accepted pins.
 
     The pins are read again by key (the start resolved them; one may have gone since), and the block
     withholds a flagged pin again (fail closed). No pin left to send ends the job (a 4xx: nothing to draft).
+    Read in ``workspace``'s own pin partitions (3h-S7's drafts part 2).
     """
     table = _aggregates_table()
     if table is None:
         raise RuntimeError('The pins table is not configured.')
-    # deployment: a prototype draft's pins, its job refused in a workspace until 3h-S7's drafts part 2
-    # (`_per_workspace_work`; the draft's start stays in NOT_YET until then).
-    pins = [pin for pin in (get_pin(table, str(entry.get('form_id')), str(entry.get('pin_id')), workspace=None)
+    pins = [pin for pin in (get_pin(table, str(entry.get('form_id')), str(entry.get('pin_id')), workspace=workspace)
                             for entry in accepted_pins(doc_config))
             if pin is not None]
     block, withheld_now = incorporation_pins_block(pins)
@@ -1788,26 +1796,28 @@ def _incorporation_input(doc_config: dict) -> tuple[str, list[str], list[str]]:
     return block, sent, withheld
 
 
-def _project_name(projects_table, project_id: str) -> str:
-    """The project's name from its ``META`` row ('Project' when it has none)."""
-    item = projects_table.get_item(Key={'pk': project_pk(project_id, workspace=None), 'sk': 'META'}).get('Item') or {}
+def _project_name(projects_table, project_id: str, *, workspace: WorkspaceScope | None) -> str:
+    """The project's name from its ``META`` row in ``workspace``'s project ('Project' when it has none)."""
+    key = {'pk': project_pk(project_id, workspace=workspace), 'sk': 'META'}
+    item = projects_table.get_item(Key=key).get('Item') or {}
     return item.get('name') or 'Project'
 
 
-def _prior_draft_attempt(project_id: str, job_id: str) -> bool:
+def _prior_draft_attempt(project_id: str, job_id: str, *, workspace: WorkspaceScope | None) -> bool:
     """Whether an earlier delivery of this job already stored its detail AND its object.
 
     The detail is written before the object, so both present means one attempt wrote both and
     they describe the same HTML: the job completes without a second model call. Anything less
     is drafted again (the object, write-once, is only ever written after its own detail).
     """
-    row = get_jobs_table().get_item(Key={'pk': project_pk(project_id, workspace=None), 'sk': f'JOB#{job_id}'},
+    row = get_jobs_table().get_item(Key={'pk': project_pk(project_id, workspace=workspace), 'sk': f'JOB#{job_id}'},
                                     ConsistentRead=True).get('Item') or {}
     return isinstance(row.get(DRAFT_FIELD), Mapping) and draft_object_exists(_s3(), SCRATCH_BUCKET, project_id, job_id,
-                                                                             workspace=None)
+                                                                             workspace=workspace)
 
 
-def _draft_prototype(ctx, projects_table, project_id: str, job_id: str, doc_config: dict) -> dict:
+def _draft_prototype(ctx, projects_table, project_id: str, job_id: str, doc_config: dict, *,
+                     workspace: WorkspaceScope | None) -> dict:
     """One draft: the base version's HTML revised by the editor's instruction, stored as the job's draft.
 
     A feedback draft (``kind: feedback``) is revised from the selected tester pins instead, given as
@@ -1818,38 +1828,47 @@ def _draft_prototype(ctx, projects_table, project_id: str, job_id: str, doc_conf
     with no metadata, the pin widget stripped (the model may echo one). The result is
     exactly ``{draft_id}``, which the job status shows a viewer too. The base is re-read
     by id; a series that moved past it still gets its draft (Apply then answers 409).
+
+    Everything is read and written in the job's ``workspace`` (3h-S7's drafts part 2): the base and its HTML, the
+    pins, the grounding (the workspace's own company context), the project's name, the job row and the draft's
+    object. A workspace's design system and company logo are not read yet (its design objects, voc-mp-i's 7.318.00):
+    its draft gets neither, as a build with the design-system box unticked, never the deployment's.
     """
     from shared.converse import answering_model, converse_detailed
 
-    if _prior_draft_attempt(project_id, job_id):
+    if _prior_draft_attempt(project_id, job_id, workspace=workspace):
         ctx.update_progress(100, 'saved')
         return {'draft_id': job_id}
     base_id = str(doc_config.get('base_document_id') or '')
-    base = _document_by_id(projects_table, project_id, 'PROTOTYPE#', base_id) if base_id else None
+    base = _document_by_id(projects_table, project_id, 'PROTOTYPE#', base_id, workspace=workspace) if base_id else None
     if base is None:
         raise NotFoundError('The prototype version this draft was asked on no longer exists.')
     # The company logo WE inlined goes back to its placeholder, as in a revision: base64 would eat the prior-HTML cap.
     prior_html = with_logo_placeholder(
-        strip_walkthrough(strip_pin_widget(version_html(_s3(), SCRATCH_BUCKET, project_id, base, workspace=None))))
+        strip_walkthrough(strip_pin_widget(version_html(_s3(), SCRATCH_BUCKET, project_id, base, workspace=workspace))))
     instruction = str(doc_config.get('instruction') or '').strip()
     if not instruction:
         raise ValidationError('The draft has no instruction.')
     feedback = doc_config.get('kind') == KIND_FEEDBACK
-    pins_block, sent, withheld = _incorporation_input(doc_config) if feedback else ('', [], [])
+    pins_block, sent, withheld = (_incorporation_input(doc_config, workspace=workspace) if feedback
+                                  else ('', [], []))
 
-    project_name = _project_name(projects_table, project_id)
+    project_name = _project_name(projects_table, project_id, workspace=workspace)
     korean = str(doc_config.get('response_language')).startswith('ko')
     lang_hint = 'Write the UI text in Korean.' if korean else 'Match the language of the existing prototype.'
     # The grounding a revision gets: company knowledge in the system prompt, and the design
     # system unless the base was built without it (a revision inherits that choice).
-    # deployment: a prototype draft, refused in a workspace until 3h-S7 (`_per_workspace_work`).
-    grounding = _document_grounding(doc_config, fallback_query=str(base.get('title') or ''), workspace=None)
-    with_design_system = (base.get(DERIVATION_FIELD) or {}).get('design_system_included') is not False
+    grounding = _document_grounding(doc_config, fallback_query=str(base.get('title') or ''), workspace=workspace)
+    # A workspace's design system is not read yet (its design objects, 7.318.00), and the deployment's never is for
+    # it: a workspace's draft has none, as a build with the box unticked.
+    with_design_system = workspace is None and (
+        (base.get(DERIVATION_FIELD) or {}).get('design_system_included') is not False)
     design_system_section, company_context_section = _prototype_org_sections(
         grounding, with_design_system=with_design_system)
     # The logo uploaded now, as a revision does (7.00.00): the model keeps the placeholder, the image is inlined
     # after; with none to use any more, the model draws a wordmark where the base showed the logo.
-    logo = _company_logo(with_design_system)
+    # The logo belongs to the design system: none for a workspace's draft (see above), never the deployment's.
+    logo = _company_logo(with_design_system) if workspace is None else BuildLogo()
     logo_url = logo.data_url
     if logo_url:
         design_system_section += f'\n\n{LOGO_INSTRUCTION}'
@@ -1891,8 +1910,8 @@ def _draft_prototype(ctx, projects_table, project_id: str, job_id: str, doc_conf
         # does, True only when the logo was actually inlined (company_logo.logo_record).
         DRAFT_LOGO_KEY: {'included': logo_record(logo.uploaded, logo_uses)},
         **detail,
-    }, workspace=None)
-    put_draft_html(_s3(), SCRATCH_BUCKET, project_id, job_id, draft, workspace=None)
+    }, workspace=workspace)
+    put_draft_html(_s3(), SCRATCH_BUCKET, project_id, job_id, draft, workspace=workspace)
     ctx.update_progress(100, 'saved')
     return {'draft_id': job_id}
 
@@ -1908,14 +1927,15 @@ def _product_extract(ctx: JobContext, projects_table, project_id: str, job_id: s
 #: The works of this handler that take a workspace: the product extract (3h-S8, part 1: its sources, proposal, lock and
 #: objects are the job's scope's), the PRD / PR-FAQ and the product report (part 4: the project's partition, its
 #: feedback window and labels, its product context, the document's allocation and save, the job row, and the
-#: workspace's own company context with no memory).
-PER_WORKSPACE_WORKS: Final = frozenset({'product_extract', 'prd', 'prfaq', 'product_report'})
+#: workspace's own company context with no memory), and a prototype's draft (3h-S7's drafts part 2: its base, pins,
+#: grounding, job row and object in the job's scope).
+PER_WORKSPACE_WORKS: Final = frozenset({'product_extract', 'prd', 'prfaq', 'product_report', DRAFT_JOB_TYPE})
 
 
 def _per_workspace_work(doc_config: Mapping[str, Any]) -> bool:
     """Whether this job's work takes a workspace (shared/jobs.py ``job_handler``): ``PER_WORKSPACE_WORKS`` (a config
-    without a ``doc_type`` is a PRD, as ``handle_job`` reads it). The prototype and its drafts still read the
-    deployment's objects and pins (3h-S7), so they stay refused."""
+    without a ``doc_type`` is a PRD, as ``handle_job`` reads it). A prototype's draft runs in its job's workspace
+    since 3h-S7's drafts part 2; the prototype build still reads the deployment's (3h-S7), so it stays refused."""
     return doc_config.get('doc_type', 'prd') in PER_WORKSPACE_WORKS
 
 
@@ -1986,7 +2006,7 @@ def handle_job(ctx: JobContext, project_id: str, job_id: str, doc_config: dict) 
     # A draft of an editor's instruction (docs/prototype-builder.md, part 2): no row, one object.
     if doc_type == DRAFT_JOB_TYPE:
         ctx.update_progress(20, 'loading_base_prototype')
-        return _draft_prototype(ctx, projects_table, project_id, job_id, doc_config)
+        return _draft_prototype(ctx, projects_table, project_id, job_id, doc_config, workspace=workspace)
 
     # Resolved BEFORE anything is read or billed: an unmapped type fails the job
     # here with a clear message instead of being generated as something else.

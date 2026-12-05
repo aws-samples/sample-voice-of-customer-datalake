@@ -290,6 +290,17 @@ describe('prototype object IAM boundaries', () => {
     expect(actions).not.toContain('s3:*');
   });
 
+  // 3h-S7's drafts part 2: a workspace's draft job reads its base and writes its draft under one workspace id's
+  // ws/{id}/prototypes/*, in the one statement of the deployment's prototypes/*; no delete, and no other folder of it.
+  it('gives the document generator one workspace id\'s prototypes beside the deployment\'s, read and put only', () => {
+    const prototypeStatements = statementsForRole('DocumentGeneratorRole')
+      .filter((statement) => JSON.stringify(statement.Resource).includes('prototypes/*'));
+    const resources = JSON.stringify(prototypeStatements.map((statement) => statement.Resource));
+    expect(resources).toContain(`/ws/ws_${'?'.repeat(26)}/prototypes/*`);
+    expect([...new Set(prototypeStatements.flatMap(statementActions))].sort(byCodeUnit))
+      .toStrictEqual(['s3:GetObject', 's3:ListBucket', 's3:PutObject']);
+  });
+
   it('gives the document generator the company logo through VocCoreStack\'s managed policy, not its inline policy', () => {
     // The inline policy is at its size gate (api-stack-mcp.test.ts), so the logo read is a managed policy.
     const roles = apiTemplate().findResources('AWS::IAM::Role');

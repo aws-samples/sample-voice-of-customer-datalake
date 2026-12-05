@@ -40,7 +40,7 @@ from shared.document_history import EDIT_KIND_REVISE, series_versions
 from shared.document_versions import get_versioned_document_by_allocation
 from shared.engagement_common import update_existing
 from shared.exceptions import ConflictError, NotFoundError, ValidationError
-from shared.project_keys import PROTOTYPE_BUILDER_STORE, project_pk, require_deployment
+from shared.project_keys import project_pk
 from shared.prototype_incorporation import (
     INCORPORATE_INSTRUCTION,
     TAG_RE,
@@ -115,10 +115,8 @@ def draft_config(store: PrototypeStore, project_id: str, document: Mapping[str, 
 
     ``request`` is ``validated_request``'s answer. A feedback draft's pins are resolved here, before any job
     (``selected_pins``: ids of this series only, flagged ones withheld), and its instruction is the server's.
-    A workspace's store is refused (``PROTOTYPE_BUILDER_STORE``) before anything is read: a draft's start stays the
-    deployment's until its job runs in a workspace (3h-S7's drafts, part 2).
+    Everything is read in the store's scope (3h-S7's drafts: a workspace's series, pins and HTML).
     """
-    require_deployment(store.workspace, PROTOTYPE_BUILDER_STORE)
     kind, value = request
     base = series_head(store.table, project_id, document, workspace=store.workspace)
     feedback: dict[str, Any] = {}
@@ -158,9 +156,8 @@ def put_draft_html(s3: Any, bucket: str, project_id: str, draft_id: str, html: s
     """The draft's write-once object, with NO metadata: the prototype CSP function never widens a draft.
 
     A conditional conflict is an earlier attempt of the same job (the key is the job's), kept as it is.
-    The deployment's objects only: a workspace is refused (``PROTOTYPE_BUILDER_STORE``) until the switch (3h).
+    In ``workspace``'s objects (``ws/{ws}/prototypes/…/drafts/``, 3h-S7's drafts part 2).
     """
-    require_deployment(workspace, PROTOTYPE_BUILDER_STORE)
     try:
         s3.put_object(Bucket=bucket, Key=prototype_draft_s3_key(project_id, draft_id, workspace=workspace),
                       Body=html.encode('utf-8'), ContentType='text/html; charset=utf-8', IfNoneMatch='*')
@@ -175,17 +172,15 @@ def record_draft(jobs_table: Any, project_id: str, job_id: str, detail: Mapping[
     moves); a 404 once the row is gone (``update_existing``, conditioned on the row).
 
     The row goes when an editor discards the draft while it is being made: the job then
-    ends there, before its object is written. The deployment's job rows only (``PROTOTYPE_BUILDER_STORE``).
+    ends there, before its object is written. In ``workspace``'s project partition (3h-S7's drafts part 2).
     """
-    require_deployment(workspace, PROTOTYPE_BUILDER_STORE)
     update_existing(jobs_table, {'pk': project_pk(project_id, workspace=workspace), 'sk': f'JOB#{job_id}'},
                     {DRAFT_FIELD: dict(detail)}, 'The draft was discarded before it was ready')
 
 
 def draft_object_exists(s3: Any, bucket: str, project_id: str, draft_id: str, *,
                         workspace: WorkspaceScope | None) -> bool:
-    """Whether the draft's object is stored (the deployment's: a workspace is refused until the switch, 3h)."""
-    require_deployment(workspace, PROTOTYPE_BUILDER_STORE)
+    """Whether the draft's object is stored, in ``workspace``'s objects (3h-S7's drafts part 2)."""
     try:
         s3.head_object(Bucket=bucket, Key=prototype_draft_s3_key(project_id, draft_id, workspace=workspace))
     except ClientError as error:
