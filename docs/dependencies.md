@@ -68,6 +68,17 @@ Exact pins worth knowing (not holds; Dependabot still proposes their minor and p
   without network, from KB-3's `kb_build` on), so a release is taken deliberately: read its changelog, update the three hash lists, run
   `lambda/engineering/codekb/test` and the images' `kb.py check` (each grammar loads with the binding and parses), and
   rebuild the four images.
+- `@aws-sdk/client-ssm` (`voc-datalake/package.json`, Apache-2.0, 3h-S12a-2a's follow-up) is pinned exactly at
+  3.1179.0 (published 2026-11-27, the newest stable release past the 7-day cooldown on 2026-12-05). **Approved by
+  the owner on 2026-12-05**: the CDK app's one AWS call at synth, SSM GetParameter of the projects' switch's
+  deployed record (`lib/utils/deployed-record-read.ts`; docs/deployment.md, the `workspacesNative` row), in place of
+  a CDK context lookup, whose cache went stale. A runtime dependency, beside `aws-cdk-lib`: `bin/` imports it when
+  the app runs. Its `@aws-sdk/*` and `@smithy/*` packages are its own in this lockfile (aws-cdk-lib bundles none),
+  resolved with `npm install --before=<7 days ago>` so they are past the cooldown too (a bare install takes the
+  newest transitive releases, often a day old). A
+  release is taken deliberately: run `lib/utils/deployed-record-read.test.ts` (what it maps: `ParameterNotFound` by
+  `instanceof`, `CredentialsProviderError` and the failure causes by error name; the real client through a canned
+  request handler) and `lib/app-workspaces-native.test.ts`.
 - `cdk-nag` (`voc-datalake/package.json`) is pinned exactly: `lib/utils/nag-ack.ts` renders finding ids the way
   cdk-nag 3.1.0's (unexported) `flattenCfnReference` does; `lib/nag-suppressions.test.ts` fails if a release
   renders them differently.

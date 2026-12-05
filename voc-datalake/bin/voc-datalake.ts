@@ -3,6 +3,7 @@ import 'source-map-support/register';
 import * as path from 'path';
 import * as cdk from 'aws-cdk-lib';
 import { Tags, Validations } from 'aws-cdk-lib';
+import * as cxapi from 'aws-cdk-lib/cx-api';
 import { z } from 'zod';
 import { AwsSolutionsChecks } from 'cdk-nag';
 import { VocCoreStack } from '../lib/stacks/core-stack';
@@ -20,7 +21,11 @@ import { suppressReviewedResourceStar } from '../lib/utils/nag-resource-star';
 import { shouldDeployWebSearchInScope } from '../lib/utils/web-search-default';
 import { inferenceScopeOf } from '../lib/utils/inference-scope';
 import { applyAppAspects } from '../lib/utils/app-aspects';
-import { recordedWorkspacesNative, unrecordedNote, workspacesNativeSwitch } from '../lib/utils/workspaces-native';
+import {
+  checkDeployedRecord, dropStaleManifest, recordedWorkspacesNative, unrecordedNote, workspacesNativeSwitch,
+  writeDeployedRecord,
+} from '../lib/utils/workspaces-native';
+import { deployedRecordReader } from '../lib/utils/deployed-record-read';
 import { shouldDeployAiEnablement } from '../lib/utils/ai-enablement-default';
 import { validateDeploymentPrefix } from '../lib/utils/naming';
 import { recordOrEmpty, stringOr } from '../lib/utils/context';
@@ -28,7 +33,9 @@ import { wafEnabled } from '../lib/utils/waf';
 import { getEnabledPlugins, loadPlugins } from '../lib/plugin-loader';
 import { webSearchModelsInUse } from '../lib/utils/web-search-models';
 
-const app = new cdk.App();
+// No auto-synth: the assembly is written only by the app.synth() at the end, once the projects' switch's deployed
+// record has been read (a refused synth leaves no assembly for a later `cdk deploy --app cdk.out`).
+const app = new cdk.App({ autoSynth: false });
 
 // Deployment prefix — lets two independent copies share ONE account and region.
 // See docs/deployment.md ("Two Deployments in One Account and Region") for usage
@@ -180,7 +187,7 @@ if (shouldDeployAiEnablement(deployWebSearch, useCaseToSubmit, deployWaf)) {
     // the first (and cryptic) signal.
     cdk.Annotations.of(webSearchStack).addInfo(
       `Web search deploys by default and requires a us-east-1 bootstrap when the app region is ${env.region} ` +
-      '(cdk bootstrap aws://ACCOUNT/us-east-1). Opt out with -c enableWebSearch=false.',
+      '(npm run cdk:bootstrap -- aws://unknown-account/us-east-1). Opt out with -c enableWebSearch=false.',
     );
   }
 }
@@ -202,6 +209,9 @@ const coreStack = new VocCoreStack(app, stackId('VocCoreStack'), {
   description: 'VoC Data Lake - Core Infrastructure (Storage, Auth, Frontend Hosting) (uksb-0q2jyqfvlm)(tag:VocCoreStack)',
 });
 tagStack(coreStack, 'Core');
+// The projects' switch as deployed (lib/utils/workspaces-native.ts): with it on, VocCoreStack writes an SSM
+// parameter, which a synth with it off reads back before synthesizing (below).
+writeDeployedRecord(coreStack, deploymentPrefix, workspacesNative.on);
 // The Bedrock model agreements / Marketplace subscriptions, on every deployment
 // (no flag), best effort: every allowlisted Claude model in the app region, and
 // the persona-avatar image model. Hosted by Core because it always exists, deploys
@@ -380,4 +390,22 @@ acknowledgeStackFindings({ core: coreStack, ingestion: ingestionStack, processin
 // After every stack is built, so each policy document is complete when it is read.
 for (const stack of [ingestionStack, processingStack, apiStack]) suppressReviewedResourceStar(stack);
 
-app.synth();
+// The one asynchronous step: with the switch off, run by the CDK CLI, the deployed record is read (SSM
+// GetParameter with the app's own credentials, in the deployment's account; lib/utils/workspaces-native.ts
+// checkDeployedRecord): on, another value, another account's answer, no usable credentials or a failed read, and the
+// synth stops here with no assembly written (autoSynth is off) and a stale manifest an earlier synth left in
+// CDK_OUTDIR removed (the CLI never clears cdk.out), so a checkout that lost its local record does not
+// turn a born deployment's seam off. It changes no template. A synth error keeps its own stack trace (an unhandled
+// rejection), as when app.synth() ran at the top level.
+void checkDeployedRecord({
+  on: workspacesNative.on, prefix: deploymentPrefix, account: env.account, region: env.region,
+  bootstrapQualifier: app.node.tryGetContext('@aws-cdk/core:bootstrapQualifier'),
+  viaCli: process.env[cxapi.CLI_VERSION_ENV] !== undefined,
+}, (request) => deployedRecordReader.read(request)).then((note) => {
+  if (note !== undefined) console.warn(`⚠️  ${note}`);
+  app.synth();
+}, (error: unknown) => {
+  dropStaleManifest(process.env[cxapi.OUTDIR_ENV]);
+  console.error(`❌ ${error instanceof Error ? error.message : String(error)}`);
+  process.exitCode = 1;
+});

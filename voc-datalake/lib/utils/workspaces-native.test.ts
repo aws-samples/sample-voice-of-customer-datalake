@@ -14,8 +14,12 @@ import { z } from 'zod';
 
 import { applyAppAspects } from './app-aspects';
 import {
-  PROJECTS_RESOLVE_ENV, PROJECTS_RESOLVE_ON, UNPREFIXED_KEY, parseWorkspacesNative, recordedWorkspacesNative,
-  unrecordedNote, workspacesNativeSwitch,
+  DEPLOYED_ON, PROJECTS_RESOLVE_ENV, PROJECTS_RESOLVE_ON, UNPREFIXED_KEY, bootstrapVersionParameterName,
+  checkDeployedRecord, parseWorkspacesNative, recordedWorkspacesNative, unrecordedNote,
+  workspacesNativeParameterName, workspacesNativeSwitch, writeDeployedRecord,
+} from './workspaces-native';
+import type {
+  DeployedRead, DeployedRecordCheck, DeployedRecordReader, DeployedRecordRequest,
 } from './workspaces-native';
 
 const LAMBDA = join(__dirname, '..', '..', 'lambda');
@@ -98,6 +102,8 @@ describe('the switch recorded per deployment prefix (3h-S12a-2a)', () => {
     expect(workspacesNativeSwitch('true', RECORD, undefined)).toStrictEqual({ on: true, unrecorded: true });
     expect(unrecordedNote(undefined)).toContain(`for the deployment without a prefix: record "workspacesNative": ` +
       `{"${UNPREFIXED_KEY}": true} in voc-datalake/cdk.context.json for this prefix`);
+    expect(unrecordedNote(undefined)).toContain('a later CLI deploy without the -c is refused (the deployed record ' +
+      'says on)');
   });
 
   it('names cdk.context.json, not the -c, for a record not keyed by prefix or a value not a boolean', () => {
@@ -118,5 +124,140 @@ describe('the switch recorded per deployment prefix (3h-S12a-2a)', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("the switch's deployed record, read from SSM", () => {
+  const NAME = '/voc/projects/workspaces-native';
+  const ON: DeployedRead = { kind: 'value', value: 'true', account: 'deployment' };
+  /** bin/'s situation with the switch off, run by the CDK CLI with an account. */
+  const OFF: DeployedRecordCheck = {
+    on: false, prefix: undefined, account: '111111111111', region: 'us-east-1', bootstrapQualifier: undefined,
+    viaCli: true,
+  };
+  const answering = (answer: DeployedRead): DeployedRecordReader => () => Promise.resolve(answer);
+  const SET_PROFILE = "set AWS_PROFILE to the deploying account's profile (the CDK CLI's --profile is not passed to " +
+    'the app), or export its credentials, then synthesize again.';
+
+  it("fails a fresh checkout's synth (no record, no -c) whose read finds the switch deployed on", async () => {
+    await expect(checkDeployedRecord(OFF, answering(ON))).rejects.toThrow(new RegExp(`^SSM parameter ${NAME} ` +
+      "records the projects' switch on for the deployment without a prefix, deployed with -c workspacesNative=true, " +
+      'but this synth has it off.*Keep it on: deploy with -c workspacesNative=true and record "workspacesNative": ' +
+      `\\{"\\(no prefix\\)": true\\}.*delete the parameter first \\(aws ssm delete-parameter --name ${NAME}\\)\\.$`));
+  });
+
+  it("fails the synth when another account than the deployment's answers, found or not", async () => {
+    for (const read of [{ kind: 'not-found', account: 'other' }, { ...ON, account: 'other' }] as const) {
+      await expect(checkDeployedRecord(OFF, answering(read))).rejects.toThrow(`The read of SSM parameter ${NAME}, ` +
+        "the projects' switch as deployed for the deployment without a prefix, was answered by another account " +
+        "than the deployment's (the app's own credentials are not the deploying account's). A synth with the " +
+        'switch off reads it to refuse turning a deployment born on workspaces off, so it stops here: ' + SET_PROFILE);
+    }
+  });
+
+  it('fails the synth closed when the read fails, each cause with its remedy', async () => {
+    const denied: DeployedRead = { kind: 'failed', error: 'AccessDeniedException: no', cause: 'denied' };
+    await expect(checkDeployedRecord(OFF, answering(denied)))
+      .rejects.toThrow("failed: AccessDeniedException: no. A synth with the switch off reads it to refuse turning a " +
+        "deployment born on workspaces off, so it stops here: either the app's credentials are another account's " +
+        "(set AWS_PROFILE to the deploying account's profile (the CDK CLI's --profile is not passed to the app), or " +
+        'export its credentials), or they lack ssm:GetParameter on it (grant it), then synthesize again.');
+    const throttled: DeployedRead = { kind: 'failed', error: 'ThrottlingException: x', cause: 'other' };
+    await expect(checkDeployedRecord(OFF, answering(throttled)))
+      .rejects.toThrow('stops here: give the credentials ssm:GetParameter on it, or retry once the error has passed');
+    const expired: DeployedRead = { kind: 'failed', error: 'ExpiredTokenException: expired', cause: 'credentials' };
+    await expect(checkDeployedRecord(OFF, answering(expired))).rejects.toThrow("stops here: the app's own " +
+      "credentials were refused or could not be obtained: refresh them, or set AWS_PROFILE to the deploying " +
+      "account's profile");
+  });
+
+  it("fails the synth closed when the app finds no usable credentials while the CLI has the account", async () => {
+    await expect(checkDeployedRecord(OFF, answering({ kind: 'no-credentials' }))).rejects.toThrow("could not run: " +
+      "the app's own AWS SDK found no usable credentials (none, an expired SSO session, an MFA profile it cannot " +
+      "prompt for, a failed instance metadata read), while the CDK CLI has the deployment's account. A synth with " +
+      'the switch off reads it to refuse turning a deployment born on workspaces off, so it stops here: ' +
+      SET_PROFILE);
+  });
+
+  it('refuses a stored value other than "true", naming the parameter', async () => {
+    await expect(checkDeployedRecord(OFF, answering({ kind: 'value', value: 'not-deployed', account: 'deployment' })))
+      .rejects.toThrow(/^Invalid SSM parameter \/voc\/projects\/workspaces-native: "not-deployed"\. It holds "true"/);
+  });
+
+  it("reads the prefix's own parameter with the bootstrap's, and the deployment's not found goes ahead", async () => {
+    const asked: DeployedRecordRequest[] = [];
+    const read: DeployedRecordReader = (request) => {
+      asked.push(request);
+      return Promise.resolve({ kind: 'not-found', account: 'deployment' });
+    };
+    await expect(checkDeployedRecord({ ...OFF, prefix: 'b', bootstrapQualifier: 'q1' }, read)).resolves.toBeUndefined();
+    await expect(checkDeployedRecord(OFF, read)).resolves.toBeUndefined();
+    expect(asked).toStrictEqual([
+      { parameterName: '/b-voc/projects/workspaces-native', region: 'us-east-1', account: '111111111111',
+        bootstrapParameterName: '/cdk-bootstrap/q1/version' },
+      { parameterName: NAME, region: 'us-east-1', account: '111111111111',
+        bootstrapParameterName: '/cdk-bootstrap/hnb659fds/version' }]);
+  });
+
+  it("fails the synth when nothing confirms the answering account as the deployment's, saying why", async () => {
+    const stops = 'A synth with the switch off reads it to refuse turning a deployment born on workspaces off, so it ' +
+      'stops here: ';
+    await expect(checkDeployedRecord(OFF, answering({ kind: 'not-found', account: 'unbootstrapped' }))).rejects.toThrow(
+      `The read of SSM parameter ${NAME}, the projects' switch as deployed for the deployment without a prefix, ` +
+      "found nothing, and nothing confirms the answering account as the deployment's: the CDK bootstrap's version " +
+      `parameter is not there either. ${stops}this account and region are not bootstrapped, or the app's ` +
+      'credentials are another account\'s: bootstrap with npm run cdk:bootstrap (which does not synthesize the app), ' +
+      "or set AWS_PROFILE to the deployment's account's profile (the CDK CLI's --profile is not passed to the app), " +
+      'then synthesize again.');
+    await expect(checkDeployedRecord(OFF, answering({ kind: 'not-found', account: 'unreadable' }))).rejects.toThrow(
+      `The read of SSM parameter ${NAME}, the projects' switch as deployed for the deployment without a prefix, ` +
+      "found nothing, but the answering account could not be confirmed as the deployment's (the CDK bootstrap's " +
+      `version parameter was not readable, and the credentials carry no account id). ${stops}set AWS_PROFILE to the ` +
+      "deployment's account's profile (the CDK CLI's --profile is not passed to the app), grant the credentials " +
+      'ssm:GetParameter on /cdk-bootstrap/* and on the parameter, or put the bootstrap qualifier in context ' +
+      '(@aws-cdk/core:bootstrapQualifier), then synthesize again.');
+  });
+
+  it('says plainly that only the local record guards a CLI synth with no account', async () => {
+    await expect(checkDeployedRecord({ ...OFF, account: undefined }, answering(ON))).resolves.toBe(
+      `SSM parameter ${NAME}, the projects' switch as deployed for the deployment without a prefix, is UNKNOWN to ` +
+      'this synth: it was not read, the CDK CLI having found no account (no credentials). Only ' +
+      "voc-datalake/cdk.context.json's record guards it.");
+  });
+
+  it('reads nothing with the switch on or outside the CDK CLI, and names no account in any words', async () => {
+    const asked: DeployedRecordRequest[] = [];
+    const read: DeployedRecordReader = (request) => {
+      asked.push(request);
+      return Promise.resolve(ON);
+    };
+    const notes = [];
+    for (const check of [{ ...OFF, on: true }, { ...OFF, viaCli: false }, { ...OFF, account: undefined }]) {
+      notes.push(await checkDeployedRecord(check, read));
+    }
+    expect([asked, notes.map((note) => /\d{12}/.test(note ?? ''))]).toStrictEqual([[], [false, false, false]]);
+  });
+
+  it('writes the parameter only with the switch on, kept on a stack delete exactly when the tables are', () => {
+    const written = (context: Record<string, unknown>, prefix: string | undefined, on: boolean): unknown[] => {
+      const stack = new cdk.Stack(new cdk.App({ context }), 'Core');
+      writeDeployedRecord(stack, prefix, on);
+      return Object.values(Template.fromStack(stack).findResources('AWS::SSM::Parameter')).map((resource) =>
+        z.object({ Properties: z.object({ Name: z.string(), Type: z.string(), Value: z.string() }),
+          DeletionPolicy: z.string() }).parse(resource));
+    };
+    expect(written({}, undefined, true)).toStrictEqual([{ DeletionPolicy: 'RetainExceptOnCreate',
+      Properties: { Name: NAME, Type: 'String', Value: DEPLOYED_ON } }]);
+    expect(written({ protectData: 'false' }, 'b', true)).toStrictEqual([{ DeletionPolicy: 'Delete',
+      Properties: { Name: '/b-voc/projects/workspaces-native', Type: 'String', Value: DEPLOYED_ON } }]);
+    expect(written({}, undefined, false)).toStrictEqual([]);
+  });
+
+  it('names the parameter per deployment prefix, on its voc segment, and the bootstrap one per qualifier', () => {
+    expect([undefined, 'b', 'team-a'].map((prefix) => workspacesNativeParameterName(prefix)))
+      .toStrictEqual([NAME, '/b-voc/projects/workspaces-native', '/team-a-voc/projects/workspaces-native']);
+    expect([undefined, '', 'q1', 7].map((qualifier) => bootstrapVersionParameterName(qualifier))).toStrictEqual([
+      '/cdk-bootstrap/hnb659fds/version', '/cdk-bootstrap/hnb659fds/version', '/cdk-bootstrap/q1/version',
+      '/cdk-bootstrap/hnb659fds/version']);
   });
 });

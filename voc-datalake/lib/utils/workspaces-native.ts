@@ -20,23 +20,38 @@
  * (docs/deployment.md, "Two Deployments"). Without a `-c`, CDK reads the record as the context itself and the current
  * prefix's key decides (absent: off). bin/voc-datalake.ts checks a `-c` against the file's record for the current
  * prefix (`workspacesNativeSwitch`) and hands the answer to the aspect: a `-c` that contradicts it fails the synth,
- * naming the key to edit; on from `-c` alone, the synth warns. What the record guards against is only an explicit
- * `-c workspacesNative=false`: a fresh clone, a branch switch, a dropped key or `cdk context --clear` still turn the
- * seam off silently, and on a born deployment the next creates then land in the deployment's `PROJECT#` rows. A
- * record the synth could not lose (a per-prefix SSM parameter the stack writes, read back by a context lookup) is a
- * follow-up.
+ * naming the key to edit; on from `-c` alone, the synth warns. That local record guards only against an explicit
+ * `-c workspacesNative=false`.
  * With it on, the projects API refuses a request that names no workspace (409 `workspace_required`).
+ *
+ * Deployed, the switch records itself too, outside the checkout: with it on, VocCoreStack writes the SSM parameter
+ * `/[<prefix>-]voc/projects/workspaces-native` = `"true"` (`writeDeployedRecord`), kept on a stack delete exactly
+ * when the tables are (`protectData`). A synth with the switch OFF that the CDK CLI runs reads it back directly,
+ * after the stacks are built and before the assembly is written (`checkDeployedRecord`; SSM GetParameter,
+ * lib/utils/deployed-record-read.ts, nothing cached), and trusts "not found" only from the deployment's own
+ * account. `"true"` fails the synth (a fresh clone, a branch switch, a dropped key, `cdk context --clear`, a
+ * `-c workspacesNative=false`; the way off on purpose is deleting the parameter, docs/deployment.md), and so
+ * do any other value, an answer from another account or from one nothing confirms, no usable credentials for the
+ * app, and a failed read. The read
+ * uses the app's own credentials (the SDK's default chain: AWS_PROFILE, the environment's keys, an instance role),
+ * not the CLI's `--profile`. Read nothing, and only the local record and the `-c` decide: the switch on, no account
+ * (the CLI found no credentials: the synth says so), and any runner that is
+ * not the CDK CLI (`npx ts-node bin/…`, the unit tests, the audit's synth), as when an assembly synthesized that
+ * way is deployed later (`cdk deploy --app cdk.out`).
  *
  * The deployment's other shared stores (people, a Promote, the automations) are not split by it
  * (project_request_scope.py `SHARED_STORES_SPLIT`): a write to them from any workspace, default included, stays
  * refused.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import * as cdk from 'aws-cdk-lib';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
+import * as ssm from 'aws-cdk-lib/aws-ssm';
 import type { IConstruct } from 'constructs';
 import { z } from 'zod';
 
+import { dataProtectionOf } from './data-protection';
 import { validateDeploymentPrefix } from './naming';
 
 const CONTEXT_KEY = 'workspacesNative';
@@ -89,7 +104,8 @@ function contradiction(prefix: string | undefined, recorded: boolean): string {
 /** What a synth says when the switch is on from `-c` alone for `prefix`. */
 export function unrecordedNote(prefix: string | undefined): string {
   return `-c ${CONTEXT_KEY}=true is given on the command line only, for ${deploymentOf(prefix)}: record ` +
-    `"${CONTEXT_KEY}": {"${recordKey(prefix)}": true} in ${FILE} for this prefix, or a later deploy without the -c ` +
+    `"${CONTEXT_KEY}": {"${recordKey(prefix)}": true} in ${FILE} for this prefix, or a later CLI deploy without ` +
+    'the -c is refused (the deployed record says on), and a run that reads nothing (no account, not the CDK CLI) ' +
     'turns the projects seam off again.';
 }
 
@@ -137,4 +153,183 @@ class ProjectsResolveEnvAspect implements cdk.IAspect {
 export function applyWorkspacesNativeEnv(scope: IConstruct, on: boolean = workspacesNativeOf(scope)): void {
   if (!on) return;
   cdk.Aspects.of(scope).add(new ProjectsResolveEnvAspect());
+}
+
+// ── The deployed record, read from SSM ───────────────────────────────────────────────────────────────────────────
+
+/** The parameter's path, the prefix on its `voc` segment as `DeploymentNaming.prefixed` places it (as Radar's). */
+const PARAMETER_PATH = 'voc/projects/workspaces-native';
+/** The parameter's one value: the switch on. */
+export const DEPLOYED_ON = 'true';
+/** `/voc/projects/workspaces-native`, `/<prefix>-voc/projects/workspaces-native` on a prefixed deployment (SSM is
+ *  account- and region-scoped, so neither is in the name). */
+export function workspacesNativeParameterName(prefix: string | undefined): string {
+  return prefix === undefined ? `/${PARAMETER_PATH}` : `/${prefix}-${PARAMETER_PATH}`;
+}
+
+/** The CDK bootstrap's version parameter for `qualifier` (absent: the default), which every bootstrapped account and
+ *  region holds: its ARN names the account that answered a read. */
+export function bootstrapVersionParameterName(qualifier: unknown): string {
+  const named = typeof qualifier === 'string' && qualifier !== ''
+    ? qualifier : cdk.DefaultStackSynthesizer.DEFAULT_QUALIFIER;
+  return `/cdk-bootstrap/${named}/version`;
+}
+
+/** Whose answer a read is: the deployment's account; another account; or none confirmed, the bootstrap's version
+ *  parameter not there (`unbootstrapped`) or not readable (`unreadable`), and no account id on the credentials. */
+export type AnsweringAccount = 'deployment' | 'other' | 'unbootstrapped' | 'unreadable';
+
+/** What one read of the deployed record answered (lib/utils/deployed-record-read.ts reads it; a test passes its own):
+ *  the parameter's value, or none there, each with whose account answered; no usable credentials for the app's own
+ *  SDK; or the read's error, by cause: `denied` (access denied), `credentials` (the credentials refused or not
+ *  obtained: an expired or invalid token, a role assumption refused), `other` (throttling, the network). */
+export type DeployedRead =
+  | { readonly kind: 'value'; readonly value: string; readonly account: AnsweringAccount }
+  | { readonly kind: 'not-found'; readonly account: AnsweringAccount }
+  | { readonly kind: 'no-credentials' }
+  | { readonly kind: 'failed'; readonly error: string; readonly cause: 'denied' | 'credentials' | 'other' };
+
+/** One read: `parameterName` in `region`, compared with `account` (the deployment's), the bootstrap's version
+ *  parameter (`bootstrapParameterName`) naming the answering account when the record is not found. */
+export interface DeployedRecordRequest {
+  readonly parameterName: string;
+  readonly region: string;
+  readonly account: string;
+  readonly bootstrapParameterName: string;
+}
+
+/** Reads the deployed record with the app's own credentials. */
+export type DeployedRecordReader = (request: DeployedRecordRequest) => Promise<DeployedRead>;
+
+/** Where bin/ is synthesizing: the switch as decided, the deployment, its account (undefined when the CDK CLI found
+ *  none) and region, the bootstrap's qualifier context, and whether the CDK CLI runs it (`CDK_CLI_VERSION` set:
+ *  `cdk synth`, `diff`, `deploy`, `destroy`, `ls`, `bootstrap`). */
+export interface DeployedRecordCheck {
+  readonly on: boolean;
+  readonly prefix: string | undefined;
+  readonly account: string | undefined;
+  readonly region: string;
+  readonly bootstrapQualifier: unknown;
+  readonly viaCli: boolean;
+}
+
+/** How to point the app's own credentials at the deploying account (the CLI's `--profile` is not passed to it). */
+const SET_PROFILE = "set AWS_PROFILE to the deploying account's profile (the CDK CLI's --profile is not passed " +
+  'to the app), or export its credentials';
+
+function deployedContradiction(prefix: string | undefined, parameterName: string): string {
+  return `SSM parameter ${parameterName} records the projects' switch on for ${deploymentOf(prefix)}, deployed ` +
+    'with -c workspacesNative=true, but this synth has it off: its projects live in workspaces, and with the switch ' +
+    `off the API would serve the deployment's empty rows. Keep it on: deploy with -c ${CONTEXT_KEY}=true and record ` +
+    `"${CONTEXT_KEY}": {"${recordKey(prefix)}": true} in ${FILE}. To turn it off on purpose (docs/deployment.md), ` +
+    `delete the parameter first (aws ssm delete-parameter --name ${parameterName}).`;
+}
+
+function readRefusal(prefix: string | undefined, parameterName: string, what: string, remedy: string): string {
+  return `The read of SSM parameter ${parameterName}, the projects' switch as deployed for ${deploymentOf(prefix)}, ` +
+    `${what}. A synth with the switch off reads it to refuse turning a deployment born on workspaces off, so it ` +
+    `stops here: ${remedy}, then synthesize again.`;
+}
+
+function unreadNote(prefix: string | undefined, parameterName: string, why: string): string {
+  return `SSM parameter ${parameterName}, the projects' switch as deployed for ${deploymentOf(prefix)}, is ` +
+    `UNKNOWN to this synth: ${why}. Only ${FILE}'s record guards it.`;
+}
+
+/**
+ * The verdict on one read for the deployment with `prefix`, the switch off. Throws (the synth stops) for: `"true"`
+ * (the deployment was born on workspaces); any other value; an answer from another account than the deployment's;
+ * a "not found" from an account nothing confirms as the deployment's; no usable credentials for the app while the
+ * CLI has the deployment's account; a failed read (closed: an unknown answer is never taken for "not deployed").
+ * Only the deployment's own "not found" passes.
+ */
+function judgeDeployedRead(read: DeployedRead, prefix: string | undefined): void {
+  const parameterName = workspacesNativeParameterName(prefix);
+  if (read.kind === 'no-credentials') {
+    throw new Error(readRefusal(prefix, parameterName, "could not run: the app's own AWS SDK found no usable " +
+      'credentials (none, an expired SSO session, an MFA profile it cannot prompt for, a failed instance metadata ' +
+      "read), while the CDK CLI has the deployment's account", SET_PROFILE));
+  }
+  if (read.kind === 'failed') {
+    const remedies = {
+      denied: `either the app's credentials are another account's (${SET_PROFILE}), or they lack ssm:GetParameter ` +
+        'on it (grant it)',
+      credentials: `the app's own credentials were refused or could not be obtained: refresh them, or ${SET_PROFILE}`,
+      other: 'give the credentials ssm:GetParameter on it, or retry once the error has passed',
+    };
+    const remedy = remedies[read.cause];
+    throw new Error(readRefusal(prefix, parameterName, `failed: ${read.error}`, remedy));
+  }
+  if (read.account === 'other') {
+    throw new Error(readRefusal(prefix, parameterName, "was answered by another account than the deployment's (the " +
+      "app's own credentials are not the deploying account's)", SET_PROFILE));
+  }
+  if (read.kind === 'not-found') {
+    // Unconfirmed is refused too (decided by voc-mp-e under the owner's standing word, 2026-12-05): a deploy, diff or
+    // synth with the default synthesizer needs the target account bootstrapped, so the deploying account's own
+    // credentials find the bootstrap's version parameter and its ARN; "not found" from an account nothing names
+    // could be another account's, with the deploy going ahead against the deployment's. The first bootstrap, before
+    // that parameter exists, does not come here: npm run cdk:bootstrap runs the CLI without the app (`--app=`).
+    if (read.account === 'deployment') return;
+    if (read.account === 'unbootstrapped') {
+      throw new Error(readRefusal(prefix, parameterName, 'found nothing, and nothing confirms the answering ' +
+        "account as the deployment's: the CDK bootstrap's version parameter is not there either", 'this account ' +
+        'and region are ' +
+        "not bootstrapped, or the app's credentials are another account's: bootstrap with npm run cdk:bootstrap " +
+        "(which does not synthesize the app), or set AWS_PROFILE to the deployment's account's profile (the CDK " +
+        "CLI's --profile is not passed to the app)"));
+    }
+    throw new Error(readRefusal(prefix, parameterName, "found nothing, but the answering account could not be " +
+      "confirmed as the deployment's (the CDK bootstrap's version parameter was not readable, and the credentials " +
+      "carry no account id)", "set AWS_PROFILE to the deployment's account's profile (the CDK CLI's --profile is not " +
+      'passed to the app), grant the credentials ssm:GetParameter on /cdk-bootstrap/* and on the parameter, or put ' +
+      'the bootstrap qualifier in context (@aws-cdk/core:bootstrapQualifier)'));
+  }
+  if (read.value === DEPLOYED_ON) throw new Error(deployedContradiction(prefix, parameterName));
+  throw new Error(`Invalid SSM parameter ${parameterName}: ${JSON.stringify(read.value)}. It holds ` +
+    `"${DEPLOYED_ON}" only, the projects' switch on; to turn the switch off on purpose, delete the parameter ` +
+    '(docs/deployment.md).');
+}
+
+/**
+ * bin/'s one asynchronous step, after every stack is built and before the assembly is written (it changes no
+ * template, it can only refuse): with the switch off and the CDK CLI running the app, `read` the deployed record in
+ * the deployment's account and judge it. With the switch on, or outside the CLI (the unit tests, the audit's synth,
+ * `npx ts-node bin/…`: nothing calls AWS), nothing is read and the local record and the `-c` decide alone; with no
+ * account (the CLI found no credentials) nothing is read either, and the note says so. Resolves to what to print.
+ */
+export async function checkDeployedRecord(check: DeployedRecordCheck,
+  read: DeployedRecordReader): Promise<string | undefined> {
+  if (check.on || !check.viaCli) return undefined;
+  const parameterName = workspacesNativeParameterName(check.prefix);
+  if (check.account === undefined) {
+    return unreadNote(check.prefix, parameterName, 'it was not read, the CDK CLI having found no account (no ' +
+      'credentials)');
+  }
+  judgeDeployedRead(await read({ parameterName, region: check.region, account: check.account,
+    bootstrapParameterName: bootstrapVersionParameterName(check.bootstrapQualifier) }), check.prefix);
+  return undefined;
+}
+
+/**
+ * The switch's deployed record, written in `stack` (bin/: VocCoreStack, which holds the tables and is always
+ * deployed) while the switch is `on`, for the deployment with `prefix`: `"true"`, its removal policy the tables'
+ * (`protectData`: kept on a stack delete that keeps them). Nothing with the switch off.
+ */
+export function writeDeployedRecord(stack: cdk.Stack, prefix: string | undefined, on: boolean): void {
+  if (!on) return;
+  new ssm.StringParameter(stack, 'WorkspacesNativeRecord', {
+    parameterName: workspacesNativeParameterName(prefix),
+    stringValue: DEPLOYED_ON,
+    description: "The projects' switch (workspacesNative) is on for this deployment: its projects live in " +
+      'workspaces. Delete only to turn the switch off on purpose (docs/deployment.md).',
+  }).applyRemovalPolicy(dataProtectionOf(stack).removalPolicy);
+}
+
+/** On a refused synth: the assembly's manifest in `outdir` (`CDK_OUTDIR`, set by the CDK CLI), removed if a
+ *  previous synth left one, so a later `cdk deploy --app cdk.out` finds no assembly to deploy. Only that file, and
+ *  nothing without an outdir; the rest of a stale cdk.out stays (without its manifest it is no assembly). */
+export function dropStaleManifest(outdir: string | undefined): void {
+  if (outdir === undefined || outdir === '') return;
+  rmSync(join(outdir, 'manifest.json'), { force: true });
 }

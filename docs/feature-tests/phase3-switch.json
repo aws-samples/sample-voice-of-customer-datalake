@@ -21191,6 +21191,143 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.326.00",
+      "aliases": [
+        "7.326.0"
+      ],
+      "title": "3h-S12a-2a's follow-up, the switch's deployed record: with the projects' switch on, VocCoreStack writes an SSM parameter, and a synth with the switch off that the CDK CLI runs reads it directly, in t…",
+      "source": {
+        "changelog": "7.326.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/app-workspaces-native.test.ts",
+          "name": "workspacesNative=true > writes the deployed record in VocCoreStack alone, kept on a stack delete as the tables are",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d57a56673a1485c2262230f2039e78a7bda6d0ce9ef4e1ec4ee06fad95cb2eb7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/app-workspaces-native.test.ts",
+          "name": "the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails the synth of a fresh checkout (no record, no -c) whose read finds the switch deployed on",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d57a56673a1485c2262230f2039e78a7bda6d0ce9ef4e1ec4ee06fad95cb2eb7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/app-workspaces-native.test.ts",
+          "name": "the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails a prefixed deployment's -c workspacesNative=false whose own parameter says on",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d57a56673a1485c2262230f2039e78a7bda6d0ce9ef4e1ec4ee06fad95cb2eb7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/app-workspaces-native.test.ts",
+          "name": "the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails the synth when the parameter holds anything but \"true\", naming it",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d57a56673a1485c2262230f2039e78a7bda6d0ce9ef4e1ec4ee06fad95cb2eb7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/app-workspaces-native.test.ts",
+          "name": "the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails the synth closed when the read fails, naming ssm:GetParameter",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d57a56673a1485c2262230f2039e78a7bda6d0ce9ef4e1ec4ee06fad95cb2eb7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/app-workspaces-native.test.ts",
+          "name": "the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails the synth when another account than the deployment's answers not found",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d57a56673a1485c2262230f2039e78a7bda6d0ce9ef4e1ec4ee06fad95cb2eb7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/app-workspaces-native.test.ts",
+          "name": "the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails the synth when nothing confirms the answering account as the deployment's",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d57a56673a1485c2262230f2039e78a7bda6d0ce9ef4e1ec4ee06fad95cb2eb7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/app-workspaces-native.test.ts",
+          "name": "the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails the synth closed when the app finds no usable credentials while the CLI has the account",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d57a56673a1485c2262230f2039e78a7bda6d0ce9ef4e1ec4ee06fad95cb2eb7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/utils/deploy-scripts.test.ts",
+          "name": "the bootstrap script > bootstraps without the app, in the account and region of the credentials",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "693ac44d1e5f6301f794b119ec4cafcaee8bc518e79bfcb33d10f77e23d6eea2",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/app-deployed-record-refusal.test.ts",
+          "name": "a refused synth > leaves no manifest in its output directory, a stale one removed",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f6c2b714e35806bd2eb0eb3a91b40a658f3d3101357b434c7ad9ecc30048981f",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

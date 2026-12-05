@@ -1,6 +1,6 @@
 {
   "name": "voc-datalake",
-  "version": "7.325.0",
+  "version": "7.326.0",
   "description": "Voice of the Customer Data Lake - AWS CDK Infrastructure",
   "scripts": {
     "build": "tsc",
@@ -40,6 +40,7 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@aws-sdk/client-ssm": "3.1179.0",
     "aws-cdk-lib": "2.278.0",
     "cdk-nag": "3.1.0",
     "constructs": "10.8.1",

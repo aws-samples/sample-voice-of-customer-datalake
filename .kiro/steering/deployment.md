@@ -356,10 +356,11 @@ jobs:
 
 ### CDK Bootstrap
 
-If deploying to a new AWS account/region:
+If deploying to a new AWS account/region (it bootstraps the account and region of your credentials without
+synthesizing the app; add `-- aws://unknown-account/us-east-1` for web search from another region):
 
 ```bash
-cdk bootstrap aws://ACCOUNT_ID/REGION
+npm run cdk:bootstrap
 ```
 
 ### Stack Stuck in UPDATE_ROLLBACK

@@ -13,12 +13,38 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import * as cxapi from 'aws-cdk-lib/cx-api';
 import { z } from 'zod';
 
 import { isRecord } from './guards';
 import type { NameInventory } from './name-inventory';
 import { byCodeUnit } from '../utils/compare';
 import { WORKSPACE_HARD_DELETE_CONTEXT } from '../utils/workspace-hard-delete';
+
+/** The fake read's answer (fake-deployed-record-read.ts parses it), the shape of lib/utils/workspaces-native.ts
+ *  `DeployedRead`, written out here so this file imports nothing the read adds (it loads on code without it). */
+type FakeAnswer =
+  | { readonly kind: 'value'; readonly value: string; readonly account: FakeAccount }
+  | { readonly kind: 'not-found'; readonly account: FakeAccount }
+  | { readonly kind: 'no-credentials' }
+  | { readonly kind: 'failed'; readonly error: string; readonly cause: 'denied' | 'credentials' | 'other' };
+type FakeAccount = 'deployment' | 'other' | 'unbootstrapped' | 'unreadable';
+
+/** The fake: `answer` for a read of `parameterName`, the deployment's own "not found" for any other name. */
+export interface FakeDeployedRead {
+  readonly parameterName: string;
+  readonly answer: FakeAnswer;
+}
+
+/** Where the fake's answer travels to the preload (fake-deployed-record-read.ts reads the same name). */
+const FAKE_DEPLOYED_READ_ENV = 'VOC_FAKE_DEPLOYED_READ';
+/** The AWS credential variables a fake synth runs without. */
+const AWS_CREDENTIAL_ENV = ['AWS_PROFILE', 'AWS_DEFAULT_PROFILE', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY',
+  'AWS_SESSION_TOKEN'];
+/** What the CDK CLI sets in the app's environment; bin/ reads SSM only under it. */
+const { CLI_VERSION_ENV } = cxapi;
+/** The preload that answers the deployed record's read with the fake (`SynthOptions.deployedRead`). */
+const FAKE_DEPLOYED_READ_PRELOAD = join(__dirname, 'fake-deployed-record-read.ts');
 
 const PROJECT_ROOT = join(__dirname, '..', '..');
 
@@ -316,6 +342,10 @@ export function cleanupAssemblyDirs(): void {
 /** How {@link synthApp} builds the app beyond its context (the test harness's own options; bin/ takes none). */
 export interface SynthOptions {
   readonly buildWorkspaceHardDelete?: boolean;
+  /** Synthesize as the CDK CLI would (`CDK_CLI_VERSION` set), the deployed record's read answered by this fake
+   *  (fake-deployed-record-read.ts, preloaded): `answer` for `parameterName`, not found for any other. Without it the
+   *  synth runs outside the CLI, so bin/ reads nothing and no test calls AWS. */
+  readonly deployedRead?: FakeDeployedRead;
 }
 
 /** The suites that pin the hard delete's job and grants: the app with `-c workspaceHardDelete=true`
@@ -336,6 +366,15 @@ export function synthApp(context: Record<string, unknown> = {}, region: string =
   const outdir = createAssemblyDir('voc-synth-');
   const entry = join(PROJECT_ROOT, 'bin', 'voc-datalake.ts');
   const synthContext = options.buildWorkspaceHardDelete ? { ...context, [WORKSPACE_HARD_DELETE_CONTEXT]: true } : context;
+  // Never the CLI's marker from the calling shell: only a fake read makes this synth one the CLI runs. With a fake,
+  // the AWS credential variables are dropped too (profile files and an instance role are not hidden: the fake
+  // answers every name, so nothing reaches them).
+  const dropped = options.deployedRead === undefined ? [CLI_VERSION_ENV] : [CLI_VERSION_ENV, ...AWS_CREDENTIAL_ENV];
+  const callerEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !dropped.includes(name)));
+  const fake = options.deployedRead === undefined ? {} : {
+    [CLI_VERSION_ENV]: 'synth-app', [FAKE_DEPLOYED_READ_ENV]: JSON.stringify(options.deployedRead),
+  };
+  const preload = options.deployedRead === undefined ? [] : ['-r', FAKE_DEPLOYED_READ_PRELOAD];
   try {
     // `ts-node/register` is a documented entry point; `ts-node/dist/bin` is
     // ts-node's internal file layout, and a minor release that reorganizes
@@ -344,13 +383,14 @@ export function synthApp(context: Record<string, unknown> = {}, region: string =
     // form of the `--prefer-ts-exts` flag the bin shim used to take.
     execFileSync(
       process.execPath,
-      ['-r', require.resolve('ts-node/register'), entry],
+      ['-r', require.resolve('ts-node/register'), ...preload, entry],
       {
         cwd: PROJECT_ROOT,
         encoding: 'utf8',
         stdio: 'pipe',
         env: {
-          ...process.env,
+          ...callerEnv,
+          ...fake,
           TS_NODE_PREFER_TS_EXTS: 'true',
           CDK_OUTDIR: outdir,
           CDK_DEFAULT_ACCOUNT: SYNTH_ACCOUNT,

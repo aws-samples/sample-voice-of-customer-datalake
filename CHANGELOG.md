@@ -18,6 +18,208 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.326.00] - 2026-12-05
+
+3h-S12a-2a's follow-up, the switch's deployed record: with the projects' switch on, VocCoreStack writes an SSM
+parameter, and a synth with the switch off that the CDK CLI runs reads it directly, in the deployment's own account,
+and stops with no assembly written when it says on, so a checkout that lost the local record (a fresh clone, a branch
+switch, `cdk context --clear`) no longer turns a born deployment's seam off silently. A synth that cannot read it is
+still guarded by the local record alone, and says so (below).
+
+### Added
+
+- **`@aws-sdk/client-ssm` 3.1179.0** (published 2026-11-27T19:50Z, the newest stable release past the 7-day cooldown;
+  Apache-2.0; **approved by the owner on 2026-12-05**), pinned exactly in `voc-datalake/package.json`'s
+  `dependencies`, beside `aws-cdk-lib`: `bin/` imports it when the app runs, so it is a runtime dependency of the CDK
+  app, and knip's production pass (`scripts/knip-production.mjs`) would flag it under `devDependencies`. The same major
+  as the stream Lambda's clients (3.1162.0, its own lockfile). Listed in docs/dependencies.md's exact pins.
+- **`voc-datalake/package-lock.json`**: 23 packages added (510 to 533), none removed: the client, 14 more
+  `@aws-sdk/*`, `@aws/lambda-invoke-store`, six `@smithy/*` and `bowser`, all Apache-2.0 but `bowser` (MIT, already a
+  reviewed exception); no `@aws-sdk/*` or `@smithy/*` was in that lockfile to reuse. One existing entry changes:
+  `tslib` is no longer `dev` (the SDK needs it at runtime). Resolved with `npm install --save-exact --ignore-scripts
+  --before=2026-11-28T00:00:00Z`, so every added package is past the cooldown too (the newest, the client, 2026-11-27;
+  a bare install took 18 transitive releases of 2026-12-04). No Node 24 was on the build machine, and its Node 22 npm
+  dropped the tip's 26 `libc` fields, so the lockfile is the tip's with exactly those changes (the 23 entries as npm
+  wrote them, in its order, and tslib's flag); a `npm install` on Node 24 should leave it unchanged. `npm audit` of
+  the lockfile: no new advisory (the tip's three, aws-cdk-lib and minimatch low, cross-spawn critical in development,
+  are unchanged).
+
+### Changed
+
+- **The deployed record** (`lib/utils/workspaces-native.ts` `writeDeployedRecord`, `checkDeployedRecord`,
+  `workspacesNativeParameterName`, `bootstrapVersionParameterName`, `DEPLOYED_ON`; `lib/utils/deployed-record-read.ts`
+  `readDeployedRecord`, `deployedRecordReader`; `bin/voc-datalake.ts`):
+  - **Its name and value**: `/voc/projects/workspaces-native`, `/<prefix>-voc/projects/workspaces-native` on a
+    prefixed deployment (the prefix on the `voc` segment, as `DeploymentNaming.prefixed` and Radar's
+    `/[<prefix>-]voc/radar/exa-api-key` place it; SSM is account- and region-scoped, so neither is in the name), a
+    String parameter, standard tier (no charge), holding `"true"` only. Written only while the switch is on; nothing
+    with it off, so the default templates do not move (`lib/test-support/baseline.json` unchanged).
+  - **Its owner**: VocCoreStack, the app-region stack that holds the tables and is always deployed (the us-east-1
+    VocWebSearchStack, when there is one, may deploy before it), with the tables' removal policy (`protectData`,
+    `lib/utils/data-protection.ts`): `RetainExceptOnCreate` by default, so neither a stack delete that keeps the tables
+    nor a deploy that drops the resource from the template deletes it; with `-c protectData=false` it goes with the
+    tables.
+  - **The read** (in place of the CDK context lookup of the earlier draft): bin/ builds every stack as before, then,
+    with the switch off and the CDK CLI running it (`cxapi.CLI_VERSION_ENV` set), calls SSM `GetParameter` with the
+    app's own credentials (the SDK's default chain; never the CLI's `--profile`, which the CLI does not pass to the
+    app) in the app region, 3 s to connect and 5 s per attempt, three attempts. The App no longer auto-synthesizes
+    (`new cdk.App({ autoSynth: false })`): the assembly is written only by the `app.synth()` after the read passes,
+    and a refusal writes none and removes `<CDK_OUTDIR>/manifest.json` (that file only, and only with `CDK_OUTDIR`
+    set; `dropStaleManifest`), since the CLI never clears `cdk.out`: a later `cdk deploy --app cdk.out` then finds no
+    assembly, though the rest of an old `cdk.out` stays. Nothing is cached and nothing is written to
+    `cdk.context.json`.
+  - **Whose account answered**: "not found" means something only from the deployment's own account
+    (`CDK_DEFAULT_ACCOUNT`). ARNs first, since they name the account that answered: the found parameter's, else the
+    CDK bootstrap's version parameter's (`/cdk-bootstrap/<qualifier>/version`, `@aws-cdk/core:bootstrapQualifier` or
+    `DefaultStackSynthesizer.DEFAULT_QUALIFIER`), which every bootstrapped account and region holds; only when no ARN
+    names one and the bootstrap's parameter could not be read, the account id the credentials carry (SSO, an assumed
+    role, `AWS_ACCOUNT_ID`). A missing bootstrap parameter means the answering account is not bootstrapped, whatever
+    the credentials claim, so a stray `AWS_ACCOUNT_ID` beside another account's keys cannot make that account's "not
+    found" count where the parameter is absent; where it is unreadable, it can (below). STS GetCallerIdentity would
+    need `@aws-sdk/client-sts` (the `@aws-sdk/nested-clients` STS has no GetCallerIdentity), so it is not used.
+  - **The answers** (`DeployedRead`, judged in `checkDeployedRecord`; no account id or ARN in any words): `"true"`
+    fails the synth, naming the parameter, how to keep it on and how to turn it off on purpose; any other value fails
+    it, naming the parameter; an answer from another account fails it, telling the operator to set `AWS_PROFILE`; no
+    usable credentials for the app (`CredentialsProviderError`: none, an expired SSO session, an MFA profile it cannot
+    prompt for, a failed instance metadata read) while the CLI has the deployment's account fails it the same way
+    (trust over convenience); a failed read fails it closed, by cause: a denial names both remedies (`AWS_PROFILE` for
+    the right account, or `ssm:GetParameter`), credentials refused or not obtained (an expired or invalid token, a
+    role assumption refused) say to refresh them or set `AWS_PROFILE`, anything else (throttling, the network) to
+    grant `ssm:GetParameter` or retry; the deployment's own "not found" goes
+    ahead; a "not found" whose account cannot be confirmed fails it too (decided below).
+  - **What reads nothing**: the switch on; a CLI synth with no account (no credentials: the synth says so, UNKNOWN);
+    and any runner that is not the CDK CLI (`npx ts-node bin/voc-datalake.ts`, the unit tests, the whole-app tests
+    without a fake, `scripts/audit/py_assembly.py`), by design, so a direct run of bin/ never reaches AWS.
+  - **The seam**: `deployedRecordReader.read` in `lib/utils/deployed-record-read.ts`, which bin/ calls through the
+    object; `lib/test-support/fake-deployed-record-read.ts`, preloaded by `synth-app.ts` (`SynthOptions.deployedRead`,
+    with `CDK_CLI_VERSION` set) and never by a deploy, answers it without AWS. `synthApp` without a fake drops a
+    `CDK_CLI_VERSION` inherited from the calling shell, so it never reads.
+- **Decided: an unconfirmed answer is refused too** (by voc-mp-e under the owner's standing word to decide on
+  recommendations without blocking, 2026-12-05; no STS, no new dependency). Left as UNKNOWN, it was a real turn-off
+  path: `cdk deploy --profile prod` from a fresh clone, the app's own SDK finding static keys of another account D (no
+  account id carried) not bootstrapped in the region, read "not found" in D, confirmed nothing, and the deploy went
+  ahead against prod (the stacks target `CDK_DEFAULT_ACCOUNT`, and the CLI assumes prod's bootstrap roles with its own
+  credentials). The reason it costs little: this repo's stacks use CDK v2's default synthesizer
+  (`DefaultStackSynthesizer`: no stack sets one, and no `@aws-cdk/core:bootstrapQualifier` is in cdk.json), with which
+  a deploy, diff or synth needs the target account bootstrapped, so the deploying account's own credentials find
+  `/cdk-bootstrap/<qualifier>/version` and its ARN confirms them. That premise does not hold for the first `cdk
+  bootstrap`, which synthesizes the app whenever it has one (aws-cdk 2.1149 `cdk-toolkit.js`, `defineEnvironments`:
+  `if (this.props.cloudExecutable.hasApp)`) before the parameter exists, so a new account's bootstrap with plain
+  IAM-user keys would be refused: the root `cdk:bootstrap` script therefore runs `cdk bootstrap --app=
+  aws://unknown-account/unknown-region` (an empty `--app` overrides cdk.json's: `hasApp` is `!!settings.get(['app'])`,
+  and settings merge any defined value, an empty string included; with no app an explicit environment is required, and
+  `unknown-account`/`unknown-region` resolve to the credentials' own, `SdkProvider.resolveEnvironment`). More
+  environments go after `--`, as `aws://unknown-account/us-east-1` for web search, which the app-driven bootstrap used
+  to add by itself. It falls only on deployers whose credentials cannot read that parameter (the record needs
+  `ssm:GetParameter` anyway), who use a qualifier missing from context, or a legacy synthesizer. The refusal says how,
+  by what was seen: the bootstrap's parameter not there (this account and region not bootstrapped, or another
+  account's credentials): bootstrap with `npm run cdk:bootstrap`, or set `AWS_PROFILE`; not readable: set
+  `AWS_PROFILE` to the deployment's account, grant `ssm:GetParameter` on `/cdk-bootstrap/*` and the record, or put the
+  qualifier in context. "No account" (`CDK_DEFAULT_ACCOUNT` unset) and a runner that is not the CDK CLI stay UNKNOWN,
+  with the note.
+- **Removed from the earlier draft**: `valueFromLookup` and the cached-context reading, the first-deploy "reset the
+  key" note, and `lib/cdk-context.test.ts`'s allowance for the lookup's key (the file is the tip's again: nothing
+  writes such a key now).
+- **The precedence.** The local record and the `-c` decide the switch as in 3h-S12a-2a (`workspacesNativeSwitch`,
+  unchanged); the read never turns it on, it only refuses. The local record stays, as the second guard: it refuses a
+  contradicting `-c` with no AWS call, and it is the only guard where nothing is read.
+- `docs/deployment.md` (the flag's row, "Production: protectData", a redeploy after a protected teardown),
+  `docs/multi-workspace.md` (the S12 row) and `docs/dependencies.md` (the pin) say so.
+
+### Tests
+
+- Red on 3h-S12a-2a's product code (with this change's tests and `lib/test-support/`, which imports nothing the read
+  adds; its preload does nothing where the reader module is missing) at their own assertions:
+  - `lib/app-workspaces-native.test.ts`: `workspacesNative=true > writes the deployed record in VocCoreStack alone,
+    kept on a stack delete as the tables are` (no parameter on the base), and seven of `the deployed record read back
+    by bin/ as the CDK CLI runs it (a fake read)`: a fresh checkout whose read says on, a prefixed
+    `-c workspacesNative=false` whose own parameter says on, a value other than `"true"`, a failed read, another
+    account's "not found", an unconfirmed "not found", and no usable credentials (each synthesizes on the base);
+  - `lib/app-deployed-record-refusal.test.ts` `a refused synth > leaves no manifest in its output directory, a stale
+    one removed` (no refusal on the base). It is red on the earlier direct-read draft (e9fd49fe…) too, at its manifest
+    assertion: that draft refused, then wrote the assembly on `beforeExit`.
+- Pins, green before and after: the deployment's own "not found" goes ahead, and the switch-on synth goes ahead with
+  a read that would fail (nothing is read); `lib/app-baseline.test.ts` (the default synth byte-identical, zero
+  warnings, nothing read).
+- Red on the base before an assertion (the missing modules and exports), so not registered: the eleven cases of
+  `lib/utils/workspaces-native.test.ts` `the switch's deployed record, read from SSM` and the nine of
+  `lib/utils/deployed-record-read.test.ts` (an unbootstrapped answering account told from an unreadable bootstrap
+  parameter; through a fake client: the value with its ARN's account, "not found" confirmed by the bootstrap
+  parameter's ARN or else the carried account id, a stray carried id never over an ARN, unconfirmed, no credentials
+  and a refused role assumption, each failure cause with no ARN or account id in the words, an access key id masked;
+  and the real SSM adapter, `ssmParameterClient`, through a canned request handler and fixed credentials: the value
+  and ARN, `ParameterNotFound` by `instanceof`, the credentials' account id, end to end).
+- 3h-S12a-2a's tests are unchanged: the decision they pin is not changed, only guarded after.
+- Pin, green on the carried tree with and without this change: `lib/app-workspaces-native.test.ts` `the switch
+  recorded in cdk.context.json, with no -c` (on and off): the app synthesized with the per-prefix record and no `-c`,
+  VocCoreStack's `Custom::RetentionDefaultsBorn` seed (7.310.00, M0c) and every Lambda's `PROJECTS_RESOLVE` following
+  the one recorded decision. Red with 7.310.00's bin/ landing fix reverted in a scratch tree (VocCoreStack's switch
+  read again from the raw context: the synth throws `Invalid -c workspacesNative={"(no prefix)":true}`), the gap that
+  let that bug through.
+- `voc-datalake/knip.jsonc` lists `lib/test-support/fake-deployed-record-read.ts` as a (test-only) entry: synth-app.ts
+  preloads it by path (`node -r`), so nothing imports it.
+- `lib/utils/deploy-scripts.test.ts` pins the root `cdk:bootstrap` script's `--app=` and its
+  `aws://unknown-account/unknown-region` (red on the base, whose script runs with the app).
+- `scripts/audit/py_assembly.py`'s child synth now drops `CDK_CLI_VERSION` as `synthApp` does, and
+  `lib/nag-suppressions.test.ts` stubs it unset around its in-process import of bin/, so neither ever reads.
+  `synthApp` with a fake drops the AWS credential variables, and the preload fails loudly when bin/ imports a reader
+  module that is missing (on code without the read it still does nothing).
+
+### Upgrade notes
+
+- **Every CLI synth with the switch off now reads the parameter**, on every deployment, including those that never use
+  the switch: `cdk synth`, `diff`, `deploy`, `destroy`, `cdk ls`, `npm run cdk:nag` (`cdk synth --quiet`), a `cdk
+  bootstrap` run with the app (not `npm run cdk:bootstrap`, which runs without it), and `npm run
+  generate:workshop-artifacts` (`npx cdk synth --all`). The app's credentials need `ssm:GetParameter` on
+  `/[<prefix>-]voc/projects/workspaces-native` and on the bootstrap's `/cdk-bootstrap/<qualifier>/version` (a
+  restricted CI role may lack them). A failed read of the switch's parameter fails the synth, naming the parameter and
+  the permission; a denied read of the bootstrap's parameter leaves the answering account confirmed only by the
+  account id the credentials carry (SSO, an assumed role, `AWS_ACCOUNT_ID`): with none it fails the synth, naming
+  `/cdk-bootstrap/*`; with one that matches, "not found" goes ahead (see Open).
+- **The app's own credentials must be the deploying account's**: with `cdk --profile` alone the app reads with the
+  SDK's default chain, so a `[default]` profile or environment keys for another account now fail the synth (they used
+  to be read silently), and an app with no usable credentials fails it too. Deploy with `AWS_PROFILE` set to the
+  deploying account's profile, or export its credentials.
+- A deployment already deployed with `-c workspacesNative=true` (b-): its next deploy with the switch on writes the
+  parameter. From then on a CLI synth without its record, in a CI checkout too, fails instead of turning the seam off:
+  give the `-c` there, and to `cdk destroy` too.
+- After a protected teardown of a born deployment the parameter stays: a redeploy with the switch on fails on its
+  fixed name ("already exists") and one with it off is refused; delete it with the tables, or use a new prefix.
+- `npm run cdk:bootstrap` now bootstraps the account and region of your credentials without the app, and so no longer
+  adds us-east-1 by itself for web search: a deployment in another region runs `npm run cdk:bootstrap --
+  aws://unknown-account/us-east-1` once (the step the docs already named).
+- A deployment with the switch off: no template change.
+
+### Open items
+
+- **Closed by the direct read** (both open in the lookup draft): the stale cached "not deployed" (nothing is cached),
+  and the lookup's cache dirtying every operator's `cdk.context.json` (nothing writes it).
+- **Still open, the local record the only guard**: a CLI synth with no account (no credentials: the synth says
+  UNKNOWN); a "not found" confirmed only by the account id the credentials carry, when the bootstrap's parameter could
+  not be read (a stray `AWS_ACCOUNT_ID` naming the deployment's account beside another account's keys, with that read
+  denied); and any runner that is not the CDK CLI (`npx ts-node bin/…`), including an assembly synthesized that way
+  and deployed later (`cdk deploy --app cdk.out`): it reads nothing, by design, and says nothing.
+- `scripts/audit/py_assembly.py` `_base_context` mirrors `baseContext()` but does not drop `workspacesNative` as
+  3h-S12a-2a's does (that slice's gap, harmless while no record is committed).
+- The slice's id is left to the coordinator (written here as 3h-S12a-2a's follow-up).
+
+**What it is not:** no change to the switch's decision (3h-S12a-2a's `workspacesNativeSwitch`), no runtime read of the
+parameter (the Lambdas keep reading `PROJECTS_RESOLVE`), no automatic turn-on from the read, no way to turn the switch
+off by deploy alone through the CLI, no web app or agent change.
+
+Tenets touched: 1 (a born deployment's projects stay where they are kept: a CLI synth that has lost the record no longer
+serves the deployment's empty rows over them), 6 (the switch is a recorded fact of the deployed service, read back like
+a service's setting); D8 (each workspace stays its own boundary across checkouts). The tenet check: Trust holds within
+its stated limits (a contradiction, a bad value, another account's answer, unusable credentials and a failed read fail
+closed, with no assembly written; "not found" counts only from the deployment's own account; an unread or unconfirmed
+record is never read as on or off, and the synth says so; turning off is an explicit, documented operator act; nothing
+is deleted; the unguarded paths are written down above); Scale holds (one parameter per deployment, one or two
+GetParameter calls per CLI synth with the switch off; no route, table or hot key touched; no standing cost); One suite:
+not touched (no UI, agent or store change).
+  `ssm.StringParameter.valueFromLookup`), but that is not built here: a follow-up (built: 3h-S12a-2a's follow-up,
+  above, a direct SSM read in place of the lookup, which guards a CLI synth with the switch off and says what it
+  still does not guard).
+
 ## [7.325.00] - 2026-12-05
 
 The workspace's hard delete deletes its projects' voice session rows (7.295.00's Open: "the workspace delete leaves its

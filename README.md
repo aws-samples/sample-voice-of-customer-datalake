@@ -109,14 +109,14 @@ cd voc-datalake && python3 -m venv .venv && .venv/bin/pip install -r requirement
 # Build Lambda layers (Docker; Finch users: CDK_DOCKER=finch npm run build:layers)
 npm run build:layers
 
-# Bootstrap CDK (first time per account and region)
+# Bootstrap CDK (first time per account and region; it does not synthesize the app)
 npm run cdk:bootstrap
 
 # Run the quality checks, then deploy every stack and the frontend
 npm run deploy:all
 ```
 
-Web search deploys a stack to us-east-1, so a deployment in another region also needs `cdk bootstrap aws://<account>/us-east-1` (or `-c enableWebSearch=false`). Before the first deploy, file Anthropic's use-case form in the Bedrock console if your account has not done so. The [Deployment Guide](docs/deployment.md) covers both, and the settings for production.
+Web search deploys a stack to us-east-1, so a deployment in another region also needs `npm run cdk:bootstrap -- aws://unknown-account/us-east-1` (or `-c enableWebSearch=false`). Before the first deploy, file Anthropic's use-case form in the Bedrock console if your account has not done so. The [Deployment Guide](docs/deployment.md) covers both, and the settings for production.
 
 > **Upgrading an existing deployment (7.93.00, the review registries' backfill):** an erasure by email needs the backfill's marker. A new deployment writes it on its first deploy. An existing one runs the backfill from `voc-datalake/` (`.venv/bin/python scripts/projects/backfill_review_registries.py` is a dry run: its last line says whether the marker is there and complete; add `--apply` to write it):
 >

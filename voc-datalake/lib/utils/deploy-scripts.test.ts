@@ -430,3 +430,15 @@ describe('runtime config.json keys', () => {
     expect(block).not.toMatch(/\bexit\b/);
   });
 });
+
+// The bootstrap runs without the app (3h-S12a-2a's follow-up): with one, `cdk bootstrap` synthesizes it, and a synth
+// with the projects' switch off reads the switch's deployed record and refuses an account not bootstrapped yet, so a
+// new account's first bootstrap would be refused. `--app=` (empty) overrides cdk.json's app; with no app an explicit
+// environment is needed, and `unknown-account` / `unknown-region` resolve to the credentials' own.
+describe('the bootstrap script', () => {
+  it('bootstraps without the app, in the account and region of the credentials', () => {
+    const pkg = PackageScriptsSchema.parse(JSON.parse(readFileSync(join(PROJECT_ROOT, '..', 'package.json'), 'utf8')));
+    expect((pkg.scripts?.['cdk:bootstrap'] ?? '').split(/\s+/))
+      .toStrictEqual(expect.arrayContaining(['bootstrap', '--app=', 'aws://unknown-account/unknown-region']));
+  });
+});

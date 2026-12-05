@@ -1,6 +1,6 @@
 {
   "name": "voice-of-customer-datalake",
-  "version": "7.325.0",
+  "version": "7.326.0",
   "description": "Voice of the Customer Data Lake - Unified customer feedback intelligence platform",
   "private": true,
   "scripts": {
@@ -56,7 +56,7 @@
     "cdk:nag": "npm run cdk:nag --prefix voc-datalake",
     "cdk:diff": "npm run cdk --prefix voc-datalake -- diff",
     "cdk:synth": "npm run cdk --prefix voc-datalake -- synth",
-    "cdk:bootstrap": "npm run cdk --prefix voc-datalake -- bootstrap",
+    "cdk:bootstrap": "npm run cdk --prefix voc-datalake -- bootstrap --app= aws://unknown-account/unknown-region",
     "deploy:infra": "bash voc-datalake/scripts/cdk-deploy.sh --all --require-approval never",
     "deploy:frontend": "npm run deploy:frontend --prefix voc-datalake/frontend",
     "images:build": "node voc-datalake/scripts/images-build.mjs",

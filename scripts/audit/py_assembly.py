@@ -188,7 +188,10 @@ def _synth(cdk_dir: Path, extra: dict[str, object], region: str = SYNTH_REGION, 
            entry: str = APP_ENTRY) -> tuple[dict[str, dict], list[dict]]:
     with tempfile.TemporaryDirectory(prefix='voc-audit-synth-') as outdir:
         capture_out = Path(outdir) / 'bundling.json'
-        env = {**os.environ, 'TS_NODE_PREFER_TS_EXTS': 'true', 'CDK_OUTDIR': outdir,
+        # Never CDK_CLI_VERSION: bin/ reads the projects' switch's deployed record from SSM only under it
+        # (lib/utils/workspaces-native.ts), and an audit synth reads nothing, as synth-app.ts's does.
+        inherited = {key: value for key, value in os.environ.items() if key != 'CDK_CLI_VERSION'}
+        env = {**inherited, 'TS_NODE_PREFER_TS_EXTS': 'true', 'CDK_OUTDIR': outdir,
                'CDK_DEFAULT_ACCOUNT': SYNTH_ACCOUNT, 'CDK_DEFAULT_REGION': region,
                'CDK_CONTEXT_JSON': json.dumps({**_base_context(cdk_dir), **extra}),
                'VOC_AUDIT_BUNDLING_OUT': str(capture_out)}

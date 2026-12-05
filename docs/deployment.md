@@ -53,7 +53,7 @@ cd ..
 # Unchanged layers are skipped; FORCE_LAYER_BUILD=1 rebuilds them all (see "Faster deploys" below).
 npm run build:layers
 
-# Bootstrap CDK (first time per account and region)
+# Bootstrap CDK (first time per account and region; without the app, see below)
 npm run cdk:bootstrap
 
 # Run the quality checks, deploy every stack, then the frontend
@@ -65,8 +65,12 @@ running the checks, build the frontend first (the API stack uploads `frontend/di
 [Frontend Build Freshness Guard](#frontend-build-freshness-guard)) and run `npm run build && npm run deploy:infra`.
 
 Before the first deploy, read [Anthropic Model Access](#anthropic-model-access-first-time-setup). Web search is on by
-default and deploys a stack to us-east-1, so a deployment in another region also needs
-`cdk bootstrap aws://ACCOUNT_ID/us-east-1` ([Web Search](#web-search-amazon-bedrock-agentcore)). Customer data is
+default and deploys a stack to us-east-1, so a deployment in another region also needs us-east-1 bootstrapped: `npm
+run cdk:bootstrap -- aws://unknown-account/us-east-1` ([Web Search](#web-search-amazon-bedrock-agentcore)). `npm run
+cdk:bootstrap` runs `cdk bootstrap --app= aws://unknown-account/unknown-region`: the account and region of your
+credentials, and no app, so the bootstrap never synthesizes it (a synth with the projects' switch off reads its
+deployed record and would refuse an account not bootstrapped yet). Add more environments after `--`, as `npm run
+cdk:bootstrap -- aws://unknown-account/us-east-1`. Customer data is
 kept when the stacks are deleted ([`protectData`](#production-protectdata) is on by default); a demo that should
 leave nothing behind deploys with `-c protectData=false`.
 
@@ -81,7 +85,7 @@ or set it in `voc-datalake/cdk.context.json`. An invalid value fails the synth.
 | `menuStatus` | every menu item on (committed file) | Which pages the menu shows ([Configuration](#configuration)) |
 | `protectData` | `true` | Keeps data resources on stack deletion and adds deletion and termination protection; `false` (demos) deletes them with the stacks ([Production: protectData](#production-protectdata)) |
 | `inferenceScope` | `global` | `eu` keeps Bedrock inference in EU regions ([eu-deployment.md](eu-deployment.md)) |
-| `workspacesNative` | `false` | `true` turns the projects' switch on (3h-S12a-1, [multi-workspace.md](multi-workspace.md#the-slices-of-3h-re-planned-2026-11-28)): `PROJECTS_RESOLVE=true` on every Lambda, so the projects API and the MCP pin resolve the request's workspace (the boards' API refuses a request naming one until its room votes are per workspace), and a project route not per workspace yet answers `409 not_per_workspace_yet` naming its slice. It splits the projects only: the people, a board's Promote and the automations stay the deployment's, refused from every workspace (default included, its projects being its own). For a deployment born on workspaces or a test deployment only, while S12a is built: a deployment that already holds its own projects turns it on only through the migration's cut-over (S12b). Record it per deployment prefix in `voc-datalake/cdk.context.json`, `"workspacesNative": {"b": true}` (`"(no prefix)"` for the deployment without one; 3h-S12a-2a): every deploy from that checkout reads it, a `-c` that contradicts this prefix's key fails the synth (edit or remove the key instead), and `-c` alone gets a warning. The record guards only against an explicit `-c`: a fresh clone, a branch switch, a dropped key or `cdk context --clear` still turn the seam off silently, and the next creates then land in the deployment's `PROJECT#` rows, so keep the file. The record is a local, uncommitted edit: never commit it. With it on, every projects request that names no workspace answers `409 workspace_required` (the Documents Library and the reviewer routes excepted): agent and workflow project nodes (no workspace header), the assistant chat's project tools outside a workspace, every `NOT_YET` route, the web app's project pages outside a workspace and Settings' voice usage, deployment-wide MCP credentials and header-less scripts all get it, so such a deployment is usable only inside a workspace: since S12a-2b the web app opens nothing outside one (the picker, or the first run, where a platform admin enters a workspace or creates the first one); the agents' project calls wait for S12a-2's agent part. The switch changes nothing in the retention windows: a deployment not born on workspaces (b-, its source profiles still holding windows) still needs `scripts/retention/move_windows.py` (7.133.00) before its retention run and ingestion read the platform row (`PLATFORM#retention`); until then they refuse by name. A stack created with it on gets the platform's retention defaults empty at its creation (VocCoreStack's `Custom::RetentionDefaultsBorn`, Lambda `voc-retention-defaults-seed`), so it needs no `move_windows.py` (unless a profile holds a window; its log says). Anything but `true` or `false` fails the synth |
+| `workspacesNative` | `false` | `true` turns the projects' switch on (3h-S12a-1, [multi-workspace.md](multi-workspace.md#the-slices-of-3h-re-planned-2026-11-28)): `PROJECTS_RESOLVE=true` on every Lambda, so the projects API and the MCP pin resolve the request's workspace (the boards' API refuses a request naming one until its room votes are per workspace), and a project route not per workspace yet answers `409 not_per_workspace_yet` naming its slice. It splits the projects only: the people, a board's Promote and the automations stay the deployment's, refused from every workspace (default included, its projects being its own). For a deployment born on workspaces or a test deployment only, while S12a is built: a deployment that already holds its own projects turns it on only through the migration's cut-over (S12b). Record it per deployment prefix in `voc-datalake/cdk.context.json`, `"workspacesNative": {"b": true}` (`"(no prefix)"` for the deployment without one; 3h-S12a-2a): every deploy from that checkout reads it, a `-c` that contradicts this prefix's key fails the synth (edit or remove the key instead), and `-c` alone gets a warning. The record is a local, uncommitted edit: never commit it. Deployed, the switch records itself outside the checkout too: with it on, VocCoreStack writes the SSM parameter `/voc/projects/workspaces-native` (`/<prefix>-voc/projects/workspaces-native` on a prefixed deployment; String, standard tier, no charge) = `true`, kept on a stack delete exactly when the tables are (`protectData`). A synth with the switch **off** that the CDK CLI runs (`cdk synth`, `diff`, `deploy`, `destroy`, `ls`, and a `cdk bootstrap` run with the app, which `npm run cdk:bootstrap` is not) reads it directly, after building the stacks and before writing any of the assembly (SSM `GetParameter`, `@aws-sdk/client-ssm`, nothing cached); with the switch on nothing is read. The read uses the app's own credentials, the AWS SDK's default chain (`AWS_PROFILE`, the environment's keys, an instance or container role), never the CLI's `--profile`, which the CLI keeps to itself: deploy with `AWS_PROFILE` set to the deploying account's profile. "Not found" counts only from the deployment's own account, confirmed by an ARN (the CDK bootstrap's version parameter's, `/cdk-bootstrap/<qualifier>/version`, whose absence means the answering account is not bootstrapped, whatever the credentials claim) or, only when that parameter could not be read, the account id the credentials carry (SSO, an assumed role, `AWS_ACCOUNT_ID`). The synth stops, writing no assembly and removing a `manifest.json` an earlier synth left in `cdk.out` (the CLI never clears it), when the parameter says on (a fresh clone or a CI checkout without the record, a branch switch, a dropped key, `cdk context --clear`, a `-c workspacesNative=false`: deploy a born deployment with `-c workspacesNative=true`, in CI too, or the record; `cdk destroy` from a checkout without the record needs the same `-c`), when it holds anything else, when another account answers (credentials of another account), when the app finds no usable credentials while the CLI has the account (none, an expired SSO session, an MFA profile it cannot prompt for, a failed instance metadata read), and when the read fails (access denied: set `AWS_PROFILE` or grant `ssm:GetParameter`; credentials refused, as an expired token: refresh them or set `AWS_PROFILE`; throttling, the network: retry). An answering account nothing confirms (no account id on the credentials) stops it too, decided 2026-12-05: with the default synthesizer, which these stacks use, a deploy, diff or synth needs the target account bootstrapped, so the deploying account's own credentials find the bootstrap's parameter and its ARN confirms them. That premise does not hold for the first bootstrap, before the parameter exists, which is why `npm run cdk:bootstrap` runs without the app. The bootstrap's parameter not there: bootstrap with `npm run cdk:bootstrap`, or set `AWS_PROFILE` (the credentials may be another account's); not readable: set `AWS_PROFILE` to the deployment's account, grant `ssm:GetParameter` on `/cdk-bootstrap/*` and the record, or put the bootstrap qualifier in context (`@aws-cdk/core:bootstrapQualifier`). **Turning it off on purpose** is the operator's act, and strands every project already in a workspace: delete the parameter (`aws ssm delete-parameter --name /[<prefix>-]voc/projects/workspaces-native`), edit or remove the record, then deploy without the `-c`. **What it does not guard**, where the local record is the only guard: a CLI synth with no account (no credentials: the synth says so, as UNKNOWN); a "not found" confirmed only by the account id the credentials carry, when the bootstrap's parameter could not be read (a stray `AWS_ACCOUNT_ID` naming the deployment's account beside another account's keys, with that read denied, passes); and any runner that is not the CDK CLI (`npx ts-node bin/voc-datalake.ts`, the unit tests, the audit's synth: they read nothing, by design, so a direct run never reaches AWS), as when an assembly synthesized that way is deployed later with `cdk deploy --app cdk.out`. With it on, every projects request that names no workspace answers `409 workspace_required` (the Documents Library and the reviewer routes excepted): agent and workflow project nodes (no workspace header), the assistant chat's project tools outside a workspace, every `NOT_YET` route, the web app's project pages outside a workspace and Settings' voice usage, deployment-wide MCP credentials and header-less scripts all get it, so such a deployment is usable only inside a workspace: since S12a-2b the web app opens nothing outside one (the picker, or the first run, where a platform admin enters a workspace or creates the first one); the agents' project calls wait for S12a-2's agent part. The switch changes nothing in the retention windows: a deployment not born on workspaces (b-, its source profiles still holding windows) still needs `scripts/retention/move_windows.py` (7.133.00) before its retention run and ingestion read the platform row (`PLATFORM#retention`); until then they refuse by name. A stack created with it on gets the platform's retention defaults empty at its creation (VocCoreStack's `Custom::RetentionDefaultsBorn`, Lambda `voc-retention-defaults-seed`), so it needs no `move_windows.py` (unless a profile holds a window; its log says). Anything but `true` or `false` fails the synth |
 | `enableWebSearch` | `true` | `false` removes the web search gateway and its us-east-1 stack ([Web Search](#web-search-amazon-bedrock-agentcore)) |
 | `anthropicUseCase` | none | Your own Anthropic use-case form, filed by the deploy ([Submit the form from CDK](#submit-the-form-from-cdk-instead-opt-in)) |
 | `skipUseCaseSubmission` | `false` | `true` validates an `anthropicUseCase` block but does not submit it |
@@ -344,7 +348,7 @@ The platform consists of 4 core stacks plus 1 AI-enablement stack.
 | `VocIngestionStack` | Plugin Lambdas, EventBridge schedules, SQS, Secrets | Core |
 | `VocProcessingStack` | Processor, Aggregator, Step Functions (research, `voc-agent-run`), category reprocess worker, memory workers (scanner, `voc-memory-extract` queue + extractor, retention), agent heartbeat / conductor / persona panel, Bedrock | Core, Ingestion |
 | `VocApiStack` | API Gateway, domain-specific API Lambdas (incl. `voc-memory-api`, `voc-agents-api`), Webhooks | Core, Ingestion, Processing |
-| `VocWebSearchStack` (AI enablement) | **Two independently switchable halves in one us-east-1 stack:** (a) the AgentCore Gateway for public web search, on by default, opt out with `enableWebSearch: false`; (b) the Anthropic use-case form submission, only when you pass your own `anthropicUseCase` block and `skipUseCaseSubmission` is not set. The model agreements are in `VocCoreStack`, not here. The stack is not created when both halves are off, and then nothing deploys to us-east-1. It always deploys to us-east-1 because the web-search connector exists only there. A deployment in another region must bootstrap us-east-1 once (`cdk bootstrap aws://ACCOUNT_ID/us-east-1`) or set the opt-out flag | None |
+| `VocWebSearchStack` (AI enablement) | **Two independently switchable halves in one us-east-1 stack:** (a) the AgentCore Gateway for public web search, on by default, opt out with `enableWebSearch: false`; (b) the Anthropic use-case form submission, only when you pass your own `anthropicUseCase` block and `skipUseCaseSubmission` is not set. The model agreements are in `VocCoreStack`, not here. The stack is not created when both halves are off, and then nothing deploys to us-east-1. It always deploys to us-east-1 because the web-search connector exists only there. A deployment in another region must bootstrap us-east-1 once (`npm run cdk:bootstrap -- aws://unknown-account/us-east-1`) or set the opt-out flag | None |
 
 ### Deploy All Stacks
 
@@ -1353,6 +1357,10 @@ With it on (lib/utils/data-protection.ts):
   secret and the Cognito user pool use CloudFormation's `RetainExceptOnCreate`:
   deleting the stacks, or a change that replaces one of them, leaves the
   resource and its data in the account (a failed FIRST deploy still cleans up);
+  so does the projects' switch's record, the SSM parameter
+  `/[<prefix>-]voc/projects/workspaces-native` (only where `workspacesNative` is
+  on, [above](#deploy-options-reference)), which says where those tables keep
+  their projects;
 - every DynamoDB table and the user pool get **deletion protection**, which also
   blocks a delete from the console, the CLI or an SDK;
 - the raw-data bucket has **no auto-delete provider**, so neither a teardown nor
@@ -1382,7 +1390,11 @@ always deleted with their stacks.
 **A redeploy after a protected teardown.** If the stacks were deleted while
 protected, the retained resources stay under their fixed names (tables, the
 raw-data and access-log buckets, the user pool, the KMS key alias, the
-`voc/design-integrations` secret, the log groups). A new deploy into the same
+`voc/design-integrations` secret, the log groups, and on a deployment born on
+workspaces the switch's SSM parameter: a new deploy with the switch on fails on
+its fixed name ("already exists") and one with it off is refused by its read,
+so delete it with the tables, `aws ssm delete-parameter --name
+/[<prefix>-]voc/projects/workspaces-native`). A new deploy into the same
 account and region then fails while they exist ("already exists"). Either delete
 them by hand once you no longer need them (turn off DynamoDB and Cognito deletion
 protection first; the KMS key is scheduled for deletion with
@@ -1668,7 +1680,7 @@ there. Deployment is **on by default**:
 
 - App deployed to us-east-1: nothing else needed.
 - App deployed to any other region: a us-east-1 bootstrap
-  (`cdk bootstrap aws://ACCOUNT_ID/us-east-1`); CDK cross-region references
+  (`npm run cdk:bootstrap -- aws://unknown-account/us-east-1`); CDK cross-region references
   carry the gateway URL/ARN to the app region.
 
 To opt out (for example when a us-east-1 bootstrap isn't possible), set
@@ -2175,7 +2187,11 @@ jobs:
 
 ### CDK Bootstrap
 
-If deploying to a new AWS account/region:
+If deploying to a new AWS account/region (`npm run cdk:bootstrap` runs `cdk bootstrap --app=
+aws://unknown-account/unknown-region`: the account and region of your credentials, and no app, so the bootstrap never
+synthesizes it (a synth with the projects' switch off reads its deployed record and would refuse an account not
+bootstrapped yet). Add more environments after `--`, as `npm run cdk:bootstrap -- aws://unknown-account/us-east-1`):
+
 
 ```bash
 npm run cdk:bootstrap
@@ -2300,7 +2316,7 @@ aws cloudformation describe-stacks \
 |---------|-------------|
 | `npm run install:all` | Install all dependencies (root + CDK + frontend) |
 | `npm run build:layers` | Build Lambda layers with Docker (ARM64); honors `CONTAINER_CMD`/`CDK_DOCKER` (e.g. `finch`) |
-| `npm run cdk:bootstrap` | Bootstrap CDK in AWS account |
+| `npm run cdk:bootstrap` | Bootstrap CDK in the account and region of your credentials, without synthesizing the app (`-- aws://unknown-account/us-east-1` adds us-east-1) |
 | `npm run check` | Lint, type checks, every test suite and the frontend build |
 | `npm run deploy:all` | Quality checks, then every stack, then the frontend |
 | `npm run deploy:infra` | Deploy CDK stacks only (+ the API stage refresh) |

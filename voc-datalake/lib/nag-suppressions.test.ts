@@ -147,6 +147,8 @@ async function synthShape(context: Record<string, unknown>, buildHardDelete = fa
   vi.stubEnv('CDK_OUTDIR', outdir);
   vi.stubEnv('CDK_DEFAULT_ACCOUNT', SYNTH_ACCOUNT);
   vi.stubEnv('CDK_DEFAULT_REGION', SYNTH_REGION);
+  // Never the CDK CLI's marker: bin/ reads the projects' switch's deployed record from SSM only under it.
+  vi.stubEnv('CDK_CLI_VERSION', undefined);
   vi.stubEnv('CDK_CONTEXT_JSON', JSON.stringify({ ...committedContext(), ...context,
     ...(buildHardDelete ? { workspaceHardDelete: true } : {}) }));
   vi.resetModules();
