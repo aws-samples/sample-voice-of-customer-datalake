@@ -140,8 +140,8 @@ class MembershipCache:
         self._clock = clock
         self._entries: dict[tuple[str, str, bool], tuple[float, WorkspaceContext]] = {}
 
-    def get(self, ws: str, sub: str, platform_admin: bool = False) -> WorkspaceContext | None:
-        key = (ws, sub, platform_admin)
+    def get(self, ws: str, sub: str, elevation_candidate: bool = False) -> WorkspaceContext | None:
+        key = (ws, sub, elevation_candidate)
         entry = self._entries.get(key)
         if entry is None:
             return None
@@ -151,17 +151,17 @@ class MembershipCache:
             return None
         return context
 
-    def put(self, ws: str, sub: str, context: WorkspaceContext, platform_admin: bool = False) -> None:
+    def put(self, ws: str, sub: str, context: WorkspaceContext, elevation_candidate: bool = False) -> None:
         if len(self._entries) >= MAX_CACHED_MEMBERSHIPS:
             self._entries.clear()
-        self._entries[(ws, sub, platform_admin)] = (self._clock() + self._ttl, context)
+        self._entries[(ws, sub, elevation_candidate)] = (self._clock() + self._ttl, context)
 
     def invalidate(self, ws: str, sub: str) -> None:
         """Forget ``sub``'s membership of ``ws`` (both entries, as a candidate for elevation and not): a member added,
         changed or removed in this container is resolved again on their next request. Other warm containers keep
         theirs until the TTL ends (30 s)."""
-        for platform_admin in (False, True):
-            self._entries.pop((ws, sub, platform_admin), None)
+        for elevation_candidate in (False, True):
+            self._entries.pop((ws, sub, elevation_candidate), None)
 
     def invalidate_workspace(self, ws: str) -> None:
         """Forget every member's resolved ``ws`` in this container (a rename changes the name each holds). Other warm
@@ -251,13 +251,13 @@ def is_active(table: Any, ws: str) -> bool:
     return consistent_row(table, ws_key(ws), 'META', META_READ_ATTRIBUTES).get('status') == ACTIVE
 
 
-def _load(table: Any, event: dict, ws: str, platform_admin: bool,
+def _load(table: Any, event: dict, ws: str, elevation_candidate: bool,
           confirm_platform_admin: LivePlatformAdminCheck) -> WorkspaceContext:
     sub = member_subject(event)
     role = stored_role(table, ws, sub)
     # Decision 2: a platform admin enters with full admin rights, a member with a lower role too (audited). The
     # token's group makes the caller a candidate; the live check decides (a revoked or disabled one is not).
-    enters_as_platform_admin = platform_admin and role != 'admin' and confirm_platform_admin(event)
+    enters_as_platform_admin = elevation_candidate and role != 'admin' and confirm_platform_admin(event)
     if role is None and not enters_as_platform_admin:
         # Answered before the workspace row is read: a non-member costs the same one read whether or not the
         # workspace exists, so neither the answer nor its timing confirms another team's workspace.
@@ -338,11 +338,11 @@ def resolve_workspace(table: Any, event: dict, cache: MembershipCache, *,
     # and a route without ``elevate`` never shares an entry with one that elevates. A delegated caller is never a
     # platform admin's candidate, whatever its claims carry: it acts as its person's membership only (no entry
     # audited in the person's name, no ``platform_admin`` context).
-    platform_admin = elevate and is_platform_admin(event) and not delegated
-    context = cache.get(ws, sub, platform_admin)
+    elevation_candidate = elevate and is_platform_admin(event) and not delegated
+    context = cache.get(ws, sub, elevation_candidate)
     if context is None:
-        context = _load(table, event, ws, platform_admin, confirm_platform_admin)
-        cache.put(ws, sub, context, platform_admin)
+        context = _load(table, event, ws, elevation_candidate, confirm_platform_admin)
+        cache.put(ws, sub, context, elevation_candidate)
     if context.platform_admin and context.member_role:
         # The audit of the elevation, bound here: written only if a check needs it, once per cache fill.
         cell = context.elevation_audited

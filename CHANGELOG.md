@@ -18,6 +18,25 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.337.01] - 2026-12-05
+
+No change to the product: `shared/workspace.py` `MembershipCache.get` and `put` name their key's third part
+`elevation_candidate` (it was `platform_admin`), and so do `invalidate`'s loop, `resolve_workspace`'s local of the
+same value and `_load`'s parameter that takes it, as 7.319.01's commit review left for a code release. It is whether
+the caller is a candidate for elevation (the token's group, a route with `elevate` and a caller who is not
+delegated), as the class docstring says, not the token's group alone. The positional calls are unchanged; two test
+lines that passed it by keyword follow the name.
+
+### Tests
+
+- `lambda/shared/test/test_workspace.py`: two keyword calls renamed. No new test: the behaviour is unchanged.
+
+### Tenet check
+
+- **D8 (each workspace is its own boundary)** held: the cache key's name now says what keeps a non-elevating route
+  from an elevated entry. 1-7 and D1-D7 untouched. **What it is not:** no behaviour, route, grant, key value or
+  stored data changes.
+
 ## [7.337.00] - 2026-12-05
 
 voc-retention reaches a workspace's Radar reviews (Radar's brand claims in a workspace, R2), so the processor's

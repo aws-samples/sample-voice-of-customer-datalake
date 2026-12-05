@@ -22563,6 +22563,29 @@
         "reviewed_by": null,
         "reviewed_at": null
       }
+    },
+    {
+      "id": "7.337.01",
+      "aliases": [
+        "7.337.1"
+      ],
+      "title": "No change to the product: shared/workspace.py MembershipCache.get, put and invalidate name their key's third part elevation_candidate (it was platform_admin), as 7.319.01's commit review left for a c…",
+      "source": {
+        "changelog": "7.337.01",
+        "doc": null
+      },
+      "kind": "no-behaviour",
+      "status": "done",
+      "unit": [],
+      "e2e": [],
+      "exemption": {
+        "layer": "all",
+        "kind": "no-behaviour",
+        "reason": "A parameter and local renamed in shared/workspace.py (MembershipCache's key part, platform_admin to elevation_candidate), two test lines that passed it by keyword, the version bump and the CDK baseline's template hashes that follow it: nothing a unit, e2e or regression test could observe changes.",
+        "proposed_by": "voc-mp-i/author",
+        "reviewed_by": "voc-eval3/1",
+        "reviewed_at": "d6014ac1db95b423a937f9ab027df7eebd3eca83"
+      }
     }
   ]
 }

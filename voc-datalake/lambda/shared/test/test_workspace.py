@@ -310,7 +310,7 @@ def test_a_revoked_or_disabled_platform_admin_who_is_not_a_member_gets_404_and_n
     with pytest.raises(NotFoundError, match=NOT_FOUND):
         _resolve(table, _ws_event(PLATFORM_ADMIN), cache, LiveCheck(confirmed=False))
     assert _audit_rows(table) == []
-    assert cache.get(WS, 'sub-pat', platform_admin=True) is None
+    assert cache.get(WS, 'sub-pat', elevation_candidate=True) is None
 
 
 @pytest.mark.parametrize('role', ['viewer', 'editor'])
@@ -333,7 +333,7 @@ def test_a_failed_live_check_refuses_the_entry_and_caches_nothing(table):
     fault = ClientError({'Error': {'Code': 'TooManyRequestsException', 'Message': 'slow down'}}, 'AdminGetUser')
     with pytest.raises(ClientError, match='TooManyRequests'):
         _resolve(table, _ws_event(PLATFORM_ADMIN), cache, LiveCheck(fault=fault))
-    assert (cache.get(WS, 'sub-pat', platform_admin=True), _audit_rows(table)) == (None, [])
+    assert (cache.get(WS, 'sub-pat', elevation_candidate=True), _audit_rows(table)) == (None, [])
 
 
 def test_a_live_check_that_ends_is_seen_on_the_next_cache_fill(table):
