@@ -37,9 +37,10 @@ import requests
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import design_assets, design_logo, design_svg
-from shared.extracted_design import ICONS_PREFIX
+from shared.extracted_design import icons_prefix
 from shared.http_utils import UnsafeURLError, fetch_public_url
 from shared.logging import logger
+from shared.ws_repo import WorkspaceScope
 
 MAX_ICON_FILES: Final = 12
 MAX_ICON_BYTES: Final = 2_000_000
@@ -219,12 +220,13 @@ def fetch_icons(refs: Sequence[IconRef], copy: IconCopy) -> list[FetchedIcon]:
     return icons
 
 
-def icon_key(ref_id: str, digest: str, extension: str) -> str:
-    return f'{ICONS_PREFIX}{ref_id}/{digest}.{extension}'
+def icon_key(ref_id: str, digest: str, extension: str, *, workspace: WorkspaceScope | None) -> str:
+    """One copied icon's key in the reference's scope (the workspace's under ``ws/{ws}/``)."""
+    return f'{icons_prefix(workspace)}{ref_id}/{digest}.{extension}'
 
 
-def _store_one(icon: FetchedIcon, ref_id: str, s3: Any, bucket: str) -> dict | None:
-    key = icon_key(ref_id, icon.digest, ICON_EXTENSIONS[icon.content_type])
+def _store_one(icon: FetchedIcon, ref_id: str, s3: Any, bucket: str, workspace: WorkspaceScope | None) -> dict | None:
+    key = icon_key(ref_id, icon.digest, ICON_EXTENSIONS[icon.content_type], workspace=workspace)
     try:
         s3.put_object(Bucket=bucket, Key=key, Body=icon.data, ContentType=icon.content_type)
     except (BotoCoreError, ClientError) as exc:
@@ -232,22 +234,25 @@ def _store_one(icon: FetchedIcon, ref_id: str, s3: Any, bucket: str) -> dict | N
         return None
     entry = {'kind': icon.ref.kind, 'sizes': icon.ref.sizes or _png_size(icon.data),
              'content_type': icon.content_type, 'key': key, 'source_url': icon.ref.url}
-    svg_key = icon_key(ref_id, icon.digest, 'svg')
-    if icon.svg and design_assets.put_svg(s3, bucket, svg_key, icon.svg):
+    svg_key = icon_key(ref_id, icon.digest, 'svg', workspace=workspace)
+    if icon.svg and design_assets.put_svg(s3, bucket, svg_key, icon.svg, workspace=workspace):
         entry['svg_key'] = svg_key
     return entry
 
 
-def store_icons(icons: Sequence[FetchedIcon], ref_id: str, s3: Any, bucket: str) -> list[dict]:
-    """Store the fetched icons → their entries for ``extracted_design.icons`` ([] without a bucket). Never raises."""
+def store_icons(icons: Sequence[FetchedIcon], ref_id: str, s3: Any, bucket: str, *,
+                workspace: WorkspaceScope | None) -> list[dict]:
+    """Store the fetched icons in the reference's scope → their entries for ``extracted_design.icons`` ([] without a
+    bucket). Never raises."""
     if not bucket or not design_logo.REF_ID_RE.fullmatch(ref_id):
         return []
-    entries = (_store_one(icon, ref_id, s3, bucket) for icon in icons)
+    entries = (_store_one(icon, ref_id, s3, bucket, workspace) for icon in icons)
     return [entry for entry in entries if entry is not None]
 
 
 def stored_icon_keys(s3: Any, bucket: str, ref_id: str) -> list[str]:
-    """Every object under the reference's icon folder (orphans of earlier reads too), for the archive's delete.
+    """Every object under a deployment reference's icon folder (orphans of earlier reads too), for the archive's
+    delete.
 
     ONE ``ListObjectsV2`` page (≤ 1,000 keys; a read stores ≤ 12). ``design_logo.LogoPreviewDeleteError``
     when S3 refuses, so the archive answers 503 and can be repeated.
@@ -255,7 +260,8 @@ def stored_icon_keys(s3: Any, bucket: str, ref_id: str) -> list[str]:
     if not bucket or not design_logo.REF_ID_RE.fullmatch(ref_id):
         return []
     try:
-        answer = s3.list_objects_v2(Bucket=bucket, Prefix=f'{ICONS_PREFIX}{ref_id}/', MaxKeys=design_logo.MAX_DELETE_KEYS)
+        answer = s3.list_objects_v2(Bucket=bucket, Prefix=f'{icons_prefix(None)}{ref_id}/',
+                                    MaxKeys=design_logo.MAX_DELETE_KEYS)
     except (BotoCoreError, ClientError) as exc:
         logger.warning(f'Icons not listed: {type(exc).__name__}')
         raise design_logo.LogoPreviewDeleteError(type(exc).__name__) from exc

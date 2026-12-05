@@ -88,12 +88,22 @@ system are its own rows, `WS#{ws}#SETTINGS#company_context`, `WS#{ws}#USERCTX#{s
 `WS#{ws}#USERCTX_SUBS`) and `WS#{ws}#SETTINGS#design_system` (`config` and `REF#{id}`; `lambda/shared/company_context.py`).
 The routes above take the request's workspace from the projects seam (`api/settings_handler.py` `CONTEXT_ROUTES`):
 its members read, its admins write (the deployment's `admins` group grants nothing there), each person writes their
-own objectives, and a workspace that saved none has none. Until the design system's objects move under `ws/{ws}/`,
-the routes that keep objects or use the design-tool tokens (the logo upload, a reference's create, refresh, archive,
-apply and "Use this logo", the Figma and GitHub tokens, and a save naming a drafted `logo_id`; `DESIGN_OBJECT_ROUTES`)
-are refused by name in a workspace, and its design system shows no logo and no tokens. Until the switch is on, every
-route is the deployment's. Uploads (screenshots png/jpg/webp ≤ 5 MB, HTML ≤ 2 MB, the logo png/jpg/webp ≤ 1 MB) go to the raw bucket under
-`company-context/design/` by presigned PUT and are kept when a reference is archived; the reference's logo
+own objectives, and a workspace that saved none has none. **Its design objects are its own too** (since 7.313.00):
+the uploaded logo, a drafted logo ("Use this logo"), a reference's upload and the copies made when it is read (logo
+previews, icons) live under `ws/{ws}/company-context/design/` and are signed and copied there only (a workspace's
+archive drops a reference's copies' keys but deletes no object yet: they stay until its hard delete), and the
+settings worker reads a workspace's reference in that workspace (its event names it); another workspace's reference
+id, or the deployment's, is the 404 of one that exists nowhere, and another scope's object is never signed or used.
+Still the deployment's alone, refused by name in a workspace (a 409 `not_per_workspace_yet`) until part 2b: the
+Figma and GitHub tokens (`DESIGN_OBJECT_ROUTES`; a workspace's GitHub references read without a token, as public
+ones), and a website or Figma reference (neither added nor refreshed in a workspace: a website is read by
+`voc-design-capture`, and Figma's API needs a token even for a public file); a
+workspace's reference is never handed to the browser render, so its repository's SVG logo gets the "upload a PNG"
+note, and a raster logo is previewed up to 2 MB, as in a deployment without the browser. A workspace's prototypes
+still read the deployment's design system and logo until the prototype build takes the workspace (3h-S7). A
+workspace memory's objective alignment reads the workspace's own company objectives once the switch is on
+([memory](memory.md)). Until the switch is on, every route is the deployment's. Uploads (screenshots png/jpg/webp ≤ 5 MB, HTML ≤ 2 MB, the logo png/jpg/webp ≤ 1 MB) go to the raw bucket under
+`company-context/design/` (a workspace's under its `ws/{ws}/`) by presigned PUT and are kept when a reference is archived; the reference's logo
 **preview** (`company-context/design/logo_preview_<ref id>.png|jpg|webp`, a copy made when it was read, and the
 sanitised `.svg` beside it), and a website reference's copied icons (everything under
 `company-context/design/icons_<ref id>/`, listed once), are deleted with the archive and their keys
@@ -119,8 +129,10 @@ Infrastructure: the settings role gains `secretsmanager:GetSecretValue`/`PutSecr
 S3 read + put on `company-context/*`, and one delete: `s3:DeleteObject` on `company-context/design/logo_preview_*`
 and `company-context/design/icons_*` only (the archive's clean-up of the copies made at read time; the icon folder
 is listed through the `s3:List*` on the bucket ARN that the `company-context/*` read grant includes, pinned in
-`lib/stacks/api-stack-lambda-iam.test.ts`); its environment gains `DESIGN_INTEGRATIONS_SECRET_ARN` and
-`RAW_DATA_BUCKET`. The users Lambda keeps its single-item aggregates grant (`GetItem`/`PutItem`).
+`lib/stacks/api-stack-lambda-iam.test.ts`); and for a tenant workspace's design objects (since 7.313.00) read + put
+on `ws/{one id}/company-context/design/*` only, no delete (`WORKSPACE_DESIGN_PREFIX`, one workspace id per pattern,
+never `ws/*`; the role's inline policy is at its size budget). Its environment gains
+`DESIGN_INTEGRATIONS_SECRET_ARN` and `RAW_DATA_BUCKET`. The users Lambda keeps its single-item aggregates grant (`GetItem`/`PutItem`).
 
 ## Components
 

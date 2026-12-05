@@ -49,6 +49,7 @@ def _deps(http: _Http | None = None, secrets=None, s3=None, summary='A summary',
         summarise=MagicMock(return_value=summary),
         summarise_image=summarise_image or MagicMock(return_value='Image summary'),
         http_get=http or _Http({}),
+        workspace=None,
     )
 
 

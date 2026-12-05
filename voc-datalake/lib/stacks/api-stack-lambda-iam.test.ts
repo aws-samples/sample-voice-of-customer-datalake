@@ -510,6 +510,15 @@ describe('the settings Lambda can test models and read their quotas', () => {
     const bucketLevel = resources.filter((r) => !JSON.stringify(r).includes('/'));
     expect(bucketLevel).toHaveLength(1);
   });
+
+  it("reads and writes a workspace's design objects under one workspace id's prefix only, deleting none (part 2a)", () => {
+    // ws/{one id}/company-context/design/*: one workspace id per pattern (26 `?`), never `ws/*`.
+    const statements = roleStatements(apiTemplate(), ROLE);
+    const design = `ws/ws_${'?'.repeat(26)}/company-context/design/`;
+    expect(statements.filter((s) => s.resource.includes(design)).map((s) => s.actions))
+      .toStrictEqual([['s3:GetObject', 's3:PutObject']]);
+    expect(statements.some((s) => s.resource.includes('ws/*/company-context'))).toBe(false);
+  });
 });
 
 describe('the data explorer never deletes customer data', () => {

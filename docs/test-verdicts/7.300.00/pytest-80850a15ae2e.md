@@ -1,12 +1,12 @@
 ---
 item: 7.300.00
 test: voc-datalake/lambda/api/test/test_company_context_workspace.py::test_with_the_seam_off_a_workspace_header_changes_nothing[company-context]
-digest: a311f1ed7cc7248ab5dbeff28ebd10abcd245d15cf945f2a563e8cc7a0563f9f
+digest: 0c05ef38b2c9d06aefcd82dced0fd7e0e3ecc53f7fc62666b438aec6809febed
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: 0d60b9682
-tree: a37d6d195ad83e37ce2a2de6e2b0e2a10a672f05
+sha: f55325f6b
+tree: dae0178fbcc7b4c3f49eac9b22cf5d94697199da
 checks:
   tests_item: true
   real_path: true
@@ -46,7 +46,7 @@ The settings routes resolve the request's workspace themselves, past the project
 ```diff
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -1318,3 +1318,7 @@
+@@ -1324,3 +1324,7 @@
      or ``DESIGN_OBJECT_ROUTES`` may take it."""
 -    _require_listed(CONTEXT_ROUTES | DESIGN_OBJECT_ROUTES, 'company context')
 -    return project_scope(event, fresh=fresh)
@@ -62,11 +62,11 @@ The settings routes resolve the request's workspace themselves, past the project
 
 ```
 __ test_with_the_seam_off_a_workspace_header_changes_nothing[company-context] __
-<scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:411: in test_with_the_seam_off_a_workspace_header_changes_nothing
+<scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:399: in test_with_the_seam_off_a_workspace_header_changes_nothing
     assert status == 200
 E   assert 404 == 200
 FAILED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_with_the_seam_off_a_workspace_header_changes_nothing[company-context]
-============================== 1 failed in 1.15s ===============================
+============================== 1 failed in 0.80s ===============================
 ```
 
 ## Green
@@ -75,15 +75,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_with_the_seam_off_a_workspace_header_changes_nothing[company-context]
+============================== 1 passed in 0.78s ===============================
+```
+
+```
 ============================== 1 passed in 0.76s ===============================
 ```
 
 ```
-============================== 1 passed in 0.90s ===============================
-```
-
-```
-============================== 1 passed in 0.78s ===============================
+============================== 1 passed in 0.76s ===============================
 ```
 
 ## Reasons
@@ -95,4 +95,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:
   names its scope) or rows read back from the tables, not values the handler computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree a37d6d19 at 0d60b9682 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree dae0178f at f55325f6b (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

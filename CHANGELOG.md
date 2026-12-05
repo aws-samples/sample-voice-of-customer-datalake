@@ -18,6 +18,94 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.313.00] - 2026-12-05
+
+Company context per workspace, part 2a: a workspace's design objects are its own, under `ws/{ws}/company-context/design/`
+(no behaviour change with the projects' switch off). With the switch on, a workspace's admins upload its logo, add
+and refresh its upload (screenshot, HTML) and GitHub references, use a reference's logo and archive a reference, all
+in its own rows and objects; a workspace memory aligns with the workspace's own company objectives.
+
+### Changed
+
+- **The design system's object routes act in the request's workspace** (`api/settings_handler.py`, the logo upload,
+  a reference's create, refresh, archive, apply and "Use this logo" join `CONTEXT_ROUTES`, through the projects seam
+  and the workspace's admins). Every object key is built from the resolved workspace under its own prefix
+  (`shared/design_assets.py` `design_prefix`; `design_references.upload_key`, `design_logo.preview_key`,
+  `svg_preview_key`, `read_rendered_preview`, `store_preview`, `design_icons.icon_key`, `store_icons`, `put_svg`,
+  each a required `workspace`; the archive's delete helpers and the render's store stay the deployment's), and every check refuses another scope's key: a stored, pending or drafted logo, a preview to
+  copy, an upload to read. The GET view signs only the scope's own objects, and no answer about a workspace's
+  reference shows its upload's object key. Another workspace's reference id, or the deployment's, is the 404 of one
+  that exists nowhere; a logo another scope drafted is not found. A workspace's archive archives its own row and
+  drops its copies' keys (never signed again), and deletes no object: the copies stay under its `ws/{ws}/` until
+  its hard delete removes them (the settings role's inline policy is at its size budget; a delete there comes with
+  part 2b).
+- **The settings worker reads a reference in the scope its event names**: the refresh's event names the workspace
+  from the resolved membership (`workspace_payload`), and `shared/design_references.py` `process_reference_event`
+  reads the row, records the outcome and stores the copies there (`ProcessDeps.workspace`, `record_outcome`'s
+  `workspace`). A workspace's reference never uses the deployment's GitHub token (a private repository reads as one
+  the reader cannot open) and is never handed to the browser render: its repository's SVG logo gets the "upload a
+  PNG" note, and a raster logo is previewed as in a deployment without the browser (up to 2 MB).
+- **Still the deployment's, refused by name in a workspace** (the 409 `not_per_workspace_yet`) until part 2b: the
+  Figma and GitHub tokens (`DESIGN_OBJECT_ROUTES`), and a website or Figma reference's create and refresh
+  (`WORKSPACE_REFUSED_KINDS`: a website is read by `voc-design-capture`, and Figma's API needs a token even for a
+  public file). A refresh is refused before the row changes (a reference a migration copied there), and a
+  workspace's website reference is never handed to the capture.
+- **Objective alignment per workspace** (`shared/memory_store.py`): with the projects' switch on, a workspace
+  memory's `aligned_objective_ids` come from its own workspace's company objectives, the deployment's until then
+  (`objective_vectors`, a required `workspace`, cached per scope and read once per scope in a batch).
+
+### Upgrade notes
+
+- **Deploy:** the settings Lambda's role gains read and put on `ws/{one id}/company-context/design/*` of the raw
+  bucket (`WORKSPACE_DESIGN_PREFIX`; no delete there); the next `cdk deploy` updates its policy in place. No stored
+  data changes.
+- Do not turn the projects' switch on for people before part 2b and 3h-S7: in a workspace the design-tool tokens and
+  website references are still refused, and a workspace's prototypes still read the deployment's design system and
+  logo.
+- **For the migration into default (M2):** a design row copied into a workspace must have its object keys rewritten
+  to `ws/{d}/` with the objects copied (the logo's and pending logo's keys, a reference's `s3_key`, its
+  `extracted_design.logo.preview_key` / `svg_preview_key` and each icon's `key` / `svg_key`): a key outside the
+  workspace's prefix is now never signed or kept, so an unrewritten logo key would be dropped at the next save.
+
+### Tests
+
+- `lambda/api/test/test_design_objects_workspace.py` (new, 35 cases; 21 of its first 24 red on 7.300.00, the other 3
+  pin what holds on both: a deployment logo key or preview on a workspace's row never shown or copied, and the
+  seam-off upload): with the seam on, a workspace's logo upload, its shown and saved logo, its upload reference's row
+  and object, its refresh's event, its apply, its archive (no object deleted, its own or another's), its rendered logo's copy and
+  its previews' signing are its own; another workspace's or the deployment's reference id is the 404 of one that
+  exists nowhere on every reference route, and another scope's drafted logo, logo key or preview is never shown,
+  saved or copied; the worker reads a workspace's upload in the workspace, never one outside it, and skips an
+  unscoped event or one whose workspace is no workspace; and this release's own rules: a viewer refused every object
+  route, a website or Figma reference never refreshed, no object key in a reference answer, a workspace's worker never
+  taking the deployment's tokens or the browser; with the seam off a logo upload naming a workspace is the
+  deployment's.
+- `lambda/shared/test/test_objective_alignment_workspace.py` (new, 3 cases): a workspace memory aligns with its own
+  objectives with the seam on, each scope cached apart, the deployment's with it off.
+- `test_company_context_workspace.py`: the refusals that no longer hold go (the reference routes, a drafted logo, the
+  logo upload and an upload reference's create); what is still refused (the tokens, a website or Figma reference)
+  keeps its case; the design view's check of the deployment's logo read allows the workspace's own.
+- `lib/stacks/api-stack-lambda-iam.test.ts`: the settings role's workspace design grant names one workspace id per
+  pattern and is read and put only; `lib/nag-suppressions.test.ts` 156 -> 157 acknowledgements;
+  `lib/stacks/core-buckets.test.ts` reads the new prefix constant.
+- Signature updates in the design and memory suites (`workspace=None`, the per-scope cache); the keyword ratchet
+  settings_handler 9 -> 3; `test_settings_scopes.py`: memory_store.py no longer spells the company context's key.
+
+### Tenet check
+
+- **D8 (each workspace is its own boundary)** advanced: a workspace's design objects, its references' reads and its
+  memories' alignment are its own; another's object or row is never read, signed, copied or deleted. Still open
+  there, written down: a workspace's prototype build reads the deployment's design system and logo (3h-S7).
+  **6 (build it as if it is already a service)**: one route per job serves each workspace and the deployment; the
+  grants are a single-workspace-id pattern, never `ws/*`, and isolation between workspaces is held in the code, which
+  builds every key from the resolved scope, as for the library and product documents. **4 (headless by design)**:
+  the admin gate and the refusals are the API's, so every client gets them. **D4**: the worker records its outcome
+  on the workspace's own row. **D5**: the settings role gains no delete under a workspace's prefix; a workspace's
+  design objects are under its `ws/{ws}/`, which its hard delete sweeps (an archived reference's copies stay until
+  then, unsigned). 1-3, 5, 7 and D1-D3, D6, D7 untouched. **What it is not:** not yet a
+  workspace's own design-tool tokens, its website references or the browser render of a repository's logo (part
+  2b); nothing changes until the projects' switch is on.
+
 ## [7.312.00] - 2026-12-05
 
 No change to the product: the release number of voc-mp-b's E1 (the email inbox's settings per workspace), carried in

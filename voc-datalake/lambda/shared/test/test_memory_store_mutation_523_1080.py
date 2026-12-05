@@ -84,7 +84,7 @@ class TestObjectiveVectors:
     def test_only_the_first_50_objectives_are_embedded(self):
         objectives = [{'id': f'o{i}', 'title': f't{i}'} for i in range(51)]
         embed = MagicMock(return_value=[1.0])
-        vectors = store.objective_vectors(self._context(objectives), embed)
+        vectors = store.objective_vectors(self._context(objectives), embed, workspace=None)
         assert len(vectors) == 50
         assert vectors[-1] == ('o49', [1.0])
         assert embed.call_count == 50
@@ -100,23 +100,24 @@ class TestObjectiveVectors:
 
         embed = MagicMock(side_effect=length_or_fail)
         with patch.object(store.logger, 'warning') as log:
-            vectors = store.objective_vectors(self._context(objectives), embed)
+            vectors = store.objective_vectors(self._context(objectives), embed, workspace=None)
         assert vectors == [('o1', [7.0]), ('o2', [4.0])]
         assert embed.call_args_list == [call('fails'), call('refunds'), call('Fast')]
         log.assert_called_once_with('Could not embed a company objective')
 
     def test_the_default_embedder_is_embed_text(self):
         with patch.object(store, 'embed_text', return_value=[0.5]) as embed:
-            assert store.objective_vectors(self._context([{'id': 'o1', 'title': 'A', 'description': 'B'}])) == [
+            assert store.objective_vectors(self._context([{'id': 'o1', 'title': 'A', 'description': 'B'}]),
+                                           workspace=None) == [
                 ('o1', [0.5])]
         embed.assert_called_once_with('A B')
 
     def test_a_new_stamp_replaces_the_cached_vectors(self):
         table = self._context([{'id': 'o1', 'title': 'A'}])
         embed = MagicMock(return_value=[1.0])
-        assert store.objective_vectors(table, embed) == [('o1', [1.0])]
+        assert store.objective_vectors(table, embed, workspace=None) == [('o1', [1.0])]
         table.get_item.return_value = {'Item': {'updated_at': 'v2', 'objectives': [{'id': 'o2', 'title': 'B'}]}}
-        assert store.objective_vectors(table, embed) == [('o2', [1.0])]
+        assert store.objective_vectors(table, embed, workspace=None) == [('o2', [1.0])]
 
     def test_alignment_threshold_is_inclusive(self):
         assert policy.ALIGNMENT_COSINE == 0.55
@@ -267,7 +268,7 @@ class TestWriteAutomatedPlansTheBatch:
         assert outcome.memory_ids == ['First', 'Third']
         assert m['embed'].call_args_list == [call('First'), call('Third')]
         m['judge'].assert_called_once_with([('First', 'Alpha'), ('First', '')], service_tier='flex')
-        m['objectives'].assert_called_once_with('AGG')
+        m['objectives'].assert_called_once_with('AGG', workspace=None)
         assert m['decide'].call_args_list == [
             call('write', [policy.Neighbour(alpha, 1.0, 'same'), policy.Neighbour(nameless, 0.6, 'unrelated')]),
             call('write', []),
@@ -449,7 +450,7 @@ class TestWriteExplicit:
         item, deduplicated = result
         assert deduplicated is False
         m['put_new'].assert_called_once_with('T', item)
-        m['objectives'].assert_called_once_with('AGG')
+        m['objectives'].assert_called_once_with('AGG', workspace=None)
         assert (item['memory_id'], item['status'], item['aligned_objective_ids']) == ('mem_new', 'proposed', ['obj1'])
         assert_recent(datetime.fromisoformat(item['created_at']))
         event_call = m['event'].call_args
@@ -469,7 +470,7 @@ class TestReembed:
                 patch.object(store, 'set_fields', return_value={'updated': 1}) as set_fields:
             assert store.reembed('T', item, 'New Words', aggregates_table='AGG', now=NOW) == {'updated': 1}
         embed.assert_called_once_with('New Words')
-        objectives.assert_called_once_with('AGG')
+        objectives.assert_called_once_with('AGG', workspace=None)
         set_fields.assert_called_once_with('T', item, {
             'statement': 'New Words', 'search_text': 'new words',
             'embedding': store.Binary(store.encode_embedding(vec(1.0))), 'aligned_objective_ids': ['obj1'],
@@ -664,7 +665,7 @@ class TestMergeMemories:
         i2 = {'memory_id': 'mem_2', 'supporter_set': None, 'sources': [s2], 'categories': ['Billing', 'Returns'],
               'retention': 'dated', 'expires_at': '2027-01-01'}
         merged, m = self._merge([i1, i2], aggregates_table='AGG')
-        m['objectives'].assert_called_once_with('AGG')
+        m['objectives'].assert_called_once_with('AGG', workspace=None)
         expected = {
             'pk': PERSONAL, 'sk': 'MEM#mem_m', 'memory_id': 'mem_m', 'scope': 'personal', 'status': 'active',
             'kind': 'working_style', 'statement': 'Merged', 'search_text': 'merged',

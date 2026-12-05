@@ -1,12 +1,12 @@
 ---
 item: 7.306.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_message_left_by_work_that_ended_during_the_re_read_is_never_judged_quiet
-digest: 384298d042b92596ea0cce417e4ce7b9c0b01136a73869dcb11a65aaeddb32b9
+digest: 4409a86e4b35264f0744657f7dc1a6a07f9f6f379bed09a27d722864e9b738be
 verdict: ACCEPT
-evaluator: voc-eval/226
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 1af767042
-tree: 18d7918d38b858299ac6e158f9285b1c31f65f2b
+sha: f55325f6b
+tree: dae0178fbcc7b4c3f49eac9b22cf5d94697199da
 checks:
   tests_item: true
   real_path: true
@@ -50,37 +50,30 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:239: in test_a_message_left_by_work_that_ended_during_the_re_read_is_never_judged_quiet
+_ test_a_message_left_by_work_that_ended_during_the_re_read_is_never_judged_quiet _
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:239: in test_a_message_left_by_work_that_ended_during_the_re_read_is_never_judged_quiet
+    assert _check(report, 'queues_empty')['passed'] is False
 E   assert True is False
-FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_message_left_by_work_that_ended_during_the_re_read_is_never_judged_quiet
-========================= 1 failed, 1 warning in 0.59s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_message_left_by_work_that_ended_during_the_re_read_is_never_judged_quiet
+============================== 1 failed in 0.46s ===============================
 ```
 
 ## Green
 
-After `migrate_default.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.54s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.50s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_message_left_by_work_that_ended_during_the_re_read_is_never_judged_quiet
+============================== 1 passed in 0.43s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.48s =========================
+============================== 1 passed in 0.57s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.39s ===============================
+```
 
 ## Reasons
 
@@ -91,3 +84,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/226 on voc-lead's carry of voc-mp-d's M1b-2 and M1b-3 as 7.306.00 (at 1af767042, tree 18d7918d), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree dae0178f at f55325f6b (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

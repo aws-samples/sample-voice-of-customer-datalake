@@ -82,6 +82,12 @@ export const WORKSPACE_MEMORY_IMPORTS_PREFIX = `${WORKSPACE_DATA_PREFIX}${WORKSP
  */
 export const WORKSPACE_LIBRARY_PREFIX = `${WORKSPACE_DATA_PREFIX}${WORKSPACE_ID_PATTERN}/library/`;
 /**
+ * A tenant workspace's design objects, `ws/{ws}/company-context/design/` (company context per workspace, part 2a: the
+ * settings API's presigned uploads, the logo, a reference's read copies and their deletes; lambda/shared/
+ * design_assets.py `design_prefix` through `scoped_object_key`): as `company-context/design/`.
+ */
+export const WORKSPACE_DESIGN_PREFIX = `${WORKSPACE_DATA_PREFIX}${WORKSPACE_ID_PATTERN}/company-context/design/`;
+/**
  * A tenant workspace's projects' product documents, `ws/{ws}/projects/{id}/product_docs/` (7.106.00, 3h-S3b: the
  * projects API's presigned uploads, the twin's reading and text, the deletes; lambda/shared/product_sources.py's keys
  * through `scoped_object_key`): as `projects/*\/product_docs/*`, one workspace id per pattern. The 26 `?` of

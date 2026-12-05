@@ -30,7 +30,7 @@ import {
 import { WORKSPACE_PARAMETER_BASE_PATH, grantWorkspaceParametersReadWrite } from '../utils/workspace-secrets';
 import { CIRCUIT_ROW_PARTITIONS, WEB_REVIEW_METHOD_PARTITIONS } from './ingestion-roles';
 import { grantKeyScopedWrites, grantReadAndWrites } from '../utils/table-write-grants';
-import { WORKSPACE_RAW_LAYER_PREFIX } from './core-buckets';
+import { WORKSPACE_DESIGN_PREFIX, WORKSPACE_RAW_LAYER_PREFIX } from './core-buckets';
 import { grantWorkspaceVersionDeletes } from '../utils/workspace-object-deletes';
 import {
   grantRequestWorkspace, grantWorkspaceAttributeRead, grantWorkspaceResolution, PLUGIN_ROW_KEY, PLUGIN_ROW_PARTITIONS,
@@ -485,6 +485,16 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   // (lib/utils/workspace-object-deletes.ts). Nothing else under company-context/ is deleted (keep-all).
   grantWorkspaceVersionDeletes(rawDataBucket, settingsRole,
     [`${LOGO_PREVIEW_PREFIX}*`, `${DESIGN_ICONS_PREFIX}*`]);
+  // A tenant workspace's design objects (company context per workspace, part 2a): read and put under its own
+  // `ws/{ws}/company-context/design/`, the keys the code builds from the resolved workspace (lambda/shared/
+  // design_assets.py `design_prefix`). One statement, the object actions only: the bucket listing and the bucket key's
+  // encrypt / decrypt come with the `company-context/*` grants above. No delete there yet: the role's inline policy is
+  // at its size budget (lib/stacks/memory-agents-stack.test.ts), so a workspace's archive keeps its reference's read
+  // copies (unsigned once the row drops their keys; the workspace's hard delete removes them) until part 2b splits it.
+  settingsRole.addToPolicy(new iam.PolicyStatement({
+    actions: ['s3:GetObject', 's3:PutObject'],
+    resources: [rawDataBucket.arnForObjects(`${WORKSPACE_DESIGN_PREFIX}*`)],
+  }));
   // The morning brief (docs/briefing.md): Refresh queues, the caller's own email subscription.
   const briefing = briefingApiWiring(stack, ctx.uniqueName, kmsKey, ctx.props.userPool);
   briefing.grant(settingsRole);

@@ -46,6 +46,7 @@ from shared import form_theme
 from shared.category_access import CategoryScope
 from shared.exceptions import AuthorizationError, ServiceError, ValidationError
 from shared.model_config import ALLOWED_MODEL_IDS, offered_picker_surfaces
+from shared.project_request_scope import DEPLOYMENT
 from shared.reprocess_slices import ReprocessSlice
 from shared.test.clock import frozen_clock
 from shared.test.instrumentation_fixtures import assert_tracer_wrapped
@@ -1318,7 +1319,7 @@ class TestTheDesignView:
 
     def test_no_bucket_means_no_logo_and_no_logo_read(self, table):
         with patch.object(settings_handler, 'RAW_DATA_BUCKET', ''):
-            assert settings_handler._current_logo_key(table) is None
+            assert settings_handler._current_logo_key(table, None) is None
         table.get_item.assert_not_called()
 
     @pytest.mark.parametrize('stored', [{}, {'Item': {}}, {'Item': {'logo_s3_key': 'company-context/design/ref_x.png'}},
@@ -1326,21 +1327,21 @@ class TestTheDesignView:
     @pytest.mark.usefixtures('s3')
     def test_no_logo_key_or_one_outside_the_logo_prefix_is_no_logo(self, table, stored):
         table.get_item.return_value = stored
-        assert settings_handler._current_logo_key(table) is None
+        assert settings_handler._current_logo_key(table, None) is None
         table.get_item.assert_called_once_with(Key=DESIGN_KEY)
         table.update_item.assert_not_called()
 
     def test_a_pending_upload_that_has_not_landed_leaves_the_current_logo(self, table, s3):
         table.get_item.return_value = {'Item': {'logo_s3_key': LOGO_KEY, 'logo_pending_s3_key': PENDING_KEY}}
         s3.head_object.side_effect = ClientError({'Error': {'Code': '404'}}, 'HeadObject')
-        assert settings_handler._current_logo_key(table) == LOGO_KEY
+        assert settings_handler._current_logo_key(table, None) == LOGO_KEY
         s3.head_object.assert_called_once_with(Bucket='the-bucket', Key=PENDING_KEY)
         table.update_item.assert_not_called()
 
     @pytest.mark.usefixtures('s3')
     def test_a_landed_upload_is_promoted_with_a_guarded_write(self, table):
         table.get_item.return_value = {'Item': {'logo_s3_key': LOGO_KEY, 'logo_pending_s3_key': PENDING_KEY}}
-        assert settings_handler._current_logo_key(table) == PENDING_KEY
+        assert settings_handler._current_logo_key(table, None) == PENDING_KEY
         table.update_item.assert_called_once_with(
             Key=DESIGN_KEY,
             UpdateExpression='SET #k = :p REMOVE #pk',
@@ -1351,21 +1352,21 @@ class TestTheDesignView:
 
     def test_a_pending_key_outside_the_prefix_is_never_promoted(self, table, s3):
         table.get_item.return_value = {'Item': {'logo_s3_key': LOGO_KEY, 'logo_pending_s3_key': 'elsewhere/x.png'}}
-        assert settings_handler._current_logo_key(table) == LOGO_KEY
+        assert settings_handler._current_logo_key(table, None) == LOGO_KEY
         s3.head_object.assert_not_called()
 
     @pytest.mark.usefixtures('s3')
     def test_a_promotion_lost_to_another_reader_still_shows_the_new_logo(self, table):
         table.get_item.return_value = {'Item': {'logo_pending_s3_key': PENDING_KEY}}
         table.update_item.side_effect = _ccfe('already promoted')
-        assert settings_handler._current_logo_key(table) == PENDING_KEY
+        assert settings_handler._current_logo_key(table, None) == PENDING_KEY
 
     @pytest.mark.usefixtures('s3')
     def test_any_other_promotion_failure_raises(self, table):
         table.get_item.return_value = {'Item': {'logo_pending_s3_key': PENDING_KEY}}
         table.update_item.side_effect = _client_error('ProvisionedThroughputExceededException')
         with pytest.raises(ClientError):
-            settings_handler._current_logo_key(table)
+            settings_handler._current_logo_key(table, None)
 
     def test_the_head_check_is_true_only_when_the_object_exists(self, s3):
         assert settings_handler._uploaded(PENDING_KEY) is True
@@ -1596,25 +1597,27 @@ class TestStartingARefresh:
             monkeypatch.setenv(name, value)
         with patch.object(settings_handler, 'invoke_lambda_async') as invoke, \
                 patch.object(settings_handler.design_references, 'record_outcome') as record_outcome:
-            settings_handler._start_reference_refresh(table, REF_ID)
+            settings_handler._start_reference_refresh(table, REF_ID, None, DEPLOYMENT)
         invoke.assert_not_called()
         logger.warning.assert_called_once_with('Could not start design reference refresh: RuntimeError')
         record_outcome.assert_called_once_with(
-            table, REF_ID, {'status': 'error', 'error': 'Could not start the refresh; try again'}, FIXED_NOW_ISO)
+            table, REF_ID, {'status': 'error', 'error': 'Could not start the refresh; try again'}, FIXED_NOW_ISO,
+            workspace=None)
 
     @pytest.mark.usefixtures('fixed_now')
     def test_a_refused_invoke_is_recorded_with_its_type(self, table, logger, invoke):
         invoke.side_effect = PermissionError('AccessDenied')
         with patch.object(settings_handler.design_references, 'record_outcome') as record_outcome:
-            settings_handler._start_reference_refresh(table, REF_ID)
+            settings_handler._start_reference_refresh(table, REF_ID, None, DEPLOYMENT)
         logger.warning.assert_called_once_with('Could not start design reference refresh: PermissionError')
         record_outcome.assert_called_once_with(
-            table, REF_ID, {'status': 'error', 'error': 'Could not start the refresh; try again'}, FIXED_NOW_ISO)
+            table, REF_ID, {'status': 'error', 'error': 'Could not start the refresh; try again'}, FIXED_NOW_ISO,
+            workspace=None)
 
     @pytest.mark.usefixtures('invoke')
     def test_a_started_refresh_records_nothing(self, table, logger):
         with patch.object(settings_handler.design_references, 'record_outcome') as record_outcome:
-            settings_handler._start_reference_refresh(table, REF_ID)
+            settings_handler._start_reference_refresh(table, REF_ID, None, DEPLOYMENT)
         record_outcome.assert_not_called()
         logger.warning.assert_not_called()
 
@@ -1622,30 +1625,33 @@ class TestStartingARefresh:
 class TestTheWorkerBranch:
     EVENT: ClassVar[dict[str, object]] = {'action': 'design_reference_refresh', 'ref_id': REF_ID}
 
-    def test_the_reference_is_processed_with_the_named_collaborators(self, table, s3, secrets, logger, lambda_context):
+    def test_the_reference_is_processed_with_the_named_collaborators(self, table, s3, secrets, lambda_context):
         secrets.get_secret_value.return_value = {'SecretString': '{"github_token": "gh"}'}
         item = {'id': REF_ID, 'kind': 'github', 'status': 'pending'}
         table.get_item.return_value = {'Item': item}
         with patch.object(settings_handler.design_references, 'process_reference',
-                          return_value={'status': 'ready', 'extracted_summary': 'x'}) as process:
+                          return_value={'status': 'ready', 'extracted_summary': 'x'}) as process, \
+                patch.object(settings_handler.design_references, 'logger') as worker_logger:
             assert lambda_handler(self.EVENT, lambda_context) == {'status': 'ready'}
         process.assert_called_once()
         passed_table, passed_item, deps = process.call_args.args
         assert passed_table is table
         assert passed_item == item
-        assert (deps.s3, deps.bucket, deps.secrets) == (s3, 'the-bucket', {'github_token': 'gh'})
+        assert (deps.s3, deps.bucket, deps.secrets, deps.workspace) == (s3, 'the-bucket', {'github_token': 'gh'}, None)
         assert deps.summarise is settings_handler.design_references.summarise_text
         assert deps.summarise_image is settings_handler.design_references.summarise_image
-        logger.info.assert_called_once_with('Design reference processed', extra={'kind': 'github', 'status': 'ready'})
+        worker_logger.info.assert_called_once_with('Design reference processed',
+                                                   extra={'kind': 'github', 'status': 'ready'})
         table.get_item.assert_called_once_with(Key=REF_KEY)
 
     @pytest.mark.parametrize('stored', [{}, {'Item': {'id': REF_ID, 'status': 'archived'}}])
-    def test_a_missing_or_archived_reference_is_skipped(self, table, logger, lambda_context, stored):
+    def test_a_missing_or_archived_reference_is_skipped(self, table, lambda_context, stored):
         table.get_item.return_value = stored
-        with patch.object(settings_handler.design_references, 'process_reference') as process:
+        with patch.object(settings_handler.design_references, 'process_reference') as process, \
+                patch.object(settings_handler.design_references, 'logger') as worker_logger:
             assert lambda_handler(self.EVENT, lambda_context) == {'status': 'skipped'}
         process.assert_not_called()
-        logger.info.assert_called_once_with('Design reference refresh skipped (missing or archived)')
+        worker_logger.info.assert_called_once_with('Design reference refresh skipped (missing or archived)')
 
     @pytest.mark.parametrize('ref_id', [None, 7, ['ref_0123456789ab']])
     def test_a_non_string_id_is_skipped_without_a_read(self, table, lambda_context, ref_id):

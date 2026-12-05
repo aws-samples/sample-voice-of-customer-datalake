@@ -10,7 +10,8 @@ extension: an SVG (a document that can carry script) or HTML error page is refus
 
 ``store_preview`` runs the same download when a reference is READ (GitHub on the settings worker,
 a live website on ``voc-design-capture``) and keeps the image under
-``company-context/design/logo_preview_<ref id>.<ext>``, so the reference preview can show the
+``company-context/design/logo_preview_<ref id>.<ext>`` (a workspace's reference under its own
+``ws/{ws}/``: every key builder and check here takes the reference's ``workspace``), so the reference preview can show the
 candidate from the private bucket (``logo.preview_url``, signed like the company logo) without
 the browser ever fetching a third-party address. Any failure leaves the preview absent.
 
@@ -41,10 +42,11 @@ import requests
 from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import design_assets
-from shared.extracted_design import LOGO_PREVIEW_PREFIX
+from shared.extracted_design import logo_preview_prefix
 from shared.http_utils import UnsafeURLError, fetch_public_url
 from shared.logging import logger
 from shared.s3_versions import delete_every_version_of_keys
+from shared.ws_repo import WorkspaceScope
 
 MAX_LOGO_BYTES = 2_000_000
 #: The largest raster candidate the managed browser draws smaller (read once through the SSRF guard, then handed to
@@ -140,23 +142,25 @@ def image_data_url(data: bytes, content_type: str) -> str:
     return f'data:{content_type};base64,{base64.b64encode(data).decode("ascii")}'
 
 
-def preview_key(ref_id: str, content_type: str) -> str:
-    return f'{LOGO_PREVIEW_PREFIX}{ref_id}.{LOGO_EXTENSIONS[content_type]}'
+def preview_key(ref_id: str, content_type: str, *, workspace: WorkspaceScope | None) -> str:
+    """A reference's logo preview key in its scope (the workspace's under ``ws/{ws}/``)."""
+    return f'{logo_preview_prefix(workspace)}{ref_id}.{LOGO_EXTENSIONS[content_type]}'
 
 
 class LogoPreviewMissing(LookupError):
     """A rendered logo's stored preview is gone (or its key is not a rendered-preview key)."""
 
 
-def is_rendered(logo: dict, ref_id: str) -> bool:
-    """Whether ``logo`` is the browser-rendered PNG of an SVG for THIS reference (its own PNG preview key)."""
+def is_rendered(logo: dict, ref_id: str, *, workspace: WorkspaceScope | None) -> bool:
+    """Whether ``logo`` is the browser-rendered PNG of an SVG for THIS reference (its own PNG preview key, in the
+    reference's scope)."""
     return (logo.get('rendered') is True and bool(REF_ID_RE.fullmatch(ref_id))
-            and logo.get('preview_key') == preview_key(ref_id, PNG_TYPE))
+            and logo.get('preview_key') == preview_key(ref_id, PNG_TYPE, workspace=workspace))
 
 
-def svg_preview_key(ref_id: str) -> str:
+def svg_preview_key(ref_id: str, *, workspace: WorkspaceScope | None) -> str:
     """Where the SANITISED SVG of a rendered logo is kept, beside its PNG (download-only, shared.design_assets)."""
-    return f'{LOGO_PREVIEW_PREFIX}{ref_id}.svg'
+    return f'{logo_preview_prefix(workspace)}{ref_id}.svg'
 
 
 def store_rendered(source_url: str, png: bytes, ref_id: str, s3: Any, bucket: str,
@@ -169,29 +173,33 @@ def store_rendered(source_url: str, png: bytes, ref_id: str, s3: Any, bucket: st
     already keeps a drawn logo within the 1 MB company-logo cap). ``svg`` is the sanitised
     markup (``shared.design_svg`` output) the PNG was drawn from, when there is one: it is stored too, as a
     download-only object (``design_assets.put_svg``); when that fails the PNG is still recorded. Never raises.
+    The deployment's references only: the browser render is not handed a workspace's reference until part 2b (its
+    settings worker gives none: api/settings_handler.py ``_reference_deps``).
     """
     if (not bucket or not REF_ID_RE.fullmatch(ref_id) or not source_url.startswith('https://')
             or sniff_image_type(png) != PNG_TYPE or len(png) > MAX_LOGO_BYTES):
         return None
-    key = preview_key(ref_id, PNG_TYPE)
+    key = preview_key(ref_id, PNG_TYPE, workspace=None)
     try:
         s3.put_object(Bucket=bucket, Key=key, Body=png, ContentType=PNG_TYPE)
     except (BotoCoreError, ClientError) as exc:
         logger.warning(f'Rendered logo preview not stored: {type(exc).__name__}')
         return None
     logo = {'source_url': source_url, 'content_type': PNG_TYPE, 'rendered': True, 'preview_key': key}
-    if svg and design_assets.put_svg(s3, bucket, svg_preview_key(ref_id), svg):
-        logo['svg_preview_key'] = svg_preview_key(ref_id)
+    svg_key = svg_preview_key(ref_id, workspace=None)
+    if svg and design_assets.put_svg(s3, bucket, svg_key, svg, workspace=None):
+        logo['svg_preview_key'] = svg_key
     return logo
 
 
-def read_rendered_preview(s3: Any, bucket: str, key: object) -> bytes:
+def read_rendered_preview(s3: Any, bucket: str, key: object, *, workspace: WorkspaceScope | None) -> bytes:
     """The stored PNG of a rendered logo ("Use this logo" copies it; the SVG is never downloaded).
 
-    LogoPreviewMissing when the key is not a PNG preview key or the object is gone; LogoFetchError when
-    the object is larger than 2 MB or not a PNG by its bytes.
+    LogoPreviewMissing when the key is not a PNG preview key of ``workspace``'s scope or the object is gone;
+    LogoFetchError when the object is larger than 2 MB or not a PNG by its bytes.
     """
-    if not isinstance(key, str) or not key.startswith(LOGO_PREVIEW_PREFIX) or not key.endswith('.png') or '..' in key:
+    prefix = logo_preview_prefix(workspace)
+    if not isinstance(key, str) or not key.startswith(prefix) or not key.endswith('.png') or '..' in key:
         raise LogoPreviewMissing(key)
     try:
         body = s3.get_object(Bucket=bucket, Key=key)['Body'].read(MAX_LOGO_BYTES + 1)
@@ -207,11 +215,12 @@ def read_rendered_preview(s3: Any, bucket: str, key: object) -> bytes:
 
 
 def preview_keys(ref_id: str) -> list[str]:
-    """Every key a reference's logo preview can have (one per stored type, and the sanitised SVG), [] for a
-    malformed id."""
+    """Every key a deployment reference's logo preview can have (one per stored type, and the sanitised SVG), [] for a
+    malformed id (a workspace's copies are not deleted by the settings API yet: api/settings_handler.py archive)."""
     if not REF_ID_RE.fullmatch(ref_id):
         return []
-    return [*(preview_key(ref_id, content_type) for content_type in LOGO_EXTENSIONS), svg_preview_key(ref_id)]
+    return [*(preview_key(ref_id, content_type, workspace=None) for content_type in LOGO_EXTENSIONS),
+            svg_preview_key(ref_id, workspace=None)]
 
 
 class LogoPreviewDeleteError(RuntimeError):
@@ -219,7 +228,7 @@ class LogoPreviewDeleteError(RuntimeError):
 
 
 def delete_previews(s3: Any, bucket: str, ref_id: str, extra_keys: Sequence[str] = ()) -> int:
-    """Delete the reference's logo preview objects (``logo_preview_<ref id>.png|jpg|webp|svg``) and
+    """Delete a deployment reference's logo preview objects (``logo_preview_<ref id>.png|jpg|webp|svg``) and
     ``extra_keys`` (its copied icons, ``shared.design_icons.stored_icon_keys``) → keys asked for.
 
     Every version and delete marker of each key goes (``shared.s3_versions``, at most 1,000 keys): a key
@@ -244,7 +253,8 @@ def delete_previews(s3: Any, bucket: str, ref_id: str, extra_keys: Sequence[str]
 
 def store_preview(design: dict | None, ref_id: str, s3: Any, bucket: str,
                   fetch: Callable[..., requests.Response] | None = None,
-                  downloaded: DownloadedLogo | None = None, refused_url: str | None = None) -> dict | None:
+                  downloaded: DownloadedLogo | None = None, refused_url: str | None = None, *,
+                  workspace: WorkspaceScope | None) -> dict | None:
     """``design`` with ``logo.preview_key`` set when its candidate downloaded and was stored, else unchanged.
 
     Never raises: a refused, missing, oversized or non-raster candidate (or an S3 failure) only
@@ -259,7 +269,7 @@ def store_preview(design: dict | None, ref_id: str, s3: Any, bucket: str,
     logo = design.get('logo') if isinstance(design, dict) else None
     if not isinstance(design, dict) or not isinstance(logo, dict):
         return design
-    if is_rendered(logo, ref_id):
+    if is_rendered(logo, ref_id, workspace=workspace):
         return design
     logo = {k: v for k, v in logo.items() if k not in ('preview_key', 'svg_preview_key', 'rendered')}
     without = {**design, 'logo': logo}
@@ -273,7 +283,7 @@ def store_preview(design: dict | None, ref_id: str, s3: Any, bucket: str,
                 raise LogoTooLargeError(LOGO_TOO_LARGE)
         else:
             data, content_type = fetch_logo(url, fetch)
-        key = preview_key(ref_id, content_type)
+        key = preview_key(ref_id, content_type, workspace=workspace)
         s3.put_object(Bucket=bucket, Key=key, Body=data, ContentType=content_type)
     except LogoFetchError as exc:
         logger.info('Logo candidate preview skipped', extra={'reason': str(exc)[:120]})

@@ -371,8 +371,10 @@ def _read(item: dict, deps: CaptureDeps, trace: _Trace) -> tuple[str, dict | Non
     summary, design = design_from_page(page, deps)
     ref_id = str(item['id'])
     design = stored_logo(design, page.logo.rendered, ref_id, deps.s3, deps.bucket)
+    # deployment: a website reference is the deployment's until its capture takes the workspace (part 2b; the route
+    # refuses a workspace's website reference until then).
     design = design_logo.store_preview(design, ref_id, deps.s3, deps.bucket, deps.logo_fetch, page.logo.downloaded,
-                                       page.logo.refused_url)
+                                       page.logo.refused_url, workspace=None)
     design = with_pick_record(design, page.logo)
     return summary, with_icons(design, page, ref_id, deps)
 
@@ -381,7 +383,7 @@ def with_icons(design: dict | None, page: CapturedPage, ref_id: str, deps: Captu
     """``design`` with the page's icons stored and recorded as ``icons`` (local entries; none = no key)."""
     if not isinstance(design, dict):
         return design
-    entries = design_icons.store_icons(page.icons, ref_id, deps.s3, deps.bucket)
+    entries = design_icons.store_icons(page.icons, ref_id, deps.s3, deps.bucket, workspace=None)  # deployment: 2b
     return {**design, 'icons': entries} if entries else design
 
 
@@ -406,7 +408,8 @@ def run_capture(event: dict, deps: CaptureDeps) -> dict:
         logger.warning(f'Design capture failed: {type(exc).__name__}')
         trace.failed(f'unexpected_{type(exc).__name__}')
         outcome = design_references.error_outcome('The page could not be processed; try Fetch again later', deps.now())
-    design_references.record_outcome(deps.table, ref_id, outcome, str(outcome['fetched_at']))
+    design_references.record_outcome(deps.table, ref_id, outcome, str(outcome['fetched_at']),
+                                     workspace=None)  # deployment: a website reference (part 2b)
     logger.info('Design capture finished', extra={'status': outcome['status'], 'ref_id': ref_id,
                                                   'host': page_host(str(item.get('url') or '')), **trace.log_fields()})
     return {'status': outcome['status']}

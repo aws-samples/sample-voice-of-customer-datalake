@@ -364,7 +364,9 @@ describe('cdk-nag acknowledgements', () => {
       // 156 -> 157 (3h-S6): the read, write and version delete of one workspace id's `ws/{one id}/avatars/*` (its
       // persona avatars) by the projects API and the persona generator, and the importer's read and write, a finding of
       // VocApiStack's objects' acknowledgement.
-      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 157, used: 157 });
+      // 157 -> 158 (7.313.00, company context per workspace, part 2a): the settings role's read and put of a workspace's design
+      // objects (`ws/{one id}/company-context/design/*`), one finding of the API stack's object acknowledgement.
+      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 158, used: 158 });
       expect(unusedOf({ declared, used })).toStrictEqual([]);
     });
   });

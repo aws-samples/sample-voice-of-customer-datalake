@@ -1,12 +1,12 @@
 ---
 item: 7.306.00
 test: voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_bucket_missing_from_the_stacks_is_a_setup_error_named
-digest: 384298d042b92596ea0cce417e4ce7b9c0b01136a73869dcb11a65aaeddb32b9
+digest: 4409a86e4b35264f0744657f7dc1a6a07f9f6f379bed09a27d722864e9b738be
 verdict: ACCEPT
-evaluator: voc-eval/226
+evaluator: voc-eval2/1
 author: voc-mp-d/author
-sha: 1af767042
-tree: 18d7918d38b858299ac6e158f9285b1c31f65f2b
+sha: f55325f6b
+tree: dae0178fbcc7b4c3f49eac9b22cf5d94697199da
 checks:
   tests_item: true
   real_path: true
@@ -50,42 +50,36 @@ diff --git a/voc-datalake/scripts/workspaces/migrate_default.py b/voc-datalake/s
 ## Red
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py F         [100%]
-voc-datalake/lambda/shared/test/test_migrate_default_script.py:218: in test_a_bucket_missing_from_the_stacks_is_a_setup_error_named
+_________ test_a_bucket_missing_from_the_stacks_is_a_setup_error_named _________
+<scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py:218: in test_a_bucket_missing_from_the_stacks_is_a_setup_error_named
+    assert script.bucket_names(both) == {'raw': 'r', 'import': 'i'}  # the blocker buckets: not deployed, not read
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   AssertionError: assert {'raw': 'r', ...kspace': None} == {'raw': 'r', 'import': 'i'}
 E     
 E     Omitting 2 identical items, use -vv to show
 E     Left contains 2 more items:
 E     {'engineering workspace': None, 'inbound email': None}
 E     Use -v to get more diff
-FAILED voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_bucket_missing_from_the_stacks_is_a_setup_error_named
-========================= 1 failed, 1 warning in 0.53s =========================
+FAILED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_bucket_missing_from_the_stacks_is_a_setup_error_named
+============================== 1 failed in 0.44s ===============================
 ```
 
 ## Green
 
-After `migrate_default.py` was copied back and compared byte-identical:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
-```
-
-```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+PASSED <scratch>/voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_a_bucket_missing_from_the_stacks_is_a_setup_error_named
+============================== 1 passed in 0.40s ===============================
 ```
 
 ```
-collected 1 item
-voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
-========================= 1 passed, 1 warning in 0.47s =========================
+============================== 1 passed in 0.39s ===============================
 ```
 
-(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
+```
+============================== 1 passed in 0.40s ===============================
+```
 
 ## Reasons
 
@@ -96,3 +90,4 @@ voc-datalake/lambda/shared/test/test_migrate_default_script.py .         [100%]
 - **Stable.** Green 3/3 after the restore; no clock or sleep.
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged** by voc-eval/226 on voc-lead's carry of voc-mp-d's M1b-2 and M1b-3 as 7.306.00 (at 1af767042, tree 18d7918d), the first record of this test: the Break, Red and Green above are this run's.
+- **Judged again** by voc-eval2/1 on tree dae0178f at f55325f6b (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

@@ -149,7 +149,7 @@ class TestStore:
                                 di.IconRef('https://a.example/favicon.ico', 'favicon')],
                                _copy(_fetch({'https://a.example/a.png': PNG, 'https://a.example/i.svg': SVG,
                                              'https://a.example/favicon.ico': ICO})))
-        entries = di.store_icons(icons, REF_ID, s3, 'raw')
+        entries = di.store_icons(icons, REF_ID, s3, 'raw', workspace=None)
         prefix = f'company-context/design/icons_{REF_ID}/'
         assert [(e['kind'], e['sizes'], e['content_type']) for e in entries] == [
             ('touch-icon', '180x180', 'image/png'), ('mask-icon', '', 'image/png'), ('favicon', '', 'image/x-icon')]
@@ -161,13 +161,13 @@ class TestStore:
 
     def test_an_undeclared_png_size_is_read_from_its_header(self, s3):
         icons = di.fetch_icons(_refs('https://a.example/a.png'), _copy(_fetch({'https://a.example/a.png': PNG})))
-        entry, = di.store_icons(icons, REF_ID, s3, 'raw')
+        entry, = di.store_icons(icons, REF_ID, s3, 'raw', workspace=None)
         assert entry['sizes'] == '32x32'
 
     @pytest.mark.parametrize(('bucket', 'ref_id'), [('', REF_ID), ('raw', '../x')])
     def test_nothing_is_stored_without_a_bucket_or_with_a_bad_id(self, s3, bucket, ref_id):
         icons = di.fetch_icons(_refs('https://a.example/a.png'), _copy(_fetch({'https://a.example/a.png': PNG})))
-        assert di.store_icons(icons, ref_id, s3, bucket) == []
+        assert di.store_icons(icons, ref_id, s3, bucket, workspace=None) == []
 
     def test_the_archive_lists_every_object_of_the_folder_and_only_it(self, s3):
         for key in (f'company-context/design/icons_{REF_ID}/a.png', f'company-context/design/icons_{REF_ID}/old.ico',

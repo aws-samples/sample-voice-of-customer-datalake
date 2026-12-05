@@ -113,6 +113,7 @@ from shared.exceptions import (
     ServiceUnavailableError,
     ValidationError,
 )
+from shared.ingest_tables import table_view
 from shared.legal_basis import required_legal_basis
 from shared.logging import logger, tracer
 from shared.model_config import (
@@ -153,7 +154,7 @@ from shared.scope_names import (
     scoped_company_context,
     scoped_design_system,
 )
-from shared.scoped_keys import scoped_pk
+from shared.scoped_keys import scoped_object_key, scoped_pk
 from shared.source_erasure import (
     SourceLocked,
     acquire_source_lock,
@@ -1281,20 +1282,25 @@ CONTEXT_ROUTES: Final = frozenset({
     ('GET', '/settings/company-context'), ('PUT', '/settings/company-context'),
     ('GET', '/settings/my-context'), ('PUT', '/settings/my-context'),
     ('GET', '/settings/design-system'), ('PUT', '/settings/design-system'),
-})
-#: The design system's routes that keep objects in the raw bucket (uploads, the logo, a reference's read copies) or
-#: use the deployment's Figma and GitHub tokens: refused by name in a workspace (after its resolution) until the
-#: objects move under ``ws/{ws}/`` and a workspace has tokens of its own, so a workspace never writes or reads the
-#: deployment's objects or tokens.
-DESIGN_OBJECT_ROUTES: Final = frozenset({
+    # Since part 2a: the design objects of a workspace are its own, under ``ws/{ws}/company-context/design/``
+    # (the uploaded logo and references, a reference's read copies: shared/design_assets.py ``design_prefix``).
     ('POST', '/settings/design-system/logo'), ('POST', '/settings/design-system/references'),
     ('POST', '/settings/design-system/references/<ref_id>/refresh'),
     ('DELETE', '/settings/design-system/references/<ref_id>'),
     ('POST', '/settings/design-system/references/<ref_id>/apply'),
     ('POST', '/settings/design-system/references/<ref_id>/logo'),
+})
+#: The design system's routes still the deployment's alone: the Figma and GitHub tokens (the deployment's secret;
+#: a workspace's own come with part 2b). Refused by name in a workspace (after its resolution).
+DESIGN_OBJECT_ROUTES: Final = frozenset({
     ('PUT', '/settings/design-system/integrations'),
 })
-DESIGN_OBJECTS_STORE: Final = "The design system's references, logo and design-tool tokens"
+DESIGN_OBJECTS_STORE: Final = "The design system's design-tool tokens"
+#: The reference kinds a workspace may not add or refresh yet (refused by name, as ``DESIGN_OBJECT_ROUTES``), until
+#: part 2b: a live website is read by voc-design-capture, which keeps the deployment's objects, and Figma's API needs a
+#: token even for a public file, which a workspace has none of yet (a GitHub repository reads without one, if public).
+WORKSPACE_REFUSED_KINDS: Final = frozenset({'website', 'figma'})
+WEBSITE_REFERENCES_STORE: Final = "A design system's website and Figma references"
 
 
 def _matched_route() -> tuple[str, str]:
@@ -1320,13 +1326,23 @@ def _context_scope(event: dict, *, fresh: bool) -> ProjectScope:
     return project_scope(event, fresh=fresh)
 
 
-def _refuse_design_objects_in_workspace(scope: ProjectScope) -> None:
-    """Refuse by name (a 409 ``not_per_workspace_yet``, as the projects API's not-yet routes answer since 7.294.00) a
-    design-system route that keeps objects in the raw bucket or uses the deployment's design-tool tokens, when the
-    request acts in a workspace; the deployment's request goes on as before."""
+def _refuse_design_objects_in_workspace(scope: ProjectScope, store: str = DESIGN_OBJECTS_STORE) -> None:
+    """Refuse by name (a 409 ``not_per_workspace_yet``, as the projects API's not-yet routes answer since 7.294.00)
+    what of the design system is still the deployment's alone (``store``: the design-tool tokens, a website
+    reference), when the request acts in a workspace; the deployment's request goes on as before."""
     if scope.workspace is not None:
-        raise ConflictError(f'{DESIGN_OBJECTS_STORE} are not per workspace yet: they come with company context per '
-                            'workspace, part 2.', code='not_per_workspace_yet')
+        raise ConflictError(f'{store} are not per workspace yet: they come with company context per workspace, '
+                            'part 2b.', code='not_per_workspace_yet')
+
+
+def _require_design_admin() -> ProjectScope:
+    """The gate of a design system write: the request's scope (resolved fresh: the one 404 for a workspace the caller
+    may not enter), then its admins (the workspace's inside one, the deployment's ``admins`` without), before
+    anything is read. → the scope the route acts in."""
+    event = app.current_event.raw_event
+    scope = _context_scope(event, fresh=True)
+    require_settings_admin(event, scope.context)
+    return scope
 
 
 def _require_design_objects_admin() -> None:
@@ -1538,9 +1554,10 @@ def put_design_integrations_route():
 # ── Design system + references ───────────────────────────────────────────────
 
 def _design_view(table, scope: ProjectScope, *, include_archived: bool = False) -> dict:
-    """The design system ``scope`` reads. In a workspace, its own rows only: no uploaded logo and no design-tool
-    tokens yet (``DESIGN_OBJECT_ROUTES``), so the raw bucket and the deployment's secret are not read, its
-    ``integrations`` say none is set, and its ``logo_url`` is only the https address its own row holds, if any."""
+    """The design system ``scope`` reads: its own rows, and its own objects signed (a workspace's under
+    ``ws/{ws}/``; a key outside the scope's prefix is dropped, never signed). In a workspace the design-tool tokens
+    are not yet its own (``DESIGN_OBJECT_ROUTES``): the deployment's secret is not read and ``integrations`` say none
+    is set."""
     # Scoped like GET /settings/company-context: a reader restricted to some categories
     # gets it without the guideline paragraphs, tokens and references that name a
     # category they cannot see (``shared.scope_names.scoped_design_system``).
@@ -1549,37 +1566,44 @@ def _design_view(table, scope: ProjectScope, *, include_archived: bool = False) 
                                                                   workspace=scope.workspace), hidden)
     if hidden is not None and not hidden.hides_nothing:
         view['references'] = [r for r in view.get('references', []) if not _design_names_hidden(r, hidden)]
-    if scope.workspace is not None:
-        # No signer: a reference's stored object keys are dropped, never signed (they name the deployment's objects).
-        view['references'] = [_without_asset_keys(r) for r in view.get('references', [])]
-        view['integrations'] = _integrations_status({})
-        return view
     if isinstance(view.get('references'), list):
-        view['references'] = [_with_logo_preview(r) for r in view['references']]
-    view['integrations'] = _integrations_status(_read_integration_secret())
-    logo_key = _current_logo_key(table)
+        view['references'] = [_with_logo_preview(r, scope.workspace) for r in view['references']]
+    view['integrations'] = _integrations_status({} if scope.workspace is not None else _read_integration_secret())
+    logo_key = _current_logo_key(table, scope.workspace)
     if logo_key:
         view['logo_url'] = _signed_logo_url(logo_key)
     return view
 
 
-def _with_logo_preview(reference: dict) -> dict:
-    """Every stored key of a reference's ``extracted_design`` → a short-lived signed GET, like ``logo_url``:
-    ``logo.preview_url``, ``logo.svg_preview_url`` (download-only: the URL pins ``image/svg+xml`` and
-    ``attachment``), ``icons[].url`` / ``icons[].svg_url`` (``shared.design_assets.with_asset_urls``).
+def _with_logo_preview(reference: dict, workspace: WorkspaceScope | None) -> dict:
+    """Every stored key of a reference's ``extracted_design`` under its scope's prefixes → a short-lived signed GET,
+    like ``logo_url``: ``logo.preview_url``, ``logo.svg_preview_url`` (download-only: the URL pins ``image/svg+xml``
+    and ``attachment``), ``icons[].url`` / ``icons[].svg_url`` (``shared.design_assets.with_asset_urls``); its top-level
+    ``s3_key`` (an upload's) never leaves the API.
 
-    The keys never leave the API; without a bucket, or for a key outside its prefix, there is no URL.
+    The keys never leave the API; without a bucket, or for a key outside the scope's prefix (another scope's object),
+    there is no URL.
     """
-    return design_assets.with_asset_urls(
+    shown = design_assets.with_asset_urls(
         reference, _signed_asset_url if RAW_DATA_BUCKET else None,
-        preview_prefix=extracted_design.LOGO_PREVIEW_PREFIX, icons_prefix=extracted_design.ICONS_PREFIX)
+        preview_prefix=extracted_design.logo_preview_prefix(workspace),
+        icons_prefix=extracted_design.icons_prefix(workspace))
+    if workspace is None:
+        return shown
+    return _without_object_key(shown)
 
 
-def _without_asset_keys(reference: dict) -> dict:
-    """A workspace's reference with every stored object key of its ``extracted_design`` dropped and none signed
-    (``shared.design_assets.with_asset_urls`` without a signer): its objects move under ``ws/{ws}/`` in part 2."""
-    return design_assets.with_asset_urls(reference, None, preview_prefix=extracted_design.LOGO_PREVIEW_PREFIX,
-                                         icons_prefix=extracted_design.ICONS_PREFIX)
+def _without_object_key(reference: dict) -> dict:
+    """A workspace's reference as an answer shows it: its upload's object key never leaves the API (the deployment's
+    answers keep it, as before)."""
+    return {k: v for k, v in reference.items() if k != 's3_key'}
+
+
+def _reference_answer(table: Any, ref_id: str, workspace: WorkspaceScope | None) -> dict:
+    """The stored reference as a route answers it (``company_context.reference_view``; a workspace's without its
+    object key)."""
+    view = company_context.reference_view(_reference_or_404(table, ref_id, workspace))
+    return view if workspace is None else _without_object_key(view)
 
 
 def _signed_asset_url(key: str, as_svg_attachment: bool) -> str:
@@ -1615,13 +1639,9 @@ LOGO_KEY_PREFIX = company_logo.LOGO_KEY_PREFIX
 DRAFT_LOGO_ID_RE = re.compile(r'logo_[0-9a-f]{12}\.(png|jpg|webp)')
 
 
-def _design_system_key() -> dict:
-    """The deployment's design-system row, the one the uploaded logo is kept on (refused in a workspace)."""
-    return company_context.design_system_key(workspace=None)  # deployment: the logo routes are the deployment's
-
-
-def _logo_key_or_none(value: object) -> str | None:
-    if isinstance(value, str) and value.startswith(LOGO_KEY_PREFIX):
+def _logo_key_or_none(value: object, workspace: WorkspaceScope | None) -> str | None:
+    """``value`` when it is an uploaded logo's key of ``workspace``'s scope (its own prefix), else None."""
+    if isinstance(value, str) and value.startswith(scoped_object_key(workspace, LOGO_KEY_PREFIX)):
         return value
     return None
 
@@ -1634,17 +1654,17 @@ def _uploaded(key: str) -> bool:
     return True
 
 
-def _current_logo_key(table) -> str | None:
-    """The logo object to show, promoting a pending upload that has landed."""
+def _current_logo_key(table, workspace: WorkspaceScope | None) -> str | None:
+    """The logo object of ``workspace``'s design system to show, promoting a pending upload that has landed."""
     if not RAW_DATA_BUCKET:
         return None
-    item = table.get_item(Key=_design_system_key()).get('Item') or {}
-    current = _logo_key_or_none(item.get(LOGO_KEY_ATTR))
-    pending = _logo_key_or_none(item.get(LOGO_PENDING_KEY_ATTR))
+    item = company_context.get_design_system_row(table, workspace=workspace)
+    current = _logo_key_or_none(item.get(LOGO_KEY_ATTR), workspace)
+    pending = _logo_key_or_none(item.get(LOGO_PENDING_KEY_ATTR), workspace)
     if pending and _uploaded(pending):
         try:
-            table.update_item(
-                Key=_design_system_key(),
+            table_view(workspace, table).update_item(
+                company_context.design_system_key(workspace=workspace),
                 UpdateExpression='SET #k = :p REMOVE #pk',
                 ConditionExpression='#pk = :p',
                 ExpressionAttributeNames={'#k': LOGO_KEY_ATTR, '#pk': LOGO_PENDING_KEY_ATTR},
@@ -1670,9 +1690,10 @@ def create_logo_upload_route():
     """Start a logo upload (admin): ``{content_type, size_bytes}`` → 201 ``{upload}``.
 
     PNG, JPEG or WebP up to 1 MB (``design_logo.COMPANY_LOGO_MAX_BYTES``; no SVG — it can carry script). The presigned
-    PUT is signed with the declared type and size, so S3 enforces both.
+    PUT is signed with the declared type and size, so S3 enforces both. In a workspace (its admins), the object and
+    the pending key are the workspace's own.
     """
-    _require_design_objects_admin()
+    scope = _require_design_admin()
     if not RAW_DATA_BUCKET:
         raise ConfigurationError('Raw data bucket not configured')
     body = json_object_body(app)
@@ -1680,10 +1701,10 @@ def create_logo_upload_route():
         ext, size_bytes = design_references.upload_spec('logo', body.get('content_type'), body.get('size_bytes'))
     except ValueError as e:
         raise ValidationError(str(e)) from e
-    target = {'s3_key': design_references.upload_key(company_context.new_id('logo'), ext),
+    target = {'s3_key': design_references.upload_key(company_context.new_id('logo'), ext, workspace=scope.workspace),
               'content_type': body['content_type']}
-    _configured_table().update_item(
-        Key=_design_system_key(),
+    table_view(scope.workspace, _configured_table()).update_item(
+        company_context.design_system_key(workspace=scope.workspace),
         UpdateExpression='SET #pk = :key, updated_at = :now',
         ExpressionAttributeNames={'#pk': LOGO_PENDING_KEY_ATTR},
         ExpressionAttributeValues={':key': target['s3_key'], ':now': now_iso()},
@@ -1717,22 +1738,18 @@ def _is_context_admin(event: dict, scope: ProjectScope) -> bool:
 @tracer.capture_method
 def put_design_system_route():
     """Replace tokens, guidelines and logo URL (admin: in a workspace, its admins, its own row). References are
-    separate rows. A ``logo_id`` (the logo "Use this logo" drafted) is refused by name in a workspace, with the
-    logo's other routes (``DESIGN_OBJECT_ROUTES``)."""
+    separate rows. A ``logo_id`` (the logo "Use this logo" drafted) names an object of the request's own scope."""
+    scope = _require_design_admin()
     event = app.current_event.raw_event
-    scope = _context_scope(event, fresh=True)
-    require_settings_admin(event, scope.context)
     table = _configured_table()
     body = json_object_body(app)
     clean = company_context.validate_design_system(body)
-    if body.get('logo_id') not in (None, ''):
-        _refuse_design_objects_in_workspace(scope)
-    drafted_logo = _drafted_logo_key(body.get('logo_id'))
+    drafted_logo = _drafted_logo_key(body.get('logo_id'), scope.workspace)
     # The uploaded logo is not part of the PUT body: carry it over, so saving
     # tokens never drops the company logo — unless the draft carries a reference's logo.
     existing = company_context.get_design_system_row(table, workspace=scope.workspace)
     kept = {attr: existing[attr] for attr in (LOGO_KEY_ATTR, LOGO_PENDING_KEY_ATTR)
-            if _logo_key_or_none(existing.get(attr))}
+            if _logo_key_or_none(existing.get(attr), scope.workspace)}
     if drafted_logo:
         kept = {LOGO_KEY_ATTR: drafted_logo}
     company_context.put_design_system(table, {
@@ -1741,8 +1758,9 @@ def put_design_system_route():
     return _design_view(table, scope)
 
 
-def _drafted_logo_key(logo_id: object) -> str | None:
-    """The object key of a ``logo_id`` from "Use this logo" (``logo_<12 hex>.<png|jpg|webp>``), or None when absent.
+def _drafted_logo_key(logo_id: object, workspace: WorkspaceScope | None) -> str | None:
+    """The object key of a ``logo_id`` from "Use this logo" (``logo_<12 hex>.<png|jpg|webp>``) in ``workspace``'s
+    scope, or None when absent. A logo another scope drafted is not found there, as one that exists nowhere.
 
     400 when it is malformed or its object does not exist (only the logo route writes one).
     """
@@ -1750,56 +1768,59 @@ def _drafted_logo_key(logo_id: object) -> str | None:
         return None
     if not isinstance(logo_id, str) or not DRAFT_LOGO_ID_RE.fullmatch(logo_id):
         raise ValidationError('logo_id is not a logo from "Use this logo"')
-    key = f'{design_references.UPLOAD_PREFIX}{logo_id}'
+    key = f'{design_assets.design_prefix(workspace)}{logo_id}'
     if not RAW_DATA_BUCKET or not _uploaded(key):
         raise ValidationError('logo_id: that logo file was not found; use the logo again')
     return key
 
 
-def _reference_key(ref_id: str) -> dict:
-    """A deployment reference's row (the reference routes are refused in a workspace)."""
-    return company_context.reference_key(ref_id, workspace=None)  # deployment: the reference routes are the deployment's
-
-
-def _reference_or_404(table, ref_id: str) -> dict:
-    # deployment: the reference routes are the deployment's (refused in a workspace, ``DESIGN_OBJECT_ROUTES``).
-    item = company_context.get_reference(table, ref_id, workspace=None)
+def _reference_or_404(table, ref_id: str, workspace: WorkspaceScope | None) -> dict:
+    """The reference of ``workspace``'s design system; another scope's id is the 404 of one that exists nowhere."""
+    item = company_context.get_reference(table, ref_id, workspace=workspace)
     if not item:
         raise NotFoundError('Design reference not found')
     return item
 
 
-def _start_reference_refresh(table, ref_id: str, kind: object = None) -> None:
+def _start_reference_refresh(table, ref_id: str, kind: object, scope: ProjectScope) -> None:
     """Hand the fetch + extraction to a worker (it can outlast the 29 s request).
 
-    A live website goes to ``voc-design-capture`` (``DESIGN_CAPTURE_FUNCTION``); everything else
-    to the settings worker twin (``ASSIST_WORKER_FUNCTION`` runs this same handler, so
-    ``_process_reference_event`` runs there; unset, the API function invokes itself).
+    A live website goes to ``voc-design-capture`` (``DESIGN_CAPTURE_FUNCTION``; the deployment's only, until part
+    2b); everything else to the settings worker twin (``ASSIST_WORKER_FUNCTION`` runs this same handler, so
+    ``_process_reference_event`` runs there; unset, the API function invokes itself), its event naming the
+    request's workspace (``workspace_payload``, from the resolved membership, never the body).
     A failure to START is recorded on the reference — never a 500.
     """
+    workspace = scope.workspace
     if kind == 'website':
+        # Never handed to the capture with a workspace's reference (it reads and writes the deployment's): the routes
+        # refuse one before here; this keeps any later caller from doing it.
+        _refuse_design_objects_in_workspace(scope, WEBSITE_REFERENCES_STORE)
         if not DESIGN_CAPTURE_FUNCTION:
             design_references.record_outcome(table, ref_id, {
-                'status': 'error', 'error': 'Reading live websites is not available in this deployment'}, now_iso())
+                'status': 'error', 'error': 'Reading live websites is not available in this deployment'}, now_iso(),
+                workspace=workspace)
             return
         function_name, payload = DESIGN_CAPTURE_FUNCTION, {'action': DESIGN_CAPTURE_ACTION, 'ref_id': ref_id, **payload_fields()}
     else:
         function_name = os.environ.get('ASSIST_WORKER_FUNCTION') or os.environ.get('AWS_LAMBDA_FUNCTION_NAME', '')
-        payload = {'action': DESIGN_REFRESH_ACTION, 'ref_id': ref_id, **payload_fields()}
+        payload = workspace_payload({'action': DESIGN_REFRESH_ACTION, 'ref_id': ref_id, **payload_fields()},
+                                    scope.context)
     if not function_name:
-        _record_refresh_start_failure(table, ref_id, RuntimeError.__name__)
+        _record_refresh_start_failure(table, ref_id, RuntimeError.__name__, workspace)
         return
     try:
         invoke_lambda_async(function_name, payload)
     except Exception as e:  # noqa: BLE001 - recorded on the reference instead of failing the request
-        _record_refresh_start_failure(table, ref_id, type(e).__name__)
+        _record_refresh_start_failure(table, ref_id, type(e).__name__, workspace)
 
 
-def _record_refresh_start_failure(table, ref_id: str, error_type: str) -> None:
+def _record_refresh_start_failure(table, ref_id: str, error_type: str, workspace: WorkspaceScope | None) -> None:
     """Log the failure TYPE only (a message would never be read) and record it on the reference."""
     logger.warning(f'Could not start design reference refresh: {error_type}')
     design_references.record_outcome(
-        table, ref_id, {'status': 'error', 'error': 'Could not start the refresh; try again'}, now_iso())
+        table, ref_id, {'status': 'error', 'error': 'Could not start the refresh; try again'}, now_iso(),
+        workspace=workspace)
 
 
 def _upload_target(item: dict, size_bytes: int) -> dict:
@@ -1817,8 +1838,8 @@ def _upload_target(item: dict, size_bytes: int) -> dict:
             'expires_in': UPLOAD_URL_TTL_SECONDS}
 
 
-def _attach_upload(item: dict, body: dict) -> int:
-    """Validate a declared upload, put its object key and type on the reference row,
+def _attach_upload(item: dict, body: dict, workspace: WorkspaceScope | None) -> int:
+    """Validate a declared upload, put its object key (in ``workspace``'s scope) and type on the reference row,
     and return the declared size (the presigned PUT is signed with it)."""
     if not RAW_DATA_BUCKET:
         raise ConfigurationError('Raw data bucket not configured')
@@ -1827,7 +1848,7 @@ def _attach_upload(item: dict, body: dict) -> int:
             item['kind'], body.get('content_type'), body.get('size_bytes'))
     except ValueError as e:
         raise ValidationError(str(e)) from e
-    item['s3_key'] = design_references.upload_key(item['id'], ext)
+    item['s3_key'] = design_references.upload_key(item['id'], ext, workspace=workspace)
     item['content_type'] = body['content_type']
     return size_bytes
 
@@ -1844,14 +1865,19 @@ def _require_public_url(url: str) -> None:
 def create_design_reference_route():
     """Add a reference (admin). Uploads → 201 ``{reference, upload}`` (presigned PUT;
     call ``…/refresh`` once uploaded). Figma/GitHub → 201 ``{reference}`` with the
-    fetch + AI summary started in the background (poll GET /settings/design-system)."""
-    _require_design_objects_admin()
+    fetch + AI summary started in the background (poll GET /settings/design-system). In a workspace (its admins)
+    the row, the upload and what the read copies are the workspace's; a website reference is refused by name there
+    until its capture moves (``WORKSPACE_REFUSED_KINDS``)."""
+    scope = _require_design_admin()
+    workspace = scope.workspace
     table = _configured_table()
     body = json_object_body(app)
     request = company_context.validate_reference_request(body)
+    if request['kind'] in WORKSPACE_REFUSED_KINDS:
+        _refuse_design_objects_in_workspace(scope, WEBSITE_REFERENCES_STORE)
     if request['kind'] == 'website':
         _require_public_url(request['url'])
-    active = company_context.list_references(table, workspace=None)
+    active = company_context.list_references(table, workspace=workspace)
     duplicate = reference_urls.duplicate_reference(active, request['url']) if request.get('url') else None
     if duplicate is not None:
         raise ConflictError(reference_urls.duplicate_message(duplicate))
@@ -1859,16 +1885,16 @@ def create_design_reference_route():
         raise ValidationError(f'At most {company_context.MAX_REFERENCES} active references; archive one first')
     ref_id = company_context.new_id('ref')
     now = now_iso()
-    item = {**_reference_key(ref_id), 'id': ref_id, **request, 'status': 'pending',
-            'created_at': now, 'updated_at': now}
-    upload_bytes = _attach_upload(item, body) if request['kind'] in company_context.UPLOAD_KINDS else None
-    table.put_item(Item=item)
+    item = {**company_context.reference_key(ref_id, workspace=workspace), 'id': ref_id, **request,
+            'status': 'pending', 'created_at': now, 'updated_at': now}
+    upload_bytes = _attach_upload(item, body, workspace) if request['kind'] in company_context.UPLOAD_KINDS else None
+    table_view(workspace, table).put_item(item)
     result: dict = {}
     if upload_bytes is None:
-        _start_reference_refresh(table, ref_id, request['kind'])
+        _start_reference_refresh(table, ref_id, request['kind'], scope)
     else:
         result['upload'] = _upload_target(item, upload_bytes)
-    result['reference'] = company_context.reference_view(_reference_or_404(table, ref_id))
+    result['reference'] = _reference_answer(table, ref_id, workspace)
     return Response(status_code=201, content_type=content_types.APPLICATION_JSON,
                     body=json.dumps(result, default=str))
 
@@ -1876,21 +1902,27 @@ def create_design_reference_route():
 @app.post("/settings/design-system/references/<ref_id>/refresh")
 @tracer.capture_method
 def refresh_design_reference_route(ref_id: str):
-    """Re-fetch + re-summarise a reference in the background (admin) → 202 ``{reference}``."""
-    _require_design_objects_admin()
+    """Re-fetch + re-summarise a reference in the background (admin) → 202 ``{reference}``; in a workspace, its own
+    reference (another scope's id is the 404 of one that exists nowhere). A website reference in a workspace (one a
+    migration copied there) is refused by name before anything changes: its capture is the deployment's until part
+    2b (``WORKSPACE_REFUSED_KINDS``)."""
+    scope = _require_design_admin()
+    workspace = scope.workspace
     table = _configured_table()
-    item = _reference_or_404(table, ref_id)
+    item = _reference_or_404(table, ref_id, workspace)
+    if item.get('kind') in WORKSPACE_REFUSED_KINDS:
+        _refuse_design_objects_in_workspace(scope, WEBSITE_REFERENCES_STORE)
     if item.get('status') == 'archived':
         raise ConflictError('Restore is not supported; add the reference again')
-    table.update_item(
-        Key=_reference_key(ref_id),
+    table_view(workspace, table).update_item(
+        company_context.reference_key(ref_id, workspace=workspace),
         UpdateExpression='SET #st = :pending, #u = :u REMOVE #e',
         ExpressionAttributeNames={'#st': 'status', '#u': 'updated_at', '#e': 'error'},
         ExpressionAttributeValues={':pending': 'pending', ':u': now_iso()},
     )
-    _start_reference_refresh(table, ref_id, item.get('kind'))
+    _start_reference_refresh(table, ref_id, item.get('kind'), scope)
     return Response(status_code=202, content_type=content_types.APPLICATION_JSON, body=json.dumps(
-        {'reference': company_context.reference_view(_reference_or_404(table, ref_id))}, default=str))
+        {'reference': _reference_answer(table, ref_id, workspace)}, default=str))
 
 
 @app.delete("/settings/design-system/references/<ref_id>")
@@ -1900,11 +1932,22 @@ def archive_design_reference_route(ref_id: str):
     it was read — the logo PREVIEW (``logo_preview_<ref id>.*``, its sanitised SVG included) and the copied
     icons (everything under ``icons_<ref id>/``) — are deleted and their keys dropped from the row. Repeating
     the call is safe: an already archived reference is archived again and its (absent) copies deleted again,
-    so a 503 from the S3 step is fixed by retrying."""
-    _require_design_objects_admin()
+    so a 503 from the S3 step is fixed by retrying. In a workspace, its own reference: the row is archived and its
+    copies' keys dropped (never signed again), and the copies themselves are kept, under its own ``ws/{ws}/``, until its
+    hard delete removes them: the settings role deletes none there yet (part 2b; lib/stacks/api-data-lambdas.ts)."""
+    scope = _require_design_admin()
+    workspace = scope.workspace
     table = _configured_table()
-    item = _reference_or_404(table, ref_id)
-    table.update_item(Key=_reference_key(ref_id), **_archive_update(item))
+    item = _reference_or_404(table, ref_id, workspace)
+    table_view(workspace, table).update_item(company_context.reference_key(ref_id, workspace=workspace),
+                                             **_archive_update(item))
+    if workspace is None:
+        _delete_reference_copies(table, ref_id)
+    return {'reference': _reference_answer(table, ref_id, workspace)}
+
+
+def _delete_reference_copies(table: Any, ref_id: str) -> None:
+    """Delete a deployment reference's read copies (its logo previews and icons) and record it; 503 when S3 refuses."""
     if RAW_DATA_BUCKET:
         try:
             s3 = get_s3_client()
@@ -1915,7 +1958,6 @@ def archive_design_reference_route(ref_id: str):
                                           'removed; try again') from e
     record_delete(table, kind='design_reference_copies', target={'ref_id': ref_id},
                   actor=actor_from_event(app.current_event.raw_event))
-    return {'reference': company_context.reference_view(_reference_or_404(table, ref_id))}
 
 
 def _archive_update(item: dict) -> dict:
@@ -1955,14 +1997,16 @@ def apply_design_reference_route(ref_id: str):
     → 200 ``{draft: {tokens, guidelines, logo_candidate}, changes}``. A token with the same
     name / role is replaced, new ones are appended (≤ 40 per group); the guidelines gain a
     "## From <title>" section (or take the reference's as is when empty). The admin reviews the
-    draft in the editor and saves it with ``PUT /settings/design-system``.
+    draft in the editor and saves it with ``PUT /settings/design-system``. In a workspace, its own reference
+    merged into its own design system.
     """
-    _require_design_objects_admin()
+    scope = _require_design_admin()
     table = _configured_table()
-    item = _reference_or_404(table, ref_id)
+    item = _reference_or_404(table, ref_id, scope.workspace)
     design = _extracted_design_or_409(item)
     title = item.get('title') or item.get('url')
-    return extracted_design.apply_to_draft(company_context.get_design_system(table, workspace=None), design, title)
+    return extracted_design.apply_to_draft(company_context.get_design_system(table, workspace=scope.workspace),
+                                           design, title)
 
 
 @app.post("/settings/design-system/references/<ref_id>/logo")
@@ -1977,29 +2021,36 @@ def use_reference_logo_route(ref_id: str):
     makes it the company logo; a discarded draft leaves the object unused (kept, like uploads).
     A RENDERED candidate (an SVG logo the capture worker drew as a PNG) is not downloaded: its stored
     preview PNG is copied (checked again by its bytes; over the 1 MB cap it is refused too); 409 when it is gone.
+    In a workspace, its own reference, its own preview and the drafted object under its own ``ws/{ws}/``.
     """
-    _require_design_objects_admin()
+    scope = _require_design_admin()
+    workspace = scope.workspace
     if not RAW_DATA_BUCKET:
         raise ConfigurationError('Raw data bucket not configured')
     table = _configured_table()
-    candidate = extracted_design.clean_logo(_extracted_design_or_409(_reference_or_404(table, ref_id)).get('logo'))
+    candidate = extracted_design.clean_logo(
+        _extracted_design_or_409(_reference_or_404(table, ref_id, workspace)).get('logo'),
+        preview_prefix=extracted_design.logo_preview_prefix(workspace))
     if candidate is None:
         raise ConflictError('This reference has no logo to use')
-    data, content_type = _reference_logo_bytes(candidate)
+    data, content_type = _reference_logo_bytes(candidate, workspace)
     if len(data) > design_logo.COMPANY_LOGO_MAX_BYTES:
         # The company-logo cap (the upload route's too): every saved logo can be inlined into a prototype.
         raise ValidationError(design_logo.COMPANY_LOGO_TOO_LARGE)
-    key = design_references.upload_key(company_context.new_id('logo'), design_logo.LOGO_EXTENSIONS[content_type])
+    key = design_references.upload_key(company_context.new_id('logo'), design_logo.LOGO_EXTENSIONS[content_type],
+                                       workspace=workspace)
     get_s3_client().put_object(Bucket=RAW_DATA_BUCKET, Key=key, Body=data, ContentType=content_type)
     logger.info('Design reference logo drafted', extra={'content_type': content_type, 'bytes': len(data)})
-    return {'logo_id': key.removeprefix(design_references.UPLOAD_PREFIX), 'logo_url': _signed_logo_url(key)}
+    return {'logo_id': key.removeprefix(design_assets.design_prefix(workspace)), 'logo_url': _signed_logo_url(key)}
 
 
-def _reference_logo_bytes(candidate: dict) -> tuple[bytes, str]:
-    """A rendered SVG logo's stored PNG preview (never downloaded: its source is an SVG), else the download."""
+def _reference_logo_bytes(candidate: dict, workspace: WorkspaceScope | None) -> tuple[bytes, str]:
+    """A rendered SVG logo's stored PNG preview in ``workspace``'s scope (never downloaded: its source is an SVG),
+    else the download."""
     try:
         if candidate.get('rendered') is True:
-            png = design_logo.read_rendered_preview(get_s3_client(), RAW_DATA_BUCKET, candidate.get('preview_key'))
+            png = design_logo.read_rendered_preview(get_s3_client(), RAW_DATA_BUCKET, candidate.get('preview_key'),
+                                                    workspace=workspace)
             return png, design_logo.PNG_TYPE
         return design_logo.fetch_logo(candidate['source_url'])
     except design_logo.LogoPreviewMissing as e:
@@ -2009,22 +2060,26 @@ def _reference_logo_bytes(candidate: dict) -> tuple[bytes, str]:
 
 
 def _process_reference_event(event: dict) -> dict:
-    """Async worker branch: fetch + summarise one reference, record the outcome."""
-    table = _configured_table()
-    ref_id = event.get('ref_id')
-    # deployment: a reference is the deployment's (refused in a workspace, ``DESIGN_OBJECT_ROUTES``).
-    item = company_context.get_reference(table, ref_id, workspace=None) if isinstance(ref_id, str) else None
-    if not item or item.get('status') == 'archived':
-        logger.info('Design reference refresh skipped (missing or archived)')
-        return {'status': 'skipped'}
-    deps = design_references.ProcessDeps(
-        s3=get_s3_client(), bucket=RAW_DATA_BUCKET, secrets=_read_integration_secret(),
+    """Async worker branch: fetch + summarise one reference, record the outcome, in the scope its event names
+    (``workspace_id``, written by ``_start_reference_refresh`` from the resolved membership; none: the deployment's).
+
+    In a workspace the deployment's design-tool tokens are never used (a workspace has none yet: a private Figma
+    file or repository reads as one the reader cannot open) and a repository's SVG or large raster logo is not
+    handed to the browser (it keeps the deployment's objects until part 2b): the guidelines get the "upload a PNG"
+    note instead. A reference that is not in the named scope (another's, or a deleted workspace's) is skipped."""
+    return design_references.process_reference_event(_configured_table(), event, _reference_deps)
+
+
+def _reference_deps(workspace: WorkspaceScope | None) -> design_references.ProcessDeps:
+    """The settings worker's collaborators for a reference of ``workspace``'s scope (see ``_process_reference_event``:
+    the deployment's tokens and the logo render hand-off for the deployment's references only)."""
+    in_deployment = workspace is None
+    return design_references.ProcessDeps(
+        s3=get_s3_client(), bucket=RAW_DATA_BUCKET, secrets=_read_integration_secret() if in_deployment else {},
         summarise=design_references.summarise_text, summarise_image=design_references.summarise_image,
-        start_logo_render=_start_logo_render if DESIGN_CAPTURE_FUNCTION else None,
+        start_logo_render=_start_logo_render if DESIGN_CAPTURE_FUNCTION and in_deployment else None,
+        workspace=workspace,
     )
-    outcome = design_references.process_reference(table, item, deps)
-    logger.info('Design reference processed', extra={'kind': item.get('kind'), 'status': outcome['status']})
-    return {'status': outcome['status']}
 
 
 def _start_logo_render(event: dict) -> bool:

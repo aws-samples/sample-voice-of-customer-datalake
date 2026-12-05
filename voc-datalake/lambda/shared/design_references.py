@@ -25,8 +25,8 @@ from __future__ import annotations
 import html as html_lib
 import json
 import re
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 from typing import Any, Final
 from urllib.parse import quote, urlparse
 
@@ -34,20 +34,22 @@ import requests
 from botocore.exceptions import ClientError
 
 from shared import design_logo, design_logo_render, design_svg, github_design
-from shared.company_context import DESIGN_SYSTEM_PK, MAX_SUMMARY_CHARS, REFERENCE_SK_PREFIX
+from shared.company_context import MAX_SUMMARY_CHARS, get_reference, reference_key
 from shared.component_overlay import overlay_components
 from shared.css_component_rules import components_from_css
 from shared.css_theme_modes import modes_markdown, theme_modes
 from shared.css_tokens import custom_properties, tokens_from_css, tokens_from_properties
-from shared.design_assets import DESIGN_PREFIX as UPLOAD_PREFIX
+from shared.design_assets import design_prefix
 from shared.design_components import MAX_VARIANTS, clean_components
 from shared.extracted_design import clean_extracted_design, combine
 from shared.github_rest import GITHUB_API
 from shared.image_limits import MAX_IMAGE_BYTES
+from shared.ingest_tables import table_view
 from shared.logging import logger
 from shared.prompt_safety import neutralise_tags
 from shared.tailwind_components import Theme, components_from_source
 from shared.timestamps import now_iso
+from shared.ws_repo import WorkspaceScope, event_scope
 
 FIGMA_API = 'https://api.figma.com/v1'
 HTTP_TIMEOUT = (4, 8)  # (connect, read) seconds — the worker shares one invocation
@@ -147,6 +149,9 @@ class ProcessDeps:
     #: deployment: the SVG is not read and the guidelines get the "upload a PNG export" note; a raster logo is
     #: previewed as before (≤ 2 MB).
     start_logo_render: Callable[[dict], bool] | None = None
+    #: The reference's scope (None: the deployment's): its row, its upload and the copies made when it is read are
+    #: that scope's (a workspace's under ``ws/{ws}/``). Required, keyword-only: a worker that names no scope fails.
+    workspace: WorkspaceScope | None = field(kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -422,13 +427,14 @@ def upload_spec(kind: str, content_type: object, size_bytes: object) -> tuple[st
     return ext, size_bytes
 
 
-def upload_key(ref_id: str, ext: str) -> str:
-    return f'{UPLOAD_PREFIX}{ref_id}.{ext}'
+def upload_key(ref_id: str, ext: str, *, workspace: WorkspaceScope | None) -> str:
+    """An upload's key (a reference's file, or the company logo) in its scope (the workspace's under ``ws/{ws}/``)."""
+    return f'{design_prefix(workspace)}{ref_id}.{ext}'
 
 
 def _read_upload(deps: ProcessDeps, item: dict) -> tuple[bytes, str]:
     key, kind = item.get('s3_key'), item.get('kind')
-    if not isinstance(key, str) or not key.startswith(UPLOAD_PREFIX):
+    if not isinstance(key, str) or not key.startswith(design_prefix(deps.workspace)):
         raise ReferenceFetchError('This reference has no uploaded file')
     try:
         obj = deps.s3.get_object(Bucket=deps.bucket, Key=key)
@@ -635,10 +641,32 @@ def process_reference(table: Any, item: dict, deps: ProcessDeps) -> dict:
     except Exception as exc:  # noqa: BLE001 - every failure is recorded, never a 500
         logger.warning(f'Design reference processing failed: {type(exc).__name__}')
         outcome = error_outcome('The reference could not be processed; try Refresh again later', now_iso())
-    record_outcome(table, ref_id, outcome, str(outcome['fetched_at']))
+    record_outcome(table, ref_id, outcome, str(outcome['fetched_at']), workspace=deps.workspace)
     if handoff is not None:
         outcome = _start_logo_render(table, ref_id, outcome, handoff, deps)
     return outcome
+
+
+def process_reference_event(table: Any, event: Mapping[str, Any],
+                            make_deps: Callable[[WorkspaceScope | None], ProcessDeps]) -> dict:
+    """The settings worker's refresh event: process the reference it names, in the scope it names (``workspace_id``,
+    written by the settings API from the request's resolved membership; none: the deployment's) → ``{status}``.
+
+    A reference that is not in that scope (another's id, a deleted workspace's), archived, or an event whose
+    workspace field names no workspace is skipped, never processed under a guessed scope."""
+    try:
+        workspace = event_scope(event)
+    except ValueError:
+        logger.warning('Design reference refresh skipped (the event names no valid workspace)')
+        return {'status': 'skipped'}
+    ref_id = event.get('ref_id')
+    item = get_reference(table, ref_id, workspace=workspace) if isinstance(ref_id, str) else None
+    if not item or item.get('status') == 'archived':
+        logger.info('Design reference refresh skipped (missing or archived)')
+        return {'status': 'skipped'}
+    outcome = process_reference(table, item, make_deps(workspace))
+    logger.info('Design reference processed', extra={'kind': item.get('kind'), 'status': outcome['status']})
+    return {'status': outcome['status']}
 
 
 def _with_preview(design: dict | None, item: dict, ref_id: str,
@@ -646,8 +674,10 @@ def _with_preview(design: dict | None, item: dict, ref_id: str,
     """``design`` with its logo preview stored, plus a GitHub raw raster logo over the 1 MB cap to hand to the
     browser (only when there is one to hand to: ``design_logo_render.github_raster_preview``)."""
     if item.get('kind') != 'github' or deps.start_logo_render is None:
-        return design_logo.store_preview(design, ref_id, deps.s3, deps.bucket, deps.logo_fetch), None
-    design, raster = design_logo_render.github_raster_preview(design, ref_id, deps.s3, deps.bucket, deps.logo_fetch)
+        return design_logo.store_preview(design, ref_id, deps.s3, deps.bucket, deps.logo_fetch,
+                                         workspace=deps.workspace), None
+    design, raster = design_logo_render.github_raster_preview(design, ref_id, deps.s3, deps.bucket, deps.logo_fetch,
+                                                              workspace=deps.workspace)
     return design, raster if raster and raster.source_url.startswith(f'{GITHUB_RAW}/') else None
 
 
@@ -663,7 +693,7 @@ def _start_logo_render(table: Any, ref_id: str, outcome: dict,
             else design_logo_render.render_failed_note(logo))
     design['guidelines_md'] = design_logo_render.with_note(design.get('guidelines_md'), note)
     noted = {**outcome, 'extracted_design': design}
-    record_outcome(table, ref_id, noted, fetched_at)
+    record_outcome(table, ref_id, noted, fetched_at, workspace=deps.workspace)
     return noted
 
 
@@ -677,8 +707,9 @@ def error_outcome(reason: str, now: str) -> dict:
     return {'status': 'error', 'error': reason[:300], 'fetched_at': now}
 
 
-def record_outcome(table: Any, ref_id: str, outcome: dict, now: str) -> None:
-    """Write a processing outcome unless the reference was archived meanwhile.
+def record_outcome(table: Any, ref_id: str, outcome: dict, now: str, *, workspace: WorkspaceScope | None) -> None:
+    """Write a processing outcome on the reference's row in ``workspace``'s design system (the deployment's for
+    None, through the workspace's view of the table otherwise) unless the reference was archived meanwhile.
 
     A success clears any earlier ``error``; a failure keeps the previous summary
     on the row (status 'error' already keeps it out of prompts) so a transient
@@ -701,8 +732,8 @@ def record_outcome(table: Any, ref_id: str, outcome: dict, now: str) -> None:
         sets.append(f'#{attr} = :{attr}')
     expression = 'SET ' + ', '.join(sets) + (' REMOVE ' + ', '.join(removes) if removes else '')
     try:
-        table.update_item(
-            Key={'pk': DESIGN_SYSTEM_PK, 'sk': f'{REFERENCE_SK_PREFIX}{ref_id}'},
+        table_view(workspace, table).update_item(
+            reference_key(ref_id, workspace=workspace),
             UpdateExpression=expression,
             ConditionExpression='attribute_exists(pk) AND #st <> :archived',
             ExpressionAttributeNames=names,

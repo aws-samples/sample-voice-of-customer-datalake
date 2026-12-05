@@ -20,7 +20,8 @@ with the workspace's prefix, ``WS#{ws}#MEM#company``, ``WS#{ws}#MEMSTATUS#…``,
 key or row reads its workspace from that key's ``pk`` (shared/ws_repo.py ``partition_scope``) and goes through the
 layer's view of the table (shared/ingest_tables.py ``table_view``: the table itself for a deployment key, the same
 calls as before; ``ws_table`` for a workspace's, which refuses a key outside it before DynamoDB). Objective alignment
-reads the deployment's company context (``read_company_context``) until company context moves under its workspace. The
+reads the company objectives of the memory's own workspace once the projects seam resolves workspaces (company context
+flips with projects), the deployment's until then (``_objectives_scope``, ``read_company_context``). The
 memory API passes the workspace a request names (api/memory_handler.py), the scanner the workspace a conversation is
 kept in and the extractor the workspace its message names (memory/scanner, memory/extractor).
 
@@ -56,8 +57,10 @@ from boto3.dynamodb.conditions import Attr, Key
 from boto3.dynamodb.types import Binary
 
 from shared import memory_policy as policy
+from shared import project_request_scope
 from shared.aws import get_dynamodb_resource, is_conditional_check_failure
 from shared.category_access import CategoryScope, admits
+from shared.company_context import company_context_key
 from shared.converse import converse_detailed, with_thinking_headroom
 from shared.dynamo_paging import query_all
 from shared.dynamo_values import item_key, plain
@@ -70,6 +73,7 @@ from shared.scope_names import HiddenNames
 from shared.scoped_keys import named_in, scoped_pk
 from shared.timestamps import now_iso
 from shared.update_expressions import set_clause
+from shared.workspace_config import get_scoped_item
 from shared.ws_repo import WorkspaceScope, partition_scope, s3_key, ws_table
 
 MEMORY_TABLE_ENV: Final = 'MEMORY_TABLE'
@@ -98,8 +102,6 @@ RELATION_MAX_TOKENS: Final = with_thinking_headroom(800)
 _SUPPORTER_NAMESPACE: Final = b'voc-memory-supporter/v1'
 # Stored blobs are little-endian float32; a big-endian host byteswaps on the way.
 _LITTLE_ENDIAN: Final = sys.byteorder == 'little'
-
-COMPANY_CONTEXT_KEY: Final = {'pk': 'SETTINGS#company_context', 'sk': 'config'}
 
 _PUBLIC_FIELDS: Final = (
     'memory_id', 'scope', 'status', 'kind', 'statement', 'categories', 'confidence', 'source_kind',
@@ -568,28 +570,41 @@ def link_conflicts(table, memory_id: str, others: Iterable[str], pool_by_id: Map
 
 
 # ── Objective alignment ──────────────────────────────────────────────────────
-_objective_cache: dict[str, Any] = {}
+#: Per scope (``''`` the deployment's, else the workspace id): ``{'stamp': <updated_at>, 'vectors': [...]}``.
+_objective_cache: dict[str, dict[str, Any]] = {}
 
 
-def read_company_context(aggregates_table) -> dict:
+def _objectives_scope(workspace: WorkspaceScope | None) -> WorkspaceScope | None:
+    """Whose company objectives a memory of ``workspace`` aligns with: its own workspace's once the projects seam
+    resolves workspaces (company context per workspace flips with projects: api/settings_handler.py
+    ``CONTEXT_ROUTES``), the deployment's until then, as before."""
+    return workspace if project_request_scope.RESOLVE else None
+
+
+def read_company_context(aggregates_table, *, workspace: WorkspaceScope | None) -> dict:
+    """The stored company context row of ``workspace`` (the deployment's for None), ``{}`` when absent or unreadable."""
     if aggregates_table is None:
         return {}
     try:
-        item = aggregates_table.get_item(Key=dict(COMPANY_CONTEXT_KEY)).get('Item')
+        item = get_scoped_item(aggregates_table, company_context_key(workspace=workspace), workspace)
     except Exception:  # noqa: BLE001 - alignment is a ranking hint, never a blocker
         logger.warning('Company context read failed; alignment disabled for this call')
         return {}
-    return item if isinstance(item, dict) else {}
+    return item
 
 
-def objective_vectors(aggregates_table, embed: Callable[[str], list[float]] | None = None) -> list[tuple[str, list[float]]]:
-    """``[(objective_id, vector)]`` for the company objectives, cached per ``updated_at``."""
-    context = read_company_context(aggregates_table)
+def objective_vectors(aggregates_table, embed: Callable[[str], list[float]] | None = None, *,
+                      workspace: WorkspaceScope | None) -> list[tuple[str, list[float]]]:
+    """``[(objective_id, vector)]`` for the company objectives a memory of ``workspace`` aligns with
+    (``_objectives_scope``), cached per scope and ``updated_at``."""
+    scope = _objectives_scope(workspace)
+    context = read_company_context(aggregates_table, workspace=scope)
     raw_objectives = context.get('objectives')
     objectives = raw_objectives if isinstance(raw_objectives, list) else []
     stamp = str(context.get('updated_at') or '')
-    if _objective_cache.get('stamp') == stamp and 'vectors' in _objective_cache:
-        return _objective_cache['vectors']
+    cached = _objective_cache.get(scope.ws if scope is not None else '', {})
+    if cached.get('stamp') == stamp and 'vectors' in cached:
+        return cached['vectors']
     embed_fn = embed or embed_text
     vectors = []
     for objective in objectives[:50]:
@@ -603,7 +618,7 @@ def objective_vectors(aggregates_table, embed: Callable[[str], list[float]] | No
             vectors.append((objective_id, embed_fn(text)))
         except Exception:  # noqa: BLE001 - one bad objective must not disable alignment
             logger.warning('Could not embed a company objective')
-    _objective_cache.update(stamp=stamp, vectors=vectors)
+    _objective_cache[scope.ws if scope is not None else ''] = {'stamp': stamp, 'vectors': vectors}
     return vectors
 
 
@@ -760,8 +775,14 @@ def write_automated(
         planned.append((candidate, gate, vector, pk, close))
     pairs = [(c.statement, str(row.get('statement') or '')) for c, _, _, _, close in planned for row, _ in close]
     labels = iter(judge_relations(pairs, service_tier=service_tier))
-    objectives = objective_vectors(aggregates_table) if planned else []
+    # The objectives each candidate's scope aligns with, read once per scope in the batch (one, as a rule).
+    by_scope: dict[str, list[tuple[str, list[float]]]] = {}
     for candidate, gate, vector, pk, close in planned:
+        objectives_of = _objectives_scope(candidate.workspace)
+        scope_name = objectives_of.ws if objectives_of is not None else ''
+        if scope_name not in by_scope:
+            by_scope[scope_name] = objective_vectors(aggregates_table, workspace=candidate.workspace)
+        objectives = by_scope[scope_name]
         neighbours = [policy.Neighbour(row, sim, next(labels, policy.RELATION_UNRELATED)) for row, sim in close]
         neighbours += [policy.Neighbour(row, sim) for row, sim in
                        nearest(pools.added(pk), vector, min_cosine=policy.DEDUP_COSINE, limit=1)]
@@ -832,7 +853,8 @@ def write_explicit(table, candidate: Candidate, *, status: str, aggregates_table
         return get_item(table, item_key(row)) or row, True
     memory_id = new_memory_id()
     item = build_item(candidate, memory_id=memory_id, status=status, vector=vector,
-                      aligned_ids=aligned_objectives(vector, objective_vectors(aggregates_table)), now=moment)
+                      aligned_ids=aligned_objectives(
+                          vector, objective_vectors(aggregates_table, workspace=candidate.workspace)), now=moment)
     put_new(table, item)
     append_event(table, memory_id, 'created', actor=candidate.supporter,
                  detail={'status': status, 'source_kind': candidate.source_kind}, now=moment,
@@ -853,7 +875,8 @@ def reembed(table, item: Mapping[str, Any], statement: str, *, aggregates_table=
         'statement': statement,
         'search_text': statement.lower(),
         'embedding': Binary(encode_embedding(vector)),
-        'aligned_objective_ids': aligned_objectives(vector, objective_vectors(aggregates_table)),
+        'aligned_objective_ids': aligned_objectives(
+            vector, objective_vectors(aggregates_table, workspace=partition_scope(item.get('pk')))),
         'source_kind': policy.SOURCE_USER_EXPLICIT,
     }, now=now)
     _invalidate(str(item.get('pk')))
@@ -1060,7 +1083,8 @@ def merge_memories(table, items: list[Mapping[str, Any]], statement: str, *, act
     )
     memory_id = new_memory_id()
     merged = build_item(candidate, memory_id=memory_id, status=policy.STATUS_ACTIVE, vector=vector,
-                        aligned_ids=aligned_objectives(vector, objective_vectors(aggregates_table)), now=now)
+                        aligned_ids=aligned_objectives(
+                            vector, objective_vectors(aggregates_table, workspace=workspace)), now=now)
     merged.update(supporter_set=supporters, supporters=len(supporters),
                   sources=sources[-policy.MAX_SOURCES_KEPT:], merged_from=[str(i.get('memory_id')) for i in items])
     if candidate.retention != policy.RETENTION_DATED:

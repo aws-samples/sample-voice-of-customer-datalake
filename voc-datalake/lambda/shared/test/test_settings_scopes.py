@@ -60,7 +60,9 @@ WORKSPACE_KINDS: dict[str, frozenset[str]] = {
     # Moved under its workspace; the deployment's row (a request with no workspace, the engagement API) is spelled
     # once, in engagement_config.py.
     'brand': frozenset({'lambda/shared/engagement_config.py'}),
-    'company_context': frozenset({'lambda/shared/company_context.py', 'lambda/shared/memory_store.py'}),
+    # (memory_store.py's own spelling left in company context per workspace, part 2a: its objective alignment takes
+    # the key from company_context.py.)
+    'company_context': frozenset({'lambda/shared/company_context.py'}),
     'design_system': frozenset({'lambda/shared/company_context.py', 'lib/stacks/design-capture.ts'}),
     'categories': frozenset({'lambda/shared/categories_key.py', 'lambda/shared/category_gate.py'}),
     'dimensions': frozenset({'lambda/shared/dimension_config.py'}),

@@ -10,6 +10,7 @@ from boto3.dynamodb.types import Binary
 from shared import embeddings
 from shared import memory_policy as policy
 from shared import memory_store as store
+from shared.company_context import company_context_key
 from shared.exceptions import ServiceError
 from shared.test.memory_fixtures import candidate, memory_world, relations_reply
 
@@ -125,7 +126,7 @@ def test_personal_candidates_land_in_the_owner_partition(world):
 
 
 def test_objective_alignment_is_recorded(world):
-    world.aggregates.put_item(Item={**store.COMPANY_CONTEXT_KEY, 'updated_at': 'v1', 'objectives': [
+    world.aggregates.put_item(Item={**company_context_key(workspace=None), 'updated_at': 'v1', 'objectives': [
         {'id': 'obj1', 'title': 'Faster refunds', 'description': 'Customers want faster refunds'}]})
     store.write_automated(world.memory, [candidate('Customers want faster refunds')],
                           aggregates_table=world.aggregates, now=NOW)

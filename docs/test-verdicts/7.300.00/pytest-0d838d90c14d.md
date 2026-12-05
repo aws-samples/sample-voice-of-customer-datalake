@@ -1,12 +1,12 @@
 ---
 item: 7.300.00
 test: voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_workspace_admin_saves_only_the_workspaces_design_system
-digest: a311f1ed7cc7248ab5dbeff28ebd10abcd245d15cf945f2a563e8cc7a0563f9f
+digest: 0c05ef38b2c9d06aefcd82dced0fd7e0e3ecc53f7fc62666b438aec6809febed
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-i/author
-sha: 0d60b9682
-tree: a37d6d195ad83e37ce2a2de6e2b0e2a10a672f05
+sha: f55325f6b
+tree: dae0178fbcc7b4c3f49eac9b22cf5d94697199da
 checks:
   tests_item: true
   real_path: true
@@ -46,7 +46,7 @@ The design system's save writes the deployment's `config` row whatever the reque
 ```diff
 --- a/voc-datalake/lambda/api/settings_handler.py
 +++ b/voc-datalake/lambda/api/settings_handler.py
-@@ -1739,3 +1739,3 @@
+@@ -1756,3 +1756,3 @@
          **clean, **kept, 'updated_at': now_iso(), 'updated_by_username': _caller_username(event),
 -    }, workspace=scope.workspace)
 -    return _design_view(table, scope)
@@ -58,7 +58,7 @@ The design system's save writes the deployment's `config` row whatever the reque
 
 ```
 ________ test_a_workspace_admin_saves_only_the_workspaces_design_system ________
-<scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:304: in test_a_workspace_admin_saves_only_the_workspaces_design_system
+<scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:312: in test_a_workspace_admin_saves_only_the_workspaces_design_system
     assert body['guidelines'] == f'{A_MARK} new guidelines'
 E   AssertionError: assert 'alderbrook guidelines' == 'alderbrook new guidelines'
 E     
@@ -66,7 +66,7 @@ E     - alderbrook new guidelines
 E     ?            ----
 E     + alderbrook guidelines
 FAILED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_workspace_admin_saves_only_the_workspaces_design_system
-============================== 1 failed in 0.80s ===============================
+============================== 1 failed in 0.78s ===============================
 ```
 
 ## Green
@@ -75,15 +75,15 @@ Restored from a byte copy (byte-equal to the staged file), then three runs of th
 
 ```
 PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py::test_a_workspace_admin_saves_only_the_workspaces_design_system
-============================== 1 passed in 1.19s ===============================
+============================== 1 passed in 0.87s ===============================
 ```
 
 ```
-============================== 1 passed in 0.93s ===============================
+============================== 1 passed in 0.78s ===============================
 ```
 
 ```
-============================== 1 passed in 1.01s ===============================
+============================== 1 passed in 0.78s ===============================
 ```
 
 ## Reasons
@@ -95,4 +95,4 @@ PASSED <scratch>/voc-datalake/lambda/api/test/test_company_context_workspace.py:
   names its scope) or rows read back from the tables, not values the handler computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/api/test/` under the testpaths, with no skip mark.
-- **Judged again** by voc-eval2/1 on tree a37d6d19 at 0d60b9682 (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
+- **Judged again** by voc-eval2/1 on tree dae0178f at f55325f6b (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

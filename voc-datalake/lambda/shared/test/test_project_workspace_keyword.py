@@ -306,7 +306,10 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # 404 check, the duplicate check, "Apply" and the worker's read) and the two deployment key builders
     # (`_design_system_key`, the logo's row; `_reference_key`) name the deployment, as their routes are refused in a
     # workspace until the design objects move (`DESIGN_OBJECT_ROUTES`).
-    'lambda/api/settings_handler.py': 9,
+    # -6 (company context per workspace, part 2a): the design references' reads and their two key builders take the
+    # request's scope (the logo, the references' create, refresh, archive, apply and "Use this logo", the worker's
+    # read). What stays: the categories' generate assist and its job's read (its start, `owner_pk` and `get`).
+    'lambda/api/settings_handler.py': 3,
     # +1 (S1c-c): a category grant is checked against the deployment's categories (`_categories_config`).
     'lambda/api/users_handler.py': 1,
     'lambda/api/verification_fixture_provider.py': 7,

@@ -6,10 +6,10 @@ The routes of api/settings_handler.py ``CONTEXT_ROUTES`` take their scope from t
 seam on, a request naming a workspace reads and writes that workspace's rows only: ``WS#{ws}#SETTINGS#company_context``,
 ``WS#{ws}#USERCTX#{sub}`` and ``WS#{ws}#SETTINGS#design_system`` (``config`` and ``REF#{id}``); its members read, its
 admins write, and a person's objectives are their own there. A workspace the caller may not enter (another team's, or
-one that exists nowhere) is the one 404, before any read, changing nothing. The design system's routes that keep
-objects in the raw bucket or use the deployment's design-tool tokens (``DESIGN_OBJECT_ROUTES``) are refused by name
-in a workspace, after its resolution: another workspace's reference id answers exactly what an id that exists nowhere
-does. A request that names no workspace keeps the deployment's rows, as before. Until the flip (3h-S12) ``RESOLVE`` is
+one that exists nowhere) is the one 404, before any read, changing nothing. What of the design system is still the
+deployment's alone (the design-tool tokens, ``DESIGN_OBJECT_ROUTES``; a website reference) is refused by name in a
+workspace, after its resolution; its objects are its own since part 2a (test_design_objects_workspace.py). A request
+that names no workspace keeps the deployment's rows, as before. Until the flip (3h-S12) ``RESOLVE`` is
 off, so every route is the deployment's, exactly as before (pinned below).
 
 The world is the cross-workspace suite's settings world (cross_workspace_worlds.py ``settings_world``: workspaces A
@@ -154,7 +154,7 @@ def test_a_request_naming_no_workspace_reads_the_deployments_company_context(wor
     assert (status, body['vision']) == (200, f'{DEPLOYMENT_MARK} vision')
 
 
-#: The design object writes with no id in the path (method, path, body).
+#: The design system's writes with no id in the path that keep objects or tokens (method, path, body).
 _OBJECT_WRITES: Final = (
     pytest.param('POST', '/settings/design-system/logo', {'content_type': 'image/png', 'size_bytes': 10},
                  id='logo-upload'),
@@ -251,14 +251,22 @@ def test_without_a_workspace_a_persons_objectives_stay_the_deployments(world: Wo
 # ── The design system ─────────────────────────────────────────────────────────────────────────────────────────────
 
 def _deployment_objects_unread(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The deployment's design-tool secret and its uploaded logo are configured, and reading either fails the test."""
+    """The deployment's design-tool secret and its uploaded logo are configured, and reading either fails the test (the
+    logo read of the request's own workspace goes on: since part 2a its logo is its own)."""
     def unread(*_args: Any, **_kwargs: Any) -> Any:
         raise AssertionError("a workspace read the deployment's design objects")
+
+    own_logo = settings_handler._current_logo_key
+
+    def logo_key(table: Any, workspace: WorkspaceScope | None) -> str | None:
+        if workspace is None:
+            raise AssertionError("a workspace read the deployment's design objects")
+        return own_logo(table, workspace)
 
     monkeypatch.setattr(settings_handler, 'DESIGN_INTEGRATIONS_SECRET_ARN', 'arn:aws:secretsmanager:x:1:secret:d')
     monkeypatch.setattr(settings_handler, 'RAW_DATA_BUCKET', 'raw-bucket')
     monkeypatch.setattr(settings_handler, '_read_integration_secret', unread)
-    monkeypatch.setattr(settings_handler, '_current_logo_key', unread)
+    monkeypatch.setattr(settings_handler, '_current_logo_key', logo_key)
 
 
 def test_a_member_reads_the_workspaces_own_design_system(world: World, monkeypatch: pytest.MonkeyPatch):
@@ -316,24 +324,6 @@ def test_a_workspace_viewer_may_not_change_its_design_system(world: World):
     assert _rows() == before
 
 
-def test_a_drafted_logo_is_refused_by_name_in_a_workspace(world: World):
-    before = _rows()
-    status, body = world.call('PUT', '/settings/design-system', ws=WS_A, caller=ADA,
-                              body={'tokens': {}, 'guidelines': 'x', 'logo_id': 'logo_0000000000a1.png'})
-    assert (status, body.get('code')) == (409, 'not_per_workspace_yet')
-    assert 'not per workspace yet' in str(body)
-    assert _rows() == before
-
-
-#: The design system's object routes with a reference id in the path: method, path template.
-_REFERENCE_ROUTES: Final = [
-    ('POST', '/settings/design-system/references/{ref}/refresh'),
-    ('DELETE', '/settings/design-system/references/{ref}'),
-    ('POST', '/settings/design-system/references/{ref}/apply'),
-    ('POST', '/settings/design-system/references/{ref}/logo'),
-]
-
-
 @pytest.mark.usefixtures('world')
 @pytest.mark.parametrize('ref_id', [REF_B, REF_DEP], ids=['another-workspaces', 'the-deployments'])
 def test_another_scopes_reference_reads_in_a_workspace_as_one_that_exists_nowhere(ref_id: str):
@@ -371,18 +361,16 @@ def test_a_workspaces_reference_list_is_its_own():
     assert sorted(r['id'] for r in listed) == sorted([REF_A, _archived(REF_A)])
 
 
-@pytest.mark.parametrize(('method', 'template'), _REFERENCE_ROUTES, ids=[t for _m, t in _REFERENCE_ROUTES])
-def test_a_design_object_route_is_refused_by_name_in_a_workspace(world: World, method: str, template: str):
-    before = _rows()
-    status, body = world.call(method, template.format(ref=REF_A), ws=WS_A, caller=ADA)
-    assert (status, body.get('code')) == (409, 'not_per_workspace_yet')
-    assert 'not per workspace yet' in str(body)
-    assert _rows() == before
-
-
-@pytest.mark.parametrize(('method', 'path', 'payload'), _OBJECT_WRITES)
-def test_a_design_object_write_is_refused_by_name_in_a_workspace(world: World, monkeypatch: pytest.MonkeyPatch,
-                                                                  method: str, path: str, payload: dict):
+@pytest.mark.parametrize(('method', 'path', 'payload'), [
+    pytest.param('PUT', '/settings/design-system/integrations', {'figma_token': 'x'}, id='integrations'),
+    pytest.param('POST', '/settings/design-system/references',
+                 {'kind': 'website', 'title': 'Site', 'url': 'https://www.example.com/'}, id='website-reference'),
+    pytest.param('POST', '/settings/design-system/references',
+                 {'kind': 'figma', 'title': 'F', 'url': 'https://www.figma.com/file/zz/y'}, id='figma-reference'),
+])
+def test_what_is_still_the_deployments_is_refused_by_name_in_a_workspace(
+        world: World, monkeypatch: pytest.MonkeyPatch, method: str, path: str, payload: dict):
+    """The design-tool tokens and a website reference (read by voc-design-capture) are part 2b's."""
     _deployment_objects_unread(monkeypatch)
     before = _rows()
     status, body = world.call(method, path, ws=WS_A, caller=ADA, body=payload)

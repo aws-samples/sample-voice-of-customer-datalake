@@ -38,6 +38,7 @@ from shared.design_logo import REF_ID_RE
 from shared.logging import logger
 from shared.prompt_safety import neutralise_tags
 from shared.url_policy import validate_url
+from shared.ws_repo import WorkspaceScope
 
 DESIGN_LOGO_RENDER_ACTION: Final = 'design_logo_render'
 MAX_PATH_CHARS: Final = 200
@@ -134,7 +135,8 @@ def _raster(url: str) -> RasterLogo:
 
 
 def github_raster_preview(design: dict | None, ref_id: str, s3: Any, bucket: str,
-                          fetch: Callable[..., Any] | None = None) -> tuple[dict | None, RasterLogo | None]:
+                          fetch: Callable[..., Any] | None = None, *,
+                          workspace: WorkspaceScope | None) -> tuple[dict | None, RasterLogo | None]:
     """A GitHub reference's design with its raster logo's preview stored (``design_logo.store_preview``), plus the
     logo to hand to the browser when its download is over the company-logo cap, else None.
 
@@ -146,16 +148,17 @@ def github_raster_preview(design: dict | None, ref_id: str, s3: Any, bucket: str
     logo = design.get('logo') if isinstance(design, dict) else None
     url = logo.get('source_url') if isinstance(logo, dict) else None
     if (not bucket or not isinstance(url, str) or not url.startswith('https://')
-            or design_logo.is_rendered(logo or {}, ref_id)):
-        return design_logo.store_preview(design, ref_id, s3, bucket, fetch), None
+            or design_logo.is_rendered(logo or {}, ref_id, workspace=workspace)):
+        return design_logo.store_preview(design, ref_id, s3, bucket, fetch, workspace=workspace), None
     try:
         data, content_type = design_logo.fetch_logo(url, fetch)
     except design_logo.LogoTooLargeError:
-        return design_logo.store_preview(design, ref_id, s3, bucket, fetch, refused_url=url), _raster(url)
+        return (design_logo.store_preview(design, ref_id, s3, bucket, fetch, refused_url=url, workspace=workspace),
+                _raster(url))
     except design_logo.LogoFetchError as exc:
         logger.info('Logo candidate preview skipped', extra={'reason': str(exc)[:120]})
-        return design_logo.store_preview(design, ref_id, s3, bucket, fetch, refused_url=url), None
+        return design_logo.store_preview(design, ref_id, s3, bucket, fetch, refused_url=url, workspace=workspace), None
     stored = design_logo.store_preview(design, ref_id, s3, bucket, fetch,
-                                       design_logo.DownloadedLogo(url, data, content_type))
+                                       design_logo.DownloadedLogo(url, data, content_type), workspace=workspace)
     over_cap = len(data) > design_logo.COMPANY_LOGO_MAX_BYTES
     return stored, _raster(url) if over_cap else None

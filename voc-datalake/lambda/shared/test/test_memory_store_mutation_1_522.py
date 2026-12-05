@@ -38,6 +38,7 @@ from boto3.dynamodb.types import Binary
 
 from shared import memory_policy as policy
 from shared import memory_store as store
+from shared.company_context import company_context_key
 from shared.embeddings import EMBED_DIMENSIONS
 from shared.test.memory_fixtures import candidate, fake_vector, memory_world
 
@@ -95,7 +96,7 @@ class TestKeysAreTheStorageContract:
         assert store.MAX_JUDGED_NEIGHBOURS == 3
         assert store.MAX_JUDGED_PAIRS == 60
         assert store.MEMORY_TABLE_ENV == 'MEMORY_TABLE'
-        assert store.COMPANY_CONTEXT_KEY == {'pk': 'SETTINGS#company_context', 'sk': 'config'}
+        assert company_context_key(workspace=None) == {'pk': 'SETTINGS#company_context', 'sk': 'config'}
 
     def test_public_fields_are_exactly_the_response_contract(self):
         # Same 19 names as the module, written as one line each so a renamed or dropped field fails here.
@@ -642,23 +643,23 @@ class TestLinkConflicts:
 # ── Company context ──────────────────────────────────────────────────────────
 class TestCompanyContext:
     def test_no_table_reads_nothing(self):
-        assert store.read_company_context(None) == {}
+        assert store.read_company_context(None, workspace=None) == {}
 
     def test_reads_the_settings_row(self):
         table = MagicMock()
         table.get_item.return_value = {'Item': {'objectives': []}}
-        assert store.read_company_context(table) == {'objectives': []}
+        assert store.read_company_context(table, workspace=None) == {'objectives': []}
         table.get_item.assert_called_once_with(Key={'pk': 'SETTINGS#company_context', 'sk': 'config'})
         table.get_item.return_value = {'Item': 'junk'}
-        assert store.read_company_context(table) == {}
+        assert store.read_company_context(table, workspace=None) == {}
         table.get_item.return_value = {}
-        assert store.read_company_context(table) == {}
+        assert store.read_company_context(table, workspace=None) == {}
 
     def test_a_failed_read_warns_and_disables_alignment(self):
         table = MagicMock()
         table.get_item.side_effect = RuntimeError('boom')
         with patch.object(store.logger, 'warning') as log:
-            assert store.read_company_context(table) == {}
+            assert store.read_company_context(table, workspace=None) == {}
         log.assert_called_once_with('Company context read failed; alignment disabled for this call')
 
     def test_objective_vectors_are_cached_per_updated_at_stamp(self):
@@ -666,23 +667,23 @@ class TestCompanyContext:
         table.get_item.return_value = {'Item': {'updated_at': 'v1', 'objectives': [
             {'id': 'obj1', 'title': 'Faster', 'description': 'refunds'}]}}
         embed = MagicMock(side_effect=lambda text: [len(text)])
-        first = store.objective_vectors(table, embed)
+        first = store.objective_vectors(table, embed, workspace=None)
         assert first == [('obj1', [len('Faster refunds')])]
         embed.assert_called_once_with('Faster refunds')
-        second = store.objective_vectors(table, embed)
+        second = store.objective_vectors(table, embed, workspace=None)
         assert second is first
         assert embed.call_count == 1
         table.get_item.return_value = {'Item': {'updated_at': 'v2', 'objectives': 'not a list'}}
-        assert store.objective_vectors(table, embed) == []
-        assert store._objective_cache == {'stamp': 'v2', 'vectors': []}
+        assert store.objective_vectors(table, embed, workspace=None) == []
+        assert store._objective_cache == {'': {'stamp': 'v2', 'vectors': []}}
         store.clear_objective_cache()
         assert store._objective_cache == {}
 
     def test_a_context_without_a_stamp_still_caches_under_the_empty_stamp(self):
         table = MagicMock()
         table.get_item.return_value = {'Item': {'objectives': []}}
-        assert store.objective_vectors(table, MagicMock()) == []
-        assert store._objective_cache['stamp'] == ''
+        assert store.objective_vectors(table, MagicMock(), workspace=None) == []
+        assert store._objective_cache['']['stamp'] == ''
 
 
 # ── Through moto: what the row-level writes leave in the table ───────────────
