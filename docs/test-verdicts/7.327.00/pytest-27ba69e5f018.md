@@ -1,12 +1,12 @@
 ---
 item: 7.327.00
 test: voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_a_malformed_carried_position_fails_the_step[three-keys]
-digest: 5afb8fa95139451014b1b96a887e9ffae070e0f327da381b108d506148a58935
+digest: e7d09e3582d8f5ae1897c516496d3cebd71791028f6308cbea4f1d018760cc51
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/232
 author: voc-mp-e/author
-sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: dcf96b117
+tree: 3986cfb25db4fa73eae6325aef677a866bc1f566
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ A carried position taken unchecked: `start = checked_position(carried)` made `st
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/participants.py b/voc-datalake/lambda/jobs/retention/participants.py
-index 8836c0d18..107db8615 100644
 --- a/voc-datalake/lambda/jobs/retention/participants.py
 +++ b/voc-datalake/lambda/jobs/retention/participants.py
-@@ -382,7 +382,7 @@ class ParticipantEraser:
+@@ -384,7 +384,7 @@
      def _asks_page(self, carried: object) -> dict[str, Any]:
          """One page of the asks' listing from ``carried`` (the module docstring): each ask whose sender's address is
          the erased one recorded, then cleared; the cursor's part for the next step (where it starts, whether done)."""
@@ -48,62 +47,40 @@ index 8836c0d18..107db8615 100644
 
 ## Red
 
-The test file run on this break (5 of 101 red: every malformed case); this test's section, red at its own assertion:
-
 ```
-_ TestTheAsksSenders.test_a_malformed_carried_position_fails_the_step[three-keys] _
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:409: in test_a_malformed_carried_position_fails_the_step
-    with pytest.raises(ValueError, match="asks' listing"):
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py F    [100%]
+voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:427: in test_a_malformed_carried_position_fails_the_step
 E   Failed: DID NOT RAISE ValueError
-
 FAILED voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_a_malformed_carried_position_fails_the_step[three-keys]
-======================== 5 failed, 96 passed in 24.34s =========================
+========================= 1 failed, 1 warning in 0.52s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `participants.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-
-============================== 1 passed in 0.34s ===============================
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-
-============================== 1 passed in 0.34s ===============================
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-
-============================== 1 passed in 0.34s ===============================
+========================= 1 passed, 1 warning in 0.45s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 A carried position of the wrong shape fails the step (ValueError), never starts a query at it. Red when the position is taken unchecked.
+- **Re-recorded** by voc-eval/232 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at dcf96b117): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.

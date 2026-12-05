@@ -1,12 +1,12 @@
 ---
 item: 7.327.00
 test: voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_the_deployments_erasure_removes_the_address_from_each_of_its_holders_asks_and_records_each
-digest: 5afb8fa95139451014b1b96a887e9ffae070e0f327da381b108d506148a58935
+digest: e7d09e3582d8f5ae1897c516496d3cebd71791028f6308cbea4f1d018760cc51
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/232
 author: voc-mp-e/author
-sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: dcf96b117
+tree: 3986cfb25db4fa73eae6325aef677a866bc1f566
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ The address compared as stored, not by the guard's rule (any case, spaces around
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/participants.py b/voc-datalake/lambda/jobs/retention/participants.py
-index 8836c0d18..e7722d584 100644
 --- a/voc-datalake/lambda/jobs/retention/participants.py
 +++ b/voc-datalake/lambda/jobs/retention/participants.py
-@@ -391,7 +391,7 @@ class ParticipantEraser:
+@@ -393,7 +393,7 @@
              ExpressionAttributeNames={'#k': 'pk', '#sk': 'sk', '#e': SENDER_EMAIL_FIELD}, **resume)
          for row in page.get('Items', []):
              sender = row.get(SENDER_EMAIL_FIELD)
@@ -48,64 +47,43 @@ index 8836c0d18..e7722d584 100644
 
 ## Red
 
-The test file run on this break (1 of 101 red, this one); this test's section, red at its own assertion:
-
 ```
-_ TestTheAsksSenders.test_the_deployments_erasure_removes_the_address_from_each_of_its_holders_asks_and_records_each _
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:312: in test_the_deployments_erasure_removes_the_address_from_each_of_its_holders_asks_and_records_each
-    assert [_sender(people, ask_id) for ask_id in mine] == [None, None]
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py F    [100%]
+voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:313: in test_the_deployments_erasure_removes_the_address_from_each_of_its_holders_asks_and_records_each
 E   AssertionError: assert [None, 'Partn...@Example.COM'] == [None, None]
 E     
 E     At index 1 diff: 'Partner.Contact@Example.COM' != None
 E     Use -v to get more diff
-
 FAILED voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_the_deployments_erasure_removes_the_address_from_each_of_its_holders_asks_and_records_each
-======================== 1 failed, 100 passed in 20.70s ========================
+========================= 1 failed, 1 warning in 0.59s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `participants.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-
-============================== 1 passed in 0.44s ===============================
+========================= 1 passed, 1 warning in 0.54s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-
-============================== 1 passed in 0.44s ===============================
+========================= 1 passed, 1 warning in 0.54s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-
-============================== 1 passed in 0.43s ===============================
+========================= 1 passed, 1 warning in 0.55s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 The release's promise: the real erasure job over moto's tables clears the erased address from each ask whose sender it is, spelled in another case or with spaces too, records each ask cleared (the record naming the ask, the job and the field, not the address) and counts them; other asks keep theirs. Red on the case break: the differently spelled ask keeps the address.
+- **Re-recorded** by voc-eval/232 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at dcf96b117): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.

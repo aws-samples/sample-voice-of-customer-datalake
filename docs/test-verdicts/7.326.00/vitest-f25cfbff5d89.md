@@ -1,12 +1,12 @@
 ---
 item: 7.326.00
 test: voc-datalake/lib/app-workspaces-native.test.ts::the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails the synth closed when the read fails, naming ssm:GetParameter
-digest: d57a56673a1485c2262230f2039e78a7bda6d0ce9ef4e1ec4ee06fad95cb2eb7
+digest: 79f14eb2dcbf8c6ce5bf3afd4ca450b4fd62ed85b999e6f0364d2232f0fac920
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/232
 author: voc-mp-e/author
-sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: dcf96b117
+tree: 3986cfb25db4fa73eae6325aef677a866bc1f566
 checks:
   tests_item: true
   real_path: true
@@ -18,7 +18,7 @@ checks:
 
 ## Item
 
-The projects' switch's deployed record (3h-S12a-2a's follow-up): with the switch on, VocCoreStack writes an SSM parameter recording it, kept on a stack delete as the tables are; a synth with the switch off that the CDK CLI runs reads it back in the deployment's own account and stops, writing no assembly (a stale manifest removed), when it says on, holds anything else, cannot be read, comes from another account, or cannot be confirmed as the deployment's; only the deployment's own "not found" passes.
+3h-S12a-2a's follow-up, the switch's deployed record: with the projects' switch on, VocCoreStack writes an SSM parameter, and a synth with the switch off that the CDK CLI runs reads it directly, in t…
 
 ## Command
 
@@ -26,79 +26,72 @@ The projects' switch's deployed record (3h-S12a-2a's follow-up): with the switch
 cd voc-datalake && bash ../scripts/pinned.sh npx vitest run --testTimeout 30000 --hookTimeout 30000 lib/app-workspaces-native.test.ts -t '^the deployed record read back by bin\/ as the CDK CLI runs it \(a fake read\) > fails the synth closed when the read fails, naming ssm:GetParameter$'
 ```
 
-Every run below is this command with `--reporter=verbose` appended: vitest's default reporter prints no line for a
-fast passing test when its output is not a terminal, and the verbose one prints each test's line; it changes nothing
-of what runs. The red run is the test files' whole run on the break (the same suite, no `-t`).
+Every run below is this command (the three green runs with `--reporter=verbose` added), from the root of a scratch tree whose `voc-datalake` was made equal to train 2's tip (the `tree` above); re-recorded at dcf96b117: 7.338.00 rewrote the advice the earlier break edited, so the break is now that advice's own (the grant put before the retry again). The author's tree was not edited.
 
 ## Break
 
-A failed read passes (open): the `failed` branch returns before its refusal. In my scratch tree at the train's landing-fixes commit (3a35cad73, voc-mp-work's HEAD); restored and checked byte for byte. (A break of the CDK app must still compile: the app synth's ts-node is strict, so an unused name is kept in use.)
+The `other` cause's advice puts the grant before a retry again (the base's words).
 
 ```diff
 diff --git a/voc-datalake/lib/utils/workspaces-native.ts b/voc-datalake/lib/utils/workspaces-native.ts
-index e8dbd9b47..46ab590c1 100644
 --- a/voc-datalake/lib/utils/workspaces-native.ts
 +++ b/voc-datalake/lib/utils/workspaces-native.ts
-@@ -258,6 +258,7 @@ function judgeDeployedRead(read: DeployedRead, prefix: string | undefined): void
-       other: 'give the credentials ssm:GetParameter on it, or retry once the error has passed',
+@@ -256,8 +256,7 @@
+         'on it (grant it)',
+       credentials: `the app's own credentials were refused or could not be obtained: refresh them, or ${SET_PROFILE}`,
+       // Throttling, the network, or an answer without a value (which no retry fixes): a denial is `denied`'s.
+-      other: 'retry once the error has passed (a throttle, the network); if it persists, check that the parameter ' +
+-        'holds a value and that the credentials have ssm:GetParameter on it',
++      other: 'give the credentials ssm:GetParameter on it, or retry once the error has passed',
      };
      const remedy = remedies[read.cause];
-+    if (remedy.length > 0) return;
      throw new Error(readRefusal(prefix, parameterName, `failed: ${read.error}`, remedy));
-   }
-   if (read.account === 'other') {
 ```
 
 ## Red
 
-The test files run on this break (2 of 13 red); this test's failure, at its own expectation:
-
 ```
+     × fails the synth closed when the read fails, naming ssm:GetParameter 5748ms
+ Test Files  1 failed (1)
+      Tests  1 failed | 11 skipped (12)
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
  FAIL  lib/app-workspaces-native.test.ts > the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails the synth closed when the read fails, naming ssm:GetParameter
-AssertionError: expected [Function] to throw an error
-
+AssertionError: expected [Function] to throw error matching /The read of SSM parameter \/voc\/…/voc\ but got 'app synth failed:\nLoaded 7 plugins: …'
 - Expected:
-null
-
 + Received:
-undefined
-
  ❯ lib/app-workspaces-native.test.ts:83:61
-     81|   it('fails the synth closed when the read fails, naming ssm:GetParame…
-     82|     const deployedRead = reading({ kind: 'failed', error: 'ThrottlingE…
-     83|     expect(() => synthApp({}, undefined, { deployedRead })).toThrow(ne…
-       |                                                             ^
-     84|       `${PARAMETER}.*failed: ThrottlingException: slow\\..*give the cr…
-     85|   }, SYNTH_TIMEOUT_MS);
-
-
- Test Files  2 failed (2)
-      Tests  2 failed | 11 passed (13)
 ```
+
+The failure is the test's own expectation, shown above.
 
 ## Green
 
-Three runs of the command above after restoring the file (byte-equal), one at a time. The vitest runner ran on Node 22.23.4
-(this session's PATH); the app synth the whole-app tests start ran on Node 24.22.3, the line's pin.
+After `workspaces-native.ts` was copied back and compared byte-identical to the staged file:
 
 ```
- ✓ lib/app-workspaces-native.test.ts > the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails the synth closed when the read fails, naming ssm:GetParameter 5997ms
+ ✓ lib/app-workspaces-native.test.ts > the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails the synth closed when the read fails, naming ssm:GetParameter 5675ms
  Test Files  1 passed (1)
       Tests  1 passed | 11 skipped (12)
 ```
 
 ```
- ✓ lib/app-workspaces-native.test.ts > the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails the synth closed when the read fails, naming ssm:GetParameter 5824ms
+ ✓ lib/app-workspaces-native.test.ts > the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails the synth closed when the read fails, naming ssm:GetParameter 5643ms
  Test Files  1 passed (1)
       Tests  1 passed | 11 skipped (12)
 ```
 
 ```
- ✓ lib/app-workspaces-native.test.ts > the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails the synth closed when the read fails, naming ssm:GetParameter 5711ms
+ ✓ lib/app-workspaces-native.test.ts > the deployed record read back by bin/ as the CDK CLI runs it (a fake read) > fails the synth closed when the read fails, naming ssm:GetParameter 5597ms
  Test Files  1 passed (1)
       Tests  1 passed | 11 skipped (12)
 ```
 
 ## Reasons
 
-The whole CDK app synthesized through bin/ as the CLI runs it, its one AWS read faked at the SDK edge (the parameter's answer, the bootstrap's answer, the credentials), so the app's own `checkDeployedRecord` and `judgeDeployedRead` decide. A failed read fails closed with the permission to grant named. Red when the failed read passes.
+- **Tests the item.** Fails the synth closed when the read fails, naming ssm:GetParameter.
+- **Real path.** The real CDK app and `lib/utils/workspaces-native.ts`'s deployed-record read synthesised in the suite's test app (bin/ as the CDK CLI runs it), the SSM read faked at its seam; nothing of the rule under test mocked.
+- **Not a tautology.** The expected texts and states are literals of the test, read from the DOM or the rules'
+  answer, not values the code under test computed.
+- **Fails on the break.** With the break (the `other` cause's advice puts the grant before a retry again (the base's words)), the test fails at its own assertion.
+- **Stable.** Green 3/3 after the restore, and its file passed before the breaks; no sleep.
+- **Runs in the gate.** `brief` resolved the title, and the file holds no skip or only mark.

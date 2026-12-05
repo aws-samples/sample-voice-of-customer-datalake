@@ -1,12 +1,12 @@
 ---
 item: 7.184.00
 test: voc-datalake/lambda/api/test/test_paste_confirm_once.py::test_each_confirm_of_a_paste_the_queue_refused_once_is_its_own_run
-digest: 2567833bbc3678e628ec09e3c065ba756c16d61d40567e0c7450211b51c48d27
+digest: 686fa72787c647505c139cc9c34579ca4712d17dc4646abfb48d07b50a6e8e2a
 verdict: ACCEPT
-evaluator: voc-eval/92
+evaluator: voc-eval/232
 author: voc-mp-b/author
-sha: 7cc46c459
-tree: 4cc0667cb996a99b66167f1e19640e3538663a55
+sha: dcf96b117
+tree: 3986cfb25db4fa73eae6325aef677a866bc1f566
 checks:
   tests_item: true
   real_path: true
@@ -58,7 +58,7 @@ E
 E     At index 1 diff: 1 != 2
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_paste_confirm_once.py::test_each_confirm_of_a_paste_the_queue_refused_once_is_its_own_run
-========================= 1 failed, 1 warning in 0.73s =========================
+========================= 1 failed, 1 warning in 0.77s =========================
 ```
 
 ## Green
@@ -68,19 +68,19 @@ After `manual_import_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_paste_confirm_once.py .                [100%]
-========================= 1 passed, 1 warning in 0.71s =========================
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_paste_confirm_once.py .                [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+========================= 1 passed, 1 warning in 0.76s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_paste_confirm_once.py .                [100%]
-========================= 1 passed, 1 warning in 0.70s =========================
+========================= 1 passed, 1 warning in 0.78s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -96,3 +96,4 @@ voc-datalake/lambda/api/test/test_paste_confirm_once.py .                [100%]
 - **Judged again** by voc-eval/65 on tree a5775f83 (the test file or a suite it imports changed, so its digest moved): the Break, Red and Green above are that run's, made in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
 - **Recorded** by voc-eval/91 at voc-lead's carry of 7.164.00 as 7.184.00 (tree b3a2c183, at 5f460b29c): the same break; the Break, Red and Green above are this run's.
 - **Recorded** by voc-eval/92 at voc-lead's carry of 7.167.00 as 7.185.00 (tree 4cc0667c, at 7cc46c459; the test's `.get('code')` edit came with it): the same break, red at the test's comparison; the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/232 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at dcf96b117): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.

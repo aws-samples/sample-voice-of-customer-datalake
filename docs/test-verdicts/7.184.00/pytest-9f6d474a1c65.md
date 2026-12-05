@@ -1,12 +1,12 @@
 ---
 item: 7.184.00
 test: voc-datalake/lambda/api/test/test_paste_confirm_once.py::test_a_second_confirm_is_refused_and_writes_no_second_file
-digest: 2567833bbc3678e628ec09e3c065ba756c16d61d40567e0c7450211b51c48d27
+digest: 686fa72787c647505c139cc9c34579ca4712d17dc4646abfb48d07b50a6e8e2a
 verdict: ACCEPT
-evaluator: voc-eval/92
+evaluator: voc-eval/232
 author: voc-mp-b/author
-sha: 7cc46c459
-tree: 4cc0667cb996a99b66167f1e19640e3538663a55
+sha: dcf96b117
+tree: 3986cfb25db4fa73eae6325aef677a866bc1f566
 checks:
   tests_item: true
   real_path: true
@@ -57,7 +57,7 @@ E
 E     At index 0 diff: 200 != 409
 E     Use -v to get more diff
 FAILED voc-datalake/lambda/api/test/test_paste_confirm_once.py::test_a_second_confirm_is_refused_and_writes_no_second_file
-========================= 1 failed, 1 warning in 0.75s =========================
+========================= 1 failed, 1 warning in 0.77s =========================
 ```
 
 ## Green
@@ -67,19 +67,19 @@ After `manual_import_handler.py` was copied back and compared byte-identical:
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_paste_confirm_once.py .                [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_paste_confirm_once.py .                [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
+========================= 1 passed, 1 warning in 0.72s =========================
 ```
 
 ```
 collected 1 item
 voc-datalake/lambda/api/test/test_paste_confirm_once.py .                [100%]
-========================= 1 passed, 1 warning in 0.69s =========================
+========================= 1 passed, 1 warning in 0.73s =========================
 ```
 
 (The one warning is the hypothesis plugin's note, the same on every test of the suite.)
@@ -94,3 +94,4 @@ voc-datalake/lambda/api/test/test_paste_confirm_once.py .                [100%]
 - **Runs in the gate.** `brief` resolved the node; the file holds no skip or xfail mark.
 - **Judged again** by voc-eval/65 after the first round's REJECT (its .reject-1.md: red only by a KeyError while the assertion was built): the test now reads the answer with `body.get`, and the same break is red at the comparison itself (Red above), then green 3/3, in a scratch tree equal to the author's.
 - **Recorded** by voc-eval/92 at voc-lead's carry of 7.167.00 as 7.185.00 (tree 4cc0667c, at 7cc46c459; the test's `.get('code')` edit came with it): the same break, red at the test's comparison; the Break, Red and Green above are this run's.
+- **Re-recorded** by voc-eval/232 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at dcf96b117): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.

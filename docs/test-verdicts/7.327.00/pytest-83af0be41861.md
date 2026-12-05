@@ -1,12 +1,12 @@
 ---
 item: 7.327.00
 test: voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing
-digest: 5afb8fa95139451014b1b96a887e9ffae070e0f327da381b108d506148a58935
+digest: e7d09e3582d8f5ae1897c516496d3cebd71791028f6308cbea4f1d018760cc51
 verdict: ACCEPT
-evaluator: voc-eval3/1
+evaluator: voc-eval/232
 author: voc-mp-e/author
-sha: 3a35cad73b128a20ffa7b746ada12ae80d8581e5
-tree: 6d50bd377617f86a683cd066d7f8637b37b34377
+sha: dcf96b117
+tree: 3986cfb25db4fa73eae6325aef677a866bc1f566
 checks:
   tests_item: true
   real_path: true
@@ -32,10 +32,9 @@ The clear's condition dropped: the address is removed whatever the ask holds now
 
 ```diff
 diff --git a/voc-datalake/lambda/jobs/retention/participants.py b/voc-datalake/lambda/jobs/retention/participants.py
-index 8836c0d18..ef45cef1e 100644
 --- a/voc-datalake/lambda/jobs/retention/participants.py
 +++ b/voc-datalake/lambda/jobs/retention/participants.py
-@@ -409,8 +409,8 @@ class ParticipantEraser:
+@@ -413,8 +413,8 @@
                  raise
          try:
              table_view(job_scope(self._run), self._participants).update_item(
@@ -50,64 +49,43 @@ index 8836c0d18..ef45cef1e 100644
 
 ## Red
 
-The test file run on this break (2 of 101 red); this test's section, red at its own assertion:
-
 ```
-_ TestTheAsksSenders.test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing _
-voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:399: in test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing
-    assert again._run.get(ASK_SENDER_COUNTER) is None
+collected 1 item
+voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py F    [100%]
+voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py:417: in test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing
 E   AssertionError: assert 1 is None
-E    +  where 1 = <built-in method get of dict object at 0xed6d53406b00>('ask_senders_cleared')
-E    +    where <built-in method get of dict object at 0xed6d53406b00> = {'mode': 'erase', 'run_id': 'ae5d48fe06cf', 'started_at': '2026-12-05T12:00:06.320854+00:00', 'generation': 0, ...}.get
-E    +      where {'mode': 'erase', 'run_id': 'ae5d48fe06cf', 'started_at': '2026-12-05T12:00:06.320854+00:00', 'generation': 0, ...} = <jobs.retention.participants.ParticipantEraser object at 0xed6d533d13d0>._run
-
+E    +  where 1 = <built-in method get of dict object at 0xefdbdba3dcc0>('ask_senders_cleared')
+E    +    where <built-in method get of dict object at 0xefdbdba3dcc0> = {'mode': 'erase', 'run_id': '3e6902d7df26', 'started_at': '2026-12-05T12:00:00.402460+00:00', 'generation': 0, ...}.get
+E    +      where {'mode': 'erase', 'run_id': '3e6902d7df26', 'started_at': '2026-12-05T12:00:00.402460+00:00', 'generation': 0, ...} = <jobs.retention.participants.ParticipantEraser object at 0xefdbdbbc9e50>._run
 FAILED voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing
-======================== 2 failed, 99 passed in 34.04s =========================
+========================= 1 failed, 1 warning in 0.52s =========================
 ```
 
 ## Green
 
-Three runs of the command above after restoring the file (`cmp` equal to the evaluated copy), one at a time.
+After `participants.py` was copied back and compared byte-identical:
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-
-============================== 1 passed in 0.36s ===============================
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-
-============================== 1 passed in 0.34s ===============================
+========================= 1 passed, 1 warning in 0.48s =========================
 ```
 
 ```
-============================= test session starts ==============================
-platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0
-rootdir: <scratch>/voc-datalake
-configfile: pytest.ini
-plugins: hypothesis-6.135.0, time-machine-3.6.0, platformdirs-4.14.9, xdist-3.8.0, mock-3.17.0, cov-7.1.0
 collected 1 item
-
 voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py .    [100%]
-
-============================== 1 passed in 0.36s ===============================
+========================= 1 passed, 1 warning in 0.47s =========================
 ```
+
+(The one warning is the hypothesis plugin's note, the same on every test of the suite.)
 
 ## Reasons
 
 A second erasure of the same address finds nothing to clear: the first record is kept as written and nothing is counted. Red at the count with the clear's condition dropped: the second run removes and counts again. (The record-dropped break, A3, also turns it red, but at a read before its first assertion, so it is not the evidence here.)
+- **Re-recorded** by voc-eval/232 on voc-lead's train (7.320.00 to 7.337.01 and its landing fixes, at dcf96b117): a file it reads changed on the train, which moved its digest. The Break, Red and Green above are this run's, the break the earlier verdict's own, applied to the file as it is now.
