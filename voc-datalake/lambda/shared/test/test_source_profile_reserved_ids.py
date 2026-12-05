@@ -42,8 +42,8 @@ def test_a_stored_profile_named_csv_upload_still_loads():
 def test_a_source_profile_named_asks_is_refused_on_save_its_partition_holding_the_erasures_records():
     """7.327.00's follow-up: ``AUDIT#tombstone#asks`` holds an erasure's records of the asks it cleared, so a new
     source of that id would keep its items' tombstones beside them."""
-    with pytest.raises(ValueError, match="^Source \"asks\": this id is reserved for the erasure's records; choose "
-                                         'another id$'):
+    with pytest.raises(ValueError, match=r'''^Source "asks": this id is reserved for the erasure's records; choose '''
+                                         r'another id$'):
         validate_source_profiles([{'id': 'asks'}], [])
 
 

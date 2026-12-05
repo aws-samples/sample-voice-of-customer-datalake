@@ -83,8 +83,6 @@ __all__ = [
     'PII_POLICIES',
     'PII_REDACT',
     'PII_SUMMARY_ONLY',
-    'RECORD_SOURCE_IDS',
-    'RESERVED_SOURCE_IDS',
     'SOURCES_SETTINGS_KEY',
     'SOURCE_ID_RE',
     'SourceProfilesUnavailable',

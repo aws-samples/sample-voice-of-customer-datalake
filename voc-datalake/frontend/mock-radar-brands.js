@@ -36,7 +36,7 @@ const state = {
 const workspaceLists = new Map();
 
 /** shared/workspace_request.py RADAR_BRAND_NOT_IN_WORKSPACE: a workspace's source naming a key its list does not. */
-export const RADAR_BRAND_NOT_IN_WORKSPACE = "This workspace's Radar has no brand with this key. Add the brand to this "
+const RADAR_BRAND_NOT_IN_WORKSPACE ="This workspace's Radar has no brand with this key. Add the brand to this "
   + "workspace's Radar brand list first, or save this without radar_brand.";
 
 /** The workspace X-Workspace-Id names (a blank one is the deployment, as request_workspace.py reads it), or null. */
@@ -56,7 +56,7 @@ function effectiveLanguage(language, domains) {
 const brandKey = (name) => name.trim().toLowerCase().split(/[^\p{L}\p{N}_]+/u).filter(Boolean).join('-');
 
 /** The 400 message for a `radar_brand` that is not a brand key, or null (absent / empty = an ordinary source). */
-export function radarBrandError(value) {
+function radarBrandError(value) {
   if (value === undefined || value === null || value === '') return null;
   return typeof value === 'string' && BRAND_SLUG.test(value) ? null : 'radar_brand must be a Radar brand key';
 }

@@ -212,6 +212,26 @@ def _scrapers(lambda_context, method, path, **kwargs):
 
 # ── Run now ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
+def _post_rival_scraper(lambda_context: Any) -> tuple[int, dict]:
+    """Workspace A's admin saves a scraper naming the Radar brand ``rival``."""
+    return _scrapers(lambda_context, 'POST', '/scrapers', claims=ADMIN_A, ws=WS_A,
+                     body={'scraper': {**SCRAPER, 'radar_brand': 'rival'}})
+
+
+def _refused_unlisted(status: int, body: dict, world: Any) -> None:
+    """A source naming a brand its workspace's list does not: the 400 that says to add it, and nothing saved."""
+    assert (status, body.get('error')) == (400, RADAR_BRAND_NOT_IN_WORKSPACE)
+    assert world.nothing_saved()
+
+
+def _post_review_page(lambda_context: Any) -> tuple[int, dict]:
+    """Workspace A's admin adds a review page naming the brand ``rival`` (its URL taken as checked)."""
+    target = {'id': 'p1', 'app_name': 'Example page', 'url': 'https://www.example.com/reviews', 'radar_brand': 'rival'}
+    with patch('shared.web_review_targets.checked_url', side_effect=lambda url: url):
+        return _integrations(lambda_context, 'POST', '/integrations/web_reviews/apps', claims=ADMIN_A, ws=WS_A,
+                             body={'app': target})
+
+
 class TestRunNowInAWorkspace:
     def test_the_payload_names_the_resolved_workspace_even_when_the_body_names_another(self, world, lambda_context):
         status, body = _integrations(lambda_context, 'POST', '/sources/webscraper/run', claims=ADMIN_A, ws=WS_A,
@@ -873,8 +893,7 @@ class TestAWorkspaceNamesItsOwnRadarBrandsOnly:
 
     def test_a_scraper_naming_its_workspaces_own_brand_is_saved(self, world, lambda_context):
         world.list_brands(WS_A, 'Rival')
-        status, body = _scrapers(lambda_context, 'POST', '/scrapers', claims=ADMIN_A, ws=WS_A,
-                                 body={'scraper': {**SCRAPER, 'radar_brand': 'rival'}})
+        status, body = _post_rival_scraper(lambda_context)
 
         assert status == 200, body
         assert json.loads(world.stored(WS_A)['webscraper_configs'])[0]['radar_brand'] == 'rival'
@@ -885,11 +904,9 @@ class TestAWorkspaceNamesItsOwnRadarBrandsOnly:
         world.list_brands(WS_A, 'Other')
         if listed_in != 'nowhere':
             world.list_brands(listed_in, 'Rival')
-        status, body = _scrapers(lambda_context, 'POST', '/scrapers', claims=ADMIN_A, ws=WS_A,
-                                 body={'scraper': {**SCRAPER, 'radar_brand': 'rival'}})
+        status, body = _post_rival_scraper(lambda_context)
 
-        assert (status, body.get('error')) == (400, RADAR_BRAND_NOT_IN_WORKSPACE)
-        assert world.nothing_saved()
+        _refused_unlisted(status, body, world)
 
     def test_a_brand_is_named_by_its_key_not_its_label(self, world, lambda_context):
         """The list stores labels; a source names the label's key (radar_brands.py ``brand_key``)."""
@@ -903,8 +920,7 @@ class TestAWorkspaceNamesItsOwnRadarBrandsOnly:
     def test_a_malformed_stored_list_is_the_fixed_500_and_nothing_is_saved(self, world, lambda_context):
         world.radar.put_item(Item={**radar_settings_key('brands', workspace=WorkspaceScope(WS_A)),
                                    'brands': [{'label': 7}]})
-        status, body = _scrapers(lambda_context, 'POST', '/scrapers', claims=ADMIN_A, ws=WS_A,
-                                 body={'scraper': {**SCRAPER, 'radar_brand': 'rival'}})
+        status, body = _post_rival_scraper(lambda_context)
 
         assert (status, body['error']) == (500, WORKSPACE_FAULT)
         assert world.nothing_saved()
@@ -919,11 +935,9 @@ class TestAWorkspaceNamesItsOwnRadarBrandsOnly:
         assert world.nothing_saved()
 
     def test_a_workspace_with_no_brand_list_names_no_brand(self, world, lambda_context):
-        status, body = _scrapers(lambda_context, 'POST', '/scrapers', claims=ADMIN_A, ws=WS_A,
-                                 body={'scraper': {**SCRAPER, 'radar_brand': 'rival'}})
+        status, body = _post_rival_scraper(lambda_context)
 
-        assert (status, body.get('error')) == (400, RADAR_BRAND_NOT_IN_WORKSPACE)
-        assert world.nothing_saved()
+        _refused_unlisted(status, body, world)
 
     def test_an_app_connector_naming_its_workspaces_own_brand_is_saved(self, world, lambda_context):
         world.list_brands(WS_A, 'Rival')
@@ -935,11 +949,7 @@ class TestAWorkspaceNamesItsOwnRadarBrandsOnly:
 
     def test_a_review_page_naming_its_workspaces_own_brand_is_saved(self, world, lambda_context):
         world.list_brands(WS_A, 'Rival')
-        target = {'id': 'p1', 'app_name': 'Example page', 'url': 'https://www.example.com/reviews',
-                  'radar_brand': 'rival'}
-        with patch('shared.web_review_targets.checked_url', side_effect=lambda url: url):
-            status, body = _integrations(lambda_context, 'POST', '/integrations/web_reviews/apps', claims=ADMIN_A,
-                                         ws=WS_A, body={'app': target})
+        status, body = _post_review_page(lambda_context)
 
         assert status == 200, body
         assert json.loads(world.stored(WS_A)['web_reviews_configs'])[0]['radar_brand'] == 'rival'
@@ -963,19 +973,13 @@ class TestAWorkspaceNamesItsOwnRadarBrandsOnly:
         status, body = _integrations(lambda_context, 'POST', '/integrations/app_reviews_ios/apps', claims=ADMIN_A,
                                      ws=WS_A, body={'app': {'id': 'a1', 'app_name': 'Example', 'radar_brand': 'rival'}})
 
-        assert (status, body.get('error')) == (400, RADAR_BRAND_NOT_IN_WORKSPACE)
-        assert world.nothing_saved()
+        _refused_unlisted(status, body, world)
 
     def test_a_review_page_naming_another_workspaces_brand_is_refused(self, world, lambda_context):
         world.list_brands(WS_B, 'Rival')
-        target = {'id': 'p1', 'app_name': 'Example page', 'url': 'https://www.example.com/reviews',
-                  'radar_brand': 'rival'}
-        with patch('shared.web_review_targets.checked_url', side_effect=lambda url: url):
-            status, body = _integrations(lambda_context, 'POST', '/integrations/web_reviews/apps', claims=ADMIN_A,
-                                         ws=WS_A, body={'app': target})
+        status, body = _post_review_page(lambda_context)
 
-        assert (status, body.get('error')) == (400, RADAR_BRAND_NOT_IN_WORKSPACE)
-        assert world.nothing_saved()
+        _refused_unlisted(status, body, world)
 
     @pytest.mark.parametrize('source', ['webscraper', 'app_reviews_ios', 'web_reviews'])
     @pytest.mark.parametrize('configs', [json.dumps([{**SCRAPER, 'radar_brand': 'rival'}]), '[]', None])
