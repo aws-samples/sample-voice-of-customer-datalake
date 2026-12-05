@@ -163,6 +163,8 @@ def pins_pk(form_id: str, *, workspace: WorkspaceScope | None) -> str:
 
 #: The sort-key start of a pin form's row in the forms partition (onboarding.py ``FEEDBACK_FORM_PK``, ``pin_form_item``).
 PIN_FORM_SK_PREFIX = 'FORM#pf_'
+#: A pin's sort key in its form's partition (``pin_key``): what a walk of a form's pins reads.
+PIN_SK_PREFIX = 'PIN#'
 
 
 def pin_forms_pk(*, workspace: WorkspaceScope | None) -> str:

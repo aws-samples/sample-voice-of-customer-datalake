@@ -643,7 +643,10 @@ def test_the_routable_form_id_is_the_handlers_own():
     handler = (repo_root() / 'lambda' / 'api' / 'feedback_form_handler.py').read_text('utf-8')
     assert "FORM_ID_PREFIX = 'ff_'" in handler
     assert 'FORM_ID_BYTES = 16' in handler
-    assert "_ROUTABLE_FORM_ID = re.compile(rf'{FORM_ID_PREFIX}[0-9a-f]{{{FORM_ID_BYTES * 2}}}')" in handler
+    # (since 7.352.00 the routes also look up a prototype's `pf_` pin form; M1 still counts only `ff_` routable: a
+    # deployment's pin form has no lookup row, so its embed would not reach default after M3 either)
+    assert ("_ROUTABLE_FORM_ID = re.compile(rf'{FORM_ID_PREFIX}[0-9a-f]{{{FORM_ID_BYTES * 2}}}|pf_[0-9a-f]{{16}}')"
+            in handler)
     assert "_FORM_PREFIX = 'FORM#'" in handler
     assert "if table is None or not _ROUTABLE_FORM_ID.fullmatch(form_id):" in handler  # the routes' one test
 

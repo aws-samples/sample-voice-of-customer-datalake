@@ -492,13 +492,9 @@ def test_the_flip_finds_no_route_waiting_for_a_slice():
     assert projects_handler.NOT_YET == {}
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason="3h-S7 serves a workspace's prototypes (its /ws/{one id}/prototypes/* behaviours and grants, the half of "
-           "3h-S6 it took): owed before the flip, 3h-S12, though no NOT_YET entry names it; 3h-S7 removes this mark")
 def test_the_flip_finds_a_workspaces_prototypes_served():
     """``NOT_YET`` empty is not enough for the flip: a workspace's prototype must have a URL too (shared/prototypes.py
-    ``prototype_signed_url`` gives None in a workspace until 3h-S7)."""
+    ``prototype_signed_url``, a signed URL in a workspace since 3h-S7's serving, 7.356.00, which lifted this mark)."""
     from shared.prototypes import prototype_signed_url
     from shared.ws_repo import WorkspaceScope
 

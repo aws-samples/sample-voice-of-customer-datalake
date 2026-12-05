@@ -108,13 +108,13 @@ def world(proto_world: ProtoWorld, monkeypatch: pytest.MonkeyPatch) -> DraftWorl
                 Key={'pk': project_pk(project_id, workspace=workspace), 'sk': f'PROTOTYPE#{_doc(scope)}'},
                 UpdateExpression='SET #f = :f', ExpressionAttributeNames={'#f': prototype_pins.PIN_FORM_FIELD},
                 ExpressionAttributeValues={':f': _form(scope)})
-    monkeypatch.setattr(projects_handler, 'get_jobs_table', lambda: jobs)
-    monkeypatch.setattr(job_store, 'get_jobs_table', lambda: jobs)
     invoke = MagicMock(name='invoke_lambda_async')
-    monkeypatch.setattr(projects_handler, 'invoke_lambda_async', invoke)
-    # The assists' start (the walkthrough's draft) invokes through shared/assist_jobs.py: the same recorder.
-    monkeypatch.setattr(assist_jobs, 'invoke_lambda_async', invoke)
-    monkeypatch.setattr(assist_jobs, 'get_jobs_table', lambda: jobs)
+    # The routes' and the jobs store's table, and (the walkthrough's draft) the assists' start through
+    # shared/assist_jobs.py, with one recorder of the invokes.
+    for module in (projects_handler, job_store, assist_jobs):
+        monkeypatch.setattr(module, 'get_jobs_table', lambda: jobs)
+    for module in (projects_handler, assist_jobs):
+        monkeypatch.setattr(module, 'invoke_lambda_async', invoke)
     monkeypatch.setenv('ASSIST_WORKER_FUNCTION', 'voc-projects-assist')
     monkeypatch.setattr(projects_handler, 'prototype_draft_signed_url',
                         lambda _project_id, _draft_id, *, workspace: f'signed:{workspace.ws if workspace else "-"}')
@@ -134,9 +134,22 @@ ROUTES: Final[dict[str, tuple[str, str, str, dict | None]]] = {
 }
 
 
+#: Who names a workspace for A's project from outside it: their claims and the workspace they name.
+OUTSIDERS: Final[dict[str, tuple[dict, str]]] = {'a-editor-naming-b': (ED, WS_B), 'deployment-admin': (DAN, WS_A)}
+
+
 def _call(world: DraftWorld, name: str, claims: dict, project_id: str, ws: str | None, doc_id: str) -> tuple[int, Any]:
-    method, _template, rest, body = ROUTES[name]
-    return world(method, f'/projects/{project_id}/prototypes/{doc_id}{rest}', claims, ws=ws, body=body)
+    route = ROUTES[name]
+    path = f'/projects/{project_id}/prototypes/{doc_id}{route[2]}'
+    return world(route[0], path, claims, ws=ws, body=route[3])
+
+
+def _applied_version_two(world: DraftWorld, answer: Any) -> str:
+    """The new document Apply answers: its id, after checking it is A's version 2 in A's own partition."""
+    new_id = answer.get('document', {}).get('document_id')
+    row = world.proto.world.table.get_item(Key={'pk': f'WS#{WS_A}#PROJECT#{P_A}', 'sk': f'PROTOTYPE#{new_id}'})
+    assert row.get('Item', {}).get('version') == 2
+    return new_id
 
 
 def test_every_threaded_draft_route_has_its_isolation_case():
@@ -147,10 +160,6 @@ def test_every_threaded_draft_route_has_its_isolation_case():
 
 
 # ── Isolation: the one 404, nothing touched ──────────────────────────────────────────────────────────────────────
-
-#: Who names a workspace for A's project from outside it: their claims and the workspace they name.
-OUTSIDERS: Final[dict[str, tuple[dict, str]]] = {'a-editor-naming-b': (ED, WS_B), 'deployment-admin': (DAN, WS_A)}
-
 
 @pytest.mark.parametrize('outsider', sorted(OUTSIDERS))
 @pytest.mark.parametrize('name', sorted(ROUTES))
@@ -243,9 +252,7 @@ def test_a_members_apply_is_their_workspaces_next_version_with_their_pins_marked
     others = {scope: (world.pin(scope, PIN_DONE), world.pin(scope, PIN_NOT_DONE)) for scope in ('B', 'deployment')}
     status, answer = _call(world, 'apply', ED, P_A, WS_A, _doc('A'))
     assert status == 201, answer
-    new_id = answer.get('document', {}).get('document_id')
-    row = world.proto.world.table.get_item(Key={'pk': f'WS#{WS_A}#PROJECT#{P_A}', 'sk': f'PROTOTYPE#{new_id}'})
-    assert row.get('Item', {}).get('version') == 2
+    new_id = _applied_version_two(world, answer)
     assert 'A draft' in object_text(world.proto.s3, BUCKET, prototype_s3_key(P_A, new_id, workspace=SCOPES['A'][1]))
     assert answer.get('incorporation') == {'marked': [PIN_DONE], 'replied': [PIN_NOT_DONE], 'not_written': []}
     assert (world.pin('A', PIN_DONE).get('status'), world.pin('A', PIN_DONE).get('addressed_by')) == (
@@ -264,9 +271,7 @@ def test_an_autonomous_apply_reads_its_prototype_in_the_workspace(world):
     in the request's scope, so A's draft applies (red with the deployment's scope: A's prototype is not there, 404)."""
     status, answer = _call(world, 'apply', MCP_FOR_ED, P_A, WS_A, _doc('A'))
     assert status == 201, answer
-    new_id = answer.get('document', {}).get('document_id')
-    row = world.proto.world.table.get_item(Key={'pk': f'WS#{WS_A}#PROJECT#{P_A}', 'sk': f'PROTOTYPE#{new_id}'})
-    assert row.get('Item', {}).get('version') == 2
+    _applied_version_two(world, answer)
 
 
 def test_a_members_discard_removes_their_workspaces_draft_only(world):

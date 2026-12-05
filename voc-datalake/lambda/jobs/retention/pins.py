@@ -60,6 +60,7 @@ from shared.project_walk import ID_PAGE, checked_ids, checked_key, is_project_id
 from shared.prototype_pins import (
     PIN_FORM_FIELD,
     PIN_FORM_SK_PREFIX,
+    PIN_SK_PREFIX,
     form_id_of,
     is_pin_form_id,
     is_pin_id,
@@ -76,7 +77,6 @@ KIND: Final = 'pin'
 PIN_PAGE: Final = 25
 #: The attribute the write names (besides the key): the voc-aggregates grant is the table's, no attribute limit.
 REPLIES: Final = 'replies'
-_PIN_SK_PREFIX: Final = 'PIN#'
 _PROJECTION: Final = {'ProjectionExpression': '#pk, #sk, #r',
                       'ExpressionAttributeNames': {'#pk': 'pk', '#sk': 'sk', '#r': REPLIES}}
 #: A workspace prototype row's key and the pin form id it stores (shared/prototype_pins.py ``PIN_FORM_FIELD``, 3h-S7);
@@ -155,7 +155,7 @@ class PinReplyEraser:
         form's pins are done."""
         rows, following = query_page(table_view(scope, self._aggregates), pins_pk(form_id, workspace=scope), checked_key(start),
                                      Limit=PIN_PAGE, ConsistentRead=True,
-                                     **merged(sort_key(SK_BEGINS, {':sk': _PIN_SK_PREFIX}), _PROJECTION))
+                                     **merged(sort_key(SK_BEGINS, {':sk': PIN_SK_PREFIX}), _PROJECTION))
         for n, row in enumerate(rows):
             self.erase(scope, row, form_id)
             if n < len(rows) - 1 and not self._time_left():
@@ -167,7 +167,7 @@ class PinReplyEraser:
     def erase(self, scope: WorkspaceScope | None, row: Mapping[str, Any], form_id: str) -> None:
         """De-identify one pin (the module docstring, "The writes")."""
         key = {'pk': str(row['pk']), 'sk': str(row['sk'])}
-        pin_id = key['sk'].removeprefix(_PIN_SK_PREFIX)
+        pin_id = key['sk'].removeprefix(PIN_SK_PREFIX)
         # A pin id names a time and random hex, never a person; anything else is named by a digest of its key.
         ref = f'{form_id}#{pin_id if is_pin_id(pin_id) else sha256_hex(key["sk"])[:24]}'
         job = self.run.get('job_id') or self.run['run_id']

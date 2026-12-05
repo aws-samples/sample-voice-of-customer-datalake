@@ -152,19 +152,9 @@ def test_a_series_feedback_reads_its_own_workspaces_versions_and_pins(table):
 def test_a_workspace_stores_version_lives_under_its_own_keys(table):
     """3h-S7's store: a workspace's next version is its project's row, its object under ``ws/{ws}/`` and its pin form
     in its forms partition under its own form id, which the row names; the deployment's of the same ids untouched."""
-    import boto3
-
     from shared import prototype_pins
 
-    s3 = boto3.client('s3', region_name='us-east-1')
-    s3.create_bucket(Bucket=STORE_BUCKET)
-    pins = create_pk_sk_table('voc-aggregates-store-test')
-    lookups = create_pk_sk_table('voc-workspaces-store-test')
-    store = prototype_versions.PrototypeStore(table=table, pins_table=pins, s3=s3, bucket=STORE_BUCKET, api_base=None,
-                                              workspace=A, lookups=lookups)
-    source = _prototype_version(table, A, 'job_1')
-    item = prototype_versions.version_from_html(store, PROJECT, source, '<!DOCTYPE html><html><body>A</body></html>',
-                                                allocation_id='job_2', now=STAMP, provenance={'edit_kind': 'edit'})
+    s3, pins, _lookups, _store, item = _a_store_and_its_version_two(table, 'store')
     own = prototype_pins.scoped_pin_form_id(item['document_id'], workspace=A)
     row = dict(item)
     assert (row['pk'], row['version'], row[prototype_pins.PIN_FORM_FIELD]) == (project_pk(PROJECT, workspace=A), 2, own)
@@ -172,6 +162,23 @@ def test_a_workspace_stores_version_lives_under_its_own_keys(table):
     assert keys == [f'ws/{A.ws}/prototypes/{PROJECT}/{item["document_id"]}.html']
     assert [(row['pk'], row['sk']) for row in pins.scan()['Items']] == [(f'WS#{A.ws}#FEEDBACK_FORM', f'FORM#{own}')]
     assert own in prototype_versions.version_html(s3, STORE_BUCKET, PROJECT, item, workspace=A)
+
+
+def _a_store_and_its_version_two(table: Any, suffix: str) -> tuple[Any, Any, Any, Any, dict]:
+    """Workspace A's prototype store over moto (its bucket, pins and lookups tables, named by ``suffix``) and the
+    version 2 it makes from version 1's HTML: ``(s3, pins, lookups, store, item)``."""
+    import boto3
+
+    s3 = boto3.client('s3', region_name='us-east-1')
+    s3.create_bucket(Bucket=STORE_BUCKET)
+    pins = create_pk_sk_table(f'voc-aggregates-{suffix}-test')
+    lookups = create_pk_sk_table(f'voc-workspaces-{suffix}-test')
+    store = prototype_versions.PrototypeStore(table=table, pins_table=pins, s3=s3, bucket=STORE_BUCKET, api_base=None,
+                                              workspace=A, lookups=lookups)
+    source = _prototype_version(table, A, 'job_1')
+    item = prototype_versions.version_from_html(store, PROJECT, source, '<!DOCTYPE html><html><body>A</body></html>',
+                                                allocation_id='job_2', now=STAMP, provenance={'edit_kind': 'edit'})
+    return s3, pins, lookups, store, item
 
 
 def test_a_workspace_store_without_the_workspaces_table_is_refused():
@@ -189,20 +196,10 @@ def test_a_workspace_store_without_the_workspaces_table_is_refused():
 def test_a_workspace_stores_pin_form_holds_its_public_lookup_row_once(table):
     """The form's ``FORM#{id}`` lookup row names the workspace (the public submit routes its pins there); a replayed
     save holds it as it is; a row naming another workspace is never overwritten (Unroutable)."""
-    import boto3
-
     from shared import prototype_pins
     from shared.workspace_routing import Unroutable, hold_lookup, lookup_key
 
-    s3 = boto3.client('s3', region_name='us-east-1')
-    s3.create_bucket(Bucket=STORE_BUCKET)
-    pins = create_pk_sk_table('voc-aggregates-lookup-test')
-    lookups = create_pk_sk_table('voc-workspaces-lookup-test')
-    store = prototype_versions.PrototypeStore(table=table, pins_table=pins, s3=s3, bucket=STORE_BUCKET, api_base=None,
-                                              workspace=A, lookups=lookups)
-    source = _prototype_version(table, A, 'job_1')
-    item = prototype_versions.version_from_html(store, PROJECT, source, '<!DOCTYPE html><html><body>A</body></html>',
-                                                allocation_id='job_2', now=STAMP, provenance={'edit_kind': 'edit'})
+    _s3, _pins, lookups, _store, item = _a_store_and_its_version_two(table, 'lookup')
     own = prototype_pins.scoped_pin_form_id(item['document_id'], workspace=A)
     row = lookups.get_item(Key=lookup_key(own)).get('Item')
     assert row is not None

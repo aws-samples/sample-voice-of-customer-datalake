@@ -62,7 +62,14 @@ from shared.import_runs import DETAIL_SK, LIST_PK
 from shared.indexes import FEEDBACK_BY_DATE_INDEX, FEEDBACK_BY_DATE_POSITION
 from shared.metric_keys import APP_FEEDBACK_SENTINEL_FIELD, DAILY_TOTAL_PK, metric_partition
 from shared.onboarding import FEEDBACK_FORM_PK
-from shared.prototype_pins import AI_REPLY_FIELDS, PIN_FORM_SK_PREFIX, is_pin_form_id, pin_forms_pk, pins_pk
+from shared.prototype_pins import (
+    AI_REPLY_FIELDS,
+    PIN_FORM_SK_PREFIX,
+    PIN_SK_PREFIX,
+    is_pin_form_id,
+    pin_forms_pk,
+    pins_pk,
+)
 from shared.retention import ERASURE_JOB_PREFIX
 from shared.ws_repo import (
     WorkspaceScope,
@@ -262,8 +269,6 @@ def _shown(entity: str, item: Mapping[str, Any]) -> dict[str, Any]:
 #: thread; any field added later stays out until listed here.
 PIN_FIELDS: Final = ('pin_id', 'form_id', 'project_id', 'document_id', 'status', 'flagged', 'created_at', 'updated_at',
                      'comment', 'anchor', 'user_agent', 'console', 'screening', 'addressed_by', 'replies')
-#: A pin's sort key in its form's partition (shared/prototype_pins.py ``pin_key``): only pins are exported from it.
-_PIN_SK_PREFIX: Final = 'PIN#'
 #: The fields each reply of a pin's thread is exported with (a member's, an agent's or the AI's).
 PIN_REPLY_FIELDS: Final = ('id', 'by', 'name', 'text', 'at', *AI_REPLY_FIELDS)
 
@@ -420,7 +425,7 @@ class Source:
                 return Page([], {'form': None, 'forms_start': forms_start, 'start': None})
         here = {'form': form, 'forms_start': forms_start}
         page = self._aggregates.query('pk', pins_pk(form, workspace=self.scope),
-                                      **sort_key('begins_with(#sk, :pin)', {':pin': _PIN_SK_PREFIX}),
+                                      **sort_key('begins_with(#sk, :pin)', {':pin': PIN_SK_PREFIX}),
                                       **start(pin_start))
         rows = [Row(pin_shown(item), {**here, 'start': key(item, TABLE_KEY)}) for item in items(page)]
         last = last_key(page)
