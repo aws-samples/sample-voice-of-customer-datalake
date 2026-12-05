@@ -17,6 +17,8 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.05.02] - 2026-12-05
+
 Developer feedback on 7.05.01 (Windows, mock mode): `npm run dev` starts on Windows again, the README says which
 Node.js runs what, and these dependency findings are fixed: two moderate ones and cross-spawn's one critical and two
 high advisories (the findings still open are listed under Security).
