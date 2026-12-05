@@ -1,12 +1,12 @@
 ---
 item: 7.331.00
 test: voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_a_workspaces_state_refuses_a_key_outside_it
-digest: bc2db8dc7405f17d77053bafcc336810cfa4ed5fd63333b8baf707177c98ffbe
+digest: fcc9a1f0072561dc6b60b27aa91b66c79f266d5be70d6318887d6bbed51d71ee
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: c92ac348a
-tree: f9877e613d9b0839a347874122bdcdf655a64535
+sha: 0999139bb
+tree: 7408e547c93b8eabe819f2c5a6e65d55ba0d4bc0
 checks:
   tests_item: true
   real_path: true
@@ -60,29 +60,29 @@ A workspace's state reads and writes the tables directly, past the workspace's v
 
 ```
 _______________ test_a_workspaces_state_refuses_a_key_outside_it _______________
-<scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py:158: in test_a_workspaces_state_refuses_a_key_outside_it
+<scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py:137: in test_a_workspaces_state_refuses_a_key_outside_it
     with pytest.raises(OutOfScopeError):
          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE OutOfScopeError
 FAILED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_a_workspaces_state_refuses_a_key_outside_it
-============================== 1 failed in 0.37s ===============================
+============================== 1 failed in 0.32s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_a_workspaces_state_refuses_a_key_outside_it
-============================== 1 passed in 0.31s ===============================
+============================== 1 passed in 0.28s ===============================
 ```
 
 ```
-============================== 1 passed in 0.30s ===============================
+============================== 1 passed in 0.29s ===============================
 ```
 
 ```
-============================== 1 passed in 0.31s ===============================
+============================== 1 passed in 0.28s ===============================
 ```
 
 ## Reasons
@@ -94,3 +94,4 @@ PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py
   back from moto, not values the worker computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/email_intake/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree 7408e547 at 0999139bb (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.

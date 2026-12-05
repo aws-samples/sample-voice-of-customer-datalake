@@ -1,12 +1,12 @@
 ---
 item: 7.331.00
 test: voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_a_workspaces_raw_copy_is_under_its_own_prefix_by_its_own_profile
-digest: bc2db8dc7405f17d77053bafcc336810cfa4ed5fd63333b8baf707177c98ffbe
+digest: fcc9a1f0072561dc6b60b27aa91b66c79f266d5be70d6318887d6bbed51d71ee
 verdict: ACCEPT
 evaluator: voc-eval2/1
 author: voc-mp-b/author
-sha: c92ac348a
-tree: f9877e613d9b0839a347874122bdcdf655a64535
+sha: 0999139bb
+tree: 7408e547c93b8eabe819f2c5a6e65d55ba0d4bc0
 checks:
   tests_item: true
   real_path: true
@@ -60,30 +60,30 @@ A workspace's raw copy is written under the deployment's prefix. In the scratch 
 
 ```
 ____ test_a_workspaces_raw_copy_is_under_its_own_prefix_by_its_own_profile _____
-<scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py:177: in test_a_workspaces_raw_copy_is_under_its_own_prefix_by_its_own_profile
+<scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py:156: in test_a_workspaces_raw_copy_is_under_its_own_prefix_by_its_own_profile
     assert keys[0].startswith(f'ws/{WS_A}/raw/email_intake/')
 E   AssertionError: assert False
-E    +  where False = <built-in method startswith of str object at 0xedfa1eadfd30>('ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/raw/email_intake/')
-E    +    where <built-in method startswith of str object at 0xedfa1eadfd30> = 'raw/email_intake/2026/12/05/em_02ef8598611a6cf417a0d1067030b147/805a76904d4115ba.eml'.startswith
+E    +  where False = <built-in method startswith of str object at 0xf9e4dd098330>('ws/ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8/raw/email_intake/')
+E    +    where <built-in method startswith of str object at 0xf9e4dd098330> = 'raw/email_intake/2026/12/05/em_02ef8598611a6cf417a0d1067030b147/805a76904d4115ba.eml'.startswith
 FAILED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_a_workspaces_raw_copy_is_under_its_own_prefix_by_its_own_profile
-============================== 1 failed in 0.51s ===============================
+============================== 1 failed in 0.43s ===============================
 ```
 
 ## Green
 
-Restored from a byte copy (byte-equal to the committed file), then three runs of the command alone:
+Restored from a byte copy (byte-equal to the staged file), then three runs of the command alone:
 
 ```
 PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py::test_a_workspaces_raw_copy_is_under_its_own_prefix_by_its_own_profile
-============================== 1 passed in 0.59s ===============================
+============================== 1 passed in 0.58s ===============================
 ```
 
 ```
-============================== 1 passed in 0.45s ===============================
+============================== 1 passed in 0.57s ===============================
 ```
 
 ```
-============================== 1 passed in 0.50s ===============================
+============================== 1 passed in 0.43s ===============================
 ```
 
 ## Reasons
@@ -95,3 +95,4 @@ PASSED <scratch>/voc-datalake/lambda/email_intake/test/test_workspace_inboxes.py
   back from moto, not values the worker computed.
 - **stable_3x**: three green runs, each alone. No clock, sleep or network is involved (moto, in process).
 - **runs_in_gate**: a module-level `test_` function in `lambda/email_intake/test/` under the testpaths, with no skip mark.
+- **Judged again** by voc-eval2/1 on tree 7408e547 at 0999139bb (a file in the test's chain changed in a later carry, so its digest moved): the Break above, applied again to the merged code, and its Red and Green are that run's, in a scratch tree equal to the author's. The Item, Command and Reasons are the earlier verdict's, which still hold.
