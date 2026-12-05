@@ -37,6 +37,7 @@ from shared.participants_asks import (
     RCPT_QUEUED,
     RCPT_SENT,
     RCPT_SKIPPED,
+    SENDER_EMAIL_FIELD,
     bump_count,
     cancel_queued,
     claim_send,
@@ -46,6 +47,7 @@ from shared.participants_asks import (
     mint_response_token,
     mint_unsubscribe_token,
     recipient_rows,
+    send_state,
     settle_recipient,
 )
 from shared.participants_settings import load_settings
@@ -113,7 +115,7 @@ def _deliver(table: Any, ask: Mapping[str, Any], person: Mapping[str, Any], send
     email = participant_mailer.AskEmail(
         to=str(person['email']), subject=str(ask.get('subject', '')), message=str(ask.get('message', '')),
         link=link, sender_name=sender_name, unsubscribe_page=page, unsubscribe_post=post,
-        reply_to=str(ask.get('created_by_email') or ''), recipient_name=str(person.get('name') or ''))
+        reply_to=str(ask.get(SENDER_EMAIL_FIELD) or ''), recipient_name=str(person.get('name') or ''))
     try:
         participant_mailer.send(email, engagement_config.email_from())
     except (ClientError, BotoCoreError) as error:
@@ -184,7 +186,9 @@ def _out_of_time(context: Any) -> bool:
 
 def _send_batch(table: Any, ask: Mapping[str, Any], rows: list[dict[str, Any]], context: Any) -> str | None:
     """Settle ``rows`` in order; the sort key to continue after when time ran out, ``ASK_CANCELLED`` when the ask was
-    cancelled (read before each send, strongly consistent: it stops before the next email), else None."""
+    cancelled (read before each send, strongly consistent: it stops before the next email), else None. Each email's
+    Reply-To is the sender's address as that read finds it: once an erasure of the address removed it, none has one
+    (the emails sent before keep theirs: an email cannot be recalled)."""
     settings = load_settings(table, engagement_config.brand_name())
     queued = [row for row in rows if row.get('status') == RCPT_QUEUED]
     people = get_people(table, [str(row['person_id']) for row in queued], workspace=None)
@@ -194,10 +198,13 @@ def _send_batch(table: Any, ask: Mapping[str, Any], rows: list[dict[str, Any]], 
         if _out_of_time(context) and last is not None:
             return last
         if row.get('status') == RCPT_QUEUED:
-            if is_cancelled(table, str(ask['ask_id'])):
+            state = send_state(table, str(ask['ask_id']))
+            if is_cancelled(state):
                 cancel_queued(table, str(ask['ask_id']))
                 return ASK_CANCELLED
-            _send_one(table, ask, row, people.get(str(row['person_id'])), settings, pacer)
+            # (the ask as read at the start, with its sender's address as it is now: absent once erased)
+            current = {**{name: value for name, value in ask.items() if name != SENDER_EMAIL_FIELD}, **(state or {})}
+            _send_one(table, current, row, people.get(str(row['person_id'])), settings, pacer)
         last = str(row['sk'])
     return None
 

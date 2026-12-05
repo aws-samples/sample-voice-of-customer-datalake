@@ -528,8 +528,9 @@ describe('customer-data, workspace and audit deletes across every stack', () => 
     const walks = 'VocProcessingStack/RetentionWorkerRetentionWalksPolicy';
     const onParticipants = grants.filter((g) => g.role === RETENTION_ROLE || g.role === walks || g.role === RETENTION_READS)
       .filter(onTable('ParticipantsTable'));
-    // 7.72.00 (projects 3g2): no Scan, every statement pinned by LeadingKeys (lib/stacks/retention-worker.ts); the one
-    // index read is the people index's Query, in the walks' policy, which holds no write.
+    // 7.72.00 (projects 3g2): no Scan, every statement pinned by LeadingKeys (lib/stacks/retention-worker.ts); the
+    // index reads are the people index's Query, in the walks' policy, which holds no write, and the asks' listing's, in
+    // the reads policy.
     expect([...new Set(onParticipants.flatMap((g) => g.actions))].sort(byCodeUnit)).toStrictEqual([
       'dynamodb:BatchWriteItem', 'dynamodb:ConditionCheckItem', 'dynamodb:DeleteItem', 'dynamodb:GetItem',
       'dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:UpdateItem',

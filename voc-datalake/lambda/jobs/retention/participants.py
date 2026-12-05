@@ -81,10 +81,29 @@ each +1's contact a participant (shared/feature_requests_promote.py ``promoted_e
 make a participant of again; this phase then erases the participant. An erasure of a person by id
 (``DELETE /participants/people/{id}``) still leaves their +1s: the erasure by email reaches both.
 
+The asks' senders (docs/participants.md, Erasure by email): an ask keeps its sender's verified address
+(``created_by_email``, shared/participants_asks.py ``SENDER_EMAIL_FIELD``), every email's Reply-To. The deployment's
+job, once its walk of the people ends, reads the asks' listing (``gsi1``, ``ASKS``: every ask, never a Scan, no index
+of its own) a page of ``ASK_PAGE`` asks a step, their keys and that address only (``SPECIFIC_ATTRIBUTES``, its IAM
+statement's condition), and for each ask whose address is the erased one (``normalize_email``'s rule: any case,
+spaces around) writes this job's record first (``AUDIT#tombstone#asks`` / the ask id in voc-aggregates: the ask, the
+job, its legal basis and the field, never the address; put only if new, so a retry keeps the first), then removes the
+address, only while the ask still holds that spelling (an ask deleted meanwhile stays gone: nothing is created; its
+record stays, naming an ask the job found holding the address). Counted: ``ask_senders_cleared``. The send job reads
+the address before each email (shared/participants_send.py), so an ask still sending sends its later emails without
+a Reply-To (but the one whose read came just before the removal); the emails already sent keep theirs (an email
+cannot be recalled). A workspace's own job skips the asks: they are the deployment's only (``PARTICIPANT_ASKS_STORE``),
+so it has none to reach. Nothing else of an ask changes (its subject, message, counts, recipients, and ``created_by``
+and ``cap_sender``, subs). The listing is read oldest first, so an ask made during the walk is reached, but the
+index is read eventually consistent: one made just before the last page, or after it, may not be this erasure's.
+Bounded by the asks the deployment keeps: one Query page a step, ``ceil(asks / ASK_PAGE)`` steps, each billed on the
+asks' whole items (the index projects them all).
+
 The cursor (a hand-over carries it): the listing walk's state (workspaces.py ``start``), whether the deployment's scope
 was read (``deployment_done``), the people resolved and not yet erased (``to_erase``) and those refused in this run
-(``refused``), each at most ``MAX_SAVED``. A carried state of the wrong shape fails the job (ValueError), never erases
-anyone else.
+(``refused``), each at most ``MAX_SAVED``, and the asks' listing's (where its next page starts, ``asks_after``, the
+listing's own last key, and whether it ended, ``asks_done``). A carried state of the wrong shape fails the job
+(ValueError), never erases anyone else.
 """
 from __future__ import annotations
 
@@ -95,6 +114,7 @@ from typing import Any, Final
 from botocore.exceptions import ClientError
 
 from jobs.retention import exports, workspaces
+from jobs.retention.copies import tombstone_record
 from jobs.retention.members import STORE_MEMBERS
 from jobs.retention.runs import PARTICIPANTS_WALKED, email_without_source, job_scope
 from shared.aws import is_conditional_check_failure
@@ -105,11 +125,13 @@ from shared.erasure_jobs import job_partition
 from shared.exceptions import ApiError, NotFoundError
 from shared.indexes import PARTICIPANTS_LISTING_INDEX
 from shared.ingest_tables import DeploymentTable, scoped_calls, table_view
+from shared.participants_asks import ASKS_PARTITION, SENDER_EMAIL_FIELD
 from shared.participants_erasure import erase_person, finish_erasure
 from shared.participants_keys import PERSON_PARTITION_PREFIX, email_guard_key, people_index_pk, person_key
 from shared.participants_store import PERSON_PREFIX
 from shared.project_keys import NotPerWorkspaceError
 from shared.retention import (
+    ASK_SENDER_COUNTER,
     GUARD_MALFORMED_COUNTER,
     INDEX_KEPT_COUNTER,
     NOT_ERASED_COUNTER,
@@ -139,9 +161,18 @@ ACTOR_KIND: Final = 'erasure'
 _TRIES: Final = 2
 #: The most pages of the people index one scope's lookup of the address reads.
 _INDEX_PAGES: Final = 10
+#: The asks the asks' listing step reads at a time (one Query page).
+ASK_PAGE: Final = 100
+#: The asks' records' source: ``AUDIT#tombstone#asks`` in voc-aggregates, one per ask whose sender's address went.
+ASKS_SOURCE: Final = 'asks'
 _PENDING: Final = 'to_erase'
 _REFUSED: Final = 'refused'
+_ASKS_AFTER: Final = 'asks_after'
+_ASKS_DONE: Final = 'asks_done'
+#: The keys of the asks' listing's last key (the table's and the index's).
+_LISTING_KEYS: Final = frozenset({'pk', 'sk', 'gsi1pk', 'gsi1sk'})
 _BAD_STATE: Final = 'a carried participant is not one'
+_BAD_POSITION: Final = "a carried position in the asks' listing is not one"
 #: The refusals that will keep coming back, whatever is retried (a workspace person holding asks or tokens, which
 #: ``erase_person`` refuses until they move into their workspace): the entry is kept, counted, and the walk goes on.
 #: Any other error of the erasure (an API error such as a throttle or a service fault, an AWS error) fails the job,
@@ -268,6 +299,17 @@ class _PagedIndex:
         return self._view.query('gsi1pk', self._partition, **request)
 
 
+def checked_position(carried: object) -> dict[str, str] | None:
+    """A carried position in the asks' listing: None (its start), or the listing's own last key (its four keys,
+    strings, on the asks' partition); ValueError for anything else (a malformed run state)."""
+    if carried is None:
+        return None
+    if (not isinstance(carried, dict) or set(carried) != _LISTING_KEYS
+            or not all(isinstance(value, str) for value in carried.values()) or carried['gsi1pk'] != ASKS_PARTITION):
+        raise ValueError(_BAD_POSITION)
+    return dict(carried)
+
+
 def _scope_of(entry: str) -> str | None:
     """The workspace id an entry names, or None for the deployment's."""
     scope_part = entry.split('#', 1)[0]
@@ -289,7 +331,8 @@ class ParticipantEraser:
     def step(self, cursor: Mapping[str, Any] | None) -> dict[str, Any] | None:
         """One step from ``cursor`` (None: the start), and the cursor of the next; None once done: erase the next
         resolved person, else resolve the deployment's scope, else the next page of workspaces, else the next page of
-        the listing, else erase whom the job's saved row still names, else the end."""
+        the listing, else (the deployment's job) the next page of the asks' listing, else erase whom the job's saved
+        row still names, else the end."""
         only = workspaces.named(self._run)
         if self._address is None:
             self._run[PARTICIPANTS_WALKED] = True
@@ -312,6 +355,9 @@ class ParticipantEraser:
             return {**here, 'ws': [], 'at': {}, _PENDING: self._resolve(scopes)}
         if not here.get('listing_done') and self._workspaces is not None:
             return workspaces.listing_page(self._run, self._workspaces, here, self._clock())
+        if only is None and here.get(_ASKS_DONE) is not True:
+            # (a workspace's own job has no ask to reach: the asks are the deployment's only)
+            return {**here, **self._asks_page(here.get(_ASKS_AFTER))}
         saved, exists = self._saved(job_scope(self._run), only, set(refused))
         if saved:
             return {**here, _PENDING: saved}
@@ -330,6 +376,46 @@ class ParticipantEraser:
         if len(refused) >= MAX_SAVED:
             raise RuntimeError('More participants were refused than one erasure carries')
         return [*refused, entry]
+
+    # ── The asks' senders ───────────────────────────────────────────────────────────────────────────────────────
+
+    def _asks_page(self, carried: object) -> dict[str, Any]:
+        """One page of the asks' listing from ``carried`` (the module docstring): each ask whose sender's address is
+        the erased one recorded, then cleared; the cursor's part for the next step (where it starts, whether done)."""
+        start = checked_position(carried)
+        # (the job's own scope, the deployment's here: a workspace's view would refuse the deployment's listing)
+        page = table_view(job_scope(self._run), self._participants).query(
+            'gsi1pk', ASKS_PARTITION, IndexName=PARTICIPANTS_LISTING_INDEX, Select='SPECIFIC_ATTRIBUTES',
+            ProjectionExpression='#k, #sk, #e', Limit=ASK_PAGE,
+            ExpressionAttributeNames={'#k': 'pk', '#sk': 'sk', '#e': SENDER_EMAIL_FIELD},
+            **({'ExclusiveStartKey': start} if start else {}))
+        for row in page.get('Items', []):
+            sender = row.get(SENDER_EMAIL_FIELD)
+            if isinstance(sender, str) and guard_address(sender) == self._address:
+                self._clear_sender(row, sender)
+        last = page.get('LastEvaluatedKey')
+        return {_ASKS_AFTER: last, _ASKS_DONE: last is None}
+
+    def _clear_sender(self, row: Mapping[str, Any], sender: str) -> None:
+        """This job's record of the ask (put only if new: a retry keeps the first), then its sender's address removed
+        while it still holds ``sender`` (a changed or deleted ask is left as it is), counted once removed."""
+        ask_id = str(row['pk']).removeprefix('ASK#')
+        record = {**tombstone_record(self._run, ASKS_SOURCE, ask_id, STORE_PARTICIPANTS, now_iso()),
+                  'ask_id': ask_id, 'field': SENDER_EMAIL_FIELD, 'action': 'deidentified'}
+        try:
+            self._aggregates.put_item(Item=record, ConditionExpression='attribute_not_exists(pk)')
+        except ClientError as error:
+            if not is_conditional_check_failure(error):
+                raise
+        try:
+            table_view(job_scope(self._run), self._participants).update_item(
+                {'pk': row['pk'], 'sk': row['sk']}, UpdateExpression='REMOVE #e', ConditionExpression='#e = :e',
+                ExpressionAttributeNames={'#e': SENDER_EMAIL_FIELD}, ExpressionAttributeValues={':e': sender})
+        except ClientError as error:
+            if not is_conditional_check_failure(error):
+                raise
+            return
+        workspaces.count(self._run, ASK_SENDER_COUNTER)
 
     # ── Resolve, save, erase ─────────────────────────────────────────────────────────────────────────────────────
 

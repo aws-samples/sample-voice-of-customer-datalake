@@ -262,6 +262,8 @@ const OutcomeCountersSchema = z.object({
    *  the accounts that held the address unverified (a follow-up, not a count). */
   board_ballots_erased: count,
   board_ballots_accounts_not_erased: count,
+  /** The asks whose sender's address an erasure by email removed (their emails' Reply-To; the deployment's job). */
+  ask_senders_cleared: count,
   engineering_rows_marked: count,
   project_ids_malformed: count,
   unscoped_rows_skipped: count,

@@ -172,7 +172,9 @@ depends a little on how many of the sender's own list are unsubscribed.
 
 One email per recipient, through Amazon SES v2 (`SendEmail`):
 
-- From `"{sender_name}" <emailFrom>`, Reply-To the asker's verified email.
+- From `"{sender_name}" <emailFrom>`, Reply-To the asker's verified email (`created_by_email`, never shown), as
+  the ask holds it when each email goes: once an erasure by email of that address removed it (below), the ask's
+  later emails have no Reply-To; those already sent keep theirs.
 - Subject = the ask's subject. A text and an HTML body: the message (HTML-escaped), one button to the link,
   and the footer "You get this because {sender_name} added you to a participant list. Unsubscribe: …".
 - `List-Unsubscribe: <{api}/unsubscribe?t=…>` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click`
@@ -245,4 +247,9 @@ stay the deployment's ([multi-workspace.md](multi-workspace.md#the-project-plan-
   boards are the deployment's: a workspace's own erasure has no boards step), its customer contacts included, so a
   later promote of a request they supported, or named as its contact, does not make them a participant again. An
   erasure by id here leaves their +1s: for a board supporter or contact, erase by email
-  ([source-policies.md](source-policies.md)).
+  ([source-policies.md](source-policies.md)). The deployment's erasure also removes the address from every ask its
+  holder sent (`created_by_email`, the emails' Reply-To; matched as the guard matches, any case), reading the asks'
+  listing a page a step (`gsi1`, `ASKS`, the keys and that address only), each ask recorded first
+  (`AUDIT#tombstone#asks` / the ask id in voc-aggregates: the job, its legal basis and the field, never the address),
+  then the address removed while the ask still holds it; counted as `ask_senders_cleared`. Nothing else of the ask
+  changes. A workspace's own erasure has no asks step (the asks are the deployment's).

@@ -21328,6 +21328,115 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.327.00",
+      "aliases": [
+        "7.327.0"
+      ],
+      "title": "An erasure by email removes the address from the asks its holder sent (7.287.00's follow-up).",
+      "source": {
+        "changelog": "7.327.00",
+        "doc": null
+      },
+      "kind": "fix",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_the_deployments_erasure_removes_the_address_from_each_of_its_holders_asks_and_records_each",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fe05190c6113c188825c5117db5f5990ff54679090fde89ba93155daac5e308a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_the_listing_is_read_a_page_a_step_and_a_hand_over_after_each_finishes_it",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fe05190c6113c188825c5117db5f5990ff54679090fde89ba93155daac5e308a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_an_ask_whose_sender_changed_or_that_went_since_its_page_was_read_is_left_as_it_is",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fe05190c6113c188825c5117db5f5990ff54679090fde89ba93155daac5e308a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fe05190c6113c188825c5117db5f5990ff54679090fde89ba93155daac5e308a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_a_malformed_carried_position_fails_the_step[three-keys]",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fe05190c6113c188825c5117db5f5990ff54679090fde89ba93155daac5e308a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::TestTheAsksSenders::test_the_asks_query_names_what_it_reads",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fe05190c6113c188825c5117db5f5990ff54679090fde89ba93155daac5e308a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_participant_erasure.py::test_every_call_on_voc_participants_is_one_iam_grants",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "fe05190c6113c188825c5117db5f5990ff54679090fde89ba93155daac5e308a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_participants_ask_sender_erasure.py::test_an_ask_still_sending_sends_without_a_reply_to_once_its_senders_address_is_removed",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d16875f2d7744b210314e44d9e58ff3b01e03ff0e1c298a1a18e72b81e9a76d5",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/processing-stack-retention.test.ts",
+          "name": "voc-retention worker > reads the asks' listing for each ask's key and its sender's address alone and removes only that address, in the reads policy (an erasure of a sender)",
+          "written_by": "voc-mp-e/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3ca37b248212cfc3c39e698a878bf6c598f086208165009c26ec8b6ca023350b",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

@@ -110,6 +110,7 @@ const COUNTER_KEYS: Record<ErasureOutcomeCounter, string | null> = {
   agent_memory_accounts_not_erased: null,
   board_ballots_erased: 'counters.boardBallots',
   board_ballots_accounts_not_erased: null,
+  ask_senders_cleared: 'counters.askSenders',
   engineering_rows_marked: 'counters.engineeringRows',
   project_ids_malformed: null,
   unscoped_rows_skipped: 'counters.unscopedRows',

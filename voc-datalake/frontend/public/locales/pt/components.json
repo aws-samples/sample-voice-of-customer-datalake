@@ -848,6 +848,7 @@
       "agentMemoryErased": "Pessoas eliminadas da memória dos agentes: {{n, number}}",
       "agentMemoryRefused": "Pessoas que a memória dos agentes não guardará mais: {{n, number}}",
       "boardBallots": "Votos de priorização eliminados: {{n, number}}",
+      "askSenders": "Solicitações cujo endereço do remetente foi removido: {{n, number}}",
       "engineeringRows": "Linhas de execuções de engenharia atualizadas: {{n, number}}",
       "unscopedRows": "Linhas ignoradas que não indicam um espaço de trabalho: {{n, number}}"
     },

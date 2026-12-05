@@ -71,6 +71,8 @@ OTHER_TABLES: Final = {
     'lambda/agents/store.py': 'voc-agents (a run active on RUNS_ACTIVE, removed when it ends)',
     'lambda/api/memory_handler.py': 'voc-memory (a restored memory relisted)',
     'lambda/api/verification_fixture_provider.py': 'voc-projects (a verification fixture project)',
+    'lambda/jobs/retention/participants.py': "voc-participants (_LISTING_KEYS: the asks' listing's last key, "
+                                             'checked when a carried position is read back; read)',
     'lambda/jobs/retention/registries.py': "voc-projects (INDEX_ATTRIBUTES: what the registries check reads of "
                                            "gsi1-by-type, 7.93.00; read)",
     'lambda/jobs/workspace_export/project_fields.py': 'names an export leaves out (read)',

@@ -817,6 +817,7 @@
       "agentMemoryErased": "Aus dem Gedächtnis der Agenten gelöschte Personen: {{n, number}}",
       "agentMemoryRefused": "Personen, die das Gedächtnis der Agenten nicht mehr speichert: {{n, number}}",
       "boardBallots": "Gelöschte Priorisierungsstimmen: {{n, number}}",
+      "askSenders": "Anfragen, deren Absenderadresse entfernt wurde: {{n, number}}",
       "engineeringRows": "Aktualisierte Zeilen von Engineering-Läufen: {{n, number}}",
       "unscopedRows": "Übersprungene Zeilen ohne Arbeitsbereich: {{n, number}}"
     },

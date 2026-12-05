@@ -8,7 +8,9 @@ own guard only; a job that failed after a guard was deleted leaves its ids saved
 id; one cut after a person's ``META`` went has its tail finished by the next; a walk handed over after every step ends
 as one that never was; a board supporter erased is not made a participant again by a later promote; the address is
 normalised as the guard is; a carried state of the wrong shape fails the job; every call the job sends on
-voc-participants is one IAM allows (lib/stacks/retention-worker.ts).
+voc-participants is one IAM allows (lib/stacks/retention-worker.ts). The deployment's erasure also removes the
+address from every ask its holder sent (``created_by_email``, the emails' Reply-To), each recorded first, a listing
+page a step; a workspace's own erasure leaves the asks alone.
 """
 from __future__ import annotations
 
@@ -48,6 +50,7 @@ from shared.feature_requests_promote import promote
 from shared.feature_requests_store import get_request, request_key, support_id_for, support_key
 from shared.indexes import PARTICIPANTS_LISTING_INDEX
 from shared.ingest_tables import DeploymentTable
+from shared.participants_asks import ask_key, create_ask
 from shared.participants_keys import email_guard_key, participants_index_key, person_key
 from shared.participants_lists import add_member, create_list, get_list, link, list_ids_of_person, member_ids
 from shared.participants_store import create_person, find_person_id, get_person
@@ -73,6 +76,8 @@ OTHER: Final = 'other.contact@example.com'
 SECOND_JOB: Final = 'er_00000000c0df'
 RETENTION_WORKER: Final = Path(__file__).resolve().parents[4] / 'lib' / 'stacks' / 'retention-worker.ts'
 NOW: Final = datetime(2026, 11, 16, 9, 0, tzinfo=UTC)
+#: The asks' counter (shared/retention.py ``ASK_SENDER_COUNTER``), by its name: the job and audit rows' field.
+ASK_SENDER_COUNTER: Final = 'ask_senders_cleared'
 
 
 @pytest.fixture
@@ -270,6 +275,169 @@ class TestAnErasureByEmailReachesTheParticipants:
 
         job, _audit = erasure_rows(aws, JOB_ID)
         assert job[runs.PARTICIPANTS_WALKED] is False
+
+
+def _ask(table: Any, sender: str, subject: str = 'Your opinion') -> str:
+    """An ask sent by ``sender`` (its verified address, as the ask route stores it), to nobody; its id."""
+    return str(create_ask(table, {'subject': subject, 'message': 'Tell us more.', 'created_by_email': sender}, [],
+                          'sub-sender', workspace=None)['ask_id'])
+
+
+def _sender(table: Any, ask_id: str) -> str | None:
+    item = table.get_item(Key=ask_key(ask_id), ConsistentRead=True)['Item']
+    return item.get('created_by_email')
+
+
+def _ask_records(aws) -> dict[str, dict[str, Any]]:
+    rows = aws['aggregates'].query(KeyConditionExpression=Key('pk').eq('AUDIT#tombstone#asks'))['Items']
+    return {str(row['sk']): row for row in rows}
+
+
+#: The cursor of a deployment's walk that has read its people and its workspaces: the asks' step is next.
+_PEOPLE_DONE: Final = {'ws': [], 'listing_done': True, 'at': {}, workspaces.DEPLOYMENT_DONE: True, 'to_erase': [],
+                       'refused': []}
+
+
+class TestTheAsksSenders:
+    """voc-lead's (d), 11:35: an erasure by email removes the sender's address from their asks."""
+
+    def test_the_deployments_erasure_removes_the_address_from_each_of_its_holders_asks_and_records_each(
+            self, aws, people, worker_context):
+        mine = [_ask(people, ADDRESS), _ask(people, 'Partner.Contact@Example.COM', subject='Second')]
+        theirs = _ask(people, OTHER)
+
+        assert _erase(aws, worker_context)['status'] == 'completed'
+
+        assert [_sender(people, ask_id) for ask_id in mine] == [None, None]
+        assert _sender(people, theirs) == OTHER
+        # Nothing else of the ask changes.
+        kept = people.get_item(Key=ask_key(mine[1]), ConsistentRead=True)['Item']
+        assert (kept['subject'], kept['created_by'], kept['gsi1pk']) == ('Second', 'sub-sender', 'ASKS')
+        records = _ask_records(aws)
+        assert set(records) == set(mine)
+        for ask_id, record in records.items():
+            assert (record['ask_id'], record['field'], record['action']) == (ask_id, 'created_by_email', 'deidentified')
+            assert (record['legal_basis'], record['job_id'], record['source']) == (BASIS, JOB_ID, 'asks')
+            assert 'partner.contact' not in json.dumps(record, default=str).lower()
+        job, audit = erasure_rows(aws, JOB_ID)
+        assert (job[ASK_SENDER_COUNTER], audit[ASK_SENDER_COUNTER]) == (2, 2)
+
+    def test_an_erasure_that_removes_no_sender_counts_none(self, aws, people, worker_context):
+        theirs = _ask(people, OTHER)
+
+        _erase(aws, worker_context)
+
+        assert _sender(people, theirs) == OTHER
+        assert _ask_records(aws) == {}
+        job, _audit = erasure_rows(aws, JOB_ID)
+        assert ASK_SENDER_COUNTER not in job
+
+    def test_the_listing_is_read_a_page_a_step_and_a_hand_over_after_each_finishes_it(self, aws, people):
+        mine = [_ask(people, ADDRESS, subject=f'Ask {n}') for n in range(3)]
+        theirs = _ask(people, OTHER)
+        pages: list[int] = []
+        real = participants.ParticipantEraser._asks_page
+
+        def counted(self: Any, carried: object) -> dict[str, Any]:
+            pages.append(1)
+            return real(self, carried)
+
+        with patch.object(participants, 'ASK_PAGE', 1), \
+                patch.object(participants.ParticipantEraser, '_asks_page', counted):
+            run, _steps = _walk(aws, people, _run(), hand_over_each_step=True)
+
+        assert [_sender(people, ask_id) for ask_id in mine] == [None, None, None]
+        assert _sender(people, theirs) == OTHER
+        assert run[ASK_SENDER_COUNTER] == 3
+        # One ask a page: four asks, and the empty page that says the listing ended (a full page answers a last key).
+        assert len(pages) in (4, 5)
+        assert set(_ask_records(aws)) == set(mine)
+
+    def test_a_workspaces_own_erasure_leaves_the_asks_alone(self, aws, people, worker_context):
+        _seed(aws, people)
+        mine = _ask(people, ADDRESS)
+
+        with recorded_calls(aws) as calls:
+            handler.handle_event(_named_job(aws, 'email', ADDRESS), worker_context)
+
+        assert _sender(people, mine) == ADDRESS
+        assert _ask_records(aws) == {}
+        assert ASK_SENDER_COUNTER not in _named_job_row(aws)
+        assert [keys for action, _table, keys in calls if action == 'Query:gsi1' and keys == ['ASKS']] == []
+
+    def test_an_ask_whose_sender_changed_or_that_went_since_its_page_was_read_is_left_as_it_is(self, aws, people):
+        changed, gone = _ask(people, ADDRESS), _ask(people, ADDRESS)
+        eraser = participants.ParticipantEraser(_run(), _tables(aws, people), ADDRESS, clock=lambda: NOW)
+        people.update_item(Key=ask_key(changed), UpdateExpression='SET created_by_email = :e',
+                           ExpressionAttributeValues={':e': OTHER})
+        people.delete_item(Key=ask_key(gone))
+        run = eraser._run
+
+        for ask_id in (changed, gone):
+            eraser._clear_sender({**ask_key(ask_id)}, ADDRESS)
+
+        assert _sender(people, changed) == OTHER
+        assert people.get_item(Key=ask_key(gone), ConsistentRead=True).get('Item') is None
+        assert ASK_SENDER_COUNTER not in run
+        # (each recorded first: the job found it holding the address)
+        assert set(_ask_records(aws)) == {changed, gone}
+
+    def test_a_second_erasure_of_the_address_keeps_the_first_record_and_counts_nothing(self, aws, people):
+        """The record is the ask's, put only if new: a retried or a second job (here a second job, after the first
+        removed the address) leaves the first job's record, and removes nothing more."""
+        mine = _ask(people, ADDRESS)
+        first = participants.ParticipantEraser(_run(), _tables(aws, people), ADDRESS, clock=lambda: NOW)
+        first._clear_sender({**ask_key(mine)}, ADDRESS)
+        before = _ask_records(aws)[mine]
+
+        again = participants.ParticipantEraser(_run(job_id=SECOND_JOB), _tables(aws, people), ADDRESS,
+                                               clock=lambda: NOW)
+        again._clear_sender({**ask_key(mine)}, ADDRESS)
+
+        assert _ask_records(aws)[mine] == before
+        assert again._run.get(ASK_SENDER_COUNTER) is None
+
+    @pytest.mark.parametrize('position', [
+        'ASK#ask_0123456789abcdef',
+        {'pk': 'ASK#ask_0123456789abcdef', 'sk': 'META', 'gsi1pk': 'ASKS'},
+        {'pk': 'ASK#ask_0123456789abcdef', 'sk': 'META', 'gsi1pk': 'PEOPLE', 'gsi1sk': 'x'},
+        {'pk': 'ASK#ask_0123456789abcdef', 'sk': 'META', 'gsi1pk': 'ASKS', 'gsi1sk': 7},
+        {'pk': 'ASK#ask_0123456789abcdef', 'sk': 'META', 'gsi1pk': 'ASKS', 'gsi1sk': 'x', 'more': 'x'},
+    ], ids=['a-string', 'three-keys', 'another-partition', 'a-number', 'a-fifth-key'])
+    def test_a_malformed_carried_position_fails_the_step(self, aws, people, position):
+        with pytest.raises(ValueError, match="asks' listing"):
+            participants.ParticipantEraser(_run(), _tables(aws, people), ADDRESS).step(
+                {**_PEOPLE_DONE, 'asks_after': position})
+
+    def test_the_asks_query_names_what_it_reads(self, aws, people):
+        """Its IAM statement holds it to SPECIFIC_ATTRIBUTES of the keys and the sender's address: the request says
+        so, a page of ``ASK_PAGE``."""
+        _ask(people, OTHER)
+        seen: list[dict[str, Any]] = []
+
+        def record(model: Any, params: dict[str, Any], **_kwargs: Any) -> None:
+            body = json.loads(params.get('body') or b'{}')
+            if model.name == 'Query' and body.get('IndexName'):
+                seen.append(body)
+
+        events = people.meta.client.meta.events
+        events.register('before-call.dynamodb', record)
+        try:
+            following = participants.ParticipantEraser(_run(), _tables(aws, people), ADDRESS).step(dict(_PEOPLE_DONE))
+        finally:
+            events.unregister('before-call.dynamodb', record)
+
+        assert following is not None
+        assert following['asks_done'] is True
+        [body] = seen
+        assert (body['Select'], body['Limit'], _query_partition(body)) == (
+            'SPECIFIC_ATTRIBUTES', participants.ASK_PAGE, 'ASKS')
+        names = body['ExpressionAttributeNames']
+        assert {names[name] for name in body['ProjectionExpression'].split(', ')} == {'pk', 'sk', 'created_by_email'}
+        granted = re.search(r'const PARTICIPANT_ASKS_LISTING_ATTRIBUTES = \[([^\]]*)\]',
+                            RETENTION_WORKER.read_text(encoding='utf-8'))
+        assert granted is not None
+        assert set(names.values()) <= set(re.findall(r"'([^']+)'", granted.group(1)))
 
 
 class TestARetryFinishesBySavedIds:
@@ -733,7 +901,8 @@ def test_a_malformed_saved_row_fails_the_step(aws, people):
                                      participants.SAVED_PEOPLE: {'deployment#not-an-id'}})
     with pytest.raises(ValueError, match='participant'):
         participants.ParticipantEraser(_run(), _tables(aws, people), ADDRESS).step(
-            {'ws': [], 'listing_done': True, 'at': {}, workspaces.DEPLOYMENT_DONE: True, 'to_erase': []})
+            {'ws': [], 'listing_done': True, 'at': {}, workspaces.DEPLOYMENT_DONE: True, 'to_erase': [],
+             'asks_done': True})
 
 
 @pytest.mark.usefixtures('people')
@@ -817,7 +986,7 @@ class TestRefusals:
         eraser._save(None, [entry])
 
         following = eraser.step({'ws': [], 'listing_done': True, 'at': {}, workspaces.DEPLOYMENT_DONE: True,
-                                 'to_erase': [], 'refused': [entry]})
+                                 'to_erase': [], 'refused': [entry], 'asks_done': True})
 
         assert following is None
 
@@ -1290,7 +1459,13 @@ def recorded_calls(aws, *clients: Any) -> Generator[list[tuple[str, str, list[st
             keys = body.get('Key') or body.get('Item')
             seen.append((operation, body['TableName'], [_value(keys['pk'])]))
             if operation == 'UpdateItem' and body['TableName'] == PARTICIPANTS_TABLE:
-                seen.append(('UpdateAttributes', body['TableName'], _update_names(body)))
+                names = _update_names(body)
+                # The sender's address has a statement of its own (an ask's rows, a REMOVE): kept apart here.
+                sender = 'created_by_email' in names
+                if sender:
+                    assert _value(keys['pk']).startswith('ASK#'), keys
+                    assert str(body['UpdateExpression']).startswith('REMOVE '), body['UpdateExpression']
+                seen.append(('UpdateAskSender' if sender else 'UpdateAttributes', body['TableName'], names))
         else:
             seen.append((operation, str(body.get('TableName')), []))
 
@@ -1325,7 +1500,8 @@ def _update_names(body: Mapping[str, Any]) -> list[str]:
 
 def _granted() -> tuple[dict[str, list[str]], list[str]]:
     """``PARTICIPANT_ACCESS`` as LeadingKeys patterns per action, and ``PARTICIPANT_UPDATE_ATTRIBUTES``, read from
-    retention-worker.ts."""
+    retention-worker.ts (and the asks' grants: the listing's Query, and the sender's update, its own list
+    ``_sender_attributes``)."""
     source = RETENTION_WORKER.read_text(encoding='utf-8')
     one = 'WS#ws_' + '?' * 26 + '#'
     access: dict[str, list[str]] = {}
@@ -1342,7 +1518,19 @@ def _granted() -> tuple[dict[str, list[str]], list[str]]:
     assert index is not None
     assert "const PARTICIPANT_PEOPLE_INDEX_PARTITIONS = ['PEOPLE', `WS#${WORKSPACE_ID_PATTERN}#PEOPLE`]" in source
     access[f'Query:{index.group(1)}'] = ['PEOPLE', f'{one}PEOPLE']
+    # The asks' listing, on the same index (the deployment's ASKS).
+    asks = re.search(r'const PARTICIPANT_ASKS_LISTING_PARTITIONS = \[([^\]]*)\]', source)
+    assert asks is not None
+    access[f'Query:{index.group(1)}'].extend(re.findall(r"'([^']+)'", asks.group(1)))
     return access, re.findall(r"'([^']+)'", attributes.group(1))
+
+
+def _sender_attributes() -> list[str]:
+    """``PARTICIPANT_ASK_SENDER_ATTRIBUTES``: what the update of an ask's sender's address may name."""
+    found = re.search(r'const PARTICIPANT_ASK_SENDER_ATTRIBUTES = \[([^\]]*)\]',
+                      RETENTION_WORKER.read_text(encoding='utf-8'))
+    assert found is not None
+    return re.findall(r"'([^']+)'", found.group(1))
 
 
 def _matches(pattern: str, key: str) -> bool:
@@ -1356,6 +1544,9 @@ def _all_granted(calls: list[tuple[str, str, list[str]]]) -> set[str]:
     for action, keys in on_people:
         if action == 'UpdateAttributes':
             assert set(keys) <= set(attributes), keys
+            continue
+        if action == 'UpdateAskSender':
+            assert set(keys) <= set(_sender_attributes()), keys
             continue
         assert action in access, action
         for key in keys:
@@ -1373,6 +1564,8 @@ def test_every_call_on_voc_participants_is_one_iam_grants(aws, people, worker_co
                           'ask_id': 'ask_0123456789abcdef'})
     people.put_item(Item={'pk': 'ASK#ask_0123456789abcdef', 'sk': f"RCPT#{ids['deployment']}",
                           'person_id': ids['deployment'], 'status': 'sent', 'response_token_hash': 'b' * 64})
+    # (and an ask the address sent: the asks' step's listing and its sender's removal)
+    sent = _ask(people, ADDRESS)
 
     with recorded_calls(aws) as calls:
         assert _erase(aws, worker_context)['status'] == 'completed'
@@ -1384,6 +1577,8 @@ def test_every_call_on_voc_participants_is_one_iam_grants(aws, people, worker_co
                        'ConditionCheckItem', 'UpdateAttributes'}
     recipient = people.get_item(Key={'pk': 'ASK#ask_0123456789abcdef', 'sk': f"RCPT#{ids['deployment']}"})['Item']
     assert 'response_token_hash' not in recipient
+    assert _sender(people, sent) is None
+    assert ('Query:gsi1', PARTICIPANTS_TABLE, ['ASKS']) in calls
 
 
 def test_finishing_a_cut_erasure_makes_only_granted_calls(aws, people, worker_context):

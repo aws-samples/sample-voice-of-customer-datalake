@@ -817,6 +817,7 @@
       "agentMemoryErased": "에이전트 메모리에서 삭제된 사람: {{n, number}}",
       "agentMemoryRefused": "에이전트 메모리가 더 이상 보관하지 않을 사람: {{n, number}}",
       "boardBallots": "삭제된 우선순위 투표: {{n, number}}",
+      "askSenders": "보낸 사람 주소를 삭제한 요청: {{n, number}}",
       "engineeringRows": "업데이트된 엔지니어링 실행 행: {{n, number}}",
       "unscopedRows": "워크스페이스가 없어 건너뛴 행: {{n, number}}"
     },

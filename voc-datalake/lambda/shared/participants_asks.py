@@ -79,7 +79,10 @@ UNSUBSCRIBE_SK: Final = 'UNSUB'
 MIN_TOKEN_CHARS: Final = 16
 MAX_TOKEN_CHARS: Final = 128
 COUNT_FIELDS: Final = ('recipients', 'sent', 'failed', 'skipped', 'responded')
-_HIDDEN: Final = frozenset({'created_by_email', 'api_base', CAP_SENDER_FIELD, 'cancelled_by'})
+# The sender's verified address, the emails' Reply-To: hidden from every view, read by the send job before each
+# email, and removed by an erasure of that address (jobs/retention/participants.py).
+SENDER_EMAIL_FIELD: Final = 'created_by_email'
+_HIDDEN: Final = frozenset({SENDER_EMAIL_FIELD, 'api_base', CAP_SENDER_FIELD, 'cancelled_by'})
 
 
 def ask_key(ask_id: str) -> dict[str, str]:
@@ -193,12 +196,18 @@ def cancel_ask(table: Any, ask_id: str, cancelled_by: str) -> bool:
                                    ':by': cancelled_by})
 
 
-def is_cancelled(table: Any, ask_id: str) -> bool:
-    """Whether the ask was cancelled (or is gone), read strongly consistent: the send job asks before each email, and
-    stops for either."""
-    item = table.get_item(Key=ask_key(ask_id), ConsistentRead=True, ProjectionExpression='#s',
-                          ExpressionAttributeNames={'#s': 'status'}).get('Item')
-    return not isinstance(item, dict) or item.get('status') == ASK_CANCELLED
+def send_state(table: Any, ask_id: str) -> dict[str, Any] | None:
+    """The ask's status and its sender's address as they are now (None: the ask is gone), read strongly consistent:
+    the send job reads it before each email, so it stops for a cancel before the next one, and an address an erasure
+    removed meanwhile is no later email's Reply-To."""
+    item = table.get_item(Key=ask_key(ask_id), ConsistentRead=True, ProjectionExpression='#s, #e',
+                          ExpressionAttributeNames={'#s': 'status', '#e': SENDER_EMAIL_FIELD}).get('Item')
+    return item if isinstance(item, dict) else None
+
+
+def is_cancelled(state: Mapping[str, Any] | None) -> bool:
+    """Whether a ``send_state`` says stop: the ask was cancelled, or is gone."""
+    return state is None or state.get('status') == ASK_CANCELLED
 
 
 def cancel_queued(table: Any, ask_id: str) -> int:

@@ -99,7 +99,9 @@
  *     guard's index row, the batch deletes of its tokens, project links and own rows (BatchWriteItem also allows
  *     puts in those partitions: IAM cannot tell a batch's deletes from its puts; the code sends deletes only), and (in
  *     a workspace) the guard's condition check that unlists it; and the people index's Query of the `PEOPLE`
- *     partitions only, for the key alone. No Scan, no other partition or index. What IAM cannot pin: a DeleteItem on
+ *     partitions only, for the key alone; and (7.327.00) the asks' listing's Query (`ASKS` on the people index, the
+ *     keys and the sender's address alone) and an UpdateItem of `ASK#*` naming `created_by_email` alone. No Scan, no
+ *     other partition or index. What IAM cannot pin: a DeleteItem on
  *     `WS#{one id}#PARTICIPANTS` reaches every row of that workspace's index, one on `LIST#*` a list's `META` as well
  *     as its members, and the PutItem on the two `AUDIT#` partitions could overwrite a row there: each is held to the
  *     erasure's own rows only by the code's keys and conditions (TENETS.md tenet 6's gaps);
@@ -327,12 +329,22 @@ const PARTICIPANT_ACCESS: readonly ParticipantAccess[] = [
 /** What the participant erasure's UpdateItems name (`dynamodb:Attributes`, the key included): a person's lists, a
  * list's count, an ask recipient's token hash and error code. */
 const PARTICIPANT_UPDATE_ATTRIBUTES = ['pk', 'sk', 'list_ids', 'member_count', 'response_token_hash', 'error'];
+/** An erasure by email's removal of an ask's sender's address (lambda/jobs/retention/participants.py `_clear_sender`):
+ * an update of an ask's rows (`ASK#*`) naming that attribute alone, nothing returned, in a statement of its own, so no
+ * person or list row can be given one (IAM cannot tell a REMOVE from a SET). */
+const PARTICIPANT_ASK_SENDER_PARTITIONS = ['ASK#*'];
+const PARTICIPANT_ASK_SENDER_ATTRIBUTES = ['pk', 'sk', 'created_by_email'];
 /** The participants' people index (core-stack.ts `gsi1`, lambda/shared/indexes.py `PARTICIPANTS_LISTING_INDEX`) and its
  * partitions the erasure reads in each scope (`PEOPLE`, `WS#{one id}#PEOPLE`, the lower-cased address the sort key): a
  * person whose erasure was cut after its guard went is still found. */
 const PARTICIPANT_PEOPLE_INDEX = 'gsi1';
 const PARTICIPANT_PEOPLE_INDEX_PARTITIONS = ['PEOPLE', `WS#${WORKSPACE_ID_PATTERN}#PEOPLE`];
 const PARTICIPANT_PEOPLE_INDEX_ATTRIBUTES = ['pk', 'gsi1pk', 'gsi1sk'];
+/** The asks' listing on the same index (`ASKS`, lambda/shared/participants_asks.py `ASKS_PARTITION`): the deployment's
+ * erasure by email reads each ask's key and its sender's address, and removes an erased sender's
+ * (lambda/jobs/retention/participants.py `_asks_page`); the index's keys too (the listing's last key, its next start). */
+const PARTICIPANT_ASKS_LISTING_PARTITIONS = ['ASKS'];
+const PARTICIPANT_ASKS_LISTING_ATTRIBUTES = ['pk', 'sk', 'gsi1pk', 'gsi1sk', 'created_by_email'];
 
 /**
  * With -c engineeringAgents=true (7.84.00, projects 3g3-b): the engineering rows an erasure reaches, each key and
@@ -593,7 +605,8 @@ function grantFeedbackIndexReads(reads: iam.ManagedPolicy, feedbackTable: dynamo
  * voc-participants for the worker (7.72.00): one statement per entry of `PARTICIPANT_ACCESS`, each on the table only
  * and pinned to its partitions; the UpdateItem also to `PARTICIPANT_UPDATE_ATTRIBUTES`, asking for no returned values;
  * the reads in the walks' policy, every write in the role's own; and the people index's Query, of the deployment's
- * and one workspace id's `PEOPLE` partitions only (`PARTICIPANT_PEOPLE_INDEX_PARTITIONS`), in the walks' policy (each
+ * and one workspace id's `PEOPLE` partitions only (`PARTICIPANT_PEOPLE_INDEX_PARTITIONS`), in the walks' policy, and
+ * of the asks' listing (`PARTICIPANT_ASKS_LISTING_PARTITIONS`), in the reads policy (the walks' has no room: each
  * pinned by processing-stack-retention.test.ts and lib/customer-data-deletes.test.ts).
  */
 function grantParticipantsAccess(role: iam.Role, walks: iam.ManagedPolicy, reads: iam.ManagedPolicy,
@@ -608,6 +621,18 @@ function grantParticipantsAccess(role: iam.Role, walks: iam.ManagedPolicy, reads
       // The key it reads and the index's keys it queries by, nothing else of a person (participants.py `_indexed`
       // names them, Select included): a Query naming no attribute would otherwise read whole rows.
       'ForAllValues:StringEquals': { 'dynamodb:Attributes': PARTICIPANT_PEOPLE_INDEX_ATTRIBUTES },
+      StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+    },
+  }));
+  // The asks' listing: each ask's key and its sender's address alone, SPECIFIC_ATTRIBUTES required (participants.py
+  // `_asks_page`): never an ask's subject, message or recipients. In the reads policy: the walks' has no room left.
+  reads.addStatements(new iam.PolicyStatement({
+    sid: 'QueryParticipantAsksListing',
+    actions: ['dynamodb:Query'],
+    resources: [`${participantsTable.tableArn}/index/${PARTICIPANT_PEOPLE_INDEX}`],
+    conditions: {
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': PARTICIPANT_ASKS_LISTING_PARTITIONS },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': PARTICIPANT_ASKS_LISTING_ATTRIBUTES },
       StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
     },
   }));
@@ -637,6 +662,8 @@ function grantParticipantsAccess(role: iam.Role, walks: iam.ManagedPolicy, reads
       grantKeyScopedWrites(participantsTable, role, written, partitions);
     }
   }
+  reads.addStatements(keyScopedWriteStatement(participantsTable, ['UpdateItem'], PARTICIPANT_ASK_SENDER_PARTITIONS,
+    PARTICIPANT_ASK_SENDER_ATTRIBUTES, { noReturnValues: true }));
 }
 
 /** The worker; the caller wires its erasure-end notices (lib/utils/realtime.ts). */

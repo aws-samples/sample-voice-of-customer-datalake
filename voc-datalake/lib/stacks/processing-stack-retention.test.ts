@@ -281,14 +281,14 @@ describe('voc-retention worker', () => {
     }));
   });
 
-  it('asks for no returned values on its attribute-limited updates: the two on projects, the membership one and the participants one', () => {
+  it('asks for no returned values on its attribute-limited updates: the two on projects, the membership one and the participants two', () => {
     // An UpdateItem limited to some attributes could otherwise read the whole row back (ALL_OLD, ALL_NEW).
     const policy = JSON.stringify(template.toJSON().Resources);
     const noReturn = JSON.stringify({ StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] } }).slice(1, -1);
-    expect(policy.split(noReturn).length - 1).toBe(4);
+    expect(policy.split(noReturn).length - 1).toBe(5);
     const limited = statements().filter((s) => s.effect === 'Allow' && s.actions.includes('dynamodb:UpdateItem')
       && ['Projects', 'Workspaces', 'Participants'].some((table) => s.resource.includes(table)));
-    expect(limited).toHaveLength(4);
+    expect(limited).toHaveLength(5);
   });
 
   it('erases participants with exactly the participant erasure\'s calls, each pinned to its partitions (7.72.00)', () => {
@@ -301,8 +301,10 @@ describe('voc-retention worker', () => {
     const byStatement = (a: unknown, b: unknown) => byCodeUnit(JSON.stringify(a), JSON.stringify(b));
     expect(onParticipants.map((s) => [[...s.actions].sort(byCodeUnit), s.resource.includes('/index/')]).sort(byStatement))
       .toStrictEqual([
-        [['dynamodb:PutItem'], false], [['dynamodb:UpdateItem'], false], [['dynamodb:DeleteItem'], false],
-        [['dynamodb:BatchWriteItem'], false], [['dynamodb:Query'], true], [['dynamodb:GetItem'], false],
+        [['dynamodb:PutItem'], false], [['dynamodb:UpdateItem'], false], [['dynamodb:UpdateItem'], false],
+        [['dynamodb:DeleteItem'], false],
+        [['dynamodb:BatchWriteItem'], false], [['dynamodb:Query'], true], [['dynamodb:Query'], true],
+        [['dynamodb:GetItem'], false],
         [['dynamodb:ConditionCheckItem', 'dynamodb:GetItem', 'dynamodb:Query'], false],
       ].sort(byStatement));
     const ws = `WS#ws_${'?'.repeat(26)}`;
@@ -338,6 +340,25 @@ describe('voc-retention worker', () => {
     // The GetItem of a participant's tombstone the workspace layer's put asks back (ALL_OLD on a taken key).
     expect(json).toContain(JSON.stringify({
       'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['AUDIT#tombstone#participant'] } }));
+  });
+
+  it('reads the asks\' listing for each ask\'s key and its sender\'s address alone and removes only that address, in the reads policy (an erasure of a sender)', () => {
+    const [, reads] = retentionManaged(template).find(([id]) => id.startsWith('RetentionWorkerRetentionReadsPolicy')) ?? [];
+    const [asks] = IamPolicySchema.parse(reads).Properties.PolicyDocument.Statement
+      .filter((statement) => statement.Sid === 'QueryParticipantAsksListing');
+    expect([asks?.Action].flat()).toStrictEqual(['dynamodb:Query']);
+    expect(JSON.stringify(asks?.Resource)).toContain('/index/gsi1');
+    expect(asks?.Condition).toStrictEqual({
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['ASKS'] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'gsi1pk', 'gsi1sk', 'created_by_email'] },
+      StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+    });
+    // And its removal: an update of an ask's rows naming that address alone, nothing returned (no person or list row).
+    expect(JSON.stringify(reads)).toContain(JSON.stringify({
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['ASK#*'] },
+      'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'created_by_email'] },
+      StringEqualsIfExists: { 'dynamodb:ReturnValues': ['NONE'] },
+    }));
   });
 
   it('keeps every delete and put in its own inline policy; the walks\' managed policy reads and updates only (7.72.00; the engineering build: its own engineering test below)', () => {

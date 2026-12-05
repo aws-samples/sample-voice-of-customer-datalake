@@ -18,6 +18,87 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.327.00] - 2026-12-05
+
+An erasure by email removes the address from the asks its holder sent (7.287.00's follow-up).
+
+### Fixed
+
+- **An ask's sender's address at erasure by email** (`lambda/jobs/retention/participants.py` `_asks_page`): an ask
+  keeps its sender's verified address (`created_by_email`, the emails' Reply-To), and an erasure by email left it on
+  every ask they sent. The deployment's erasure now, once it has walked the people, reads the asks' listing (`gsi1`,
+  `ASKS`: one Query page of `ASK_PAGE` 100 asks a step, the keys and the address only, `SPECIFIC_ATTRIBUTES`; a
+  hand-over carries its last key), and for each ask whose address is the erased one (`normalize_email`'s rule, any
+  case) writes the job's record first (`AUDIT#tombstone#asks` / the ask id in voc-aggregates: the job, its legal
+  basis and the field, never the address; put only if new), then `REMOVE created_by_email` while the ask still holds
+  that spelling (an ask changed or deleted meanwhile is left as it is). Counted: `ask_senders_cleared`
+  (`shared/retention.py` `ASK_SENDER_COUNTER`, on the job and audit rows once above 0, and in the erasure panel, 9
+  locales). A workspace's own erasure skips the asks: they are the deployment's only. Nothing else of an ask changes.
+- **An ask still sending** (`shared/participants_send.py`, `shared/participants_asks.py` `send_state`): the job's
+  read before each email (the cancel check) now also reads the sender's address, and each email's Reply-To is the
+  address as that read finds it, so the emails after the erasure have none (but one whose read came just before the
+  removal); the ones sent before keep theirs (an email cannot be recalled). Before, the job used the address it read
+  at its start for the whole invocation.
+- **The grants** (`lib/stacks/retention-worker.ts`): a Query of the participants' `gsi1` on `ASKS` alone, for
+  `pk`, `sk`, `gsi1pk`, `gsi1sk` and `created_by_email` only, `SPECIFIC_ATTRIBUTES` required
+  (`QueryParticipantAsksListing`, in the reads policy: the walks' has no room); and an UpdateItem of `ASK#*` naming
+  `pk`, `sk` and `created_by_email` alone, nothing returned (a statement of its own, in the reads policy: no person or
+  list row can be given the attribute, IAM telling no REMOVE from a SET). The record's put is voc-aggregates',
+  already granted.
+- **Load:** every deployment erasure by email now reads every ask the deployment keeps (asks have no TTL),
+  `ceil(asks / 100)` Query steps, each billed on the asks' whole items (the index projects them all): 10,000 asks are
+  about 100 steps and a few thousand read units, under a cent. A sparse index by the sender's hash would make it one
+  Query; it is a follow-up once a deployment keeps far more asks (below).
+- `docs/participants.md` and `docs/source-policies.md` say so.
+
+### Upgrade notes
+
+- Deploy both stacks: VocProcessingStack (the retention worker's code and its new grants) and the engagement API's
+  (the send job's read). The CDK baseline's VocProcessingStack hash moves by the two new statements. An erasure by
+  email that runs while the stack updates may meet the new code before its grants (AccessDenied, the job failed):
+  run it again once the deploy has finished.
+- An erasure by email that finished before this release, or was handed over past its `participants` phase across the
+  upgrade, left the address on the asks its holder sent: run it again (same address, same legal basis); the rerun
+  removes it and records each ask.
+
+### Tests
+
+- Red on 03eb5bfa5 (7.289.00) with follow-ups-3 and the list ownership (for the evaluator to run), each at
+  its own assertion unless said: `jobs/retention/test/test_participant_erasure.py` `TestTheAsksSenders`: the
+  sender's asks cleared and each recorded, another's kept, any case; a page a step with a hand-over after each (at its
+  setup: no `ASK_PAGE` before); an ask changed or gone since its page was read is left, and a second erasure keeps
+  the first record (at the missing `_clear_sender`); a malformed carried position fails the step (one case
+  registered, `[three-keys]`); the Query names what it reads, read against the grant; and the IAM test's ask now sent
+  by the address (its listing and its removal both granted; red at `_granted`'s read of the listing's grant, and with
+  that read its own assertions: the update of the address is an ask's REMOVE, held to its own statement).
+  `api/test/test_participants_ask_sender_erasure.py` (new): an ask sending when its address is removed sends the
+  rest without a Reply-To.
+  `lib/stacks/processing-stack-retention.test.ts`: the asks' two statements in the reads policy (a test of its own;
+  the participants' statement list holds one Query and one UpdateItem more, the no-returned-values updates five).
+- Pins, green before and after (not registered): none removed, none counted; a workspace's own erasure leaves the
+  asks; an ask whose address went before its job ran sends without a Reply-To.
+- Changed to follow: `test_participant_erasure.py`'s malformed saved row and refused entry (their cursors say the
+  asks' step is done, as they test the saved row); `retention-policy-evaluation.test.ts` (the step's three requests
+  allowed; an ask's subject, a whole page, the lists' partition, the address on a person and an ask's subject beside
+  the address refused), `lib/customer-data-deletes.test.ts` (a comment), `erasureParts.test.tsx`
+  (the counter shown; its file's two accepted entries' digests move, for the evaluator to re-record).
+- For the evaluator: `keeps each managed policy under its size quota` prints `RetentionReadsPolicy`'s size: last
+  written down as 4,129 of 6,144 (7.98.00; 7.170.00's directory lookup came since), and the two statements add about
+  700.
+
+### Follow-ups
+
+- A sparse index by the sender's address hash on the asks, if a deployment keeps far more asks than an erasure's
+  page-a-step read suits (a stack change and a backfill).
+- The job row does not say whether its asks' step ran (an erasure from before this release reads complete): a flag
+  such as `ask_senders_walked`, and the panel's rerun advice on it, as `pins_walked` does for the pins. Until then the
+  upgrade note's rerun rule stands.
+
+**What it is not:** no new index, phase or Scan; no change to an ask's other fields, to the people's erasure or to a
+workspace's erasure; emails already sent are not recalled.
+
+Tenets touched: 4, 6 and D5 (TENETS.md).
+
 ## [7.326.00] - 2026-12-05
 
 3h-S12a-2a's follow-up, the switch's deployed record: with the projects' switch on, VocCoreStack writes an SSM

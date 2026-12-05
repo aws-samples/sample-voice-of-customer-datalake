@@ -188,6 +188,13 @@ const EVERY_BUILD: readonly Request[] = [
     attributes: ['pk', 'sk', 'list_ids'], context: NONE },
   { what: 'a list\'s count', action: 'dynamodb:UpdateItem', table: 'Participants', key: `WS#${WS}#LIST#ls_1`,
     attributes: ['pk', 'sk', 'member_count'], context: NONE },
+  // An erasure by email's asks' step (lambda/jobs/retention/participants.py `_asks_page`): a page of the asks' listing,
+  // an erased sender's ask recorded, then its sender's address removed.
+  { what: 'the asks\' listing\'s senders', action: 'dynamodb:Query', table: 'Participants', index: 'gsi1', key: 'ASKS',
+    attributes: ['pk', 'sk', 'gsi1pk', 'gsi1sk', 'created_by_email'], context: SPECIFIC },
+  { what: 'an ask\'s record', action: 'dynamodb:PutItem', table: 'Aggregates', key: 'AUDIT#tombstone#asks' },
+  { what: 'an ask\'s sender\'s address removed', action: 'dynamodb:UpdateItem', table: 'Participants',
+    key: 'ASK#ask_0123456789abcdef', attributes: ['pk', 'sk', 'created_by_email'], context: NONE },
   // The participant erasure's audit puts and deletes.
   { what: 'a participant\'s tombstone', action: 'dynamodb:PutItem', table: 'Participants',
     key: 'AUDIT#tombstone#participant', attributes: TOMBSTONE },
@@ -319,6 +326,21 @@ const PINS_REFUSED: readonly Request[] = [
   { what: 'a pin form\'s delete', action: 'dynamodb:DeleteItem', table: 'Aggregates', key: 'FEEDBACK_FORM' },
 ];
 
+/** What the asks' step may not read or write: an ask's content (its subject, its message) beside its sender's
+ *  address, a whole page of asks (no `Select`), another partition of the index with the address (the lists'), the
+ *  address on any row but an ask's, or anything of an ask beside it. */
+const ASKS_LISTING_REFUSED: readonly Request[] = [
+  { what: 'the asks\' subjects', action: 'dynamodb:Query', table: 'Participants', index: 'gsi1', key: 'ASKS',
+    attributes: ['pk', 'sk', 'gsi1pk', 'created_by_email', 'subject', 'message'], context: SPECIFIC },
+  { what: 'the asks\' whole rows', action: 'dynamodb:Query', table: 'Participants', index: 'gsi1', key: 'ASKS',
+    attributes: ['pk', 'sk', 'gsi1pk', 'created_by_email'] },
+  { what: 'the lists\' listing', action: 'dynamodb:Query', table: 'Participants', index: 'gsi1', key: 'LISTS',
+    attributes: ['pk', 'sk', 'gsi1pk', 'created_by_email'], context: SPECIFIC },
+  { what: 'a sender\'s address on a person', action: 'dynamodb:UpdateItem', table: 'Participants', key: 'PERSON#pp_1',
+    attributes: ['pk', 'sk', 'created_by_email'], context: NONE },
+  { what: 'an ask\'s subject beside its sender\'s address', action: 'dynamodb:UpdateItem', table: 'Participants',
+    key: 'ASK#ask_0123456789abcdef', attributes: ['pk', 'sk', 'created_by_email', 'subject'], context: NONE },
+];
 /** What the worker may not read of voc-feedback's indexes or a workspace's META on any build (7.96.00): a workspace's
  *  day and id partitions only, for their keys only, `SPECIFIC_ATTRIBUTES` required; never the deployment's
  *  partitions, another index, an attribute beyond the keys or whole rows. */
@@ -394,7 +416,8 @@ describe.each([
     expect(answer.allowedBy).toBeGreaterThan(0);
   });
 
-  it.each([...PROJECTS_REFUSED, ...FEEDBACK_INDEXES_REFUSED, ...PINS_REFUSED].map((request) => [request.what, request]))('refuses %s', (_what, request) => {
+  it.each([...PROJECTS_REFUSED, ...FEEDBACK_INDEXES_REFUSED, ...PINS_REFUSED, ...ASKS_LISTING_REFUSED]
+    .map((request) => [request.what, request]))('refuses %s', (_what, request) => {
     expect(allowed(evaluate(statements, request))).toBe(false);
   });
 

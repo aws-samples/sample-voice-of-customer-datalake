@@ -678,6 +678,16 @@ How it works:
   A board supporter, or a +1's customer contact, promoted to a list is a participant too: the `boards` phase first
   re-keys the person's +1s without the address and removes a matching `contact_email` from a +1 or a request, so a
   later promote cannot make them a participant again. A person erased by id keeps their +1s (erase them by email).
+  An ask's sender: the deployment's erasure, once its people are walked, reads the asks' listing (one Query page of
+  100 asks a step, their keys and `created_by_email` only, never a Scan) and, for each ask whose sender's address is
+  the erased one (any case), writes the job's record first (`AUDIT#tombstone#asks` / the ask id: the job, its legal
+  basis, the field, no address) and then removes `created_by_email`, only while the ask still holds it; counted as
+  `ask_senders_cleared` (the panel lists it). The send job reads the address before each email, so an ask still
+  sending sends its later emails without a Reply-To (but one whose read came just before the removal); emails
+  already sent keep it (an email cannot be recalled). A workspace's own erasure skips the asks (they are the
+  deployment's). Load: every deployment erasure by email reads every ask kept (no TTL), `ceil(asks / 100)` steps,
+  each page billed on the asks' whole items: 10,000 asks are about 100 steps and a few thousand read units. An
+  erasure by email made before this step existed left the address on the asks: run it again.
 - **The engineering agents** (since 7.84.00, with `-c engineeringAgents=true`; [multi-workspace.md](multi-workspace.md#the-project-plan-phase-3),
   3g3-b). The `engineering_lineage` phase removes an erased review's id from an engineering run's `feedback.ids` and
   from an issue's run claim (`feedback_id`), each marked `erased_evidence`, by the deployment's tombstones only, in

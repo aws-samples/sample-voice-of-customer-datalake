@@ -142,11 +142,13 @@ describe('ErasureJobDetails', () => {
       participants_erased: 4, participants_not_erased: 1, deleted_export_objects: 2, project_rows_deidentified: 5,
       form_test_responses_deleted: 6, agent_memory_people_erased: 7, agent_memory_people_refused: 8,
       agent_memory_accounts_not_erased: 9, engineering_rows_marked: 10, pin_replies_deidentified: 11,
+      ask_senders_cleared: 12,
     })} />)
     for (const text of ['Participants erased: 4', 'Participants not erased: 1', 'Export objects deleted: 2',
       'Project rows de-identified: 5', 'Prototype pins whose replies were de-identified: 11',
       'Form test responses deleted: 6', "People erased from the agents' memory: 7",
-      "People the agents' memory will no longer keep: 8", 'Engineering run rows updated: 10']) {
+      "People the agents' memory will no longer keep: 8", 'Engineering run rows updated: 10',
+      "Asks whose sender's address was removed: 12"]) {
       expect(screen.getByText(text)).toBeInTheDocument()
     }
     // The unverified accounts are a follow-up, not a second counter (q2-7).

@@ -191,6 +191,9 @@ PIN_COUNTER: Final = 'pin_replies_deidentified'
 # person (an unverified address; the deployment's job only), as the agents' memory counts its own.
 BOARD_BALLOTS_COUNTER: Final = 'board_ballots_erased'
 BOARD_BALLOTS_NOT_ERASED_COUNTER: Final = 'board_ballots_accounts_not_erased'
+# The asks whose sender's address an erasure by email removed (``created_by_email``, the emails' Reply-To; the
+# deployment's job only: jobs/retention/participants.py).
+ASK_SENDER_COUNTER: Final = 'ask_senders_cleared'
 # The counters on the job and audit rows only once above 0 (a run that touched none reads as before).
 ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITEM_COUNTER, UNSCOPED_ROW_COUNTER,
                                     EXPORT_OBJECT_COUNTER, PROJECT_COUNTER, PIN_COUNTER, MALFORMED_ID_COUNTER,
@@ -198,7 +201,7 @@ ERASURE_OPTIONAL_COUNTERS: Final = (BOARD_COUNTER, MEMBER_COUNTER, WORKSPACE_ITE
                                     NOT_ERASED_COUNTER, GUARD_MALFORMED_COUNTER, INDEX_KEPT_COUNTER,
                                     ENGINEERING_MARK_COUNTER, AGENT_MEMORY_COUNTER, AGENT_MEMORY_REFUSED_COUNTER,
                                     AGENT_MEMORY_NOT_ERASED_COUNTER, WORKSPACE_SCAN_COUNTER, BOARD_BALLOTS_COUNTER,
-                                    BOARD_BALLOTS_NOT_ERASED_COUNTER)
+                                    BOARD_BALLOTS_NOT_ERASED_COUNTER, ASK_SENDER_COUNTER)
 # Where a matched item lives: voc-feedback, or voc-radar (another brand's review, docs/radar.md).
 STORE_FEEDBACK: Final = 'feedback'
 STORE_RADAR: Final = 'radar'
