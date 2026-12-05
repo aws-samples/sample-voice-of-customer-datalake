@@ -55,8 +55,18 @@ describe('npmSpawn', () => {
       )
     })
 
+    it('doubles the backslashes that end a quoted argument, so its closing quote stays a quote', () => {
+      // (node.exe's argument parsing reads `\"` as a literal quote: `"C:\a b\"` would swallow the arguments after it)
+      assert.equal(
+        npmSpawn({ platform: 'win32', env: {}, execPath: WIN_NODE, args: ['run', 'dev', '--', '--base', 'C:\\a b\\', '--x', 'C:\\c\\'] }).command,
+        'npm.cmd run dev -- --base "C:\\a b\\\\" --x C:\\c\\',
+      )
+      // (a run of them doubled whole: three before the quote would read as a literal quote again)
+      assert.equal(npmSpawn({ platform: 'win32', env: {}, execPath: WIN_NODE, args: ['a b\\\\'] }).command, 'npm.cmd "a b\\\\\\\\"')
+    })
+
     it('refuses an argument cmd.exe would read as an operator', () => {
-      for (const arg of ['a&b', 'a|b', 'a>b', 'a<b', 'a^b', '%PATH%', 'a"b', 'a!b']) {
+      for (const arg of ['a&b', 'a|b', 'a>b', 'a<b', 'a^b', '%PATH%', 'a"b', 'a!b', 'a\nb', 'a\rb']) {
         assert.throws(() => npmSpawn({ platform: 'win32', env: {}, execPath: WIN_NODE, args: ['run', 'dev', '--', arg] }),
           /cannot be passed through cmd\.exe/, arg)
       }
