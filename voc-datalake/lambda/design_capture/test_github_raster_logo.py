@@ -34,7 +34,7 @@ def _job(table, s3, cdp: FakeCdp, served: MagicMock | Exception, *, policy_ok: b
     sessions: list[int] = []
     cdp._targets = 1   # no page tab in this job: the render tab is the fake's ``s2``
     fetch = MagicMock(side_effect=served) if isinstance(served, Exception) else MagicMock(return_value=served)
-    event = render_event(REF_ID, RasterLogo('logo.png', RAW_URL), FETCHED)
+    event = render_event(REF_ID, RasterLogo('logo.png', RAW_URL), FETCHED, workspace=None)
     with patch.object(design_logo_render, 'validate_url', return_value=(policy_ok, 'private address')):
         result = logo_job.run_logo_render(event, table, _kit(cdp, sessions), s3, 'raw', fetch)
     return result, sessions, fetch

@@ -44,6 +44,7 @@ from shared import design_assets, design_icons, design_logo, design_svg
 from shared.design_vision import PageShot
 from shared.llm_json import json_object_or_none
 from shared.logging import logger
+from shared.ws_repo import WorkspaceScope
 
 #: The marked photo covers the candidates' band (``TOP_PX``) plus room for the boxes that start near its end.
 MARKED_HEADER_PX: Final = TOP_PX + 80
@@ -195,9 +196,10 @@ def read_page_logo(tab: PageTab, cdp: Cdp, found: LogoCandidates, pick: LogoPick
     return _file_logo(cdp, icon.url, fetch, None) if icon is not None else PageLogo()
 
 
-def stored_logo(design: dict | None, rendered: RenderedLogo | None, ref_id: str, s3: object, bucket: str) -> dict | None:
-    """``design`` with the rendered logo stored as its preview (+ the SVG copy) and recorded as its logo
-    (``rendered: True``, and the ``backdrop`` a light logo was drawn on), over anything the model proposed.
+def stored_logo(design: dict | None, rendered: RenderedLogo | None, ref_id: str, s3: object, bucket: str, *,
+                workspace: WorkspaceScope | None) -> dict | None:
+    """``design`` with the rendered logo stored as its preview (+ the SVG copy) in the reference's scope and recorded
+    as its logo (``rendered: True``, and the ``backdrop`` a light logo was drawn on), over anything the model proposed.
 
     Without a rendered logo (or when storing it failed) a ``rendered`` flag is never kept: only this
     worker sets one, so ``store_preview`` downloads the raster logo as before.
@@ -206,7 +208,8 @@ def stored_logo(design: dict | None, rendered: RenderedLogo | None, ref_id: str,
         return design
     stored = None
     if rendered is not None:
-        stored = design_logo.store_rendered(rendered.source_url, rendered.png, ref_id, s3, bucket, rendered.svg)
+        stored = design_logo.store_rendered(rendered.source_url, rendered.png, ref_id, s3, bucket, rendered.svg,
+                                            workspace=workspace)
     if stored is not None and rendered is not None:
         return {**design, 'logo': {**stored, 'backdrop': rendered.backdrop} if rendered.backdrop else stored}
     logo = design.get('logo')

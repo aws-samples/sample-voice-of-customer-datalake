@@ -6,10 +6,8 @@ The routes of api/settings_handler.py ``CONTEXT_ROUTES`` take their scope from t
 seam on, a request naming a workspace reads and writes that workspace's rows only: ``WS#{ws}#SETTINGS#company_context``,
 ``WS#{ws}#USERCTX#{sub}`` and ``WS#{ws}#SETTINGS#design_system`` (``config`` and ``REF#{id}``); its members read, its
 admins write, and a person's objectives are their own there. A workspace the caller may not enter (another team's, or
-one that exists nowhere) is the one 404, before any read, changing nothing. What of the design system is still the
-deployment's alone (a website reference, ``WORKSPACE_REFUSED_KINDS``) is refused by name in a workspace, after its
-resolution; its objects are its own since part 2a and its design-tool tokens since part 2b
-(test_design_objects_workspace.py). A request
+one that exists nowhere) is the one 404, before any read, changing nothing. Its design objects are its own since
+part 2a, and its design-tool tokens and website references since part 2b (test_design_objects_workspace.py). A request
 that names no workspace keeps the deployment's rows, as before. Until the flip (3h-S12) ``RESOLVE`` is
 off, so every route is the deployment's, exactly as before (pinned below).
 
@@ -119,12 +117,6 @@ def test_a_route_not_listed_may_not_take_the_familys_scope(world: World, monkeyp
 
 def test_the_seam_is_off_in_production():
     assert project_request_scope.RESOLVE is False
-
-
-def test_the_flip_waits_for_the_design_objects():
-    """A reference kind refused in a workspace would be refused for everyone once every request names one: the flip
-    turns ``RESOLVE`` on only after part 2 has emptied ``WORKSPACE_REFUSED_KINDS``."""
-    assert not (project_request_scope.RESOLVE and settings_handler.WORKSPACE_REFUSED_KINDS)
 
 
 # ── Company context ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -359,22 +351,6 @@ def test_a_workspaces_reference_list_is_its_own():
     listed = company_context.list_references(_table(), include_archived=True,
                                              workspace=WorkspaceScope(WS_A))
     assert sorted(r['id'] for r in listed) == sorted([REF_A, _archived(REF_A)])
-
-
-@pytest.mark.parametrize(('method', 'path', 'payload'), [
-    pytest.param('POST', '/settings/design-system/references',
-                 {'kind': 'website', 'title': 'Site', 'url': 'https://www.example.com/'}, id='website-reference'),
-])
-def test_what_is_still_the_deployments_is_refused_by_name_in_a_workspace(
-        world: World, monkeypatch: pytest.MonkeyPatch, method: str, path: str, payload: dict):
-    """A website reference (read by voc-design-capture) is part 2b's next slice; the design-tool tokens and a Figma
-    reference are a workspace's own since its tokens slice (test_design_objects_workspace.py)."""
-    _deployment_objects_unread(monkeypatch)
-    before = _rows()
-    status, body = world.call(method, path, ws=WS_A, caller=ADA, body=payload)
-    assert (status, body.get('code')) == (409, 'not_per_workspace_yet')
-    assert 'not per workspace yet' in str(body)
-    assert _rows() == before
 
 
 def test_without_a_workspace_a_reference_route_acts_on_the_deployments_reference(world: World):

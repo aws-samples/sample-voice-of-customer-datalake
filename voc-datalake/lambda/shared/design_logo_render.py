@@ -23,7 +23,8 @@ in between wins, and the stale render is dropped). When it cannot be drawn, the 
 ``render_failed_note`` to the guidelines instead, so the admin learns to upload a PNG.
 
 The settings role already may invoke the capture worker (it starts website references); the capture
-role already may UpdateItem the design-system partition and PutObject the preview keys. No new IAM.
+role may UpdateItem the design-system partition and PutObject the preview keys, the deployment's and, since
+7.322.00, one workspace's (``WS#{id}#SETTINGS#design_system``, ``ws/{id}/company-context/design/``).
 """
 from __future__ import annotations
 
@@ -38,7 +39,7 @@ from shared.design_logo import REF_ID_RE
 from shared.logging import logger
 from shared.prompt_safety import neutralise_tags
 from shared.url_policy import validate_url
-from shared.ws_repo import WorkspaceScope
+from shared.ws_repo import WORKSPACE_FIELD, WorkspaceScope, event_scope
 
 DESIGN_LOGO_RENDER_ACTION: Final = 'design_logo_render'
 MAX_PATH_CHARS: Final = 200
@@ -68,12 +69,18 @@ class RenderRequest:
     ref_id: str
     logo: SvgLogo | RasterLogo
     fetched_at: str
+    #: The reference's scope: the event's ``workspace_id`` (part 2b), None for the deployment's.
+    workspace: WorkspaceScope | None = None
 
 
-def render_event(ref_id: str, logo: SvgLogo | RasterLogo, fetched_at: str) -> dict:
-    """The async event the settings worker sends ``voc-design-capture``."""
-    event = {'action': DESIGN_LOGO_RENDER_ACTION, 'ref_id': ref_id, 'path': logo.path,
-             'source_url': logo.source_url, 'fetched_at': fetched_at}
+def render_event(ref_id: str, logo: SvgLogo | RasterLogo, fetched_at: str, *,
+                 workspace: WorkspaceScope | None) -> dict:
+    """The async event the settings worker sends ``voc-design-capture``, naming the reference's workspace
+    (``workspace_id``, the worker's own scope from its validated event; none for the deployment's)."""
+    event: dict[str, Any] = {'action': DESIGN_LOGO_RENDER_ACTION, 'ref_id': ref_id, 'path': logo.path,
+                             'source_url': logo.source_url, 'fetched_at': fetched_at}
+    if workspace is not None:
+        event[WORKSPACE_FIELD] = workspace.ws
     if isinstance(logo, SvgLogo):
         return {**event, 'kind': SVG_KIND, 'svg': logo.svg}
     return {**event, 'kind': RASTER_KIND}
@@ -102,8 +109,12 @@ def parse_render_event(event: object) -> RenderRequest | None:
     if not (isinstance(source_url, str) and source_url.startswith('https://')
             and len(source_url) <= MAX_SOURCE_URL_CHARS):
         return None
+    try:
+        workspace = event_scope(event)
+    except ValueError:
+        return None  # a workspace field that names no workspace: never rendered under a guessed scope
     logo = _logo_of(event, path, source_url)
-    return RenderRequest(ref_id, logo, fetched_at) if logo else None
+    return RenderRequest(ref_id, logo, fetched_at, workspace) if logo else None
 
 
 def with_note(guidelines: object, note: str) -> str:

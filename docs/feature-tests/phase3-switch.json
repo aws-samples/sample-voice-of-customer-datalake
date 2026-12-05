@@ -20875,6 +20875,87 @@
           "digest": "c0c737a6726b021104a0ae9dfe193b5dcf6bbf8b5ccd808ebb31c1ea1a5450e8",
           "verdict": null,
           "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_worker_takes_its_own_tokens_never_the_deployments",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3c2f1098c3e29c4fb01e4851c3c47d733e84fa4066ba9df39d3dd08317861188",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-i/author",
+          "replaces": "voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_worker_takes_its_own_tokens_never_the_deployments_nor_the_browser"
+        }
+      ],
+      "e2e": [],
+      "exemption": null
+    },
+    {
+      "id": "7.322.00",
+      "aliases": [
+        "7.322.0"
+      ],
+      "title": "Company context per workspace, part 2b, its third and last slice: a workspace's website references, and the logo render of its repository references, read in the workspace (no behaviour change with t…",
+      "source": {
+        "changelog": "7.322.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/design_capture/test_design_capture_worker.py::TestAWorkspacesWebsiteReference::test_a_workspaces_reference_is_captured_and_stored_in_the_workspace",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d510121e36bf1d33817a02fd5a85562d1b5c2cf86b61dfd2be8b4b750295812c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/design_capture/test_design_capture_worker.py::TestAWorkspacesWebsiteReference::test_an_event_naming_a_workspace_never_captures_the_deployments_reference",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "d510121e36bf1d33817a02fd5a85562d1b5c2cf86b61dfd2be8b4b750295812c",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/design_capture/test_inline_and_github_svg_logo.py::TestAWorkspacesGithubSvgLogo::test_it_is_drawn_and_recorded_in_the_workspace_never_the_deployment",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8ef3ac62f1c0e4129068011a99f0367cd8ac0353c4535b92060575939c152d78",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_website_reference_is_handed_to_the_capture_naming_the_workspace",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "3c2f1098c3e29c4fb01e4851c3c47d733e84fa4066ba9df39d3dd08317861188",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/design-capture.test.ts",
+          "name": "voc-design-capture in VocIngestionStack > may PUT a workspace's reference preview and icons under one workspace id only (part 2b)",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "741d42cc45bf5b7c9ba273ece1dc682d978c6fab1ed59531f4ce748477754c85",
+          "verdict": null,
+          "rejections": []
         }
       ],
       "e2e": [],

@@ -313,11 +313,8 @@ LITERAL_NONE: Final[dict[str, int]] = {
     # +1 (S1c-c): a category grant is checked against the deployment's categories (`_categories_config`).
     'lambda/api/users_handler.py': 1,
     'lambda/api/verification_fixture_provider.py': 7,
-    # +1 each (company context per workspace): the capture worker's and the logo render's reference read
-    # (`get_reference`) join the keyword naming the deployment: a reference is the deployment's until the design
-    # objects move (api/settings_handler.py `DESIGN_OBJECT_ROUTES`).
-    'lambda/design_capture/capture_worker.py': 1,
-    'lambda/design_capture/logo_job.py': 1,
+    # -1 each, to none (company context per workspace, part 2b): the capture worker's and the logo render's reference
+    # read take the event's workspace (`event_scope`), so neither names the deployment by a literal any more.
     # +1 (S1c-c): the reader's category scope; the brief is the deployment's (marked).
     'lambda/briefing/build.py': 1,
     # +1 (S1c-c's readers, 7.294.00): the brief's providers label a category from the deployment's categories config.

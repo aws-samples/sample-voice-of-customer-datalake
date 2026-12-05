@@ -32,7 +32,7 @@ from capture_worker import BrowserKit
 from logo_render import Cdp, render_svg_logo
 from raster_logo import shrink_raster
 
-from shared import company_context, design_icons, design_logo, design_svg
+from shared import company_context, design_icons, design_logo, design_svg, usage_meter
 from shared.design_logo_render import (
     RasterLogo,
     RenderRequest,
@@ -41,6 +41,7 @@ from shared.design_logo_render import (
     render_failed_note,
     with_note,
 )
+from shared.ingest_tables import table_view
 from shared.logging import logger
 
 #: One logo in a blank tab, far less than a page capture's 120 s: a 5 MB raster took 26 s live (three draws at
@@ -49,10 +50,9 @@ LOGO_SESSION_SECONDS: Final = 90
 
 
 def _current(table: Any, request: RenderRequest) -> dict | None:
-    """The reference's ``extracted_design`` when the render still applies (ready, same read), else None."""
-    # deployment: the render is handed the deployment's references only until part 2b's next slice (a workspace's
-    # reference is never handed here, api/settings_handler.py ``_reference_deps``).
-    item = company_context.get_reference(table, request.ref_id, workspace=None)
+    """The reference's ``extracted_design`` when the render still applies (ready, same read), else None; read in the
+    scope the event names (another scope's id reads as none)."""
+    item = company_context.get_reference(table, request.ref_id, workspace=request.workspace)
     design = item.get('extracted_design') if item else None
     if not item or item.get('status') != 'ready' or item.get('fetched_at') != request.fetched_at:
         return None
@@ -100,10 +100,11 @@ def _draw(kit: BrowserKit, logo: SvgLogo | RasterLogo, fetch: design_icons.Fetch
 
 
 def _write(table: Any, request: RenderRequest, attribute: str, value: object) -> bool:
-    """``SET extracted_design.<attribute> = value`` while the reference is ready with the same read."""
+    """``SET extracted_design.<attribute> = value`` while the reference is ready with the same read, on its row in its
+    scope (a workspace's through its view of the table)."""
     try:
-        table.update_item(
-            Key={'pk': company_context.DESIGN_SYSTEM_PK, 'sk': f'{company_context.REFERENCE_SK_PREFIX}{request.ref_id}'},
+        table_view(request.workspace, table).update_item(
+            company_context.reference_key(request.ref_id, workspace=request.workspace),
             UpdateExpression='SET #d.#a = :v',
             ConditionExpression='#st = :ready AND #f = :f',
             ExpressionAttributeNames={'#d': 'extracted_design', '#a': attribute, '#st': 'status', '#f': 'fetched_at'},
@@ -124,12 +125,16 @@ def run_logo_render(event: dict, table: Any, kit: BrowserKit, s3: Any, bucket: s
     ``fetch`` is the raster download (None = ``shared.http_utils.fetch_public_url``, the SSRF-guarded fetch).
     """
     request = parse_render_event(event)
+    # The render's log lines (it calls no model) are counted to the request's scope; a malformed one to no one.
+    usage_meter.attribute(usage_meter.UNATTRIBUTED if request is None
+                          else None if request.workspace is None else request.workspace.ws)
     design = _current(table, request) if request else None
     if request is None or design is None:
         logger.info('Logo render skipped (malformed, archived, refreshed or not ready)')
         return {'status': 'skipped'}
     drawn = _draw(kit, request.logo, fetch)
-    stored = (design_logo.store_rendered(request.logo.source_url, drawn[0], request.ref_id, s3, bucket, drawn[1])
+    stored = (design_logo.store_rendered(request.logo.source_url, drawn[0], request.ref_id, s3, bucket, drawn[1],
+                                         workspace=request.workspace)
               if drawn else None)
     if stored is not None:
         written = _write(table, request, 'logo', stored)

@@ -164,7 +164,7 @@ def svg_preview_key(ref_id: str, *, workspace: WorkspaceScope | None) -> str:
 
 
 def store_rendered(source_url: str, png: bytes, ref_id: str, s3: Any, bucket: str,
-                   svg: str | None = None) -> dict | None:
+                   svg: str | None = None, *, workspace: WorkspaceScope | None) -> dict | None:
     """Store a browser-rendered logo (an SVG, or a raster over 1 MB drawn smaller: PNG bytes) as the
     reference's preview → the logo to record
     ``{source_url, content_type: 'image/png', rendered: True, preview_key, svg_preview_key?}``, or None.
@@ -173,21 +173,20 @@ def store_rendered(source_url: str, png: bytes, ref_id: str, s3: Any, bucket: st
     already keeps a drawn logo within the 1 MB company-logo cap). ``svg`` is the sanitised
     markup (``shared.design_svg`` output) the PNG was drawn from, when there is one: it is stored too, as a
     download-only object (``design_assets.put_svg``); when that fails the PNG is still recorded. Never raises.
-    The deployment's references only: the browser render is not handed a workspace's reference until part 2b (its
-    settings worker gives none: api/settings_handler.py ``_reference_deps``).
+    Both keys are in the reference's scope (a workspace's under ``ws/{ws}/``, since part 2b).
     """
     if (not bucket or not REF_ID_RE.fullmatch(ref_id) or not source_url.startswith('https://')
             or sniff_image_type(png) != PNG_TYPE or len(png) > MAX_LOGO_BYTES):
         return None
-    key = preview_key(ref_id, PNG_TYPE, workspace=None)
+    key = preview_key(ref_id, PNG_TYPE, workspace=workspace)
     try:
         s3.put_object(Bucket=bucket, Key=key, Body=png, ContentType=PNG_TYPE)
     except (BotoCoreError, ClientError) as exc:
         logger.warning(f'Rendered logo preview not stored: {type(exc).__name__}')
         return None
     logo = {'source_url': source_url, 'content_type': PNG_TYPE, 'rendered': True, 'preview_key': key}
-    svg_key = svg_preview_key(ref_id, workspace=None)
-    if svg and design_assets.put_svg(s3, bucket, svg_key, svg, workspace=None):
+    svg_key = svg_preview_key(ref_id, workspace=workspace)
+    if svg and design_assets.put_svg(s3, bucket, svg_key, svg, workspace=workspace):
         logo['svg_preview_key'] = svg_key
     return logo
 

@@ -25,7 +25,7 @@ from test_company_context_workspace import REF_A, REF_B, REF_DEP, REF_UNKNOWN, V
 from test_company_context_workspace import world as context_world
 
 import settings_handler
-from shared import design_references, project_request_scope, tables
+from shared import design_logo_render, design_references, project_request_scope, tables
 from shared.ws_repo import WorkspaceScope
 
 #: test_company_context_workspace.py's world (the seam on), under the name this file's own ``world`` builds on.
@@ -273,17 +273,31 @@ def test_a_workspace_viewer_may_not_use_a_design_object_route(world: World, meth
     assert (_rows(), _keys(), _stored_tokens(WS_A)) == (before, objects, None)
 
 
-def test_a_website_reference_in_a_workspace_is_never_refreshed(world: World):
-    """One a migration copied there: refused by name before its row changes, and never handed to the capture."""
+def test_a_workspaces_website_reference_is_handed_to_the_capture_naming_the_workspace(
+        world: World, monkeypatch: pytest.MonkeyPatch):
+    """Since part 2b's third slice a website reference is read in its workspace: the capture's event names it, from
+    the resolved membership."""
+    monkeypatch.setattr(settings_handler, 'DESIGN_CAPTURE_FUNCTION', 'voc-design-capture')
     _table().put_item(Item={'pk': f'WS#{WS_A}#SETTINGS#design_system', 'sk': 'REF#ref_0000000000a9',
                             'id': 'ref_0000000000a9', 'kind': 'website', 'title': 'w', 'status': 'ready',
                             'url': 'https://www.example.com/', 'created_at': '2026-12-01T00:00:00+00:00'})
-    before = _rows()
-    status, body = world.call('POST', '/settings/design-system/references/ref_0000000000a9/refresh', ws=WS_A,
-                              caller=ADA)
-    assert (status, body.get('code')) == (409, 'not_per_workspace_yet')
-    assert _rows() == before
-    INVOKES.assert_not_called()
+    status, _body = world.call('POST', '/settings/design-system/references/ref_0000000000a9/refresh', ws=WS_A,
+                               caller=ADA)
+    assert status == 202
+    (function, payload), _kwargs = INVOKES.call_args
+    assert (function, payload['action'], payload['ref_id'], payload['workspace_id']) == (
+        'voc-design-capture', 'design_capture', 'ref_0000000000a9', WS_A)
+
+
+def test_a_workspace_adds_a_website_reference_of_its_own(world: World, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(settings_handler, 'DESIGN_CAPTURE_FUNCTION', 'voc-design-capture')
+    monkeypatch.setattr(settings_handler, '_require_public_url', lambda _url: None)
+    status, body = world.call('POST', '/settings/design-system/references', ws=WS_A, caller=ADA,
+                              body={'kind': 'website', 'title': 'Site', 'url': 'https://www.example.com/'})
+    assert status in (201, 202), body
+    ref_id = body['reference']['id']
+    assert _row(f'WS#{WS_A}#SETTINGS#design_system', f'REF#{ref_id}')['kind'] == 'website'
+    assert INVOKES.call_args[0][1]['workspace_id'] == WS_A
 
 
 def test_a_workspace_reference_answer_never_shows_its_object_key(world: World):
@@ -386,15 +400,25 @@ def test_the_worker_skips_an_event_whose_workspace_is_no_workspace():
 
 
 @pytest.mark.usefixtures('world')
-def test_a_workspaces_worker_takes_its_own_tokens_never_the_deployments_nor_the_browser(
-        monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr(settings_handler, 'DESIGN_CAPTURE_FUNCTION', 'voc-design-capture')
+def test_a_workspaces_worker_takes_its_own_tokens_never_the_deployments(monkeypatch: pytest.MonkeyPatch):
     _no_deployment_tokens(monkeypatch)
     _save_tokens(WS_A, {'figma_token': 'a-figma'})
     _save_tokens(WS_B, {'github_token': 'b-github'})
     deps = settings_handler._reference_deps(WorkspaceScope(WS_A))
-    assert (deps.secrets, deps.start_logo_render, deps.workspace) == (
-        {'figma_token': 'a-figma'}, None, WorkspaceScope(WS_A))
+    assert (deps.secrets, deps.workspace) == ({'figma_token': 'a-figma'}, WorkspaceScope(WS_A))
+
+
+@pytest.mark.usefixtures('world')
+def test_a_workspaces_logo_render_is_handed_to_the_browser_naming_the_workspace(monkeypatch: pytest.MonkeyPatch):
+    """Since part 2b's third slice a workspace's repository logo is drawn by the browser too, its event naming the
+    workspace (the worker's own scope, from its validated event)."""
+    monkeypatch.setattr(settings_handler, 'DESIGN_CAPTURE_FUNCTION', 'voc-design-capture')
+    deps = settings_handler._reference_deps(WorkspaceScope(WS_A))
+    assert deps.start_logo_render is not None
+    logo = design_logo_render.SvgLogo('logo.svg', 'https://raw.githubusercontent.com/o/r/main/logo.svg', '<svg/>')
+    assert deps.start_logo_render(design_logo_render.render_event(REF_A, logo, 'f', workspace=WorkspaceScope(WS_A)))
+    (function, payload), _kwargs = INVOKES.call_args
+    assert (function, payload['ref_id'], payload['workspace_id']) == ('voc-design-capture', REF_A, WS_A)
 
 
 # ── A workspace's design-tool tokens (part 2b) ────────────────────────────────────────────────────────────────────

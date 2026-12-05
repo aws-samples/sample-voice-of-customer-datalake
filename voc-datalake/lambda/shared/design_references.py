@@ -33,7 +33,7 @@ from urllib.parse import quote, urlparse
 import requests
 from botocore.exceptions import ClientError
 
-from shared import design_logo, design_logo_render, design_svg, github_design
+from shared import design_logo, design_logo_render, design_svg, github_design, usage_meter
 from shared.company_context import MAX_SUMMARY_CHARS, get_reference, reference_key
 from shared.component_overlay import overlay_components
 from shared.css_component_rules import components_from_css
@@ -647,6 +647,16 @@ def process_reference(table: Any, item: dict, deps: ProcessDeps) -> dict:
     return outcome
 
 
+def attributed_event_scope(event: Mapping[str, Any]) -> WorkspaceScope | None:
+    """The scope a design worker's event names (``shared/ws_repo.py`` ``event_scope``: None for the deployment,
+    ``ValueError`` for a field that names no workspace), with the worker's Bedrock calls and log lines counted to it
+    (shared/usage_meter.py): UNATTRIBUTED first, so a refused event is counted to no one, never a guessed scope."""
+    usage_meter.attribute(usage_meter.UNATTRIBUTED)
+    workspace = event_scope(event)
+    usage_meter.attribute(None if workspace is None else workspace.ws)
+    return workspace
+
+
 def process_reference_event(table: Any, event: Mapping[str, Any],
                             make_deps: Callable[[WorkspaceScope | None], ProcessDeps]) -> dict:
     """The settings worker's refresh event: process the reference it names, in the scope it names (``workspace_id``,
@@ -655,7 +665,7 @@ def process_reference_event(table: Any, event: Mapping[str, Any],
     A reference that is not in that scope (another's id, a deleted workspace's), archived, or an event whose
     workspace field names no workspace is skipped, never processed under a guessed scope."""
     try:
-        workspace = event_scope(event)
+        workspace = attributed_event_scope(event)
     except ValueError:
         logger.warning('Design reference refresh skipped (the event names no valid workspace)')
         return {'status': 'skipped'}
@@ -686,7 +696,8 @@ def _start_logo_render(table: Any, ref_id: str, outcome: dict,
     """Ask the browser to draw the logo; when that cannot start, record the "upload a PNG" note instead."""
     fetched_at = str(outcome['fetched_at'])
     start = deps.start_logo_render
-    if start is not None and start(design_logo_render.render_event(ref_id, logo, fetched_at)):
+    if start is not None and start(design_logo_render.render_event(ref_id, logo, fetched_at,
+                                                                   workspace=deps.workspace)):
         return outcome
     design = dict(outcome['extracted_design'])
     note = (svg_logo_note(logo.path) if isinstance(logo, design_logo_render.SvgLogo)

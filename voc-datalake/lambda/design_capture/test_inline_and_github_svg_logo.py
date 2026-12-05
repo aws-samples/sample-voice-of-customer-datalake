@@ -41,6 +41,7 @@ from test_svg_logo_render import (  # noqa: F401 - fixture
 
 from shared.company_context import DESIGN_SYSTEM_PK, get_reference
 from shared.design_logo_render import SvgLogo, render_event
+from shared.ws_repo import WorkspaceScope
 
 PAGE = 'https://kirocrew.dev/'
 INLINE = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 166 52" onload="steal()">'
@@ -158,13 +159,41 @@ def _github_row(table, **overrides):  # noqa: F811 — pytest fixture parameter 
 
 
 def _event(svg: str = INLINE, fetched_at: str = FETCHED) -> dict:
-    return render_event(REF_ID, SvgLogo('brand/logo.svg', RAW_SVG_URL, svg), fetched_at)
+    return render_event(REF_ID, SvgLogo('brand/logo.svg', RAW_SVG_URL, svg), fetched_at, workspace=None)
 
 
 def _job(table, s3, cdp, event):  # noqa: F811 — pytest fixture parameter named like the imported fixture
     sessions: list[int] = []
     cdp._targets = 1   # no page tab in this job: the render tab is the fake's ``s2`` (its PNG answer)
     return logo_job.run_logo_render(event, table, _kit(cdp, sessions), s3, 'raw'), sessions
+
+
+class TestAWorkspacesGithubSvgLogo:
+    """Part 2b's third slice: the render reads, stores and writes in the workspace its event names."""
+
+    WS = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+
+    def test_it_is_drawn_and_recorded_in_the_workspace_never_the_deployment(self, table, s3):  # noqa: F811 — pytest fixture parameter named like the imported fixture
+        _github_row(table)
+        _github_row(table, pk=f'WS#{self.WS}#SETTINGS#design_system')
+        event = render_event(REF_ID, SvgLogo('brand/logo.svg', RAW_SVG_URL, INLINE), FETCHED,
+                             workspace=WorkspaceScope(self.WS))
+        result, _sessions = _job(table, s3, FakeCdp(_styles(), render_answer=BOX, logo_png=LOGO_PNG), event)
+        assert result == {'status': 'rendered'}
+        own = get_reference(table, REF_ID, workspace=WorkspaceScope(self.WS))
+        assert own is not None
+        assert own['extracted_design']['logo']['preview_key'] == (
+            f'ws/{self.WS}/company-context/design/logo_preview_{REF_ID}.png')
+        assert 'logo' not in _stored(table)['extracted_design']
+        keys = [str(o.get('Key')) for o in s3.list_objects_v2(Bucket='raw').get('Contents', [])]
+        assert keys
+        assert all(key.startswith(f'ws/{self.WS}/') for key in keys)
+
+    def test_an_event_whose_workspace_is_no_workspace_is_skipped(self, table, s3):  # noqa: F811 — pytest fixture parameter named like the imported fixture
+        _github_row(table)
+        result, sessions = _job(table, s3, FakeCdp(_styles(), render_answer=BOX, logo_png=LOGO_PNG),
+                                {**_event(), 'workspace_id': 'junk'})
+        assert (result, sessions) == ({'status': 'skipped'}, [])
 
 
 class TestTheGithubSvgLogo:

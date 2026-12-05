@@ -9,13 +9,14 @@ import { z } from 'zod';
 import { synthIngestionTemplate } from '../test-support/ingestion-stack-fixture';
 import { apiTemplate, apiTemplatePrefixed, policyStatementsOf, serviceEnvironment } from '../test-support/api-stack-template';
 import { itemAt } from '../test-support/guards';
+import { byCodeUnit } from '../utils/compare';
 import { SYNTH_REGION, SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
 import { claudeRoleGrantOf, missingModelGrants } from '../test-support/bedrock-grants';
 import { ALLOWED_MODEL_IDS, MODEL_DEFAULT_PARTITION } from '../utils/model-allowlist';
 import { PY_LAMBDA_ASSET_EXCLUDES, rootPluginAssetExcludes } from '../utils/lambda-asset-excludes';
 import {
   DESIGN_CAPTURE_MEMORY_MB, DESIGN_CAPTURE_TIMEOUT, DESIGN_ICONS_PREFIX, DESIGN_SYSTEM_PARTITION, LOGO_PREVIEW_PREFIX,
-  MODEL_SETTINGS_PARTITION,
+  MODEL_SETTINGS_PARTITION, WORKSPACE_DESIGN_SYSTEM_PARTITION,
 } from './design-capture';
 import { BROWSER_SESSION_ACTIONS, BROWSER_STREAM_ACTION } from './ingestion-roles';
 
@@ -80,13 +81,26 @@ describe('voc-design-capture in VocIngestionStack', () => {
     ]);
   });
 
-  it('reads and writes only the design-system rows (plus a read of the model picks and the deployment default)', () => {
+  it('reads and writes only the design-system rows, the deployment\'s and one workspace\'s (plus the model picks)', () => {
     const dynamo = statements().filter((s) => s.actions.some((a) => a.startsWith('dynamodb:')));
+    const workspace = `WS#ws_${'?'.repeat(26)}#SETTINGS#design_system`;
+    expect(WORKSPACE_DESIGN_SYSTEM_PARTITION).toBe(workspace);
     expect(dynamo.map((s) => [s.actions, s.condition])).toStrictEqual([
-      [['dynamodb:GetItem'], { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [
-        DESIGN_SYSTEM_PARTITION, MODEL_SETTINGS_PARTITION, MODEL_DEFAULT_PARTITION] } }],
-      [['dynamodb:UpdateItem'], { 'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [DESIGN_SYSTEM_PARTITION] } }],
+      [['dynamodb:GetItem'], { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [
+        DESIGN_SYSTEM_PARTITION, workspace, MODEL_SETTINGS_PARTITION, MODEL_DEFAULT_PARTITION] } }],
+      [['dynamodb:UpdateItem'], { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [
+        DESIGN_SYSTEM_PARTITION, workspace] } }],
     ]);
+  });
+
+  it("may PUT a workspace's reference preview and icons under one workspace id only (part 2b)", () => {
+    const [put] = statements().filter((s) => s.actions.some((a) => a.startsWith('s3:')));
+    const design = `ws/ws_${'?'.repeat(26)}/company-context/design/`;
+    // Every object path the put names, exactly (the deployment's two and one workspace id's two; never a whole prefix).
+    const paths = [...JSON.stringify(put?.resource).matchAll(/\/([a-z][^"\\]*)/g)].map((match) => match[1] ?? '');
+    expect(paths.filter((path) => path.includes('company-context')).sort(byCodeUnit)).toStrictEqual([
+      `${DESIGN_ICONS_PREFIX}*`, `${LOGO_PREVIEW_PREFIX}*`, `${design}icons_*`, `${design}logo_preview_*`,
+    ].sort(byCodeUnit));
   });
 
   it('invokes allowlisted models only and touches no secret, queue or other function', () => {

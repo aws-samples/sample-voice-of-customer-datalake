@@ -99,11 +99,11 @@ id, or the deployment's, is the 404 of one that exists nowhere, and another scop
 `/voc/ws/{ws}/credentials/_design_tools` (an SSM SecureString beside its plugins' credentials, no plugin's name; the
 workspace's hard delete removes it with them), never the deployment's secret; its design system's `integrations` say
 whether its own are set, and its Figma and GitHub references read with them (with none, a Figma file or a private
-repository reads as one the reader cannot open). Still the deployment's alone, refused by name in a workspace (a 409
-`not_per_workspace_yet`) until part 2b's next slice: a website reference (neither added nor refreshed in a
-workspace: a website is read by `voc-design-capture`); a
-workspace's reference is never handed to the browser render, so its repository's SVG logo gets the "upload a PNG"
-note, and a raster logo is previewed up to 2 MB, as in a deployment without the browser. A workspace's prototypes
+repository reads as one the reader cannot open). **Its website references and rendered logos too** (since
+7.322.00): `voc-design-capture` reads a workspace's website reference, and draws its repository's SVG or large raster
+logo, in the workspace its event names (from the request's resolved membership, or the settings worker's own scope),
+storing the copies under the workspace's prefix and recording on its row; nothing of the design system is refused in
+a workspace any more. A workspace's prototypes
 still read the deployment's design system and logo until the prototype build takes the workspace (3h-S7). A
 workspace memory's objective alignment reads the workspace's own company objectives once the switch is on
 ([memory](memory.md)). Until the switch is on, every route is the deployment's. Uploads (screenshots png/jpg/webp ≤ 5 MB, HTML ≤ 2 MB, the logo png/jpg/webp ≤ 1 MB) go to the raw bucket under

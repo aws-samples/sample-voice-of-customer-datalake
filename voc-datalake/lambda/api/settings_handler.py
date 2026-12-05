@@ -1302,10 +1302,6 @@ CONTEXT_ROUTES: Final = frozenset({
     # Since part 2b: a workspace's Figma and GitHub tokens are its own (its credentials parameter, ``_workspace_tokens``).
     ('PUT', '/settings/design-system/integrations'),
 })
-#: The reference kinds a workspace may not add or refresh yet (refused by name), until part 2b's next slice: a live
-#: website is read by voc-design-capture, which keeps the deployment's objects.
-WORKSPACE_REFUSED_KINDS: Final = frozenset({'website'})
-WEBSITE_REFERENCES_STORE: Final = "A design system's website references"
 
 
 def _matched_route() -> tuple[str, str]:
@@ -1329,15 +1325,6 @@ def _context_scope(event: dict, *, fresh: bool) -> ProjectScope:
     may take it."""
     _require_listed(CONTEXT_ROUTES, 'company context')
     return project_scope(event, fresh=fresh)
-
-
-def _refuse_website_references_in_workspace(scope: ProjectScope) -> None:
-    """Refuse by name (a 409 ``not_per_workspace_yet``, as the projects API's not-yet routes answer since 7.294.00)
-    what of the design system is still the deployment's alone (a website reference, ``WORKSPACE_REFUSED_KINDS``),
-    when the request acts in a workspace; the deployment's request goes on as before."""
-    if scope.workspace is not None:
-        raise ConflictError(f'{WEBSITE_REFERENCES_STORE} are not per workspace yet: they come with company context '
-                            'per workspace, part 2b.', code='not_per_workspace_yet')
 
 
 def _require_design_admin() -> ProjectScope:
@@ -1854,27 +1841,26 @@ def _reference_or_404(table, ref_id: str, workspace: WorkspaceScope | None) -> d
 def _start_reference_refresh(table, ref_id: str, kind: object, scope: ProjectScope) -> None:
     """Hand the fetch + extraction to a worker (it can outlast the 29 s request).
 
-    A live website goes to ``voc-design-capture`` (``DESIGN_CAPTURE_FUNCTION``; the deployment's only, until part
-    2b); everything else to the settings worker twin (``ASSIST_WORKER_FUNCTION`` runs this same handler, so
-    ``_process_reference_event`` runs there; unset, the API function invokes itself), its event naming the
-    request's workspace (``workspace_payload``, from the resolved membership, never the body).
+    A live website goes to ``voc-design-capture`` (``DESIGN_CAPTURE_FUNCTION``); everything else to the settings
+    worker twin (``ASSIST_WORKER_FUNCTION`` runs this same handler, so ``_process_reference_event`` runs there; unset,
+    the API function invokes itself); either event names the request's workspace (``workspace_payload``, from the
+    resolved membership, never the body).
     A failure to START is recorded on the reference — never a 500.
     """
     workspace = scope.workspace
     if kind == 'website':
-        # Never handed to the capture with a workspace's reference (it reads and writes the deployment's): the routes
-        # refuse one before here; this keeps any later caller from doing it.
-        _refuse_website_references_in_workspace(scope)
         if not DESIGN_CAPTURE_FUNCTION:
             design_references.record_outcome(table, ref_id, {
                 'status': 'error', 'error': 'Reading live websites is not available in this deployment'}, now_iso(),
                 workspace=workspace)
             return
-        function_name, payload = DESIGN_CAPTURE_FUNCTION, {'action': DESIGN_CAPTURE_ACTION, 'ref_id': ref_id, **payload_fields()}
+        function_name, action = DESIGN_CAPTURE_FUNCTION, DESIGN_CAPTURE_ACTION
     else:
         function_name = os.environ.get('ASSIST_WORKER_FUNCTION') or os.environ.get('AWS_LAMBDA_FUNCTION_NAME', '')
-        payload = workspace_payload({'action': DESIGN_REFRESH_ACTION, 'ref_id': ref_id, **payload_fields()},
-                                    scope.context)
+        action = DESIGN_REFRESH_ACTION
+    # The event names the request's workspace, from its resolved membership (the capture reads and writes there too
+    # since part 2b's third slice).
+    payload = workspace_payload({'action': action, 'ref_id': ref_id, **payload_fields()}, scope.context)
     if not function_name:
         _record_refresh_start_failure(table, ref_id, RuntimeError.__name__, workspace)
         return
@@ -1935,15 +1921,12 @@ def create_design_reference_route():
     """Add a reference (admin). Uploads → 201 ``{reference, upload}`` (presigned PUT;
     call ``…/refresh`` once uploaded). Figma/GitHub → 201 ``{reference}`` with the
     fetch + AI summary started in the background (poll GET /settings/design-system). In a workspace (its admins)
-    the row, the upload and what the read copies are the workspace's; a website reference is refused by name there
-    until its capture moves (``WORKSPACE_REFUSED_KINDS``)."""
+    the row, the upload and what the read copies are the workspace's, a website's capture included (part 2b)."""
     scope = _require_design_admin()
     workspace = scope.workspace
     table = _configured_table()
     body = json_object_body(app)
     request = company_context.validate_reference_request(body)
-    if request['kind'] in WORKSPACE_REFUSED_KINDS:
-        _refuse_website_references_in_workspace(scope)
     if request['kind'] == 'website':
         _require_public_url(request['url'])
     active = company_context.list_references(table, workspace=workspace)
@@ -1972,15 +1955,11 @@ def create_design_reference_route():
 @tracer.capture_method
 def refresh_design_reference_route(ref_id: str):
     """Re-fetch + re-summarise a reference in the background (admin) → 202 ``{reference}``; in a workspace, its own
-    reference (another scope's id is the 404 of one that exists nowhere). A website reference in a workspace (one a
-    migration copied there) is refused by name before anything changes: its capture is the deployment's until part
-    2b (``WORKSPACE_REFUSED_KINDS``)."""
+    reference (another scope's id is the 404 of one that exists nowhere), a website's read by the capture there."""
     scope = _require_design_admin()
     workspace = scope.workspace
     table = _configured_table()
     item = _reference_or_404(table, ref_id, workspace)
-    if item.get('kind') in WORKSPACE_REFUSED_KINDS:
-        _refuse_website_references_in_workspace(scope)
     if item.get('status') == 'archived':
         raise ConflictError('Restore is not supported; add the reference again')
     table_view(workspace, table).update_item(
@@ -2150,21 +2129,20 @@ def _process_reference_event(event: dict) -> dict:
     (``workspace_id``, written by ``_start_reference_refresh`` from the resolved membership; none: the deployment's).
 
     A reference reads with its own scope's design-tool tokens (a workspace's own since part 2b, never the deployment's:
-    with none saved, a Figma file or a private repository reads as one the reader cannot open). In a workspace a
-    repository's SVG or large raster logo is not handed to the browser (it keeps the deployment's objects until part
-    2b's next slice): the guidelines get the "upload a PNG" note instead. A reference that is not in the named scope
-    (another's, or a deleted workspace's) is skipped."""
+    with none saved, a Figma file or a private repository reads as one the reader cannot open). A repository's SVG or
+    large raster logo is handed to the browser with the reference's scope in its event (a workspace's too, since part
+    2b), which draws it and stores it there. A reference that is not in the named scope (another's, or a deleted
+    workspace's) is skipped."""
     return design_references.process_reference_event(_configured_table(), event, _reference_deps)
 
 
 def _reference_deps(workspace: WorkspaceScope | None) -> design_references.ProcessDeps:
     """The settings worker's collaborators for a reference of ``workspace``'s scope (see ``_process_reference_event``:
-    its scope's own tokens; the logo render hand-off for the deployment's references only)."""
-    in_deployment = workspace is None
+    its scope's own tokens, and the logo render hand-off whose event names the scope)."""
     return design_references.ProcessDeps(
         s3=get_s3_client(), bucket=RAW_DATA_BUCKET, secrets=_design_tokens(workspace),
         summarise=design_references.summarise_text, summarise_image=design_references.summarise_image,
-        start_logo_render=_start_logo_render if DESIGN_CAPTURE_FUNCTION and in_deployment else None,
+        start_logo_render=_start_logo_render if DESIGN_CAPTURE_FUNCTION else None,
         workspace=workspace,
     )
 

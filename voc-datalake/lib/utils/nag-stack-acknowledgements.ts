@@ -38,8 +38,12 @@ export function acknowledgeStackFindings({ core, ingestion, processing, api }: C
   acknowledgeNag(ingestion, [
     // raw/* and ws/{one id}/raw/*: a plugin ingestor's deployment-wide run writes raw/, a run in a workspace only that
     // workspace's bronze layer, ws/{ws}/raw/ (write-once Puts).
+    // ws/{one id}/company-context/design/logo_preview_* and icons_*: voc-design-capture's puts of a workspace's
+    // reference's preview and icons (company context per workspace, part 2b), as the deployment's prefixes below.
     ...s3ObjectSuppressions([
       raw.arnForObjects('raw/*'), raw.arnForObjects(`${WORKSPACE_RAW_LAYER_PREFIX}*`), ingestion.s3ImportBucket.arnForObjects('*'),
+      raw.arnForObjects(`${WORKSPACE_DESIGN_PREFIX}${LOGO_PREVIEW_NAME}*`),
+      raw.arnForObjects(`${WORKSPACE_DESIGN_PREFIX}${DESIGN_ICONS_NAME}*`),
     ]),
     ...rawDataPrefixSuppressions(raw, [
       'company-context/design/logo_preview_*', 'company-context/design/icons_*', 'raw/email_intake/*',

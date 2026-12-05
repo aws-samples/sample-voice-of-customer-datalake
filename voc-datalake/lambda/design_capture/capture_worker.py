@@ -35,8 +35,9 @@ One reference, one page, one browser session of at most ``SESSION_SECONDS``:
    preview_key, svg_preview_key?, backdrop?}``; a raster file downloaded in 6b (≤ 5 MB, PNG/JPEG/WebP by its bytes)
    is stored as a PREVIEW when it is ≤ 1 MB (``shared.design_logo.store_preview``), drawn smaller first when over
    it (``raster_logo``). Either way the key is ``company-context/design/logo_preview_<ref id>.<ext>``;
-   the icons go to ``company-context/design/icons_<ref id>/`` and are recorded as ``extracted_design.icons``.
-   Those two prefixes are the only S3 writes this worker may do.
+   the icons go to ``company-context/design/icons_<ref id>/`` and are recorded as ``extracted_design.icons``;
+   for a workspace's event (7.322.00) both are under its own ``ws/{ws}/company-context/design/``.
+   Those two prefixes, the deployment's and one workspace's, are the only S3 writes this worker may do.
 
 ``fetched_at`` is stamped when the read finishes, ready or error.
 
@@ -77,6 +78,7 @@ from shared.logging import logger
 from shared.tailwind_components import Theme
 from shared.timestamps import now_iso
 from shared.url_policy import NotPublicURLError, require_public
+from shared.ws_repo import WorkspaceScope
 
 #: The managed browser session lives at most this long (seconds) — one page.
 SESSION_SECONDS: Final = 120
@@ -320,10 +322,9 @@ def with_page_logo(design: dict | None, logo: PageLogo) -> dict | None:
     return without
 
 
-def _target(deps: CaptureDeps, ref_id: object) -> dict | None:
-    # deployment: a website reference is the deployment's until part 2b's next slice (refused in a workspace,
-    # api/settings_handler.py ``_refuse_website_references_in_workspace``).
-    item = company_context.get_reference(deps.table, ref_id, workspace=None)
+def _target(deps: CaptureDeps, ref_id: object, workspace: WorkspaceScope | None) -> dict | None:
+    """The website reference to capture, read in the scope the event names (another scope's id reads as none)."""
+    item = company_context.get_reference(deps.table, ref_id, workspace=workspace)
     if not item or item.get('kind') != 'website' or item.get('status') not in PROCESSABLE_STATUSES:
         return None
     return item
@@ -356,7 +357,7 @@ def page_host(url: str) -> str:
         return ''
 
 
-def _read(item: dict, deps: CaptureDeps, trace: _Trace) -> tuple[str, dict | None]:
+def _read(item: dict, deps: CaptureDeps, trace: _Trace, workspace: WorkspaceScope | None) -> tuple[str, dict | None]:
     url = str(item.get('url') or '')
     _require_public(url, final=False)
     try:
@@ -370,33 +371,42 @@ def _read(item: dict, deps: CaptureDeps, trace: _Trace) -> tuple[str, dict | Non
                            reason=f'browser_{type(exc).__name__}') from exc
     summary, design = design_from_page(page, deps)
     ref_id = str(item['id'])
-    design = stored_logo(design, page.logo.rendered, ref_id, deps.s3, deps.bucket)
-    # deployment: a website reference is the deployment's until its capture takes the workspace (part 2b; the route
-    # refuses a workspace's website reference until then).
+    # Every copy in the reference's scope (a workspace's under its ``ws/{ws}/``, since part 2b).
+    design = stored_logo(design, page.logo.rendered, ref_id, deps.s3, deps.bucket, workspace=workspace)
     design = design_logo.store_preview(design, ref_id, deps.s3, deps.bucket, deps.logo_fetch, page.logo.downloaded,
-                                       page.logo.refused_url, workspace=None)
+                                       page.logo.refused_url, workspace=workspace)
     design = with_pick_record(design, page.logo)
-    return summary, with_icons(design, page, ref_id, deps)
+    return summary, with_icons(design, page, ref_id, deps, workspace)
 
 
-def with_icons(design: dict | None, page: CapturedPage, ref_id: str, deps: CaptureDeps) -> dict | None:
-    """``design`` with the page's icons stored and recorded as ``icons`` (local entries; none = no key)."""
+def with_icons(design: dict | None, page: CapturedPage, ref_id: str, deps: CaptureDeps,
+               workspace: WorkspaceScope | None) -> dict | None:
+    """``design`` with the page's icons stored in the reference's scope and recorded as ``icons`` (local entries;
+    none = no key)."""
     if not isinstance(design, dict):
         return design
-    entries = design_icons.store_icons(page.icons, ref_id, deps.s3, deps.bucket, workspace=None)  # deployment: 2b
+    entries = design_icons.store_icons(page.icons, ref_id, deps.s3, deps.bucket, workspace=workspace)
     return {**design, 'icons': entries} if entries else design
 
 
 def run_capture(event: dict, deps: CaptureDeps) -> dict:
-    """Capture one website reference and record the outcome; never raises for a page problem."""
-    item = _target(deps, event.get('ref_id'))
+    """Capture one website reference and record the outcome, in the scope its event names (``workspace_id``, written
+    by the settings API from the request's resolved membership; none: the deployment's); never raises for a page
+    problem. An event whose workspace field names no workspace, or a reference not in that scope, is skipped."""
+    try:
+        # Its Bedrock calls (the vision summary, the logo pick) and log lines are counted to that scope.
+        workspace = design_references.attributed_event_scope(event)
+    except ValueError:
+        logger.warning('Design capture skipped (the event names no valid workspace)')
+        return {'status': 'skipped'}
+    item = _target(deps, event.get('ref_id'), workspace)
     if item is None:
         logger.info('Design capture skipped (missing, archived or not a website)')
         return {'status': 'skipped'}
     ref_id = str(item['id'])
     trace = _Trace()
     try:
-        summary, design = _read(item, deps, trace)
+        summary, design = _read(item, deps, trace, workspace)
         outcome = design_references.ready_outcome(summary, design, deps.now())
     except CaptureError as exc:
         trace.failed(exc.reason, exc.http_status)
@@ -408,8 +418,7 @@ def run_capture(event: dict, deps: CaptureDeps) -> dict:
         logger.warning(f'Design capture failed: {type(exc).__name__}')
         trace.failed(f'unexpected_{type(exc).__name__}')
         outcome = design_references.error_outcome('The page could not be processed; try Fetch again later', deps.now())
-    design_references.record_outcome(deps.table, ref_id, outcome, str(outcome['fetched_at']),
-                                     workspace=None)  # deployment: a website reference (part 2b)
+    design_references.record_outcome(deps.table, ref_id, outcome, str(outcome['fetched_at']), workspace=workspace)
     logger.info('Design capture finished', extra={'status': outcome['status'], 'ref_id': ref_id,
                                                   'host': page_host(str(item.get('url') or '')), **trace.log_fields()})
     return {'status': outcome['status']}

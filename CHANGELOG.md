@@ -18,6 +18,80 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.322.00] - 2026-12-05
+
+Company context per workspace, part 2b, its third and last slice: a workspace's website references, and the logo
+render of its repository references, read in the workspace (no behaviour change with the projects' switch off).
+Nothing of the design system is refused in a workspace any more.
+
+### Changed
+
+- **A workspace adds and refreshes website references** (`api/settings_handler.py`): the refusal by name
+  (`WORKSPACE_REFUSED_KINDS`, the 409 `not_per_workspace_yet`) is removed, and the capture's event names the request's
+  workspace (`workspace_payload`, from the resolved membership), as the settings worker's already did.
+- **voc-design-capture reads, stores and records in the event's workspace** (`design_capture/capture_worker.py`
+  `run_capture`; `design_capture/logo_job.py`): the reference is read in that scope (another scope's id reads as
+  none and is skipped), its logo preview, sanitised SVG and icons are stored under the workspace's
+  `ws/{ws}/company-context/design/`, and the outcome is written on the workspace's row. An event whose workspace
+  field names no workspace is skipped, never run under a guessed scope (`shared/ws_repo.py` `event_scope`).
+- **A design worker's model calls are counted to its scope** (`shared/design_references.py`
+  `attributed_event_scope`, used by the settings worker's refresh and the capture; the logo render from its parsed
+  request): its Bedrock usage and log lines carry the event's workspace (shared/usage_meter.py), UNATTRIBUTED for an
+  event whose workspace field names no workspace. Before, the settings worker's and the capture's calls were counted
+  to no one.
+- **A workspace's repository logo is drawn by the browser too**: the settings worker hands the render to the capture
+  in either scope (`_reference_deps`), its event naming the worker's own scope (`shared/design_logo_render.py`
+  `render_event`, a required `workspace`; `parse_render_event` reads it back). `shared/design_logo.py`
+  `store_rendered` and `design_capture/page_logo.py` `stored_logo` take a required `workspace`.
+
+### Upgrade notes
+
+- **Deploy:** voc-design-capture's role (VocIngestionStack) gains `s3:PutObject` on
+  `ws/{one id}/company-context/design/logo_preview_*` and `.../icons_*` of the raw bucket, and its voc-aggregates
+  `GetItem` and `UpdateItem` conditions name `WS#{one id}#SETTINGS#design_system` beside the deployment's partitions
+  (`ForAllValues:StringLike`, which matches the deployment's exact partitions as before). The next `cdk deploy`
+  updates the policy in place. No stored data changes.
+- **For the migration into default (M2):** a website reference's copies move with its row, as part 2a's note says.
+- Do not turn the projects' switch on for people before 3h-S7 (a workspace's prototypes still read the deployment's
+  design system and logo) and the open items of 7.321.00.
+- **Open, before the hard delete is on with the switch:** the capture (`design_capture/capture_worker.py`
+  `run_capture`, `run_logo_render`) is a new writer under `ws/{ws}/` that does not check the workspace is still
+  active; its events live up to an hour (`maxEventAge`), longer than the hard delete's 21-minute fence, so a capture
+  queued just before a delete could write a preview or icons after the sweep (TENETS.md D5's every-writer rule), as
+  7.313.00's open item says of the refresh worker. Both check the status before their S3 writes in one slice.
+
+### Tests
+
+- `design_capture/test_design_capture_worker.py`, new: a workspace's website reference is captured and stored in the
+  workspace (its row, its prefix, the deployment's same-id reference untouched, its model calls counted to the
+  workspace); an event naming a workspace never captures the deployment's reference; an event whose workspace is no
+  workspace is skipped and counted to no one. Red on 7.321.00.
+- `design_capture/test_inline_and_github_svg_logo.py`, new: a workspace's repository SVG logo is drawn and recorded
+  in the workspace, never on the deployment's row; a malformed workspace field is skipped. Red on 7.321.00.
+- `shared/test/test_design_logo_preview.py`, new: `store_rendered` puts a workspace's preview and SVG under its own
+  prefix.
+- `lambda/api/test/test_design_objects_workspace.py`: a workspace's website reference is handed to the capture naming
+  the workspace, and one is added there; the worker hands a workspace's logo render to the browser naming the
+  workspace. 7.321.00's worker case keeps its tokens half (`..._takes_its_own_tokens_never_the_deployments`).
+- `lib/stacks/design-capture.test.ts`: the role's DynamoDB conditions name one workspace's design-system partition
+  beside the deployment's; new, its put names a workspace's preview and icons under one workspace id, never the
+  whole prefix or `ws/*`.
+- `test_company_context_workspace.py`: the refused-by-name case and the flip's wait for `WORKSPACE_REFUSED_KINDS`
+  are removed, with what they pinned. Signature updates (`workspace=None`) in the render and preview suites.
+- `shared/test/test_usage_meter.py`: the pinned attributing call sites gain `attributed_event_scope` and
+  `run_logo_render` (`shared/usage_meter.py`'s docstring and docs/multi-workspace.md "Cost per workspace" name them).
+  `shared/test/test_project_workspace_keyword.py`: the capture worker's and the logo render's `LITERAL_NONE`
+  allowances go (1 each to none).
+
+### Tenet check
+
+- **D8 (each workspace is its own boundary)** advanced: a workspace's website references and rendered logos are
+  read, stored and recorded in that workspace only; the capture never reads or writes another scope's reference;
+  the grants name one workspace id per pattern. **6 (build it as if it is already a service)** advanced: the one
+  capture function serves every workspace and the deployment from its event, and a design worker's model cost is now
+  visible per workspace. 1-5, 7 and D1-D7 untouched. **What it is not:** the prototype build's read
+  of a workspace's design system and logo (3h-S7) and 7.321.00's open items are not in it.
+
 ## [7.321.00] - 2026-12-05
 
 Company context per workspace, part 2b, its second slice: a workspace's own Figma and GitHub tokens, and its Figma

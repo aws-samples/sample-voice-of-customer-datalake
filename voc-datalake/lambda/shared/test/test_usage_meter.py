@@ -48,6 +48,11 @@ ATTRIBUTING_FUNCTIONS = {
     # 7.84.00: a deployment-wide erasure's or retention window's step inside one workspace, for that step only
     # (``attributed``, which resets to what it was).
     ('jobs/retention/workspaces.py', 'inside'),
+    # 7.322.00 (company context per workspace, part 2b): a design worker's event (the settings worker's refresh, the
+    # capture), UNATTRIBUTED first as ``message_scope``; and the logo render from its parsed request, which carries the
+    # same validated ``workspace_id``.
+    ('shared/design_references.py', 'attributed_event_scope'),
+    ('design_capture/logo_job.py', 'run_logo_render'),
 }
 
 

@@ -14,6 +14,7 @@ from moto import mock_aws
 from shared import design_logo, timestamps
 from shared import design_references as dr
 from shared.http_utils import UnsafeURLError
+from shared.ws_repo import WorkspaceScope
 
 REF_ID = 'ref_0123456789ab'
 PNG = b'\x89PNG\r\n\x1a\n' + b'0' * 32
@@ -134,23 +135,34 @@ class TestRenderedLogo:
         fetch.assert_called_once()   # and refused: an SVG is never stored
 
     def test_store_rendered_puts_only_a_png_under_the_reference_preview_key(self, bucket):
-        logo = design_logo.store_rendered('https://kiro.dev/brand/logo.svg', PNG, REF_ID, bucket, 'raw')
+        logo = design_logo.store_rendered('https://kiro.dev/brand/logo.svg', PNG, REF_ID, bucket, 'raw', workspace=None)
         assert logo == RENDERED['logo']
         stored = bucket.get_object(Bucket='raw', Key=RENDERED_KEY)
         assert (stored['ContentType'], stored['Body'].read()) == ('image/png', PNG)
+
+    def test_store_rendered_puts_a_workspaces_preview_under_its_own_prefix(self, bucket):
+        workspace = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
+        logo = design_logo.store_rendered('https://kiro.dev/brand/logo.svg', PNG, REF_ID, bucket, 'raw', '<svg/>',
+                                          workspace=workspace)
+        prefix = f'ws/{workspace.ws}/company-context/design/'
+        assert logo is not None
+        assert (logo['preview_key'], logo['svg_preview_key']) == (
+            f'{prefix}logo_preview_{REF_ID}.png', f'{prefix}logo_preview_{REF_ID}.svg')
+        keys = sorted(o['Key'] for o in bucket.list_objects_v2(Bucket='raw')['Contents'])
+        assert keys == [f'{prefix}logo_preview_{REF_ID}.png', f'{prefix}logo_preview_{REF_ID}.svg']
 
     @pytest.mark.parametrize(('data', 'ref_id', 'url'), [
         (WEBP, REF_ID, 'https://kiro.dev/l.svg'), (PNG + b'0' * 2_000_000, REF_ID, 'https://kiro.dev/l.svg'),
         (PNG, '../x', 'https://kiro.dev/l.svg'), (PNG, REF_ID, 'http://kiro.dev/l.svg'),
     ])
     def test_store_rendered_refuses_anything_but_a_small_png(self, bucket, data, ref_id, url):
-        assert design_logo.store_rendered(url, data, ref_id, bucket, 'raw') is None
+        assert design_logo.store_rendered(url, data, ref_id, bucket, 'raw', workspace=None) is None
         assert bucket.list_objects_v2(Bucket='raw').get('KeyCount') == 0
 
     def test_store_rendered_survives_an_s3_failure(self):
         s3 = MagicMock()
         s3.put_object.side_effect = ClientError({'Error': {'Code': 'AccessDenied'}}, 'PutObject')
-        assert design_logo.store_rendered('https://kiro.dev/l.svg', PNG, REF_ID, s3, 'raw') is None
+        assert design_logo.store_rendered('https://kiro.dev/l.svg', PNG, REF_ID, s3, 'raw', workspace=None) is None
 
     def test_read_rendered_preview(self, bucket):
         bucket.put_object(Bucket='raw', Key=RENDERED_KEY, Body=PNG)

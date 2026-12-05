@@ -29,7 +29,7 @@ from page_inline_logo import INLINE_SVG_JS
 from page_logo_candidates import candidates_expression, clear_marks_expression, mark_expression
 from test_logo_pick import PICK_MODEL
 
-from shared import design_logo
+from shared import design_logo, usage_meter
 from shared.company_context import DESIGN_SYSTEM_PK, get_reference
 from shared.test.moto_tables import create_pk_sk_table
 
@@ -449,6 +449,56 @@ class TestPreviewAndFetchedAt:
         _, stored, _, _ = _run(table, FakeCdp(_styles(), navigate={'errorText': 'net::ERR_NAME_NOT_RESOLVED'}))
         assert stored['status'] == 'error'
         assert stored['fetched_at'] == '2026-10-21T00:00:00+00:00'
+
+
+WS: str = 'ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8'
+WS_PK: str = f'WS#{WS}#SETTINGS#design_system'
+
+
+class TestAWorkspacesWebsiteReference:
+    """Part 2b's third slice: the capture reads, stores and records in the workspace its event names."""
+
+    def _capture(self, table, event: dict, s3) -> dict:
+        png = b'\x89PNG\r\n\x1a\n' + b'0' * 16
+        deps = cw.CaptureDeps(table=table, kit=_kit(FakeCdp(_styles()), []), summarise_images=MagicMock(
+            return_value=ANSWER), sleep=lambda _s: None, clock=iter(range(1000)).__next__,
+            now=lambda: '2026-12-05T00:00:00+00:00', s3=s3, bucket='raw',
+            logo_fetch=MagicMock(return_value=MagicMock(status_code=200, content=png)))
+        with patch('shared.url_policy.validate_url', return_value=(True, '')):
+            return cw.run_capture(event, deps)
+
+    def test_a_workspaces_reference_is_captured_and_stored_in_the_workspace(self, table):
+        s3 = boto3.client('s3', region_name='us-east-1')
+        s3.create_bucket(Bucket='raw')
+        table.put_item(Item={'pk': WS_PK, 'sk': f'REF#{REF_ID}', 'id': REF_ID, 'kind': 'website', 'title': 'W',
+                             'url': 'https://kirocrew.dev', 'status': 'pending', 'created_at': '1'})
+        result = self._capture(table, {'action': 'design_capture', 'ref_id': REF_ID, 'workspace_id': WS}, s3)
+        assert result == {'status': 'ready'}
+        assert usage_meter.current_attribution() == WS   # its Bedrock calls are the workspace's
+        own = table.get_item(Key={'pk': WS_PK, 'sk': f'REF#{REF_ID}'})['Item']
+        assert own['status'] == 'ready'
+        assert own['extracted_design']['logo']['preview_key'] == (
+            f'ws/{WS}/company-context/design/logo_preview_{REF_ID}.png')
+        assert table.get_item(Key={'pk': DESIGN_SYSTEM_PK, 'sk': f'REF#{REF_ID}'})['Item']['status'] == 'pending'
+        keys = [str(o.get('Key')) for o in s3.list_objects_v2(Bucket='raw').get('Contents', [])]
+        assert keys
+        assert all(key.startswith(f'ws/{WS}/company-context/design/') for key in keys)
+
+    def test_an_event_naming_a_workspace_never_captures_the_deployments_reference(self, table):
+        s3 = boto3.client('s3', region_name='us-east-1')
+        s3.create_bucket(Bucket='raw')
+        result = self._capture(table, {'action': 'design_capture', 'ref_id': REF_ID, 'workspace_id': WS}, s3)
+        assert result == {'status': 'skipped'}
+        assert table.get_item(Key={'pk': DESIGN_SYSTEM_PK, 'sk': f'REF#{REF_ID}'})['Item']['status'] == 'pending'
+        assert s3.list_objects_v2(Bucket='raw').get('KeyCount') == 0
+
+    def test_an_event_whose_workspace_is_no_workspace_is_skipped(self, table):
+        s3 = boto3.client('s3', region_name='us-east-1')
+        s3.create_bucket(Bucket='raw')
+        result = self._capture(table, {'action': 'design_capture', 'ref_id': REF_ID, 'workspace_id': 'junk'}, s3)
+        assert result == {'status': 'skipped'}
+        assert usage_meter.current_attribution() == usage_meter.UNATTRIBUTED
+        assert table.get_item(Key={'pk': DESIGN_SYSTEM_PK, 'sk': f'REF#{REF_ID}'})['Item']['status'] == 'pending'
 
 
 def test_handler_passes_the_bucket_for_the_preview():
