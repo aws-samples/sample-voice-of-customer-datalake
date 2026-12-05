@@ -82,6 +82,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from shared import migration_lock
 from shared.export_jobs import ERASURE_HOLDER_PREFIX
+from shared.platform_workspaces import MIGRATION_ACTOR
 from shared.retention_defaults import RETENTION_DEFAULTS_KEY, STATE_STRIPPED
 from shared.workspace_ids import ACTIVE, DEFAULT_WORKSPACE_SLUG, MIGRATING, RESERVED_WORKSPACE_SLUGS
 from shared.ws_repo import DELETING, PROJECT_CLAIM_PREFIX, WorkspaceScope
@@ -184,6 +185,8 @@ class Readers:
     s0_gap: Callable[[], str | None]
     deployed_versions: Callable[[], Mapping[str, str | None]]
     slug_holder: Callable[[str], str | None]
+    #: A workspace's ``META`` (its status and creator), or None: whether the slug's holder is the migration's own.
+    workspace_meta: Callable[[str], Mapping[str, Any] | None]
     claims: Callable[[int, int], tuple[int, list[str]]]
     retention_state: Callable[[], str | None]
     queue_depths: Callable[[], Mapping[str, int | None]]
@@ -330,7 +333,8 @@ def consumers_skip_check(judged: bool) -> Check:
         raise SetupError('shared/migration_writes.py has no is_migration_write')
     right = all(decide(event, new, old) is skipped for event, new, old, skipped in _CONSUMER_PROBES)
     return Check(0, 'stream_consumers_skip', right,
-                 "the stream consumers skip the migration's own writes, and only those" if right
+                 "the consumers' rule (shared/migration_writes.py) skips the migration's own writes, and only those"
+                 if right
                  else "the stream consumers' decision does not skip the migration's own writes alone")
 
 
@@ -358,16 +362,30 @@ def erasure_reaches_check(judged: bool) -> Check:
                  else "the erasure's exports step does not reach a 'migrating' workspace")
 
 
-def slug_check(holder: str | None, judged: bool = True) -> Check:
+def is_migrations_default(meta: Mapping[str, Any] | None) -> bool:
+    """A workspace M2's create-default made (scripts/workspaces/migrate_copy.py): ``migrating`` and created by the
+    migration; a workspace an admin made never is (its ``created_by`` is a sub)."""
+    return meta is not None and meta.get('status') == MIGRATING and meta.get('created_by') == MIGRATION_ACTOR
+
+
+def default_slug_check(readers: Readers, judged: bool) -> Check:
+    """Precondition 4 as read: the slug's holder, and whether it is the migration's own default."""
+    holder = readers.slug_holder(DEFAULT_WORKSPACE_SLUG)
+    return slug_check(holder, judged, holder is not None and is_migrations_default(readers.workspace_meta(holder)))
+
+
+def slug_check(holder: str | None, judged: bool = True, ours: bool = False) -> Check:
     """Precondition 4: ``default`` is reserved (a property of the code: not judged when the checkout is not the
-    release) and no workspace holds it (the data's: always read)."""
-    if holder is not None:
+    release) and no workspace holds it but the migration's own default (``ours``: M2's create-default made it), so
+    M1 run again after M2's first step still judges the rest (the data's: always read)."""
+    if holder is not None and not ours:
         return Check(4, 'default_slug', False, f"the workspace {holder} holds the slug 'default': the maintainers' call")
+    held = 'free' if holder is None else f"held by the migration's own default {holder}"
     if not judged:
-        return Check(4, 'default_slug', False, "free; reserved not judged: the checkout is not the release")
+        return Check(4, 'default_slug', False, f"{held}; reserved not judged: the checkout is not the release")
     if DEFAULT_WORKSPACE_SLUG not in RESERVED_WORKSPACE_SLUGS:
         return Check(4, 'default_slug', False, "'default' is not reserved in this release")
-    return Check(4, 'default_slug', True, 'reserved and free')
+    return Check(4, 'default_slug', True, f'reserved and {held}')
 
 
 def claims_check(read: Callable[[int, int], tuple[int, list[str]]], max_pages: int) -> Check:
@@ -608,7 +626,7 @@ def run_dry_run(readers: Readers, *, version: str, clean: bool, not_yet: list[st
             work = readers.work(max_pages, quiet.WORK)        # a zero from an earlier sample, and the queues after it
             depths = readers.queue_depths()                   # (work that ended meanwhile left its message)
         checks = [release, s0_check(outcome, readers.s0_gap), not_yet_check(not_yet if release.passed else None),
-                  slug_check(readers.slug_holder(DEFAULT_WORKSPACE_SLUG), release.passed),
+                  default_slug_check(readers, release.passed),
                   claims_check(readers.claims, max_pages),
                   queues_check(depths, prefix, samples), work_check(work, samples),
                   schedules_check(readers.schedules, max_pages), migration_lock_check(readers.lock_holder),
@@ -729,6 +747,13 @@ def slug_holder(workspaces: Any, slug: str) -> str | None:
     item = workspaces.get_item(Key={'pk': f'SLUG#{slug}', 'sk': 'META'}, ConsistentRead=True,
                                ProjectionExpression='workspace_id').get('Item')
     return None if item is None else str(item.get('workspace_id', '?'))
+
+
+def workspace_meta(workspaces: Any, ws: str) -> Mapping[str, Any] | None:
+    """A workspace's ``META`` status and creator (``is_migrations_default``'s fields), or None (strongly consistent)."""
+    return workspaces.get_item(Key={'pk': f'WS#{ws}', 'sk': 'META'}, ConsistentRead=True,
+                               ProjectionExpression='#s, created_by',
+                               ExpressionAttributeNames={'#s': 'status'}).get('Item')
 
 
 def project_claims(projects: Any, page: int, max_pages: int) -> tuple[int, list[str]]:
@@ -861,6 +886,7 @@ def readers_for(aws: Any, resources: list[dict[str, Any]], tables: Mapping[str, 
         s0_gap=lambda: s0.gap_check(projects),
         deployed_versions=lambda: deployed_versions(aws.client('lambda'), resources),
         slug_holder=lambda slug: slug_holder(dynamodb.Table(tables['workspaces']), slug),
+        workspace_meta=lambda ws: workspace_meta(dynamodb.Table(tables['workspaces']), ws),
         claims=lambda page, pages: project_claims(projects, page, pages),
         retention_state=lambda: retention_state(dynamodb.Table(tables['aggregates'])),
         queue_depths=lambda: queue_depths(aws.client('sqs'), resources),
@@ -890,20 +916,26 @@ def wait_seconds(text: str) -> int:
     return seconds
 
 
-def parse_args(argv: list[str] | None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="The migration's dry run (it changes nothing).")
+def add_dry_run_arguments(parser: argparse.ArgumentParser, report_name: str) -> argparse.ArgumentParser:
+    """The dry run's flags (M1's command line, and each M2 step's, which runs it first); ``report_name``: the default
+    report's name before its time."""
     parser.add_argument('--prefix', default='', help="the deployment's stack prefix (as the deploy's deploymentPrefix)")
     parser.add_argument('--report', default=None,
-                        help='the JSON report (default: ~/voc-migrate-reports/migrate-default-m1-<time>.json)')
+                        help=f'the JSON report (default: ~/voc-migrate-reports/{report_name}-<time>.json)')
     parser.add_argument('--max-pages', type=int, default=MAX_PAGES, help='a Scan page cap (past it: that check refuses)')
     parser.add_argument('--region', default=None)
     parser.add_argument('--wait', type=wait_seconds, default=0, metavar=f'0..{MAX_WAIT}',
                         help='seconds to sample the queues and the running work again until quiet (every '
                              f'{WAIT_INTERVAL} s; default 0: one sample)')
-    return parser.parse_args(argv)
+    return parser
 
 
-def _utc_now() -> datetime:
+def parse_args(argv: list[str] | None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="The migration's dry run (it changes nothing).")
+    return add_dry_run_arguments(parser, 'migrate-default-m1').parse_args(argv)
+
+
+def utc_now() -> datetime:
     return datetime.now(UTC)
 
 
@@ -915,7 +947,7 @@ def report_path(report: Mapping[str, Any], path: str | None, reports_dir: Path =
     return reports_dir / f"migrate-default-m1-{str(report['checked_at']).replace(':', '')}.json"
 
 
-def _write(report: Mapping[str, Any], target: Path, reports_dir: Path = REPORTS_DIR) -> Path:
+def write_report(report: Mapping[str, Any], target: Path, reports_dir: Path = REPORTS_DIR) -> Path:
     """The report, a new file readable by its operator alone (0600), in a folder only they can open when it is the
     reports' own (0700). Opened with ``O_EXCL | O_NOFOLLOW``: a file or a link already there is refused, never written
     through or over (raises, as any OSError, and main exits 2)."""
@@ -929,37 +961,58 @@ def _write(report: Mapping[str, Any], target: Path, reports_dir: Path = REPORTS_
     return target
 
 
+@dataclass(frozen=True)
+class Deployment:
+    """The deployment's stacks as read: every resource, the core stack's tables by role and the family tables."""
+
+    resources: list[dict[str, Any]]
+    tables: dict[str, str]
+    family_tables: dict[str, str]
+
+
+def deployment_stacks(prefix: str) -> list[str]:
+    return [stack_name(prefix, name) for name in STACKS]
+
+
+def read_deployment(aws: Any, prefix: str) -> Deployment:
+    """The stacks' resources (the core stack's first) and its tables; SetupError when a stack or a table is missing."""
+    cloudformation, core_name = aws.client('cloudformation'), stack_name(prefix, CORE_STACK)
+    core = stack_resources(cloudformation, [core_name])
+    rest = stack_resources(cloudformation, [name for name in deployment_stacks(prefix) if name != core_name])
+    return Deployment(core + rest, table_names(core), family_table_names(core))
+
+
+def wired_dry_run(options: argparse.Namespace, context: dict[str, Any]) -> dict[str, Any]:
+    """The dry run on the boto3 readers, from this checkout (its commit and region put in ``context``): ``main``'s,
+    and M2's steps' (scripts/workspaces/migrate_copy.py)."""
+    import boto3  # deferred: the module imports, and its tests run, with no AWS configuration
+
+    sha, clean = checkout_commit()
+    context['commit'] = sha
+    not_yet = not_yet_entries(handler_not_yet())
+    aws = boto3.session.Session(region_name=options.region)
+    context['region'] = aws.region_name
+    deployment = read_deployment(aws, options.prefix)
+    readers = readers_for(aws, deployment.resources, deployment.tables, options.prefix, deployment.family_tables)
+    return run_dry_run(readers, version=checkout_version(), clean=clean, not_yet=not_yet, now=utc_now,
+                       max_pages=options.max_pages, prefix=options.prefix, context=context, wait=options.wait)
+
+
 def main(argv: list[str] | None = None) -> int:
     """Wire the readers, run the dry run, write the report on every outcome, print its summary."""
     options = parse_args(argv)
-    import boto3  # deferred: the module imports, and its tests run, with no AWS configuration
-
-    stacks = [stack_name(options.prefix, name) for name in STACKS]
-    context: dict[str, Any] = {'region': options.region, 'stacks': stacks}
+    context: dict[str, Any] = {'region': options.region, 'stacks': deployment_stacks(options.prefix)}
     try:
-        sha, clean = checkout_commit()
-        context['commit'] = sha
-        not_yet = not_yet_entries(handler_not_yet())
-        aws = boto3.session.Session(region_name=options.region)
-        context['region'] = aws.region_name
-        cloudformation = aws.client('cloudformation')
-        core = stack_resources(cloudformation, [stack_name(options.prefix, CORE_STACK)])
-        resources = core + stack_resources(cloudformation, [name for name in stacks
-                                                            if name != stack_name(options.prefix, CORE_STACK)])
-        tables = table_names(core)
-        report = run_dry_run(readers_for(aws, resources, tables, options.prefix, family_table_names(core)),
-                             version=checkout_version(),
-                             clean=clean, not_yet=not_yet, now=_utc_now, max_pages=options.max_pages,
-                             prefix=options.prefix, context=context, wait=options.wait)
+        report = wired_dry_run(options, context)
     except SetupError as error:  # its message is the dry run's own, safe to report
-        report = _error_report(context, str(error))
+        report = error_report(context, str(error))
     except (ClientError, BotoCoreError) as error:
-        report = _error_report(context, s0.error_code(error))
+        report = error_report(context, s0.error_code(error))
     except Exception as error:  # noqa: BLE001  anything else: its type only (a message may carry a path), exit 2
-        report = _error_report(context, type(error).__name__)
+        report = error_report(context, type(error).__name__)
     print(summary(report))
     try:
-        written = _write(report, report_path(report, options.report))
+        written = write_report(report, report_path(report, options.report))
         print('report: ' + shown_path(written))
     except OSError as error:
         print(f'the report could not be written: {type(error).__name__}', file=sys.stderr)
@@ -973,8 +1026,8 @@ def shown_path(written: Path, home: Path | None = None) -> str:
     return f'~/{written.relative_to(home)}' if written.is_relative_to(home) else written.name
 
 
-def _error_report(context: Mapping[str, Any], code: str) -> dict[str, Any]:
-    return {'status': ERROR, 'checked_at': _utc_now().isoformat(), **context, 'checks': [], 'error_code': code}
+def error_report(context: Mapping[str, Any], code: str) -> dict[str, Any]:
+    return {'status': ERROR, 'checked_at': utc_now().isoformat(), **context, 'checks': [], 'error_code': code}
 
 
 if __name__ == '__main__':

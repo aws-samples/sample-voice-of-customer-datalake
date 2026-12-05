@@ -831,7 +831,8 @@
     "notChecked_other": "{{count, number}} documents could not be checked for the address (an image, a kind that is not read, or text not extracted yet). Check them by hand:",
     "notCheckedMore_one": "Only the first document not checked is listed: the job holds more. Check the rest by hand.",
     "notCheckedMore_other": "Only the first {{count, number}} documents not checked are listed: the job holds more. Check the rest by hand.",
-    "lineageMadeLaterFailed": "A later run made the lineage marks this run owed; the erasure itself still failed: see its error."
+    "lineageMadeLaterFailed": "A later run made the lineage marks this run owed; the erasure itself still failed: see its error.",
+    "waitingForMigration": "Waiting while the move into the default workspace finishes a step. The erasure goes on by itself."
   },
   "legalBasis": {
     "label": "Legal basis",

@@ -47,7 +47,8 @@ __all__ = [
 #: ``workspace_is_active``).
 ACTIVE: Final = 'active'
 #: The status of ``default`` while the migration copies the deployment's data into it (docs/multi-workspace.md, "The
-#: migration into `default`": M2 sets it, M3's mark ends it; nothing writes it yet). Like any status but ``active``,
+#: migration into `default`": M2's create-default writes it, shared/platform_workspaces.py ``create_default``; M3's
+#: mark ends it). Like any status but ``active``,
 #: nothing may enter or write such a workspace; an erasure reaches it as it reaches an active one (precondition 8).
 MIGRATING: Final = 'migrating'
 #: The statuses whose workspace an erasure treats as in use (jobs/retention/exports.py: its exports' lock is taken):

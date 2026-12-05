@@ -20,6 +20,9 @@ A trial (7.71.00, ``trial`` in the body: shared/trials.py, docs/multi-workspace.
 (actor, at, days, expires_at, the pack asked for). The expiry's hourly tick (voc-trial-expiry) reads the listing
 row's copy to find the trials that are due.
 
+The migration into ``default`` (M2b, scripts/workspaces/migrate_copy.py ``create-default``) creates default through
+``create_default``: the slug guard, ``META``, the listing row and the audit row only, status ``migrating``.
+
 No row written here carries ``ttl`` (lib/customer-data-deletes.test.ts pins it): only ``INVITE#`` rows expire, and the
 one exception, the member notice's 24 h guard ``WS#{ws}`` / ``NOTICE#{sub}`` (shared/member_notice.py; 7.92.00, for
 the owner to agree), which holds only ``sent_at`` and ``ttl`` (shared/test/test_platform_workspaces.py pins it).
@@ -55,7 +58,7 @@ from shared.request_body import reject_unknown_fields, validated_text
 from shared.timestamps import now_iso
 from shared.trial_state import TRIAL, TRIAL_CREATED, NewTrial, parse_trial, trial_summary
 from shared.workspace import ACTIVE, audit_key, audit_sort_key, is_workspace_id, text_fields, ws_key
-from shared.workspace_ids import RESERVED_WORKSPACE_SLUGS, WORKSPACE_SLUG
+from shared.workspace_ids import DEFAULT_WORKSPACE_SLUG, MIGRATING, RESERVED_WORKSPACE_SLUGS, WORKSPACE_SLUG
 from shared.workspace_plugin_settings import plugin_key
 
 NAME_MAX_CHARS: Final = 80
@@ -150,6 +153,55 @@ def _creation_items(table_name: str, new: NewWorkspace, ws: str, creator: str, a
     )]
 
 
+#: The migration into ``default`` (docs/multi-workspace.md, M2) creates default as its own actor. Who ran it is in the
+#: step's own report, never on default's rows: a workspace's export copies its ``META`` and audit rows whole, and an
+#: operator's account is the deployment's, not the workspace's.
+MIGRATION_ACTOR: Final = 'migration'
+_DEFAULT_NAME: Final = 'Default'
+
+
+def _default_creation_items(table_name: str, ws: str, at: str, created_at: str) -> list[dict[str, Any]]:
+    """The puts that create ``default`` for the migration (M2): the slug guard first, as a workspace's create (a 409
+    reads index 0), then ``META`` and the listing row with status ``migrating`` (listed in the platform console,
+    entered by nobody), and its audit row. No member and no plugin: M2's member pass adds the members, M3's routes
+    step default's plugins. ``created_at`` (``META``'s and the listing row's) is the deployment's first possible item
+    time, before ``at``, so an erasure's day walk of default (shared/reprocess_slices.py ``first_walk_day``) starts
+    before every copied item; the guard and the audit row keep ``at``, when default was made."""
+    base = {'name': _DEFAULT_NAME, 'slug': DEFAULT_WORKSPACE_SLUG}
+    made = {'created_at': created_at, 'secret_status': CREDENTIALS_READY}
+    return [_put(table_name, item) for item in (
+        {'pk': f'SLUG#{DEFAULT_WORKSPACE_SLUG}', 'sk': 'META', 'workspace_id': ws, 'created_at': at},
+        {'pk': ws_key(ws), 'sk': 'META', **base, 'status': MIGRATING, 'created_by': MIGRATION_ACTOR, **made},
+        {'pk': LISTING_PK, 'sk': listing_sort_key(_DEFAULT_NAME, ws), 'workspace_id': ws, **base,
+         'status': MIGRATING, **made},
+        {'pk': audit_key(ws), 'sk': audit_sort_key(at), 'kind': WORKSPACE_CREATED, 'actor': MIGRATION_ACTOR,
+         'at': at, 'slug': DEFAULT_WORKSPACE_SLUG},
+    )]
+
+
+def create_default(table: Any, created_at: str, *, ws: str | None = None) -> str:
+    """Create ``default`` for the migration in one transaction (``_default_creation_items``, ``created_at`` its
+    backdated creation time) and return its id; ConflictError when the slug is taken (nothing written). ``ws``: the
+    id the caller drew first, also the request's token, so botocore's retry of a create whose answer was lost succeeds
+    within this call (a rerun of the M2 step draws a new id: it finds default by its slug and reuses it)."""
+    ws = ws or new_workspace_id()
+    _write_creation(table, ws, _default_creation_items(table.name, ws, now_iso(), created_at))
+    logger.info('Default created for the migration', extra={'workspace_id': ws})
+    return ws
+
+
+def _write_creation(table: Any, ws: str, items: list[dict[str, Any]]) -> None:
+    """A creation's one transaction, its token the workspace's id; ConflictError when its slug guard (index 0) is
+    taken. The token makes botocore's retry of a create whose answer was lost succeed (DynamoDB keeps it idempotent
+    for 10 minutes) instead of failing its own slug guard as a false 409."""
+    try:
+        table.meta.client.transact_write_items(TransactItems=items, ClientRequestToken=ws)
+    except ClientError as exc:
+        if is_key_collision(exc, put_index=0):
+            raise ConflictError(SLUG_TAKEN) from exc
+        raise
+
+
 def create_workspace(table: Any, new: NewWorkspace, creator: str, plugins: Sequence[str] = (), *,
                      ws: str | None = None, trial: Mapping[str, Any] | None = None) -> str:
     """Write the new workspace in one transaction, every plugin of ``plugins`` (the deployment's) on, and return its
@@ -158,16 +210,7 @@ def create_workspace(table: Any, new: NewWorkspace, creator: str, plugins: Seque
     if len(plugins) > MAX_PLUGINS_AT_CREATE:
         raise ValueError(f'at most {MAX_PLUGINS_AT_CREATE} plugins fit in the creation transaction')
     ws = ws or new_workspace_id()
-    try:
-        # The token makes botocore's retry of a create whose answer was lost succeed (DynamoDB keeps it idempotent
-        # for 10 minutes) instead of failing its own slug guard as a false 409.
-        table.meta.client.transact_write_items(
-            TransactItems=_creation_items(table.name, new, ws, creator, now_iso(), plugins, trial),
-            ClientRequestToken=ws)
-    except ClientError as exc:
-        if is_key_collision(exc, put_index=0):
-            raise ConflictError(SLUG_TAKEN) from exc
-        raise
+    _write_creation(table, ws, _creation_items(table.name, new, ws, creator, now_iso(), plugins, trial))
     logger.info('Workspace created', extra={'workspace_id': ws, 'trial': trial is not None})
     return ws
 

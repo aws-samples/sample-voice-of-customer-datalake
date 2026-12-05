@@ -20,7 +20,7 @@ import LegalBasisField from '../LegalBasisField/LegalBasisField'
 import type { ErasureField, ErasureJob, ErasureJobField, SourceProfile } from '../../api/sourceProfilesApi'
 import { sourceLabel } from '../../utils/displayLabels'
 import {
-  ErasureJobDetails, ErasureSection, ErasureStartError, ErasureStatusBadge, ErasureWorkspaceItems,
+  ErasureJobDetails, ErasureSection, ErasureStartError, ErasureStatusBadge, ErasureWaitingNote, ErasureWorkspaceItems,
 } from './erasureParts'
 import { errorReason, useErasureJobs, useStartErasure } from './useErasureJobs'
 import { jobReport } from './erasureOutcome'
@@ -58,6 +58,7 @@ function JobRow({ job, jobs }: Readonly<{ job: ErasureJob; jobs: readonly Erasur
       </Tooltip>
       <span className="text-text">{t('counts', { items: job.deleted_items, objects: job.deleted_objects })}</span>
       <ErasureWorkspaceItems job={job} />
+      <ErasureWaitingNote job={job} />
       <span className="text-muted">{job.started_by} · {job.created_at}</span>
       {job.error !== undefined && <span className="text-danger">{job.error}</span>}
       <ErasureJobDetails job={job} report={report} />

@@ -1094,10 +1094,13 @@ def _run(tables: dict[str, Any], context: Any, event: dict[str, Any], state: dic
                     else {'status': 'nothing_to_do'})
         # Precondition 7: a run of the deployment's scope holds the migration lock from its first step to its last; while
         # another holder has it, the run waits and hands over unchanged (migration_hold.py), up to MAX_LOCK_WAITS.
-        held = migration_hold.take(aggregates_table, state, _lambda_clock(context))
-        if held == migration_hold.LOCKED_OUT and mode == MODE_RETENTION and state['generation'] == 0:
-            # A daily window that cannot take it in its first invocation is skipped, never queued: the next day's run
-            # covers the same windows, and a chain of waiting windows would bill its sleep and repeat their deletes.
+        starting_window = mode == MODE_RETENTION and state['generation'] == 0
+        held = migration_hold.take(aggregates_table, state, _lambda_clock(context),
+                                   tries=1 if starting_window else migration_hold.MAX_TRIES)
+        if held == migration_hold.LOCKED_OUT and starting_window:
+            # A daily window that cannot take it at its start is skipped at once, never queued nor slept on: the next
+            # day's run covers the same windows, and a chain of waiting windows would bill its sleep and repeat their
+            # deletes.
             state['skipped'] = migration_hold.SKIPPED_FOR
             return _finish(aggregates_table, state, STATUS_COMPLETED)
         if held == migration_hold.LOCKED_OUT:

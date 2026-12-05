@@ -74,6 +74,7 @@ def _readers(script, **override: Any):
         's0_gap': lambda: None,
         'deployed_versions': lambda: {'voc-a': VERSION, 'voc-b': VERSION, 'voc-c': None},
         'slug_holder': lambda _slug: None,
+        'workspace_meta': lambda _ws: None,
         'claims': lambda _page, _pages: (0, []),
         'retention_state': lambda: 'stripped',
         'queue_depths': lambda: {**{_queue(name): 0 for name in script.FAILURE_QUEUES}, _queue('voc-processing'): 0},
@@ -686,7 +687,8 @@ def test_precondition_0s_stream_check_is_judged_from_the_checkouts_rule(script, 
     from shared import migration_writes
 
     assert script.consumers_skip_check(True) == script.Check(
-        0, 'stream_consumers_skip', True, "the stream consumers skip the migration's own writes, and only those")
+        0, 'stream_consumers_skip', True,
+        "the consumers' rule (shared/migration_writes.py) skips the migration's own writes, and only those")
     assert script.consumers_skip_check(False) == script.Check(
         0, 'stream_consumers_skip', False, 'not judged: the checkout is not the release')
     monkeypatch.delattr(migration_writes, 'is_migration_write')
@@ -867,6 +869,35 @@ def test_the_slug_holder_is_the_guard_rows_workspace(script, tables):
     assert script.slug_holder(workspaces, 'default') is None
     workspaces.put_item(Item={'pk': 'SLUG#default', 'sk': 'META', 'workspace_id': WS})
     assert script.slug_holder(workspaces, 'default') == WS
+    assert script.workspace_meta(workspaces, WS) is None
+    workspaces.put_item(Item={'pk': f'WS#{WS}', 'sk': 'META', 'status': 'migrating', 'created_by': 'migration',
+                              'name': 'Default'})
+    assert script.workspace_meta(workspaces, WS) == {'status': 'migrating', 'created_by': 'migration'}
+
+
+@pytest.mark.parametrize(('meta', 'passed'), [
+    ({'status': 'migrating', 'created_by': 'migration'}, True),
+    ({'status': 'active', 'created_by': 'migration'}, False),
+    ({'status': 'migrating', 'created_by': 'sub-admin'}, False),
+    ({'status': 'active', 'created_by': 'sub-admin'}, False),
+    (None, False),
+], ids=['the-migrations-own', 'opened', 'an-admins-migrating', 'an-admins', 'no-meta'])
+def test_only_the_migrations_own_default_holds_the_slug_with_m1_passing(script, monkeypatch, meta, passed):
+    """After M2's create-default, M1 run alone still judges the rest (the commit review's should-fix)."""
+    monkeypatch.setattr(script, 'DECLARED', ())
+    monkeypatch.setattr(script, 'NOT_BUILT', ())
+    seen: list[str] = []
+    readers = _readers(script, slug_holder=lambda _slug: WS, workspace_meta=lambda ws: seen.append(ws) or meta)
+    check = _check(_run(script, readers), 'default_slug')
+    assert (check['passed'], seen) == (passed, [WS])
+    assert check['detail'] == (f"reserved and held by the migration's own default {WS}" if passed
+                               else f"the workspace {WS} holds the slug 'default': the maintainers' call")
+
+
+def test_a_free_slug_reads_no_workspace(script):
+    seen: list[str] = []
+    check = _check(_run(script, _readers(script, workspace_meta=seen.append)), 'default_slug')
+    assert (check['passed'], check['detail'], seen) == (True, 'reserved and free', [])
 
 
 def test_the_claims_are_counted_over_every_page_and_only_claims(script, tables):
@@ -1343,6 +1374,33 @@ def test_each_kind_of_work_is_read_from_its_own_table(script, deployment):
         'erasures': 1, 'reprocess': 1, 'runs': 1, 'executions': 3}  # one running execution of each machine
 
 
+def test_the_slug_and_its_workspace_are_read_from_voc_workspaces(script, deployment):
+    """The migration's own default, as create-default writes it, read through the wired readers: a reader wired to
+    nothing (or another table) would read the slug as someone else's and M1 would refuse it."""
+    import boto3
+
+    tables = boto3.resource('dynamodb', region_name='us-east-1')  # its own client: the session's refuses writes
+    workspaces = tables.Table('voc-workspaces')
+    workspaces.put_item(Item={'pk': 'SLUG#default', 'sk': 'META', 'workspace_id': WS})
+    workspaces.put_item(Item={'pk': f'WS#{WS}', 'sk': 'META', 'status': 'migrating', 'created_by': 'migration'})
+    core = deployment._pages('b-VocCoreStack')[0]['StackResourceSummaries']
+    resources = [summary for name in ('b-VocCoreStack', 'b-VocIngestionStack', 'b-VocApiStack')
+                 for summary in deployment._pages(name)[0]['StackResourceSummaries']]
+    readers = script.readers_for(deployment, resources, script.table_names(core), 'b', script.family_table_names(core))
+    assert readers.slug_holder('default') == WS
+    assert script.is_migrations_default(readers.workspace_meta(WS))
+    assert script.default_slug_check(readers, True).passed
+
+
+def test_the_workspace_read_is_strongly_consistent(script):
+    """Just after a create, an eventually consistent read could miss default's META (and refuse as taken)."""
+    asked: list[dict[str, Any]] = []
+    table = MagicMock()
+    table.get_item.side_effect = lambda **request: asked.append(request) or {}
+    assert script.workspace_meta(table, WS) is None
+    assert (asked[0]['ConsistentRead'], asked[0]['Key']) == (True, {'pk': f'WS#{WS}', 'sk': 'META'})
+
+
 def test_the_write_guard_refuses_any_dynamodb_write_through_the_session(deployment):
     with pytest.raises(AssertionError, match='the dry run wrote: PutItem'):
         deployment.resource('dynamodb').Table('voc-workspaces').put_item(Item={'pk': 'x', 'sk': 'y'})
@@ -1658,7 +1716,7 @@ def test_the_report_and_stdout_say_where_the_report_went_never_another_folder(sc
 def test_the_report_is_its_operators_alone(script, tmp_path):
     reports = tmp_path / 'reports'
     reports.mkdir(mode=0o755)
-    written = script._write({'status': 'refused'}, reports / 'm1.json', reports)
+    written = script.write_report({'status': 'refused'}, reports / 'm1.json', reports)
     assert written.stat().st_mode & 0o777 == 0o600
     assert reports.stat().st_mode & 0o777 == 0o700  # the reports' own folder: its operator's alone
     assert json.loads(written.read_text('utf-8')) == {'status': 'refused'}
@@ -1668,13 +1726,13 @@ def test_a_report_never_writes_over_a_file_or_through_a_link(script, tmp_path):
     existing = tmp_path / 'old.json'  # a --report naming a file already there
     existing.write_text('{}', 'utf-8')
     with pytest.raises(FileExistsError):
-        script._write({'status': 'refused'}, existing, tmp_path)
+        script.write_report({'status': 'refused'}, existing, tmp_path)
     assert existing.read_text('utf-8') == '{}'
     target = tmp_path / 'elsewhere.json'
     link = tmp_path / 'link.json'
     link.symlink_to(target)
     with pytest.raises(OSError, match=r'\[Errno \d+\]'):  # O_NOFOLLOW: the link is refused, not followed
-        script._write({'status': 'refused'}, link, tmp_path)
+        script.write_report({'status': 'refused'}, link, tmp_path)
     assert not target.exists()  # nothing written through the link
 
 

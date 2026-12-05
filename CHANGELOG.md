@@ -18,6 +18,75 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.333.00] - 2026-12-05
+
+Slice 3h-M2b of the migration into `default` (docs/multi-workspace.md, "M2, the copy"): **the copy's first step
+creates default as `migrating`**, by an operator script, under the migration lock. Nothing runs it on its own, and no
+route changes. The number is a working one: the lead sets it at landing.
+
+### Added
+
+- `voc-datalake/scripts/workspaces/migrate_copy.py create-default`. It is dry by default; `--apply` writes. The steps:
+  - It reads the `default` slug's guard. A workspace the migration made (`migrating`, created by `migration`) is
+    reused. Any other holder refuses (`default_taken`).
+  - It runs M1's dry run (in the same process) and refuses unless M1 is ready (`dry_run_refused`, the failed checks
+    named).
+  - It backdates default's `created_at` to the feedback table's creation time, so an erasure's day walk of default
+    reaches every copied item. A table restored from a backup refuses (`first_day_unknown`). What this assumes, and
+    the rule it sets for M2's feedback copy, are in the design's precondition 8. The cost: a day walk of default is
+    one Query per day since the table was made.
+  - With `--apply`, it takes the migration lock as `migration-m2-<run>`, a random id per run (held elsewhere:
+    `migration_lock`). It then reads the guard again, creates default, and releases the lock whatever happened. A
+    failed release is reported (`lock_released: false`) and does not hide a create.
+
+  It writes a JSON report on every outcome, the checkout's commit included. The exit codes are M1's: 0 done or would
+  be, 1 refused, 2 an error. Its tests are in `lambda/shared/test/test_migrate_copy_script.py`.
+- `voc-datalake/lambda/shared/platform_workspaces.py` `create_default`. It writes, in one transaction of
+  conditional puts whose token is default's id (the same `_write_creation` as a workspace's create):
+  - the slug guard (a 409 when the slug is taken, nothing written);
+  - `META` and the listing row, both `migrating`, with the backdated `created_at`;
+  - the audit row `workspace_created` (actor `migration`).
+
+  The operator is never on default's rows, because a workspace's export copies its `META` and audit rows whole. The
+  step's report names who ran a create (`operator`, in S0's `applied_by` form).
+
+  No member and no plugin are written.
+
+### Changed
+
+- `scripts/workspaces/migrate_default.py`, M1's dry run:
+  - **Precondition 4 passes while the migration's own default holds the slug** (`is_migrations_default`: status
+    `migrating`, created by `migration`; a workspace an admin made never is). Its detail says so. Run alone after
+    `create-default`, M1 still judges the rest rather than refusing.
+  - `main`'s wiring is now `read_deployment` and `wired_dry_run`, and its flags are `add_dry_run_arguments`. M2's
+    steps reuse all three. Its helpers `utc_now`, `write_report` and `error_report` are now public, unchanged.
+  - 7.318.00's commit review, its two nits:
+    - `stream_consumers_skip`'s pass detail now says what was probed: the consumers' rule
+      (`shared/migration_writes.py`) skips.
+    - The rule's main risk is named in docs/multi-workspace.md ("Writes"), not only in a docstring: an application
+      copy carrying `migrated_at`.
+
+## [7.332.00] - 2026-12-05
+
+The migration lock's two follow-ups (7.316.00's commit review, the lead's 05:45 line), before M2 holds the lock on a
+real deployment. The number is a working one (first written 7.335.00, which voc-mp-i had claimed): the lead sets it
+at landing.
+
+### Changed
+
+- **A waiting erasure is shown as waiting.** The settings API's erasure job view (`lambda/api/settings_handler.py`
+  `ERASURE_VIEW_FIELDS`) returns the job row's `waiting_for`, and both erasure panels (Administration's erasure by
+  author, source id, CSV row or email, and a source's whole-source erasure) show beside a running job that waits for
+  the migration lock: "Waiting while the move into the default workspace finishes a step. The erasure goes on by
+  itself." (`frontend/src/components/SourcesManager/erasureParts.tsx` `ErasureWaitingNote`, in the 9 locales). Before,
+  such a job read as plain `running` to every client for as long as it waited. A finished job, a job that does not
+  wait, or an unknown value shows nothing. Tested in `erasureParts.test.tsx` and `test_settings_classification.py`.
+- **A daily retention window skips at once.** One that cannot take the lock at its start tries it once
+  (`jobs/retention/migration_hold.py` `take(..., tries=1)`) and completes having run nothing, rather than sleeping
+  about 13 minutes of its invocation first, every day the lock is held. A window past its first invocation, and
+  every erasure, still waits as before. Tested in `test_migration_hold.py`: a starting window never sleeps (its sleep
+  fails the test).
+
 ## [7.331.00] - 2026-12-05
 
 Phase 3's switch, email intake per workspace, part 2 (E2; plumbing): **the email intake worker routes an email to the

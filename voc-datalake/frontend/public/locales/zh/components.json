@@ -831,7 +831,8 @@
     "notChecked_other": "有 {{count, number}} 个文档无法检查是否包含该地址（图片、不读取的类型或尚未提取的文本）。请手动检查：",
     "notCheckedMore_one": "只列出了前 {{count, number}} 个未检查的文档：作业中还有更多。请手动检查其余文档。",
     "notCheckedMore_other": "只列出了前 {{count, number}} 个未检查的文档：作业中还有更多。请手动检查其余文档。",
-    "lineageMadeLaterFailed": "之后的一次运行完成了此次运行欠下的沿袭标记；删除本身仍然失败：请查看其错误。"
+    "lineageMadeLaterFailed": "之后的一次运行完成了此次运行欠下的沿袭标记；删除本身仍然失败：请查看其错误。",
+    "waitingForMigration": "正在等待迁移到默认工作区完成一个步骤。删除会自动继续。"
   },
   "legalBasis": {
     "label": "法律依据",

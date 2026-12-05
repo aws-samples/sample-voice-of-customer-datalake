@@ -865,7 +865,8 @@
     "notCheckedMore_one": "Só o primeiro documento não verificado está listado: o trabalho tem mais. Verifique o resto à mão.",
     "notCheckedMore_many": "Só os primeiros {{count, number}} documentos não verificados estão listados: o trabalho tem mais. Verifique o resto à mão.",
     "notCheckedMore_other": "Só os primeiros {{count, number}} documentos não verificados estão listados: o trabalho tem mais. Verifique o resto à mão.",
-    "lineageMadeLaterFailed": "Uma execução posterior fez as marcas de linhagem que esta deixou pendentes; a eliminação em si continua com falha: veja o seu erro."
+    "lineageMadeLaterFailed": "Uma execução posterior fez as marcas de linhagem que esta deixou pendentes; a eliminação em si continua com falha: veja o seu erro.",
+    "waitingForMigration": "Aguardando enquanto a transferência para o espaço de trabalho padrão conclui uma etapa. A exclusão continua sozinha."
   },
   "legalBasis": {
     "label": "Base legal",

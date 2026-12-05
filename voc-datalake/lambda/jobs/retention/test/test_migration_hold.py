@@ -107,6 +107,16 @@ def test_a_finished_or_gone_job_row_is_never_marked_waiting(aws):
     assert aws['aggregates'].get_item(Key={'pk': ERASURE_JOB_PK, 'sk': 'er_00000000ffff'}).get('Item') is None
 
 
+def test_tries_are_held_to_one_at_least_and_max_tries_at_most():
+    with patch.object(migration_lock, 'take') as free:
+        assert migration_hold.take(MagicMock(), _run(), lambda: True, tries=0) == migration_hold.HELD
+    assert free.call_count == 1  # never skipped without a try
+    with patch.object(migration_lock, 'take', side_effect=migration_lock.MigrationLockHeld) as held:
+        assert migration_hold.take(MagicMock(), _run(), lambda: True, sleep=lambda _s: None,
+                                   tries=migration_hold.MAX_TRIES + 5) == migration_hold.LOCKED_OUT
+    assert held.call_count == migration_hold.MAX_TRIES  # never past the cap
+
+
 def test_the_wait_ends_after_its_tries_even_when_the_clock_never_runs_out():
     slept: list[float] = []
     with patch.object(migration_lock, 'take', side_effect=migration_lock.MigrationLockHeld) as take:
@@ -231,11 +241,11 @@ def test_a_daily_window_that_cannot_take_the_lock_is_skipped_never_queued(aws, w
     from jobs.retention import runs
 
     _held_by_the_migration(aws)
-    with patch.object(migration_hold, 'MAX_TRIES', 1), \
+    with patch.object(migration_hold.time, 'sleep', side_effect=AssertionError('a starting window slept')), \
             patch.object(handler, '_retention_setup', return_value=lambda _store: MagicMock()), \
             patch.object(handler, '_walk_phases') as walk:
         result = handler.handle_event({'mode': 'retention'}, worker_context)
-    assert result['status'] == 'completed'
+    assert result['status'] == 'completed'  # one try, no sleep: skipped at once
     walk.assert_not_called()
     invoke_mock.assert_not_called()
     audits = aws['aggregates'].query(KeyConditionExpression=Key('pk').eq(runs.AUDIT_PK))['Items']

@@ -11,9 +11,9 @@ unchanged (its event, phase and cursor as they came); its job stays ``running``,
 hand-over is counted apart from the run's generations (``lock_waits``, never against ``MAX_GENERATIONS``), up to
 handler.py's ``MAX_LOCK_WAITS`` (2000 of about 13 minutes: at least 17 days), past which the run fails, named
 (``WaitedTooLong``, its row saying what to do). A waiting invocation sleeps in the Lambda (pay per use: billed
-while it waits, nothing when no run waits). A daily retention window that cannot take the lock in its first
-invocation waits no further: it completes having run nothing (``skipped: migration_lock`` on its audit row), since the
-next day's run covers the same windows; only an erasure, which nothing starts again, keeps waiting.
+while it waits, nothing when no run waits). A daily retention window starting (its first invocation) makes a single
+try and no sleep: held, it completes having run nothing (``skipped: migration_lock`` on its audit row), since the next
+day's run covers the same windows; only an erasure, which nothing starts again, keeps waiting.
 """
 from __future__ import annotations
 
@@ -66,19 +66,21 @@ LOCKED_OUT: Final = 'locked_out'
 
 
 def take(table: Any, run: dict[str, Any], time_left: Callable[[], bool], *,
-         sleep: Callable[[float], None] | None = None,
+         sleep: Callable[[float], None] | None = None, tries: int = MAX_TRIES,
          now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> str:
     """Take the lock for the run, waiting while another holder has it: ``HELD`` taken at once (or for a run that does
     not hold it), ``HELD_AFTER_WAIT`` taken after a wait with time left (the caller checks its job again first),
     ``HELD_LATE`` taken after a wait with too little of the invocation left, ``LOCKED_OUT`` when another holder still
-    has it. An AWS error raises (the run fails as for any other read)."""
+    has it. At most ``tries`` tries (``MAX_TRIES``; a daily window starting asks one: it skips rather than waits). An
+    AWS error raises (the run fails as for any other read)."""
     if not holds(run):
         return HELD
-    for attempt in range(MAX_TRIES):
+    tries = max(1, min(tries, MAX_TRIES))
+    for attempt in range(tries):
         try:
             migration_lock.take(table, holder_id(run), now())
         except migration_lock.MigrationLockHeld:
-            if attempt == MAX_TRIES - 1 or not time_left():
+            if attempt == tries - 1 or not time_left():
                 break
             (sleep or time.sleep)(WAIT_SECONDS)
         else:
@@ -88,7 +90,7 @@ def take(table: Any, run: dict[str, Any], time_left: Callable[[], bool], *,
             if attempt == 0:
                 return HELD
             return HELD_AFTER_WAIT if time_left() else HELD_LATE
-    logger.info('The migration lock is held: handing over to try again', extra={'mode': run.get('mode')})
+    logger.info('The migration lock is held by another holder', extra={'mode': run.get('mode'), 'tries': tries})
     return LOCKED_OUT
 
 

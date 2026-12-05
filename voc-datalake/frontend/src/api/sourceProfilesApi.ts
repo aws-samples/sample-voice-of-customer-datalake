@@ -335,6 +335,9 @@ const ErasureJobSchema = z.object({
    * responses, exports, Radar reviews, (by email) board requests, memberships, projects, participants, the agents'
    * memory and the prioritization ballots, (whole source) the raw folder, then the lineage marks. */
   phase: z.enum(ERASURE_PHASES).optional().catch(undefined),
+  /** 7.332.00: a running job waiting for the migration into the default workspace to finish a step
+   *  (lambda/jobs/retention/runs.py `note_waiting`); any other value reads as not waiting. */
+  waiting_for: z.enum(['migration_lock']).optional().catch(undefined),
 })
 
 export type ErasureJob = z.infer<typeof ErasureJobSchema>

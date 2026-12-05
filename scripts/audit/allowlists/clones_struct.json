@@ -119,15 +119,6 @@
     },
     {
       "files": [
-        "voc-datalake/scripts/conversations/backfill_conversants.py",
-        "voc-datalake/scripts/projects/backfill_review_registries.py",
-        "voc-datalake/scripts/workspaces/migrate_default.py"
-      ],
-      "name": "parse_args",
-      "reason": "each operator script's own command line: a parser and its add_argument calls, each script's flags and help differing (a dry run unless --apply; the stack, prefix, table, report, page cap, wait); a shared parser would couple scripts with nothing else in common"
-    },
-    {
-      "files": [
         "voc-datalake/lambda/custom_resources/retention_defaults_born.py",
         "voc-datalake/lambda/shared/retention_defaults.py"
       ],

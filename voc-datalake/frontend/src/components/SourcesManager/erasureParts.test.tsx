@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
-import { ErasureJobDetails, ErasureStatusBadge, ErasureWorkspaceItems } from './erasureParts'
+import { ErasureJobDetails, ErasureStatusBadge, ErasureWaitingNote, ErasureWorkspaceItems } from './erasureParts'
 import { normalizeErasureJob } from '../../api/sourceProfilesApi'
 import type { ErasureJob } from '../../api/sourceProfilesApi'
 import { jobReport } from './erasureOutcome'
@@ -22,6 +22,24 @@ function jobWith(extra: Record<string, unknown>) {
   if (job === null) throw new Error('fixture job did not normalize')
   return job
 }
+
+describe('ErasureWaitingNote', () => {
+  const waiting = 'Waiting while the move into the default workspace finishes a step. The erasure goes on by itself.'
+
+  it('says a running job waits for the migration, so it never reads as stopped', () => {
+    render(<ErasureWaitingNote job={jobWith({ status: 'running', waiting_for: 'migration_lock' })} />)
+    expect(screen.getByText(waiting)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['a running job that does not wait', { status: 'running' }],
+    ['a finished job whose row still names the lock', { status: 'completed', waiting_for: 'migration_lock' }],
+    ['an unknown wait', { status: 'running', waiting_for: 'something_else' }],
+  ])('says nothing for %s', (_case, extra) => {
+    const { container } = render(<ErasureWaitingNote job={jobWith(extra)} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+})
 
 describe('ErasureJobDetails', () => {
   it('shows the board requests and +1s an erasure by email de-identified', () => {

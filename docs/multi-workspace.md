@@ -1862,6 +1862,25 @@ may change in the slice that builds them, which says so.
   under the item's own scope's raw root (`shared/retention.py` `whole_upload_key`): a URI left at `raw/…` on a
   default item would be listed as an unknown copy by every erasure, and a whole file moved without the URI would no
   longer be found as that item's file.
+  **Built so far.** M2a (7.318.00): the stream consumers skip the migration's own writes. M2b (7.333.00), the
+  first step, `scripts/workspaces/migrate_copy.py create-default` (dry by default, `--apply` writes):
+  1. It reads the `default` slug's guard. A workspace the migration made (`migrating`, `created_by` `migration`) is
+     the step's own and is reused; any other holder refuses (`default_taken`).
+  2. It runs M1 in its own process and refuses unless M1 is ready (`dry_run_refused`, the failed checks named).
+     Since 7.333.00, M1's precondition 4 passes while the migration's own default holds the slug
+     (`is_migrations_default`), so M1 run alone after this step still judges the rest.
+  3. It backdates `created_at` (precondition 8's note; `first_day_unknown` refuses).
+  4. With `--apply`, it takes the migration lock as `migration-m2-<run>`, a random id per run (held elsewhere:
+     `migration_lock`). Under the lock it reads the guard again, creates default in one transaction, and releases
+     the lock whatever happened. A release that fails is reported (`lock_released: false`) and the outcome stands;
+     the lock frees itself once stale. The transaction (`shared/platform_workspaces.py` `create_default`) writes the
+     slug guard, `META` and the listing row (both `migrating`), and the audit row `workspace_created` (actor
+     `migration`). No member and no plugin are written. Default's rows name `migration` as creator and actor, never
+     the operator: a workspace's export copies its `META` and audit rows whole, and the operator's account is the
+     deployment's. Who ran a create is in the step's report (`operator`, S0's `applied_by` form).
+
+  The JSON report goes under `~/voc-migrate-reports/`, as M1's does. Its tests are in
+  `lambda/shared/test/test_migrate_copy_script.py`. Next: the member pass (M2c), then the families one by one.
 - **M3, the cut-over.** Freezes the deployment's writes, copies what changed since M2 (the delta), verifies every
   family again, then sets the mark with one conditional write, writes the routes while default is still read-only,
   and only then opens its writes ([below](#the-cut-over-mark)). From then on the seam
@@ -1908,10 +1927,11 @@ may change in the slice that builds them, which says so.
    (`jobs/retention/migration_hold.py`), before its first phase in every invocation, renews it at each hand-over and
    releases it at its finish, completed or failed. While another holder has it, the run tries again every 30
    seconds, at most 26 times and only while the invocation has time left, then hands over unchanged: its job stays
-   `running` (`progress_at` moved, a `waiting_for` note on its row), and the wait is counted apart from its
-   generations, up to 2000 waits (at least 17 days), past which it fails, named, saying what to do. A daily
-   retention window waits only its first invocation, then completes having run nothing (`skipped: migration_lock` on
-   its audit row): the next day's run covers the same windows. Two runs of the deployment's scope now run one after
+   `running` (`progress_at` moved, a `waiting_for` note on its row, which the erasure panels show since 7.332.00),
+   and the wait is counted apart from its generations, up to 2000 waits (at least 17 days), past which it fails,
+   named, saying what to do. A daily retention window tries the lock once at its start (since 7.332.00, with no sleep
+   first) and, held, completes having run nothing (`skipped: migration_lock` on its audit row): the next day's run
+   covers the same windows. Two runs of the deployment's scope now run one after
    the other. A workspace's own erasure neither takes
    nor waits for it (it walks that workspace only). M1 refuses while the lock is held (`migration_lock`, naming the
    kind of holder, never its id). M2's and M3's own takes come with them; memory's retention window
@@ -1936,6 +1956,26 @@ may change in the slice that builds them, which says so.
    from the day before its `META`'s `created_at` (`jobs/retention/item_walk.py`, `shared/reprocess_slices.py`), so
    once default is open, its admins' erasure would miss every copied item processed before default was created: M2
    backdates default's `created_at` to the deployment's first item, or the walk starts at the copy's first day.
+   **Chosen (M2b, 7.333.00): backdated.** Default's `META` and listing row carry, as `created_at`, the feedback
+   table's creation time (`DescribeTable`): no processed day of the deployment's is older, so the walk, which starts
+   the day before, reaches every copied item, with nothing in the erasure or the reprocess changed. A table restored
+   from a backup (`RestoreSummary`) can hold days older than itself: the step refuses there (`first_day_unknown`),
+   for the operator to decide. The slug guard and the audit row keep the time default was made. Memory's window
+   stays a gap for M2's memory family.
+   - **What it assumes, and the copy's rule for it:** every item reached the table through the processor, which
+     stamps the day it processed it. A table filled by an import from S3, or by a script that kept older days, is
+     not detected by the step. So M2's feedback copy must refuse an item whose day partition is before default's
+     first walk day (`first_walk_day` of its `created_at`), by name. That costs no extra read.
+   - **The listing walk:** a deployment erasure's walk of the listing re-reads only the rows created after it began
+     (`jobs/retention/workspaces.py`), and default's backdated row is not one of them. It is never missed for
+     another reason: every such erasure holds the migration lock from its first step to its last
+     (`jobs/retention/migration_hold.py`), and the step creates default under that lock.
+   - **The cost:** each day walk of default (an erasure that names it, a category reprocess) is one Query per day
+     since the feedback table was made.
+   - **For the platform console (follow-up, before M2 runs on a deployment):**
+     - the status badge shows `migrating` untranslated;
+     - Enter is offered for a workspace nobody may enter;
+     - the backdated `created_at` is shown as when default was made.
 9. **The retention windows' platform home is built** (M0c, below; built in 7.133.00) and its upgrade step has run
    (the platform row's `state` is `stripped`), and is a precondition of S12a too.
 
@@ -2283,6 +2323,9 @@ link's id.
   out of a joint run, counted (`AggregatorMigrationWritesSkipped`); the agents' new-review triggers read on a
   schedule, not from the stream. M1 judges it from the checkout (`stream_consumers_skip`, declared in 7.317.00: the
   rule run on stand-in records), and a test holds the marker to that one module and the stream to that one consumer.
+  **The rule's main risk** is an application's copy of an item to a new key that keeps `migrated_at`. Its INSERT
+  carries a `migrated_at` with no old image, so the aggregator reads it as the migration's and skips it: a real write
+  never counted, and nothing reports it. Hence the first of the two rules that follow.
   **Two rules for later slices:** an application that copies a feedback item whole to a new key (a share between
   workspaces, phase 5) must drop `migrated_at` from the copy, or the aggregator skips it; and since a skipped
   record moves no `data_version`, M3 must bump default's (`WS#{d}#METRIC#meta`) when writes open, after the

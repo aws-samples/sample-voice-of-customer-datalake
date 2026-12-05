@@ -21862,6 +21862,208 @@
         "reviewed_at": null
       },
       "uncertain": "the words \"plumbing\" suggest plumbing: a reviewed decision lets it stand"
+    },
+    {
+      "id": "7.332.00",
+      "aliases": [
+        "7.332.0"
+      ],
+      "title": "The migration lock's two follow-ups (7.316.00's commit review, the lead's 05:45 line), before M2 holds the lock on a real deployment.",
+      "source": {
+        "changelog": "7.332.00",
+        "doc": null
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_a_daily_window_that_cannot_take_the_lock_is_skipped_never_queued",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8a69b18cd4917f6ea306a9a97b3b0114e112ad6393874f87470351a532837507",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/jobs/retention/test/test_migration_hold.py::test_tries_are_held_to_one_at_least_and_max_tries_at_most",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "8a69b18cd4917f6ea306a9a97b3b0114e112ad6393874f87470351a532837507",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_settings_classification.py::TestErasure::test_the_job_view_says_when_a_job_waits_for_the_migration",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "417547c0323ea39d5283ccd0ee4199b04d2f4f6950cf780d5d4f02a1a04609bf",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "frontend",
+          "file": "voc-datalake/frontend/src/components/SourcesManager/erasureParts.test.tsx",
+          "name": "ErasureWaitingNote > says a running job waits for the migration, so it never reads as stopped",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "5508aa2a7e210df02d142c6a713d81a420c333d432b660b8b4e738cc29e5f6bf",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "A waiting erasure exists only while the migration lock is held by another holder, and nothing on any deployed stack holds it until the migration's M2, an operator step; the note's component, the view field and the window's single try are covered by unit tests against the real code paths.",
+        "proposed_by": "voc-mp-d/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
+    },
+    {
+      "id": "7.333.00",
+      "aliases": [
+        "7.333.0"
+      ],
+      "title": "Slice 3h-M2b of the migration into default (docs/multi-workspace.md, \"M2, the copy\"): the copy's first step creates default as migrating, by an operator script, under the migration lock.",
+      "source": {
+        "changelog": "7.333.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "feature",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_an_applied_step_creates_default_under_the_lock_and_releases_it",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "18991bcda38e091ade8f1ee461b8a6680a6595e001ac222c898af7136f794cfb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_a_slug_held_by_any_other_workspace_refuses_before_the_dry_run",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "18991bcda38e091ade8f1ee461b8a6680a6595e001ac222c898af7136f794cfb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_the_migrations_own_default_is_reused_after_the_dry_run",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "18991bcda38e091ade8f1ee461b8a6680a6595e001ac222c898af7136f794cfb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_a_dry_run_that_is_not_ready_refuses_naming_its_failed_checks",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "18991bcda38e091ade8f1ee461b8a6680a6595e001ac222c898af7136f794cfb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_the_slug_is_read_again_under_the_lock",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "18991bcda38e091ade8f1ee461b8a6680a6595e001ac222c898af7136f794cfb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_a_create_that_loses_the_slug_refuses_and_any_failure_still_releases_the_lock",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "18991bcda38e091ade8f1ee461b8a6680a6595e001ac222c898af7136f794cfb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_first_item_time_is_the_tables_creation_unless_it_was_restored",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "18991bcda38e091ade8f1ee461b8a6680a6595e001ac222c898af7136f794cfb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_create_default_writes_its_four_rows_migrating_backdated_and_no_member",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "18991bcda38e091ade8f1ee461b8a6680a6595e001ac222c898af7136f794cfb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_the_create_is_one_token_bound_transaction_of_new_keys_the_guard_first",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "18991bcda38e091ade8f1ee461b8a6680a6595e001ac222c898af7136f794cfb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_copy_script.py::test_the_store_creates_default_once_then_reuses_it_and_frees_the_lock",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "18991bcda38e091ade8f1ee461b8a6680a6595e001ac222c898af7136f794cfb",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_only_the_migrations_own_default_holds_the_slug_with_m1_passing[the-migrations-own]",
+          "written_by": "voc-mp-d/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f3c9496dbe9698a2b9fce52efecc438efbd144fd5fa4a69c3c71c6871037c012",
+          "verdict": null,
+          "rejections": [],
+          "replaced_by": "voc-mp-d/author",
+          "replaces": "voc-datalake/lambda/shared/test/test_migrate_default_script.py::test_only_the_migrations_own_default_holds_the_slug_with_m1_passing[<case>]"
+        }
+      ],
+      "e2e": [],
+      "exemption": {
+        "layer": "e2e",
+        "kind": "no-user-flow",
+        "reason": "create-default is an operator script run from a checkout against a deployment (no route, no page, no user flow); M1 refuses on every deployed stack today (its declared blockers), so it cannot apply there; its decision, its store against moto and main are covered by unit tests on the real code paths.",
+        "proposed_by": "voc-mp-d/author",
+        "reviewed_by": null,
+        "reviewed_at": null
+      }
     }
   ]
 }

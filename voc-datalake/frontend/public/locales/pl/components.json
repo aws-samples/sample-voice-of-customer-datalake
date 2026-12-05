@@ -899,7 +899,8 @@
     "notCheckedMore_few": "Wymieniono tylko pierwsze {{count, number}} niesprawdzone dokumenty: zadanie zawiera więcej. Resztę sprawdź ręcznie.",
     "notCheckedMore_many": "Wymieniono tylko pierwszych {{count, number}} niesprawdzonych dokumentów: zadanie zawiera więcej. Resztę sprawdź ręcznie.",
     "notCheckedMore_other": "Wymieniono tylko pierwsze {{count, number}} niesprawdzonego dokumentu: zadanie zawiera więcej. Resztę sprawdź ręcznie.",
-    "lineageMadeLaterFailed": "Późniejsze uruchomienie wykonało oznaczenia pochodzenia zaległe po tym uruchomieniu; samo usunięcie nadal się nie powiodło: zobacz jego błąd."
+    "lineageMadeLaterFailed": "Późniejsze uruchomienie wykonało oznaczenia pochodzenia zaległe po tym uruchomieniu; samo usunięcie nadal się nie powiodło: zobacz jego błąd.",
+    "waitingForMigration": "Oczekiwanie, aż przenoszenie do domyślnego obszaru roboczego zakończy etap. Usuwanie wznowi się samo."
   },
   "legalBasis": {
     "label": "Podstawa prawna",

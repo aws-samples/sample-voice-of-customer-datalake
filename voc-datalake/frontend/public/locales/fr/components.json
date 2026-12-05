@@ -865,7 +865,8 @@
     "notCheckedMore_one": "Seul le premier document non vérifié est listé : la tâche en a d'autres. Vérifiez le reste à la main.",
     "notCheckedMore_many": "Seuls les {{count, number}} premiers documents non vérifiés sont listés : la tâche en a d'autres. Vérifiez le reste à la main.",
     "notCheckedMore_other": "Seuls les {{count, number}} premiers documents non vérifiés sont listés : la tâche en a d'autres. Vérifiez le reste à la main.",
-    "lineageMadeLaterFailed": "Une exécution ultérieure a posé les marques de lignage que celle-ci devait ; l'effacement lui-même a échoué : voyez son erreur."
+    "lineageMadeLaterFailed": "Une exécution ultérieure a posé les marques de lignage que celle-ci devait ; l'effacement lui-même a échoué : voyez son erreur.",
+    "waitingForMigration": "En attente pendant que le transfert vers l'espace de travail par défaut termine une étape. L'effacement reprend de lui-même."
   },
   "legalBasis": {
     "label": "Base légale",

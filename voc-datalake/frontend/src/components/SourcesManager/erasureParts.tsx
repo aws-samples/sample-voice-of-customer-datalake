@@ -69,6 +69,14 @@ export function ErasureStartError({ text }: Readonly<{ text: string }>) {
   )
 }
 
+/** A running job waiting for the migration into the default workspace to finish a step (its row's `waiting_for`):
+ *  said beside its progress, so it never reads as a job that stopped. Nothing for any other job. */
+export function ErasureWaitingNote({ job }: Readonly<{ job: ErasureJob }>) {
+  const { t } = useTranslation('components')
+  if (job.status !== 'running' || job.waiting_for !== 'migration_lock') return null
+  return <span className="text-muted">{t('erasure.waitingForMigration')}</span>
+}
+
 /** How many of a job's deleted reviews were a workspace's (shown beside the deleted-reviews count; none: nothing). */
 export function ErasureWorkspaceItems({ job }: Readonly<{ job: ErasureJob }>) {
   const { t } = useTranslation('components', { keyPrefix: 'erasure' })

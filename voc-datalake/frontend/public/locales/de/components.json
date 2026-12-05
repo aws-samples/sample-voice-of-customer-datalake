@@ -831,7 +831,8 @@
     "notChecked_other": "{{count, number}} Dokumente konnten nicht auf die Adresse geprüft werden (ein Bild, ein nicht gelesener Typ oder noch nicht extrahierter Text). Prüfe sie von Hand:",
     "notCheckedMore_one": "Nur das erste nicht geprüfte Dokument ist aufgeführt: der Auftrag enthält mehr. Prüfe den Rest von Hand.",
     "notCheckedMore_other": "Nur die ersten {{count, number}} nicht geprüften Dokumente sind aufgeführt: der Auftrag enthält mehr. Prüfe den Rest von Hand.",
-    "lineageMadeLaterFailed": "Ein späterer Lauf hat die Herkunftsmarkierungen gesetzt, die dieser Lauf schuldete; die Löschung selbst ist trotzdem fehlgeschlagen: siehe ihren Fehler."
+    "lineageMadeLaterFailed": "Ein späterer Lauf hat die Herkunftsmarkierungen gesetzt, die dieser Lauf schuldete; die Löschung selbst ist trotzdem fehlgeschlagen: siehe ihren Fehler.",
+    "waitingForMigration": "Wartet, während die Übertragung in den Standard-Arbeitsbereich einen Schritt abschließt. Die Löschung läuft danach von selbst weiter."
   },
   "legalBasis": {
     "label": "Rechtsgrundlage",

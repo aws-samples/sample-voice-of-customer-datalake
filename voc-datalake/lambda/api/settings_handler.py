@@ -2664,6 +2664,9 @@ MAX_LISTED_ERASURE_JOBS = 20
 ERASURE_VIEW_FIELDS = (
     'job_id', 'status', 'field', 'source', 'value_hash', 'legal_basis', 'deleted_items', 'deleted_objects',
     'started_by', 'created_at', 'finished_at', 'error', 'phase', 'progress_at',
+    # 7.332.00: a running job waiting for the migration lock (`migration_lock`, on the row since 7.316.00:
+    # jobs/retention/runs.py `note_waiting`).
+    'waiting_for',
     # The one workspace a job erases in (shared/erasure_scope.py), on its row only when it names one.
     'workspace_id',
     # 7.48.00 (3g-d): whether the deployment's erasure by email without a source walked the deployment's own projects,

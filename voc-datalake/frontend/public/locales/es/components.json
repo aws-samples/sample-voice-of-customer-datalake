@@ -865,7 +865,8 @@
     "notCheckedMore_one": "Solo se muestra el primer documento no revisado: el trabajo tiene más. Revisa el resto a mano.",
     "notCheckedMore_many": "Solo se muestran los primeros {{count, number}} documentos no revisados: el trabajo tiene más. Revisa el resto a mano.",
     "notCheckedMore_other": "Solo se muestran los primeros {{count, number}} documentos no revisados: el trabajo tiene más. Revisa el resto a mano.",
-    "lineageMadeLaterFailed": "Una ejecución posterior hizo las marcas de linaje que esta dejó pendientes; la eliminación en sí sigue fallida: consulta su error."
+    "lineageMadeLaterFailed": "Una ejecución posterior hizo las marcas de linaje que esta dejó pendientes; la eliminación en sí sigue fallida: consulta su error.",
+    "waitingForMigration": "En espera mientras el traslado al espacio de trabajo predeterminado termina un paso. El borrado continúa por sí solo."
   },
   "legalBasis": {
     "label": "Base legal",

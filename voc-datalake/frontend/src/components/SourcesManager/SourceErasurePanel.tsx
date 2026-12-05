@@ -26,7 +26,7 @@ import type { ErasureJob, SourceProfile } from '../../api/sourceProfilesApi'
 import type { SourcesStatus } from '../../api/sourcesStatusSchema'
 import { sourceLabel } from '../../utils/displayLabels'
 import DeleteSourceDataDialog from './DeleteSourceDataDialog'
-import { ErasureJobDetails, ErasureSection, ErasureStartError, ErasureStatusBadge } from './erasureParts'
+import { ErasureJobDetails, ErasureSection, ErasureStartError, ErasureStatusBadge, ErasureWaitingNote } from './erasureParts'
 import { errorReason, useErasableSources, useErasureJobs, useStartErasure } from './useErasureJobs'
 import { jobReport } from './erasureOutcome'
 
@@ -71,6 +71,7 @@ function JobProgress({ job, jobs }: Readonly<{ job: ErasureJob; jobs: readonly E
           items: job.deleted_items, objects: job.deleted_objects,
           rows: job.phase === 'members' ? job.member_rows_deidentified : job.board_items_deidentified,
         })}</span>
+        <ErasureWaitingNote job={job} />
         {job.error !== undefined && <span className="text-danger">{job.error}</span>}
       </p>
       <ErasureJobDetails job={job} report={report} />
