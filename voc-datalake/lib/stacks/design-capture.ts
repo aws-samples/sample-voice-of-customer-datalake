@@ -38,10 +38,13 @@ import { BROWSER_STREAM_SUPPRESSION, managedBrowserStatements } from './ingestio
 /** The aggregates partitions the worker reads (shared/company_context.py, shared/model_config.py). */
 export const DESIGN_SYSTEM_PARTITION = 'SETTINGS#design_system';
 export const MODEL_SETTINGS_PARTITION = 'SETTINGS#model';
+/** A logo preview's and a reference's icon folder's names in a design prefix (the deployment's or a workspace's). */
+export const LOGO_PREVIEW_NAME = 'logo_preview_';
+export const DESIGN_ICONS_NAME = 'icons_';
 /** Where a logo candidate's preview is stored (shared/extracted_design.py LOGO_PREVIEW_PREFIX), its sanitised SVG too. */
-export const LOGO_PREVIEW_PREFIX = 'company-context/design/logo_preview_';
+export const LOGO_PREVIEW_PREFIX = `company-context/design/${LOGO_PREVIEW_NAME}`;
 /** Where a website reference's copied icons are stored (shared/extracted_design.py ICONS_PREFIX). */
-export const DESIGN_ICONS_PREFIX = 'company-context/design/icons_';
+export const DESIGN_ICONS_PREFIX = `company-context/design/${DESIGN_ICONS_NAME}`;
 /** One page and one vision call; the browser session itself is capped at 120 s in the worker. */
 export const DESIGN_CAPTURE_TIMEOUT = cdk.Duration.minutes(5);
 export const DESIGN_CAPTURE_MEMORY_MB = 512;

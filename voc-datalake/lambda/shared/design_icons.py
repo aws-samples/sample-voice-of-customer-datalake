@@ -250,9 +250,9 @@ def store_icons(icons: Sequence[FetchedIcon], ref_id: str, s3: Any, bucket: str,
     return [entry for entry in entries if entry is not None]
 
 
-def stored_icon_keys(s3: Any, bucket: str, ref_id: str) -> list[str]:
-    """Every object under a deployment reference's icon folder (orphans of earlier reads too), for the archive's
-    delete.
+def stored_icon_keys(s3: Any, bucket: str, ref_id: str, *, workspace: WorkspaceScope | None) -> list[str]:
+    """Every object under a reference's icon folder in its scope (a workspace's under ``ws/{ws}/``; orphans of
+    earlier reads too), for the archive's delete.
 
     ONE ``ListObjectsV2`` page (≤ 1,000 keys; a read stores ≤ 12). ``design_logo.LogoPreviewDeleteError``
     when S3 refuses, so the archive answers 503 and can be repeated.
@@ -260,7 +260,7 @@ def stored_icon_keys(s3: Any, bucket: str, ref_id: str) -> list[str]:
     if not bucket or not design_logo.REF_ID_RE.fullmatch(ref_id):
         return []
     try:
-        answer = s3.list_objects_v2(Bucket=bucket, Prefix=f'{icons_prefix(None)}{ref_id}/',
+        answer = s3.list_objects_v2(Bucket=bucket, Prefix=f'{icons_prefix(workspace)}{ref_id}/',
                                     MaxKeys=design_logo.MAX_DELETE_KEYS)
     except (BotoCoreError, ClientError) as exc:
         logger.warning(f'Icons not listed: {type(exc).__name__}')

@@ -214,29 +214,31 @@ def read_rendered_preview(s3: Any, bucket: str, key: object, *, workspace: Works
     return body
 
 
-def preview_keys(ref_id: str) -> list[str]:
-    """Every key a deployment reference's logo preview can have (one per stored type, and the sanitised SVG), [] for a
-    malformed id (a workspace's copies are not deleted by the settings API yet: api/settings_handler.py archive)."""
+def preview_keys(ref_id: str, *, workspace: WorkspaceScope | None) -> list[str]:
+    """Every key a reference's logo preview can have in its scope (one per stored type, and the sanitised SVG), [] for
+    a malformed id."""
     if not REF_ID_RE.fullmatch(ref_id):
         return []
-    return [*(preview_key(ref_id, content_type, workspace=None) for content_type in LOGO_EXTENSIONS),
-            svg_preview_key(ref_id, workspace=None)]
+    return [*(preview_key(ref_id, content_type, workspace=workspace) for content_type in LOGO_EXTENSIONS),
+            svg_preview_key(ref_id, workspace=workspace)]
 
 
 class LogoPreviewDeleteError(RuntimeError):
     """S3 did not delete every preview object of a reference (the key count is logged, never the keys)."""
 
 
-def delete_previews(s3: Any, bucket: str, ref_id: str, extra_keys: Sequence[str] = ()) -> int:
-    """Delete a deployment reference's logo preview objects (``logo_preview_<ref id>.png|jpg|webp|svg``) and
-    ``extra_keys`` (its copied icons, ``shared.design_icons.stored_icon_keys``) → keys asked for.
+def delete_previews(s3: Any, bucket: str, ref_id: str, extra_keys: Sequence[str] = (), *,
+                    workspace: WorkspaceScope | None) -> int:
+    """Delete a reference's logo preview objects in its scope (``logo_preview_<ref id>.png|jpg|webp|svg``, a
+    workspace's under ``ws/{ws}/``) and ``extra_keys`` (its copied icons, ``shared.design_icons.stored_icon_keys``,
+    listed in the same scope) → keys asked for.
 
     Every version and delete marker of each key goes (``shared.s3_versions``, at most 1,000 keys): a key
     that does not exist has nothing to list, so the call is idempotent and safe to repeat.
     LogoPreviewDeleteError when S3 refuses an entry or a call itself fails; nothing for an empty bucket
     name or a malformed id.
     """
-    own = preview_keys(ref_id)
+    own = preview_keys(ref_id, workspace=workspace)
     keys = [*own, *extra_keys][:MAX_DELETE_KEYS] if own else []
     if not bucket or not keys:
         return 0

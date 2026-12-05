@@ -132,19 +132,19 @@ class TestDeletePreviews:
     def test_every_preview_key_of_the_reference_is_deleted_and_nothing_else(self, s3):
         keep = ['company-context/design/logo_preview_ref_aaaaaaaaaaaa.png', f'company-context/design/{REF_ID}.png',
                 'company-context/design/logo_abcdefabcdef.png']
-        for key in [*design_logo.preview_keys(REF_ID)[:2], *keep]:
+        for key in [*design_logo.preview_keys(REF_ID, workspace=None)[:2], *keep]:
             s3.put_object(Bucket='raw', Key=key, Body=b'x')
-        assert design_logo.delete_previews(s3, 'raw', REF_ID) == 4
+        assert design_logo.delete_previews(s3, 'raw', REF_ID, workspace=None) == 4
         assert sorted(o['Key'] for o in s3.list_objects_v2(Bucket='raw')['Contents']) == sorted(keep)
 
     def test_deleting_again_is_not_an_error(self, s3):
-        assert design_logo.delete_previews(s3, 'raw', REF_ID) == 4
-        assert design_logo.delete_previews(s3, 'raw', REF_ID) == 4
+        assert design_logo.delete_previews(s3, 'raw', REF_ID, workspace=None) == 4
+        assert design_logo.delete_previews(s3, 'raw', REF_ID, workspace=None) == 4
 
     @pytest.mark.parametrize(('bucket', 'ref_id'), [('', REF_ID), ('raw', '../x'), ('raw', 'ref_1')])
     def test_no_bucket_or_a_malformed_id_deletes_nothing(self, bucket, ref_id):
         s3 = MagicMock()
-        assert design_logo.delete_previews(s3, bucket, ref_id) == 0
+        assert design_logo.delete_previews(s3, bucket, ref_id, workspace=None) == 0
         s3.delete_objects.assert_not_called()
 
     @pytest.mark.parametrize('answer', [
@@ -153,21 +153,21 @@ class TestDeletePreviews:
     ])
     def test_a_failed_or_partial_delete_raises(self, answer):
         s3 = MagicMock()
-        listed = [{'Key': key, 'VersionId': 'v1'} for key in design_logo.preview_keys(REF_ID)]
+        listed = [{'Key': key, 'VersionId': 'v1'} for key in design_logo.preview_keys(REF_ID, workspace=None)]
         s3.get_paginator.return_value.paginate.return_value = [{'Versions': listed}]
         if isinstance(answer, Exception):
             s3.delete_objects.side_effect = answer
         else:
             s3.delete_objects.return_value = answer
         with pytest.raises(design_logo.LogoPreviewDeleteError):
-            design_logo.delete_previews(s3, 'raw', REF_ID)
+            design_logo.delete_previews(s3, 'raw', REF_ID, workspace=None)
 
     def test_every_version_of_a_preview_goes(self, s3):
         s3.put_bucket_versioning(Bucket='raw', VersioningConfiguration={'Status': 'Enabled'})
-        key = design_logo.preview_keys(REF_ID)[0]
+        key = design_logo.preview_keys(REF_ID, workspace=None)[0]
         for body in (b'1', b'2'):
             s3.put_object(Bucket='raw', Key=key, Body=body)
-        design_logo.delete_previews(s3, 'raw', REF_ID)
+        design_logo.delete_previews(s3, 'raw', REF_ID, workspace=None)
         listing = s3.list_object_versions(Bucket='raw')
         assert listing.get('Versions', []) == []
         assert listing.get('DeleteMarkers', []) == []

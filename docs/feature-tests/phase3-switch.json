@@ -20751,6 +20751,55 @@
         "reviewed_by": "voc-eval2/1",
         "reviewed_at": "5a5dd5d5c"
       }
+    },
+    {
+      "id": "7.320.00",
+      "aliases": [
+        "7.320.0"
+      ],
+      "title": "Company context per workspace, part 2b, its first slice: a workspace's archive of a design reference deletes that reference's read copies under its own ws/{ws}/company-context/design/ (no behaviour c…",
+      "source": {
+        "changelog": "7.320.00",
+        "doc": null
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_archive_deletes_its_own_copies_only_and_records_it_in_the_workspace",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2669ecdd7213aef091e041a45d7da079eff41584b246d5341bd35a44c8c6d85f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_design_objects_workspace.py::test_a_workspaces_archive_whose_copies_s3_refuses_is_a_503_to_retry",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "2669ecdd7213aef091e041a45d7da079eff41584b246d5341bd35a44c8c6d85f",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/memory-agents-stack.test.ts",
+          "name": "memory + agents APIs (VocApiStack) > settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b)",
+          "written_by": "voc-mp-i/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "ba02340f0c0ed33110ffbbf938753d942d5ff9e0c925268c67df004fe88ea069",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

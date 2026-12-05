@@ -33,8 +33,8 @@ import { byCodeUnit } from '../utils/compare';
 import { itemAt } from '../test-support/guards';
 import { sourceStringConstant } from '../test-support/cross-language-invariants';
 import { CONVERSATIONS_BY_KIND_INDEX } from './memory-workers';
-import { WORKSPACE_MEMORY_IMPORTS_PREFIX } from './core-buckets';
-import { SYNTH_TIMEOUT_MS } from '../test-support/synth-app';
+import { WORKSPACE_DESIGN_PREFIX, WORKSPACE_MEMORY_IMPORTS_PREFIX } from './core-buckets';
+import { SYNTH_TIMEOUT_MS, committedFeatureFlags } from '../test-support/synth-app';
 
 const ENV = { account: '111111111111', region: 'us-east-1' };
 
@@ -332,7 +332,7 @@ describe('agent runtime (VocProcessingStack)', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 
 function synthApi(): Template {
-  const app = new cdk.App({ context: { 'aws:cdk:bundling-stacks': [], skipFrontendBuildCheck: true } });
+  const app = new cdk.App({ context: { ...committedFeatureFlags(), 'aws:cdk:bundling-stacks': [], skipFrontendBuildCheck: true } });
   const deps = new cdk.Stack(app, 'TestDeps', { env: ENV });
   const table = indexedTableFactory(deps);
   const dependencies = apiStackDependencyProps(deps, ENV, table);
@@ -446,8 +446,18 @@ describe('memory + agents APIs (VocApiStack)', () => {
     expect(deletes.map((st) => st.actions)).toStrictEqual([
       ['s3:DeleteObject', 's3:DeleteObjectVersion', 's3:ListBucketVersions'],
     ]);
-    expect(itemAt(deletes, 0).resource).toContain('/company-context/design/logo_preview_*');
-    expect(itemAt(deletes, 0).resource).toContain('/company-context/design/icons_*');
+    expect(itemAt(deletes, 0).resource).toContain('"/company-context/design/logo_preview_*"');
+    expect(itemAt(deletes, 0).resource).toContain('"/company-context/design/icons_*"');
+  });
+
+  it("settings API: a workspace's archive deletes its own previews and icons only, each in one workspace (part 2b)", () => {
+    const [deletes] = statementsOfRole(template, 'SettingsLambdaRole')
+      .filter((st) => st.actions.some((a) => a.startsWith('s3:Delete')));
+    const workspaceDesign = `/${WORKSPACE_DESIGN_PREFIX}`;
+    expect(deletes?.resource).toContain(`"${workspaceDesign}logo_preview_*"`);
+    expect(deletes?.resource).toContain(`"${workspaceDesign}icons_*"`);
+    expect(deletes?.resource).not.toContain(`"${workspaceDesign}*"`);
+    expect(deletes?.resource).not.toContain('"/ws/*');
   });
 
   it('hands the stream assistant the memory and agents function names', () => {

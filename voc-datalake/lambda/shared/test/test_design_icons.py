@@ -173,14 +173,14 @@ class TestStore:
         for key in (f'company-context/design/icons_{REF_ID}/a.png', f'company-context/design/icons_{REF_ID}/old.ico',
                     'company-context/design/icons_ref_aaaaaaaaaaaa/a.png', 'company-context/design/logo_x.png'):
             s3.put_object(Bucket='raw', Key=key, Body=b'x')
-        assert sorted(di.stored_icon_keys(s3, 'raw', REF_ID)) == [
+        assert sorted(di.stored_icon_keys(s3, 'raw', REF_ID, workspace=None)) == [
             f'company-context/design/icons_{REF_ID}/a.png', f'company-context/design/icons_{REF_ID}/old.ico']
 
     def test_a_refused_listing_fails_the_archive_step_so_it_can_be_repeated(self):
         s3 = MagicMock()
         s3.list_objects_v2.side_effect = ClientError({'Error': {'Code': 'AccessDenied'}}, 'ListObjectsV2')
         with pytest.raises(LogoPreviewDeleteError):
-            di.stored_icon_keys(s3, 'raw', REF_ID)
+            di.stored_icon_keys(s3, 'raw', REF_ID, workspace=None)
 
 
 @pytest.mark.parametrize(('raw', 'expected'), [

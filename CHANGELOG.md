@@ -18,6 +18,73 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.320.00] - 2026-12-05
+
+Company context per workspace, part 2b, its first slice: a workspace's archive of a design reference deletes that
+reference's read copies under its own `ws/{ws}/company-context/design/` (no behaviour change with the projects' switch
+off). It also fixes the measure of the settings role's inline policy size, which read a policy no deploy produces.
+
+### Changed
+
+- **A workspace's archive deletes its reference's read copies** (`api/settings_handler.py`
+  `archive_design_reference_route`): the logo previews (`logo_preview_<ref id>.png|jpg|webp`, the sanitised `.svg`)
+  and the copied icons (`icons_<ref id>/`, listed once), every version, under the workspace's own prefix only. The
+  deployment's copies, and another workspace's, under the same reference id stay, as does the reference's upload
+  (keep-all). The delete is recorded in the workspace's audit (`AUDIT#WS#{ws}`, kind `design_reference_copies`, its
+  actor and the reference id), the deployment's in `AUDIT#delete` as before. An S3 refusal answers 503 with the
+  reference already archived and nothing recorded, and repeating the DELETE removes the copies. A workspace record
+  that cannot be written answers 500 after the delete (stricter than the deployment's, which logs and counts it), and
+  repeating the DELETE records it.
+  `shared/design_logo.py` `preview_keys` and `delete_previews`, and `shared/design_icons.py` `stored_icon_keys`,
+  take a required `workspace`.
+
+### Fixed
+
+- **The API stack's two policy-size checks measured policies no deploy produces**
+  (`lib/stacks/memory-agents-stack.test.ts` and `lib/stacks/api-stack-mcp.test.ts`'s "lambda role policies stay under
+  the IAM size limit"): their synths left out cdk.json's feature flags, so `@aws-cdk/aws-iam:minimizePolicies`, on in
+  every deploy, was off there and statements were counted unmerged. Both now synthesize with `committedFeatureFlags()`
+  (`lib/test-support/synth-app.ts`), as `lib/stacks/dlq-alarms.test.ts` does; the shared `apiTemplate()` of the shape
+  cases is unchanged. The limits are unchanged (70% of 10,240 characters). On 7.313.00 the settings role measures
+  6,190 merged, not 7,018 (7,357 in the second check's unmerged synth with this release's grant).
+
+### Upgrade notes
+
+- **Deploy:** the settings Lambda's role gains `s3:DeleteObject`, `s3:DeleteObjectVersion` and
+  `s3:ListBucketVersions` on `ws/{one id}/company-context/design/logo_preview_*` and `.../icons_*` of the raw bucket
+  (`WORKSPACE_DESIGN_PREFIX`, one workspace id per pattern, never `ws/*`), in its existing delete statement. The next
+  `cdk deploy` updates the policy in place. No stored data changes.
+- Do not turn the projects' switch on for people before the rest of part 2b and 3h-S7: in a workspace the
+  design-tool tokens and website and Figma references are still refused.
+
+### Tests
+
+- `lambda/api/test/test_design_objects_workspace.py`: part 2a's "a workspace's archive deletes no object" becomes
+  `test_a_workspaces_archive_deletes_its_own_copies_only_and_records_it_in_the_workspace`: A's previews, its SVG and
+  its icon go; the deployment's and B's copies of the same reference id, and A's upload, stay; one `AUDIT#WS#{A}` row,
+  none in B's or in `AUDIT#delete`. New:
+  `test_a_workspaces_archive_whose_copies_s3_refuses_is_a_503_to_retry`. Both are red on 7.313.00.
+- `lib/stacks/memory-agents-stack.test.ts`: new, the settings role's one delete statement names a workspace's
+  `logo_preview_*` and `icons_*` under one workspace id, never its whole design prefix or `ws/*` (red on 7.313.00).
+  The suite synthesizes with the committed feature flags.
+- `lib/stacks/api-stack-lambda-iam.test.ts`: the workspace design grant is read and put on the prefix, plus every
+  version's delete on the preview and icon keys only (two cases). `lib/stacks/core-buckets.test.ts` reads the two
+  prefix constants, now built from their names. `lib/app-exact-grants.test.ts`: the settings role's version deletes
+  name the two workspace globs beside the deployment's. `lib/nag-suppressions.test.ts` 158 -> 160 acknowledgements.
+- Signature updates: `test_design_svg_logo_handoff.py`, `test_design_icons.py` (`workspace=None`).
+  `test_design_objects_workspace.py`'s world gives each test its own `shared/tables.py` cache, so the voc-workspaces
+  table the archive opens is never left bound to an ended moto mock (it failed seven retention tests later in the
+  same process on the first run).
+
+### Tenet check
+
+- **D8 (each workspace is its own boundary)** advanced: a workspace's archive removes its own read copies and never
+  another scope's under the same id. **D4 (full audit and lineage)** held: the workspace's delete has its row in the
+  workspace's own audit, as the deployment's has in `AUDIT#delete`, and only the copies made at read time go (the
+  upload stays). **6 (build it as if it is already a service)** held: the grant names one workspace id per pattern.
+  1-5, 7, D1-D3 and D5-D7 untouched. **What it is not:** the design-tool tokens and website and Figma references in
+  a workspace come in the next slices of part 2b; no route, key or stored row changes outside the archive.
+
 ## [7.319.01] - 2026-12-05
 
 No change to the product: 7.311.00's docstrings, as its commit review asked.

@@ -149,7 +149,8 @@ const AUDIT_WRITERS: readonly { readonly table: keyof AuditRowTables; readonly r
   // lambda/shared/workspace_members.py remove_user_memberships; lib/stacks/api-engagement-lambdas.ts).
   { table: 'workspacesTable', rolePathSuffix: '/UsersLambdaRole', partitionKey: 'AUDIT#WS#*' },
   // A domain API acting in a workspace (the settings API first): a platform admin's entry (AUDIT#WS#<ws> only,
-  // lambda/shared/request_workspace.py), by the stack's one workspace-resolution policy, not by each role.
+  // lambda/shared/request_workspace.py) and the settings API's record of a reference's copies deleted there (7.320.00),
+  // by the stack's one workspace-resolution policy, not by each role.
   { table: 'workspacesTable', rolePathSuffix: `/${WORKSPACE_RESOLUTION_POLICY_ID}`, partitionKey: 'AUDIT#WS#*' },
   // The feedback forms (7.06.00): they attach that policy too, and also write voc-workspaces from their own policy
   // (a workspace form's FORM# lookup row, and its form_deleted audit row before the delete), so the role is named a

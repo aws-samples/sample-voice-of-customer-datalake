@@ -26,6 +26,7 @@ import {
   WORKSPACE_SILVER_HISTORY_PREFIX,
   WORKSPACE_MEMORY_IMPORTS_PREFIX,
 } from './core-buckets';
+import { DESIGN_ICONS_PREFIX, LOGO_PREVIEW_PREFIX } from './design-capture';
 import { synthCoreTemplate } from '../test-support/core-stack-fixture';
 import { itemAt } from '../test-support/guards';
 import { synthProcessingTemplate } from '../test-support/processing-stack-fixture';
@@ -467,6 +468,9 @@ describe('raw bucket prefixes in lib/stacks', () => {
     ['WORKSPACE_MEMORY_IMPORTS_PREFIX', WORKSPACE_MEMORY_IMPORTS_PREFIX],
     ['WORKSPACE_EXPORTS_PREFIX', WORKSPACE_EXPORTS_PREFIX],
     ['WORKSPACE_DESIGN_PREFIX', WORKSPACE_DESIGN_PREFIX],
+    // Built from their names in a design prefix (design-capture.ts, part 2b).
+    ['LOGO_PREVIEW_PREFIX', LOGO_PREVIEW_PREFIX],
+    ['DESIGN_ICONS_PREFIX', DESIGN_ICONS_PREFIX],
     // A utils/ constant the stacks import (7.69.00, voice-relay.ts), which the scan of lib/stacks cannot see.
     ['VOICE_SCRATCH_PREFIX', VOICE_SCRATCH_PREFIX],
   ]);

@@ -3,8 +3,9 @@
  * "Request flow", step 3), in these keys of voc-workspaces only (`dynamodb:LeadingKeys`):
  *
  * - GetItem on `WS#*`: the caller's `MEMBER#{sub}` row and the workspace's `META` (consistent reads);
- * - GetItem and PutItem on `AUDIT#WS#*`: a platform admin's entry audit row, written as a new row only and read back
- *   after a retried put (lambda/shared/audit_rows.py).
+ * - GetItem and PutItem on `AUDIT#WS#*`: a platform admin's entry audit row, and a domain API's record of a delete
+ *   it made in the workspace (the settings API's `design_reference_copies`, since 7.320.00), each written as a new row
+ *   only and read back after a retried put (lambda/shared/audit_rows.py).
  *
  * No Query, Scan, UpdateItem or DeleteItem. The statements live in ONE customer-managed policy per stack, attached to
  * every role that resolves, so a domain API's inline policy does not grow by them (the inline quota,

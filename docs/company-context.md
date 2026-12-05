@@ -90,8 +90,8 @@ The routes above take the request's workspace from the projects seam (`api/setti
 its members read, its admins write (the deployment's `admins` group grants nothing there), each person writes their
 own objectives, and a workspace that saved none has none. **Its design objects are its own too** (since 7.313.00):
 the uploaded logo, a drafted logo ("Use this logo"), a reference's upload and the copies made when it is read (logo
-previews, icons) live under `ws/{ws}/company-context/design/` and are signed and copied there only (a workspace's
-archive drops a reference's copies' keys but deletes no object yet: they stay until its hard delete), and the
+previews, icons) live under `ws/{ws}/company-context/design/` and are signed, copied and (since 7.320.00, a
+reference's archive) deleted there only, the delete recorded in the workspace's audit (`AUDIT#WS#{ws}`), and the
 settings worker reads a workspace's reference in that workspace (its event names it); another workspace's reference
 id, or the deployment's, is the 404 of one that exists nowhere, and another scope's object is never signed or used.
 Still the deployment's alone, refused by name in a workspace (a 409 `not_per_workspace_yet`) until part 2b: the
@@ -130,8 +130,8 @@ S3 read + put on `company-context/*`, and one delete: `s3:DeleteObject` on `comp
 and `company-context/design/icons_*` only (the archive's clean-up of the copies made at read time; the icon folder
 is listed through the `s3:List*` on the bucket ARN that the `company-context/*` read grant includes, pinned in
 `lib/stacks/api-stack-lambda-iam.test.ts`); and for a tenant workspace's design objects (since 7.313.00) read + put
-on `ws/{one id}/company-context/design/*` only, no delete (`WORKSPACE_DESIGN_PREFIX`, one workspace id per pattern,
-never `ws/*`; the role's inline policy is at its size budget). Its environment gains
+on `ws/{one id}/company-context/design/*`, and (since 7.320.00) the same delete on that prefix's `logo_preview_*`
+and `icons_*` only (`WORKSPACE_DESIGN_PREFIX`, one workspace id per pattern, never `ws/*`). Its environment gains
 `DESIGN_INTEGRATIONS_SECRET_ARN` and `RAW_DATA_BUCKET`. The users Lambda keeps its single-item aggregates grant (`GetItem`/`PutItem`).
 
 ## Components

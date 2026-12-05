@@ -511,13 +511,24 @@ describe('the settings Lambda can test models and read their quotas', () => {
     expect(bucketLevel).toHaveLength(1);
   });
 
-  it("reads and writes a workspace's design objects under one workspace id's prefix only, deleting none (part 2a)", () => {
-    // ws/{one id}/company-context/design/*: one workspace id per pattern (26 `?`), never `ws/*`.
-    const statements = roleStatements(apiTemplate(), ROLE);
-    const design = `ws/ws_${'?'.repeat(26)}/company-context/design/`;
-    expect(statements.filter((s) => s.resource.includes(design)).map((s) => s.actions))
-      .toStrictEqual([['s3:GetObject', 's3:PutObject']]);
-    expect(statements.some((s) => s.resource.includes('ws/*/company-context'))).toBe(false);
+  // ws/{one id}/company-context/design/*: one workspace id per pattern (26 `?`), never `ws/*`. Read and put on the
+  // whole design prefix (part 2a); every version's delete on a reference's preview and icons only (part 2b).
+  const design = `ws/ws_${'?'.repeat(26)}/company-context/design/`;
+  const workspaceDesign = () => roleStatements(apiTemplate(), ROLE).filter((s) => s.resource.includes(design));
+
+  it("reads and writes a workspace's design objects, and deletes only its read copies, under one workspace id's prefix", () => {
+    expect(workspaceDesign().map((s) => s.actions)).toStrictEqual([
+      ['s3:DeleteObject', 's3:DeleteObjectVersion', 's3:ListBucketVersions'], ['s3:GetObject', 's3:PutObject'],
+    ]);
+    expect(roleStatements(apiTemplate(), ROLE).some((s) => s.resource.includes('ws/*/company-context'))).toBe(false);
+  });
+
+  it("deletes a workspace's reference previews and icons only, and reads and puts its whole design prefix", () => {
+    const [deletes, readWrite] = workspaceDesign();
+    expect(deletes?.resource).toContain(`${design}logo_preview_*"`);
+    expect(deletes?.resource).toContain(`${design}icons_*"`);
+    expect(deletes?.resource).not.toContain(`${design}*"`);
+    expect(readWrite?.resource).toContain(`${design}*"`);
   });
 });
 

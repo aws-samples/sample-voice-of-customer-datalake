@@ -366,7 +366,9 @@ describe('cdk-nag acknowledgements', () => {
       // VocApiStack's objects' acknowledgement.
       // 157 -> 158 (7.313.00, company context per workspace, part 2a): the settings role's read and put of a workspace's design
       // objects (`ws/{one id}/company-context/design/*`), one finding of the API stack's object acknowledgement.
-      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 158, used: 158 });
+      // 158 -> 160 (7.320.00, part 2b): the settings role's version delete of a workspace's reference copies
+      // (`ws/{one id}/company-context/design/logo_preview_*` and `icons_*`), two findings of the same acknowledgement.
+      expect({ declared: declared.size, used: used.size }).toStrictEqual({ declared: 160, used: 160 });
       expect(unusedOf({ declared, used })).toStrictEqual([]);
     });
   });

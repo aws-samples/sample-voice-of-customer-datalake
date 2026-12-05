@@ -39,7 +39,7 @@ import {
 import { briefingApiWiring } from './briefing-worker';
 import { grantImageModelProbe, grantWebSearchModelProbe } from './api-marketplace';
 import { WEB_SEARCH_OFFERED_ENV, webSearchModelsInUse } from '../utils/web-search-models';
-import { DESIGN_ICONS_PREFIX, LOGO_PREVIEW_PREFIX } from './design-capture';
+import { DESIGN_ICONS_NAME, DESIGN_ICONS_PREFIX, LOGO_PREVIEW_NAME, LOGO_PREVIEW_PREFIX } from './design-capture';
 import { appVersion } from '../utils/connector-version';
 import { grantSilverHistoryPut, grantWorkspaceSilverHistoryPut } from '../utils/silver-history-grants';
 import { INBOUND_EMAIL_RULE_BASE_NAME, inboundEmailSettingsEnv } from '../utils/inbound-email';
@@ -480,20 +480,21 @@ export function createDataLambdas(ctx: ApiStackContext): DataLambdas {
   }));
   // Design-system uploads (screenshots/HTML via presigned PUT, the logo) under
   // company-context/ only. Read + put; removing a reference archives it and keeps
-  // the uploaded object (keep-all) — only its logo preview is deleted (below).
+  // the uploaded object (keep-all) — only its read copies are deleted (below).
   rawDataBucket.grantRead(settingsRole, 'company-context/*');
   rawDataBucket.grantPut(settingsRole, 'company-context/*');
   // The ONE delete: archiving a reference removes the copies made when it was read (its logo PREVIEW and
   // sanitised SVG, and its copied icons; shared/design_logo.py delete_previews), every version of them
-  // (lib/utils/workspace-object-deletes.ts). Nothing else under company-context/ is deleted (keep-all).
-  grantWorkspaceVersionDeletes(rawDataBucket, settingsRole,
-    [`${LOGO_PREVIEW_PREFIX}*`, `${DESIGN_ICONS_PREFIX}*`]);
+  // (lib/utils/workspace-object-deletes.ts), the deployment's and, since part 2b, a tenant workspace's under its own
+  // `ws/{ws}/company-context/design/` (one id in the pattern). Nothing else under either is deleted (keep-all).
+  grantWorkspaceVersionDeletes(rawDataBucket, settingsRole, [
+    `${LOGO_PREVIEW_PREFIX}*`, `${DESIGN_ICONS_PREFIX}*`,
+    `${WORKSPACE_DESIGN_PREFIX}${LOGO_PREVIEW_NAME}*`, `${WORKSPACE_DESIGN_PREFIX}${DESIGN_ICONS_NAME}*`,
+  ]);
   // A tenant workspace's design objects (company context per workspace, part 2a): read and put under its own
   // `ws/{ws}/company-context/design/`, the keys the code builds from the resolved workspace (lambda/shared/
   // design_assets.py `design_prefix`). One statement, the object actions only: the bucket listing and the bucket key's
-  // encrypt / decrypt come with the `company-context/*` grants above. No delete there yet: the role's inline policy is
-  // at its size budget (lib/stacks/memory-agents-stack.test.ts), so a workspace's archive keeps its reference's read
-  // copies (unsigned once the row drops their keys; the workspace's hard delete removes them) until part 2b splits it.
+  // encrypt / decrypt come with the `company-context/*` grants above.
   settingsRole.addToPolicy(new iam.PolicyStatement({
     actions: ['s3:GetObject', 's3:PutObject'],
     resources: [rawDataBucket.arnForObjects(`${WORKSPACE_DESIGN_PREFIX}*`)],

@@ -19,6 +19,7 @@ import {
   WORKSPACE_MEMORY_IMPORTS_PREFIX, WORKSPACE_OBJECTS_PREFIX, WORKSPACE_PRODUCT_DOCS_OBJECTS, WORKSPACE_RAW_LAYER_PREFIX,
   WORKSPACE_SILVER_HISTORY_PREFIX,
 } from '../stacks/core-buckets';
+import { DESIGN_ICONS_NAME, LOGO_PREVIEW_NAME } from '../stacks/design-capture';
 import { DEPLOYMENT_PRODUCT_DOC_READS, LIBRARY_TEXT_READS, WORKSPACE_PRODUCT_DOC_READS } from '../stacks/retention-worker';
 import { acknowledgeNag } from './nag-ack';
 import {
@@ -101,6 +102,11 @@ export function acknowledgeStackFindings({ core, ingestion, processing, api }: C
       // for the deployment's (company context per workspace, part 2a: the settings API's presigned uploads, its logo
       // and its references' read copies; lambda/shared/design_assets.py design_prefix).
       raw.arnForObjects(`${WORKSPACE_DESIGN_PREFIX}*`),
+      // ws/{one id}/company-context/design/logo_preview_* and icons_*: the settings API's one delete there, a
+      // reference's read copies at its archive, as company-context/design/logo_preview_* and icons_* below for the
+      // deployment's (company context per workspace, part 2b).
+      raw.arnForObjects(`${WORKSPACE_DESIGN_PREFIX}${LOGO_PREVIEW_NAME}*`),
+      raw.arnForObjects(`${WORKSPACE_DESIGN_PREFIX}${DESIGN_ICONS_NAME}*`),
       // ws/{one id}/projects/*/product_docs/*: a workspace's projects' product documents, as projects/*/product_docs/*
       // below for the deployment's (7.106.00, 3h-S3b: the projects API's presigned uploads, the twin's reading and
       // text, the deletes; lambda/shared/product_sources.py).

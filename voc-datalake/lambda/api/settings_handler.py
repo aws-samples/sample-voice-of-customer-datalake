@@ -68,6 +68,7 @@ from shared.api import (
     validate_bool,
 )
 from shared.app_feedback_tag import FEEDBACK_FORM_SOURCE
+from shared.audit_rows import put_new_audit_row
 from shared.aws import (
     cancelled_by_condition,
     get_dynamodb_resource,
@@ -179,9 +180,10 @@ from shared.source_profiles import (
     window_fields_problem,
     workspace_profiles_problem,
 )
+from shared.tables import configured_table, get_workspaces_table
 from shared.timestamps import now_iso, parse_iso
 from shared.url_policy import validate_url
-from shared.workspace import WorkspaceContext, is_workspace_admin
+from shared.workspace import WorkspaceContext, audit_key, audit_sort_key, is_workspace_admin
 from shared.workspace_config import config_key, get_config_item, put_config_item
 from shared.workspace_request import RequestWorkspace
 from shared.workspace_routing import CLAIMED, claim_inbox, claimed_by, release_inbox, workspace_payload
@@ -1932,32 +1934,44 @@ def archive_design_reference_route(ref_id: str):
     it was read — the logo PREVIEW (``logo_preview_<ref id>.*``, its sanitised SVG included) and the copied
     icons (everything under ``icons_<ref id>/``) — are deleted and their keys dropped from the row. Repeating
     the call is safe: an already archived reference is archived again and its (absent) copies deleted again,
-    so a 503 from the S3 step is fixed by retrying. In a workspace, its own reference: the row is archived and its
-    copies' keys dropped (never signed again), and the copies themselves are kept, under its own ``ws/{ws}/``, until its
-    hard delete removes them: the settings role deletes none there yet (part 2b; lib/stacks/api-data-lambdas.ts)."""
+    so a 503 from the S3 step is fixed by retrying. In a workspace, its own reference, its own copies under its own
+    ``ws/{ws}/`` (never another scope's under the same id), recorded in the workspace's audit (``AUDIT#WS#{ws}``)."""
     scope = _require_design_admin()
     workspace = scope.workspace
     table = _configured_table()
     item = _reference_or_404(table, ref_id, workspace)
     table_view(workspace, table).update_item(company_context.reference_key(ref_id, workspace=workspace),
                                              **_archive_update(item))
-    if workspace is None:
-        _delete_reference_copies(table, ref_id)
+    _delete_reference_copies(table, ref_id, workspace)
     return {'reference': _reference_answer(table, ref_id, workspace)}
 
 
-def _delete_reference_copies(table: Any, ref_id: str) -> None:
-    """Delete a deployment reference's read copies (its logo previews and icons) and record it; 503 when S3 refuses."""
+#: The kind of a reference's read copies' delete, in the deployment's ``AUDIT#delete`` or a workspace's audit.
+REFERENCE_COPIES_DELETE_KIND: Final = 'design_reference_copies'
+
+
+def _delete_reference_copies(table: Any, ref_id: str, workspace: WorkspaceScope | None) -> None:
+    """Delete a reference's read copies in its scope (its logo previews and icons) and record it; 503 when S3
+    refuses (nothing recorded then)."""
     if RAW_DATA_BUCKET:
         try:
             s3 = get_s3_client()
-            design_logo.delete_previews(s3, RAW_DATA_BUCKET, ref_id,
-                                        design_icons.stored_icon_keys(s3, RAW_DATA_BUCKET, ref_id))
+            icons = design_icons.stored_icon_keys(s3, RAW_DATA_BUCKET, ref_id, workspace=workspace)
+            design_logo.delete_previews(s3, RAW_DATA_BUCKET, ref_id, icons, workspace=workspace)
         except design_logo.LogoPreviewDeleteError as e:
             raise ServiceUnavailableError('The reference is archived, but its logo preview could not be '
                                           'removed; try again') from e
-    record_delete(table, kind='design_reference_copies', target={'ref_id': ref_id},
-                  actor=actor_from_event(app.current_event.raw_event))
+    actor = actor_from_event(app.current_event.raw_event)
+    target = {'ref_id': ref_id}
+    if workspace is None:
+        record_delete(table, kind=REFERENCE_COPIES_DELETE_KIND, target=target, actor=actor)
+        return
+    # A workspace's: a new row in its own audit (the settings role's PutItem on ``AUDIT#WS#*`` comes with its
+    # workspace resolution); a failed put is a 500 and a retry deletes (nothing) and records again.
+    at = now_iso()
+    put_new_audit_row(configured_table(get_workspaces_table(), 'Workspaces'), {
+        'pk': audit_key(workspace.ws), 'sk': audit_sort_key(at), 'kind': REFERENCE_COPIES_DELETE_KIND,
+        'actor': actor, 'target': target, 'at': at})
 
 
 def _archive_update(item: dict) -> dict:

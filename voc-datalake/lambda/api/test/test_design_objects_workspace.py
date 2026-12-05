@@ -17,12 +17,13 @@ from unittest.mock import MagicMock
 
 import boto3
 import pytest
-from cross_workspace_worlds import A_MARK, ADA, B_MARK, WS_A, World
+from boto3.dynamodb.conditions import Key
+from cross_workspace_worlds import A_MARK, ADA, B_MARK, WS_A, WS_B, World
 from test_company_context_workspace import REF_A, REF_B, REF_DEP, REF_UNKNOWN, VIC, _rows, _table
 from test_company_context_workspace import world as context_world
 
 import settings_handler
-from shared import design_references, project_request_scope
+from shared import design_references, project_request_scope, tables
 from shared.ws_repo import WorkspaceScope
 
 #: test_company_context_workspace.py's world (the seam on), under the name this file's own ``world`` builds on.
@@ -44,6 +45,9 @@ def world(contexts: World, monkeypatch: pytest.MonkeyPatch) -> World:
     s3 = boto3.client('s3', region_name='us-east-1')
     s3.create_bucket(Bucket=BUCKET)
     INVOKES.reset_mock()
+    # The archive's audit reaches voc-workspaces through shared/tables.py's process cache: a table opened here is
+    # bound to this test's moto mock, so the cache is this test's own and the one before comes back after it.
+    monkeypatch.setattr(tables, '_cache', {})
     monkeypatch.setattr(settings_handler, 'RAW_DATA_BUCKET', BUCKET)
     monkeypatch.setattr(settings_handler, 'get_s3_client', lambda: s3)
     monkeypatch.setattr(settings_handler, 'invoke_lambda_async', INVOKES)
@@ -178,18 +182,57 @@ def test_a_workspaces_apply_merges_into_its_own_design_system(world: World):
     assert f'{A_MARK} extracted' in body['draft']['guidelines']
 
 
-def test_a_workspaces_archive_archives_its_own_row_and_deletes_no_object(world: World):
-    """The settings role deletes nothing under a workspace's prefix yet (part 2b): the row is archived, its copies'
-    keys dropped, and no object, its own or the deployment's same-id copies, is deleted."""
-    keys = [f'{A_PREFIX}logo_preview_{REF_A}.png', f'{A_PREFIX}icons_{REF_A}/d1.png',
-            f'{DEPLOYMENT_PREFIX}logo_preview_{REF_A}.png', f'{DEPLOYMENT_PREFIX}icons_{REF_A}/d1.png']
-    for key in keys:
+#: Another workspace's prefix: B's copies under the same reference id are never A's to delete.
+B_PREFIX: Final = f'ws/{WS_B}/company-context/design/'
+
+
+def _copies(prefix: str, ref_id: str) -> list[str]:
+    """A reference's read copies under ``prefix``: its logo preview, the sanitised SVG beside it, an icon."""
+    return [f'{prefix}logo_preview_{ref_id}.png', f'{prefix}logo_preview_{ref_id}.svg', f'{prefix}icons_{ref_id}/d1.png']
+
+
+def _workspace_audit(ws: str, kind: str) -> list[dict]:
+    """The workspace's audit rows of ``kind`` (voc-workspaces, ``AUDIT#WS#{ws}``)."""
+    rows = boto3.resource('dynamodb', region_name='us-east-1').Table('workspaces').query(
+        KeyConditionExpression=Key('pk').eq(f'AUDIT#WS#{ws}'))['Items']
+    return [row for row in rows if row.get('kind') == kind]
+
+
+def test_a_workspaces_archive_deletes_its_own_copies_only_and_records_it_in_the_workspace(world: World):
+    """A workspace's archive deletes the read copies of its own reference, under its own prefix (part 2b), and records
+    it in the workspace's audit: never the deployment's or another workspace's copies under the same reference id,
+    never its upload, and no deployment row."""
+    own = _copies(A_PREFIX, REF_A)
+    kept = [*_copies(DEPLOYMENT_PREFIX, REF_A), *_copies(B_PREFIX, REF_A), f'{A_PREFIX}upload_{REF_A}.png']
+    for key in [*own, *kept]:
         _put(key)
     status, _body = world.call('DELETE', f'/settings/design-system/references/{REF_A}', ws=WS_A, caller=ADA)
     assert status == 200
     assert _row(f'WS#{WS_A}#SETTINGS#design_system', f'REF#{REF_A}')['status'] == 'archived'
     assert _row('SETTINGS#design_system', f'REF#{REF_DEP}')['status'] == 'ready'
-    assert [key for key in keys if key in _keys()] == keys
+    assert _keys() == sorted(kept)
+    [audit] = _workspace_audit(WS_A, 'design_reference_copies')
+    assert audit['target'] == {'ref_id': REF_A}
+    assert audit['actor']['sub'] == 'sub-ada'
+    assert _workspace_audit(WS_B, 'design_reference_copies') == []
+    assert [row for row in _rows() if row['pk'] == 'AUDIT#delete'] == []
+
+
+def test_a_workspaces_archive_whose_copies_s3_refuses_is_a_503_to_retry(world: World,
+                                                                         monkeypatch: pytest.MonkeyPatch):
+    """S3 refusing the delete leaves the row archived and answers 503 (the call is safe to repeat), as the
+    deployment's archive does; nothing is recorded for a delete that did not happen."""
+    for key in _copies(A_PREFIX, REF_A):
+        _put(key)
+
+    def refuse(*_args: Any, **_kwargs: Any) -> list[str]:
+        raise settings_handler.design_logo.LogoPreviewDeleteError('partial')
+
+    monkeypatch.setattr(settings_handler.design_logo, 'delete_previews', refuse)
+    status, _body = world.call('DELETE', f'/settings/design-system/references/{REF_A}', ws=WS_A, caller=ADA)
+    assert status == 503
+    assert _row(f'WS#{WS_A}#SETTINGS#design_system', f'REF#{REF_A}')['status'] == 'archived'
+    assert _workspace_audit(WS_A, 'design_reference_copies') == []
 
 
 #: Every design object route of a workspace's admins (method, path, body).
