@@ -20,7 +20,7 @@ from moto import mock_aws
 import product_context
 import projects
 from shared import avatar
-from shared.prototypes import prototype_s3_key, prototype_signed_url
+from shared.prototypes import prototype_draft_signed_url, prototype_s3_key, prototype_signed_url
 from shared.ws_repo import WorkspaceScope
 
 A = WorkspaceScope('ws_01JC3Q8ZK6V7W9X2Y4A5B6C7D8')
@@ -187,11 +187,31 @@ def test_the_avatars_bucket_defaults_to_the_raw_data_bucket(monkeypatch):
     assert avatar.avatar_key_from_uri(f's3://other-bucket/{OWN_AVATAR}', BUCKET, workspace=A) is None
 
 
-def test_a_workspaces_prototype_is_never_signed_until_the_switch():
+def test_a_workspaces_prototype_is_signed_on_its_own_path_never_the_deployments():
+    """3h-S7: a workspace's prototype and its draft are signed for ``/ws/{ws}/prototypes/…`` (the distribution's
+    ``/ws/*/prototypes/*`` behaviours, the S3 key one to one), never the deployment's ``/prototypes/``; a CDN URL not
+    shaped as the stack writes it signs nothing for a workspace."""
+    cdn = 'https://cdn.example.com/prototypes'
     with patch('shared.cloudfront_signing.sign_url', side_effect=lambda url: url):
-        assert prototype_signed_url(PROJECT, 'doc_1', 'https://cdn.example.com/prototypes', workspace=A) is None
-        assert prototype_signed_url(PROJECT, 'doc_1', 'https://cdn.example.com/prototypes', workspace=None) == (
-            f'https://cdn.example.com/prototypes/{PROJECT}/doc_1.html')
+        assert prototype_signed_url(PROJECT, 'doc_1', cdn, workspace=A) == (
+            f'https://cdn.example.com/ws/{A.ws}/prototypes/{PROJECT}/doc_1.html')
+        assert prototype_draft_signed_url(PROJECT, 'job_1', cdn, workspace=A) == (
+            f'https://cdn.example.com/ws/{A.ws}/prototypes/{PROJECT}/drafts/job_1.html')
+        assert prototype_signed_url(PROJECT, 'doc_1', cdn, workspace=None) == f'{cdn}/{PROJECT}/doc_1.html'
+        assert prototype_signed_url(PROJECT, 'doc_1', 'https://cdn.example.com/elsewhere', workspace=A) is None
+
+
+def test_a_workspace_prototype_documents_url_is_its_own_path_through_the_projects_layer(monkeypatch):
+    """3h-S7: what every projects answer that names a prototype goes through (``projects._with_signed_prototype_url``:
+    the project's documents, a save, Back to vN, a duplicate) signs a workspace's S3-backed prototype on its
+    ``/ws/{ws}/prototypes/`` path and the deployment's on ``/prototypes/``, a stored URL never trusted."""
+    monkeypatch.setenv('PROTOTYPES_CDN_URL', 'https://cdn.example.com/prototypes')
+    item = {'document_type': 'prototype', 'document_id': 'doc_1', 'prototype_url': 'https://stale.example.com/x'}
+    with patch('shared.cloudfront_signing.sign_url', side_effect=lambda url: url):
+        in_a = projects._with_signed_prototype_url(dict(item), PROJECT, A)
+        deployment = projects._with_signed_prototype_url(dict(item), PROJECT, None)
+    assert in_a.get('prototype_url') == f'https://cdn.example.com/ws/{A.ws}/prototypes/{PROJECT}/doc_1.html'
+    assert deployment.get('prototype_url') == f'https://cdn.example.com/prototypes/{PROJECT}/doc_1.html'
 
 
 def test_a_workspaces_avatar_is_stored_under_its_prefix(s3):

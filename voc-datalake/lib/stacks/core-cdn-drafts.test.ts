@@ -61,3 +61,28 @@ describe('the prototype drafts behaviour', () => {
     expect(policyRef).not.toStrictEqual(behaviorAt(LIVE).ResponseHeadersPolicyId);
   });
 });
+
+// 3h-S7: a workspace's prototypes, `/ws/<one id>/prototypes/*`, and their drafts, each exactly as the deployment's.
+describe("a workspace's prototype and draft behaviours", () => {
+  // Exactly one workspace id per pattern (WORKSPACE_ID_PATTERN), never `*`.
+  const WS_DRAFTS = `/ws/ws_${'?'.repeat(26)}/prototypes/*/drafts/*`;
+  const WS_LIVE = `/ws/ws_${'?'.repeat(26)}/prototypes/*`;
+  const served = (behavior: z.infer<typeof BehaviorSchema>) => ({
+    origin: behavior.TargetOriginId, keyGroups: behavior.TrustedKeyGroups, cache: behavior.CachePolicyId,
+    methods: behavior.AllowedMethods, headers: behavior.ResponseHeadersPolicyId,
+    functions: behavior.FunctionAssociations ?? [],
+  });
+
+  it("serves a workspace's draft as a draft, matched before its live prototypes", () => {
+    const patterns = behaviors().map((behavior) => behavior.PathPattern);
+    expect(patterns.indexOf(WS_LIVE)).toBeGreaterThan(patterns.indexOf(WS_DRAFTS));
+    expect(served(behaviorAt(WS_DRAFTS))).toStrictEqual(served(behaviorAt(DRAFTS)));
+  });
+
+  it("serves a workspace's prototype as the deployment's, its CSP function included, and no other folder", () => {
+    expect(served(behaviorAt(WS_LIVE))).toStrictEqual(served(behaviorAt(LIVE)));
+    // (beside a workspace's avatars, 3h-S6's own behaviour, core-stack.test.ts)
+    expect(behaviors().map((behavior) => behavior.PathPattern).filter((pattern) => pattern.startsWith('/ws/')))
+      .toStrictEqual([`/ws/ws_${'?'.repeat(26)}/avatars/*`, WS_DRAFTS, WS_LIVE]);
+  });
+});

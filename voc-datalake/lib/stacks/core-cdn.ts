@@ -33,6 +33,14 @@ import type { DataProtection } from '../utils/data-protection';
 import type { Construct } from 'constructs';
 import { WORKSPACE_AVATAR_OBJECTS } from './core-buckets';
 import { engineeringAgentsEnabled } from './engineering-broker';
+import { WORKSPACE_ID_PATTERN } from './core-buckets';
+
+/** The distribution's path patterns for a workspace's prototypes and their drafts (3h-S7), the raw bucket's
+ *  `ws/{ws}/prototypes/…` keys one to one (lambda/shared/prototypes.py `_signed_prototype_path`): exactly one
+ *  workspace id (`WORKSPACE_ID_PATTERN`, 26 `?`), never `*`, which also matches `/` and would reach a path such as
+ *  `/ws/<ws>/raw/prototypes/…` (decision 1, as the grants do). */
+const WORKSPACE_PROTOTYPE_PATH = `/ws/${WORKSPACE_ID_PATTERN}/prototypes/*`;
+const WORKSPACE_PROTOTYPE_DRAFT_PATH = `/ws/${WORKSPACE_ID_PATTERN}/prototypes/*/drafts/*`;
 
 /** The CloudFront path of one workspace id's avatars (3h-S6): `/ws/ws_{26 ?}/avatars/*`, the key pattern itself. */
 export const WORKSPACE_AVATARS_PATH = `/${WORKSPACE_AVATAR_OBJECTS}`;
@@ -429,6 +437,26 @@ export function createCoreCdn(ctx: CoreBuildContext, inputs: CdnInputs): CoreCdn
     prototypesOrigin,
     {
       ...signedPathBehavior, // prototypes are immutable per doc_id, so the same cache policy fits
+      responseHeadersPolicy: prototypeHeadersPolicy,
+      functionAssociations: [{ function: prototypeCspFunction, eventType: cloudfront.FunctionEventType.VIEWER_RESPONSE }],
+    },
+  );
+  // A workspace's prototypes and drafts (3h-S7): `ws/{ws}/prototypes/…` in the raw bucket, served on the same domain
+  // under the same path (lambda/shared/prototypes.py signs `/ws/{ws}/prototypes/…`), with exactly the deployment's
+  // options: the signed path (no URL is served unsigned; the projects API signs only its request's own workspace's
+  // keys), the same origin, the same two policies and, on the live one, the same CSP function, which opens a
+  // connect-src only for the form scoped to the workspace and the document in the path (lib/utils/prototype-csp.ts).
+  // The draft's behaviour comes first, as above. One workspace id per pattern, never `/ws/*`.
+  frontendDistribution.addBehavior(
+    WORKSPACE_PROTOTYPE_DRAFT_PATH,
+    prototypesOrigin,
+    { ...signedPathBehavior, responseHeadersPolicy: prototypeDraftHeadersPolicy },
+  );
+  frontendDistribution.addBehavior(
+    WORKSPACE_PROTOTYPE_PATH,
+    prototypesOrigin,
+    {
+      ...signedPathBehavior,
       responseHeadersPolicy: prototypeHeadersPolicy,
       functionAssociations: [{ function: prototypeCspFunction, eventType: cloudfront.FunctionEventType.VIEWER_RESPONSE }],
     },

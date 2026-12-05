@@ -1,5 +1,6 @@
 /**
- * The Content-Security-Policy of a generated prototype (`/prototypes/*`).
+ * The Content-Security-Policy of a generated prototype (`/prototypes/*`, and since 3h-S7 a workspace's
+ * `/ws/<ws>/prototypes/*`).
  *
  * BASE is the egress control on model-authored inline JS: `default-src 'none'`
  * and no `connect-src`, so a prototype (a document holding PRD/PR-FAQ-derived
@@ -17,7 +18,11 @@
  *  - that URL is an execute-api `…/<stage>/feedback-forms/pf_<16 hex>/submit`;
  *  - its form id is the one derived from the document id in the request path
  *    (`pf_` + sha256("prototype_pin|<doc_id>")[:16], the same derivation as
- *    lambda/shared/prototype_pins.py::pin_form_id).
+ *    lambda/shared/prototype_pins.py::pin_form_id); for a workspace's prototype,
+ *    from the workspace id and the document id in its `/ws/<ws>/prototypes/…`
+ *    path (`pf_` + sha256("prototype_pin|<ws>|<doc_id>")[:16],
+ *    lambda/shared/prototype_pins.py::scoped_pin_form_id), so one workspace's
+ *    prototype never opens a connect-src to another's form.
  * Anything else (old prototypes, a copied prototype, an error response) gets
  * BASE. The metadata header itself is never sent to the viewer.
  *
@@ -71,18 +76,19 @@ export function prototypeCspFunctionCode(): string {
   return `var crypto = require('crypto');
 var BASE_CSP = ${JSON.stringify(PROTOTYPE_BASE_CSP)};
 var META_HEADER = ${JSON.stringify(`x-amz-meta-${PIN_SUBMIT_URL_METADATA_KEY}`)};
-var URI_RE = /^\\/prototypes\\/[A-Za-z0-9_-]+\\/([A-Za-z0-9_-]+)\\.html$/;
+var URI_RE = /^\\/(?:ws\\/(ws_[0-7][0-9A-HJKMNP-TV-Z]{25})\\/)?prototypes\\/[A-Za-z0-9_-]+\\/([A-Za-z0-9_-]+)\\.html$/;
 var SUBMIT_RE = /^https:\\/\\/[a-z0-9]{10}\\.execute-api\\.[a-z0-9-]+\\.amazonaws\\.com(?:\\.cn)?\\/[A-Za-z0-9_-]+\\/feedback-forms\\/(pf_[0-9a-f]{16})\\/submit$/;
 
-function pinFormId(documentId) {
-  return 'pf_' + crypto.createHash('sha256').update('prototype_pin|' + documentId).digest('hex').slice(0, 16);
+function pinFormId(workspaceId, documentId) {
+  var input = workspaceId ? 'prototype_pin|' + workspaceId + '|' + documentId : 'prototype_pin|' + documentId;
+  return 'pf_' + crypto.createHash('sha256').update(input).digest('hex').slice(0, 16);
 }
 
 function allowedSubmitUrl(uri, value) {
   var doc = URI_RE.exec(uri || '');
   var submit = SUBMIT_RE.exec(value || '');
   if (!doc || !submit) return '';
-  return submit[1] === pinFormId(doc[1]) ? value : '';
+  return submit[1] === pinFormId(doc[1], doc[2]) ? value : '';
 }
 
 function handler(event) {

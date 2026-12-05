@@ -779,8 +779,8 @@ def _with_signed_prototype_url(item: dict, project_id: str, workspace: Workspace
     iframe. Presence of `content` is the discriminator (S3-only storage stopped
     writing it), NOT `prototype_format`, which is 'html' in both cases.
 
-    A workspace's prototype is never signed yet (``prototype_signed_url`` gives
-    None until its slice, 3h-S7), so it reads as having no URL there.
+    A workspace's prototype is signed on its own ``/ws/{ws}/prototypes/`` path
+    (``prototype_signed_url``, 3h-S7: the distribution serves it since 7.356.00).
     """
     if item.get('document_type') != 'prototype':
         return item

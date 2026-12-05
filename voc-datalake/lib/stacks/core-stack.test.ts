@@ -88,6 +88,9 @@ const StatementsSchema = z.object({ Statement: z.array(z.unknown()) });
  * that the spread carries feature flags only, and that the statement-merging it
  * enables lands on the counts the cases downstream were written against.
  */
+/** Exactly one workspace id in a path pattern (lib/stacks/core-buckets.ts WORKSPACE_ID_PATTERN). */
+const WS_ID = `ws_${'?'.repeat(26)}`;
+
 describe('VocCoreStack synth context', () => {
   it('spreads CDK feature flags only, never a project-level context key', () => {
     // The barrier for every case in this file that asserts a DEFAULT. A project
@@ -563,7 +566,9 @@ describe('VocCoreStack S3 server access logging', () => {
  * covered without anyone remembering to extend them.
  */
 describe('VocCoreStack CloudFront private asset paths (issue #229)', () => {
-  const PRIVATE_PATHS = ['/avatars/*', WORKSPACE_AVATARS_PATH, '/prototypes/*/drafts/*', '/prototypes/*'];
+  // 3h-S6: a workspace's avatars; 3h-S7 (7.356.00): a workspace's prototypes and drafts, signed as the deployment's.
+  const PRIVATE_PATHS = ['/avatars/*', WORKSPACE_AVATARS_PATH, '/prototypes/*/drafts/*', '/prototypes/*',
+    `/ws/${WS_ID}/prototypes/*/drafts/*`, `/ws/${WS_ID}/prototypes/*`];
   // Public by design (7.55.01): the feedback widget customers' pages load, build output read from the SPA bucket
   // (core-cdn-widget.test.ts has its headers). The one exception, and it may only read what the login page reads.
   const PUBLIC_PATHS = ['/widget/*'];
@@ -736,7 +741,7 @@ describe('VocCoreStack CloudFront private asset paths (issue #229)', () => {
     expect(recordAt(properties, 'FunctionConfig')?.Runtime).toBe('cloudfront-js-2.0');
   });
 
-  it('runs that function on the viewer response of /prototypes/*, and of no other behavior', () => {
+  it('runs that function on the viewer response of /prototypes/* and /ws/<one id>/prototypes/*, and of no other behavior', () => {
     const [functionId] = itemAt(prototypeCspFunctions(), 0);
     const distribution = itemAt(Object.values(synthCoreTemplate().findResources('AWS::CloudFront::Distribution')), 0);
     const behaviors = z.array(z.object({
@@ -744,7 +749,8 @@ describe('VocCoreStack CloudFront private asset paths (issue #229)', () => {
       FunctionAssociations: z.array(z.object({ EventType: z.string(), FunctionARN: z.unknown() })).optional(),
     })).parse(recordAt(distribution, 'Properties', 'DistributionConfig')?.CacheBehaviors);
     const associated = behaviors.filter((behavior) => (behavior.FunctionAssociations ?? []).length > 0);
-    expect(associated.map((behavior) => behavior.PathPattern)).toStrictEqual(['/prototypes/*']);
+    expect(associated.map((behavior) => behavior.PathPattern)).toStrictEqual(['/prototypes/*', `/ws/${WS_ID}/prototypes/*`]);
+    expect(associated[1]?.FunctionAssociations).toStrictEqual(associated[0]?.FunctionAssociations);
     expect(associated[0]?.FunctionAssociations).toStrictEqual([
       { EventType: 'viewer-response', FunctionARN: { 'Fn::GetAtt': [functionId, 'FunctionARN'] } },
     ]);

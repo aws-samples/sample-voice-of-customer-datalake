@@ -17,6 +17,9 @@ from typing import TYPE_CHECKING
 
 from shared.scoped_keys import scoped_object_key
 
+#: How the stack's PROTOTYPES_CDN_URL ends (lib/stacks/core-cdn.ts `prototypesCdnUrl`: `https://<domain>/prototypes`).
+_CDN_PROTOTYPES_SUFFIX = '/prototypes'
+
 if TYPE_CHECKING:
     from shared.ws_repo import WorkspaceScope
 
@@ -31,10 +34,9 @@ if TYPE_CHECKING:
 
 def prototype_s3_key(project_id: str, doc_id: str, *, workspace: WorkspaceScope | None) -> str:
     """S3 key for a generated prototype's HTML, under the `/prototypes/*` prefix
-    that the frontend distribution's cache behavior serves. In a workspace (since
-    7.37.00; no caller passes one yet) the same key under `ws/{ws}/`, which that
-    behavior does not serve yet: the switch (3h) decides how a workspace's
-    prototype is shown."""
+    that the frontend distribution's cache behavior serves. In a workspace the
+    same key under `ws/{ws}/` (the projects API's store since 3h-S7, behind the
+    seam), which the distribution's `/ws/*/prototypes/*` behavior serves (7.356.00)."""
     return scoped_object_key(workspace, f"prototypes/{project_id}/{doc_id}.html")
 
 
@@ -63,25 +65,27 @@ def prototype_signed_url(project_id: str, doc_id: str, cdn_url: str | None = Non
     derived from PRDs and PR-FAQs, which is exactly the content that must not
     be reachable without a signature.
 
-    A workspace's prototype (its key under `ws/{ws}/`, 3e) is never signed
-    yet: None until the switch (3h) decides how a workspace's prototype is
-    served, so no URL ever names the deployment's `/prototypes/` path for it.
+    A workspace's prototype (its key under `ws/{ws}/`, 3e) is signed for its own
+    path, `/ws/{ws}/prototypes/...` (3h-S7: the distribution's `/ws/*/prototypes/*`
+    behaviour, lib/stacks/core-cdn.ts), never the deployment's `/prototypes/`.
     """
-    if workspace is not None or not doc_id:
+    if not doc_id:
         return None
-    return _signed_prototype_path(project_id, f'{doc_id}.html', cdn_url)
+    return _signed_prototype_path(project_id, f'{doc_id}.html', cdn_url, workspace=workspace)
 
 
 def prototype_draft_signed_url(project_id: str, draft_id: str, cdn_url: str | None = None, *,
                                workspace: WorkspaceScope | None) -> str | None:
     """Signed CloudFront URL of a draft (``prototype_draft_s3_key``), or None as for ``prototype_signed_url``; a
-    workspace's draft is never signed yet either (None until 3h)."""
-    if workspace is not None or not draft_id:
+    workspace's draft under its own ``/ws/{ws}/prototypes/`` path (3h-S7), which the distribution serves with the
+    draft's narrower policy (``/ws/*/prototypes/*/drafts/*``)."""
+    if not draft_id:
         return None
-    return _signed_prototype_path(project_id, f'drafts/{draft_id}.html', cdn_url)
+    return _signed_prototype_path(project_id, f'drafts/{draft_id}.html', cdn_url, workspace=workspace)
 
 
-def _signed_prototype_path(project_id: str, tail: str, cdn_url: str | None) -> str | None:
+def _signed_prototype_path(project_id: str, tail: str, cdn_url: str | None, *,
+                           workspace: WorkspaceScope | None) -> str | None:
     prototypes_cdn_url = cdn_url or os.environ.get('PROTOTYPES_CDN_URL', '')
     if not prototypes_cdn_url or not project_id:
         return None
@@ -90,5 +94,11 @@ def _signed_prototype_path(project_id: str, tail: str, cdn_url: str | None) -> s
     from shared.cloudfront_signing import sign_url
 
     # PROTOTYPES_CDN_URL already ends in /prototypes; the cache behavior's path
-    # prefix maps 1:1 onto the S3 key prefix.
-    return sign_url(f"{prototypes_cdn_url.rstrip('/')}/{project_id}/{tail}")
+    # prefix maps 1:1 onto the S3 key prefix (a workspace's `ws/{ws}/prototypes/`
+    # onto `/ws/{ws}/prototypes/`, the same domain).
+    base = prototypes_cdn_url.rstrip('/')
+    if workspace is not None:
+        if not base.endswith(_CDN_PROTOTYPES_SUFFIX):
+            return None  # a URL not shaped as the stack writes it: never a guessed path
+        base = f'{base.removesuffix(_CDN_PROTOTYPES_SUFFIX)}/{scoped_object_key(workspace, "prototypes")}'
+    return sign_url(f"{base}/{project_id}/{tail}")

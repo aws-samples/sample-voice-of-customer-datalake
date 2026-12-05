@@ -24445,6 +24445,79 @@
       ],
       "e2e": [],
       "exemption": null
+    },
+    {
+      "id": "7.356.00",
+      "aliases": [
+        "7.356.0"
+      ],
+      "title": "A workspace's prototypes are served on their own path (3h-S7's serving, of docs/multi-workspace.md's project plan).",
+      "source": {
+        "changelog": "7.356.00",
+        "doc": "docs/multi-workspace.md"
+      },
+      "kind": "plumbing",
+      "status": "done",
+      "unit": [
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_objects_workspace.py::test_a_workspaces_prototype_is_signed_on_its_own_path_never_the_deployments",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "7b9877ac1fc1e9dba213b629bcf494ff6c815fc8bbd0c368e9ac249c559d0dd7",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/utils/prototype-csp.test.ts",
+          "name": "a prototype whose object carries its own pin submit URL > a workspace's prototype gets a connect-src of exactly its workspace's own form",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "f66b22499c69549156c1b9ce69af70aa695dc60c17d9fcbefcc92163b115f417",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/core-cdn-drafts.test.ts",
+          "name": "a workspace's prototype and draft behaviours > serves a workspace's prototype as the deployment's, its CSP function included, and no other folder",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "95b3acd172f20fdcc3efffd03a92b1c805005c4da4743ea05bb6346de1b6782a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "vitest",
+          "suite": "cdk",
+          "file": "voc-datalake/lib/stacks/core-cdn-drafts.test.ts",
+          "name": "a workspace's prototype and draft behaviours > serves a workspace's draft as a draft, matched before its live prototypes",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "95b3acd172f20fdcc3efffd03a92b1c805005c4da4743ea05bb6346de1b6782a",
+          "verdict": null,
+          "rejections": []
+        },
+        {
+          "runner": "pytest",
+          "node": "voc-datalake/lambda/api/test/test_project_objects_workspace.py::test_a_workspace_prototype_documents_url_is_its_own_path_through_the_projects_layer",
+          "written_by": "voc-mp-g/author",
+          "accepted_by": null,
+          "accepted_at": null,
+          "digest": "a7566d517035426a6dff43d22bcb05fed02592a862dca58c501353eebef19f1a",
+          "verdict": null,
+          "rejections": []
+        }
+      ],
+      "e2e": [],
+      "exemption": null
     }
   ]
 }

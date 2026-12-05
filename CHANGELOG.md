@@ -18,6 +18,73 @@ the platform package version.
 
 ## [Unreleased]
 
+## [7.356.00] - 2026-12-05
+
+A workspace's prototypes are served on their own path (3h-S7's serving, of docs/multi-workspace.md's project plan).
+No production behaviour change: no route writes a workspace prototype before the flip (3h-S12), so the new
+behaviours serve nothing yet, and the deployment's prototypes are served as before.
+
+### Added
+
+- **Two CloudFront behaviours** (`lib/stacks/core-cdn.ts`), each with exactly the deployment's options and exactly
+  one workspace id per pattern (`WORKSPACE_ID_PATTERN`'s 26 `?`, as the grants: CloudFront's `*` also matches `/`):
+  - `/ws/<one id>/prototypes/*/drafts/*`, matched first, as a draft;
+  - `/ws/<one id>/prototypes/*`, as a live prototype.
+
+  Both use the signed path (no URL is served unsigned), the same raw-bucket origin, cache and methods, the same two
+  response-headers policies, and on the live one the same viewer-response CSP function. A workspace's other folders
+  match neither pattern. No resource is added (behaviours are the distribution's properties).
+
+### Changed
+
+- **The CSP function knows a workspace's path** (`lib/utils/prototype-csp.ts`): for `/ws/<ws>/prototypes/…` it opens
+  `connect-src` only for the form scoped to that workspace and document. The id is `pf_` + sha256
+  ("prototype_pin|<ws>|<doc>")[:16], as `shared/prototype_pins.py` `scoped_pin_form_id` computes it. So a workspace's
+  prototype never connects to the deployment's form or another workspace's, nor the deployment's to a workspace's.
+- **A workspace's prototype and draft are signed on their own path** (`lambda/shared/prototypes.py`
+  `prototype_signed_url`, `prototype_draft_signed_url`): `https://<domain>/ws/<ws>/prototypes/<project>/…`, the S3
+  key one to one, never the deployment's `/prototypes/`. Before, they returned None.
+  - A CDN URL not shaped as the stack writes it (`…/prototypes`) signs nothing for a workspace.
+  - The projects routes' answers in a workspace now carry the URL (the project's documents, a save, Back to vN, a
+    duplicate's copy), behind the seam. A draft's is signed too, though no draft is made in a workspace yet
+    (`shared/prototype_drafts.py` still refuses one).
+
+### Open
+
+- Before the flip: the pin form lookup grant (an owner decision, 7.355.00's Open), the document generator's and the
+  agent runtime's `ws/{id}/prototypes/*`, and the drafts and build in a workspace.
+- **Before the migration's move (3h-M2): migrated prototypes and their standalone pin widget.** The migration moves
+  `prototypes/{id}/` to `ws/{default}/prototypes/{id}/`, and each moved row and form keep the deployment's
+  `pin_form_id(doc)`, which the objects' submit URLs name. For a `/ws/` path the CSP function accepts only the scoped
+  form, so a migrated prototype opened on its own would get the base policy and its widget could not post (the
+  in-app viewer is unaffected). Either the migration gives moved versions their scoped forms and rewrites the
+  objects' metadata, or the function also accepts the form the row names (`form_id_of`), weighing the egress that
+  allows.
+- S6's third behaviour, a workspace's avatars (one workspace id's `/ws/<id>/avatars/*`, `shared/avatar.py`
+  `_workspace_avatar_url`), landed before this release (3h-S6); these two sit beside it.
+
+### Upgrade notes
+
+- Nothing to do. A deploy adds the two behaviours and updates the CSP function's code. CloudFront propagates them in
+  minutes; the deployment's prototypes keep their behaviours.
+
+### Tests
+
+- `lib/stacks/core-cdn-drafts.test.ts`: a workspace's draft is served as a draft, matched before its live
+  prototypes, and its prototype as the deployment's, CSP function included; the two patterns name exactly one
+  workspace id, and no other `/ws/` path is served.
+- `lib/stacks/core-stack.test.ts`: both are signed-only, and the CSP function runs on `/prototypes/*` and
+  `/ws/*/prototypes/*` only.
+- `lib/utils/prototype-csp.test.ts`, which runs the function's exact source:
+  - a workspace's prototype gets a connect-src of exactly its own form (red with the old path regex);
+  - its prototype naming the deployment's or another workspace's form, the deployment's naming a workspace's, a
+    malformed workspace id and another folder all keep the base policy.
+- `lambda/api/test/test_project_objects_workspace.py`:
+  - a workspace's prototype and draft are signed on `/ws/<ws>/prototypes/…`, and an unexpected CDN URL signs
+    nothing (red before: None);
+  - the projects layer every answer goes through (`_with_signed_prototype_url`) gives a workspace's prototype its
+    own path, the deployment's its `/prototypes/` (red before: no URL in the workspace).
+
 ## [7.355.00] - 2026-12-05
 
 The projects role may store a workspace's prototypes, and the Data Explorer may never write one (3h-S7's grants,
